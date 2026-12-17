@@ -1380,7 +1380,7 @@ function readMotion(page) {
     const all = (selector) =>
       [...document.querySelectorAll(selector)].map(state);
     return {
-      blocks: all('#guarantee [data-reveal]'),
+      blocks: all('#guarantee :is(.guarantee__heading, .guarantee__card)'),
       copy: all(
         '#guarantee h2, #guarantee .landing-promise__numeral, #guarantee h3, #guarantee p, #guarantee .guarantee__panel li, #guarantee a',
       ),
@@ -1439,7 +1439,7 @@ async function assertGuaranteeVisible(page, where) {
 
 // E11.9-11 named rewrite (founder-authorised 2026-12-01): the trust row is
 // gone, and #faq carries no data-reveal (design rule 5).
-test('only the Guarantee heading and cards reveal, and the FAQ and the close stay still', async () => {
+test('the Guarantee, the FAQ and the close carry no scroll reveal and stay still', async () => {
   const { context, page } = await openLanding({ width: 1440, motion: true });
   const reveals = await page.evaluate(() => {
     const { document } = globalThis;
@@ -1466,12 +1466,7 @@ test('only the Guarantee heading and cards reveal, and the FAQ and the close sta
     };
   });
   assert.deepEqual(reveals, {
-    band: [
-      'guarantee__heading',
-      'guarantee__card',
-      'guarantee__card',
-      'guarantee__card',
-    ],
+    band: [],
     faq: 0,
     faqAnimations: [],
     close: reveals.close.map(() => [false, '', '']),
@@ -1491,7 +1486,7 @@ test('only the Guarantee heading and cards reveal, and the FAQ and the close sta
   await context.close();
 });
 
-test('the Guarantee is solid midnight from its first pixel, and its heading and cards rise in order and never go back', async () => {
+test('the Guarantee is solid midnight from its first pixel, and its heading and cards are at rest at every scroll position', async () => {
   for (const colorScheme of themes) {
     for (const width of [1440, 768, 390]) {
       const { context, page } = await openLanding({
@@ -1501,35 +1496,21 @@ test('the Guarantee is solid midnight from its first pixel, and its heading and 
       });
       const where = `${width} ${colorScheme}`;
       const tokens = await resolveTokens(page);
-      let previous = null;
       for (const at of [0.98, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.22]) {
         await scrollToTop(page, '#guarantee', at);
-        const { band, opacities } = await page
+        const band = await page
           .locator('#guarantee')
-          .evaluate((section) => ({
-            band: globalThis.getComputedStyle(section).backgroundColor,
-            opacities: [...section.querySelectorAll('[data-reveal]')].map(
-              (element) => Number(globalThis.getComputedStyle(element).opacity),
-            ),
-          }));
+          .evaluate(
+            (section) => globalThis.getComputedStyle(section).backgroundColor,
+          );
         assert.equal(band, tokens.midnight, `${where} at ${at}`);
-        if (width >= 1024) {
-          // The heading first, then the cards from left to right.
-          opacities.forEach((opacity, index) =>
-            assert.ok(
-              index === 0 || opacity <= opacities[index - 1] + 0.01,
-              `${where} at ${at}: in reading order`,
-            ),
+        const { blocks } = await readMotion(page);
+        for (const index of [0, 1, 2, 3]) {
+          assert.ok(
+            still(blocks[index]),
+            `${where} at ${at}: block ${index + 1} at rest`,
           );
         }
-        if (previous !== null)
-          opacities.forEach((opacity, index) =>
-            assert.ok(
-              opacity >= previous[index] - 0.01,
-              `${where} at ${at}: block ${index + 1} never fades out`,
-            ),
-          );
-        previous = opacities;
       }
       await context.close();
     }
@@ -1598,7 +1579,7 @@ test('each Guarantee block is at rest by 70%, and the Guarantee, FAQ and close a
       // Each block is whole once its own top reaches 70% of the screen.
       for (const index of [0, 1, 2, 3]) {
         await page
-          .locator('#guarantee [data-reveal]')
+          .locator('#guarantee :is(.guarantee__heading, .guarantee__card)')
           .nth(index)
           .evaluate((element) => {
             const top =

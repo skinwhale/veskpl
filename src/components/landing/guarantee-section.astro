@@ -15,24 +15,20 @@ const { heading, intro, promises, link } = landingCopy.trust;
 
 {
   /*
-  The section is solid midnight from its first pixel. The heading, then the
-  cards in order, rise as they enter (motion.css), so it reads top to bottom.
+  The section is solid midnight from its first pixel. The heading and cards
+  render at rest.
 */
 }
 <section id="guarantee" aria-labelledby="guarantee-title">
   <Container class="wrap guarantee__layout">
-    <h2 class="guarantee__heading" id="guarantee-title" data-reveal>
+    <h2 class="guarantee__heading" id="guarantee-title">
       <span class="guarantee__name">{heading}</span>{' '}
       <span class="guarantee__intro">{intro}</span>
     </h2>
     <ol class="landing-guarantee" role="list">
       {
         promises.map((_promise, index) => (
-          <li
-            class="guarantee__card"
-            data-reveal
-            style={`--reveal-index: ${index}`}
-          >
+          <li class="guarantee__card">
             <GuaranteePromise index={index} heading />
           </li>
         ))
