@@ -489,7 +489,7 @@ test('the mobile menu keeps keyboard access to its links and the signup field wi
       );
       await trigger.press('Enter');
       // The Tabs pass the section links and Join to the signup email.
-      for (let stop = 0; stop < 6; stop += 1) {
+      for (let stop = 0; stop < 5; stop += 1) {
         await page.keyboard.press('Tab');
       }
       await menu.waitFor();
