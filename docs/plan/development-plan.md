@@ -391,7 +391,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Depends on:** E1-02 · **Blocked by:** —
 **References:** [BP §1, §8.4, §8.5] · [ADR-007](../architecture/adr/007-removed-valstara-features.md) · CI-026 – CI-029, CI-035, CI-080, CI-174
 **Goal:** the referral system counts referrals and nothing more: no tiers, milestones, coupons, discounts, early access or reward gating.
-**Scope in:** `src/server/referral/{rewards.ts,reward-state.ts,ladder-presentation.ts,partner-perks.ts,partner-welcome-presentation.ts}` and their uses; access-window logic in `src/server/referral/config.ts`; `src/server/db/referral-coupon.ts`, `partner-milestone-mail.ts`; `src/copy/referral-ladder.ts`; the `milestone_reached` template; `src/components/landing/rewards-section.astro`; tables `milestone_award`, `referral_coupon`, `retained_partner_entitlement` (new migration); early-access and two-date copy; the flag; tests.
+**Scope in:** `src/server/referral/{rewards.ts,reward-state.ts,ladder-presentation.ts,partner-perks.ts,partner-welcome-presentation.ts}` and their uses; access-window logic in `src/server/referral/config.ts`; `src/server/db/referral-coupon.ts`, `partner-milestone-mail.ts`; `src/copy/referral-ladder.ts`; the `milestone_reached` template; `src/components/landing/rewards-section.astro`; tables `milestone_award`, `referral_coupon`, `retained_partner_entitlement` (new migration); early-access and two-date copy; the flag; tests. **E2-03 owns the two-date launch lines in `src/copy/landing.ts`** (`landingCopy.faq.answers.launch` and `landingCopy.final.launch`) and the dates they read (`earlyAccessDate`, `couponLadder.publicLaunchDate` and `launchDates`): it removes the early-access date and every clause that names it, and the one launch date left reads `launch.month` from the settings registry, so it names July 2027. E4-10 does not change those lines *(decided by the tech lead: settled by this entry's Scope in and first acceptance criterion, ADR-003, CI-035, CI-036, CI-038 and the register order)*.
 **Scope out:** referral codes and attribution (kept; changed in E4-04, E4-05); the leaderboard (E4-12).
 **Files:** as listed; new migration.
 **Build:** delete; the confirmed-referral count stays derived from edges.
@@ -780,7 +780,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Depends on:** E1-05 · **Blocked by:** — (PL-OQ-03 only fills the setting)
 **References:** [BP §1, §13] · [BG §4.2] · [ADR-003](../architecture/adr/003-one-launch-date-countdown.md) · mock-up 01 · CI-036 – CI-038
 **Goal:** the site names one launch, "July 2027", and counts down to `launch.at` when it is set.
-**Scope in:** remove every second date; the `Countdown` island (server-rendered values, one-second updates, no live region, static text alternative, hidden when `launch.at` is empty, "Velskins is live" after it); clock injected.
+**Scope in:** remove every second date that remains after E2-03, which owns the two-date launch lines in `src/copy/landing.ts`; in that file E4-10 adds only its countdown keys *(decided by the tech lead: settled by E2-03's Scope in and this entry's Files)*; the `Countdown` island (server-rendered values, one-second updates, no live region, static text alternative, hidden when `launch.at` is empty, "Velskins is live" after it); clock injected.
 **Scope out:** placing it in the hero (E5-02).
 **Files:** `src/islands/Countdown.astro`, `src/islands/countdown.ts` (new), `src/server/settings/` (accessor), `src/copy/landing.ts` (countdown keys).
 **Build:** per ADR-003.
@@ -1378,15 +1378,15 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **References:** [BG §2.4, §5.3] · CI-122 – CI-126
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** search and social metadata for `velskins.com`.
-**Scope in:** titles and descriptions pairing the name with CS2; canonical host from `site.canonicalHost`; sitemap of live routes only; OG cards in the brand (`src/pages/images/og/[key].png.ts`); `public/llms.txt`; `robots.txt`.
+**Scope in:** titles and descriptions pairing the name with CS2; canonical host from `site.canonicalHost`; sitemap of live routes only; OG cards in the brand, from the build-time card generator in `scripts/ci/seo-build-check.ts`, which places them under `public/images/og/` and which `src/server/seo.ts` links to. The route `src/pages/images/og/[key].png.ts` served only price cards, from `src/server/prices/social-card.ts`, and goes with `src/server/prices/` in E2-01, so E9-02 does not own or re-create it *(decided by the tech lead: settled by E2-01's Scope in, CI-116, CI-117 and CI-124)*; `public/llms.txt`; `robots.txt`.
 **Scope out:** —
-**Files:** `src/server/seo.ts`, `src/copy/seo.ts`, `src/pages/sitemap.xml.ts`, `src/pages/images/og/[key].png.ts`, `public/llms.txt`, `src/pages/robots.txt.ts`, `scripts/ci/seo-build-check.ts`.
+**Files:** `src/server/seo.ts`, `src/copy/seo.ts`, `src/pages/sitemap.xml.ts`, `public/llms.txt`, `src/pages/robots.txt.ts`, `scripts/ci/seo-build-check.ts` *(decided by the tech lead: settled by this entry's Scope in)*.
 **Build:** per BG.
 **Security:** —
 **Acceptance criteria:**
 - The sitemap lists exactly the live public routes; every page has a unique title and description.
 - The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
-**Tests:** `test/seo.test.mjs` (updated).
+**Tests:** `test/seo.test.ts` (titles, descriptions, sitemaps, `robots.txt`, `llms.txt` and the cards' tokens), `test/seo-rendered.test.mjs` (unique metadata and canonicals in the built pages) and `test/social-cards.test.ts` (the card generator), all updated. `test/seo.test.mjs` does not exist *(decided by the tech lead: settled by this entry's Scope in and acceptance criteria and the SEO suites in `test/`)*.
 **Docs:** —
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
