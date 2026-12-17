@@ -9,7 +9,7 @@ Status: authoritative. **Founder decision 2026-12-15:** every UI design ticket o
 | Skill | `design-taste-frontend` ("tasteskill 2.5.1"), the only skill in the repository |
 | Source | [github.com/Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill), MIT licence, folder `skills/taste-skill/` |
 | Pinned commit | `952435f63acece7d2fcb4b4d3c1786c1c43603e0` (the head of `main` when this was written) and the `SKILL.md` SHA-256 recorded in `scripts/dev/taste-skill.mjs` |
-| Installer | `npm run taste-skill -- install` and `npm run taste-skill -- check` (copied from the template, made Velskins' by **E1-06**) |
+| Installer | `npm run taste-skill -- install` and `npm run taste-skill -- check` (**E1-06 complete**) |
 | Needs | Node 22 or newer, Git, this repository's Playwright Chromium |
 
 Moving the pin is a founder-authorised change: update the commit and hash in the installer, then run `install` and `check` again.
@@ -35,6 +35,14 @@ npm run taste-skill -- check   --codex-home "$HOME/.codex" --codex-home <path to
 ```
 
 `check` verifies the links, checks that each Codex home discovers the skill without a model call, and renders a local fixture with the skill's screenshot script. **A session on a UI ticket that cannot load the skill reports `BLOCKED:` and stops.**
+
+### Upgrade links from the previous cache
+
+Inspect the `skills/design-taste-frontend` entry under `$HOME/.claude`, `${CODEX_HOME:-$HOME/.codex}`, `$HOME/.agents` and each directory passed as `--codex-home`. Set `skill_link` to one entry's full path at a time and run `ls -ld "$skill_link"`. If it is a symlink, run `readlink "$skill_link"` to print its target, even if the target is missing. Interpret a relative target from the directory containing the link.
+
+Confirm that the target is the previous project's checkout at `$HOME/.cache/<previous-project>/taste-skill/<commit>/skills/taste-skill`. For each confirmed old-cache link, run `[ -L "$skill_link" ] && unlink "$skill_link"`. Leave real directories, links into `$HOME/.cache/velskins` and any other or uncertain targets in place.
+
+Rerun `npm run taste-skill -- install` and then `npm run taste-skill -- check` with the same `--codex-home` arguments on both commands.
 
 ## Order of authority — binding
 

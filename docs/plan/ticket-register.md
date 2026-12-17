@@ -25,7 +25,7 @@
 | 3 | E1-03 | Rename CI workflows, the image and the deployment scripts | Epic E1 — Baseline and tooling | done | auto |
 | 4 | E1-04 | Verify first: Steam OpenID, profile data and limited accounts | Epic E1 — Baseline and tooling | todo | manual |
 | 5 | E1-05 | The settings registry in validated configuration | Epic E1 — Baseline and tooling | done | auto |
-| 6 | E1-06 | The Taste Skill tooling for Velskins | Epic E1 — Baseline and tooling | todo | auto |
+| 6 | E1-06 | The Taste Skill tooling for Velskins | Epic E1 — Baseline and tooling | done | auto |
 | 7 | E2-01 | Remove the price index, price pages and provider showcase | Epic E2 — Remove what Velskins does not use | todo | auto |
 | 8 | E2-02 | Remove the Trust Ledger and the trust pages | Epic E2 — Remove what Velskins does not use | todo | auto |
 | 9 | E2-03 | Remove early access, the reward ladder, coupons and discounts | Epic E2 — Remove what Velskins does not use | todo | auto |
