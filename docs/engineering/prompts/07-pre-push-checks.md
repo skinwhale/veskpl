@@ -26,10 +26,10 @@ Run what CI will run on this diff, and nothing that cannot be affected by it:
 ```
 docker compose -f infra/compose/docker-compose.yml up -d     # when any selected test needs the stack
 npm run check                                                # lint, format, typecheck, security and privacy scans, build
-npm run test:changed -- <each Tests-line file, plus every test file this branch added or changed>
+npm run test:changed -- --wide-within 15 <each Tests-line file, plus every test file this branch added or changed>
 ```
 
-- `npm run test:changed -- --dry-run <files>` prints what it will run and why. It runs exactly the named files and the test files the branch adds or changes, and adds no other test and no privacy or accessibility suite: CI's full suite covers the rest (`docs/engineering/ci-cd.md#local-checks`). `--wide` shows that wider selection; it is not part of this gate.
+- **`--wide-within 15`** runs every test this change reaches (imports, file reads, dependencies, the browser suites for a browser-facing change), the same files CI's full suite would fail on, **when their recorded CI time is 15 minutes or less**. A small change is then caught here in minutes instead of after a CI run. When the wide selection is longer, it runs exactly the named files and the test files the branch adds or changes, and CI's full suite covers the rest (`docs/engineering/ci-cd.md#local-checks`). Its first line says which it chose; report that line. `--dry-run` prints the selection and why each file is in it, and runs nothing.
 - **Skip a check only when it already passed in this session after the last change to the branch** — say when it ran. A merge from `main` counts as a change.
 - **A diff that touches only `docs/**`** runs nothing in CI. Run `npm run format` only.
 - **Never run the full `npm test`** (`docs/engineering/ci-cd.md#local-checks`). CI runs it on the pull request.
@@ -79,7 +79,7 @@ Branch: <branch> · merged main: yes/no · HEAD: <sha>
 | Check | Result | Note |
 |-------|--------|------|
 | npm run check | pass / fail / skipped | <when it ran, or why skipped> |
-| npm run test:changed -- … | … | <files selected> |
+| npm run test:changed -- --wide-within 15 … | … | <wide or default selection, and the files selected> |
 
 ## Fixes made (or "None")
 ## Unrelated failures (or "None")

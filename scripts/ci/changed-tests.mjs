@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { discoverTestFiles, timingsPath } from './shard-plan.mjs';
+import { discoverTestFiles, median, timingsPath } from './shard-plan.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -338,17 +338,49 @@ function defaultBase(root) {
   }
 }
 
+const valueOptions = ['--base', '--wide-within'];
+
 export function parseArguments(argumentsList) {
-  const baseIndex = argumentsList.indexOf('--base');
+  const value = (option) => {
+    const index = argumentsList.indexOf(option);
+    return index === -1 ? undefined : argumentsList[index + 1];
+  };
+  const within = argumentsList.includes('--wide-within')
+    ? String(value('--wide-within'))
+    : undefined;
+  if (within !== undefined && !(Number(within) > 0)) {
+    throw new Error(
+      `--wide-within takes a number of minutes greater than 0, not ${within}`,
+    );
+  }
   return {
-    base: baseIndex === -1 ? undefined : argumentsList[baseIndex + 1],
+    base: value('--base'),
     dryRun: argumentsList.includes('--dry-run'),
     wide: argumentsList.includes('--wide'),
+    wideWithin: within === undefined ? undefined : Number(within),
     named: argumentsList.filter(
       (argument, index) =>
-        !argument.startsWith('--') && argumentsList[index - 1] !== '--base',
+        !argument.startsWith('--') &&
+        !valueOptions.includes(argumentsList[index - 1]),
     ),
   };
+}
+
+/**
+ * Minutes of recorded CI test time for `files`, from the shard plan. A file
+ * with no recorded time counts as the median, as the shard plan counts it.
+ */
+export function recordedMinutes(files, recorded) {
+  const known = Object.values(recorded).filter((seconds) =>
+    Number.isFinite(seconds),
+  );
+  const fallback = known.length > 0 ? median(known) : 0;
+  const seconds = files.reduce(
+    (sum, file) =>
+      sum + (Number.isFinite(recorded[file]) ? recorded[file] : fallback),
+    0,
+  );
+  return seconds / 60;
 }
 
 async function lockfileDependencies(root, base, changedFiles) {
@@ -394,24 +426,52 @@ async function recordedTimings(root) {
 /**
  * What `npm run test:changed` would run in `root`: by default the named files
  * and the branch's added or changed test files; with `wide`, the wider
- * selection. `candidates` is the list `npm test` discovers.
+ * selection; with `wideWithin`, the wider selection when its recorded CI time
+ * is at most that many minutes, and the default selection otherwise, leaving
+ * the rest to CI. `candidates` is the list `npm test` discovers. `note` says
+ * which `wideWithin` chose.
  */
-export async function chooseTests({ root, base, wide, named, candidates }) {
+export async function chooseTests({
+  root,
+  base,
+  wide,
+  wideWithin,
+  named,
+  candidates,
+}) {
   const unknown = named.filter((file) => !candidates.includes(file));
   if (unknown.length > 0) {
     throw new Error(`Not a test file npm test runs: ${unknown.join(', ')}`);
   }
   const changedFiles = changedFilesSince(root, base);
-  const selected = wide
-    ? await selectTests({
-        root,
-        changedFiles,
-        candidates,
-        named,
-        dependencies: await lockfileDependencies(root, base, changedFiles),
-      })
-    : selectBranchTests({ changedFiles, candidates, named });
   const recorded = await recordedTimings(root);
+  const narrow = () => selectBranchTests({ changedFiles, candidates, named });
+  let selected;
+  let note = null;
+  if (wide || wideWithin !== undefined) {
+    const wider = await selectTests({
+      root,
+      changedFiles,
+      candidates,
+      named,
+      dependencies: await lockfileDependencies(root, base, changedFiles),
+    });
+    if (wide) {
+      selected = wider;
+    } else {
+      const minutes = recordedMinutes([...wider.keys()], recorded ?? {});
+      const about = `${wider.size} files, about ${Math.ceil(minutes)} min of recorded CI test time`;
+      if (minutes <= wideWithin) {
+        selected = wider;
+        note = `Wide selection (${about}) fits within ${wideWithin} min, so it runs here.`;
+      } else {
+        selected = narrow();
+        note = `Wide selection (${about}) is over ${wideWithin} min, so CI's full suite covers it; only the default selection runs here.`;
+      }
+    }
+  } else {
+    selected = narrow();
+  }
   const unrecorded = recorded ? unrecordedTests(candidates, recorded) : [];
   if (
     unrecorded.length > 0 &&
@@ -424,10 +484,11 @@ export async function chooseTests({ root, base, wide, named, candidates }) {
     );
     return {
       changedFiles,
+      note,
       selected: new Map([...selected].sort(([a], [b]) => a.localeCompare(b))),
     };
   }
-  return { changedFiles, selected };
+  return { changedFiles, note, selected };
 }
 
 async function main() {
@@ -435,20 +496,23 @@ async function main() {
     base = defaultBase(projectRoot),
     dryRun,
     wide,
+    wideWithin,
     named,
   } = parseArguments(process.argv.slice(2));
-  const { changedFiles, selected } = await chooseTests({
+  const { changedFiles, note, selected } = await chooseTests({
     root: projectRoot,
     base,
     wide,
+    wideWithin,
     named,
     candidates: await discoverTestFiles(projectRoot),
   });
   console.log(
     `${changedFiles.length} files changed since ${base}. ${
-      wide
+      note ??
+      (wide
         ? "Wide selection (--wide): what CI's full suite covers for this change; not a gate."
-        : 'Selection: the named files and the test files this branch added or changed. CI runs the full suite.'
+        : 'Selection: the named files and the test files this branch added or changed. CI runs the full suite.')
     }`,
   );
   if (selected.size === 0) {

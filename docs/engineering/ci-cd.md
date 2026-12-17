@@ -26,6 +26,7 @@ own Velskins test role.
 | `npm run test:changed -- <files>` | Exactly the files named (the ticket's Tests line plus any test a finding names) and the test files the branch adds or changes. Nothing else, except `test/ci-sharding.test.mjs` while a test file has no recorded time ([below](#refreshing-the-shard-plan)) |
 | `npm run test:changed -- --base <commit> <files>` | As above, but the added or changed test files count from `<commit>` instead of `main`. Fix-and-verify rounds use the commit their findings were raised against (`prompts/04-fix-and-verify.md`), so a round tests its own fixes; implementation and pre-push count from `main` |
 | `npm run test:changed -- --wide <files>` | Every test the change reaches (imports, file reads, dependencies, browser suites). Not part of any gate |
+| `npm run test:changed -- --wide-within 15 <files>` | The `--wide` selection when its recorded CI time (`scripts/ci/shard-timings.json`) is 15 minutes or less; otherwise the default selection. The pre-push gate (`prompts/07-pre-push-checks.md`) uses it, so a small change is caught locally instead of after a CI run, and a large one is left to CI |
 | `npm run test:changed -- --dry-run [--wide] <files>` | Prints the selection and reasons; runs nothing |
 
 **The local gate runs the ticket's own tests; CI runs the full suite on the pull request.** A test outside the Tests line that the change breaks is caught in CI and handled by `05-ci-triage.md`. To reproduce a CI failure, run the failing file (`COVERAGE_SOURCE_MAPS=1 npm test -- <file>`).
