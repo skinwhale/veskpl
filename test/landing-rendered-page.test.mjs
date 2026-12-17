@@ -382,12 +382,10 @@ test('there is no separate AMOE POST route', async () => {
   );
 });
 
-test('the landing page ships only the theme toggle and signup form islands', async () => {
-  // Measured from the built-and-served output. The landing page carries two
-  // islands — the theme toggle (its inline bootstrap plus its island script) and
-  // the signup form (E3-05) — plus the first-party page-view emitter (E10-01)
-  // and Cloudflare's Turnstile loader. Every script must fit an approved
-  // source; a third island or a stray script fails.
+test('the landing page ships only the signup form island', async () => {
+  // The built landing page carries the signup form (E3-05), the first-party
+  // page-view emitter (E10-01) and Cloudflare's Turnstile loader. The script
+  // inventory also includes the structured data block.
   const { body } = await renderLanding({ flags: [signupOn] });
 
   const scripts = [

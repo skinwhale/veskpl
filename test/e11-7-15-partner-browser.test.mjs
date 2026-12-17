@@ -46,9 +46,9 @@ import { connectBrowser } from './helpers/site-theme.mjs';
 // - the copy rules over the text a person reads: never-use terms (the
 //   brief's banned words included), exclamation marks, unfilled
 //   placeholders, urgency wording and sentence case;
-// - no new island: no custom element beyond ADR-001's three is defined, no
-//   framework island hydrates, and the programme's own pages define only
-//   the theme toggle;
+// - no new island: only registered custom elements may be defined, no
+//   framework island hydrates, and the programme's own pages define no
+//   islands;
 // - every new and changed email, rendered from the seeded programme, fits
 //   every design width under 600px (finding E2).
 // Each check fails on a planted defect. Evidence:
@@ -388,7 +388,7 @@ test('copy: every partner programme state reads under the copy rules, the brief�
   assert.deepEqual(found, []);
 });
 
-test('islands: no partner programme state defines a fourth island, and the programme’s own pages mount only the theme toggle', async () => {
+test('islands: partner programme states use only registered islands, and the programme’s own pages mount none', async () => {
   const found = await eachState(async (state, document) => {
     const { context, page } = await openState(state, document, {
       colorScheme: 'light',
