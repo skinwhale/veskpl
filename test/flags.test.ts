@@ -8,6 +8,7 @@ import { basename, join } from 'node:path';
 import test from 'node:test';
 
 import type { AuditRecordInput } from '../src/server/audit/types.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
 import {
   createCampaignFlagRepository,
   type CampaignFlagRepository,
@@ -703,7 +704,7 @@ test('PostgreSQL lists only unregistered keys, in key order and within the bound
   ]);
 });
 
-test('the boot report exits cleanly within ten seconds while PostgreSQL holds the flag table lock', async (t) => {
+test('the production config command reports unregistered flags once and exits cleanly under a table lock', async (t) => {
   const fixture = await createDatabaseFixture();
   t.after(async () => {
     await fixture.applicationDatabase.close();
@@ -711,24 +712,41 @@ test('the boot report exits cleanly within ten seconds while PostgreSQL holds th
   });
   const repository = createCampaignFlagRepository(fixture.applicationDatabase);
   await repository.set('prices.pages', true, 'test-operator');
+
+  const boot = () =>
+    promisify(execFile)(process.execPath, ['./src/server/config.ts'], {
+      cwd: new URL('..', import.meta.url),
+      env: {
+        ADMIN_CREDENTIAL: 'local-test-admin-credential-32-chars',
+        ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        DATABASE_URL: fixture.applicationUrl,
+        EMAIL_BASE_URL: 'http://localhost:4321',
+        EMAIL_TOKEN_SECRET: 'local-only-email-token-secret-32-chars',
+        IP_PREFIX_PEPPER: 'local-test-prefix-pepper',
+        REFERRAL_SIGNING_SECRET: 'local-test-referral-signing-secret',
+        NODE_ENV: 'test',
+        RESEND_API_KEY: 'local-test-resend-key',
+        RESEND_WEBHOOK_SECRET: 'whsec_bG9jYWwtb25seS1yZXNlbmQtd2ViaG9vay1rZXk=',
+        BREVO_WEBHOOK_TOKEN: 'local-only-brevo-webhook-token-32-chars',
+        RESEND_DKIM_EXPECTED_VALUE: 'p=local-test-public-key',
+        RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
+        RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
+        RESEND_SENDING_DOMAIN: productionResendSendingDomain,
+        TURNSTILE_SECRET_KEY: 'local-test-turnstile-secret',
+      },
+      timeout: 10_000,
+    });
+  const reachable = await boot();
+  assert.equal(reachable.stdout, '');
+  assert.equal(reachable.stderr, 'Unregistered campaign flags: prices.pages\n');
+
   const locker = await fixture.database.connect();
   try {
     await locker.execute({ text: 'BEGIN' });
     await locker.execute({
       text: 'LOCK TABLE campaign_flag IN ACCESS EXCLUSIVE MODE',
     });
-    const { stdout, stderr } = await promisify(execFile)(
-      process.execPath,
-      [
-        '--input-type=module',
-        '--eval',
-        "import { reportUnregisteredFlags } from './src/server/flags/boot-report.ts'; await reportUnregisteredFlags(process.env.DATABASE_URL);",
-      ],
-      {
-        env: { ...process.env, DATABASE_URL: fixture.applicationUrl },
-        timeout: 10_000,
-      },
-    );
+    const { stdout, stderr } = await boot();
     assert.equal(stdout, '');
     assert.equal(stderr.trim(), bootNotice);
   } finally {
