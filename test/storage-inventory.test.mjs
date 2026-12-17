@@ -57,7 +57,7 @@ function reconcileInventory(inventory, allowlist, files) {
     Object.keys(allowlist).filter((key) =>
       /storage|themePreference/iu.test(key),
     ),
-    ['themePreference'],
+    [],
   );
   const processorStorage = allowlist.thirdPartyRequests.find(
     (entry) => entry.host === 'challenges.cloudflare.com',
@@ -70,25 +70,15 @@ function reconcileInventory(inventory, allowlist, files) {
   });
   assert.deepEqual(entries, [
     [
-      `\`${allowlist.themePreference.storageKey}\``,
-      'Local storage',
-      'Remembers your light or dark theme choice',
-    ],
-    [
       `\`${processorStorage.key}\``,
       'Cloudflare local storage',
       'Helps secure a form when its Turnstile widget runs',
     ],
   ]);
-  assert.deepEqual(writes, [
-    {
-      path: 'src/islands/theme-toggle.ts',
-      key: allowlist.themePreference.storageKey,
-    },
-  ]);
+  assert.deepEqual(writes, []);
 }
 
-test('the two-entry inventory reconciles with the unchanged source write and Turnstile contract', async () => {
+test('the one-entry inventory reconciles with zero source writes and the Turnstile contract', async () => {
   const inventory = await read('src/content/privacy-storage.md');
   const privacy = await read('src/content/privacy.md');
   const allowlist = JSON.parse(await read('scripts/ci/privacy-allowlist.json'));
@@ -112,15 +102,10 @@ test('a planted second storage write fails the inventory reconciliation and the 
   assert.match(fixture.diagnostic, /cookie-storage/u);
   assert.throws(
     () =>
-      reconcileInventory(
-        inventory,
-        allowlist,
-        files.map((file) =>
-          file.path === fixture.path
-            ? { ...file, content: fixture.content }
-            : file,
-        ),
-      ),
+      reconcileInventory(inventory, allowlist, [
+        ...files.filter((file) => file.path !== fixture.path),
+        { path: fixture.path, content: fixture.content },
+      ]),
     /Expected values to be strictly deep-equal/u,
   );
 });

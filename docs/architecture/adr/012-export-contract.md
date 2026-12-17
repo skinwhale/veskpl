@@ -6,7 +6,7 @@
 
 **Decision.** The site produces exactly those two files. The schemas are copied character for character into `src/server/export/contract.ts` and tested against the snapshot in `docs/sources/main-platform/`. Output is deterministic and byte-identical on re-runs. The Valstara exports are removed. No member list is handed over beyond the contract.
 
-**Consequences.** E6-01, E6-02, E6-03. A change to the main spec is a change here, tracked by the snapshot hash.
+**Consequences.** E2-08 removes both legacy exports and their rehearsal and freeze tooling. The final-reminder audit action stays with the reminder. E6-01, E6-02 and E6-03 build the contract, export and launch procedure. A change to the main spec is a change here, tracked by the snapshot hash.
 
 **Sources.** Main spec §1, §2.1 · TD §15.
 **Open parts.** Who and what is exported: PL-OQ-09; `displayName`: OQ-19; freeze timing: PL-OQ-15.

@@ -64,8 +64,7 @@ export function hostOf(value) {
 // opaque-origin frame) are part of the Turnstile sanction, including the
 // self-test an interactive challenge runs. What must hold is the outcome:
 // no cookie is left, and nothing is left stored but `cf.turnstile.u` in
-// Cloudflare's frames and the theme key on the site's own origin. The
-// site's own code may touch only the theme key.
+// Cloudflare's frames. Any storage activity on the site's origin is a finding.
 export function pageFindings(
   {
     requests,
@@ -76,7 +75,7 @@ export function pageFindings(
     protectedForms,
     html,
   },
-  { turnstileHost, turnstileKey, themeKey },
+  { turnstileHost, turnstileKey },
 ) {
   const isTurnstile = (host) =>
     host === turnstileHost || (host ?? '').endsWith(`.${turnstileHost}`);
@@ -101,10 +100,8 @@ export function pageFindings(
     findings.push(`cookie ${cookie.name} on ${cookie.domain}`);
   for (const entry of storage) {
     const allowed =
-      entry.origin === siteOrigin
-        ? entry.key === themeKey
-        : protectedForms > 0 &&
-          (entry.origin === 'null' || isTurnstile(hostOf(entry.origin)));
+      protectedForms > 0 &&
+      (entry.origin === 'null' || isTurnstile(hostOf(entry.origin)));
     if (!allowed)
       findings.push(
         `storage ${entry.method} ${entry.key ?? '(all keys)'} on ${entry.origin}`,
@@ -112,10 +109,9 @@ export function pageFindings(
   }
   for (const entry of persisted) {
     const allowed =
-      (entry.origin === siteOrigin && entry.key === themeKey) ||
-      (protectedForms > 0 &&
-        isTurnstile(hostOf(entry.origin)) &&
-        entry.key === turnstileKey);
+      protectedForms > 0 &&
+      isTurnstile(hostOf(entry.origin)) &&
+      entry.key === turnstileKey;
     if (!allowed)
       findings.push(
         `left stored ${entry.area} ${entry.key} on ${entry.origin}`,
@@ -352,7 +348,6 @@ async function main() {
   const policy = {
     turnstileHost: turnstile.host,
     turnstileKey: turnstile.disclosureContract.processorStorage.key,
-    themeKey: allowlist.themePreference.storageKey,
   };
   // Paths given on the command line are opened alone, to re-check a few.
   const requested = process.argv.slice(2);

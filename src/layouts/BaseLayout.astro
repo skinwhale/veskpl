@@ -4,9 +4,7 @@ import Button from '../components/button.astro';
 import Container from '../components/container.astro';
 import Icon from '../components/icon.astro';
 import { layoutCopy as englishLayout } from '../copy/layout.ts';
-import ThemeToggle from '../islands/ThemeToggle.astro';
 import PageViewEmitter from './page-view-emitter.astro';
-import { themeBootstrapScript } from '../islands/theme-toggle.ts';
 import { seoCopy } from '../copy/seo.ts';
 import {
   supportedLanguages,
@@ -34,13 +32,9 @@ import '../styles/motion.css';
 interface Props {
   title: string;
   description: string;
-  // Legal pages ship no client JavaScript beyond the page-view
-  // emitter (E9-02, E9-03, E9-04), so they render the shell without the toggle
-  // and are always light.
-  themeToggle?: boolean;
 }
 
-const { title, description, themeToggle = true } = Astro.props;
+const { title, description } = Astro.props;
 const pageLanguage = Astro.locals.pageLanguage;
 const language = pageLanguage?.language ?? 'en';
 const { layoutCopy } = pageCopy(pageLanguage, 'layout', {
@@ -94,7 +88,7 @@ const joinLabelIsLong =
 ---
 
 <!doctype html>
-<html lang={language}>
+<html lang={language} data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -141,7 +135,6 @@ const joinLabelIsLong =
       type="font/woff2"
       crossorigin
     />
-    {themeToggle && <script is:inline set:html={themeBootstrapScript} />}
   </head>
   <body>
     <a class="skip-link" href="#main">{layoutCopy.skipToContent}</a>
@@ -216,7 +209,6 @@ const joinLabelIsLong =
                   ))
                 }
               </nav>
-              {themeToggle && <ThemeToggle />}
             </div>
           </div>
           {
@@ -601,7 +593,7 @@ const joinLabelIsLong =
   }
 
   /* The menu's name stays in the button's accessible name only: visually
-     hidden, anchored to the right edge as the theme toggle's label is, so
+     hidden and anchored to the right edge so
      the hidden text never extends the page or reads as clipped. */
   .site-language-toggle__hidden,
   .site-language-toggle__name {
@@ -1123,7 +1115,7 @@ const joinLabelIsLong =
       display: block;
     }
 
-    /* Once closed, the compact panel leaves the theme control in the row. */
+    /* Flatten the compact menu wrappers in the desktop header. */
     .site-menu--mobile,
     .site-mobile-menu__content {
       display: contents;

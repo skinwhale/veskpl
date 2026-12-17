@@ -2,10 +2,9 @@
 // the programme the local seed writes (scripts/seed-partner-programme.ts) in
 // a scratch database. Evidence: docs/testing/e11-7-partner-programme-audit.md.
 //
-// - The cookie inventory has two entries, and the islands are three.
+// - The storage inventory has one entry, and the islands are two.
 // - The reward-gating enumeration, re-run over the seeded programme: no
-//   coupon is settled, only the cheap confirmation reward settles, and the
-//   attribution export carries every coupon held.
+//   coupon is settled, only the cheap confirmation reward settles.
 // - Every new and changed email template, rendered from the seeded database
 //   through the dispatch path, follows the copy rules, links only to the
 //   site, loads nothing from elsewhere and names no other person.
@@ -19,10 +18,6 @@ import { promisify } from 'node:util';
 import { emailPreviewRenderers } from '../scripts/design/email-previews.ts';
 import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { siteOrigin } from '../src/server/seo.ts';
-import {
-  attributionExportJsonFile,
-  exportAttribution,
-} from '../src/server/partner/attribution-export.ts';
 import { partnerDigestTemplate } from '../src/server/partner/config.ts';
 import {
   couponTransitions,
@@ -91,22 +86,18 @@ function tableEntries(markdown: string): string[][] {
     .slice(2);
 }
 
-test('the cookie inventory has two entries, and the islands are three', async () => {
+test('the storage inventory has one entry, and the islands are two', async () => {
   // The published inventory, which /privacy and /privacy/storage render.
   const inventory = tableEntries(await read('src/content/privacy-storage.md'));
   assert.deepEqual(
     inventory.map((entry) => entry[0]),
-    ['`valstara-theme`', '`cf.turnstile.u`'],
+    ['`cf.turnstile.u`'],
   );
-  // ADR-001's three islands, and no fourth.
+  // The two remaining islands.
   const islands = (await readdir(new URL('../src/islands/', import.meta.url)))
     .filter((name) => name.endsWith('.astro'))
     .sort();
-  assert.deepEqual(islands, [
-    'Leaderboard.astro',
-    'SignupForm.astro',
-    'ThemeToggle.astro',
-  ]);
+  assert.deepEqual(islands, ['Leaderboard.astro', 'SignupForm.astro']);
   // No partner page or route mounts an island or hydrates a component.
   async function sources(directory: string): Promise<string[]> {
     const entries = await readdir(
@@ -136,7 +127,7 @@ test('the cookie inventory has two entries, and the islands are three', async ()
   }
 });
 
-test('reward gating over the seeded programme: no coupon settles, only the cheap confirmation reward settles, and the export carries every coupon held', async () => {
+test('reward gating over the seeded programme: no coupon settles, only the cheap confirmation reward settles', async () => {
   // The enumerations the reward-gating suites assert, unchanged.
   assert.deepEqual(
     couponTransitions.map(({ from, to }) => `${from}->${to}`),
@@ -172,36 +163,6 @@ test('reward gating over the seeded programme: no coupon settles, only the cheap
     "SELECT count(*)::int AS count FROM milestone_award WHERE state = 'settled'",
   );
   assert.equal(awards[0]!.count, 0);
-
-  // The attribution export of the seeded programme: every coupon held with
-  // its expiry, welcome discounts only on partner edges, voids flagged.
-  const chunks = new Map<string, string>();
-  await exportAttribution(fixture.app, actor, async (file, chunk) => {
-    chunks.set(file, (chunks.get(file) ?? '') + chunk);
-  });
-  const exported = JSON.parse(chunks.get(attributionExportJsonFile)!) as {
-    coupons: { state: string; expires_at: string; percent: number }[];
-    referrals: {
-      referrer_type: string;
-      welcome_discount_pct: number | null;
-      voided: boolean;
-    }[];
-    partners: { status: string }[];
-  };
-  const storedHeld = coupons.find((row) => row.state === 'held')!.count;
-  assert.equal(exported.coupons.length, storedHeld);
-  for (const coupon of exported.coupons) {
-    assert.equal(coupon.state, 'held');
-    assert.ok(coupon.expires_at);
-  }
-  assert.ok(exported.referrals.some((referral) => referral.voided));
-  for (const referral of exported.referrals)
-    if (referral.referrer_type === 'member' || referral.voided)
-      assert.equal(referral.welcome_discount_pct, null);
-  assert.deepEqual(
-    [...new Set(exported.partners.map((partner) => partner.status))].sort(),
-    ['active', 'paused', 'terminated'],
-  );
 });
 
 const decode = (value: string) =>

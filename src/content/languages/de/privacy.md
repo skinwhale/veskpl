@@ -57,14 +57,13 @@ Wir haben unseren Sitz in Hongkong, außerhalb der Europäischen Union und des V
 
 ## Übersicht über Cookies und Speicher im Browser
 
-Diese Website legt zwei Einträge im Speicher deines Browsers an und setzt keine Cookies:
+Diese Website legt einen Eintrag im Speicher deines Browsers an und setzt keine Cookies:
 
 | Name             | Art                             | Zweck                                                             |
 | ---------------- | ------------------------------- | ----------------------------------------------------------------- |
-| `valstara-theme` | Lokaler Speicher                | Merkt sich, ob du das helle oder das dunkle Design gewählt hast   |
 | `cf.turnstile.u` | Lokaler Speicher von Cloudflare | Hilft, ein Formular abzusichern, wenn sein Turnstile-Widget läuft |
 
-Die Wahl des Designs dient nur der Funktion und identifiziert dich nicht. Cloudflare Turnstile liest und schreibt `cf.turnstile.u` nur, wenn das Widget eines geschützten Formulars läuft; es schützt das Formular, das du sendest, vor Missbrauch. Für diese Absicherung des Formulars stützen wir uns auf die Ausnahme für unbedingt erforderliche Speicherung nach Artikel 5(3). Die Website setzt kein Tracking-Cookie und nutzt keinen Werbe-Tracker. Deshalb hat die Website kein Cookie-Banner.
+Cloudflare Turnstile liest und schreibt `cf.turnstile.u` nur, wenn das Widget eines geschützten Formulars läuft; es schützt das Formular, das du sendest, vor Missbrauch. Für diese Absicherung des Formulars stützen wir uns auf die Ausnahme für unbedingt erforderliche Speicherung nach Artikel 5(3). Die Website setzt kein Tracking-Cookie und nutzt keinen Werbe-Tracker. Deshalb hat die Website kein Cookie-Banner.
 
 Die [vollständige Übersicht über Cookies und Speicher im Browser](/privacy/storage) erklärt, warum kein Banner nötig ist, und welche Prüfungen dafür sorgen, dass das so bleibt.
 

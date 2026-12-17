@@ -62,7 +62,6 @@ const playwrightImage =
 const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const islandElements = new Set([
   'valstara-signup-form',
-  'valstara-theme-toggle',
   'valstara-leaderboard',
 ]);
 
@@ -329,7 +328,7 @@ async function islandIssues(page, state) {
   for (const name of defined) {
     if (!islandElements.has(name))
       issues.push(`${state.state}: a fourth island <${name}>`);
-    else if (programmePage && name !== 'valstara-theme-toggle')
+    else if (programmePage)
       issues.push(`${state.state}: the programme page mounts <${name}>`);
   }
   if (frameworkIslands > 0)

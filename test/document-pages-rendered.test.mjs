@@ -297,9 +297,7 @@ test('exactly one H1, from the content, framed by the eyebrow and the summary', 
   }
 });
 
-test('these pages ship no client JavaScript beyond the page-view emitter and theme toggle', async () => {
-  const { themeBootstrapScript } =
-    await import('../src/islands/theme-toggle.ts');
+test('these pages ship no client JavaScript beyond the page-view emitter', () => {
   for (const route of routes) {
     let page = html.get(route);
     const dataBlocks = [
@@ -314,24 +312,13 @@ test('these pages ship no client JavaScript beyond the page-view emitter and the
       );
     assert.ok(emitter, `${route} needs the page-view emitter`);
     page = page.replace(emitter[0], '');
-    if (rulesRoutes.includes(route)) {
-      // Rules pages keep the shell's theme toggle, unchanged.
-      page = page.replace(`<script>${themeBootstrapScript}</script>`, '');
-      const modules = [
-        ...page.matchAll(/<script type="module">([\s\S]*?)<\/script>/gu),
-      ];
-      assert.equal(modules.length, 1, route);
-      assert.match(modules[0][1], /valstara-theme-toggle/u);
-      page = page.replace(modules[0][0], '');
-      assert.equal(page.match(/<valstara-theme-toggle\b/gu)?.length, 1);
-    }
     assert.doesNotMatch(page, /<script\b/iu, `${route} ships extra script`);
     assert.doesNotMatch(
       page,
       /\son[a-z]+=/iu,
       `${route} has an inline handler`,
     );
-    assert.doesNotMatch(page, /<valstara-(?!theme-toggle)/u, route);
+    assert.doesNotMatch(page, /<valstara-/u, route);
   }
 });
 

@@ -1,6 +1,0 @@
-// removed by E2-07
-
-| `themeToggleCopy.darkSelected` | Dark theme selected. | Mörkt tema valt. |
-| `themeToggleCopy.lightSelected` | Light theme selected. | Ljust tema valt. |
-| `themeToggleCopy.useDark` | Use dark theme | Använd mörkt tema |
-| `themeToggleCopy.useLight` | Use light theme | Använd ljust tema |

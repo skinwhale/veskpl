@@ -185,7 +185,7 @@ async function pageBackground(page) {
   );
 }
 
-test('the landing page renders every section, in light and dark, at both extremes', async () => {
+test('the landing page renders every section, under a light and a dark browser preference, at both extremes', async () => {
   const backgroundsByTheme = {};
 
   for (const colorScheme of ['light', 'dark']) {
@@ -236,8 +236,8 @@ test('the landing page renders every section, in light and dark, at both extreme
     await context.close();
   }
 
-  // The theme actually changes the rendered page: the two grounds differ.
-  assert.notEqual(backgroundsByTheme.light, backgroundsByTheme.dark);
+  // The site is dark-only (ADR-010): the browser preference does not change the ground.
+  assert.equal(backgroundsByTheme.light, backgroundsByTheme.dark);
 });
 
 test('the ref-less landing response varies only by flag generation while ref bypasses', async () => {
@@ -327,7 +327,7 @@ test('header Join retains the signup email focus from below the hero', async () 
         await openMenu.waitFor();
         const join = page.locator('header a[href="#join"]');
         // Keep the Chromium tab count and allow Firefox's popover tab order.
-        const tabLimit = compactBrowser === browser ? 5 : 14;
+        const tabLimit = compactBrowser === browser ? 4 : 14;
         for (let stop = 0; stop < tabLimit; stop += 1) {
           await page.keyboard.press('Tab');
           if (

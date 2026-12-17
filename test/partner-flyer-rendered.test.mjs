@@ -536,9 +536,7 @@ test('the flyer prints on exactly one page at A4 and US Letter, and its printed 
     assert.deepEqual(await context.cookies(), []);
     assert.deepEqual(
       await page.evaluate(() => [
-        Object.keys(globalThis.localStorage).filter(
-          (key) => key !== 'valstara-theme',
-        ),
+        Object.keys(globalThis.localStorage),
         Object.keys(globalThis.sessionStorage),
       ]),
       [[], []],

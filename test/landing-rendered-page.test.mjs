@@ -409,7 +409,7 @@ test('the landing page ships only the theme toggle and signup form islands', asy
     script.attributes.includes('type="application/ld+json"'),
   );
 
-  assert.equal(theme.length, 2, 'the two theme-toggle scripts ship');
+  assert.equal(theme.length, 0, 'no theme script ships');
   assert.equal(signupIsland.length, 1, 'exactly one signup form island ships');
   assert.equal(turnstileLoader.length, 1, 'the Turnstile loader ships once');
   assert.equal(

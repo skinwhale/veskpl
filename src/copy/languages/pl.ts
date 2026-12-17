@@ -21,7 +21,6 @@ import * as security from './pl/security.ts';
 import * as seo from './pl/seo.ts';
 import * as signup from './pl/signup.ts';
 import * as survey from './pl/survey.ts';
-import * as theme_toggle from './pl/theme-toggle.ts';
 import * as unsubscribe from './pl/unsubscribe.ts';
 import * as verification from './pl/verification.ts';
 import * as webhooks from './pl/webhooks.ts';
@@ -50,7 +49,6 @@ export default {
   seo,
   signup,
   survey,
-  'theme-toggle': theme_toggle,
   unsubscribe,
   verification,
   webhooks,

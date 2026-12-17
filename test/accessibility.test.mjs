@@ -517,7 +517,7 @@ test('the site shell passes the layout checks on every rendered page', async () 
   ]);
 });
 
-test('legal pages fit mobile and desktop, and stay light for a dark system setting', async () => {
+test('legal pages fit mobile and desktop, and render the same for a light and a dark system setting', async () => {
   const backgrounds = new Map();
   for (const colorScheme of themes) {
     const context = await browser.newContext({ colorScheme });
@@ -546,7 +546,7 @@ test('legal pages fit mobile and desktop, and stay light for a dark system setti
     await context.close();
   }
   for (const route of ['/terms', '/privacy', '/privacy/storage']) {
-    // No theme switch and no script there, so they stay on the light theme.
+    // The site is dark-only (ADR-010): the system setting does not change these pages.
     assert.equal(
       backgrounds.get(`${route}:light`),
       backgrounds.get(`${route}:dark`),
@@ -760,14 +760,6 @@ test('tab order follows the visual reading order with no focus trap', async () =
   const page = await context.newPage();
   await stubTurnstileScript(page);
   await page.goto(browserOrigin, { waitUntil: 'load' });
-
-  // The theme toggle enables its button once hydrated; wait so the focus order
-  // reflects the interactive page rather than a transient disabled state.
-  await page.waitForFunction(
-    () =>
-      globalThis.document.querySelector('valstara-theme-toggle button')
-        ?.disabled === false,
-  );
 
   const focusableSelector = [
     'a[href]',

@@ -8,6 +8,5 @@
 | `category_preference`, `source` |
 | `marketing_consent_at`, `marketing_consent_version`, `marketing_consent_source` |
 | `access_window` |
-| `subslush_customer` |
 
 **E10-04 admin CSV encoding.**

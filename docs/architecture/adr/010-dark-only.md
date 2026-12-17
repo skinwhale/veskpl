@@ -6,6 +6,6 @@
 
 **Decision.** One dark theme. No toggle, no `prefers-color-scheme` light variant, no storage write. Paper-50 only where the design spec says.
 
-**Consequences.** E2-08 removes the toggle; E3-01 removes the light tokens; the privacy gate's storage allowlist becomes empty.
+**Consequences.** E2-08 removes the toggle and renders the dark theme on the server. The privacy gate allows zero first-party browser-storage keys. E3-01 removes the light tokens.
 
 **Sources.** BG §6.4 · mock-up 00.

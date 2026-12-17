@@ -17,7 +17,6 @@ test('the verification survey submits inline without adding a fourth island', as
   assert.deepEqual(islands.filter((path) => path.endsWith('.astro')).sort(), [
     'Leaderboard.astro',
     'SignupForm.astro',
-    'ThemeToggle.astro',
   ]);
   assert.doesNotMatch(page, /localStorage|sessionStorage|document\.cookie/u);
 });

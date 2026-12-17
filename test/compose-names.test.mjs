@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { promisify } from 'node:util';
 
@@ -75,18 +74,6 @@ test('the local Compose stack has its own project, resources, host ports and dat
       'archive_command=pgbackrest --stanza=velskins archive-push %p',
     ),
   );
-  const rehearsal = await readFile(
-    new URL('../scripts/rehearse-cutover.ts', import.meta.url),
-    'utf8',
-  );
-  const snapshotCommands = Array.from(
-    rehearsal.matchAll(/'--stanza=([a-z0-9-]+)',\s*'(backup|info)'/gu),
-    ([, stanza, command]) => [command, stanza],
-  );
-  assert.deepEqual(snapshotCommands, [
-    ['backup', 'velskins'],
-    ['info', 'velskins'],
-  ]);
 
   for (const [connection, role, database] of [
     [

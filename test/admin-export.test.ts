@@ -88,9 +88,9 @@ async function subscriber(
       referral_tier, referral_code, confirmed_referrals,
       category_preference, source, marketing_consent_at,
       marketing_consent_version, marketing_consent_source,
-      access_window, subslush_customer
+      access_window
     ) VALUES (
-      $1,$2,$2,'example.test',$3,2,$4,4,$5,$6,$7,$8,$9,'wave-2',true
+      $1,$2,$2,'example.test',$3,2,$4,4,$5,$6,$7,$8,$9,'wave-2'
     )`,
     values: [
       id,
@@ -138,7 +138,7 @@ test('CSV columns match the documented handoff payload and encode nullable, arra
   );
   assert.equal(
     csvHeader(),
-    'email,email_normalised,referral_tier,referral_code,confirmed_referrals,category_preference,source,marketing_consent_at,marketing_consent_version,marketing_consent_source,access_window,subslush_customer\r\n',
+    'email,email_normalised,referral_tier,referral_code,confirmed_referrals,category_preference,source,marketing_consent_at,marketing_consent_version,marketing_consent_source,access_window\r\n',
   );
   const model = await readFile(
     new URL('../test/fixtures/legacy/admin-csv-columns.txt', import.meta.url),
@@ -171,9 +171,8 @@ test('CSV columns match the documented handoff payload and encode nullable, arra
       marketing_consent_version: 'v1',
       marketing_consent_source: 'signup',
       access_window: 'wave-2',
-      subslush_customer: false,
     }),
-    'case@example.test,case@example.test,2,REFCODE,4,"[""skin"",""hair""]","source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup,wave-2,false\r\n',
+    'case@example.test,case@example.test,2,REFCODE,4,"[""skin"",""hair""]","source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup,wave-2\r\n',
   );
 });
 
