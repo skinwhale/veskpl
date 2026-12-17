@@ -28,10 +28,10 @@
 | 6 | E1-06 | The Taste Skill tooling for Velskins | Epic E1 — Baseline and tooling | done | auto |
 | 7 | E2-01 | Remove the price index, price pages and provider showcase | Epic E2 — Remove what Velskins does not use | done | auto |
 | 8 | E2-02 | Remove the Trust Ledger and the trust pages | Epic E2 — Remove what Velskins does not use | done | auto |
-| 9 | E2-03 | Remove early access, the reward ladder, coupons and discounts | Epic E2 — Remove what Velskins does not use | todo | auto |
-| 10 | E2-04 | Remove student ambassadors, the partner flyer and the partner kit | Epic E2 — Remove what Velskins does not use | todo | auto |
-| 11 | E2-06 | Remove the survey | Epic E2 — Remove what Velskins does not use | todo | auto |
-| 12 | E2-08 | Remove the theme toggle, the Subslush legacy and the store hand-off export | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 9 | E2-08 | Remove the theme toggle, the Subslush legacy and the store hand-off export | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 10 | E2-03 | Remove early access, the reward ladder, coupons and discounts | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 11 | E2-04 | Remove student ambassadors, the partner flyer and the partner kit | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 12 | E2-06 | Remove the survey | Epic E2 — Remove what Velskins does not use | todo | auto |
 | 13 | GATE-1 | QA gate 1 — E1 + E2 | E1 + E2 | todo | auto |
 | 14 | E3-01 | Crimson Ledger design tokens | Epic E3 — Brand foundation | todo | auto |
 | 15 | E3-02 | Self-hosted Schibsted Grotesk, IBM Plex Sans and IBM Plex Mono | Epic E3 — Brand foundation | todo | auto |

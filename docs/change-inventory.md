@@ -150,7 +150,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-100 | Umami, cookieless, no personal data in events | REBRAND | — | [BP §11] | E9-01 |
 | CI-101 | Event registry (`page_view`, `signup_submitted`, …) | CHANGE | Steam sign-in started/completed, e-mail submitted, verified, referral confirmed, giveaway entered, partner applied, comparison changed | [BP §11] | E9-01 |
 | CI-102 | UTM convention and check | KEEP | — | — | E9-01 |
-| CI-103 | Valstara attribution export (`attribution.json` + four CSVs, format `valstara-attribution-export`) | REMOVE | Replaced by the JSON Lines contract | [main: specs §2.1] | E6-02 |
+| CI-103 | Valstara attribution export (`attribution.json` + four CSVs, format `valstara-attribution-export`) | REMOVE | Replaced by the JSON Lines contract | [main: specs §2.1] | E2-08 (removal), E6-02 (replacement) |
 | CI-104 | Store hand-off export of verified subscribers (Medusa import) | REMOVE | No store import; the main platform imports only partners and attributions | [main: specs §2.1] | E2-08 |
 | CI-105 | `partners.jsonl` (`PrelaunchPartnerLine`) and `attributions.jsonl` (`PrelaunchAttributionLine`) | NEW | Exact contract, SteamID64, main code format | [main: specs §2.1], [TD §15] | E6-02 |
 | CI-106 | Contract test against the main schemas | NEW | — | [main: specs §2.1] | E6-01 |
