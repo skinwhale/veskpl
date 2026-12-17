@@ -463,7 +463,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E2-03 — Remove early access, the reward ladder, coupons and discounts
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `email.referred_welcome_line` (removed) · **Area:** removal
 **Milestone:** 2 Remove what Velskins does not use · **Lane:** A · **Status:** todo · **Effort:** L · **Review:** human
-**Depends on:** E1-02 · **Blocked by:** —
+**Depends on:** E1-02, E2-08 *(decided by the tech lead: settled by item 1 below)* · **Blocked by:** —
 **References:** [BP §1, §8.4, §8.5] · [ADR-007](../architecture/adr/007-removed-valstara-features.md) · CI-026 – CI-029, CI-035, CI-080, CI-174
 **Goal:** the referral system counts referrals and nothing more: no tiers, milestones, coupons, discounts, early access or reward gating.
 **Scope in:** `src/server/referral/{rewards.ts,reward-state.ts,ladder-presentation.ts,partner-perks.ts,partner-welcome-presentation.ts}` and their uses; access-window logic in `src/server/referral/config.ts`; `src/server/db/referral-coupon.ts`, `partner-milestone-mail.ts`; `src/copy/referral-ladder.ts`; the `milestone_reached` template; `src/components/landing/rewards-section.astro`; tables `milestone_award`, `referral_coupon`, `retained_partner_entitlement` (new migration); early-access and two-date copy; the flag; tests. **E2-03 owns the two-date launch lines in `src/copy/landing.ts`** (`landingCopy.faq.answers.launch` and `landingCopy.final.launch`) and the dates they read (`earlyAccessDate`, `couponLadder.publicLaunchDate` and `launchDates`): it removes the early-access date and every clause that names it, and the one launch date left reads `launch.month` from the settings registry, so it names July 2027. E4-10 does not change those lines *(decided by the tech lead: settled by this entry's Scope in and first acceptance criterion, ADR-003, CI-035, CI-036, CI-038 and the register order)*.
@@ -476,6 +476,9 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 - Referral counts on `/me` and in admin still compute from edges.
 - The dropped tables do not exist after migrating.
 **Tests:** `test/referral-attribution.test.ts` (kept, passes) · `test/removed-rewards.test.ts` (new: scan and table absence).
+**Founder decisions (2026-12-18):**
+1. **E2-03 runs after E2-08 and starts from the code E2-08 leaves.** Two Valstara exports read the tables E2-03 drops. The store hand-off export (`src/server/db/handoff.ts`, `src/server/subscriber/handoff.ts`) reads `milestone_award` and `referral_coupon` and calls `couponExpiresAt`. The Valstara attribution export (`src/server/db/attribution-export.ts`, `src/server/partner/attribution-export.ts`, `scripts/export-attribution.ts`, `test/attribution-export.test.ts`) reads `referral_coupon` and `retained_partner_entitlement` and imports `couponLadder`, `couponExpiresAt` and `accessWindows`. E2-08 removes both (E2-08 item 4), so E2-03 neither removes nor strips either export, and no reader of its dropped tables is left in them *(decided by the tech lead: settled by E2-08's Scope in, CI-103, CI-104 and `AGENTS.md` §3 rule 20)*.
+2. **"Referral counts on `/me` and in admin still compute from edges" means the edges as E2-03 finds them.** E2-03 removes the reward parts and leaves unchanged which edges count. Counting only members who signed in with Steam and confirmed their e-mail is E4-05's work (its Goal and third acceptance criterion); E4-05 depends on E4-04, which depends on E2-03, so E2-03 does not wait for it *(decided by the tech lead: settled by this entry's Build and Scope out, and E4-05)*.
 **Docs:** [`../modules/referral.md`](../modules/referral.md), [`../data/model.md`](../data/model.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -517,7 +520,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E2-06 — Remove the survey
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** `survey.enabled` (removed) · **Area:** removal
 **Milestone:** 2 Remove what Velskins does not use · **Lane:** A · **Status:** todo · **Effort:** S · **Review:** standard
-**Depends on:** E1-02 · **Blocked by:** —
+**Depends on:** E1-02, E2-08 *(decided by the tech lead: settled by item 1 below)* · **Blocked by:** —
 **References:** CI-055, CI-177
 **Goal:** the post-verification survey is gone.
 **Scope in:** `src/pages/api/survey.ts`, `src/server/survey/`, `src/server/db/survey-response.ts`, `src/copy/survey.ts`, the table (new migration), the flag, tests.
@@ -528,6 +531,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Acceptance criteria:**
 - `POST /api/survey` returns 404; the table does not exist after migrating; the flag is gone.
 **Tests:** `test/removed-routes.test.mjs` (extended).
+**Founder decisions (2026-12-18):**
+1. **E2-06 runs after E2-08 and starts from the code E2-08 leaves.** The store hand-off export that E2-08 removes reads `survey_response` (`src/server/db/handoff.ts`), so dropping the table first would break it. E2-06 touches no hand-off code *(decided by the tech lead: settled by E2-08's Scope in and `AGENTS.md` §3 rule 20)*.
 **Docs:** [`../data/model.md`](../data/model.md), [`../features/README.md`](../features/README.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -560,7 +565,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **References:** [BG §6.4] · [ADR-010](../architecture/adr/010-dark-only.md) · CI-086, CI-104, CI-132
 **Goal:** three Valstara-only pieces are gone. (The Taste Skill tooling stays: E1-06.)
 **Scope in:** `src/islands/ThemeToggle.astro`, `src/islands/theme-toggle.ts`, `src/copy/theme-toggle.ts`, the light theme in `src/styles/tokens.css` and the storage write; Subslush code, copy and addresses (`subslush.com`); the store hand-off export (`src/server/subscriber/handoff*.ts`, `src/server/db/handoff*.ts`, `scripts/export-handoff.ts`, `scripts/record-handoff-freeze.ts`, `scripts/import-rehearsal.ts`, `scripts/rehearse-cutover.ts` hand-off parts); tests.
-**Scope out:** the attribution export (replaced in E6-02); the cutover runbook (E10-06).
+**Scope out:** the replacement partners and attributions export (E6-02); the cutover runbook (E10-06).
 **Files:** as listed.
 **Build:** delete; the privacy gate's storage allowlist becomes empty.
 **Security:** the storage allowlist shrinks; nothing widens.
@@ -573,6 +578,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 2. **E2-08 also removes Valstara's store-launch route-disposition check.** In the same change it deletes the test "every source page and API route has a recorded cutover disposition" in `test/e11-07-port-checklist.test.ts` and the legacy fixture marked `// removed by E2-08` that E1-02 created for it (E1-02 item 4). It writes no Velskins cutover table; E10-06 writes the Velskins runbook. *(decided by the tech lead under the founder's standing rule of 2026-12-02)*
 **Founder decisions (2026-12-17):**
 3. **E2-08 keeps the live privacy check in step with the emptied storage allowlist.** `infra/cloudflare/assert-live-privacy.mjs` reads `themePreference.storageKey` from `scripts/ci/privacy-allowlist.json`, and `pageFindings` allows that one key on the site's own origin. When E2-08 removes `themePreference`, the check stops reading it, and `pageFindings` takes no theme key. Any storage access or stored key on the site's origin is then a finding, and the Turnstile rules stay as they are. In `test/e12-05-cloudflare.test.mjs`, the `themeKey` policy entry goes. The two tests whose titles allow the theme key ("any cookie, Set-Cookie or storage key beyond the theme key is a finding" and "a look-alike host is not Turnstile, and the site may leave only its theme key") drop it from their titles. Where a test feeds the theme key, it now expects that key as a finding. Every other expected finding stays, so no assertion is loosened. Both files join the ticket's Files, and E2-08 reports the result of `test/e12-05-cloudflare.test.mjs` in the PR. That way E10-02 and E10-06 can rely on the live privacy check *(decided by the tech lead: settled by this entry's Build ("the privacy gate's storage allowlist becomes empty") and Security ("nothing widens"), ADR-010 and CI-210)*.
+**Founder decisions (2026-12-18):**
+4. **E2-08 also removes the Valstara attribution export (CI-103), and E2-03 and E2-06 wait for E2-08.** `scripts/export-attribution.ts` calls `assertCutoverEligible` from `src/server/db/handoff.ts`, which this ticket deletes. The export also reads `referral_coupon` and `retained_partner_entitlement`, which E2-03 drops, and the store hand-off export reads `milestone_award`, `referral_coupon` and `survey_response`, which E2-03 and E2-06 drop, so both run after this ticket. E2-08 therefore deletes `src/server/db/attribution-export.ts`, `src/server/partner/attribution-export.ts`, `scripts/export-attribution.ts`, the `export:attribution` script in `package.json`, `test/attribution-export.test.ts` with its entry in `scripts/ci/shard-timings.json`, and the two legacy fixtures only that test reads (`attribution-export-schema.txt` and `attribution-export-handover.txt`, marked `// removed by E6-02`). In `test/e11-7-15-partner-audit.test.ts`, "reward gating over the seeded programme: no coupon settles, only the cheap confirmation reward settles, and the export carries every coupon held" loses only its attribution-export step (the `exportAttribution` call, the assertions on what it wrote and the imports they use), ", and the export carries every coupon held" from its title, and the export clause of the file's header comment. Its reward-gating and coupon assertions stay until E2-03 removes them with their feature, and the file's other tests stay. These files join the ticket's Files. The Valstara export writes a format the main platform does not import, nothing runs it before launch, and it only reads, so no data is lost. E6-02 writes the replacement export and has nothing of the Valstara one left to remove *(decided by the tech lead: settled by this entry's Scope in, CI-103 (REMOVE), CI-104, CI-210, `AGENTS.md` §2 rule 5 and §3 rule 20)*.
 **Named test rewrite (founder-authorised 2026-12-16):** `test/e11-07-port-checklist.test.ts`, "the checklist maps every portable Markdown source to one known storefront route and back": deleted with its legacy fixture, because Velskins ports no content to the storefront (ADR-012); the file's other tests stay unchanged.
 **Named test rewrite (founder-authorised 2026-12-16):** `test/e11-07-port-checklist.test.ts`, "every source page and API route has a recorded cutover disposition": deleted with its legacy fixture, because the cutover table it checked was part of Valstara's store hand-over (item 2); the file's other tests stay unchanged.
 **Docs:** [`../architecture/overview.md`](../architecture/overview.md), [`../security/threat-model.md`](../security/threat-model.md).
@@ -1243,9 +1250,9 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Depends on:** E6-01, E4-05, E4-06 · **Blocked by:** PL-OQ-09, OQ-19; PL-OQ-17 (via E4-06)
 **References:** [`../data/export-contract.md`](../data/export-contract.md) · [`../change-inventory.md`](../change-inventory.md) §4 · [TD §15] · CI-103, CI-105
 **Goal:** `partners.jsonl` and `attributions.jsonl` that the main platform imports without change.
-**Scope in:** the export per the answers; deterministic order; byte-identical re-runs; batch-capped reads; the Valstara attribution export (`src/server/db/attribution-export.ts`, `src/server/partner/attribution-export.ts`, `scripts/export-attribution.ts`) removed.
+**Scope in:** the export per the answers; deterministic order; byte-identical re-runs; batch-capped reads. The Valstara attribution export (`src/server/db/attribution-export.ts`, `src/server/partner/attribution-export.ts`, `scripts/export-attribution.ts`) is already gone: E2-08 removes it *(decided by the tech lead: settled by E2-08 item 4)*.
 **Scope out:** the run procedure (E6-03).
-**Files:** `src/server/export/*.ts`, `src/server/db/export.ts` (new), `scripts/export-prelaunch.ts` (new), the removed files.
+**Files:** `src/server/export/*.ts`, `src/server/db/export.ts` (new), `scripts/export-prelaunch.ts` (new).
 **Build:** per the answers.
 **Security:** files written with mode 0600 outside the web root; nothing beyond the contract's fields.
 **Acceptance criteria:**
