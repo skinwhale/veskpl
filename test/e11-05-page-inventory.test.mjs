@@ -19,16 +19,11 @@ import { fixtureLanguage } from './helpers/language-fixture.mjs';
 import { trustLedgerFixtureSite } from './helpers/trust-ledger-fixture-site.mjs';
 import { Pool } from 'pg';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
-import productsShowcase from './fixtures/products-showcase.json' with { type: 'json' };
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
-import {
-  priceFixtureInputs,
-  priceFixtureSite,
-} from './helpers/price-fixture-site.mjs';
+import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
-import { createPriceSite } from '../src/server/prices/site.ts';
-import { committedPriceData, inPool } from './helpers/price-audit.mjs';
+import { inPool } from './helpers/price-audit.mjs';
 import {
   partnerAuditStates,
   runPartnerSeed,
@@ -58,18 +53,7 @@ const notFoundPaths = new Set([
   '/404',
   '/not-a-page',
   '/giveaway/rules/not-a-version',
-  // E11.6-10: a service × market pair the data does not generate.
-  '/prices/not-a-service/sweden',
-  // E11.6-12: a service and a market with no page have no hub.
-  '/prices/not-a-service',
-  '/prices/countries/not-a-market',
-  // E11.6-13: a month with no report file has no page.
-  '/price-index/2026-11',
 ]);
-// E11.6-10: the price pages of the site being crawled (the price fixture
-// site's, in the price crawl). Each carries the signup form, so each is a
-// protected page with one protected form.
-const pricePagePaths = new Set();
 const inducedServerErrorPath = '/me?t=induced-render-error';
 const unreachableDatabaseUrl =
   'postgresql://velskins_app:unreachable@127.0.0.1:1/velskins_unreachable';
@@ -87,7 +71,6 @@ function expectedProtectedFormCount(url) {
   // The landing page has two signup forms: the hero's, and the closing
   // section's (founder, 2026-12-03), each with its own Turnstile widget.
   if (url.pathname === '/') return 2;
-  if (pricePagePaths.has(url.pathname)) return 1;
   if (url.pathname === '/dsr') return url.searchParams.has('t') ? 0 : 1;
   // The emailed link's confirmation is token-authenticated, with no widget.
   if (url.pathname === '/partners/apply')
@@ -538,56 +521,6 @@ async function crawl(
       `${path} protected-form count`,
     );
     if (pathname === '/') {
-      // Bring the hero and Products logos into view, then open the desktop
-      // Products menu so its lazy logos load as well.
-      await page.evaluate(async () => {
-        const frame = () =>
-          new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
-        const { document } = globalThis;
-        for (
-          let top = 0;
-          top < document.documentElement.scrollHeight;
-          top += globalThis.innerHeight / 2
-        ) {
-          globalThis.scrollTo({ top, behavior: 'instant' });
-          await frame();
-        }
-        globalThis.scrollTo({ top: 0, behavior: 'instant' });
-      });
-      await page.locator('[interestfor="site-products-menu"]').hover();
-      await page.locator('#site-products-menu:popover-open').waitFor();
-      await page.waitForFunction(() =>
-        [
-          ...globalThis.document.querySelectorAll(
-            'img[src*="/images/providers/"]',
-          ),
-        ].every((image) => image.complete && image.naturalWidth > 0),
-      );
-      await page.keyboard.press('Escape');
-      const showcase = JSON.parse(
-        await readFile(`${root}/src/content/provider-showcase.json`, 'utf8'),
-      );
-      const logoRequests = requests.filter((url) =>
-        new URL(url).pathname.startsWith('/images/providers/'),
-      );
-      const approved = Object.values(productsShowcase).flat();
-      const expected = showcase
-        .filter(({ name }) => approved.includes(name))
-        .map(({ logo }) => logo)
-        .sort();
-      assert.equal(expected.length, 31);
-      assert.deepEqual(
-        [...new Set(logoRequests.map((url) => new URL(url).pathname))].sort(),
-        expected,
-        '/ loads exactly the approved Products logo files across the hero, section and menu',
-      );
-      assert.deepEqual(
-        logoRequests.filter((url) => new URL(url).hostname !== 'valstara.test'),
-        [],
-        '/ loads every provider logo from its own origin',
-      );
-    }
-    if (pathname === '/' || pricePagePaths.has(pathname)) {
       await page.waitForFunction(
         () =>
           globalThis.document.querySelector('valstara-signup-form form')
@@ -854,8 +787,7 @@ async function crawl(
         `${path} requested unapproved host ${host}`,
       );
     }
-    const isProtectedPage =
-      protectedPages.has(pathname) || pricePagePaths.has(pathname);
+    const isProtectedPage = protectedPages.has(pathname);
     if (hosts.has(turnstileHost)) {
       assert.ok(
         isProtectedPage,
@@ -1016,6 +948,7 @@ test(
   async () => {
     await ensureAppBuild();
     const inventory = await sourcePagePaths();
+    assert.deepEqual(inventory.dataRoutes, ['/trust-ledger']);
     assert.ok(inventory.astro.length > 0, 'rendered pages must be inventoried');
     const errorPages = ['/not-a-page', '/giveaway/rules/not-a-version'];
     const remote = await startBrowser();
@@ -1087,137 +1020,6 @@ test(
         });
       });
     } finally {
-      await remote.close();
-    }
-  },
-);
-
-test(
-  'E11-05 crawls every price page kind on the price fixture site: no cookie, no storage beyond the theme, no third party beyond Turnstile',
-  { timeout: 300_000 },
-  async () => {
-    // E11.6-10: the price route is a data route. The repository's data has
-    // no page yet, so its page kinds are crawled on the site built over the
-    // price-page fixture dataset: a generated page, the same with ?ref=, a
-    // ledger URL whose data is lost, and a pair that generates nothing.
-    // E11.6-12: and `/prices`, a service hub, a market hub, a retired URL
-    // (which redirects to its hub), and a service and a market with no hub.
-    // E11.6-13: and `/price-index`, each monthly report, and a month with no
-    // report.
-    const inventory = await sourcePagePaths();
-    // E11.8-01: `/trust-ledger` is a data route too, crawled with the same
-    // rules on the Trust Ledger fixture site by
-    // test/trust-ledger-browser.test.mjs.
-    assert.deepEqual(inventory.dataRoutes, [
-      '/price-index/[month]',
-      '/price-index',
-      '/prices/[service]/[country]',
-      '/prices/[service]',
-      '/prices/countries/[country]',
-      '/prices',
-      '/trust-ledger',
-    ]);
-    const { root: fixtureRoot } = await priceFixtureSite();
-    const site = createPriceSite(await priceFixtureInputs());
-    const generated = site.routes.find((route) => route.kind === 'generated');
-    const unavailable = site.routes.find(
-      (route) => route.kind === 'unavailable',
-    );
-    const serviceHub = site.hubs.find((hub) => hub.kind === 'service-hub');
-    const marketHub = site.hubs.find((hub) => hub.kind === 'market-hub');
-    const retired = '/prices/crunchyroll/united-states';
-    assert.ok(generated && unavailable && serviceHub && marketHub);
-    assert.equal(site.redirect(retired), '/prices/countries/united-states');
-    for (const route of site.routes) pricePagePaths.add(route.path);
-    const paths = [
-      generated.path,
-      `${generated.path}?ref=ABCDEFGHJKMN&utm_source=newsletter`,
-      unavailable.path,
-      '/prices/not-a-service/sweden',
-      '/prices',
-      serviceHub.path,
-      marketHub.path,
-      retired,
-      '/prices/not-a-service',
-      '/prices/countries/not-a-market',
-      '/price-index',
-      ...site.monthlyReports.map((report) => report.path),
-      '/price-index/2026-11',
-    ];
-    assert.equal(site.monthlyReports.length, 2);
-    const remote = await startBrowser();
-    try {
-      await withDatabase(async (_database, databaseUrl) => {
-        await withServer(
-          databaseUrl,
-          async (origin) => {
-            for (const path of paths) {
-              const observed = await crawl(remote.browser, origin, path);
-              assert.ok(
-                observed.offOrigin.every(
-                  (url) => new URL(url).hostname === turnstileHost,
-                ),
-                `${path} made a third-party request beyond Turnstile`,
-              );
-            }
-          },
-          fixtureRoot,
-        );
-      });
-    } finally {
-      pricePagePaths.clear();
-      await remote.close();
-    }
-  },
-);
-
-test(
-  'E11.6-16 crawls every price route of the committed data: no cookie, no storage beyond the theme and Turnstile, no third party beyond Turnstile',
-  { timeout: 900_000 },
-  async () => {
-    // The founder's first monthly run (E11.6-15) is committed, so the price
-    // routes are crawled as the repository's own build serves them, every
-    // one: each service × market page (a protected page whose signup form
-    // must get its Turnstile token), each hub, `/prices`, `/price-index` and
-    // each monthly report. The same crawl as every route above.
-    await ensureAppBuild();
-    const { routes } = await committedPriceData();
-    assert.ok(routes.length > 0, `${routes.length} price routes`);
-    for (const route of routes)
-      if (route.kind === 'service-market' || route.kind === 'unavailable')
-        pricePagePaths.add(route.path);
-    const remote = await startBrowser();
-    try {
-      await withDatabase(async (_database, databaseUrl) => {
-        await withServer(databaseUrl, async (origin) => {
-          // Eight at a time: each protected page waits on Turnstile, and the
-          // crawl's checks are per page, so order does not matter.
-          const observed = await inPool(routes, 8, (route) =>
-            crawl(remote.browser, origin, route.path, undefined, {
-              notFound: false,
-            }),
-          );
-          assert.equal(observed.length, routes.length);
-          for (const [index, result] of observed.entries()) {
-            assert.equal(result.status, 200, `${routes[index].path} answers`);
-            assert.ok(
-              result.offOrigin.every(
-                (url) => new URL(url).hostname === turnstileHost,
-              ),
-              `${routes[index].path} made a third-party request beyond Turnstile`,
-            );
-          }
-          // A protected page loads Turnstile; no hub or report does.
-          for (const [index, result] of observed.entries())
-            assert.equal(
-              result.offOrigin.length > 0,
-              pricePagePaths.has(routes[index].path),
-              `${routes[index].path} loads Turnstile exactly when it has the form`,
-            );
-        });
-      });
-    } finally {
-      pricePagePaths.clear();
       await remote.close();
     }
   },
@@ -1323,28 +1125,6 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
   let releaseDatabase;
   let databaseClosed;
 
-  const pricePaths = (site) => {
-    const generated = site.routes.find((route) => route.kind === 'generated');
-    assert.ok(generated);
-    const unavailable = site.routes.find(
-      (route) => route.kind === 'unavailable',
-    );
-    if (unavailable !== undefined) pricePagePaths.add(unavailable.path);
-    pricePagePaths.add(generated.path);
-    return [
-      generated.path,
-      ...(unavailable === undefined ? [] : [unavailable.path]),
-      ...['service-hub', 'market-hub'].map((kind) => {
-        const hub = site.hubs.find((candidate) => candidate.kind === kind);
-        assert.ok(hub);
-        return hub.path;
-      }),
-      '/price-index',
-      '/prices',
-      ...site.monthlyReports.slice(0, 1).map((report) => report.path),
-    ];
-  };
-
   const crawlLanguages = async (origin, codes, pages, buildRoot) => {
     const entries = await readdir(join(buildRoot, trustLedgerDirectory));
     const liveLedger = entries.some((file) => trustLedgerEntryFile.test(file));
@@ -1370,7 +1150,6 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
 
   before(
     async () => {
-      shared.fixtureSite = createPriceSite(await priceFixtureInputs());
       const { routes } = await sourcePagePaths();
       shared.remote = await startBrowser();
       // withDatabase keeps its database for as long as its callback runs, so
@@ -1424,7 +1203,6 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
         await databaseClosed;
       }
     } finally {
-      pricePagePaths.clear();
       await shared.remote?.close();
     }
   });
@@ -1434,10 +1212,9 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
       `E11.10-04 crawls each page kind in the ${language.name} site (${language.code}) and checks axe`,
       { timeout: 300_000 },
       async () => {
-        const site = await priceFixtureSite(
-          {},
-          { languageFixture: language.fixture },
-        );
+        const site = await priceFixtureSite({
+          languageFixture: language.fixture,
+        });
         const ledger = await trustLedgerFixtureSite(undefined, {
           languageFixture: language.fixture,
         });
@@ -1447,7 +1224,7 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
             crawlLanguages(
               origin,
               [language.code],
-              [...shared.documents, ...pricePaths(shared.fixtureSite)],
+              shared.documents,
               site.root,
             ),
           site.root,
@@ -1477,8 +1254,7 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
       { timeout: 300_000 },
       async () => {
         await ensureAppBuild();
-        const { site } = await committedPriceData();
-        const pages = [...shared.documents, ...pricePaths(site)];
+        const pages = shared.documents;
         await withServer(shared.databaseUrl, (origin) =>
           crawlLanguages(origin, [code], pages, root),
         );

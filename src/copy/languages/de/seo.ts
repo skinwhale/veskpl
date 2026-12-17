@@ -11,6 +11,5 @@ export const seoCopy = {
     legal: 'Rechtliche Informationen von Valstara',
     campaign: 'Informationen zur Kampagne von Valstara',
     rules: 'Teilnahmebedingungen des Gewinnspiels von Valstara',
-    prices: 'Preisindex von Valstara',
   },
 } as const;

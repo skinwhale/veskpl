@@ -15,7 +15,6 @@ test('the build rejects an omitted published email template and accepts it resto
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'config'));
   await writeFile(join(root, 'package.json'), '{"type":"module"}');
-  await cp('config/markets.json', join(root, 'config/markets.json'));
   await Promise.all(
     ['copy', 'content'].map((directory) =>
       cp(join('src', directory), join(root, 'src', directory), {

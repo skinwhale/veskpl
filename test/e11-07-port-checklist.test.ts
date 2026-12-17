@@ -122,14 +122,6 @@ test('the checklist maps every portable Markdown source to one known storefront 
     ),
     [
       'src/content/giveaway-award-catalog.json',
-      // E11.5-11p (founder-authorised 2026-11-09, additive): the final call
-      // to action's banner list. No prose, no storefront port target
-      // (docs/brand/tokens.md).
-      'src/content/landing-final.json',
-      'src/content/landing-final.ts',
-      // E11.5-11c (founder-authorised 2026-10-27): the landing hero's list.
-      'src/content/landing-hero.json',
-      'src/content/landing-hero.ts',
       // E11.7-05: the partner application's country list, and the partner
       // programme page's prose, which is campaign mechanics with no
       // storefront port target (docs/brand/tokens.md).
@@ -142,8 +134,6 @@ test('the checklist maps every portable Markdown source to one known storefront 
       'src/content/partner-kit.json',
       'src/content/partner-message-templates.json',
       'src/content/partner-programme.json',
-      'src/content/provider-showcase.json',
-      'src/content/provider-showcase.ts',
       // E11.9-11 (founder-authorised 2026-12-02, additive): P14's photograph
       // resolver. No prose, no storefront port target (docs/brand/tokens.md).
       'src/content/support-photo.ts',
@@ -167,8 +157,6 @@ test('the checklist maps every portable Markdown source to one known storefront 
     '/terms',
     '/privacy',
     '/privacy/storage',
-    // E11.6-13: the price index's methodology.
-    '/price-index',
     // E11.8-01: the Trust Ledger's "How we count".
     '/trust-ledger',
     '/giveaway/rules',

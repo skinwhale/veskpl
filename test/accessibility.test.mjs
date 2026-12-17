@@ -8,9 +8,6 @@ import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
-import productsShowcase from './fixtures/products-showcase.json' with { type: 'json' };
-import { landingCopy } from '../src/copy/landing.ts';
-import { providerShowcaseCopy } from '../src/copy/provider-showcase.ts';
 import { signupFormCopy } from '../src/copy/signup.ts';
 import { Pool } from 'pg';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
@@ -349,8 +346,6 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
     '/partners/dashboard',
     // E11.7-11: the print flyer, behind the same private link.
     '/partners/dashboard/flyer',
-    '/price-index',
-    '/prices',
     '/privacy',
     '/privacy/storage',
     '/terms',
@@ -395,11 +390,6 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
               ?.textContent !== '',
         );
       }
-      assert.equal(
-        await page.locator('footer .site-footer__trademark').textContent(),
-        providerShowcaseCopy.trademark,
-        `trademark notice on ${route} in ${colorScheme}`,
-      );
       const violations = await axeViolations(page);
       assert.deepEqual(
         violations,
@@ -822,23 +812,6 @@ test('tab order follows the visual reading order with no focus trap', async () =
 
   const layout = await focusLayout(page, focusableSelector);
   assert.ok(layout.length >= 4, 'the page has the expected focusable controls');
-  const products = page.locator('a[interestfor="site-products-menu"]');
-  const menu = page.locator('#site-products-menu');
-  const cards = '#site-products-menu .site-products-menu__card';
-  const groupLinks = ['#ai', '#streaming', '#creative', '#microsoft-security'];
-  assert.equal(
-    await page.evaluate(() =>
-      globalThis.CSS.supports('selector(:interest-source)'),
-    ),
-    true,
-    'the keyboard journey uses native interest invokers',
-  );
-  assert.equal(
-    await menu.isVisible(),
-    false,
-    'the Products menu starts closed',
-  );
-
   // Given no positive tabindex, tab order equals DOM order, so proving DOM
   // order equals the visual reading order proves tab order matches it.
   assert.deepEqual(
@@ -850,7 +823,6 @@ test('tab order follows the visual reading order with no focus trap', async () =
   // Walk the whole page by keyboard and record the order focus actually visits.
   await page.evaluate(() => globalThis.document.body.focus());
   const visited = [];
-  let productsStep = -2;
   for (let step = 0; step < layout.length; step += 1) {
     await page.keyboard.press('Tab');
     visited.push(
@@ -858,39 +830,7 @@ test('tab order follows the visual reading order with no focus trap', async () =
         globalThis.document.activeElement?.getAttribute('data-a11y-order'),
       ),
     );
-    if (
-      await products.evaluate(
-        (link) => link === link.ownerDocument.activeElement,
-      )
-    ) {
-      await menu.waitFor({ state: 'visible' });
-      const cardLayout = await focusLayout(page, cards);
-      assert.equal(cardLayout.length, groupLinks.length);
-      assert.deepEqual(visualReadingOrder(cardLayout), [0, 1, 2, 3]);
-      for (const href of groupLinks) {
-        await page.keyboard.press('Tab');
-        const focused = page.locator(':focus');
-        assert.equal(await focused.getAttribute('href'), href);
-        assert.equal(
-          await focused.evaluate((link) =>
-            Boolean(link.closest('#site-products-menu:popover-open')),
-          ),
-          true,
-        );
-      }
-      productsStep = step;
-    } else if (step === productsStep + 1) {
-      assert.equal(
-        await page.locator(':focus').getAttribute('href'),
-        '#guarantee',
-      );
-      await menu.waitFor({ state: 'hidden' });
-    }
   }
-  assert.ok(
-    productsStep >= 0,
-    'the keyboard walk reaches Products and its four cards',
-  );
   assert.deepEqual(
     visited,
     layout.map((_, index) => String(index)),
@@ -1339,7 +1279,6 @@ test('signup and verification text clears AA contrast at rendered font sizes in 
         '/',
         [
           '#landing-title',
-          '.landing-hero__body',
           '#join [data-submit]',
           '#join .signup-marketing',
           '#join-close [data-submit]',
@@ -1852,14 +1791,8 @@ async function paintedTextContrast(page, scopes) {
   }, scopes);
 }
 
-test('E11.5-12: text on midnight bands, the price cards and the closing form clears AA contrast at rendered sizes in both themes', async () => {
-  const scopes = [
-    '#guarantee',
-    'body > footer',
-    '[data-hero-product]',
-    '#products',
-    '#join-close',
-  ];
+test('E11.5-12: text on midnight bands and the closing form clears AA contrast at rendered sizes in both themes', async () => {
+  const scopes = ['#guarantee', 'body > footer', '#join-close'];
   for (const colorScheme of themes) {
     for (const width of [390, 1440]) {
       const context = await browser.newContext({
@@ -1886,29 +1819,6 @@ test('E11.5-12: text on midnight bands, the price cards and the closing form cle
           for (const result of await paintedTextContrast(page, scopes))
             read.set(`${result.scope}#${result.root} ${result.text}`, result);
         }
-        assert.deepEqual(
-          await page
-            .locator('#products img')
-            .evaluateAll((images) => images.map((image) => image.alt)),
-          Object.values(productsShowcase).flat(),
-        );
-        const readProducts = new Set(
-          [...read.values()]
-            .filter(({ scope }) => scope === '#products')
-            .map(({ text }) => text),
-        );
-        const productsText = [
-          landingCopy.catalogue.heading,
-          landingCopy.catalogue.body,
-          ...Object.values(providerShowcaseCopy.groups).flatMap(
-            ({ label, description }) => [label, description],
-          ),
-        ];
-        for (const text of productsText)
-          assert.ok(
-            readProducts.has(text.slice(0, 40)),
-            `${colorScheme} ${width}px: Products contrast read "${text}"`,
-          );
         const where = `${colorScheme} ${width}px`;
         const results = [...read.values()];
         for (const scope of scopes)

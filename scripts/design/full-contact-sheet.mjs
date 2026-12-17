@@ -52,10 +52,7 @@ import {
 } from './email-previews.ts';
 import { designThemes, designWidths, openRoute } from './layout-checks.mjs';
 import { sourcePagePaths } from '../../test/helpers/page-inventory.mjs';
-import {
-  redesignPriceRoutes,
-  trustLedgerRoute,
-} from '../../test/helpers/redesigned-routes.mjs';
+import { trustLedgerRoute } from '../../test/helpers/redesigned-routes.mjs';
 import { trustLedgerFixtureSite } from '../../test/helpers/trust-ledger-fixture-site.mjs';
 import {
   containerOwnerArguments,
@@ -122,20 +119,14 @@ export const flagAnalysis = Object.freeze({
     'landing variant: the giveaway reward card, the form microline and consent wording; also /giveaway/award',
   'leaderboard.public':
     'landing variant: the leaderboard link in the rewards footer; also /leaderboard (paused)',
-  'landing.offers':
-    'read by the landing hero only; off removes its prices and discounts, checked by test/hero-price-cards-rendered.test.mjs',
   'waitlist.age_13':
-    'landing variant: the joining age, 16+ marketing wording and the separate 18+ giveaway box; also price signup, /me and /partners/apply',
+    'landing variant: the joining age, 16+ marketing wording and the separate 18+ giveaway box; also /me and /partners/apply',
   'site.languages':
     'read by the shared layout; the language menu is covered on the published-language fixture by test/language-layer.test.mjs',
   'survey.enabled': 'not read by the landing; /verify and /me (the survey)',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
   'email.broadcast': 'not read by any page; server-side email jobs only',
-  'prices.pages':
-    'not read by the landing; the price pages render the 503 paused card while off, captured by the E11.6-16 price sheet',
-  'prices.valstara_comparison':
-    'read by the price pages; the flag-on comparison is captured separately with the E11.9-04 fixture until P13 is supplied',
   'partners.enabled':
     'not read by the landing; /partners/apply only (the paused card, E11.7-05)',
   'partners.digest':
@@ -1227,7 +1218,7 @@ function errorEntries() {
  * URL plus /giveaway/rules (from the E11-05 inventory), so a new revision
  * joins the sheet without an edit here.
  */
-export function buildManifest({ rulesRoutes, priceRoutes }) {
+export function buildManifest({ rulesRoutes }) {
   return [
     ...landingEntries(),
     ...signupEntries(),
@@ -1238,13 +1229,6 @@ export function buildManifest({ rulesRoutes, priceRoutes }) {
     ...documentEntries(rulesRoutes),
     ...taskEntries(),
     ...errorEntries(),
-    ...priceRoutes.map((path) => ({
-      label: path.slice(1).replaceAll('/', '-'),
-      kind: 'price',
-      covers: path,
-      path,
-      record: true,
-    })),
     {
       label: 'page-trust-ledger',
       kind: 'trust-ledger',
@@ -2107,13 +2091,8 @@ async function main() {
     const { routes } = await sourcePagePaths();
     const complete = buildManifest({
       rulesRoutes: rulesRoutesOf(routes),
-      priceRoutes: redesignPriceRoutes,
     });
-    const gaps = coverageGaps(complete, [
-      ...routes,
-      ...redesignPriceRoutes,
-      trustLedgerRoute,
-    ]);
+    const gaps = coverageGaps(complete, [...routes, trustLedgerRoute]);
     if (gaps.uncovered.length > 0 || gaps.unknown.length > 0)
       throw new Error(
         `The manifest does not match the inventory: ${JSON.stringify(gaps)}`,

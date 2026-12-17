@@ -28,4 +28,4 @@ Status: authoritative. Flags live in `src/server/flags/registry.ts` (copied mech
 
 ## Removed flags
 
-`prices.pages`, `prices.valstara_comparison`, `landing.offers` (E2-01) · `trust_ledger.page` (E2-02) · `email.referred_welcome_line` (E2-03) · `survey.enabled` (E2-06). A stored value for a removed flag is ignored and reported once at boot.
+Price-page, price-comparison and landing-offer flags (E2-01) · `trust_ledger.page` (E2-02) · `email.referred_welcome_line` (E2-03) · `survey.enabled` (E2-06). Flag lookups use the registered keys and fall back to their code defaults when the store fails. After validating configuration, the boot command checks once for stored keys outside the registry. It reads at most 100 keys and marks a list of 100 as cut short. It names only keys matching the flag key format and gives a count for other keys. A store failure or five-second deadline produces a notice without database details. Stored rows are retained.

@@ -6,25 +6,8 @@ import { promisify } from 'node:util';
 import { DomUtils, parseDocument } from 'htmlparser2';
 import { Pool } from 'pg';
 
-import {
-  generatedPages,
-  hubPaths,
-} from '../../packages/price-index/src/publish/index.ts';
-import { readPriceSiteInputs } from '../../src/server/prices/files.ts';
-import { createPriceSite } from '../../src/server/prices/site.ts';
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
 import { startAppServer } from './listen-port.mjs';
-
-// E11.6-16: the price-page audit runs over the committed price data, not a
-// fixture. The repository's own build bundles data/price-index/ and the
-// configuration (E11.6-10, D1), so the audit serves that build and reads the
-// same files from the checkout to know what it must find. Every route kind
-// the data makes is listed once here, for the HTTP audit
-// (test/e11-6-16-price-routes.test.mjs), the browser audit
-// (test/e11-6-16-price-browser.test.mjs), the privacy crawl
-// (test/e11-05-page-inventory.test.mjs) and the contact sheet
-// (scripts/design/price-contact-sheet.mjs).
-// Exports only: node --test runs every file under test/, helpers included.
 
 const executeFile = promisify(execFile);
 export const projectRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -34,57 +17,14 @@ const adminUrl =
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 
-/** The route kinds of the price pages, in the order the audit reports them. */
-export const priceRouteKinds = Object.freeze([
-  'service-market',
-  'unavailable',
-  'service-hub',
-  'market-hub',
-  'prices',
-  'price-index',
-  'monthly',
-]);
-
-/**
- * The committed price data and everything the build makes of it: the raw
- * inputs, the site model, the generation rule's own pages (read without the
- * site model, so the audit can compare the two) and every price route with
- * its kind, in path order within each kind.
- */
-export async function committedPriceData(root = projectRoot) {
-  const inputs = await readPriceSiteInputs(root);
-  const site = createPriceSite(inputs);
-  const pages = generatedPages(inputs.latest, inputs.catalogue, inputs.markets);
-  const routes = [
-    ...site.routes.map((route) => ({
-      path: route.path,
-      kind: route.kind === 'generated' ? 'service-market' : 'unavailable',
-    })),
-    ...site.hubs.map((hub) => ({ path: hub.path, kind: hub.kind })),
-    { path: '/prices', kind: 'prices' },
-    { path: '/price-index', kind: 'price-index' },
-    ...site.monthlyReports.map((report) => ({
-      path: report.path,
-      kind: 'monthly',
-    })),
-  ];
-  return { inputs, site, pages, hubs: hubPaths(pages), routes };
-}
-
-/**
- * A migrated, disposable database and the repository's build served over it.
- * The price routes read the campaign flags, so the server needs a database;
- * nothing is seeded. `host` is `0.0.0.0` when a browser container must
- * reach the server; `root` serves another built copy of the site.
- */
 export async function startPriceAuditServer({
-  label = 'Price audit',
+  label = 'Rendered site',
   host = '127.0.0.1',
   root = projectRoot,
   flags = {},
   turnstileFixture = false,
 } = {}) {
-  // Another root is a built copy of the site (the price fixture site).
+  // A fixture root already has its own build.
   if (root === projectRoot) await ensureAppBuild();
   const name = `velskins_price_audit_${randomUUID().replaceAll('-', '')}`;
   const admin = new Pool({ connectionString: adminUrl });

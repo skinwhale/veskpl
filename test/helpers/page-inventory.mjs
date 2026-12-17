@@ -9,27 +9,8 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // privacy audit crawls it, and E11.5-12 asserts the enforced layout-check set
 // equals it, so both read the one derivation.
 //
-// E11.6-10: a data route is a page file whose pages come from the price
-// data, not from the file tree. The repository's data has none before the
-// founder's first run and hundreds after it, so it is listed apart, as its
-// route pattern, in `dataRoutes`; the E11-05 audit crawls each data route's
-// page kinds on the price fixture site (test/helpers/price-fixture-site.mjs).
-// E11.6-12: `/prices` and the hubs are price routes too: their content and
-// whether they exist come from the price data. E11.6-13: so are
-// `/price-index`, whose reports and Dataset data come from it, and the
-// monthly reports, one per report file. E11.8-01: `/trust-ledger` is one too:
-// it has a page only once a Trust Ledger entry is committed, which the
-// repository does not before December 2026, so it is crawled, checked for
-// accessibility and layout on the Trust Ledger fixture site
-// (test/helpers/trust-ledger-fixture-site.mjs,
-// test/trust-ledger-browser.test.mjs).
+// The Trust Ledger is published when its first entry ships.
 export const dataRouteFiles = new Map([
-  ['price-index/[month].astro', '/price-index/[month]'],
-  ['price-index/index.astro', '/price-index'],
-  ['prices/[service]/[country].astro', '/prices/[service]/[country]'],
-  ['prices/index.astro', '/prices'],
-  ['prices/[service]/index.astro', '/prices/[service]'],
-  ['prices/countries/[country].astro', '/prices/countries/[country]'],
   ['trust-ledger.astro', '/trust-ledger'],
 ]);
 

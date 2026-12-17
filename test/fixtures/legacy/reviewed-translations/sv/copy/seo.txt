@@ -9,4 +9,3 @@
 | `seoCopy.socialCardFallbacks.legal` | Valstara legal information | Juridisk information om Valstara |
 | `seoCopy.socialCardFallbacks.campaign` | Valstara campaign information | Information om Valstaras kampanj |
 | `seoCopy.socialCardFallbacks.rules` | Valstara giveaway rules | Regler för Valstaras utlottning |
-| `seoCopy.socialCardFallbacks.prices` | Valstara price index | Valstaras prisindex |

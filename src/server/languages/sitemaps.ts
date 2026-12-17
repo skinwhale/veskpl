@@ -1,6 +1,5 @@
 import { getFlagService } from '../flags/app-service.ts';
 import { allRulesRevisions } from '../giveaway/rules-catalog.ts';
-import { bundledPriceSite } from '../prices/bundled.ts';
 import { sitemapPaths } from '../seo.ts';
 import { bundledTrustLedger } from '../trust-ledger/bundled.ts';
 import { trustLedgerPath, trustLedgerVisible } from '../trust-ledger/route.ts';
@@ -16,15 +15,7 @@ let indexable: ReadonlySet<string> | undefined;
 
 function staticEntries() {
   if (entries !== undefined) return entries;
-  const prices = bundledPriceSite();
-  entries = [
-    ...ownPaths.map((path) => ({ path })),
-    ...prices.sitemap,
-    ...prices.hubSitemaps.index,
-    ...prices.hubSitemaps.services,
-    ...prices.hubSitemaps.markets,
-    ...prices.monthlySitemap,
-  ];
+  entries = ownPaths.map((path) => ({ path }));
   return entries;
 }
 

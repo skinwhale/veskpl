@@ -459,7 +459,9 @@ export function getP1AlertConfiguration(
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  getConfig();
+  const { databaseUrl } = getConfig();
+  const { reportUnregisteredFlags } = await import('./flags/boot-report.ts');
+  await reportUnregisteredFlags(databaseUrl);
 }
 
 function invalid(variableName: EnvironmentKey, reason: string): never {

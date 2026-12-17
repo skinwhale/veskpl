@@ -213,11 +213,8 @@ test('all primitives and the icon registry are zero-JavaScript Astro components'
   const components = await componentSources();
   // E11.5-03 adds the zero-JS Container and Section layout primitives, and
   // E11.5-11a the checkbox, icon tile and text link from the component sheet.
-  // E11.5-11c's hero banner became the provider banner's stack and strip
-  // sizes in E11.5-11d (founder-authorised 2026-10-28). E11.7-11 adds the
-  // partner kit's zero-JS files-and-videos list. S-02 adds the price pages'
-  // service mark, market flag and CSS-only plan tabs, and the header's brand
-  // lockup.
+  // E11.7-11 adds the partner kit's files-and-videos list, and S-02
+  // adds the header's brand lockup.
   assert.deepEqual(components.map(({ name }) => name).sort(), [
     'accordion.astro',
     'brand-lockup.astro',
@@ -229,15 +226,10 @@ test('all primitives and the icon registry are zero-JavaScript Astro components'
     'icon-tile.astro',
     'icon.astro',
     'input.astro',
-    'market-flag.astro',
     'partner-kit-downloads.astro',
     'pill.astro',
-    'price-tabs.astro',
-    'provider-banner.astro',
-    'provider-rail.astro',
     'section.astro',
     'select.astro',
-    'service-mark.astro',
     'text-link.astro',
   ]);
 

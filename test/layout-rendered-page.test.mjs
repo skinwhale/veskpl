@@ -6,13 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import { firefox } from 'playwright';
 import axe from 'axe-core';
 import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { checkShellLayout } from '../scripts/design/layout-checks.mjs';
-import { pricesPausedRetryAfterSeconds } from '../src/server/prices/route.ts';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -36,31 +34,11 @@ const permanentFooterUrls = [
 const trustLedgerPublished = (
   await readdir(new URL('../src/content/trust-ledger/', import.meta.url))
 ).some((name) => name.endsWith('.json'));
-const products = [
-  ['/#ai', 'AI tools', ['chatgpt', 'gemini', 'cursor']],
-  [
-    '/#streaming',
-    'Streaming and subscriptions',
-    ['spotify', 'youtube-premium', 'prime-video'],
-  ],
-  ['/#creative', 'Design and productivity', ['figma', 'canva', 'capcut']],
-  [
-    '/#microsoft-security',
-    'Microsoft, security and VPN',
-    ['microsoft', 'nordvpn', 'norton'],
-  ],
-];
-const landingProducts = products.map(([href, label, logos]) => [
-  href.slice(1),
-  label,
-  logos,
-]);
 const company = [
   ['/guarantee', 'Guarantee'],
   ['/about', 'About'],
   ['/legit', 'Is Valstara legit?'],
   ...(trustLedgerPublished ? [['/trust-ledger', 'Trust Ledger']] : []),
-  ['/prices', 'Price index'],
   ['/partners', 'Partners'],
   ['mailto:support@valstara.com', 'Contact'],
 ];
@@ -70,13 +48,9 @@ const legal = [
   ['/privacy/storage', 'Storage'],
   ['/giveaway/rules', 'Giveaway rules'],
 ];
-const footerUrls = [
-  '/',
-  ...[...products, ...company, ...legal].map(([href]) => href),
-];
+const footerUrls = ['/', ...[...company, ...legal].map(([href]) => href)];
 const designWidths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
 const sectionLinks = [
-  ['#products', 'Products'],
   ['#guarantee', 'Triple Guarantee'],
   ['#how', 'How to join'],
   ['#rewards', 'Rewards'],
@@ -311,22 +285,19 @@ async function linkInventory(locator) {
     );
 }
 
-test('the midnight footer carries Products, Company and the legal row', async () => {
+test('the midnight footer carries Company and the legal row', async () => {
   for (const colorScheme of ['light', 'dark']) {
     const { context, page } = await openSettled(1280, colorScheme);
     const footer = page.getByRole('contentinfo');
     const hrefs = (await linkInventory(footer)).map(([href]) => href);
     assert.deepEqual(hrefs, [
       '/',
-      ...[...landingProducts, ...company, ...legal].map(([href]) => href),
+      ...[...company, ...legal].map(([href]) => href),
     ]);
     for (const permanent of permanentFooterUrls) {
       assert.ok(hrefs.includes(permanent), `footer links ${permanent}`);
     }
-    for (const [heading, expected] of [
-      ['Products', landingProducts],
-      ['Company', company],
-    ]) {
+    for (const [heading, expected] of [['Company', company]]) {
       const list = footer.getByRole('list', { name: heading });
       assert.deepEqual(
         await linkInventory(list),
@@ -479,10 +450,6 @@ test('the small-width menu uses plain rows and adds no script', async () => {
     .press('Enter');
   assert.equal(await menu.isVisible(), true);
   assert.equal(await menu.locator('img').count(), 0);
-  assert.deepEqual(
-    await linkInventory(menu.getByRole('list')),
-    landingProducts.map(([href, label]) => [href, label]),
-  );
   await page.keyboard.press('Escape');
   assert.equal(await menu.isVisible(), false);
 
@@ -504,212 +471,7 @@ test('the small-width menu uses plain rows and adds no script', async () => {
   await context.close();
 });
 
-async function assertProductCards(menu) {
-  assert.deepEqual(
-    await menu
-      .locator('a')
-      .evaluateAll((cards) =>
-        cards.map((card) => [
-          card.getAttribute('href'),
-          card.querySelector('strong').textContent.trim(),
-          [...card.querySelectorAll('img')].map((image) => ({
-            src: image.getAttribute('src'),
-            intrinsic:
-              image.hasAttribute('width') && image.hasAttribute('height'),
-            alt: image.getAttribute('alt'),
-          })),
-          card.querySelector(':scope > span:last-child').textContent.trim(),
-        ]),
-      )
-      .then((cards) =>
-        cards.map(([href, label, logos, description]) => {
-          assert.ok(description, label);
-          for (const logo of logos) {
-            assert.ok(logo.intrinsic && logo.alt === '', logo.src);
-          }
-          return [href, label, logos.map(({ src }) => src)];
-        }),
-      ),
-    landingProducts.map(([href, label, files]) => [
-      href,
-      label,
-      files.map((file) => `/images/providers/${file}.svg`),
-    ]),
-  );
-}
-
-async function assertProductDestinations(page, trigger, menu) {
-  for (const [href] of products) {
-    await page.goto(`${browserOrigin}/terms`);
-    await trigger();
-    await menu.locator(`a[href="${href}"]`).click();
-    assert.equal(new URL(page.url()).hash, href.slice(1));
-    assert.equal(new URL(page.url()).pathname, '/');
-    assert.equal(await page.locator(href.slice(1)).count(), 1);
-  }
-}
-
-test('native Products interest opens after its pointer delay and retains keyboard access with JavaScript off', async () => {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    javaScriptEnabled: false,
-    reducedMotion: 'reduce',
-  });
-  try {
-    const page = await context.newPage();
-    await page.goto(browserOrigin);
-    const link = page
-      .getByRole('banner')
-      .getByRole('link', { name: 'Products', exact: true });
-    const menu = page.locator('#site-products-menu');
-    assert.equal(
-      await link.evaluate((element) => 'interestForElement' in element),
-      true,
-    );
-    assert.equal(
-      await link.evaluate(
-        (element) => globalThis.getComputedStyle(element).interestDelayStart,
-      ),
-      '0.15s',
-    );
-    assert.equal(await page.locator('.site-nav__fallback').isVisible(), false);
-    assert.equal(await menu.isVisible(), false);
-    await link.hover();
-    assert.equal(await menu.isVisible(), false);
-    await menu.waitFor();
-    await assertProductCards(menu);
-    await menu.locator('a').last().hover();
-    assert.equal(await menu.isVisible(), true);
-    await page.keyboard.press('Escape');
-    await menu.waitFor({ state: 'hidden' });
-
-    await page.mouse.move(0, 0);
-    await page.reload();
-    for (let step = 0; step < 3; step += 1) await page.keyboard.press('Tab');
-    assert.equal(
-      await link.evaluate((element) => element.matches(':focus-visible')),
-      true,
-    );
-    await menu.waitFor();
-    for (const [href] of landingProducts) {
-      await page.keyboard.press('Tab');
-      assert.equal(
-        await menu.locator(`a[href="${href}"]:focus-visible`).count(),
-        1,
-      );
-      assert.equal(await menu.isVisible(), true);
-    }
-    await page.keyboard.press('Tab');
-    assert.equal(
-      await page.getByRole('banner').locator('a:focus-visible').textContent(),
-      'Triple Guarantee',
-    );
-    await menu.waitFor({ state: 'hidden' });
-    await page.reload();
-    for (let step = 0; step < 3; step += 1) await page.keyboard.press('Tab');
-    await menu.waitFor();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Escape');
-    await menu.waitFor({ state: 'hidden' });
-    assert.equal(
-      await link.evaluate((element) => element.matches(':focus-visible')),
-      true,
-    );
-    await link.press('Enter');
-    assert.equal(new URL(page.url()).hash, '#products');
-    await assertProductDestinations(
-      page,
-      async () => {
-        // Start each hover outside the fixed header, including after navigation.
-        await page.mouse.move(0, 0);
-        await link.hover();
-        await menu.waitFor();
-      },
-      menu,
-    );
-  } finally {
-    await context.close();
-  }
-});
-
-test('the Products activation fallback toggles and light-dismisses with JavaScript off', async () => {
-  const fallbackBrowser = await firefox.connect(browserServerEndpoint);
-  try {
-    const context = await fallbackBrowser.newContext({
-      viewport: { width: 1024, height: 900 },
-      javaScriptEnabled: false,
-      reducedMotion: 'reduce',
-    });
-    const page = await context.newPage();
-    await page.goto(browserOrigin);
-    const menu = page.locator('#site-products-menu');
-    const link = page
-      .getByRole('banner')
-      .getByRole('link', { name: 'Products', exact: true });
-    const trigger = page.getByRole('button', { name: 'Browse product groups' });
-    assert.equal(
-      await link.evaluate((element) => 'interestForElement' in element),
-      false,
-    );
-    await trigger.focus();
-    assert.equal(await menu.isVisible(), false);
-    await page.keyboard.press('Enter');
-    await menu.waitFor();
-    await assertProductCards(menu);
-    await page.keyboard.press('Tab');
-    assert.equal(
-      await menu.locator('a:focus-visible').getAttribute('href'),
-      '#ai',
-    );
-    await page.keyboard.press('Escape');
-    await menu.waitFor({ state: 'hidden' });
-    assert.equal(
-      await trigger.evaluate((element) => element.matches(':focus-visible')),
-      true,
-    );
-    await trigger.click();
-    await menu.waitFor();
-    await page.mouse.click(5, 500);
-    await menu.waitFor({ state: 'hidden' });
-    await trigger.click();
-    await menu.waitFor();
-    await trigger.click();
-    await menu.waitFor({ state: 'hidden' });
-    await link.click();
-    assert.equal(new URL(page.url()).hash, '#products');
-    for (const [href, label] of landingProducts) {
-      await page.goto(browserOrigin);
-      await trigger.press('Enter');
-      await menu.waitFor();
-      await menu.locator(`a[href="${href}"]`).press('Enter');
-      assert.equal(new URL(page.url()).hash, href);
-      const heading = page.locator(href).getByRole('heading', { name: label });
-      assert.equal(
-        await heading.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          const header = element.ownerDocument.querySelector('.site-header');
-          return (
-            box.top >= header.getBoundingClientRect().bottom &&
-            box.bottom <= globalThis.innerHeight &&
-            element.contains(
-              element.ownerDocument.elementFromPoint(
-                box.left + box.width / 2,
-                box.top + box.height / 2,
-              ),
-            )
-          );
-        }),
-        true,
-        `${href}: the destination heading is visible below the fixed shell`,
-      );
-    }
-    await assertProductDestinations(page, () => trigger.click(), menu);
-  } finally {
-    await fallbackBrowser.close();
-  }
-});
-
-test('the mobile Products rows link to all four destinations with JavaScript off', async () => {
+test('the mobile menu keeps keyboard access to its links and the signup field with JavaScript off', async () => {
   for (const width of [320, 390, 768]) {
     const context = await browser.newContext({
       viewport: { width, height: 844 },
@@ -725,10 +487,6 @@ test('the mobile Products rows link to all four destinations with JavaScript off
       await trigger.press('Enter');
       await menu.waitFor();
       assert.equal(await menu.locator('img').count(), 0);
-      assert.deepEqual(
-        await linkInventory(menu.getByRole('list')),
-        landingProducts.map(([href, label]) => [href, label]),
-      );
       for (const link of await menu.getByRole('link').all()) {
         const box = await link.boundingBox();
         assert.ok(
@@ -748,8 +506,8 @@ test('the mobile Products rows link to all four destinations with JavaScript off
         true,
       );
       await trigger.press('Enter');
-      // The menu's links, then the guarantee link in the hero lead.
-      for (let stop = 0; stop < 12; stop += 1) {
+      // The Tabs pass the section links and Join to the signup email.
+      for (let stop = 0; stop < 6; stop += 1) {
         await page.keyboard.press('Tab');
       }
       await menu.waitFor();
@@ -767,7 +525,6 @@ test('the mobile Products rows link to all four destinations with JavaScript off
         true,
         `${width}: tabbing out of the open menu leaves the signup field visible`,
       );
-      await assertProductDestinations(page, () => trigger.press('Enter'), menu);
     } finally {
       await context.close();
     }
@@ -778,15 +535,8 @@ test('landing section clicks preserve the referral query, signed field and typed
   const query = '?ref=ABCDEF123456&utm_source=launch';
   const address = 'guest@example.com';
   const targets = [
-    { surface: 'desktop', label: 'Products', fragment: '#products' },
-    { surface: 'compact', label: 'Products', fragment: '#products' },
-    ...['cards', 'compact', 'footer'].flatMap((surface) =>
-      landingProducts.map(([fragment, label]) => ({
-        surface,
-        label,
-        fragment,
-      })),
-    ),
+    { surface: 'desktop', label: 'How to join', fragment: '#how' },
+    { surface: 'compact', label: 'How to join', fragment: '#how' },
   ];
 
   for (const { surface, label, fragment } of targets) {
@@ -808,31 +558,12 @@ test('landing section clicks preserve the referral query, signed field and typed
         await email.fill(address);
 
         const header = page.getByRole('banner');
-        const productsLink = header.getByRole('link', {
-          name: 'Products',
-          exact: true,
-        });
-        let link;
-        if (surface === 'desktop') {
-          link = productsLink;
-        } else if (surface === 'cards') {
-          await productsLink.hover();
-          link = header
-            .locator('#site-products-menu')
-            .getByRole('link', { name: label });
-        } else if (surface === 'compact') {
+        if (surface === 'compact') {
           await header
             .getByRole('button', { name: 'Menu', exact: true })
             .click();
-          link = header
-            .locator('#site-mobile-menu')
-            .getByRole('link', { name: label, exact: true });
-        } else {
-          link = page
-            .getByRole('contentinfo')
-            .getByRole('list', { name: 'Products' })
-            .getByRole('link', { name: label, exact: true });
         }
+        const link = header.getByRole('link', { name: label, exact: true });
 
         let documentRequests = 0;
         page.on('request', (request) => {
@@ -909,7 +640,7 @@ test('resizing an open compact menu keeps the theme toggle inside the desktop he
   }
 });
 
-test('the shell passes axe with its menus open in both themes', async () => {
+test('the shell passes axe in both themes, with the mobile menu open at small width', async () => {
   for (const width of [390, 1440]) {
     for (const colorScheme of ['light', 'dark']) {
       const { context, page } = await openSettled(width, colorScheme);
@@ -917,9 +648,6 @@ test('the shell passes axe with its menus open in both themes', async () => {
         if (width < 1024) {
           await page.getByRole('button', { name: 'Menu', exact: true }).click();
           await page.locator('#site-mobile-menu').waitFor();
-        } else {
-          await page.locator('[interestfor]').hover();
-          await page.locator('#site-products-menu').waitFor();
         }
         await page.addScriptTag({ content: axe.source });
         const violations = await page.evaluate(async () =>
@@ -1152,11 +880,9 @@ test('the midnight footer follows the redesign grid at every width in both theme
       const { left, right, width: content } = containerEdges(width);
       const box = await footer.boundingBox();
       const brand = await footer.locator('.site-footer__brand').boundingBox();
-      const [productColumn, companyColumn] = await Promise.all(
-        (await footer.locator('.site-footer__column').all()).map((column) =>
-          column.boundingBox(),
-        ),
-      );
+      const columns = footer.locator('.site-footer__column');
+      assert.equal(await columns.count(), 1, where);
+      const companyColumn = await columns.boundingBox();
       const legalRow = await footer
         .locator('.site-footer__lines')
         .boundingBox();
@@ -1166,17 +892,10 @@ test('the midnight footer follows the redesign grid at every width in both theme
       for (const item of [brand, legalRow]) near(item.x, left, where);
       const columnWidth =
         width >= 1024 ? (content - 24) / 4 - 12 : (content - 24) / 2;
-      near(productColumn.width, columnWidth, where);
       near(companyColumn.width, columnWidth, where);
-      near(
-        companyColumn.x - (productColumn.x + productColumn.width),
-        24,
-        where,
-      );
-      near(productColumn.y, companyColumn.y, where);
       near(companyColumn.x + companyColumn.width, right, where);
-      if (width >= 1024) near(productColumn.y, brand.y, where);
-      else assert.ok(productColumn.y >= brand.y + brand.height, where);
+      if (width >= 1024) near(companyColumn.y, brand.y, where);
+      else assert.ok(companyColumn.y >= brand.y + brand.height, where);
       assert.ok(legalRow.y > companyColumn.y + companyColumn.height, where);
       assert.deepEqual(await checkShellLayout(page), [], where);
       await context.close();
@@ -1227,24 +946,6 @@ test('every header and footer link reaches a real route, and footer targets are 
       const response = await page.request.get(target.href, {
         maxRedirects: 0,
       });
-      if (target.pathname === '/prices') {
-        // This suite has no flag store, so flags take the lookup-failure
-        // fallback, where prices.pages reads off (D-092 Q1 B): /prices
-        // answers the documented paused response.
-        const headers = response.headers();
-        assert.equal(response.status(), 503, `${path}: ${href}`);
-        assert.equal(
-          headers['retry-after'],
-          String(pricesPausedRetryAfterSeconds),
-          `${path}: ${href} Retry-After`,
-        );
-        assert.equal(
-          headers['x-robots-tag'],
-          'noindex',
-          `${path}: ${href} noindex`,
-        );
-        continue;
-      }
       assert.equal(response.status(), 200, `${path}: ${href}`);
     }
     await context.close();

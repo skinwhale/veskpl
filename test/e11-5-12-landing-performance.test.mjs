@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -11,8 +10,6 @@ import {
   largestContentfulPaintBudgetMilliseconds,
   measureLandingPerformance,
 } from '../scripts/design/landing-performance.mjs';
-import productsShowcase from './fixtures/products-showcase.json' with { type: 'json' };
-import showcase from '../src/content/provider-showcase.json' with { type: 'json' };
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import {
@@ -22,7 +19,7 @@ import {
 
 // E11.5-12 item 3: the landing page at 390px with the CPU slowed four times
 // in the local harness. Layout shift is zero and the largest contentful
-// paint is within 2.5s; the first-party JavaScript and the logo bytes are
+// paint is within 2.5s; the first-party JavaScript bytes are
 // recorded (docs/testing/e11-5-design-qa.md). Turnstile's loader is answered
 // with an empty script, so the figures are the site's own, not Cloudflare's.
 
@@ -141,20 +138,5 @@ test('E11.5-12: the landing page at 390px with 4x CPU throttling has zero layout
         largestContentfulPaintBudgetMilliseconds,
     `largest contentful paint ${figures.largestContentfulPaintMilliseconds}ms`,
   );
-  // Every provider logo the page loads is a shipped file, read in full.
-  const shipped = new Map();
-  const approved = Object.values(productsShowcase).flat();
-  for (const { name, logo } of showcase) {
-    if (approved.includes(name))
-      shipped.set(logo, (await stat(`${root}/public${logo}`)).size);
-  }
-  assert.equal(figures.logos.count, 31, 'every Products logo loads');
-  assert.deepEqual(
-    figures.logos.files.map(({ path }) => path).sort(),
-    [...shipped.keys()].sort(),
-    'exact Products logo paths',
-  );
-  for (const { path, bytes } of figures.logos.files)
-    assert.equal(bytes, shipped.get(path), `${path} bytes`);
   assert.ok(figures.firstPartyJavaScript.totalBytes > 0);
 });

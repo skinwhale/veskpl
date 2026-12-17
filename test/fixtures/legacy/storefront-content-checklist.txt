@@ -6,7 +6,6 @@
 | `src/content/terms.md` | `/terms` | Port and revise for storefront processing |
 | `src/content/privacy.md` | `/privacy` | Port and revise for storefront processing |
 | `src/content/privacy-storage.md` | `/privacy/storage` | Port with the privacy notice |
-| `src/content/price-index-methodology.md` | `/price-index` | Port at the same URL, with the reconciliation test, so each statement stays true of the storefront's own price index |
 | `src/content/trust-ledger-how-we-count.md` | `/trust-ledger` | Port at the same URL, a permanent URL the storefront keeps, with every entry; no entry is ever edited |
 | `src/content/giveaway-rules/VAL-GW-LAUNCH-20260925-r1.md` | `/giveaway/rules/VAL-GW-LAUNCH-20260925-r1` | Retain as an archived, hash-preserved revision |
 | `src/content/giveaway-rules/VAL-GW-LAUNCH-20261001-r1.md` | `/giveaway/rules/VAL-GW-LAUNCH-20261001-r1` | Retain as an archived, hash-preserved revision |

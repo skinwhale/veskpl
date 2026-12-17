@@ -66,27 +66,14 @@ test('with signup.enabled on, the landing page renders the signup form and every
   assert.match(body, /name="email"/u);
 
   // Every visible string comes from the copy layer, not from inline prose.
-  const hero = JSON.parse(
-    await readFile(
-      new URL('../src/content/landing-hero.json', import.meta.url),
-      'utf8',
-    ),
-  );
-  assert.ok(rendersCopy(body, landingCopy.hero.heading(hero.discount)));
+  assert.ok(rendersCopy(body, landingCopy.hero.headingWithoutOffers));
   // The guarantee's name is a link in a sentence, so sentences that may name
   // it are compared without their links.
   const withoutLinks = body.replaceAll(/<\/?a\b[^>]*>/gu, '');
-  assert.ok(
-    rendersCopy(
-      withoutLinks,
-      landingCopy.hero.lead(landingCopy.hero.leadProviders, hero.more_products),
-    ),
-  );
   // The note stands above both forms, and the launch date beside the second.
   assert.equal(body.split(landingHeroNote(true)).length - 1, 2);
   assert.ok(rendersCopy(body, landingLaunchLine()));
   assert.ok(rendersCopy(body, landingCopy.form.submit));
-  assert.ok(rendersCopy(body, landingCopy.catalogue.heading));
   assert.ok(rendersCopy(body, landingCopy.how.heading));
   assert.ok(rendersCopy(body, landingCopy.rewards.heading));
   assert.ok(rendersCopy(body, landingCopy.trust.heading));
@@ -117,34 +104,14 @@ test('with signup.enabled on, the landing page renders the signup form and every
 
 test('sections and header targets follow the landing brief in DOM order', async () => {
   const { body } = await renderLanding();
-  const anchors = [
-    'join',
-    'products',
-    'seller',
-    'guarantee',
-    'how',
-    'rewards',
-    'faq',
-    'join-close',
-  ];
+  const anchors = ['join', 'guarantee', 'how', 'rewards', 'faq', 'join-close'];
   const positions = anchors.map((id) => body.indexOf(`id="${id}"`));
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual(
     positions,
     [...positions].sort((a, b) => a - b),
   );
-  assert.match(
-    body.slice(positions[2], positions[3]),
-    /^id="seller"[^>]*>(?:(?!<section\b)[\s\S])*?<\/section>\s*<section\b[^>]*$/u,
-  );
-  for (const anchor of [
-    '#join',
-    '#products',
-    '#how',
-    '#rewards',
-    '#guarantee',
-    '#faq',
-  ]) {
+  for (const anchor of ['#join', '#how', '#rewards', '#guarantee', '#faq']) {
     assert.ok(body.includes(`href="${anchor}"`), anchor);
   }
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the "Get to know
@@ -182,7 +149,7 @@ test('the four read-only flags remove only their own landing surfaces', async ()
   assert.match(allOn.body, /href="\/leaderboard"/u);
   assert.match(
     allOn.body,
-    /Everyone gets 40–\u206080% off retail prices\. Refer friends to get even more\./u,
+    /Refer friends to get early access and extra discounts\./u,
   );
 
   const referralOff = await renderLanding({
@@ -264,16 +231,7 @@ test(
       .digest('hex');
     const root = await mkdtemp(join(tmpdir(), 'valstara-landing-'));
     try {
-      // E11.6-10: the price pages bundle the price data and the price-index
-      // package's site-importable parts, so the build reads them too.
-      for (const path of [
-        'src',
-        'public',
-        'config',
-        'data/price-index',
-        'packages/price-index/src/publish',
-        'packages/price-index/src/schema',
-      ]) {
+      for (const path of ['src', 'public', 'config']) {
         await cp(join(projectRoot, path), join(root, path), {
           recursive: true,
         });

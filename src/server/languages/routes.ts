@@ -16,8 +16,6 @@ const permanentPages = new Set([
   '/partners/apply',
   '/partners/dashboard',
   '/partners/dashboard/flyer',
-  '/price-index',
-  '/prices',
   '/privacy',
   '/privacy/storage',
   '/terms',
@@ -26,11 +24,7 @@ const permanentPages = new Set([
   '/verify',
 ]);
 
-const slug = '[a-z0-9]+(?:-[a-z0-9]+)*';
-const dataPage = new RegExp(
-  `^(?:/giveaway/rules/VAL-GW-LAUNCH-[0-9]{8}-r[1-9][0-9]*|/price-index/[0-9]{4}-[0-9]{2}|/prices/${slug}(?:/${slug})?)$`,
-  'u',
-);
+const dataPage = /^\/giveaway\/rules\/VAL-GW-LAUNCH-[0-9]{8}-r[1-9][0-9]*$/u;
 
 export function normalPagePath(path: string): string {
   return path.replace(/\/+$/u, '') || '/';

@@ -27,7 +27,7 @@ export interface DatabaseConnection {
 }
 
 export interface DatabaseClient extends DatabaseConnection {
-  release(): void;
+  release(destroy?: boolean): void;
 }
 
 export interface DatabasePool extends DatabaseConnection {
@@ -282,8 +282,8 @@ class PostgresConnection implements DatabaseClient {
     }
   }
 
-  public release(): void {
-    this.client.release();
+  public release(destroy?: boolean): void {
+    this.client.release(destroy);
     this.client.off('error', this.onError);
   }
 }
@@ -346,12 +346,19 @@ class PostgresPool implements DatabasePool {
   }
 }
 
-export function createPool(databaseUrl: string): DatabasePool {
+export function createPool(
+  databaseUrl: string,
+  queryTimeouts?: Readonly<{
+    statement_timeout: number;
+    query_timeout: number;
+  }>,
+): DatabasePool {
   const pool = new Pool({
     connectionString: databaseUrl,
     connectionTimeoutMillis: DEFAULT_CONNECTION_TIMEOUT_MS,
     idleTimeoutMillis: DEFAULT_IDLE_TIMEOUT_MS,
     max: MAX_POOL_SIZE,
+    ...queryTimeouts,
   });
 
   pool.on('error', () => undefined);

@@ -17,7 +17,7 @@ test('published rules files on the base branch remain byte-for-byte unchanged', 
 });
 
 test('the append-only check rejects edits and deletion of a published revision', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-rules-history-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-rules-history-'));
   const directory = join(root, 'src', 'content', 'giveaway-rules');
   const file = join(directory, 'VAL-GW-LAUNCH-20260925-r1.md');
   const git = (...args) => execFileSync('git', args, { cwd: root });

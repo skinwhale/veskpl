@@ -2,30 +2,15 @@
 
 | `landingCopy.meta.title` | Join the Valstara waitlist | Rejoignez la liste d'attente Valstara |
 | `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods backed by the Triple Guarantee. | Rejoignez la liste d'attente de Valstara, un vendeur direct de biens numériques qui offre la Triple garantie. |
-| `landingCopy.hero.heading` | `` (discount: DiscountRange) => `${discount.minimum}–${discount.maximum}% off subscriptions and AI tools` `` | `` (discount: DiscountRange) => `${discount.minimum}–${discount.maximum}\u00a0% de réduction sur les abonnements et les outils d'IA` `` |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Des abonnements et des outils d'IA moins chers |
-| `landingCopy.hero.leadProviders[0]` | ChatGPT | ChatGPT |
-| `landingCopy.hero.leadProviders[1]` | Netflix | Netflix |
-| `landingCopy.hero.leadProviders[2]` | Spotify | Spotify |
-| `landingCopy.hero.lead` | `` (providers: readonly string[], more: number) => `${providers.join(', ')} and ${more}+ more products below retail price, all\u00a0covered by our Triple Guarantee. We fix it, replace it, or refund you.` `` | `` (providers: readonly string[], more: number) => `${providers.join(', ')} et ${more}+ autres produits sous le prix public, tous\u00a0couverts par notre Triple garantie. Nous résolvons le problème, remplaçons le produit ou vous remboursons.` `` |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Inscription gratuite. Aucune carte bancaire requise. |
 | `landingCopy.hero.earlyAccess` | `` (members: string, referrals: number) => `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.` `` | `` (members: string, referrals: number) => `Accès anticipé pour les ${members} premiers membres, ou pour toute personne qui parraine ${referrals} ${referrals > 1 ? 'amis' : 'ami'}.` `` |
 | `landingCopy.hero.earlyAccessWithoutReferrals` | `` (members: string) => `Early access for the first ${members} members.` `` | `` (members: string) => `Accès anticipé pour les ${members} premiers membres.` `` |
-| `landingCopy.hero.cards.name` | `` (service: string, plan: string) => `${service} ${plan}` `` | `` (service: string, plan: string) => `${service} ${plan}` `` |
-| `landingCopy.hero.cards.terms` | `` (shortest: number, longest: number) => shortest === longest ? `${longest} ${longest === 1 ? 'month' : 'months'}` : `${shortest}–${longest} months` `` | `` (shortest: number, longest: number) => shortest === longest ? `${longest} mois` : `${shortest}–${longest} mois` `` |
-| `landingCopy.hero.cards.discount` | `` (percent: number) => `${percent}% off` `` | `` (percent: number) => `${percent}\u00a0% de réduction` `` |
-| `landingCopy.hero.cards.more` | `` (count: number, discount: DiscountRange) => `Over ${count} brands at ${percentRange(discount)} off retail prices` `` | `` (count: number, discount: DiscountRange) => `Plus de ${count} marques, ${percentRange(discount)} sous le prix public` `` |
-| `landingCopy.hero.cards.moreWithoutOffers` | `` (count: number) => `Over ${count} brands` `` | `` (count: number) => `Plus de ${count} marques` `` |
-| `landingCopy.hero.cards.guarantee` | Every order is covered by our Triple Guarantee. | Chaque commande est couverte par notre Triple garantie. |
 | `landingCopy.form.label` | Email address | Adresse e-mail |
 | `landingCopy.form.placeholder` | you@example.com | vous@example.com |
 | `landingCopy.form.submit` | Join the waitlist | Rejoindre la liste d'attente |
 | `landingCopy.paused.heading` | Signups are paused | Les inscriptions sont suspendues |
 | `landingCopy.paused.body` | We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon. | Nous ne prenons pas de nouvelles inscriptions pour le moment. Revenez un peu plus tard, la liste d'attente rouvrira bientôt. |
-| `landingCopy.catalogue.heading` | What you can buy at launch. | Ce que vous pourrez acheter au lancement. |
-| `landingCopy.catalogue.body` | AI tools, streaming, design apps and security, all from one seller. | Outils d'IA, streaming, applications de design et sécurité, le tout chez un seul vendeur. |
-| `landingCopy.seller.heading` | You buy directly from us | Vous achetez directement chez nous |
-| `landingCopy.seller.supportingLine` | Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it. | Les places de marché vous mettent en relation avec des vendeurs que vous ne connaissez pas. Ici, le vendeur, c'est Valstara. Vous nous payez, nous livrons votre commande et, en cas de problème, nous le résolvons. |
 | `landingCopy.how.heading` | Join in two steps. | Inscrivez-vous en deux étapes. |
 | `landingCopy.how.headingLine` | Then share your link to earn rewards. | Partagez ensuite votre lien pour gagner des récompenses. |
 | `landingCopy.how.headingLineWithoutReferrals` | Then watch for our email. | Guettez ensuite notre e-mail. |
@@ -132,7 +117,6 @@
 | `landingCopy.faq.answers.email` | We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it. | Nous l'enregistrons pour gérer votre place sur la liste d'attente et vous envoyer votre lien de confirmation et les nouvelles du lancement. Nos prestataires d'e-mail la traitent pour vous remettre ces messages. Notre politique de confidentialité explique comment nous l'utilisons et la conservons. |
 | `landingCopy.faq.answers.delivery` | `` (promise: string) => `${promise} It is the first promise of the Triple Guarantee.` `` | `` (promise: string) => `${promise} C'est la première promesse de la Triple garantie.` `` |
 | `landingCopy.faq.answers.leave` | Yes. Every email we send carries a one-click unsubscribe. | Oui. Chaque e-mail que nous envoyons contient un lien de désabonnement en un clic. |
-| `landingCopy.final.heading` | `` (discount: DiscountRange) => `Get ${percentRange(discount)} off retail prices when we open` `` | `` (discount: DiscountRange) => `Obtenez ${percentRange(discount)} de réduction sur le prix public dès notre ouverture` `` |
 | `landingCopy.final.headingWithoutOffers` | Join the Valstara waitlist | Rejoignez la liste d'attente Valstara |
 | `landingCopy.final.launch` | `` (publicLaunch: string) => `We open to everyone on ${publicLaunch}. Join and we'll email you.` `` | `` (publicLaunch: string) => `Nous ouvrons à tous le ${publicLaunch}. Inscrivez-vous et nous vous écrirons.` `` |
 

@@ -54,8 +54,7 @@ const referralOff = { key: 'referral.enabled', enabled: false };
 const leaderboardOff = { key: 'leaderboard.public', enabled: false };
 const age13On = { key: 'waitlist.age_13', enabled: true };
 
-const memberLine =
-  'Everyone gets 40–\u206080% off retail prices. Refer friends to get even more.';
+const memberLine = 'Refer friends to get early access and extra discounts.';
 
 // Keep the original Switches.dc.html scenarios and check both opt-in settings
 // through the real route. F is a rollback: waitlist.age_13 stays off and the
@@ -135,16 +134,7 @@ function replaceOnce(source, from, to) {
 // a configuration or rules revision changes them.
 async function buildChangedFixture(rulesArticle) {
   const root = await mkdtemp(join(tmpdir(), 'velskins-rewards-'));
-  // E11.6-10: the price pages bundle the price data and the price-index
-  // package's site-importable parts, so the build reads them too.
-  for (const path of [
-    'src',
-    'public',
-    'config',
-    'data/price-index',
-    'packages/price-index/src/publish',
-    'packages/price-index/src/schema',
-  ]) {
+  for (const path of ['src', 'public', 'config']) {
     await cp(join(projectRoot, path), join(root, path), { recursive: true });
   }
   for (const path of ['astro.config.mjs', 'package.json', 'tsconfig.json']) {

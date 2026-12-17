@@ -170,12 +170,12 @@ Status: authoritative list of what happens to every part of the copied codebase.
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-115 | `packages/price-index`, `data/price-index`, `reports/`, `docs/price-index-runbook` | REMOVE | Not a Velskins pre-launch feature | — | E2-01 |
-| CI-116 | Price pages `/prices/**`, `/price-index/**`, price layouts, paused pages, price sitemaps | REMOVE | — | — | E2-01 |
-| CI-117 | Hero price cards, provider showcase, provider rail and banner, service marks, market flags, price tabs | REMOVE | — | — | E2-01 |
-| CI-118 | `config/{catalogue,markets,price-index,valstara-prices}.json` | REMOVE | — | — | E2-01 |
-| CI-119 | Flags `prices.pages`, `prices.valstara_comparison`, `landing.offers` | REMOVE | — | — | E2-01 |
-| CI-120 | CI checks `price-index-*`, `provider-showcase-check`, `utm` price parts | REMOVE | — | — | E2-01 |
+| CI-115 | `packages/price-index`, `data/price-index`, `reports/`, `docs/price-index-runbook` | REMOVE | Removed in E2-01. No price data, reports or tool are carried into the build. | — | E2-01 |
+| CI-116 | Price pages `/prices/**`, `/price-index/**`, price layouts, paused pages, price sitemaps | REMOVE | Removed in E2-01. The site answers 404 for the old routes. | — | E2-01 |
+| CI-117 | Hero price cards, provider showcase, provider rail and banner, service marks, market flags, price tabs | REMOVE | Removed in E2-01. The landing page keeps the existing headings used when offers were off. | — | E2-01 |
+| CI-118 | `config/{catalogue,markets,price-index,valstara-prices}.json` | REMOVE | Removed in E2-01 with their fixture and build inputs. | — | E2-01 |
+| CI-119 | Price-page, price-comparison and landing-offer flags | REMOVE | Removed in E2-01. Boot reports unregistered keys once within a five-second deadline. | — | E2-01 |
+| CI-120 | CI checks `price-index-*`, `provider-showcase-check`, `utm` price parts | REMOVE | Removed in E2-01. The edge checks use a kept redirect path and favicon. | — | E2-01 |
 | CI-121 | Language layer, header menu, `hreflang`, language sitemaps, `config/languages.json`, six translations, `site.languages` | REMOVE | Per PL-OQ-04 | [TD §20] | E2-07 |
 | CI-122 | Titles, descriptions, canonical (`src/server/seo.ts`, `src/copy/seo.ts`) | REBRAND | `velskins.com`; "pair the name with CS2 early" | [BG §2.4, §5.3] | E9-02 |
 | CI-123 | Sitemaps | CHANGE | Only the remaining routes | — | E9-02 |
@@ -193,7 +193,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-133 | Primitives (button, card, pill, field, input, checkbox, select, accordion, text link, icon) | REBRAND | Crimson primary, Bone secondary, Rose errors with icon, 1.5 px icons | [BG §6.1, §6.7, §6.8] | E3-05 |
 | CI-134 | Literal-value and motion CI checks | KEEP | — | [main: brand/tokens] | E3-01 |
 | CI-135 | Brand lockup, logo, favicon, touch icon (`src/components/brand-lockup.astro`, `public/favicon.*`, `public/images/brand/*`) | REBRAND | Per PL-OQ-11 | [BG §6.9], [note] | E3-03 |
-| CI-136 | Valstara landing sections (`src/components/landing/*`: steps, products, seller, guarantee, rewards, close, FAQ) | CHANGE | Replaced by the mock-up's sections | [mock-up 01–12] | E5-01 … E5-13 |
+| CI-136 | Valstara landing sections (`src/components/landing/*`: steps, products, seller, guarantee, rewards, close, FAQ) | CHANGE | E2-01 removes Products and Seller. The Guarantee heading and cards render at rest. The redesign replaces the remaining sections. | [mock-up 01–12] | E2-01, E5-01 … E5-13 |
 | CI-137 | Header, navigation, footer (`BaseLayout.astro`, `src/copy/layout.ts`) | CHANGE | Mock-up shell | [mock-up 01, 12] | E5-01 |
 | CI-138 | Hero with launch line, countdown, CTAs, "What you keep" card | NEW | — | [mock-up 01], [BG §9.2, §6.8] | E5-02 |
 | CI-139 | Trust strip | NEW | — | [mock-up 02], [BG §1.4] | E5-03 |
@@ -266,7 +266,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
 | CI-205 | `public/images/brand/*`, favicons, touch icon | REBRAND | Per PL-OQ-11 | [BG §6.9] | E3-03 |
-| CI-206 | `public/images/providers/*`, `public/images/flags/*` | REMOVE | — | — | E2-01 |
+| CI-206 | `public/images/providers/*`, `public/images/flags/*` | REMOVE | Removed in E2-01. The language button shows its code below 80rem. | — | E2-01 |
 | CI-207 | `public/fonts/*` | REBRAND | — | [BG §6.6] | E3-02 |
 | CI-208 | Item renders (hero, Giveaway 1, Giveaway 2, competition prizes) | NEW | Self-hosted, founder-supplied | [BG §6.7], [OQ PL-OQ-19] | E5-02, E5-07, E5-08, E5-09 |
 
@@ -274,7 +274,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-210 | Tests of removed features | REMOVE | Removed in the same ticket as their feature | DoD | E2-01 … E2-08 |
+| CI-210 | Tests of removed features | REMOVE | Removed in the same ticket as their feature. E2-01 keeps shared assertions and records its test changes. | DoD | E2-01 … E2-08 |
 | CI-211 | Tests that read Valstara documents | CHANGE | Point at the Velskins documents or move with their feature | — | E1-02 |
 | CI-212 | Fixtures and helpers with Valstara names, defaults to port 5434 | REBRAND | Own database URL | — | E1-01, E1-02 |
 | CI-213 | Security and privacy gates (no cookies, no third-party requests) | CHANGE | Allow the session cookie and the Steam OpenID redirect; still no third-party request from a rendered page | [TD §17], [ADR-002](architecture/adr/002-member-session.md) | E4-01, E10-02 |

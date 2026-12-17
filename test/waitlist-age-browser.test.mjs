@@ -28,8 +28,7 @@ import { entranceEnded } from './helpers/motion.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 
 // E11.8-06: the privacy, accessibility and layout suites on every signup
-// placement (the landing hero and its mobile bar, and the price page's call
-// to action) and on /me, with `waitlist.age_13` and `giveaway.open` on, so
+// placement (the landing hero and its mobile bar) and on /me, with `waitlist.age_13` and `giveaway.open` on, so
 // the 13+ form, its two boxes and the /me giveaway box are what is checked.
 // The flag-off form is what the existing suites already check
 // (test/signup-form-rendered-page.test.mjs, test/accessibility.test.mjs).
@@ -180,11 +179,7 @@ before(async () => {
     [tokenId, memberId, createHash('sha256').update(token).digest()],
   );
   await database.end();
-  checkedPaths = [
-    '/',
-    '/prices/spotify/sweden',
-    `/me?t=${encodeURIComponent(token)}`,
-  ];
+  checkedPaths = ['/', `/me?t=${encodeURIComponent(token)}`];
   server = await startAppServer({
     label: 'E11.8-06 browser checks',
     cwd: root,
@@ -425,7 +420,7 @@ async function openGiveawayForm(context) {
     }),
   );
   const page = await context.newPage();
-  await page.goto(`${origin}${checkedPaths[2]}`, { waitUntil: 'load' });
+  await page.goto(`${origin}${checkedPaths[1]}`, { waitUntil: 'load' });
   const form = page.locator('[data-giveaway-form]');
   await form.locator('[name="turnstile_token"]').waitFor({ state: 'attached' });
   await form.locator('label').click();

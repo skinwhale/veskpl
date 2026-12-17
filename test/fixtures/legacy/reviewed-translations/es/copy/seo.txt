@@ -9,4 +9,3 @@
 | `seoCopy.socialCardFallbacks.legal` | Valstara legal information | Información legal de Valstara |
 | `seoCopy.socialCardFallbacks.campaign` | Valstara campaign information | Información sobre la campaña de Valstara |
 | `seoCopy.socialCardFallbacks.rules` | Valstara giveaway rules | Bases del sorteo de Valstara |
-| `seoCopy.socialCardFallbacks.prices` | Valstara price index | Índice de precios de Valstara |

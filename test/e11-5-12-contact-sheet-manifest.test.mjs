@@ -18,23 +18,15 @@ import {
   rulesRoutesOf,
 } from '../scripts/design/full-contact-sheet.mjs';
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
-import { committedPriceData } from './helpers/price-audit.mjs';
-import { redesignPriceRoutes } from './helpers/redesigned-routes.mjs';
 
 // E11.5-12 build item 1: the full contact sheet's manifest is complete, every
 // page and every state, none sampled. Browser-free: it checks the manifest the
 // capture script runs, against the E11-05 rendered-page inventory.
 
 const { routes: sourceRoutes } = await sourcePagePaths();
-const { routes: prices } = await committedPriceData();
-const routes = [
-  ...sourceRoutes,
-  ...prices.map(({ path }) => path),
-  '/trust-ledger',
-];
+const routes = [...sourceRoutes, '/trust-ledger'];
 const manifest = buildManifest({
   rulesRoutes: rulesRoutesOf(sourceRoutes),
-  priceRoutes: redesignPriceRoutes,
 });
 const labelsOf = (kind) =>
   manifest.filter((entry) => entry.kind === kind).map((entry) => entry.label);
@@ -85,15 +77,12 @@ test('a route dropped from the manifest, or one the inventory lacks, is reported
     ),
     { uncovered: ['/dsr'], unknown: [] },
   );
-  const price = prices.find(({ kind }) => kind === 'service-market').path;
   assert.deepEqual(
     coverageGaps(
-      manifest.filter(
-        ({ covers }) => covers !== price && covers !== '/trust-ledger',
-      ),
+      manifest.filter(({ covers }) => covers !== '/trust-ledger'),
       routes,
     ),
-    { uncovered: [price, '/trust-ledger'], unknown: [] },
+    { uncovered: ['/trust-ledger'], unknown: [] },
   );
   assert.deepEqual(
     coverageGaps(

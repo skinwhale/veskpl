@@ -343,7 +343,7 @@ const scanningTree = {
   'src/content/legit.md': '# Legit\n',
   'src/pages/index.astro': '<main />\n',
   'src/server/config.ts': 'export const config = {};\n',
-  'public/images/providers/a.svg': '<svg />\n',
+  'public/images/brand/a.svg': '<svg />\n',
   'docs/brand/tokens.md': '# Tokens\n',
   'test/components.test.mjs':
     "const names = await readdir(new URL('../src/components/', import.meta.url));\n",
@@ -353,7 +353,7 @@ const scanningTree = {
   'test/pages.test.mjs':
     'const pages = await readdir(`${root}/src/pages`, { recursive: true });\n',
   'test/logos.test.mjs':
-    "const logos = import.meta.glob('/public/images/providers/*.svg');\n",
+    "const logos = import.meta.glob('/public/images/brand/*.svg');\n",
   'test/checklist.test.ts':
     "const checklist = await readFile(source('docs/brand/tokens.md'));\n",
   'test/routes.test.mjs': [
@@ -382,7 +382,7 @@ test('a test names the repository paths it reads, as directories or files', asyn
     ]);
     assert.deepEqual(await reads('test/pages.test.mjs'), [['src/pages', true]]);
     assert.deepEqual(await reads('test/logos.test.mjs'), [
-      ['public/images/providers', true],
+      ['public/images/brand', true],
     ]);
     assert.deepEqual(await reads('test/checklist.test.ts'), [
       ['docs/brand/tokens.md', false],
@@ -418,22 +418,25 @@ test('an added component or content file selects the tests that scan its directo
       ],
     ]);
     // Through a helper the test imports.
-    assert.deepEqual(await select(['src/content/landing-hero.json']), [
+    assert.deepEqual(
+      await select(['src/content/giveaway-award-catalog.json']),
       [
-        'test/content.test.ts',
-        'reads src/content/ (src/content/landing-hero.json)',
+        [
+          'test/content.test.ts',
+          'reads src/content/ (src/content/giveaway-award-catalog.json)',
+        ],
       ],
-    ]);
+    );
     assert.deepEqual(await select(['src/pages/giveaway/rules.astro']), [
       [
         'test/pages.test.mjs',
         'reads src/pages/ (src/pages/giveaway/rules.astro)',
       ],
     ]);
-    assert.deepEqual(await select(['public/images/providers/b.svg']), [
+    assert.deepEqual(await select(['public/images/brand/b.svg']), [
       [
         'test/logos.test.mjs',
-        'reads public/images/providers/ (public/images/providers/b.svg)',
+        'reads public/images/brand/ (public/images/brand/b.svg)',
       ],
     ]);
     assert.deepEqual(await select(['docs/brand/tokens.md']), [
@@ -706,18 +709,18 @@ test('--wide reproduces the selection on every existing selection fixture, file 
     },
     {
       base: scanningTree,
-      uncommitted: { 'src/content/landing-hero.json': '{}\n' },
+      uncommitted: { 'src/content/giveaway-award-catalog.json': '{}\n' },
       candidates: scanningCandidates.filter(
         (file) => file !== 'test/routes.test.mjs',
       ),
       expected: [
         ...browserSuites.map((suite) => [
           suite,
-          'browser-facing change: src/content/landing-hero.json',
+          'browser-facing change: src/content/giveaway-award-catalog.json',
         ]),
         [
           'test/content.test.ts',
-          'reads src/content/ (src/content/landing-hero.json)',
+          'reads src/content/ (src/content/giveaway-award-catalog.json)',
         ],
       ].sort(([a], [b]) => a.localeCompare(b)),
     },

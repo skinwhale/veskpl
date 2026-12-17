@@ -16,19 +16,9 @@ export const landingCopy = {
       'Join the waitlist for Valstara, a direct seller of digital goods backed by the Triple Guarantee.',
   },
   // The centred hero (founder, 2026-12-03). The member limit comes from the
-  // referral configuration through ladder-presentation.ts; the discount range
-  // and the "more products" figure come from landing-hero.json.
+  // referral configuration through ladder-presentation.ts.
   hero: {
-    heading: (discount: DiscountRange) =>
-      `${discount.minimum}–${discount.maximum}% off subscriptions and AI tools`,
-    // While landing.offers is off.
     headingWithoutOffers: 'Subscriptions and AI tools for less',
-    // Each named provider must be a launch provider.
-    leadProviders: ['ChatGPT', 'Netflix', 'Spotify'],
-    // The no-break space here keeps the lines the same when the web font
-    // swaps in.
-    lead: (providers: readonly string[], more: number) =>
-      `${providers.join(', ')} and ${more}+ more products below retail price, all\u00a0covered by our Triple Guarantee. We fix it, replace it, or refund you.`,
     // The line above both signup forms (2026-12-08): joining is free.
     note: 'Free to join. No credit card needed.',
     // The early-access line, in the landing page's banner above the header
@@ -37,20 +27,6 @@ export const landingCopy = {
       `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.`,
     earlyAccessWithoutReferrals: (members: string) =>
       `Early access for the first ${members} members.`,
-    cards: {
-      // "Netflix Premium (4K)". A plan that already ends in its service's
-      // name is not repeated.
-      name: (service: string, plan: string) => `${service} ${plan}`,
-      terms: (shortest: number, longest: number) =>
-        shortest === longest
-          ? `${longest} ${longest === 1 ? 'month' : 'months'}`
-          : `${shortest}–${longest} months`,
-      discount: (percent: number) => `${percent}% off`,
-      more: (count: number, discount: DiscountRange) =>
-        `Over ${count} brands at ${percentRange(discount)} off retail prices`,
-      moreWithoutOffers: (count: number) => `Over ${count} brands`,
-      guarantee: 'Every order is covered by our Triple Guarantee.',
-    },
   },
   form: {
     label: 'Email address',
@@ -60,15 +36,6 @@ export const landingCopy = {
   paused: {
     heading: 'Signups are paused',
     body: "We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon.",
-  },
-  catalogue: {
-    heading: 'What you can buy at launch.',
-    body: 'AI tools, streaming, design apps and security, all from one seller.',
-  },
-  seller: {
-    heading: 'You buy directly from us',
-    supportingLine:
-      "Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it.",
   },
   how: {
     heading: 'Join in two steps.',
@@ -101,7 +68,6 @@ export const landingCopy = {
     supporting: {
       referrals: (discount: DiscountRange) =>
         `Everyone gets ${percentRange(discount)} off retail prices. Refer friends to get even more.`,
-      // While landing.offers is off.
       referralsWithoutOffers:
         'Refer friends to get early access and extra discounts.',
       giveaway: 'Early access and a giveaway.',
@@ -264,9 +230,6 @@ export const landingCopy = {
   // The closing signup. The note is the hero's; the launch date comes from
   // the launch configuration.
   final: {
-    heading: (discount: DiscountRange) =>
-      `Get ${percentRange(discount)} off retail prices when we open`,
-    // While landing.offers is off.
     headingWithoutOffers: 'Join the Valstara waitlist',
     launch: (publicLaunch: string) =>
       `We open to everyone on ${publicLaunch}. Join and we'll email you.`,

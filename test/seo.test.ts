@@ -11,22 +11,18 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import {
-  checkPriceSearchCopy,
   checkRenderedHead,
   checkRenderedLanguagePages,
   checkSeoBuild,
   collectSeoPages,
-  copyMissingCardsFromFallback,
   generateOpenGraphImages,
   generateSitemap,
-  priceSearchPages,
   socialCardSvg,
-  type PriceSearchPage,
 } from '../scripts/ci/seo-build-check.ts';
 import {
   canonicalUrl,
@@ -44,8 +40,6 @@ import {
   validatePageMetadata,
 } from '../src/server/seo.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
-import { readPriceSiteInputs } from '../src/server/prices/files.ts';
-import { createPriceSite } from '../src/server/prices/site.ts';
 import {
   checkLanguagePairs,
   languageAlternates,
@@ -100,7 +94,7 @@ test('the alternate graph rejects a one-way link, a missing target and a wrong l
 });
 
 test('built language responses must have complete reciprocal alternates and the declared lang', async (t) => {
-  const { root } = await priceFixtureSite({}, { languageFixture: true });
+  const { root } = await priceFixtureSite({ languageFixture: true });
   const { port, dispose } = await startPriceAuditServer({
     root,
     flags: { 'site.languages': true },
@@ -108,17 +102,12 @@ test('built language responses must have complete reciprocal alternates and the 
   t.after(dispose);
   const localized = `/${fixtureLanguage}/about`;
   const run = (mutate?: (html: string) => Response, at = localized) =>
-    checkRenderedLanguagePages(
-      ['/about'],
-      [fixtureLanguage],
-      async (path) => {
-        const html = await servedPageText(port, path);
-        return path === at && mutate !== undefined
-          ? mutate(html)
-          : new Response(html);
-      },
-      [],
-    );
+    checkRenderedLanguagePages(['/about'], [fixtureLanguage], async (path) => {
+      const html = await servedPageText(port, path);
+      return path === at && mutate !== undefined
+        ? mutate(html)
+        : new Response(html);
+    });
   await run();
   await assert.rejects(
     run(
@@ -153,17 +142,14 @@ test('built language responses must have complete reciprocal alternates and the 
   );
 });
 
-test('served localized reports reject overlong and duplicate metadata', async (t) => {
-  const { root } = await priceFixtureSite({}, { languageFixture: true });
+test('served localized pages reject duplicate metadata', async (t) => {
+  const { root } = await priceFixtureSite({ languageFixture: true });
   const { port, dispose } = await startPriceAuditServer({
     root,
     flags: { 'site.languages': true },
   });
   t.after(dispose);
-  const reports = priceSearchPages(
-    createPriceSite(await readPriceSiteInputs(root)),
-  ).filter((page) => page.kind === 'monthly');
-  const paths = reports.map((page) => page.pathname);
+  const paths = ['/terms', '/privacy'];
   const [first, second] = paths.map((path) => `/${fixtureLanguage}${path}`);
   assert.equal(paths.length, 2);
   const served = new Map<string, string>();
@@ -173,17 +159,11 @@ test('served localized reports reject overlong and duplicate metadata', async (t
   const run = (
     mutate: (html: string, path: string) => string = (html) => html,
   ) =>
-    checkRenderedLanguagePages(
-      paths,
-      [fixtureLanguage],
-      async (path) => {
-        const html = served.get(path);
-        assert.ok(html, path);
-        return new Response(mutate(html, path));
-      },
-      reports,
-    );
-  const description = /(<meta name="description" content=")[^"]+("[^>]*>)/u;
+    checkRenderedLanguagePages(paths, [fixtureLanguage], async (path) => {
+      const html = served.get(path);
+      assert.ok(html, path);
+      return new Response(mutate(html, path));
+    });
   const title = /(<title>)[^<]+(<\/title>)/u;
   const replace = (html: string, field: RegExp, text: string) => {
     assert.match(html, field);
@@ -193,95 +173,12 @@ test('served localized reports reject overlong and duplicate metadata', async (t
   await assert.rejects(
     run((html, path) =>
       path === first || path === second
-        ? replace(html, description, 'ä'.repeat(162))
+        ? replace(html, title, 'Doppelter Titel')
         : html,
     ),
-    /SEO price description exceeds 155 characters for \/de\/price-index\//u,
-  );
-  await assert.rejects(
-    run((html, path) =>
-      path === first || path === second
-        ? replace(html, description, 'Preisbericht für diesen Monat')
-        : html,
-    ),
-    /SEO price description is shared by \/de\/price-index\/.* and \/de\/price-index\//u,
-  );
-  await assert.rejects(
-    run((html, path) =>
-      path === first ? replace(html, title, 'ä'.repeat(61)) : html,
-    ),
-    /SEO price title exceeds 60 characters for \/de\/price-index\//u,
-  );
-  await assert.rejects(
-    run((html, path) =>
-      path === first || path === second
-        ? replace(html, title, 'Monatlicher Preisbericht')
-        : html,
-    ),
-    /SEO metadata is missing or duplicated for \/de\/price-index\//u,
+    /SEO metadata is missing or duplicated for \/de\/privacy/u,
   );
 });
-
-// E11.6-10: the price route's pages come from the price data, so a fixture
-// copy of the pages carries the data files the route reads: the repository's
-// own, or the price-page fixture dataset.
-async function copyPriceData(
-  fixture: string,
-  source: 'repository' | 'price-fixture' = 'repository',
-): Promise<void> {
-  await mkdir(join(fixture, 'config'), { recursive: true });
-  await mkdir(join(fixture, 'data/price-index'), { recursive: true });
-  const fixtures = join(root, 'test/fixtures/price-index/pages');
-  const files: [string, string, string][] =
-    source === 'repository'
-      ? [
-          ['config/catalogue.json', root, 'config/catalogue.json'],
-          ['config/markets.json', root, 'config/markets.json'],
-          [
-            'data/price-index/published-urls.json',
-            root,
-            'data/price-index/published-urls.json',
-          ],
-          [
-            'data/price-index/changes.json',
-            root,
-            'data/price-index/changes.json',
-          ],
-          ['config/valstara-prices.json', root, 'config/valstara-prices.json'],
-        ]
-      : [
-          ['config/catalogue.json', fixtures, 'catalogue.json'],
-          ['config/markets.json', fixtures, 'markets.json'],
-          ['data/price-index/latest.json', fixtures, 'latest.json'],
-          [
-            'data/price-index/published-urls.json',
-            fixtures,
-            'published-urls.json',
-          ],
-          ['data/price-index/changes.json', fixtures, 'changes.json'],
-          ['config/valstara-prices.json', fixtures, 'valstara-prices.json'],
-          // E11.6-13: the fixture's two monthly reports.
-          [
-            'data/price-index/monthly/2026-09.json',
-            fixtures,
-            'monthly/2026-09.json',
-          ],
-          [
-            'data/price-index/monthly/2026-10.json',
-            fixtures,
-            'monthly/2026-10.json',
-          ],
-        ];
-  // The repository's data has no monthly report yet.
-  await rm(join(fixture, 'data/price-index/monthly'), {
-    recursive: true,
-    force: true,
-  });
-  for (const [target, from, name] of files) {
-    await mkdir(dirname(join(fixture, target)), { recursive: true });
-    await cp(join(from, name), join(fixture, target));
-  }
-}
 
 test('the build fixture rejects missing metadata, duplicate metadata and a new uncovered page', async () => {
   const fixture = await mkdtemp(join(tmpdir(), 'valstara-seo-'));
@@ -292,7 +189,6 @@ test('the build fixture rejects missing metadata, duplicate metadata and a new u
     await cp(join(root, 'src/content'), join(fixture, 'src/content'), {
       recursive: true,
     });
-    await copyPriceData(fixture);
     await checkSeoBuild(fixture);
     const renderedAbout = join(fixture, 'dist/client/about/index.html');
     await mkdir(join(fixture, 'dist/client/about'), { recursive: true });
@@ -364,8 +260,6 @@ test('sitemap routes reconcile with page files and include only the current rule
       file === 'src/pages/partners/dashboard/flyer.astro' ||
       file.endsWith('/404.astro') ||
       file.endsWith('/500.astro') ||
-      // The price routes have their own child sitemaps (E11.6-10, E11.6-12).
-      file.startsWith('src/pages/prices/') ||
       // E11.8-01: the Trust Ledger follows its flag, so it is listed only by
       // its own child sitemap, served on request.
       file === 'src/pages/trust-ledger.astro'
@@ -589,12 +483,6 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
       join(root, 'public/fonts/instrument-sans-latin-wght-normal.woff'),
       join(fixture, 'public/fonts/instrument-sans-latin-wght-normal.woff'),
     );
-    // A service × market card sets its price line in the monospace token.
-    await cp(
-      join(root, 'public/fonts/jetbrains-mono-latin-wght-normal.woff'),
-      join(fixture, 'public/fonts/jetbrains-mono-latin-wght-normal.woff'),
-    );
-    await copyPriceData(fixture);
     const { pages } = await collectSeoPages(fixture);
     await generateOpenGraphImages(fixture);
 
@@ -679,16 +567,7 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
       digest(originalLanding),
       'changing the local font and font token changes the rendered pixels',
     );
-    // Every page has its own card, the price pages included (E11.6-14),
-    // except a ledger URL that publishes no page.
-    const unavailable = new Set(
-      createPriceSite(await readPriceSiteInputs(fixture))
-        .routes.filter((route) => route.kind === 'unavailable')
-        .map((route) => route.path),
-    );
-    for (const page of pages.filter(
-      ({ pathname }) => !unavailable.has(pathname),
-    )) {
+    for (const page of pages) {
       const imagePath = new URL(socialImageUrl(page.pathname)).pathname;
       const metadata = await sharp(
         join(fixture, 'public', imagePath.slice(1)),
@@ -786,10 +665,7 @@ test('social card SVG escapes the page title and uses supplied token values', ()
   assert.doesNotMatch(svg, /<clear>/u);
 });
 
-// E11.6-10: the sitemap index, the price sitemap and the price pages in the
-// E9-06 and E9-07 checks.
-
-test('the /sitemap.xml index lists pages.xml and the price sitemaps', async (t) => {
+test('the /sitemap.xml index lists pages.xml and the Trust Ledger sitemap', async (t) => {
   const { port, dispose } = await startPriceAuditServer({
     label: 'SEO sitemap index',
   });
@@ -802,227 +678,21 @@ test('the /sitemap.xml index lists pages.xml and the price sitemaps', async (t) 
     ),
     [
       'https://valstara.com/sitemaps/pages.xml',
-      'https://valstara.com/sitemaps/prices-service-market.xml',
-      // E11.6-12: `/prices`, the service hubs and the market hubs.
-      'https://valstara.com/sitemaps/prices-index.xml',
-      'https://valstara.com/sitemaps/prices-service-hubs.xml',
-      'https://valstara.com/sitemaps/prices-market-hubs.xml',
-      // E11.6-13: the monthly reports.
-      'https://valstara.com/sitemaps/price-index-monthly.xml',
       // E11.8-01: the Trust Ledger's, served on request.
       'https://valstara.com/sitemaps/trust-ledger.xml',
     ],
   );
   assert.deepEqual(Object.values(childSitemaps), [
     '/sitemaps/pages.xml',
-    '/sitemaps/prices-service-market.xml',
-    '/sitemaps/prices-index.xml',
-    '/sitemaps/prices-service-hubs.xml',
-    '/sitemaps/prices-market-hubs.xml',
-    '/sitemaps/price-index-monthly.xml',
     '/sitemaps/trust-ledger.xml',
   ]);
 });
 
-async function priceFixture(): Promise<string> {
-  const fixture = await mkdtemp(join(tmpdir(), 'valstara-seo-prices-'));
-  await cp(join(root, 'src/pages'), join(fixture, 'src/pages'), {
-    recursive: true,
-  });
-  await cp(join(root, 'src/content'), join(fixture, 'src/content'), {
-    recursive: true,
-  });
-  await copyPriceData(fixture, 'price-fixture');
-  return fixture;
-}
-
-const searchIndex: PriceSearchPage = {
-  pathname: '/prices',
-  kind: 'index',
-  title: 'Subscription prices by service and country — Valstara',
-  description: 'Find list prices for the subscriptions we track.',
-  heading: 'Subscription prices by service and country',
-  intro: 'Choose a service or country to see prices.',
-};
-const searchMarket: PriceSearchPage = {
-  pathname: '/prices/countries/sweden',
-  kind: 'market-hub',
-  title: 'Subscription prices in Sweden — Valstara',
-  description: 'Find subscription list prices in Sweden.',
-  heading: 'Subscription prices in Sweden',
-};
-const searchService: PriceSearchPage = {
-  pathname: '/prices/netflix',
-  kind: 'service-hub',
-  title: 'Netflix prices by country — Valstara',
-  description: 'Find Netflix list prices in each market.',
-  heading: 'Netflix prices by country',
-  serviceName: 'Netflix',
-};
-const searchPair: PriceSearchPage = {
-  pathname: '/prices/netflix/sweden',
-  kind: 'generated',
-  title: 'Netflix price in Sweden — Valstara',
-  description: 'Find Netflix list prices in Sweden.',
-  heading: 'Netflix price in Sweden',
-  serviceName: 'Netflix',
-};
-const searchReport: PriceSearchPage = {
-  pathname: '/price-index/2026-11',
-  kind: 'monthly',
-  title: 'Price index report: November 2026 — Valstara',
-  description: 'See which list prices changed in November.',
-};
-
-test('price search titles fit 60 characters including the brand suffix where the cap applies', () => {
-  const suffix = ' — Valstara';
-  const limit = `${'x'.repeat(49)}${suffix}`;
-  for (const page of [searchIndex, searchReport]) {
-    checkPriceSearchCopy([{ ...page, title: limit }]);
-    assert.throws(
-      () => checkPriceSearchCopy([{ ...page, title: `x${limit}` }]),
-      /title exceeds 60 characters/u,
-      page.pathname,
-    );
-  }
-});
-
-test('only the service × market, service hub and market hub kinds defer the price title cap', () => {
-  const longTitle = `Netflix ${'x'.repeat(60)} — Valstara`;
-  for (const page of [searchPair, searchService, searchMarket]) {
-    checkPriceSearchCopy([{ ...page, title: longTitle }]);
-    assert.throws(
-      () =>
-        checkPriceSearchCopy([
-          { ...page, title: longTitle, description: 'x'.repeat(156) },
-        ]),
-      /description exceeds 155 characters/u,
-      page.pathname,
-    );
-  }
-  for (const page of [searchIndex, searchReport]) {
-    assert.throws(
-      () => checkPriceSearchCopy([{ ...page, title: longTitle }]),
-      /title exceeds 60 characters/u,
-      page.pathname,
-    );
-  }
-});
-
-test('price search descriptions fit 155 characters', () => {
-  const description = 'x'.repeat(155);
-  checkPriceSearchCopy([{ ...searchReport, description }]);
-  assert.throws(
-    () =>
-      checkPriceSearchCopy([
-        { ...searchReport, description: `${description}x` },
-      ]),
-    /description exceeds 155 characters/u,
-  );
-});
-
-test('single-service price titles and H1s both open with the catalogue name', () => {
-  checkPriceSearchCopy([
-    searchPair,
-    searchService,
-    searchMarket,
-    searchIndex,
-    searchReport,
-  ]);
-  for (const page of [searchPair, searchService]) {
-    assert.throws(
-      () => checkPriceSearchCopy([{ ...page, title: 'Prices for Netflix' }]),
-      /title and H1 must open with the catalogue service name/u,
-      page.pathname,
-    );
-    assert.throws(
-      () => checkPriceSearchCopy([{ ...page, heading: 'Netflixish prices' }]),
-      /title and H1 must open with the catalogue service name/u,
-      page.pathname,
-    );
-  }
-});
-
-test('descriptions and present intros are unique across measured price pages', () => {
-  const marketWithIntro = {
-    ...searchMarket,
-    intro: 'Prices in local currency.',
-  };
-  const reportWithIntro = { ...searchReport, intro: searchIndex.intro };
-  checkPriceSearchCopy([
-    searchIndex,
-    marketWithIntro,
-    reportWithIntro,
-    searchService,
-    searchPair,
-  ]);
-  assert.throws(
-    () =>
-      checkPriceSearchCopy([
-        searchPair,
-        { ...searchReport, description: searchPair.description },
-      ]),
-    /description is shared by \/prices\/netflix\/sweden and \/price-index\/2026-11/u,
-  );
-  assert.throws(
-    () =>
-      checkPriceSearchCopy([
-        searchIndex,
-        { ...searchService, intro: searchIndex.intro },
-      ]),
-    /intro is shared by \/prices and \/prices\/netflix/u,
-  );
-});
-
-test('the price search set includes publishing routes, all hubs and reports', async () => {
-  const fixture = await priceFixture();
-  try {
-    const site = createPriceSite(await readPriceSiteInputs(fixture));
-    const pages = priceSearchPages(site);
-    assert.deepEqual(
-      pages.map(({ pathname }) => pathname),
-      [
-        ...site.sitemap.map(({ path }) => path),
-        ...site.hubs.map(({ path }) => path),
-        '/prices',
-        '/price-index/2026-10',
-        '/price-index/2026-09',
-      ],
-    );
-    await checkSeoBuild(fixture);
-  } finally {
-    await rm(fixture, { recursive: true, force: true });
-  }
-});
-
-test('the SEO build check rejects a price page with an overlong description', async () => {
-  const fixture = await priceFixture();
-  try {
-    const cataloguePath = join(fixture, 'config/catalogue.json');
-    const catalogue = JSON.parse(await readFile(cataloguePath, 'utf8')) as {
-      services: { service_id: string; name: string }[];
-    };
-    const service = catalogue.services.find(
-      ({ service_id }) => service_id === 'apple-music',
-    );
-    assert.ok(service);
-    service.name = `Apple Music ${'x'.repeat(70)}`;
-    await writeFile(cataloguePath, JSON.stringify(catalogue));
-
-    await assert.rejects(checkSeoBuild(fixture), {
-      message:
-        'SEO price description exceeds 155 characters for /prices/apple-music/sweden',
-    });
-  } finally {
-    await rm(fixture, { recursive: true, force: true });
-  }
-});
-
-test('the SEO build rejects long or duplicate metadata in the published language fixture', async (t) => {
-  const built = await priceFixtureSite({}, { languageFixture: true });
+test('the SEO build rejects duplicate metadata in the published language fixture', async (t) => {
+  const built = await priceFixtureSite({ languageFixture: true });
   const fixture = await mkdtemp(join(tmpdir(), 'valstara-seo-language-'));
   t.after(() => rm(fixture, { recursive: true, force: true }));
-  for (const directory of ['src', 'config', 'data', 'packages'])
+  for (const directory of ['src', 'config'])
     await cp(join(built.root, directory), join(fixture, directory), {
       recursive: true,
     });
@@ -1030,290 +700,59 @@ test('the SEO build rejects long or duplicate metadata in the published language
   const copyPath = join(fixture, 'src/copy/languages', `${fixtureLanguage}.ts`);
   const original = await readFile(copyPath, 'utf8');
   await checkSeoBuild(fixture);
-  const replaceMonthlyDescription = (description: string) =>
-    writeFile(
-      copyPath,
-      `
+  await writeFile(
+    copyPath,
+    `
 ${original.replace('export default {', 'const fixture = {')}
-const pricesCopy = fixture.prices.pricesCopy;
+const legalPageCopy = fixture.legal.legalPageCopy;
 export default {
   ...fixture,
-  prices: { pricesCopy: {
-    ...pricesCopy,
-    monthly: { ...pricesCopy.monthly, description: ${description} },
+  legal: { legalPageCopy: {
+    ...legalPageCopy,
+    privacy: { ...legalPageCopy.privacy, ...legalPageCopy.terms },
   } },
 };`,
-    );
-  await replaceMonthlyDescription('(month) => `${month} ${"x".repeat(156)}`');
-  await assert.rejects(
-    checkSeoBuild(fixture),
-    /SEO price description exceeds 155 characters for \/price-index\//u,
   );
-  await replaceMonthlyDescription('() => "Doppelter Monatsbericht"');
   await assert.rejects(
     checkSeoBuild(fixture),
-    /SEO metadata is missing or duplicated for \/price-index\//u,
+    /SEO metadata is missing or duplicated for \/privacy/u,
   );
   await writeFile(copyPath, original);
   await checkSeoBuild(fixture);
 });
 
-test('the build writes the price sitemap from the data: generated pages only, each with its verification date', async (t) => {
-  const fixture = await priceFixture();
-  try {
-    await generateSitemap(fixture);
-    const prices = await readFile(
-      join(fixture, 'public', childSitemaps.pricesServiceMarket),
-      'utf8',
-    );
-    assert.deepEqual(
-      [
-        ...prices.matchAll(
-          /<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/gu,
-        ),
-      ].map(([, loc, lastmod]) => [loc, lastmod]),
-      [
-        ['https://valstara.com/prices/apple-music/sweden', '2026-11-21'],
-        ['https://valstara.com/prices/duolingo/france', '2026-11-26'],
-        ['https://valstara.com/prices/netflix/sweden', '2026-11-25'],
-        ['https://valstara.com/prices/netflix/united-states', '2026-11-27'],
-        ['https://valstara.com/prices/spotify/france', '2026-11-22'],
-        ['https://valstara.com/prices/spotify/sweden', '2026-11-28'],
-        ['https://valstara.com/prices/spotify/united-kingdom', '2026-11-28'],
-        ['https://valstara.com/prices/spotify/united-states', '2026-11-27'],
-      ],
-    );
-    // The unavailable ledger URLs are noindex, and absent.
-    assert.doesNotMatch(
-      prices,
-      /chatgpt|crunchyroll|finland|apple-music\/united-states/u,
-    );
-    // E11.6-13: the monthly reports have their own child sitemap, each dated
-    // by the build of the snapshot it reports, not the site's build date.
-    const monthly = await readFile(
-      join(fixture, 'public', childSitemaps.priceIndexMonthly),
-      'utf8',
-    );
-    assert.deepEqual(
-      [
-        ...monthly.matchAll(
-          /<url><loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/gu,
-        ),
-      ].map(([, loc, lastmod]) => [loc, lastmod]),
-      [
-        ['https://valstara.com/price-index/2026-09', '2026-09-29'],
-        ['https://valstara.com/price-index/2026-10', '2026-10-30'],
-      ],
-    );
-    // The site's own routes keep exactly the committed pages.xml.
-    assert.equal(
-      await readFile(join(fixture, 'public', childSitemaps.pages), 'utf8'),
-      await readFile(join(root, 'public', childSitemaps.pages), 'utf8'),
-    );
-    const { port, dispose } = await startPriceAuditServer({
-      label: 'Price sitemap index',
-    });
-    t.after(dispose);
-    assert.equal(await servedPageText(port, '/sitemap.xml'), sitemapIndexXml());
-    // With the repository's data (no latest.json yet), the price sitemap is
-    // an empty set.
-    await copyPriceData(fixture);
-    await rm(join(fixture, 'data/price-index/latest.json'));
-    await generateSitemap(fixture);
-    assert.doesNotMatch(
-      await readFile(
-        join(fixture, 'public', childSitemaps.pricesServiceMarket),
-        'utf8',
-      ),
-      /<url>/u,
-    );
-    // And with no monthly report, so is the monthly sitemap.
-    assert.doesNotMatch(
-      await readFile(
-        join(fixture, 'public', childSitemaps.priceIndexMonthly),
-        'utf8',
-      ),
-      /<url>/u,
-    );
-  } finally {
-    await rm(fixture, { recursive: true, force: true });
-  }
+test('the build writes the committed pages sitemap', async (t) => {
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-pages-sitemap-'));
+  t.after(() => rm(fixture, { recursive: true, force: true }));
+  await cp(join(root, 'src/pages'), join(fixture, 'src/pages'), {
+    recursive: true,
+  });
+  await cp(join(root, 'src/content'), join(fixture, 'src/content'), {
+    recursive: true,
+  });
+  await generateSitemap(fixture);
+  assert.equal(
+    await readFile(join(fixture, 'public', childSitemaps.pages), 'utf8'),
+    await readFile(join(root, 'public', childSitemaps.pages), 'utf8'),
+  );
+  const { port, dispose } = await startPriceAuditServer({
+    label: 'Pages sitemap index',
+  });
+  t.after(dispose);
+  assert.equal(await servedPageText(port, '/sitemap.xml'), sitemapIndexXml());
 });
 
-test('every generated price page has its own card, and an unavailable ledger URL takes the typed prices card', async () => {
-  const fixture = await priceFixture();
-  try {
-    const { pages } = await collectSeoPages(fixture);
-    const prices = pages.filter((page) => page.pathname.startsWith('/prices/'));
-    assert.deepEqual(
-      prices.map((page) => page.pathname),
-      [
-        '/prices/apple-music/sweden',
-        '/prices/apple-music/united-states',
-        '/prices/chatgpt/united-kingdom',
-        '/prices/crunchyroll/sweden',
-        '/prices/duolingo/france',
-        '/prices/netflix/sweden',
-        '/prices/netflix/united-states',
-        '/prices/spotify/finland',
-        '/prices/spotify/france',
-        '/prices/spotify/sweden',
-        '/prices/spotify/united-kingdom',
-        '/prices/spotify/united-states',
-        // E11.6-12: the service and market hubs the data makes.
-        '/prices/apple-music',
-        '/prices/countries/france',
-        '/prices/countries/sweden',
-        '/prices/countries/united-kingdom',
-        '/prices/countries/united-states',
-        '/prices/duolingo',
-        '/prices/netflix',
-        '/prices/spotify',
-      ],
-    );
-    assert.ok(
-      prices.every((page) => socialPageKind(page.pathname) === 'prices'),
-    );
-    // E11.6-13: the methodology and the monthly reports are price pages.
-    const priceIndexPages = pages.filter(
-      (page) =>
-        page.pathname === '/price-index' ||
-        page.pathname.startsWith('/price-index/'),
-    );
-    assert.deepEqual(
-      priceIndexPages.map((page) => page.pathname),
-      ['/price-index', '/price-index/2026-10', '/price-index/2026-09'],
-    );
-    assert.ok(
-      priceIndexPages.every(
-        (page) => socialPageKind(page.pathname) === 'prices',
-      ),
-    );
-    assert.ok(socialPageKinds.includes('prices'));
-    await checkSeoBuild(fixture);
-
-    await cp(
-      join(root, 'src/styles/tokens.css'),
-      join(fixture, 'src/styles/tokens.css'),
-    );
-    await cp(join(root, 'public/fonts'), join(fixture, 'public/fonts'), {
-      recursive: true,
-    });
-    await generateOpenGraphImages(fixture);
-    const cardPath = (pathname: string) =>
-      join(
-        fixture,
-        'public',
-        new URL(socialImageUrl(pathname)).pathname.slice(1),
-      );
-    const fallbackPath = join(fixture, 'public/images/og/fallback/prices.png');
-    const fallback = await readFile(fallbackPath);
-    const fallbackMetadata = await sharp(fallback).metadata();
-    assert.deepEqual(
-      [fallbackMetadata.width, fallbackMetadata.height],
-      [1200, 630],
-    );
-    // The ledger URLs the fixture data publishes no page for.
-    const unavailable = [
-      '/prices/apple-music/united-states',
-      '/prices/chatgpt/united-kingdom',
-      '/prices/crunchyroll/sweden',
-      '/prices/spotify/finland',
-    ];
-    const own = [
-      ...prices,
-      ...priceIndexPages,
-      ...pages.filter((page) => page.pathname === '/prices'),
-    ].filter((page) => !unavailable.includes(page.pathname));
-    assert.equal(own.length, 20);
-    const digests = new Set<string>();
-    for (const page of own) {
-      const card = await readFile(cardPath(page.pathname));
-      const metadata = await sharp(card).metadata();
-      assert.equal(metadata.format, 'png', page.pathname);
-      assert.deepEqual(
-        [metadata.width, metadata.height],
-        [1200, 630],
-        page.pathname,
-      );
-      assert.notEqual(digest(card), digest(fallback), page.pathname);
-      digests.add(digest(card));
-    }
-    assert.equal(digests.size, own.length, 'each price page has its own card');
-    for (const pathname of unavailable) {
-      await assert.rejects(
-        readFile(cardPath(pathname)),
-        { code: 'ENOENT' },
-        `${pathname} publishes no page, so it has no card of its own`,
-      );
-    }
-
-    // At postbuild, a page without its own card (an unavailable ledger URL,
-    // or a generated page whose card is lost) is given the typed prices card.
-    await cp(
-      join(fixture, 'public/images'),
-      join(fixture, 'dist/client/images'),
-      {
-        recursive: true,
-      },
-    );
-    const lost = '/prices/netflix/sweden';
-    await rm(
-      join(
-        fixture,
-        'dist/client',
-        new URL(socialImageUrl(lost)).pathname.slice(1),
-      ),
-    );
-    const copied = await copyMissingCardsFromFallback(fixture, pages);
-    assert.deepEqual(copied.toSorted(), [...unavailable, lost].toSorted());
-    for (const pathname of [...unavailable, lost]) {
-      assert.equal(
-        digest(
-          await readFile(
-            join(
-              fixture,
-              'dist/client',
-              new URL(socialImageUrl(pathname)).pathname.slice(1),
-            ),
-          ),
-        ),
-        digest(fallback),
-        pathname,
-      );
-    }
-
-    // A further data route without its expansion fails the build check.
-    // E11.6-12's hubs took `prices/[service]/index.astro`, so the planted
-    // route is one no ticket builds.
-    await mkdir(join(fixture, 'src/pages/prices/regions'), {
-      recursive: true,
-    });
-    await writeFile(
-      join(fixture, 'src/pages/prices/regions/[region].astro'),
-      '<main></main>',
-    );
-    await assert.rejects(checkSeoBuild(fixture), /route expansion is missing/u);
-  } finally {
-    await rm(fixture, { recursive: true, force: true });
-  }
-});
-
-test('the rendered-head check refuses a duplicate price title and a missing prices fallback', () => {
+test('the rendered-head check refuses a duplicate title and a missing typed fallback', () => {
   const head = (path: string, title: string, fallback: string) =>
     `<html><head><title>${title}</title><meta name="description" content="${title} description"><link rel="canonical" href="${canonicalUrl(path)}"><meta property="og:image" content="${socialImageUrl(path)}"><meta property="og:image" content="${fallback}"><meta name="twitter:card" content="summary_large_image"></head></html>`;
   const seen = { titles: new Set<string>(), descriptions: new Set<string>() };
-  const prices = socialFallbackImageUrl('prices');
-  checkRenderedHead(
-    head('/prices/spotify/sweden', 'Spotify', prices),
-    '/prices/spotify/sweden',
-    seen,
-  );
+  const legal = socialFallbackImageUrl('legal');
+  checkRenderedHead(head('/terms', 'Legal page', legal), '/terms', seen);
   assert.throws(
     () =>
       checkRenderedHead(
-        head('/prices/spotify/norway', 'Spotify', prices),
-        '/prices/spotify/norway',
+        head('/privacy', 'Legal page', legal),
+        '/privacy',
         seen,
       ),
     /title is missing or duplicated/u,
@@ -1321,12 +760,8 @@ test('the rendered-head check refuses a duplicate price title and a missing pric
   assert.throws(
     () =>
       checkRenderedHead(
-        head(
-          '/prices/netflix/sweden',
-          'Netflix',
-          socialFallbackImageUrl('campaign'),
-        ),
-        '/prices/netflix/sweden',
+        head('/privacy/storage', 'Storage', socialFallbackImageUrl('campaign')),
+        '/privacy/storage',
         seen,
       ),
     /social card metadata is missing/u,

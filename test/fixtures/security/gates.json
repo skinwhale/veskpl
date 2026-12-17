@@ -53,11 +53,6 @@
     "contentParts": ["export const entropy = performance", ".now();\\n"],
     "diagnostic": "\\[fingerprinting\\]"
   },
-  "fingerprinting-price-index": {
-    "path": "packages/price-index/test/ci-timing-fixture.mjs",
-    "contentParts": ["export const entropy = performance", ".now();\\n"],
-    "diagnostic": "\\[fingerprinting\\] packages/price-index/test/ci-timing-fixture\\.mjs"
-  },
   "third-party": {
     "path": "src/pages/ci-third-party-fixture.astro",
     "content": "<script src=\"https://example.invalid/fixture.js\"></script>\n",
@@ -98,11 +93,6 @@
     "content": "<p>instant delivery</p>\n",
     "diagnostic": "forbidden copy"
   },
-  "price-index-copy-forbidden": {
-    "path": "packages/price-index/copy/ci-forbidden-copy-fixture.ts",
-    "content": "export const line = 'An unbeatable price this month.';\n",
-    "diagnostic": "\\[forbidden-copy\\] packages/price-index/copy/ci-forbidden-copy-fixture\\.ts: forbidden copy \"unbeatable\""
-  },
   "partner-copy-forbidden": {
     "path": "src/copy/partners.ts",
     "content": "export const line = 'Grow your downline with the partner programme.';\n",
@@ -112,10 +102,5 @@
     "path": "src/pages/ci-inline-prose-fixture.astro",
     "content": "<p>Welcome to the Valstara waitlist.</p>\n",
     "diagnostic": "move this string into src/copy"
-  },
-  "price-index-isolation": {
-    "path": "src/server/ci-price-index-isolation-fixture.ts",
-    "content": "import { runCli } from '../../packages/price-index/src/cli/main.ts';\nexport const tool = runCli;\n",
-    "diagnostic": "\\[price-index-isolation\\] src/server/ci-price-index-isolation-fixture\\.ts: imports \\.\\./\\.\\./packages/price-index/src/cli/main\\.ts"
   }
 }

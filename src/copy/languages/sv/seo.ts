@@ -11,6 +11,5 @@ export const seoCopy = {
     legal: 'Juridisk information om Valstara',
     campaign: 'Information om Valstaras kampanj',
     rules: 'Regler för Valstaras utlottning',
-    prices: 'Valstaras prisindex',
   },
 } as const;

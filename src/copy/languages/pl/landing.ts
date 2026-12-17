@@ -26,29 +26,12 @@ export const landingCopy = {
       'Dołącz do listy oczekujących Valstara, sklepu, który sam sprzedaje dobra cyfrowe i daje na nie Potrójną gwarancję.',
   },
   hero: {
-    heading: (discount: DiscountRange) =>
-      `${discount.minimum}–${discount.maximum}% zniżki na subskrypcje i narzędzia AI`,
     headingWithoutOffers: 'Subskrypcje i narzędzia AI w niższych cenach',
-    leadProviders: ['ChatGPT', 'Netflix', 'Spotify'],
-    lead: (providers: readonly string[], more: number) =>
-      `${providers.join(', ')} i ${more}+ innych produktów poniżej oficjalnej ceny. Nasza Potrójna gwarancja obejmuje je\u00a0wszystkie. Rozwiążemy problem, wymienimy produkt albo zwrócimy ci pieniądze.`,
     note: 'Zapis jest bezpłatny. Nie potrzebujesz karty płatniczej.',
     earlyAccess: (members: string, referrals: number) =>
       `Wcześniejszy dostęp dla pierwszych ${members} zapisanych osób albo dla każdego, kto namówi do zapisu ${referrals} ${plural(referrals, 'osobę', 'osoby', 'osób')}.`,
     earlyAccessWithoutReferrals: (members: string) =>
       `Wcześniejszy dostęp dla pierwszych ${members} zapisanych osób.`,
-    cards: {
-      name: (service: string, plan: string) => `${service} ${plan}`,
-      terms: (shortest: number, longest: number) =>
-        shortest === longest
-          ? `${longest} ${plural(longest, 'miesiąc', 'miesiące', 'miesięcy')}`
-          : `${shortest}–${longest} miesięcy`,
-      discount: (percent: number) => `${percent}% zniżki`,
-      more: (count: number, discount: DiscountRange) =>
-        `Ponad ${count} marek w cenach o ${percentRange(discount)} niższych od oficjalnych`,
-      moreWithoutOffers: (count: number) => `Ponad ${count} marek`,
-      guarantee: 'Nasza Potrójna gwarancja obejmuje każde zamówienie.',
-    },
   },
   form: {
     label: 'Adres e-mail',
@@ -58,15 +41,6 @@ export const landingCopy = {
   paused: {
     heading: 'Zapisy są wstrzymane',
     body: 'Na razie nie przyjmujemy nowych zapisów. Wróć tu za jakiś czas. Lista oczekujących wkrótce znów będzie otwarta.',
-  },
-  catalogue: {
-    heading: 'Co kupisz, gdy ruszymy.',
-    body: 'Narzędzia AI, streaming, aplikacje do projektowania i bezpieczeństwo, wszystko u jednego sprzedawcy.',
-  },
-  seller: {
-    heading: 'Kupujesz bezpośrednio od nas',
-    supportingLine:
-      'Platformy sprzedażowe łączą cię ze sprzedawcami, których nie znasz. Tutaj sprzedawcą jest Valstara. Płacisz nam, my dostarczamy zamówienie, a jeśli coś pójdzie nie tak, rozwiązujemy problem.',
   },
   how: {
     heading: 'Dołącz w dwóch krokach.',
@@ -249,8 +223,6 @@ export const landingCopy = {
     },
   },
   final: {
-    heading: (discount: DiscountRange) =>
-      `Zyskaj ${percentRange(discount)} zniżki od oficjalnych cen, gdy ruszymy`,
     headingWithoutOffers: 'Dołącz do listy oczekujących Valstara',
     launch: (publicLaunch: string) =>
       `Otwieramy się dla wszystkich ${publicLaunch}. Dołącz, a napiszemy do ciebie.`,

@@ -197,7 +197,7 @@ test('the landing page renders every section, in light and dark, at both extreme
       await page.setViewportSize({ width, height: 900 });
       await page.goto(browserOrigin);
 
-      // The hero, catalogue, guarantee, and FAQ sections are all
+      // The hero, guarantee, and FAQ sections are all
       // present and their copy is on the page.
       await assert.doesNotReject(
         page
@@ -207,15 +207,6 @@ test('the landing page renders every section, in light and dark, at both extreme
           })
           .waitFor({ state: 'visible' }),
         `hero heading in ${colorScheme} at ${width}px`,
-      );
-      assert.equal(
-        await page
-          .getByRole('heading', {
-            level: 2,
-            name: landingCopy.catalogue.heading,
-          })
-          .isVisible(),
-        true,
       );
       assert.equal(
         await page
@@ -266,11 +257,10 @@ test('the ref-less landing response varies only by flag generation while ref byp
   const cacheable = await globalThis.fetch(hostOrigin, {
     headers: { 'CF-IPCountry': 'SE' },
   });
-  // This suite has no flag store, so flags take the lookup-failure fallback,
-  // where prices.pages reads off (D-092 Q1 B). That is a non-default flag
-  // state, so the landing is private, no-store; the default-state public,
-  // s-maxage=10 contract is asserted in landing-rendered-page.test.mjs.
-  assert.equal(cacheable.headers.get('cache-control'), 'private, no-store');
+  assert.equal(
+    cacheable.headers.get('cache-control'),
+    'public, max-age=0, s-maxage=10',
+  );
   assert.equal(cacheable.headers.get('vary'), 'X-Velskins-Flag-Generation');
   assert.match(
     cacheable.headers.get('x-velskins-flag-generation') ?? '',
@@ -315,7 +305,7 @@ test('header Join retains the signup email focus from below the hero', async () 
     await page.evaluate(() =>
       globalThis.customElements.whenDefined('valstara-signup-form'),
     );
-    await page.locator('#products').scrollIntoViewIfNeeded();
+    await page.locator('#guarantee').scrollIntoViewIfNeeded();
     await page.locator('header a[href="#join"]').press('Enter');
     await page.locator('#signup-email:focus-visible').waitFor();
     const field = await page.locator('#signup-email').boundingBox();
@@ -342,7 +332,7 @@ test('header Join retains the signup email focus from below the hero', async () 
         await page.evaluate(() =>
           globalThis.customElements.whenDefined('valstara-signup-form'),
         );
-        await page.locator('#products').scrollIntoViewIfNeeded();
+        await page.locator('#guarantee').scrollIntoViewIfNeeded();
         await page
           .getByRole('button', { name: 'Menu', exact: true })
           .press('Enter');
@@ -350,7 +340,7 @@ test('header Join retains the signup email focus from below the hero', async () 
         await openMenu.waitFor();
         const join = page.locator('header a[href="#join"]');
         // Keep the Chromium tab count and allow Firefox's popover tab order.
-        const tabLimit = compactBrowser === browser ? 11 : 14;
+        const tabLimit = compactBrowser === browser ? 6 : 14;
         for (let stop = 0; stop < tabLimit; stop += 1) {
           await page.keyboard.press('Tab');
           if (

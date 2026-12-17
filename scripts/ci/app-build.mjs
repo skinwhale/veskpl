@@ -23,7 +23,6 @@ export const inputPaths = [
   'tsconfig.json',
   'scripts/ci/seo-build-check.ts',
   'scripts/ci/language-check.ts',
-  'scripts/ci/provider-showcase-check.ts',
   // E11.7-11: the partner kit check runs before the build.
   'scripts/ci/partner-kit-check.ts',
   // E11.7-16: the partner announcements check runs before the build, with the
@@ -35,26 +34,13 @@ export const inputPaths = [
   // E11.8-03: the weekly notes check runs before the build.
   'scripts/ci/weekly-notes-check.ts',
   'scripts/forbidden-copy.json',
-  // E11.6-10: the price pages bundle the price data and the price-index
-  // package's two site-importable parts (ADR-033).
-  'config/catalogue.json',
-  'config/markets.json',
-  'data/price-index/latest.json',
-  'data/price-index/published-urls.json',
-  // E11.6-11: the price history and the Valstara prices.
-  'data/price-index/changes.json',
-  'config/valstara-prices.json',
   // E11.7-05: the partner application checks codes against the blocklist.
   'config/partner-code-blocklist.json',
   // E11.8-02: the source report bundles the UTM convention.
   'config/utm-convention.json',
-  // E11.6-13: the monthly reports.
-  'data/price-index/monthly',
-  'packages/price-index/src/publish',
-  'packages/price-index/src/schema',
 ];
 
-export const stampName = '.valstara-build-stamp.json';
+export const stampName = '.velskins-build-stamp.json';
 
 // Measured 2026-10-23: of the environment, only NODE_ENV, COVERAGE_SOURCE_MAPS
 // and PUBLIC_* variables change the build output. Secrets, URLs and other
@@ -109,7 +95,6 @@ export async function inputDigest(
     ...new Set([
       ...tracked,
       ...environmentFiles,
-      'data/price-index/.pending-build.json',
       'node_modules/.package-lock.json',
     ]),
   ].sort();

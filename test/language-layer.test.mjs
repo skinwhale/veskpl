@@ -31,7 +31,6 @@ import {
   canonicalUrl,
   childSitemaps,
   sitemapIndexXml,
-  socialImageUrl,
 } from '../src/server/seo.ts';
 import { languagePath } from '../src/server/languages/routes.ts';
 import {
@@ -44,10 +43,7 @@ import {
   hashEmailToken,
 } from '../src/server/verification/token-derivation.ts';
 import { displayNameDisclosureVersion } from '../src/server/partner/config.ts';
-import {
-  fixtureLanguage,
-  marketsWithFixtureNames,
-} from './helpers/language-fixture.mjs';
+import { fixtureLanguage } from './helpers/language-fixture.mjs';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
@@ -147,19 +143,6 @@ test('the build completeness check reads each published copy module and document
     const files = {
       'package.json': '{"type":"module"}',
       'config/languages.json': '["de"]',
-      'config/markets.json': JSON.stringify(
-        marketsWithFixtureNames({
-          markets: [
-            {
-              code: 'SE',
-              name: 'Sweden',
-              slug: 'sweden',
-              currency: 'SEK',
-              enabled: false,
-            },
-          ],
-        }),
-      ),
       'src/copy/layout.ts': "export const menu = 'Language';",
       'src/copy/languages/de.ts': translation,
       'src/content/page.md': '# Content\n\nText.',
@@ -170,20 +153,8 @@ test('the build completeness check reads each published copy module and document
       await writeFile(join(root, path), value);
     }
     const result = checkLanguageCompleteness(root);
-    if (kind === 'complete') {
-      await result;
-      const path = join(root, 'config/markets.json');
-      const original = await readFile(path, 'utf8');
-      const missing = JSON.parse(original);
-      delete missing.markets[0].names[language];
-      await writeFile(path, JSON.stringify(missing));
-      await assert.rejects(
-        checkLanguageCompleteness(root),
-        /Missing de market name for SE in config\/markets\.json/u,
-      );
-      await writeFile(path, original);
-      await checkLanguageCompleteness(root);
-    } else
+    if (kind === 'complete') await result;
+    else
       await assert.rejects(
         result,
         kind === 'missing-key'
@@ -269,7 +240,7 @@ test(
   'published language pages mirror English crawl eligibility, with reciprocal metadata and the native menu',
   { timeout: 180_000 },
   async (t) => {
-    const { root } = await priceFixtureSite({}, { languageFixture: true });
+    const { root } = await priceFixtureSite({ languageFixture: true });
     const { port, dispose } = await startPriceAuditServer({
       root,
       flags: { 'site.languages': true },
@@ -285,8 +256,6 @@ test(
     const indexable = Object.values(childSitemaps).flatMap((path) =>
       sitemap(maps.get(path).body),
     );
-    assert.ok(indexable.includes('/price-index'));
-    assert.ok(indexable.some((path) => path.startsWith('/prices/')));
     assert.deepEqual(
       sitemap(maps.get(child).body).sort(),
       indexable.map(foreignCanonicalPath).sort(),
@@ -364,57 +333,6 @@ test(
       /data-rules-sha256=/u,
     );
     assert.match(served.get('/giveaway/rules').body, /data-rules-sha256=/u);
-
-    const pricePath = '/prices/spotify/united-states';
-    const hubPath = '/prices/countries/united-kingdom';
-    const expectedNames = [
-      [pricePath, 'the Gamma Land'],
-      [hubPath, 'the Beta Land'],
-      ['/prices/spotify', 'Gamma'],
-      ['/prices', 'Zeta'],
-      ['/price-index', '"name":"Alpha","identifier":"SE"'],
-      // S-02 (founder, 2026-12-08): the report's extremes are a table of
-      // market names, no longer sentences.
-      ['/price-index/2026-10', 'Gamma'],
-    ];
-    const manifest = JSON.parse(
-      await readFile(join(root, '.cache/social-cards/manifest.json'), 'utf8'),
-    );
-    for (const [path, name] of expectedNames) {
-      const page = served.get(foreign(path));
-      assert.ok(page.body.includes(name), path);
-      assert.ok(!served.get(path).body.includes(name), path);
-      const card = tags(page.body, 'meta').find(
-        (tag) => tag.attribs.property === 'og:image',
-      );
-      assert.equal(card?.attribs.content, socialImageUrl(foreign(path)), path);
-      const imagePath = new URL(card.attribs.content).pathname;
-      const image = await globalThis.fetch(
-        `http://127.0.0.1:${port}${imagePath}`,
-      );
-      assert.equal(image.status, 200, path);
-      assert.equal(image.headers.get('content-type'), 'image/png', path);
-      assert.equal(
-        image.headers.get('cache-control'),
-        'private, no-store',
-        path,
-      );
-      assert.ok((await image.arrayBuffer()).byteLength > 0, path);
-      if (path === pricePath || path === hubPath)
-        assert.ok(
-          manifest.cards[imagePath.slice(1)].title.includes(name),
-          path,
-        );
-    }
-    const unavailableCard = new URL(
-      socialImageUrl(foreign('/prices/spotify/finland')),
-    ).pathname;
-    const unavailable = await globalThis.fetch(
-      `http://127.0.0.1:${port}${unavailableCard}`,
-    );
-    assert.equal(unavailable.status, 200);
-    assert.equal(unavailable.headers.get('content-type'), 'image/png');
-    await unavailable.arrayBuffer();
   },
 );
 
@@ -422,7 +340,7 @@ test(
   'the flag off keeps English, the exact robots and index, and the error pages on disk',
   { timeout: 180_000 },
   async (t) => {
-    const { root } = await priceFixtureSite({}, { languageFixture: true });
+    const { root } = await priceFixtureSite({ languageFixture: true });
     const { port, dispose } = await startPriceAuditServer({
       root,
       flags: { 'site.languages': false },
@@ -443,43 +361,8 @@ test(
       '/sitemap.xml',
       child,
       '/de/missing',
-      '/prices/spotify/united-states',
-      foreign('/prices/spotify/united-states'),
       ...paths.flatMap((path) => [path, foreign(path)]),
     ]);
-    const pricePath = '/prices/spotify/united-states';
-    const price = routes.get(pricePath);
-    assert.equal(price.status, 200);
-    assert.match(price.body, /Spotify Premium price in the United States/u);
-    assert.doesNotMatch(price.body, /Gamma/u);
-    assert.equal(routes.get(foreign(pricePath)).status, 404);
-    const cardPath = (path) => new URL(socialImageUrl(path)).pathname;
-    const cards = await fetchRoutes(port, [
-      cardPath(pricePath),
-      ...[
-        pricePath,
-        '/prices/spotify/finland',
-        '/prices/spotify',
-        '/prices/countries/united-kingdom',
-        '/prices',
-        '/price-index',
-        '/price-index/2026-10',
-      ].map((path) => cardPath(foreign(path))),
-    ]);
-    assert.equal(cards.get(cardPath(pricePath)).status, 200);
-    assert.equal(
-      cards.get(cardPath(pricePath)).headers.get('content-type'),
-      'image/png',
-    );
-    for (const [path, card] of cards) {
-      if (path === cardPath(pricePath)) continue;
-      assert.equal(card.status, 404, path);
-      assert.equal(
-        card.headers.get('cache-control'),
-        'private, no-store',
-        path,
-      );
-    }
     assert.equal(
       routes.get('/robots.txt').body,
       'User-agent: *\nDisallow: /api/admin/\nDisallow: /api/\nDisallow: /me\nDisallow: /verify\nDisallow: /partners/dashboard\n',
@@ -522,7 +405,6 @@ test('warmed trust and legal pages retain their cache policy and are isolated by
   let enabled = true;
   const dependencies = {
     cache: createRenderCache(),
-    priceCache: createRenderCache(),
     documents,
     flags: async () => [{ key: 'site.languages', enabled }],
   };
@@ -566,7 +448,7 @@ test(
   'every moved document renders from a cold app while PostgreSQL is unreachable',
   { timeout: 180_000 },
   async (t) => {
-    const { root } = await priceFixtureSite({}, { languageFixture: true });
+    const { root } = await priceFixtureSite({ languageFixture: true });
     const versions = (await readdir(join(root, 'src/content/giveaway-rules')))
       .filter((name) => name.endsWith('.md'))
       .map((name) => `/giveaway/rules/${name.slice(0, -3)}`);
@@ -616,38 +498,6 @@ test(
       assert.doesNotMatch(page.body, /site-language-menu/u, path);
     }
     assert.equal(routes.get(foreign('/privacy')).status, 404);
-  },
-);
-
-test(
-  'a prices pause preserves the sitemap and returns a localized 503 without hreflang',
-  { timeout: 180_000 },
-  async (t) => {
-    const { root } = await priceFixtureSite({}, { languageFixture: true });
-    const { port, dispose } = await startPriceAuditServer({
-      root,
-      flags: { 'site.languages': true, 'prices.pages': false },
-    });
-    t.after(dispose);
-    const maps = await fetchRoutes(port, [
-      child,
-      ...Object.values(childSitemaps),
-    ]);
-    const listed = Object.values(childSitemaps).flatMap((path) =>
-      sitemap(maps.get(path).body),
-    );
-    assert.deepEqual(
-      sitemap(maps.get(child).body).sort(),
-      listed.map(foreignCanonicalPath).sort(),
-    );
-    const path = listed.find((item) => item.startsWith('/prices/netflix/'));
-    assert.ok(path);
-    const page = (await fetchRoutes(port, [foreign(path)])).get(foreign(path));
-    assert.equal(page.status, 503);
-    assert.equal(page.headers.get('retry-after'), '3600');
-    assert.equal(page.headers.get('x-robots-tag'), 'noindex');
-    assert.equal(htmlLang(page), language);
-    assert.deepEqual(alternatives(page), {});
   },
 );
 
@@ -755,7 +605,7 @@ test(
   'localized native consent forms grant and withdraw under the English wording versions against PostgreSQL',
   { timeout: 180_000 },
   async (t) => {
-    const { root } = await priceFixtureSite({}, { languageFixture: true });
+    const { root } = await priceFixtureSite({ languageFixture: true });
     const app = await startPriceAuditServer({
       root,
       flags: { 'site.languages': true },

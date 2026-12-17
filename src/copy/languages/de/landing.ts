@@ -17,30 +17,12 @@ export const landingCopy = {
       'Trag dich in die Warteliste von Valstara ein, einem Direktverkäufer digitaler Waren mit der Dreifach-Garantie.',
   },
   hero: {
-    heading: (discount: DiscountRange) =>
-      `${discount.minimum}–${discount.maximum}\u00a0% Rabatt auf Abos und KI-Tools`,
     headingWithoutOffers: 'Abos und KI-Tools für weniger Geld',
-    leadProviders: ['ChatGPT', 'Netflix', 'Spotify'],
-    lead: (providers: readonly string[], more: number) =>
-      `${providers.join(', ')} und ${more}+ weitere Produkte unter dem regulären Preis, alle\u00a0abgesichert durch unsere Dreifach-Garantie. Wir beheben es, ersetzen es oder erstatten dir dein Geld.`,
     note: 'Kostenlos eintragen. Keine Kreditkarte nötig.',
     earlyAccess: (members: string, referrals: number) =>
       `Vorabzugang für die ersten ${members} Mitglieder oder wenn sich ${referrals} ${referrals === 1 ? 'Freund über dich einträgt' : 'Freunde über dich eintragen'}.`,
     earlyAccessWithoutReferrals: (members: string) =>
       `Vorabzugang für die ersten ${members} Mitglieder.`,
-    cards: {
-      name: (service: string, plan: string) => `${service} ${plan}`,
-      terms: (shortest: number, longest: number) =>
-        shortest === longest
-          ? `${longest} ${longest === 1 ? 'Monat' : 'Monate'}`
-          : `${shortest}–${longest} Monate`,
-      discount: (percent: number) => `${percent}\u00a0% Rabatt`,
-      more: (count: number, discount: DiscountRange) =>
-        `Über ${count} Marken, ${percentRange(discount)} unter dem regulären Preis`,
-      moreWithoutOffers: (count: number) => `Über ${count} Marken`,
-      guarantee:
-        'Jede Bestellung ist durch unsere Dreifach-Garantie abgesichert.',
-    },
   },
   form: {
     label: 'E-Mail-Adresse',
@@ -50,15 +32,6 @@ export const landingCopy = {
   paused: {
     heading: 'Anmeldungen sind pausiert',
     body: 'Wir nehmen gerade keine neuen Anmeldungen an. Schau bald wieder vorbei. Die Warteliste öffnet in Kürze wieder.',
-  },
-  catalogue: {
-    heading: 'Was du zum Start kaufen kannst.',
-    body: 'KI-Tools, Streaming, Design-Apps und Sicherheit, alles von einem Verkäufer.',
-  },
-  seller: {
-    heading: 'Du kaufst direkt bei uns',
-    supportingLine:
-      'Marktplätze bringen dich mit Verkäufern zusammen, die du nicht kennst. Hier ist Valstara der Verkäufer. Du bezahlst uns, wir liefern deine Bestellung, und wenn etwas schiefgeht, beheben wir es.',
   },
   how: {
     heading: 'In zwei Schritten dabei.',
@@ -241,8 +214,6 @@ export const landingCopy = {
     },
   },
   final: {
-    heading: (discount: DiscountRange) =>
-      `Hol dir ${percentRange(discount)} Rabatt auf den regulären Preis, sobald wir öffnen`,
     headingWithoutOffers: 'Trag dich in die Valstara-Warteliste ein',
     launch: (publicLaunch: string) =>
       `Wir öffnen am ${publicLaunch} für alle. Trag dich ein, dann schreiben wir dir.`,

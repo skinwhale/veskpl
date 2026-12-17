@@ -9,11 +9,7 @@ import {
 } from './literal-values.mjs';
 import { scanMotionProperties as scanMotionSource } from './motion-properties.mjs';
 import { scanPartnerAnnouncementsAppendOnly } from './partner-announcements-append-only.mjs';
-import { scanPriceIndexAppendOnly } from './price-index-append-only.mjs';
 import { scanTrustLedgerAppendOnly } from './trust-ledger-append-only.mjs';
-import { scanPriceIndexEvasion } from './price-index-evasion-scan.mjs';
-import { scanPriceIndexFloats } from './price-index-float-scan.mjs';
-import { scanPriceIndexIsolation } from './price-index-isolation.mjs';
 
 const projectRoot = resolve(new URL('../..', import.meta.url).pathname);
 const codeExtensions = new Set([
@@ -344,14 +340,9 @@ function scanFingerprinting(files) {
 
   // Rendered probes may inspect these APIs to verify the contract. Everything
   // except test-only code remains scanned, including scripts and dependencies
-  // that could later be wired into a page. The price index's verbatim source
-  // captures are third-party pages kept byte for byte, whose inline React
-  // code reads the high-resolution timer; only their directory is skipped,
-  // never the tool's own code (E11.6-01, founder decision D-019 Q1).
+  // that could later be wired into a page.
   for (const file of files.filter(
-    (candidate) =>
-      !candidate.path.startsWith('test/') &&
-      !candidate.path.startsWith('packages/price-index/test/fixtures/'),
+    (candidate) => !candidate.path.startsWith('test/'),
   )) {
     for (const pattern of patterns) {
       if (pattern.test(file.content)) {
@@ -575,8 +566,6 @@ async function scanForbiddenCopy(files) {
     (file) =>
       file.path.startsWith('src/copy/') ||
       file.path.startsWith('src/content/') ||
-      // The price-index report templates (E11.6-09, epic rule 10).
-      file.path.startsWith('packages/price-index/copy/') ||
       file.path.endsWith('.astro'),
   );
   for (const file of targets) {
@@ -764,14 +753,6 @@ export async function runSecurityGates(
     scanInlineProse(files),
     scanLiteralValues(files),
     scanMotionProperties(files),
-    readJson('package.json').then((packageJson) =>
-      scanPriceIndexIsolation(files, packageJson),
-    ),
-    scanPriceIndexFloats(files),
-    readJson('package.json').then((packageJson) =>
-      scanPriceIndexEvasion(files, packageJson),
-    ),
-    scanPriceIndexAppendOnly({ root: projectRoot, base: options.base }),
     // E11.7-16: a published partner announcement never changes.
     scanPartnerAnnouncementsAppendOnly({
       root: projectRoot,
