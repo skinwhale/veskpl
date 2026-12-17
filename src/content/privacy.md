@@ -59,8 +59,6 @@ We are based in Hong Kong, outside the European Union and the United Kingdom. Cl
 
 This site has one browser-storage entry and sets no cookies:
 
-<!-- FOUNDER-INPUT P-001 -->
-
 | Name             | Kind                     | Purpose                                            |
 | ---------------- | ------------------------ | -------------------------------------------------- |
 | `cf.turnstile.u` | Cloudflare local storage | Helps secure a form when its Turnstile widget runs |

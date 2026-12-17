@@ -6,8 +6,6 @@ portTarget: /privacy/storage
 
 This site has one browser-storage entry. It sets no cookies.
 
-<!-- FOUNDER-INPUT P-001 -->
-
 | Name             | Kind                     | Purpose                                            |
 | ---------------- | ------------------------ | -------------------------------------------------- |
 | `cf.turnstile.u` | Cloudflare local storage | Helps secure a form when its Turnstile widget runs |

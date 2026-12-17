@@ -228,4 +228,4 @@ Each registered stand-in (`AGENTS.md` §4, "Registered stand-ins"), added by the
 
 | P | What the founder supplies or decides | Where the stand-in is | Open question | Ticket |
 |---|---|---|---|---|
-| P-001 | Confirm “one browser-storage entry” or supply wording for English and the six translations until the legal pages are replaced. | `src/content/privacy.md:60`, `src/content/privacy-storage.md:7`, their counterparts under `src/content/languages/` and the matching reviewed-translation fixtures. | PL-OQ-14 | E2-08 |
+| P-001 | Confirm “one browser-storage entry” or supply wording for English and the six translations until the legal pages are replaced. | `src/content/privacy.md:60`, `src/content/privacy-storage.md:7`, their counterparts under `src/content/languages/` and the matching reviewed-translation fixtures. `FOUNDER-INPUT P-001` is recorded here because the language figures check reads digits in Markdown comments. | PL-OQ-14 | E2-08 |
