@@ -18,5 +18,4 @@ export const errorPagesCopy = {
     body: 'Försök igen om några minuter.',
   },
   home: 'Gå till startsidan',
-  legit: 'Är Valstara seriöst?',
 } as const;

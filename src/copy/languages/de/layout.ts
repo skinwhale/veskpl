@@ -9,10 +9,6 @@ export const layoutCopy = {
   englishLanguageName: 'English',
   headerLinks: [
     {
-      anchor: '#guarantee',
-      label: 'Dreifach-Garantie',
-    },
-    {
       anchor: '#how',
       label: 'So trägst du dich ein',
     },
@@ -40,21 +36,6 @@ export const layoutCopy = {
   footerLinks: [
     {
       group: 'company',
-      href: '/guarantee',
-      label: 'Garantie',
-    },
-    {
-      group: 'company',
-      href: '/about',
-      label: 'Über uns',
-    },
-    {
-      group: 'company',
-      href: '/legit',
-      label: 'Ist Valstara seriös?',
-    },
-    {
-      group: 'company',
       href: '/partners',
       label: 'Partner',
     },
@@ -79,11 +60,6 @@ export const layoutCopy = {
       label: 'Teilnahmebedingungen',
     },
   ],
-  trustLedgerFooterLink: {
-    group: 'company',
-    href: '/trust-ledger',
-    label: 'Trust Ledger',
-  },
   contactHeading: 'Kontakt',
   supportEmail: 'support@valstara.com',
   legalLine:

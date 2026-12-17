@@ -114,8 +114,8 @@ const properNouns = new Set([
 
 // The brand's named programmes take capitals as names do
 // (docs/brand/identity-guidelines.md: "Programmes take plain English names:
-// the Triple Guarantee, the Trust Ledger").
-const programmeNames = ['Triple Guarantee', 'Trust Ledger'];
+// the Triple Guarantee").
+const programmeNames = ['Triple Guarantee'];
 
 /**
  * Title-case words in a heading, button or label: a word after the first

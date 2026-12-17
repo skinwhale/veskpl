@@ -2,12 +2,6 @@
 
 > Valstara is preparing a storefront for digital goods. This site hosts the pre-launch waitlist and publishes information about the company, its commitments, and the launch giveaway.
 
-## About Valstara
-
-- [About Valstara](https://valstara.com/about): What Valstara sells, how it works, and who runs it.
-- [Who runs Valstara](https://valstara.com/legit): Company details, contact information, and ways to check the company independently.
-- [The Triple Guarantee](https://valstara.com/guarantee): The commitments Valstara makes for store orders. The store is not open yet.
-
 ## Waitlist and giveaway
 
 - [Launch giveaway rules](https://valstara.com/giveaway/rules): The current rules for the global launch giveaway.

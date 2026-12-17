@@ -69,14 +69,6 @@ export const adminCopy = {
       `Nessun invio in coda: questi flag sono disattivati: ${flags.join(', ')}.`,
     unavailable: 'Il comando sugli annunci è temporaneamente non disponibile.',
   },
-  trustLedgerFigures: {
-    query: "Indica un solo mese come month=YYYY-MM, e nient'altro.",
-    futureMonth:
-      'Questo mese non è ancora iniziato, quindi non ha ancora dati.',
-    actor: 'Serve un operatore umano.',
-    unavailable:
-      'I dati del Trust Ledger sono temporaneamente non disponibili.',
-  },
   sourceReport: {
     query:
       "Indica l'intervallo come from=YYYY-MM-DD e to=YYYY-MM-DD, ognuno una volta, e nient'altro.",

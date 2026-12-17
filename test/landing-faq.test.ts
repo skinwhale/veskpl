@@ -2,9 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { landingCopy } from '../src/copy/landing.ts';
-import { layoutCopy } from '../src/copy/layout.ts';
-import { resolveSupportPhoto } from '../src/content/support-photo.ts';
 import { giveawayBoxPolicy } from '../src/server/giveaway/age-policy.ts';
 import {
   ladderPresentationConfiguration,
@@ -12,21 +9,13 @@ import {
   type LandingFaqState,
 } from '../src/server/referral/ladder-presentation.ts';
 
-// E11.9-11: the ten landing questions, collapsed, in the Build's order with
-// every flag on. Founder decision 1 (2026-12-01): question 6 follows
-// giveaway.open, and question 5 and question 4's referral way in follow
-// referral.enabled; question 3's answer is word for word under every flag.
-
-const ten = [
-  'How can you sell below retail price?',
-  'Is Valstara a real company?',
+const seven = [
   'When does Valstara open?',
   'Who gets early access?',
   'How do the coupons work?',
   'How does the giveaway work?',
   'What does it cost to join?',
   'What do you do with my email?',
-  'How fast is delivery after launch?',
   'Can I leave the waitlist?',
 ];
 const coupons = 'How do the coupons work?';
@@ -69,7 +58,7 @@ const states: ReadonlyArray<readonly [string, LandingFaqState, string[]]> = [
       rules,
       boxPolicy: legacyPolicy,
     },
-    ten,
+    seven,
   ],
   [
     'giveaway.open off (the default)',
@@ -79,7 +68,7 @@ const states: ReadonlyArray<readonly [string, LandingFaqState, string[]]> = [
       rules: null,
       boxPolicy: null,
     },
-    ten.filter((question) => question !== giveaway),
+    seven.filter((question) => question !== giveaway),
   ],
   [
     'referral.enabled off',
@@ -89,7 +78,7 @@ const states: ReadonlyArray<readonly [string, LandingFaqState, string[]]> = [
       rules,
       boxPolicy: legacyPolicy,
     },
-    ten.filter((question) => question !== coupons),
+    seven.filter((question) => question !== coupons),
   ],
   [
     'both flags off',
@@ -99,14 +88,14 @@ const states: ReadonlyArray<readonly [string, LandingFaqState, string[]]> = [
       rules: null,
       boxPolicy: null,
     },
-    ten.filter((question) => question !== coupons && question !== giveaway),
+    seven.filter((question) => question !== coupons && question !== giveaway),
   ],
 ];
 
 const answerTo = (items: ReturnType<typeof landingFaq>, question: string) =>
   items.find((item) => item.question === question)?.answer;
 
-test('the questions follow their flags: ten, nine, nine and eight, in the Build order, with no hole', () => {
+test('the questions follow their flags: seven, six, six and five, in the Build order, with no hole', () => {
   for (const [label, state, expected] of states) {
     const items = landingFaq(state);
     assert.deepEqual(
@@ -120,10 +109,10 @@ test('the questions follow their flags: ten, nine, nine and eight, in the Build 
       assert.ok(item.answer.trim().length > 0, `${label}: an answer`);
     }
   }
-  assert.equal(landingFaq(states[0][1]).length, 10);
+  assert.equal(landingFaq(states[0][1]).length, 7);
 });
 
-test('question 3 is the GATE-8 launch answer word for word under every flag', () => {
+test('question 1 is the GATE-8 launch answer word for word under every flag', () => {
   for (const [label, state] of states)
     assert.equal(
       answerTo(landingFaq(state), 'When does Valstara open?'),
@@ -132,7 +121,7 @@ test('question 3 is the GATE-8 launch answer word for word under every flag', ()
     );
 });
 
-test('question 4 states the referral way in only while referral.enabled is on', () => {
+test('question 2 states the referral way in only while referral.enabled is on', () => {
   const firstMembers =
     'The first 1,000 members to join and confirm their email.';
   const referrals =
@@ -207,7 +196,7 @@ test('the giveaway FAQ matches the box requirement in each policy state', async 
   }
 });
 
-test('every figure is derived: the ladder, wave 1, the launch date, the rules revision and the guarantee', () => {
+test('every figure is derived: the ladder, wave 1, the launch date, and the rules revision', () => {
   const on: LandingFaqState = {
     referralEnabled: true,
     giveawayOpen: true,
@@ -223,15 +212,6 @@ test('every figure is derived: the ladder, wave 1, the launch date, the rules re
     answerTo(baseline, giveaway),
     '1 entry when you verify. Members who joined under the 13+ policy also need a giveaway opt-in. There are 5 prizes, each a bundle of digital goods worth approximately €300. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.',
   );
-  assert.equal(
-    answerTo(baseline, 'How fast is delivery after launch?'),
-    `${landingCopy.trust.promises[0].line} It is the first promise of the Triple Guarantee.`,
-  );
-  assert.equal(
-    answerTo(baseline, 'Is Valstara a real company?'),
-    `Yes. ${layoutCopy.legalLine} The company's registration details, and how to check us for yourself, are at valstara.com/legit.`,
-  );
-
   // A changed configuration and rules revision change every figure.
   const moved = {
     ...ladderPresentationConfiguration,
@@ -284,38 +264,4 @@ test('every coupon answer carries the first-order condition', () => {
     coupons,
   );
   assert.match(answer ?? '', /once a referred friend places a first order/u);
-});
-
-test('the support photograph resolves to one same-origin image with its size, or to none', () => {
-  assert.equal(resolveSupportPhoto({}), null);
-  assert.deepEqual(
-    resolveSupportPhoto({
-      '/src/assets/support/support.jpg': {
-        src: '/_astro/support.abc123.jpg',
-        width: 960,
-        height: 1200,
-        format: 'jpg',
-      },
-    }),
-    { src: '/_astro/support.abc123.jpg', width: 960, height: 1200 },
-  );
-  assert.throws(
-    () =>
-      resolveSupportPhoto({
-        '/src/assets/support/a.jpg': { src: '/a.jpg', width: 1, height: 1 },
-        '/src/assets/support/b.jpg': { src: '/b.jpg', width: 1, height: 1 },
-      }),
-    /must be one file; found 2/u,
-  );
-  for (const image of [
-    { src: 'https://example.com/a.jpg', width: 10, height: 10 },
-    { src: '//cdn.example.com/a.jpg', width: 10, height: 10 },
-    { src: '/a.jpg', width: 0, height: 10 },
-    { src: '/a.jpg', width: 10 },
-    null,
-  ])
-    assert.throws(
-      () => resolveSupportPhoto({ '/src/assets/support/a.jpg': image }),
-      /same-origin source and its intrinsic size/u,
-    );
 });

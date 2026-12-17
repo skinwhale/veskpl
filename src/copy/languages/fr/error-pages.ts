@@ -18,5 +18,4 @@ export const errorPagesCopy = {
     body: 'Veuillez réessayer dans quelques minutes.',
   },
   home: "Aller à la page d'accueil",
-  legit: 'Valstara est-il fiable\u00a0?',
 } as const;

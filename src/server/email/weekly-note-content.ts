@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 // name is the week the note is sent in:
 //
 //   Plain prose, in paragraphs separated by a blank line, with at most one
-//   [link to a page on the site](/trust-ledger), written as a root-relative
+//   [link to a page on the site](/privacy), written as a root-relative
 //   path, so the link is always on the site's own origin.
 //
 // There is no frontmatter: the weekly update keeps its own subject. The rules
@@ -27,7 +27,7 @@ export const weeklyNoteLimits = Object.freeze({ words: 120, links: 1 });
 
 export interface WeeklyNoteLink {
   readonly label: string;
-  /** A root-relative path on the site's own origin, such as `/trust-ledger`. */
+  /** A root-relative path on the site's own origin, such as `/privacy`. */
   readonly path: string;
 }
 
@@ -157,7 +157,7 @@ export function parseWeeklyNote(
         if (text === '') problems.push(`a link to "${target}" has no label`);
         if (!pathPattern.test(target))
           problems.push(
-            `the link "${text}" must be a path on the site, such as /trust-ledger, not "${target}"`,
+            `the link "${text}" must be a path on the site, such as /privacy, not "${target}"`,
           );
         links.push({ label: text, path: target });
         return text;

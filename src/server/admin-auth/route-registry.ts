@@ -149,12 +149,6 @@ export const adminRouteRegistry = defineAdminRouteRegistry([
     pathname: '/api/admin/partners/:id/note',
     methods: [{ method: 'POST', audit: 'required' }],
   },
-  // E11.8-01: the Trust Ledger's waitlist figures; the read is audited.
-  {
-    source: 'src/pages/api/admin/trust-ledger/waitlist.ts',
-    pathname: '/api/admin/trust-ledger/waitlist',
-    methods: [{ method: 'GET', audit: 'required' }],
-  },
   // E11.8-02: the per-platform signup report; every run is audited.
   {
     source: 'src/pages/api/admin/reports/sources.ts',

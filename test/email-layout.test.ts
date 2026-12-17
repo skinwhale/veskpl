@@ -76,7 +76,7 @@ const firstPartyPaths = new Set([
   '/',
   '/verify',
   '/me',
-  '/legit',
+  '/privacy',
   '/unsubscribe',
   '/dsr',
   '/giveaway/award',
@@ -153,7 +153,7 @@ const document: EmailDocument = {
   facts: ['Confirmed referrals: 3'],
   links: [
     { label: 'Main action', url: `${baseUrl}/me?t=a&b=c` },
-    { label: 'Secondary', url: `${baseUrl}/legit` },
+    { label: 'Secondary', url: `${baseUrl}/privacy` },
   ],
 };
 

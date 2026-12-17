@@ -197,7 +197,7 @@ test('the landing page renders every section, in light and dark, at both extreme
       await page.setViewportSize({ width, height: 900 });
       await page.goto(browserOrigin);
 
-      // The hero, guarantee, and FAQ sections are all
+      // The hero and FAQ sections are all
       // present and their copy is on the page.
       await assert.doesNotReject(
         page
@@ -208,19 +208,6 @@ test('the landing page renders every section, in light and dark, at both extreme
           .waitFor({ state: 'visible' }),
         `hero heading in ${colorScheme} at ${width}px`,
       );
-      assert.equal(
-        await page
-          .getByRole('heading', { level: 2, name: landingCopy.trust.heading })
-          .isVisible(),
-        true,
-      );
-
-      // The three guarantee promises render, and no more.
-      assert.equal(
-        await page.locator('.landing-guarantee > li').count(),
-        landingCopy.trust.promises.length,
-      );
-
       // The FAQ is a native disclosure: the second item opens on the page
       // (E11.5-11f, founder-authorised 2026-10-29). E11.9-11 named rewrite
       // (founder-authorised 2026-12-01): the first item is closed on load
@@ -305,7 +292,7 @@ test('header Join retains the signup email focus from below the hero', async () 
     await page.evaluate(() =>
       globalThis.customElements.whenDefined('valstara-signup-form'),
     );
-    await page.locator('#guarantee').scrollIntoViewIfNeeded();
+    await page.locator('#faq').scrollIntoViewIfNeeded();
     await page.locator('header a[href="#join"]').press('Enter');
     await page.locator('#signup-email:focus-visible').waitFor();
     const field = await page.locator('#signup-email').boundingBox();
@@ -332,7 +319,7 @@ test('header Join retains the signup email focus from below the hero', async () 
         await page.evaluate(() =>
           globalThis.customElements.whenDefined('valstara-signup-form'),
         );
-        await page.locator('#guarantee').scrollIntoViewIfNeeded();
+        await page.locator('#faq').scrollIntoViewIfNeeded();
         await page
           .getByRole('button', { name: 'Menu', exact: true })
           .press('Enter');
@@ -340,7 +327,7 @@ test('header Join retains the signup email focus from below the hero', async () 
         await openMenu.waitFor();
         const join = page.locator('header a[href="#join"]');
         // Keep the Chromium tab count and allow Firefox's popover tab order.
-        const tabLimit = compactBrowser === browser ? 6 : 14;
+        const tabLimit = compactBrowser === browser ? 5 : 14;
         for (let stop = 0; stop < tabLimit; stop += 1) {
           await page.keyboard.press('Tab');
           if (

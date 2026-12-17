@@ -57,7 +57,7 @@ const schedule = { isoWeekday: 2, hour: 9, minute: 0 };
 const origin = 'https://valstara.com';
 
 const noteA =
-  'We finished the supplier checks for December this week.\n\nThe numbers are in [the Trust Ledger](/trust-ledger), the bad ones included.\n';
+  'We finished the supplier checks for December this week.\n\nThe numbers are in [the privacy notice](/privacy), the bad ones included.\n';
 const noteAProse = 'We finished the supplier checks for December this week.';
 const noteB = 'A different note that a deploy put in place mid-run.\n';
 const noteBProse = 'A different note that a deploy put in place mid-run.';
@@ -83,9 +83,9 @@ test('E11.8-03 a valid note parses into paragraphs, one own-origin link and its 
     isoWeek: '2026-W50',
     paragraphs: [
       noteAProse,
-      'The numbers are in the Trust Ledger, the bad ones included.',
+      'The numbers are in the privacy notice, the bad ones included.',
     ],
-    link: { label: 'the Trust Ledger', path: '/trust-ledger' },
+    link: { label: 'the privacy notice', path: '/privacy' },
     hash: weeklyNoteHash(noteA),
   });
   assert.match(parsed.note.hash, /^[0-9a-f]{64}$/u);
@@ -109,9 +109,9 @@ test('E11.8-03 validation red paths: length, off-origin link, image, HTML, merge
     '//example.com/offer',
     'mailto:someone@example.com',
     'javascript:void',
-    'trust-ledger',
+    'privacy',
     '/\\example.com',
-    'https://valstara.com/trust-ledger',
+    'https://valstara.com/privacy',
   ])
     assert.match(
       problemsOf(`Read [this page](${target}) today.`),
@@ -119,7 +119,7 @@ test('E11.8-03 validation red paths: length, off-origin link, image, HTML, merge
       target,
     );
   assert.match(
-    problemsOf('See [one](/trust-ledger) and [two](/guarantee).'),
+    problemsOf('See [one](/privacy) and [two](/terms).'),
     /the note has 2 links; at most 1 is allowed/u,
   );
   // A written address a mail client would turn into an off-origin link.
@@ -352,7 +352,7 @@ test('E11.8-03 the note renders in both parts, after the top-10 block and before
     const heading = part.indexOf(emailCopy.weekly.noteHeading);
     const prose = part.indexOf(noteAProse);
     const second = part.indexOf(
-      'The numbers are in the Trust Ledger, the bad ones included.',
+      'The numbers are in the privacy notice, the bad ones included.',
     );
     const status = part.indexOf(emailCopy.status);
     assert.ok(lastEntry > 0, 'the top-10 block renders');
@@ -362,20 +362,20 @@ test('E11.8-03 the note renders in both parts, after the top-10 block and before
   }
   assert.match(
     message.text,
-    /the Trust Ledger: https:\/\/valstara\.com\/trust-ledger\n/u,
+    /the privacy notice: https:\/\/valstara\.com\/privacy\n/u,
   );
   assert.match(
     html,
-    /<a href="https:\/\/valstara\.com\/trust-ledger">the Trust Ledger<\/a>/u,
+    /<a href="https:\/\/valstara\.com\/privacy">the privacy notice<\/a>/u,
   );
   // The note's link is a 44px tap target like every other text link.
   assert.match(
     html,
-    /<td class="v-text v-link"[^>]*><a href="https:\/\/valstara\.com\/trust-ledger">/u,
+    /<td class="v-text v-link"[^>]*><a href="https:\/\/valstara\.com\/privacy">/u,
   );
   // Nothing about the note reaches the subject or the preheader.
   assert.equal(message.subject, emailCopy.weekly.subject);
-  assert.doesNotMatch(html, /\[the Trust Ledger\]|\(\/trust-ledger\)/u);
+  assert.doesNotMatch(html, /\[the privacy notice\]|\(\/privacy\)/u);
 });
 
 test('E11.8-03 without a note the weekly update is unchanged', async () => {

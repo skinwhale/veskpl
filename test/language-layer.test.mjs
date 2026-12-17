@@ -47,7 +47,6 @@ import { fixtureLanguage } from './helpers/language-fixture.mjs';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
-import { trustLedgerFixtureSite } from './helpers/trust-ledger-fixture-site.mjs';
 import {
   elements,
   documentOf,
@@ -348,8 +347,6 @@ test(
     t.after(dispose);
     const paths = [
       '/',
-      '/about',
-      '/guarantee',
       '/privacy',
       '/privacy/storage',
       '/terms',
@@ -398,7 +395,7 @@ test(
   },
 );
 
-test('warmed trust and legal pages retain their cache policy and are isolated by language and flag', async () => {
+test('warmed legal pages retain their cache policy and are isolated by language and flag', async () => {
   const documents = Object.fromEntries(
     documentKinds.map((kind) => [kind, createRenderCache()]),
   );
@@ -475,8 +472,6 @@ test(
     });
     t.after(app.stop);
     const paths = [
-      '/about',
-      '/guarantee',
       '/privacy',
       '/privacy/storage',
       '/terms',
@@ -498,31 +493,6 @@ test(
       assert.doesNotMatch(page.body, /site-language-menu/u, path);
     }
     assert.equal(routes.get(foreign('/privacy')).status, 404);
-  },
-);
-
-test(
-  'the localized Trust Ledger follows the English publication flag',
-  { timeout: 180_000 },
-  async (t) => {
-    const { root } = await trustLedgerFixtureSite(undefined, {
-      languageFixture: true,
-    });
-    const { port, dispose } = await startPriceAuditServer({
-      root,
-      flags: { 'site.languages': true, 'trust_ledger.page': true },
-    });
-    t.after(dispose);
-    const localized = foreign('/trust-ledger');
-    const pages = await fetchRoutes(port, ['/trust-ledger', localized, child]);
-    assert.equal(pages.get('/trust-ledger').status, 200);
-    assert.equal(pages.get(localized).status, 200);
-    assert.equal(htmlLang(pages.get(localized)), language);
-    assert.equal(
-      alternatives(pages.get(localized)).en,
-      canonicalUrl('/trust-ledger'),
-    );
-    assert.ok(sitemap(pages.get(child).body).includes(localized));
   },
 );
 

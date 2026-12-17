@@ -292,7 +292,7 @@ test('every queued template renders its fixture copy, page links and footer in b
 });
 
 test('founder note and announcement content keep their exact URLs in both parts', async () => {
-  const noteUrl = `${baseUrl}/trust-ledger${query}`;
+  const noteUrl = `${baseUrl}/privacy${query}`;
   const announcementUrl = `${baseUrl}/partners${query}`;
   const founderParagraph = 'The founder writes this sentence.';
   const note = createWeeklyTemplate({
@@ -307,7 +307,7 @@ test('founder note and announcement content keep their exact URLs in both parts'
       forDispatch: async (isoWeek) => ({
         isoWeek,
         paragraphs: [founderParagraph],
-        link: { label: 'Read the Ledger', path: `/trust-ledger${query}` },
+        link: { label: 'Read the privacy notice', path: `/privacy${query}` },
         hash: 'a'.repeat(64),
       }),
     },

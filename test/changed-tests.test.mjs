@@ -340,7 +340,7 @@ test('a file a test only reads selects the test when it changes, not when its im
 // failed closed-registry tests in CI that the import graph never selected.
 const scanningTree = {
   'src/components/button.astro': '<button />\n',
-  'src/content/legit.md': '# Legit\n',
+  'src/content/terms.md': '# Terms\n',
   'src/pages/index.astro': '<main />\n',
   'src/server/config.ts': 'export const config = {};\n',
   'public/images/brand/a.svg': '<svg />\n',
@@ -454,7 +454,7 @@ test('an added component or content file selects the tests that scan its directo
 
 test('only test code is read for repository paths, not the modules it imports', async () => {
   const root = await tree({
-    'src/content/legit.md': '# Legit\n',
+    'src/content/terms.md': '# Terms\n',
     'scripts/ci/roots.mjs': "export const roots = ['src/content'];\n",
     'test/roots.test.mjs': "import { roots } from '../scripts/ci/roots.mjs';\n",
   });

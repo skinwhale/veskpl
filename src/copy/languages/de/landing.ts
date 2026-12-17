@@ -14,7 +14,7 @@ export const landingCopy = {
   meta: {
     title: 'Trag dich in die Valstara-Warteliste ein',
     description:
-      'Trag dich in die Warteliste von Valstara ein, einem Direktverkäufer digitaler Waren mit der Dreifach-Garantie.',
+      'Trag dich in die Warteliste von Valstara ein, einem Direktverkäufer digitaler Waren.',
   },
   hero: {
     headingWithoutOffers: 'Abos und KI-Tools für weniger Geld',
@@ -120,80 +120,20 @@ export const landingCopy = {
       'Eine Empfehlung zählt, sobald dein Freund seine E-Mail-Adresse bestätigt.',
     leaderboardLink: 'Zur Rangliste',
   },
-  trust: {
-    heading: 'Die Dreifach-Garantie.',
-    name: 'Dreifach-Garantie',
-    intro: 'Drei Versprechen für jede Bestellung.',
-    promises: [
-      {
-        numeral: 'I',
-        title: 'Innerhalb von 24 Stunden geliefert.',
-        line: 'Wir bereiten jede Bestellung von Hand vor, montags bis freitags, und liefern sie innerhalb von 24 Stunden nach dem Kauf.',
-      },
-      {
-        numeral: 'II',
-        title: 'Deine Zahlung und deine Daten, geschützt.',
-        line: 'Durchgehend 256-Bit-Verschlüsselung. PCI-konforme Zahlungsabwicklung. Wir verkaufen deine Daten nie.',
-      },
-      {
-        numeral: 'III',
-        title: 'Behoben, ersetzt oder erstattet.',
-        line: 'Wenn zu irgendeinem Zeitpunkt in deinem Abozeitraum etwas schiefgeht, beheben wir es. Wenn wir es nicht beheben können, ersetzen wir es. Wenn wir es nicht ersetzen können, erstatten wir dir dein Geld. In dieser Reihenfolge, ohne Diskussion.',
-      },
-    ],
-    interfaces: [
-      [
-        'Bestellung bezahlt',
-        'Von Hand vorbereitet',
-        'Innerhalb von 24 Stunden geliefert',
-      ],
-      [
-        '256-Bit-Verschlüsselung',
-        'PCI-konforme Zahlungen',
-        'Wir verkaufen deine Daten nie',
-      ],
-      ['Behoben', 'Ersetzt', 'Erstattet'],
-    ],
-    prefix: (numeral: string) => `${numeral}. `,
-    link: 'Die ganze Garantie lesen',
-  },
   faq: {
     heading: 'Fragen vor der Anmeldung',
     line: 'Keine Antwort gefunden? Schreib uns. Wir lesen jede Nachricht.',
     emailAction: 'E-Mail an den Support',
-    photoAlt: 'Die Person, die beim Valstara-Support antwortet',
-    card: {
-      title: 'Valstara-Support',
-      responseTime:
-        'Wir möchten innerhalb von 24–48 Stunden antworten; bis zu 7 Tage, wenn wir etwas prüfen müssen.',
-    },
-    links: [
-      {
-        href: '/legit',
-        label: 'Ist Valstara seriös? Sieh dir die Belege an',
-      },
-      {
-        href: '/about',
-        label: 'Wer wir sind',
-      },
-    ],
     questions: {
-      price: 'Wie könnt ihr unter dem regulären Preis verkaufen?',
-      company: 'Ist Valstara ein echtes Unternehmen?',
       launch: 'Wann öffnet Valstara?',
       earlyAccess: 'Wer bekommt Vorabzugang?',
       coupons: 'Wie funktionieren die Gutscheine?',
       giveaway: 'Wie funktioniert das Gewinnspiel?',
       cost: 'Was kostet die Anmeldung?',
       email: 'Was macht ihr mit meiner E-Mail-Adresse?',
-      delivery: 'Wie schnell liefert ihr nach dem Start?',
       leave: 'Kann ich die Warteliste wieder verlassen?',
     },
     answers: {
-      price:
-        'Wir kaufen bei geprüften Lieferanten oder beziehen Produkte direkt. Wir haben nicht immer den niedrigsten Preis im Internet, aber jede Bestellung ist durch unsere Dreifach-Garantie abgesichert: Wir beheben es, ersetzen es oder erstatten dir dein Geld.',
-      company: (legalLine: string) =>
-        `Ja. ${legalLine} Die Registrierungsdaten des Unternehmens und wie du uns selbst überprüfen kannst, findest du unter valstara.com/legit.`,
       launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
         `Der Vorabzugang startet am ${dates.earlyAccess}. Der offizielle Start ist am ${dates.publicLaunch}. Trag dich in die Warteliste ein, dann schreiben wir dir, sobald der Shop öffnet.`,
       earlyAccess: (members: number) =>
@@ -207,8 +147,6 @@ export const landingCopy = {
       cost: 'Nichts. Die Anmeldung zur Warteliste ist kostenlos, und du brauchst keine Kreditkarte.',
       email:
         'Wir speichern sie, um deinen Platz auf der Warteliste zu verwalten und dir deinen Bestätigungslink und Neuigkeiten zum Start zu schicken. Unsere E-Mail-Dienstleister verarbeiten sie, um diese Nachrichten zuzustellen. In unserer Datenschutzerklärung steht, wie wir sie nutzen und aufbewahren.',
-      delivery: (promise: string) =>
-        `${promise} Das ist das erste Versprechen der Dreifach-Garantie.`,
       leave:
         'Ja. Jede E-Mail von uns enthält einen Link, mit dem du dich mit einem Klick abmeldest.',
     },

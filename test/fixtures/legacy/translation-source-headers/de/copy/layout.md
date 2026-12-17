@@ -1,1 +1,1 @@
-- Source: `src/copy/layout.ts` (English blob `3f0a991c614e0e8c2ce4ceaee6e0994952ed83ce`)
+- Source: `src/copy/layout.ts` (English blob `434e1ee2cf588d21772a770adac7c29535ea0559`)

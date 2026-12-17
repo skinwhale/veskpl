@@ -30,7 +30,6 @@ export const emailCopy = {
   unsubscribe: 'Wypisz się z e-maili od sklepu Valstara',
   status: 'Zobacz swój status na liście oczekujących',
   referral: 'Twój link polecający',
-  trust: 'Jak działa Valstara',
   rules: 'Przeczytaj regulamin losowania, który obowiązuje dla tych losów',
   verify: {
     subject: 'Valstara: potwierdź swój adres e-mail',

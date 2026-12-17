@@ -3,10 +3,8 @@ import Container from '../components/container.astro';
 import Icon from '../components/icon.astro';
 import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
-import GuaranteeSection from '../components/landing/guarantee-section.astro';
 import StepsSection from '../components/landing/steps-section.astro';
 import RewardsSection from '../components/landing/rewards-section.astro';
-import { resolveSupportPhoto } from '../content/support-photo.ts';
 import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
 import SignupForm from '../islands/SignupForm.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -75,15 +73,6 @@ const faqItems = landingFaq(
   },
   ladder,
 );
-// P14: the support photograph, once the founder commits it to
-// src/assets/support/ (src/content/support-photo.ts); until then, none.
-const supportPhoto = resolveSupportPhoto(
-  import.meta.glob('/src/assets/support/*.{avif,jpeg,jpg,png,webp}', {
-    import: 'default',
-    eager: true,
-  }),
-);
-
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
   Astro.url,
@@ -181,8 +170,6 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       </Container>
     </section>
 
-    <GuaranteeSection />
-
     <StepsSection {referralProgress} />
 
     <RewardsSection
@@ -193,7 +180,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       discount={null}
     />
 
-    <FaqSection items={faqItems} photo={supportPhoto} />
+    <FaqSection items={faqItems} />
 
     {
       signupEnabled && (

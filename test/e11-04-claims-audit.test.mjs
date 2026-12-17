@@ -100,7 +100,7 @@ test('full-site customer copy, including email templates, has no forbidden or pl
 test('the claims audit distinguishes Spanish todo from placeholder markers', () => {
   for (const path of [
     'src/copy/languages/es/landing.ts',
-    'src/content/languages/es/about.md',
+    'src/content/languages/es/terms.md',
   ]) {
     assert.equal(findPlaceholder(path, 'en todo el proceso'), null);
     assert.equal(findPlaceholder(path, 'Todo lo que hacemos'), null);
@@ -229,8 +229,6 @@ test('E11.8-05: no current surface states the superseded giveaway dates', async 
   });
   t.after(dispose);
   for (const path of [
-    '/about',
-    '/guarantee',
     '/privacy',
     '/privacy/storage',
     '/terms',
@@ -306,40 +304,6 @@ test('current giveaway claims match the approved rules and prize limits', async 
   assert.equal(landingCopy.rewards.age, '18 and over');
   assert.match(adr, /€449 or less/u);
   assert.match(adr, /below US\$5,000/u);
-});
-
-test('guarantee and sourcing claims match the founder-approved source', async () => {
-  const source = await readFile(
-    join(root, 'test/fixtures/legacy/trust-pages-approved-copy.txt'),
-    'utf8',
-  );
-  for (const name of ['legit', 'guarantee', 'about']) {
-    const content = await readFile(
-      join(root, `src/content/${name}.md`),
-      'utf8',
-    );
-    const original = source.split(`## /${name}\n`)[1]?.split('\n---\n')[0];
-    assert.ok(original, `missing approved /${name} source`);
-    const approvedCopy = original
-      .split('### Page copy\n')[1]
-      ?.split('### Source notes')[0]
-      ?.split('*Widget-on variant')[0]
-      ?.replace('*Pre-launch paragraph, removed at the storefront port:* ', '')
-      ?.trim();
-    assert.ok(approvedCopy, `missing approved /${name} page copy`);
-    const body = content.split('\n---\n')[1]?.trim();
-    const normalizeTables = (value) =>
-      value
-        .replace(/^\|.*\|$/gmu, (row) =>
-          row
-            .split('|')
-            .slice(1, -1)
-            .map((cell) => (/^-+$/u.test(cell.trim()) ? '---' : cell.trim()))
-            .join('|'),
-        )
-        .trim();
-    assert.equal(normalizeTables(body), normalizeTables(approvedCopy));
-  }
 });
 
 test('landing data claim names email processors without promising exclusive processing', async () => {
@@ -621,7 +585,7 @@ function checkLocalizedClaims(path, language, english, localized) {
 }
 
 test(
-  'published language claims match the English rules and trust claims',
+  'published language claims match the English rules',
   { timeout: 180_000 },
   async (t) => {
     const fixture = await priceFixtureSite({ languageFixture: true });
@@ -632,13 +596,7 @@ test(
       });
       t.after(dispose);
       const rulesPath = '/giveaway/rules';
-      const claimPaths = [
-        rulesPath,
-        `/giveaway/rules/${currentVersion}`,
-        '/guarantee',
-        '/legit',
-        '/about',
-      ];
+      const claimPaths = [rulesPath, `/giveaway/rules/${currentVersion}`];
       const english = new Map();
       for (const path of claimPaths)
         english.set(path, await servedPageText(port, path));
@@ -678,23 +636,6 @@ test(
                   changed,
                 ),
               /must preserve the date 31 August 2027/u,
-            );
-          }
-          if (buildRoot === fixture.root && path === '/guarantee') {
-            const changed = localized.replace(
-              'Delivered within 24 Stunden.',
-              'Delivered within 24 Tage.',
-            );
-            assert.notEqual(changed, localized, 'fixture delivery promise');
-            assert.throws(
-              () =>
-                checkLocalizedClaims(
-                  path,
-                  language,
-                  english.get(path),
-                  changed,
-                ),
-              /preserves the delivery promise in hours/u,
             );
           }
         }

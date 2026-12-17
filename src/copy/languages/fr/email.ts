@@ -21,7 +21,6 @@ export const emailCopy = {
   unsubscribe: 'Se désabonner des e-mails de Valstara',
   status: "Voir votre statut sur la liste d'attente",
   referral: 'Votre lien de parrainage',
-  trust: 'Comment fonctionne Valstara',
   rules:
     "Lire le règlement du jeu-concours qui s'applique à ces participations",
   verify: {

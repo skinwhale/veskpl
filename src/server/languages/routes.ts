@@ -4,13 +4,10 @@ import type { LanguageCopy } from './copy.ts';
 
 const permanentPages = new Set([
   '/',
-  '/about',
   '/dsr',
   '/giveaway/award',
   '/giveaway/rules',
-  '/guarantee',
   '/leaderboard',
-  '/legit',
   '/me',
   '/partners',
   '/partners/apply',
@@ -19,7 +16,6 @@ const permanentPages = new Set([
   '/privacy',
   '/privacy/storage',
   '/terms',
-  '/trust-ledger',
   '/unsubscribe',
   '/verify',
 ]);

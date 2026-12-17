@@ -9,7 +9,6 @@ import {
 } from './literal-values.mjs';
 import { scanMotionProperties as scanMotionSource } from './motion-properties.mjs';
 import { scanPartnerAnnouncementsAppendOnly } from './partner-announcements-append-only.mjs';
-import { scanTrustLedgerAppendOnly } from './trust-ledger-append-only.mjs';
 
 const projectRoot = resolve(new URL('../..', import.meta.url).pathname);
 const codeExtensions = new Set([
@@ -758,9 +757,6 @@ export async function runSecurityGates(
       root: projectRoot,
       base: options.base,
     }),
-    // E11.8-01: a published Trust Ledger entry never changes, and "How we
-    // count" changes only with a new entry that announces it.
-    scanTrustLedgerAppendOnly({ root: projectRoot, base: options.base }),
   ]);
   return scans.flat();
 }

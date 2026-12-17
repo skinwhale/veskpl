@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -21,24 +20,8 @@ const execFileAsync = promisify(execFile);
 const browserContainer = `velskins-layout-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
-const permanentFooterUrls = [
-  '/legit',
-  '/guarantee',
-  '/about',
-  '/terms',
-  '/privacy',
-];
-// E11.8-01: the footer links the Trust Ledger after Guarantee exactly once an
-// entry is committed (D-076 Q1); the repository commits none before
-// December 2026.
-const trustLedgerPublished = (
-  await readdir(new URL('../src/content/trust-ledger/', import.meta.url))
-).some((name) => name.endsWith('.json'));
+const permanentFooterUrls = ['/terms', '/privacy'];
 const company = [
-  ['/guarantee', 'Guarantee'],
-  ['/about', 'About'],
-  ['/legit', 'Is Valstara legit?'],
-  ...(trustLedgerPublished ? [['/trust-ledger', 'Trust Ledger']] : []),
   ['/partners', 'Partners'],
   ['mailto:support@valstara.com', 'Contact'],
 ];
@@ -51,7 +34,6 @@ const legal = [
 const footerUrls = ['/', ...[...company, ...legal].map(([href]) => href)];
 const designWidths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
 const sectionLinks = [
-  ['#guarantee', 'Triple Guarantee'],
   ['#how', 'How to join'],
   ['#rewards', 'Rewards'],
   ['#faq', 'Questions'],
@@ -507,7 +489,7 @@ test('the mobile menu keeps keyboard access to its links and the signup field wi
       );
       await trigger.press('Enter');
       // The Tabs pass the section links and Join to the signup email.
-      for (let stop = 0; stop < 6; stop += 1) {
+      for (let stop = 0; stop < 5; stop += 1) {
         await page.keyboard.press('Tab');
       }
       await menu.waitFor();
@@ -677,12 +659,12 @@ test('the shell passes axe in both themes, with the mobile menu open at small wi
   }
 });
 
-test('trust pages render the same shell without the toggle or any script', async () => {
+test('legal pages render the same shell without the toggle or any script', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
   });
   const page = await context.newPage();
-  await page.goto(`${browserOrigin}/legit`);
+  await page.goto(`${browserOrigin}/privacy`);
   assert.equal(await page.getByRole('main').count(), 1);
   assert.equal(await page.locator('valstara-theme-toggle').count(), 0);
   const footerHrefs = await page
@@ -912,7 +894,7 @@ test('every header and footer link reaches a real route, and footer targets are 
   );
   await landing.context.close();
 
-  for (const path of ['/', '/legit', '/verify', '/terms']) {
+  for (const path of ['/', '/verify', '/terms']) {
     const { context, page } = await openSettled(1440, 'light', path);
     // The skip link targets the page's one main.
     assert.equal(
@@ -986,9 +968,6 @@ test('the header Join is primary only on the landing page, and secondary at the 
     ['/', true],
     ['/verify', false],
     ['/terms', false],
-    ['/legit', false],
-    ['/guarantee', false],
-    ['/about', false],
   ]) {
     for (const colorScheme of ['light', 'dark']) {
       for (const width of canvasWidths) {

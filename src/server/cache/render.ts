@@ -144,11 +144,10 @@ function toHeaders(entries: readonly (readonly [string, string])[]): Headers {
   return headers;
 }
 
-export const documentKinds = ['trust', 'legal', 'rules', 'partners'] as const;
+export const documentKinds = ['legal', 'rules', 'partners'] as const;
 type DocumentKind = (typeof documentKinds)[number];
 
 function documentKind(path: string): DocumentKind | null {
-  if (path === '/about' || path === '/guarantee') return 'trust';
   if (path === '/privacy' || path === '/privacy/storage' || path === '/terms')
     return 'legal';
   if (path === '/giveaway/rules' || path.startsWith('/giveaway/rules/'))

@@ -11,7 +11,6 @@
 | `emailCopy.unsubscribe` | Unsubscribe from Valstara email | Wypisz się z e-maili od sklepu Valstara |
 | `emailCopy.status` | View your waitlist status | Zobacz swój status na liście oczekujących |
 | `emailCopy.referral` | Your referral link | Twój link polecający |
-| `emailCopy.trust` | How Valstara works | Jak działa Valstara |
 | `emailCopy.rules` | Read the giveaway rules that apply to these entries | Przeczytaj regulamin losowania, który obowiązuje dla tych losów |
 | `emailCopy.verify.subject` | Verify your Valstara email address | Valstara: potwierdź swój adres e-mail |
 | `emailCopy.verify.preheader` | Confirm your email address to join the waitlist. | Potwierdź adres e-mail, aby dołączyć do listy oczekujących. |

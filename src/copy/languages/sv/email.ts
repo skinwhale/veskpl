@@ -21,7 +21,6 @@ export const emailCopy = {
   unsubscribe: 'Avregistrera dig från Valstaras mejl',
   status: 'Se din status på väntelistan',
   referral: 'Din värvningslänk',
-  trust: 'Så fungerar Valstara',
   rules: 'Läs reglerna för utlottningen som gäller för de här lotterna',
   verify: {
     subject: 'Bekräfta din e-postadress för Valstara',

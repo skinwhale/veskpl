@@ -135,7 +135,7 @@ function announcementSource(
 ): string {
   return `---\nsubject: ${options.subject ?? 'Programme news for December'}\n---\n\n${
     options.body ??
-    'The partner leaderboard now updates every hour.\n\nRead the [programme page](/partners) for the details, or [ask a question](/about).'
+    'The partner leaderboard now updates every hour.\n\nRead the [programme page](/partners) for the details, or [ask a question](/privacy).'
   }\n`;
 }
 
@@ -312,7 +312,7 @@ test('a valid announcement parses into its subject, plain paragraphs and own-ori
     ],
     links: [
       { label: 'programme page', path: '/partners' },
-      { label: 'ask a question', path: '/about' },
+      { label: 'ask a question', path: '/privacy' },
     ],
   });
   // Lines of one paragraph join with a space; CRLF reads as LF; a quoted
@@ -1442,7 +1442,7 @@ test('the rendered announcement carries the subject, the prose and its links in 
   const recovery = new URL(dashboardRecoveryPath, origin).toString();
   const links = [
     ['programme page', `${origin}/partners`],
-    ['ask a question', `${origin}/about`],
+    ['ask a question', `${origin}/privacy`],
     [copy.action, recovery],
   ];
   for (const [label, url] of links) {

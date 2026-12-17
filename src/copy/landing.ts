@@ -13,7 +13,7 @@ export const landingCopy = {
   meta: {
     title: 'Join the Valstara waitlist',
     description:
-      'Join the waitlist for Valstara, a direct seller of digital goods backed by the Triple Guarantee.',
+      'Join the waitlist for Valstara, a direct seller of digital goods.',
   },
   // The centred hero (founder, 2026-12-03). The member limit comes from the
   // referral configuration through ladder-presentation.ts.
@@ -120,86 +120,20 @@ export const landingCopy = {
     verifiedOnly: 'A referral counts once your friend confirms their email.',
     leaderboardLink: 'See the leaderboard',
   },
-  trust: {
-    heading: 'The Triple Guarantee.',
-    // Where the page names the guarantee in a sentence, the name links here.
-    name: 'Triple Guarantee',
-    intro: 'Three promises on every order.',
-    promises: [
-      {
-        numeral: 'I',
-        title: 'Delivered within 24 hours.',
-        line: 'We prepare every order by hand, Monday to Friday, and deliver it within 24 hours of purchase.',
-      },
-      {
-        numeral: 'II',
-        title: 'Your payment and data, protected.',
-        line: '256-bit encryption throughout. PCI-compliant payment handling. We never sell your data.',
-      },
-      {
-        numeral: 'III',
-        title: 'Resolved, replaced, or refunded.',
-        line: "If anything goes wrong at any point in your subscription period, we fix it. If we can't fix it, we replace it. If we can't replace it, we refund you. In that order, without argument.",
-      },
-    ],
-    interfaces: [
-      ['Order paid', 'Prepared by hand', 'Delivered within 24 hours'],
-      [
-        '256-bit encryption',
-        'PCI-compliant payments',
-        'Your data is never sold',
-      ],
-      ['Resolved', 'Replaced', 'Refunded'],
-    ],
-    // Read before each title by assistive technology; the drawn numeral is
-    // aria-hidden.
-    prefix: (numeral: string) => `${numeral}. `,
-    link: 'Read the full guarantee',
-  },
-  // E11.9-11: the questions section. The left column holds the heading, its
-  // line, the support action, the support card (the section's picture, with
-  // P14's photograph above it once supplied) and two trust links; the right
-  // column holds the questions, collapsed. The questions that state a reward
-  // or the giveaway follow their flags, and every figure is filled from its
-  // source by landingFaq() in ladder-presentation.ts.
   faq: {
     heading: 'Questions before you join',
     line: "Can't find your answer? Email us. We read every message.",
     emailAction: 'Email support',
-    // P14: the alt text of the support photograph, used only once the
-    // founder supplies it (src/content/support-photo.ts).
-    photoAlt: 'The person who answers Valstara support',
-    card: {
-      title: 'Valstara support',
-      // Recorded in docs/brand/copy-rules.md#claims-that-must-stay-true as
-      // the one wording of the response time used on the site.
-      responseTime:
-        'We aim to reply within 24–48 hours; up to 7 days if it needs investigation.',
-    },
-    links: [
-      { href: '/legit', label: 'Is Valstara legit? See the evidence' },
-      { href: '/about', label: 'Who we are' },
-    ],
     questions: {
-      price: 'How can you sell below retail price?',
-      company: 'Is Valstara a real company?',
       launch: 'When does Valstara open?',
       earlyAccess: 'Who gets early access?',
       coupons: 'How do the coupons work?',
       giveaway: 'How does the giveaway work?',
       cost: 'What does it cost to join?',
       email: 'What do you do with my email?',
-      delivery: 'How fast is delivery after launch?',
       leave: 'Can I leave the waitlist?',
     },
     answers: {
-      // Sourcing in the founder's approved words of 2026-12-04 (brand
-      // guidelines §1.7), then the guarantee.
-      price:
-        "We buy from verified suppliers or acquire products directly. We won't always be the lowest price on the internet, but every order is covered by our Triple Guarantee: we fix it, replace it, or refund you.",
-      // The legal line, then the About page's pointer to /legit.
-      company: (legalLine: string) =>
-        `Yes. ${legalLine} The company's registration details, and how to check us for yourself, are at valstara.com/legit.`,
       // The public-launch date comes from the configuration, through
       // landingFaq() in ladder-presentation.ts (D-090 Q1 A). No early-access
       // date is named.
@@ -220,10 +154,6 @@ export const landingCopy = {
       cost: 'Nothing. Joining the waitlist is free, and you do not need a credit card.',
       email:
         'We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it.',
-      // The guarantee's first promise, word for word, then where it comes
-      // from.
-      delivery: (promise: string) =>
-        `${promise} It is the first promise of the Triple Guarantee.`,
       leave: 'Yes. Every email we send carries a one-click unsubscribe.',
     },
   },

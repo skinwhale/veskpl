@@ -1,1 +1,0 @@
-- Source: `src/content/legit.md` (English blob `f93cb98d8a0668d42c3764423867513ee7883d98`)

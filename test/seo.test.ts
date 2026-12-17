@@ -57,11 +57,11 @@ const digest = (image: Buffer) =>
   createHash('sha256').update(image).digest('hex');
 
 test('the alternate graph rejects a one-way link, a missing target and a wrong lang', () => {
-  const alternates = languageAlternates('/about', ['de', 'fr']);
+  const alternates = languageAlternates('/terms', ['de', 'fr']);
   const pages: LanguageSearchPage[] = [
-    { href: canonicalUrl('/about'), language: 'en', alternates },
-    { href: canonicalUrl('/de/about'), language: 'de', alternates },
-    { href: canonicalUrl('/fr/about'), language: 'fr', alternates },
+    { href: canonicalUrl('/terms'), language: 'en', alternates },
+    { href: canonicalUrl('/de/terms'), language: 'de', alternates },
+    { href: canonicalUrl('/fr/terms'), language: 'fr', alternates },
   ];
   checkLanguagePairs(pages);
   assert.throws(
@@ -100,9 +100,9 @@ test('built language responses must have complete reciprocal alternates and the 
     flags: { 'site.languages': true },
   });
   t.after(dispose);
-  const localized = `/${fixtureLanguage}/about`;
+  const localized = `/${fixtureLanguage}/terms`;
   const run = (mutate?: (html: string) => Response, at = localized) =>
-    checkRenderedLanguagePages(['/about'], [fixtureLanguage], async (path) => {
+    checkRenderedLanguagePages(['/terms'], [fixtureLanguage], async (path) => {
       const html = await servedPageText(port, path);
       return path === at && mutate !== undefined
         ? mutate(html)
@@ -115,7 +115,7 @@ test('built language responses must have complete reciprocal alternates and the 
         new Response(
           html.replace(/<link rel="alternate" hreflang="de"[^>]*>/u, ''),
         ),
-      '/about',
+      '/terms',
     ),
     /Nonreciprocal language link/u,
   );
@@ -136,7 +136,7 @@ test('built language responses must have complete reciprocal alternates and the 
         new Response(
           html.replace(canonicalUrl(localized), canonicalUrl('/de/missing')),
         ),
-      '/about',
+      '/terms',
     ),
     /Missing language page/u,
   );
@@ -190,24 +190,16 @@ test('the build fixture rejects missing metadata, duplicate metadata and a new u
       recursive: true,
     });
     await checkSeoBuild(fixture);
-    const renderedAbout = join(fixture, 'dist/client/about/index.html');
-    await mkdir(join(fixture, 'dist/client/about'), { recursive: true });
+    const renderedTerms = join(fixture, 'dist/client/terms/index.html');
+    await mkdir(join(fixture, 'dist/client/terms'), { recursive: true });
     await writeFile(
-      renderedAbout,
-      '<html><head><title>About</title><link rel="canonical" href="https://valstara.com/about"></head></html>',
+      renderedTerms,
+      '<html><head><title>Terms</title><link rel="canonical" href="https://valstara.com/terms"></head></html>',
     );
     await assert.rejects(
       checkSeoBuild(fixture, true),
       /rendered description is missing/u,
     );
-    const about = join(fixture, 'src/content/about.md');
-    const original = await readFile(about, 'utf8');
-    await writeFile(
-      about,
-      original.replace(/^description:.*$/mu, 'description:'),
-    );
-    await assert.rejects(checkSeoBuild(fixture), /missing or duplicated/u);
-    await writeFile(about, original);
     const index = join(fixture, 'src/pages/index.astro');
     const indexSource = await readFile(index, 'utf8');
     await writeFile(
@@ -224,6 +216,14 @@ test('the build fixture rejects missing metadata, duplicate metadata and a new u
       '<main>New page</main>',
     );
     await assert.rejects(checkSeoBuild(fixture), /missing for \/new/u);
+    assert.throws(
+      () =>
+        validatePageMetadata(
+          ['/one'],
+          [{ pathname: '/one', title: 'Title', description: '' }],
+        ),
+      /missing or duplicated/u,
+    );
     assert.throws(
       () =>
         validatePageMetadata(
@@ -259,10 +259,7 @@ test('sitemap routes reconcile with page files and include only the current rule
       file === 'src/pages/partners/dashboard.astro' ||
       file === 'src/pages/partners/dashboard/flyer.astro' ||
       file.endsWith('/404.astro') ||
-      file.endsWith('/500.astro') ||
-      // E11.8-01: the Trust Ledger follows its flag, so it is listed only by
-      // its own child sitemap, served on request.
-      file === 'src/pages/trust-ledger.astro'
+      file.endsWith('/500.astro')
     )
       continue;
     if (file.includes('[')) continue;
@@ -298,8 +295,6 @@ test('sitemap routes reconcile with page files and include only the current rule
   );
   assert.ok(!routes.includes('/me'));
   assert.ok(!routes.includes('/verify'));
-  assert.ok(pageFiles.includes('src/pages/trust-ledger.astro'));
-  assert.ok(!routes.includes('/trust-ledger'));
   assert.ok(pageFiles.includes('src/pages/partners/dashboard.astro'));
   assert.ok(!routes.includes('/partners/dashboard'));
   // E11.7-11: the print flyer is private too.
@@ -344,9 +339,6 @@ test('robots excludes only the named private and API route prefixes', async (t) 
   for (const publicRoute of [
     '/404',
     '/500',
-    '/legit',
-    '/guarantee',
-    '/about',
     '/terms',
     '/privacy',
     '/giveaway/rules',
@@ -379,9 +371,6 @@ test('the published llms.txt summarizes only existing public routes', async () =
   const llms = await readFile(join(root, 'public/llms.txt'), 'utf8');
   assert.match(llms, /^# Valstara\n/u);
   for (const path of [
-    '/about',
-    '/legit',
-    '/guarantee',
     '/giveaway/rules',
     '/terms',
     '/privacy',
@@ -618,7 +607,7 @@ test('a missing page PNG serves the typed fallback through both rendered card la
     label: 'SEO social fallback',
   });
   t.after(dispose);
-  for (const pathname of ['/terms', '/about']) {
+  for (const pathname of ['/terms', '/giveaway/rules']) {
     const imageUrl = socialImageUrl(pathname);
     const kind = socialPageKind(pathname);
     const fallbackUrl = socialFallbackImageUrl(kind);
@@ -665,7 +654,7 @@ test('social card SVG escapes the page title and uses supplied token values', ()
   assert.doesNotMatch(svg, /<clear>/u);
 });
 
-test('the /sitemap.xml index lists pages.xml and the Trust Ledger sitemap', async (t) => {
+test('the /sitemap.xml index lists pages.xml', async (t) => {
   const { port, dispose } = await startPriceAuditServer({
     label: 'SEO sitemap index',
   });
@@ -676,16 +665,9 @@ test('the /sitemap.xml index lists pages.xml and the Trust Ledger sitemap', asyn
     [...index.matchAll(/<sitemap><loc>([^<]+)<\/loc><\/sitemap>/gu)].map(
       (match) => match[1],
     ),
-    [
-      'https://valstara.com/sitemaps/pages.xml',
-      // E11.8-01: the Trust Ledger's, served on request.
-      'https://valstara.com/sitemaps/trust-ledger.xml',
-    ],
+    ['https://valstara.com/sitemaps/pages.xml'],
   );
-  assert.deepEqual(Object.values(childSitemaps), [
-    '/sitemaps/pages.xml',
-    '/sitemaps/trust-ledger.xml',
-  ]);
+  assert.deepEqual(Object.values(childSitemaps), ['/sitemaps/pages.xml']);
 });
 
 test('the SEO build rejects duplicate metadata in the published language fixture', async (t) => {

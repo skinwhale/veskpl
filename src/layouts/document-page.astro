@@ -1,15 +1,9 @@
 ---
 import Button from '../components/button.astro';
 import Container from '../components/container.astro';
-import TextLink from '../components/text-link.astro';
-import GuaranteePromise from '../components/landing/guarantee-promise.astro';
 import { documentPagesCopy as englishDocumentPagesCopy } from '../copy/document-pages.ts';
-import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
-import { layoutCopy as englishLayoutCopy } from '../copy/layout.ts';
 import { partnersCopy as englishPartnersCopy } from '../copy/partners.ts';
-import { trustLedgerCopy as englishTrustLedgerCopy } from '../copy/trust-ledger.ts';
 import type { ContentsEntry } from '../server/content/contents.ts';
-import { bundledTrustLedger } from '../server/trust-ledger/bundled.ts';
 import { pageCopy } from '../server/languages/copy.ts';
 import { localPageHref } from '../server/languages/routes.ts';
 
@@ -18,24 +12,12 @@ const { documentPagesCopy } = pageCopy(
   'document-pages',
   { documentPagesCopy: englishDocumentPagesCopy },
 );
-const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
-const { layoutCopy } = pageCopy(Astro.locals.pageLanguage, 'layout', {
-  layoutCopy: englishLayoutCopy,
-});
 const { partnersCopy } = pageCopy(Astro.locals.pageLanguage, 'partners', {
   partnersCopy: englishPartnersCopy,
 });
-const { trustLedgerCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'trust-ledger',
-  { trustLedgerCopy: englishTrustLedgerCopy },
-);
-
 interface Props {
-  kind: 'trust' | 'legal' | 'rules' | 'partners';
-  // The page's summary line: its content description (trust, rules) or its
+  kind: 'legal' | 'rules' | 'partners';
+  // The page's summary line: its content description (rules) or its
   // legal.ts entry. It is never written here.
   summary: string;
   // Section anchors already present in the rendered content (legal, rules).
@@ -44,16 +26,7 @@ interface Props {
 
 const { kind, summary, contents = [] } = Astro.props;
 const eyebrow = documentPagesCopy.eyebrow[kind];
-const onGuarantee = Astro.url.pathname.replace(/\/+$/u, '') === '/guarantee';
-const hasAside = kind === 'trust' || kind === 'partners' || contents.length > 0;
-// E11.8-01 (D-076 Q1): /guarantee and /partners link to the Trust Ledger with
-// P11 Part 3's line, in the side card beside the content, only once an entry
-// is committed. The line follows the committed entries, not the flag, and is
-// never written into a page's own content.
-const trustLedgerLine =
-  bundledTrustLedger().published && (onGuarantee || kind === 'partners');
-// E11.9-14 and E11.9-15: every document page, /trust-ledger and /partners
-// take the redesign's document layout.
+const hasAside = kind === 'partners' || contents.length > 0;
 ---
 
 {
@@ -84,7 +57,6 @@ const trustLedgerLine =
         },
       ]}
       data-document-kind={kind}
-      data-document-variant={onGuarantee ? 'guarantee' : undefined}
     >
       <div
         class="document__main"
@@ -94,89 +66,7 @@ const trustLedgerLine =
         <slot />
         <p class="document__summary" data-document-summary>{summary}</p>
         {
-          /* E11.9-14 (D-130 Q1 A): on /guarantee the midnight band carries
-             on into E11.9-08's three promise cards, from the same component
-             and copy as the landing band. They are one aria-hidden picture:
-             the article below carries the same words, so the titles are not
-             headings and carry no numeral prefix. Nothing moves. */
-          onGuarantee && (
-            <div
-              class="document__guarantee"
-              aria-hidden="true"
-              data-document-guarantee
-            >
-              {landingCopy.trust.promises.map((_promise, index) => (
-                <GuaranteePromise index={index} heading={false} />
-              ))}
-            </div>
-          )
-        }
-        {
-          kind === 'trust' ? (
-            <aside
-              class="document__aside"
-              aria-label={documentPagesCopy.guarantee.label}
-            >
-              <div
-                class="document__card"
-                data-document-card="guarantee"
-                data-enter="shift"
-                style="--enter-index: 3"
-              >
-                <h2 class="document__card-heading">
-                  {documentPagesCopy.guarantee.heading}
-                </h2>
-                <ol class="document__promises">
-                  {landingCopy.trust.promises.map((promise) => (
-                    <li class="document__promise">
-                      <span class="document__numeral" aria-hidden="true">
-                        {promise.numeral}
-                      </span>
-                      <span class="document__promise-title">
-                        {promise.title}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                {trustLedgerLine && (
-                  <p class="document__card-body" data-trust-ledger-link>
-                    {trustLedgerCopy.link.lead}
-                    <TextLink
-                      class="document__ledger-link"
-                      href={localPageHref(
-                        Astro.locals.pageLanguage,
-                        '/trust-ledger',
-                      )}
-                    >
-                      {trustLedgerCopy.link.label}
-                    </TextLink>
-                    {trustLedgerCopy.link.end}
-                  </p>
-                )}
-                <div class="document__card-actions">
-                  {!onGuarantee && (
-                    <TextLink
-                      class="document__card-link"
-                      href={localPageHref(
-                        Astro.locals.pageLanguage,
-                        '/guarantee',
-                      )}
-                      arrow
-                    >
-                      {documentPagesCopy.guarantee.readLink}
-                    </TextLink>
-                  )}
-                  <Button
-                    class="document__join"
-                    href={`/${layoutCopy.joinAnchor}`}
-                    full
-                  >
-                    {layoutCopy.joinLabel}
-                  </Button>
-                </div>
-              </div>
-            </aside>
-          ) : kind === 'partners' ? (
+          kind === 'partners' ? (
             <aside
               class="document__aside"
               aria-label={partnersCopy.programme.cardHeading}
@@ -193,21 +83,6 @@ const trustLedgerLine =
                 <p class="document__card-body">
                   {partnersCopy.programme.cardBody}
                 </p>
-                {trustLedgerLine && (
-                  <p class="document__card-body" data-trust-ledger-link>
-                    {trustLedgerCopy.link.lead}
-                    <TextLink
-                      class="document__ledger-link"
-                      href={localPageHref(
-                        Astro.locals.pageLanguage,
-                        '/trust-ledger',
-                      )}
-                    >
-                      {trustLedgerCopy.link.label}
-                    </TextLink>
-                    {trustLedgerCopy.link.end}
-                  </p>
-                )}
                 <div class="document__card-actions">
                   <Button
                     href={localPageHref(
@@ -251,20 +126,6 @@ const trustLedgerLine =
       </div>
     </div>
   </Container>
-  {
-    /* Small widths, trust pages only: a link to the signup form, not a form. It
-     needs no script, so it is always present below 48rem and never above. */
-    kind === 'trust' && (
-      <div class="document-join-bar" data-join-bar>
-        <Button
-          class="document-join-bar__link"
-          href={`/${layoutCopy.joinAnchor}`}
-        >
-          {documentPagesCopy.joinBar.label}
-        </Button>
-      </div>
-    )
-  }
 </div>
 
 <style is:global>
@@ -302,11 +163,6 @@ const trustLedgerLine =
     box-shadow: 0 0 0 var(--bleed) var(--surface);
     clip-path: inset(0 calc(-1 * var(--bleed)));
     content: '';
-  }
-
-  .document[data-document-variant='guarantee'] .document__main::before {
-    background-color: var(--midnight);
-    box-shadow: 0 0 0 var(--bleed) var(--midnight);
   }
 
   .document__eyebrow,
@@ -372,21 +228,6 @@ const trustLedgerLine =
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
-  }
-
-  .document[data-document-variant='guarantee'] .document__eyebrow,
-  .document[data-document-variant='guarantee'] .document__summary {
-    color: var(--on-midnight-600);
-  }
-
-  .document[data-document-variant='guarantee'] .document__eyebrow::before {
-    background-color: var(--coral-lift);
-  }
-
-  .document[data-document-variant='guarantee']
-    .document__prose
-    > h1:first-child {
-    color: var(--on-midnight);
   }
 
   /* The body starts 40px below the band (48 from 48rem, 64 from 64rem). */
@@ -601,59 +442,6 @@ const trustLedgerLine =
     font-weight: var(--weight-medium);
   }
 
-  /* /guarantee: the three promises carry the band's weight, styled from
-     outside the article. */
-  .document[data-document-variant='guarantee']
-    .document__prose
-    > h2:nth-of-type(-n + 3) {
-    padding-block-start: var(--space-3);
-    font-size: var(--step-5);
-    font-weight: var(--weight-bold);
-    line-height: var(--leading-5);
-    border-block-start: var(--border-strong) solid var(--ink);
-  }
-
-  .document[data-document-variant='guarantee']
-    .document__prose
-    > h2:nth-of-type(1) {
-    margin-block-start: var(--space-5);
-  }
-
-  .document[data-document-variant='guarantee']
-    .document__prose
-    > h2:nth-of-type(-n + 3)
-    + p {
-    color: var(--ink);
-    font-size: var(--step-3);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-3);
-  }
-
-  .document[data-document-variant='guarantee']
-    .document__prose
-    > h2:nth-of-type(4) {
-    margin-block-start: var(--space-8);
-  }
-
-  /* /guarantee's band (E11.9-14, D-130 Q1 A): the midnight paint runs on
-     through a fourth row, E11.9-08's three promise cards, stacked 24px apart
-     below 64rem and on one row from it, on the container's lines. The band
-     ends 40px below them (48 from 48rem), as it ends below the summary on
-     every other page. */
-  .document[data-document-variant='guarantee'] .document__main::before {
-    grid-row: 1 / 5;
-  }
-
-  .document__guarantee {
-    position: relative;
-    display: grid;
-    grid-row: 4;
-    grid-column: 1 / -1;
-    gap: var(--space-3);
-    padding-block-end: var(--space-5);
-    color: var(--on-midnight);
-  }
-
   /* The side card: E1 on surface, padded 24 (32 from 48rem). */
   .document__aside {
     grid-column: 1;
@@ -678,51 +466,12 @@ const trustLedgerLine =
     letter-spacing: var(--tracking-tight);
   }
 
-  .document__promises,
   .document__contents {
     display: flex;
     flex-direction: column;
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  /* Three promises 12px apart under hairlines, each numeral in a 32px
-     coral ring. */
-  .document__promises {
-    margin-block-start: var(--space-2);
-  }
-
-  .document__promise {
-    display: flex;
-    gap: var(--space-1-5);
-    align-items: center;
-    padding-block: var(--space-1-5);
-  }
-
-  .document__promise + .document__promise {
-    border-block-start: var(--border-thin) solid var(--line);
-  }
-
-  .document__numeral {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    inline-size: var(--space-4);
-    block-size: var(--space-4);
-    color: var(--ink);
-    font-size: var(--step-0);
-    font-weight: var(--weight-bold);
-    line-height: var(--leading-0);
-    border-radius: var(--radius-pill);
-    box-shadow: var(--ring-numeral);
-  }
-
-  .document__promise-title {
-    font-size: var(--step-1);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-1);
   }
 
   /* The partner programme card's line (E11.7-05): 14/20 ink-600 under the
@@ -741,19 +490,6 @@ const trustLedgerLine =
     flex-direction: column;
     gap: var(--space-2);
     margin-block-start: var(--space-3);
-  }
-
-  .document__card-link {
-    align-self: start;
-  }
-
-  /* E11.8-01: the Trust Ledger link inside its card line is one atomic box,
-     so it never breaks across lines (its centre is always the link) and,
-     below 48rem, its 44px hit area sets its own line's height rather than
-     spilling out of the paragraph. */
-  .document__ledger-link {
-    display: inline-flex;
-    align-items: center;
   }
 
   /* The contents list: 14/20 ink-600 links, 44px tall below 64rem and 36px
@@ -845,39 +581,6 @@ const trustLedgerLine =
     outline-offset: var(--focus-offset);
   }
 
-  /* The join bar: docked on surface with the sticky shadow, padded 12px and
-     the gutter, and at the bottom the safe area or 12px, whichever is
-     larger. */
-  .document-join-bar {
-    position: fixed;
-    inset-inline: 0;
-    inset-block-end: 0;
-    z-index: var(--layer-dock);
-    padding: var(--space-1-5) var(--gutter);
-    padding-block-end: max(var(--space-1-5), env(safe-area-inset-bottom));
-    background-color: var(--surface);
-    box-shadow: var(--shadow-sticky), var(--edge);
-  }
-
-  .document-join-bar__link {
-    inline-size: 100%;
-  }
-
-  /* The bar never covers content or a focused element (WCAG 2.2 SC 2.4.11):
-     the page reserves its height, the footer's midnight runs on under it, and
-     scrolling keeps focus above it. */
-  html:has(.document-join-bar) {
-    --join-bar-block: calc(
-      var(--control-height) + var(--space-1-5) +
-        max(var(--space-1-5), env(safe-area-inset-bottom))
-    );
-    scroll-padding-block-end: var(--join-bar-block);
-  }
-
-  body:has(.document-join-bar) .site-footer {
-    padding-block-end: calc(var(--space-6) + var(--join-bar-block));
-  }
-
   /* Nothing inside the article ever moves: no transition and no animation,
      in any state, so reading is never disturbed. */
   .document__main .document__prose,
@@ -905,19 +608,6 @@ const trustLedgerLine =
 
     .document__summary {
       animation-delay: calc(var(--stagger) * 2);
-    }
-
-    /* The join bar slides in on load, as the sticky bar does. */
-    .document-join-bar {
-      animation-name: document-join-bar-in;
-      animation-duration: var(--duration-base);
-      animation-timing-function: var(--ease-out);
-    }
-
-    @keyframes document-join-bar-in {
-      from {
-        transform: translateY(100%);
-      }
     }
   }
 
@@ -949,22 +639,6 @@ const trustLedgerLine =
 
     .document__card {
       padding: var(--space-4);
-    }
-
-    .document__guarantee {
-      padding-block-end: var(--space-6);
-    }
-
-    .document-join-bar {
-      display: none;
-    }
-
-    html:has(.document-join-bar) {
-      scroll-padding-block-end: 0;
-    }
-
-    body:has(.document-join-bar) .site-footer {
-      padding-block-end: var(--space-6);
     }
   }
 
@@ -1048,7 +722,7 @@ const trustLedgerLine =
     }
   }
   /* ---- The redesign (E11.9-14, design rules 2 to 4) ----
-     Trust, legal and rules pages and /trust-ledger: the shell's 1280px
+     Legal and rules pages use the shell's 1280px
      container with 24px gutters at every width (80px edges at 1440, 24px at
      390), as /verify and the task pages (E11.9-12, E11.9-17). The page takes
      back the shell's inline main padding, so the band, the prose and the side
@@ -1105,16 +779,6 @@ const trustLedgerLine =
     }
 
     .document-page--redesign
-      .document[data-document-variant='guarantee']
-      .document__aside {
-      grid-row: 5 / span 999;
-    }
-
-    .document__guarantee {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      column-gap: var(--grid-gap-wide);
-    }
-
     /* S-02 (founder, 2026-12-08): on the legal and rules pages the contents
        menu is a narrow column on the left, columns 1-3, sticky below the
        header, as a document's table of contents is read. The heading, the

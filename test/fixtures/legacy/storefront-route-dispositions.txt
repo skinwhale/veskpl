@@ -1,11 +1,6 @@
 // removed by E2-08
 
 `/`
-`/legit`
-`/guarantee`
-`/about`
-`/trust-ledger`
-`/sitemaps/trust-ledger.xml`
 `/sitemap.xml`
 `/sitemaps/language/[language].xml`
 `/robots.txt`
@@ -66,5 +61,4 @@
 `/api/admin/partners/<id>/type`
 `/api/admin/partners/<id>/note`
 `/api/admin/partners/announce`
-`/api/admin/trust-ledger/waitlist`
 `/api/admin/reports/sources`

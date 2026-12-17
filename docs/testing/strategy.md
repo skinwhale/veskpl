@@ -84,8 +84,6 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 |---|---|---|
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
 | `docs/translations/<language>/markets.md` | `installed-language-copy.test.mjs` | `reviewed-translations/<language>/markets.txt`, E2-01 (CI-118, price market configuration and copy) |
-| `docs/prerequisites/p3b-trust-pages-copy.md` | `trust-pages.test.mjs`, `e11-04-claims-audit.test.mjs` | `trust-pages-approved-copy.txt`, E2-02 (CI-110) |
-| `docs/prerequisites/p11-trust-ledger-text.md` | `trust-ledger.test.ts`, `trust-ledger-rendered.test.mjs`, `trust-ledger-fixture-site.mjs` | `trust-ledger-approved-copy.txt`, E2-02 (CI-111) |
 | `docs/data/model.md` launch-day handoff groups | `access-window.test.ts` | `storefront-access-windows.txt`, E2-03 (early access) |
 | `docs/modules/referral.md` coupon ladder | `e11-04-claims-audit.test.mjs` | `referral-coupon-ladder.txt`, E2-03 (reward ladder) |
 | `docs/translations/<language>/{copy,content,email}/` | `installed-language-copy.test.mjs` | The corresponding directories under `reviewed-translations/`, E2-07 (E1-02 items 7–9, CI-121) |
@@ -113,7 +111,7 @@ The inventory found these additional references in tests and scripts:
 
 - `docs/brand/page-design.md`, `docs/brand/identity-guidelines.md` and `docs/design/final-ui` still appear in comments explaining the prior design. The selector test also uses `docs/brand/page-design.md` as a synthetic changed path.
 - `docs/features/price-index.md`, `docs/features/price-index-source-findings.md`, `docs/testing/e11-5-design-qa.md`, `docs/testing/e11-6-price-pages-audit.md`, `docs/testing/e11-7-partner-programme-audit.md` and `docs/testing/e12-05-cloudflare.md` are citations in comments describing test provenance.
-- `docs/features/trust-ledger.md` appears in a Trust Ledger assertion's expected message. `docs/data/attribution-export.md` appears in a test name and a script comment. `docs/ops/runbook.md` appears in a template-proof script comment.
+- `docs/data/attribution-export.md` appears in a test name and a script comment. `docs/ops/runbook.md` appears in a template-proof script comment.
 - `docs/testing/e11-02-results.json` is an output written by the chaos script. `docs/ci-secret-fixture.md` is planted by the security test in a disposable repository. The selector also plants `docs/brand/tokens.md` in its own disposable repository.
 
 ### E1-02 verification on the renamed stack

@@ -70,14 +70,6 @@ export const adminCopy = {
     unavailable:
       'Der Befehl für Mitteilungen ist vorübergehend nicht verfügbar.',
   },
-  trustLedgerFigures: {
-    query: 'Nenne genau einen Monat als month=YYYY-MM und sonst nichts.',
-    futureMonth:
-      'Dieser Monat hat noch nicht begonnen und hat deshalb noch keine Zahlen.',
-    actor: 'Eine handelnde Person ist erforderlich.',
-    unavailable:
-      'Die Zahlen für den Trust Ledger sind vorübergehend nicht verfügbar.',
-  },
   sourceReport: {
     query:
       'Nenne den Zeitraum als from=YYYY-MM-DD und to=YYYY-MM-DD, jeweils einmal, und sonst nichts.',

@@ -39,10 +39,6 @@
 | `adminCopy.partnerAnnouncement.invalid` | `` (problems: readonly string[]) => `That announcement breaks its rules: ${problems.join('; ')}.` `` | `` (problems: readonly string[]) => `Diese Mitteilung verstößt gegen ihre Regeln: ${problems.join('; ')}.` `` |
 | `adminCopy.partnerAnnouncement.flagsOff` | `` (flags: readonly string[]) => `Nothing was queued: these flags are off: ${flags.join(', ')}.` `` | `` (flags: readonly string[]) => `Es wurde nichts eingereiht: Diese Flags sind aus: ${flags.join(', ')}.` `` |
 | `adminCopy.partnerAnnouncement.unavailable` | The announcement command is temporarily unavailable. | Der Befehl für Mitteilungen ist vorübergehend nicht verfügbar. |
-| `adminCopy.trustLedgerFigures.query` | Name one month as month=YYYY-MM, and nothing else. | Nenne genau einen Monat als month=YYYY-MM und sonst nichts. |
-| `adminCopy.trustLedgerFigures.futureMonth` | That month has not begun, so it has no figures yet. | Dieser Monat hat noch nicht begonnen und hat deshalb noch keine Zahlen. |
-| `adminCopy.trustLedgerFigures.actor` | A human actor is required. | Eine handelnde Person ist erforderlich. |
-| `adminCopy.trustLedgerFigures.unavailable` | The Trust Ledger figures are temporarily unavailable. | Die Zahlen für den Trust Ledger sind vorübergehend nicht verfügbar. |
 | `adminCopy.sourceReport.query` | Name the range as from=YYYY-MM-DD and to=YYYY-MM-DD, each once, and nothing else. | Nenne den Zeitraum als from=YYYY-MM-DD und to=YYYY-MM-DD, jeweils einmal, und sonst nichts. |
 | `adminCopy.sourceReport.range` | The range must run from a real calendar date to the same date or a later one. | Der Zeitraum muss an einem echten Kalenderdatum beginnen und am selben oder einem späteren Datum enden. |
 | `adminCopy.sourceReport.tooManyRows` | That range holds more rows than one report prints. Choose a shorter range. | Dieser Zeitraum enthält mehr Zeilen, als ein Bericht ausgibt. Wähle einen kürzeren Zeitraum. |

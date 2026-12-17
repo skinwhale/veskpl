@@ -14,7 +14,7 @@ export const landingCopy = {
   meta: {
     title: "Rejoignez la liste d'attente Valstara",
     description:
-      "Rejoignez la liste d'attente de Valstara, un vendeur direct de biens numériques qui offre la Triple garantie.",
+      "Rejoignez la liste d'attente de Valstara, un vendeur direct de biens numériques.",
   },
   hero: {
     headingWithoutOffers: "Des abonnements et des outils d'IA moins chers",
@@ -120,76 +120,20 @@ export const landingCopy = {
       'Un parrainage compte dès que votre ami confirme son adresse e-mail.',
     leaderboardLink: 'Voir le classement',
   },
-  trust: {
-    heading: 'La Triple garantie.',
-    name: 'Triple garantie',
-    intro: 'Trois promesses pour chaque commande.',
-    promises: [
-      {
-        numeral: 'I',
-        title: 'Livré sous 24 heures.',
-        line: "Nous préparons chaque commande à la main, du lundi au vendredi, et la livrons dans les 24 heures qui suivent l'achat.",
-      },
-      {
-        numeral: 'II',
-        title: 'Votre paiement et vos données, protégés.',
-        line: 'Chiffrement 256 bits à chaque étape. Traitement des paiements conforme à la norme PCI. Nous ne vendons jamais vos données.',
-      },
-      {
-        numeral: 'III',
-        title: 'Résolu, remplacé ou remboursé.',
-        line: "Si un problème survient à n'importe quel moment de votre période d'abonnement, nous le résolvons. Si nous ne pouvons pas le résoudre, nous remplaçons le produit. Si nous ne pouvons pas le remplacer, nous vous remboursons. Dans cet ordre, sans discussion.",
-      },
-    ],
-    interfaces: [
-      ['Commande payée', 'Préparée à la main', 'Livrée sous 24 heures'],
-      [
-        'Chiffrement 256 bits',
-        'Paiements conformes PCI',
-        'Vos données ne sont jamais vendues',
-      ],
-      ['Résolu', 'Remplacé', 'Remboursé'],
-    ],
-    prefix: (numeral: string) => `${numeral}. `,
-    link: 'Lire la garantie complète',
-  },
   faq: {
     heading: 'Vos questions avant de vous inscrire',
     line: 'Vous ne trouvez pas votre réponse\u00a0? Écrivez-nous. Nous lisons chaque message.',
     emailAction: "Écrire à l'assistance",
-    photoAlt: "La personne qui répond à l'assistance Valstara",
-    card: {
-      title: 'Assistance Valstara',
-      responseTime:
-        "Nous visons une réponse sous 24 à 48 heures\u00a0; jusqu'à 7 jours si une vérification est nécessaire.",
-    },
-    links: [
-      {
-        href: '/legit',
-        label: 'Valstara est-il fiable\u00a0? Voir les preuves',
-      },
-      {
-        href: '/about',
-        label: 'Qui nous sommes',
-      },
-    ],
     questions: {
-      price: 'Comment pouvez-vous vendre sous le prix public\u00a0?',
-      company: 'Y a-t-il une vraie entreprise derrière Valstara\u00a0?',
       launch: 'Quand Valstara ouvre-t-il\u00a0?',
       earlyAccess: "Qui obtient l'accès anticipé\u00a0?",
       coupons: 'Comment fonctionnent les bons de réduction\u00a0?',
       giveaway: 'Comment fonctionne le jeu-concours\u00a0?',
       cost: "Combien coûte l'inscription\u00a0?",
       email: 'Que faites-vous de mon adresse e-mail\u00a0?',
-      delivery: 'En combien de temps livrez-vous après le lancement\u00a0?',
       leave: "Puis-je quitter la liste d'attente\u00a0?",
     },
     answers: {
-      price:
-        "Nous achetons auprès de fournisseurs vérifiés ou nous nous procurons les produits directement. Nous n'aurons pas toujours le prix le plus bas d'Internet, mais chaque commande est couverte par notre Triple garantie\u00a0: nous résolvons le problème, remplaçons le produit ou vous remboursons.",
-      company: (legalLine: string) =>
-        `Oui. ${legalLine} Les informations d'immatriculation de la société, et la façon de nous vérifier vous-même, se trouvent sur valstara.com/legit.`,
       launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
         `L'accès anticipé ouvre le ${dates.earlyAccess}. Le lancement officiel a lieu le ${dates.publicLaunch}. Rejoignez la liste d'attente et nous vous écrirons à l'ouverture de la boutique.`,
       earlyAccess: (members: number) =>
@@ -203,8 +147,6 @@ export const landingCopy = {
       cost: "Rien. L'inscription à la liste d'attente est gratuite, et vous n'avez pas besoin de carte bancaire.",
       email:
         "Nous l'enregistrons pour gérer votre place sur la liste d'attente et vous envoyer votre lien de confirmation et les nouvelles du lancement. Nos prestataires d'e-mail la traitent pour vous remettre ces messages. Notre politique de confidentialité explique comment nous l'utilisons et la conservons.",
-      delivery: (promise: string) =>
-        `${promise} C'est la première promesse de la Triple garantie.`,
       leave:
         'Oui. Chaque e-mail que nous envoyons contient un lien de désabonnement en un clic.',
     },

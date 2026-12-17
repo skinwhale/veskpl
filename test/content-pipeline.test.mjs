@@ -23,15 +23,10 @@ import { collections } from '../src/content.config.ts';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const expectedTargets = new Map([
-  ['legit.md', '/legit'],
-  ['guarantee.md', '/guarantee'],
-  ['about.md', '/about'],
   ['terms.md', '/terms'],
   ['privacy.md', '/privacy'],
   ['privacy-storage.md', '/privacy/storage'],
   ['VAL-GW-LAUNCH-20260925-r1.md', '/giveaway/rules'],
-  // E11.8-01: the Trust Ledger's "How we count".
-  ['trust-ledger-how-we-count.md', '/trust-ledger'],
 ]);
 
 async function markdownFiles(directory) {
@@ -95,7 +90,7 @@ async function withFixture(run) {
     await writeFile(join(root, 'package.json'), '{"type":"module"}\n');
     await writeFile(
       join(root, 'src', 'pages', 'index.astro'),
-      "---\nimport { getCollection, render } from 'astro:content';\nexport const prerender = true;\nconst trust = await getCollection('trust');\nconst legal = await getCollection('legal');\nconst { Content: TrustContent } = await render(trust[0]);\nconst { Content: LegalContent } = await render(legal[0]);\n---\n<main><TrustContent /><LegalContent /></main>\n",
+      "---\nimport { getCollection, render } from 'astro:content';\nexport const prerender = true;\nconst legal = await getCollection('legal');\nconst { Content: LegalContent } = await render(legal[0]);\n---\n<main><LegalContent /></main>\n",
     );
     await run(root);
   } finally {
@@ -122,16 +117,9 @@ test('the port checklist is complete for every production content file', async (
 });
 
 test('content collection schemas require a port target in their own route set', () => {
-  assert.deepEqual(Object.keys(collections).sort(), [
-    'giveawayRules',
-    'legal',
-    'trust',
-    'trustLedger',
-  ]);
+  assert.deepEqual(Object.keys(collections).sort(), ['giveawayRules', 'legal']);
   for (const [collection, valid, invalid] of [
-    [collections.trust, '/legit', '/privacy'],
-    [collections.legal, '/privacy', '/about'],
-    [collections.trustLedger, '/trust-ledger', '/legit'],
+    [collections.legal, '/privacy', '/verify'],
   ]) {
     const metadata =
       collection === collections.legal
@@ -155,10 +143,6 @@ test(
   async () => {
     await withFixture(async (root) => {
       await writeFile(
-        join(root, 'src', 'content', 'legit.md'),
-        '---\nportTarget: /legit\ntitle: Trust title\ndescription: Trust description\n---\nTrust prose.\n',
-      );
-      await writeFile(
         join(root, 'src', 'content', 'terms.md'),
         '---\n---\nLegal prose.\n',
       );
@@ -171,27 +155,22 @@ test(
 );
 
 test(
-  'valid trust and legal content renders with no client JavaScript',
+  'valid legal content renders with no client JavaScript',
   { timeout: 75_000 },
   async () => {
     await withFixture(async (root) => {
-      await writeFile(
-        join(root, 'src', 'content', 'legit.md'),
-        '---\nportTarget: /legit\ntitle: Trust title\ndescription: Trust description\n---\nTrust prose.\n',
-      );
       await writeFile(
         join(root, 'src', 'content', 'terms.md'),
         '---\nportTarget: /terms\n---\nLegal prose.\n',
       );
       const files = await assertPortTargets(join(root, 'src', 'content'));
-      assert.equal(files.length, 2);
+      assert.equal(files.length, 1);
       const result = build(root);
       assert.equal(result.status, 0, result.output);
       const html = await readFile(
         join(root, 'dist', 'client', 'index.html'),
         'utf8',
       );
-      assert.match(html, /Trust prose/u);
       assert.match(html, /Legal prose/u);
       assert.doesNotMatch(html, /<script\b/iu);
       const assets = await readdir(join(root, 'dist', 'client'), {

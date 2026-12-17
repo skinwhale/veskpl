@@ -1,8 +1,5 @@
-import { getFlagService } from '../flags/app-service.ts';
 import { allRulesRevisions } from '../giveaway/rules-catalog.ts';
 import { sitemapPaths } from '../seo.ts';
-import { bundledTrustLedger } from '../trust-ledger/bundled.ts';
-import { trustLedgerPath, trustLedgerVisible } from '../trust-ledger/route.ts';
 import type { PublishedLanguage } from './config.ts';
 import { languagePath } from './routes.ts';
 
@@ -24,19 +21,14 @@ export function languageSitemapPath(language: PublishedLanguage): string {
 }
 
 export async function languageSitemapEntries(language: PublishedLanguage) {
-  const paths = staticEntries();
-  const ledger = trustLedgerVisible(
-    await getFlagService().list(),
-    bundledTrustLedger(),
-  );
-  return (ledger ? [...paths, { path: trustLedgerPath }] : paths).map(
-    ({ path, lastmod }) => ({ path: languagePath(language, path), lastmod }),
-  );
+  return staticEntries().map(({ path, lastmod }) => ({
+    path: languagePath(language, path),
+    lastmod,
+  }));
 }
 
 export function hasLanguageAlternates(path: string, status: number) {
   if (status !== 200) return false;
-  if (path === trustLedgerPath) return true;
   indexable ??= new Set(staticEntries().map((entry) => entry.path));
   return indexable.has(path);
 }

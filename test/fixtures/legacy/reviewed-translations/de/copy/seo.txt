@@ -5,7 +5,6 @@
 | `seoCopy.currentRulesSuffix` | &#32;— Current rules | &#32;– Aktuelle Teilnahmebedingungen |
 | `seoCopy.revisionRulesPrefix` | &#32;— Rules version&#32; | &#32;– Teilnahmebedingungen, Fassung&#32; |
 | `seoCopy.socialCardFallbacks.landing` | Valstara pre-launch waitlist | Warteliste von Valstara vor dem Start |
-| `seoCopy.socialCardFallbacks.trust` | Valstara company information | Unternehmensinformationen von Valstara |
 | `seoCopy.socialCardFallbacks.legal` | Valstara legal information | Rechtliche Informationen von Valstara |
 | `seoCopy.socialCardFallbacks.campaign` | Valstara campaign information | Informationen zur Kampagne von Valstara |
 | `seoCopy.socialCardFallbacks.rules` | Valstara giveaway rules | Teilnahmebedingungen des Gewinnspiels von Valstara |

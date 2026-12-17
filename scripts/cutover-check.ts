@@ -91,15 +91,7 @@ export async function checkCutover(
     return response;
   }
 
-  for (const path of [
-    '/',
-    '/legit',
-    '/guarantee',
-    '/about',
-    '/terms',
-    '/privacy',
-    '/privacy/storage',
-  ])
+  for (const path of ['/', '/terms', '/privacy', '/privacy/storage'])
     await expect(path, 200);
 
   for (const [path, revision, archived] of [

@@ -196,7 +196,6 @@ export function createTransactionalRenderers(
               ...link(labels.referral, status.referralLink),
               ...referralLead,
             },
-            link(labels.trust, new URL('/legit', base.origin).toString()),
           ],
         },
         email,

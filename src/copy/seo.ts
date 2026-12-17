@@ -5,7 +5,6 @@ export const seoCopy = {
   revisionRulesPrefix: ' — Rules version ',
   socialCardFallbacks: {
     landing: 'Valstara pre-launch waitlist',
-    trust: 'Valstara company information',
     legal: 'Valstara legal information',
     campaign: 'Valstara campaign information',
     rules: 'Valstara giveaway rules',

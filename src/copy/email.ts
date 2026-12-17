@@ -20,7 +20,6 @@ export const emailCopy = {
   unsubscribe: 'Unsubscribe from Valstara email',
   status: 'View your waitlist status',
   referral: 'Your referral link',
-  trust: 'How Valstara works',
   rules: 'Read the giveaway rules that apply to these entries',
   verify: {
     subject: 'Verify your Valstara email address',

@@ -19,5 +19,4 @@ export const errorPagesCopy = {
     body: 'Riprova tra qualche minuto.',
   },
   home: 'Vai alla home page',
-  legit: 'Valstara è affidabile?',
 } as const;

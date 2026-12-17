@@ -21,7 +21,6 @@ export const emailCopy = {
   unsubscribe: 'Von E-Mails von Valstara abmelden',
   status: 'Deinen Status auf der Warteliste ansehen',
   referral: 'Dein Einladungslink',
-  trust: 'So funktioniert Valstara',
   rules: 'Die Teilnahmebedingungen lesen, die für diese Lose gelten',
   verify: {
     subject: 'Bestätige deine E-Mail-Adresse für Valstara',

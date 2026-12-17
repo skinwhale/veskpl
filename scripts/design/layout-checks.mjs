@@ -16,9 +16,6 @@ export const enforcedPages = Object.freeze([
   '/leaderboard',
   // E11.5-09: the trust, legal and giveaway-rules pages, including every
   // published rules revision at its permanent URL.
-  '/legit',
-  '/guarantee',
-  '/about',
   '/terms',
   '/privacy',
   '/privacy/storage',

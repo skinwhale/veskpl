@@ -470,8 +470,7 @@ for (const { code, language, copy, fixture } of [
     }
   });
 
-  // GATE-10: the claims audit compares the rules, /guarantee, /legit and
-  // /about by section. This covers every other document too, the privacy
+  // GATE-10: the claims audit compares the rules by section. This also covers the privacy
   // notice, the terms and the partner and landing documents included: each
   // installed document states exactly the figures its English source states.
   test(`installed ${language} documents state exactly the figures of their English source`, async () => {
@@ -501,44 +500,17 @@ for (const { code, language, copy, fixture } of [
         expectedDurations,
         `${code} ${path} durations by section and table cell`,
       );
-      if (path === 'trust-ledger-how-we-count.md') {
+      if (path === 'privacy.md') {
         const withNarrowSpaces = installed.replace(
-          /(?<!\d)(30|3)\s+(?=\p{L})/gu,
-          '$1\u202f',
+          /\b30 (?=\p{L})/gu,
+          '30\u202f',
         );
+        assert.notEqual(withNarrowSpaces, installed, `${code} states 30 days`);
         assert.deepEqual(
           sectionDurations(withNarrowSpaces, code, path),
           expectedDurations,
           `${code} narrow no-break spaces preserve the ordered durations`,
         );
-        const daysPattern = /(?<!\d)30\s+\p{L}+/u;
-        const monthsPattern = /(?<!\d)3\s+\p{L}+/u;
-        for (const ledger of [installed, withNarrowSpaces]) {
-          const paragraph = ledger
-            .split('\n')
-            .find((line) => daysPattern.test(line) && monthsPattern.test(line));
-          const days = paragraph?.match(daysPattern)?.[0];
-          const months = paragraph?.match(monthsPattern)?.[0];
-          assert.ok(
-            days && months,
-            `${code} states both durations in one paragraph`,
-          );
-          const swappedParagraph = paragraph.replace(
-            /(?<!\d)(?:30|3)\s+\p{L}+/gu,
-            (duration) => (duration === days ? months : days),
-          );
-          const swapped = ledger.replace(paragraph, swappedParagraph);
-          assert.deepEqual(
-            sectionFigures(swapped),
-            sectionFigures(installed),
-            `${code} a swap within a paragraph keeps the section's figures`,
-          );
-          assert.notDeepEqual(
-            sectionDurations(swapped, code, path),
-            expectedDurations,
-            `${code} a swap within a paragraph changes the ordered durations`,
-          );
-        }
       }
       if (code === 'de' && path === 'privacy.md') {
         const swapped = installed

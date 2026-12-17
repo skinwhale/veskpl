@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import { Pool } from 'pg';
 import { designWidths, openRoute } from '../scripts/design/layout-checks.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
@@ -19,10 +18,7 @@ import { loopIssues, momentIssues } from './helpers/redesign-motion.mjs';
 import {
   redesignedRoutes,
   scrollRevealCount,
-  trustLedgerRoute,
 } from './helpers/redesigned-routes.mjs';
-import { startPriceAuditServer } from './helpers/price-audit.mjs';
-import { trustLedgerFixtureSite } from './helpers/trust-ledger-fixture-site.mjs';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -946,7 +942,7 @@ test('at rest, every revealed and entering element has the same box with motion 
 
 // The built app: motion.css loads on every page through BaseLayout, so page
 // transitions and smooth scrolling apply site-wide, and only where allowed.
-const siteRoutes = ['/', '/legit', '/guarantee', '/privacy', '/giveaway/rules'];
+const siteRoutes = ['/', '/privacy', '/giveaway/rules'];
 
 test('page transitions and smooth scrolling apply site-wide, and only without reduced motion', async () => {
   for (const reducedMotion of ['no-preference', 'reduce']) {
@@ -1031,7 +1027,7 @@ test('a same-origin navigation cross-fades with motion allowed and starts no vie
       await session.send('Network.setBlockedURLs', {
         urls: ['https://challenges.cloudflare.com/turnstile/v0/api.js*'],
       });
-      await page.goto(`${browserOrigin}/legit`, { waitUntil: 'load' });
+      await page.goto(`${browserOrigin}/privacy`, { waitUntil: 'load' });
       await page.locator('body > header a.site-name').click();
       await page.waitForURL(`${browserOrigin}/`);
       // pagereveal fires at the first rendering opportunity, which can come
@@ -1436,26 +1432,12 @@ test('the keyboard walk detects a focus trap on a rendered page', async () => {
 });
 
 test('every rendered route passes the loop, moment, reveal, reduced-motion and keyboard walk guards', async () => {
-  const { root } = await trustLedgerFixtureSite();
-  const ledger = await startPriceAuditServer({
-    label: 'Data routes reveal guard',
-    root,
-    host: '0.0.0.0',
-  });
   const context = await browser.newContext({ reducedMotion: 'no-preference' });
   const reduced = await browser.newContext({
     reducedMotion: 'reduce',
     viewport: { width: 1440, height: 900 },
   });
   try {
-    const owner = new Pool({ connectionString: ledger.ownerDatabaseUrl });
-    try {
-      await owner.query(
-        "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('trust_ledger.page',true,'e11-9-18-reveal-guard')",
-      );
-    } finally {
-      await owner.end();
-    }
     await context.route('https://challenges.cloudflare.com/**', (route) =>
       route.abort(),
     );
@@ -1464,12 +1446,8 @@ test('every rendered route passes the loop, moment, reveal, reduced-motion and k
     );
     const page = await context.newPage();
     const restingPage = await reduced.newPage();
-    // The motion suite's default server has no database. Data pages must
-    // render their real content against a migrated fixture, not a pause card.
-    const dataRoutes = new Set([trustLedgerRoute]);
-    const dataOrigin = `http://host.docker.internal:${ledger.port}`;
     for (const route of redesignedRoutes) {
-      const origin = dataRoutes.has(route) ? dataOrigin : browserOrigin;
+      const origin = browserOrigin;
       const response = await openRoute(page, route, origin);
       const status = ['/404', '/500'].includes(route)
         ? Number(route.slice(1))
@@ -1494,6 +1472,5 @@ test('every rendered route passes the loop, moment, reveal, reduced-motion and k
   } finally {
     await context.close();
     await reduced.close();
-    await ledger.dispose();
   }
 });
