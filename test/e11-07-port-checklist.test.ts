@@ -7,6 +7,17 @@ import { validateRulesCatalog } from '../src/server/giveaway/rules.ts';
 const root = new URL('../', import.meta.url);
 const source = (path: string) => new URL(path, root);
 
+function frontmatterValue(markdown: string, key: string): string {
+  const frontmatter = /^---\n(?<body>[\s\S]*?)\n---/u.exec(markdown)?.groups
+    ?.body;
+  assert.ok(frontmatter, 'Markdown frontmatter is required');
+  const value = new RegExp(`^${key}: ['"]?(?<value>[^'"\n]+)['"]?$`, 'mu').exec(
+    frontmatter,
+  )?.groups?.value;
+  assert.ok(value, `${key} is required`);
+  return value;
+}
+
 test('the runbook current rules version agrees with the catalog used by currentRules()', async () => {
   const runbook = await readFile(
     source('test/fixtures/legacy/giveaway-cutover-versions.txt'),
