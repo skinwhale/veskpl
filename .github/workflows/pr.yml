@@ -11,6 +11,14 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels that pull request's run if it is still
+# going: its result no longer counts, and the orchestrator starts CI triage on
+# the first failed check, so a fix is often pushed while the old run runs. A
+# manually started run (a QA gate on main) is never cancelled.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   ASTRO_TELEMETRY_DISABLED: '1'
 

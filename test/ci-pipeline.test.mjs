@@ -509,3 +509,11 @@ test('each shard pulls Docker Hub images through the mirror before it starts the
   // The service container starts before any step, so it names the mirror.
   assert.doesNotMatch(workflow, /^ +image: (?!mirror\.gcr\.io\/)/mu);
 });
+
+test('a new push cancels the pull request run it replaces, never a manually started one', async () => {
+  const workflow = await readFile(workflowUrl, 'utf8');
+  assert.match(
+    workflow,
+    /^concurrency:\n {2}group: pr-checks-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/mu,
+  );
+});
