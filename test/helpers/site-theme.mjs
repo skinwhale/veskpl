@@ -9,6 +9,8 @@ export function markDark(context) {
   });
 }
 
-export function connectBrowser(...connectArguments) {
-  return chromium.connect(...connectArguments);
+export async function connectBrowser(...connectArguments) {
+  const browser = await chromium.connect(...connectArguments);
+  browser.newContext = browser.newContext.bind(browser);
+  return browser;
 }
