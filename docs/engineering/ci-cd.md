@@ -18,6 +18,10 @@ own Velskins test role.
 
 **All are mandatory. Never skip, delete or weaken one to get green.** Docs-only changes (`docs/**`) run nothing. A QA gate runs the full suite on `main` with `gh workflow run pr.yml --ref main`.
 
+**A new push cancels the pull request's run that is still going**, since its result no longer counts and the orchestrator starts CI triage on the first failed check. A manually started run (a QA gate) is never cancelled.
+
+**Docker Hub images come through Google's mirror (`mirror.gcr.io`).** Docker Hub refuses anonymous pulls past a per-address limit, and CI runners share addresses, so shards used to fail before any test ran. The shards' PostgreSQL service names `mirror.gcr.io/library/postgres:17-alpine`. Before a shard starts the stack, `scripts/ci/pull-through-mirror.mjs` pulls every Docker Hub image the local and production compose files and the `Dockerfile` run or build from, through the mirror, and tags it with its Docker Hub name. Compose and `docker build` then use the local copy. An image that is already present is not pulled again, so a runner that keeps its images downloads each one once. A failed mirror pull is a warning, and Docker Hub serves that image instead. A digest-pinned base (the production PostgreSQL image) is left to Docker. The mirror serves the same images as Docker Hub, digest for digest (checked 2026-12-17).
+
 ## Local checks
 
 | Command | Runs |
