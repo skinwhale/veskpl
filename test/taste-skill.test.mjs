@@ -111,7 +111,7 @@ writeFileSync(args[args.indexOf('--out') + 1], Buffer.from('89504e470d0a1a0a', '
     skillHash: createHash('sha256').update(skillText).digest('hex'),
   };
   git(upstream, 'commit', '--quiet', '--allow-empty', '-m', 'Later revision');
-  const cache = join(home, '.cache/valstara/taste-skill');
+  const cache = join(home, '.cache/velskins/taste-skill');
   const checkout = join(cache, pin.commit);
   const target = join(checkout, 'skills/taste-skill');
   const links = [
@@ -251,7 +251,7 @@ test('check reports missing cache, missing link, missing discovery and missing o
 test('the Linux Chrome fallback installs only missing packages into the local cache', (t) => {
   const { run, home, bin, browserLog, chrome, cache } = fixture(t);
   const scripts = {
-    ldd: `[ -f "$HOME/.cache/valstara/chrome-libs/usr/lib/fake-linux-gnu/libnspr4.so" ] || printf "libnspr4.so => not found\\n"`,
+    ldd: `[ -f "$HOME/.cache/velskins/chrome-libs/usr/lib/fake-linux-gnu/libnspr4.so" ] || printf "libnspr4.so => not found\\n"`,
     'apt-cache': `printf "libnspr4:\\n  Installed: (none)\\n  Candidate: 1\\n"`,
     'apt-get': `[ "$*" = "download libnspr4" ] && touch libnspr4.deb`,
     dpkg: `[ "$1" = "-x" ] || exit 2
@@ -288,7 +288,7 @@ esac
     lstatSync(
       join(
         home,
-        '.cache/valstara/chrome-libs/usr/lib/fake-linux-gnu/libnspr4.so',
+        '.cache/velskins/chrome-libs/usr/lib/fake-linux-gnu/libnspr4.so',
       ),
     ).isFile(),
   );

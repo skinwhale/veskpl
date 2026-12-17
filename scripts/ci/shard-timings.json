@@ -236,6 +236,7 @@
   "test/price-marks.test.ts": 0.4,
   "test/price-pages-redesign-rendered.test.mjs": 32.4,
   "test/price-pages-rendered.test.mjs": 24.8,
+  "test/price-tabs-motion.test.mjs": 5.9,
   "test/production-compose-environment.test.mjs": 0.9,
   "test/production-image-entry-closure.test.mjs": 0.2,
   "test/production-infrastructure.test.mjs": 0.3,
