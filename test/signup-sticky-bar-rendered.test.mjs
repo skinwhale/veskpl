@@ -631,7 +631,7 @@ test('scrolled through every later section, no content paints over the bar', asy
       const end =
         globalThis.document.documentElement.scrollHeight -
         globalThis.innerHeight;
-      for (let y = globalThis.scrollY; y <= end; y += 40) {
+      for (let y = globalThis.scrollY; y <= end; y += 20) {
         globalThis.scrollTo(0, y);
         await frame();
         // Near the footer the bar hides by design (frame 7).
