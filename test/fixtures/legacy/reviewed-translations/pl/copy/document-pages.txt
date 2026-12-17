@@ -1,0 +1,12 @@
+// removed by E2-07
+
+| `documentPagesCopy.eyebrow.trust` | Trust | Zaufanie |
+| `documentPagesCopy.eyebrow.legal` | Legal | Informacje prawne |
+| `documentPagesCopy.eyebrow.rules` | Giveaway rules | Regulamin losowania |
+| `documentPagesCopy.eyebrow.partners` | Partner programme | Program partnerski |
+| `documentPagesCopy.contents.heading` | On this page | Na tej stronie |
+| `documentPagesCopy.contents.label` | Contents | Spis treści |
+| `documentPagesCopy.guarantee.heading` | The Triple Guarantee | Potrójna gwarancja |
+| `documentPagesCopy.guarantee.label` | Guarantee summary | Podsumowanie gwarancji |
+| `documentPagesCopy.guarantee.readLink` | Read the guarantee | Przeczytaj gwarancję |
+| `documentPagesCopy.joinBar.label` | Join the waitlist | Dołącz do listy oczekujących |

@@ -1,0 +1,220 @@
+---
+import Icon from '../components/icon.astro';
+import { themeToggleCopy as englishThemeToggleCopy } from '../copy/theme-toggle.ts';
+import { pageCopy } from '../server/languages/copy.ts';
+
+const { themeToggleCopy } = pageCopy(
+  Astro.locals.pageLanguage,
+  'theme-toggle',
+  { themeToggleCopy: englishThemeToggleCopy },
+);
+const translated =
+  Astro.locals.pageLanguage?.language !== undefined &&
+  Astro.locals.pageLanguage.language !== 'en'
+    ? themeToggleCopy
+    : undefined;
+---
+
+<valstara-theme-toggle
+  data-use-dark={translated?.useDark}
+  data-use-light={translated?.useLight}
+  data-dark-selected={translated?.darkSelected}
+  data-light-selected={translated?.lightSelected}
+>
+  <button type="button" aria-pressed="false" disabled>
+    <Icon
+      name="moon"
+      size="base"
+      class="theme-toggle__icon theme-toggle__icon--moon"
+    />
+    <Icon
+      name="sun"
+      size="base"
+      class="theme-toggle__icon theme-toggle__icon--sun"
+    />
+    <span class="theme-toggle__label" data-theme-toggle-label
+      >{themeToggleCopy.useDark}</span
+    >
+  </button>
+  <span aria-atomic="true" aria-live="polite" data-theme-toggle-status></span>
+</valstara-theme-toggle>
+
+<script>
+  import { themeToggleCopy } from '../copy/theme-toggle.ts';
+  import {
+    readThemePreference,
+    resolveTheme,
+    writeThemePreference,
+    type Theme,
+  } from './theme-toggle.ts';
+
+  class ValstaraThemeToggle extends HTMLElement {
+    readonly #desktopHeader = window.matchMedia('(min-width: 64rem)');
+    readonly #reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    );
+    readonly #syncHeader = (): void => {
+      if (this.#desktopHeader.matches) {
+        // An open popover stays in the top layer on resize. Closing it
+        // lets the compact panel yield its theme control to the header row.
+        this.closest<HTMLElement>('#site-mobile-menu')?.hidePopover?.();
+      }
+    };
+
+    connectedCallback(): void {
+      const button = this.querySelector('button');
+      if (!(button instanceof HTMLButtonElement)) {
+        return;
+      }
+
+      this.#render(resolveTheme(readThemePreference()));
+      button.disabled = false;
+      button.addEventListener('click', this.#toggle);
+      this.#desktopHeader.addEventListener('change', this.#syncHeader);
+      this.#syncHeader();
+    }
+
+    disconnectedCallback(): void {
+      const button = this.querySelector('button');
+      button?.removeEventListener('click', this.#toggle);
+      this.#desktopHeader.removeEventListener('change', this.#syncHeader);
+    }
+
+    readonly #toggle = (): void => {
+      const currentTheme = resolveTheme(readThemePreference());
+      const nextTheme: Theme = currentTheme === 'dark' ? 'light' : 'dark';
+      const switchTheme = (): void => {
+        document.documentElement.dataset.theme = nextTheme;
+      };
+      // The theme cross-fades (motion.css sets the root transition) where
+      // view transitions exist and reduced motion is not requested;
+      // otherwise it switches at once.
+      if (
+        typeof document.startViewTransition === 'function' &&
+        !this.#reducedMotion.matches
+      ) {
+        // A second toggle skips this cross-fade and rejects `ready`. The
+        // update still runs, so the theme stays right.
+        document.startViewTransition(switchTheme).ready.catch(() => {});
+      } else {
+        switchTheme();
+      }
+      writeThemePreference(nextTheme);
+      this.#render(nextTheme, true);
+    };
+
+    #render(theme: Theme, announce = false): void {
+      const isDark = theme === 'dark';
+      const button = this.querySelector('button');
+      const label = this.querySelector('[data-theme-toggle-label]');
+      const status = this.querySelector('[data-theme-toggle-status]');
+
+      button?.setAttribute('aria-pressed', String(isDark));
+      if (label !== null) {
+        label.textContent = isDark
+          ? (this.dataset.useLight ?? themeToggleCopy.useLight)
+          : (this.dataset.useDark ?? themeToggleCopy.useDark);
+      }
+      if (announce && status !== null) {
+        status.textContent = isDark
+          ? (this.dataset.darkSelected ?? themeToggleCopy.darkSelected)
+          : (this.dataset.lightSelected ?? themeToggleCopy.lightSelected);
+      }
+    }
+  }
+
+  if (!customElements.get('valstara-theme-toggle')) {
+    customElements.define('valstara-theme-toggle', ValstaraThemeToggle);
+  }
+</script>
+
+<style>
+  valstara-theme-toggle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    font-family: var(--font-sans);
+  }
+
+  /* An icon button: the moon offers dark, the sun offers light. The label
+     stays in the accessible name and the status is still announced. */
+  button {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--tap-min);
+    block-size: var(--tap-min);
+    padding: 0;
+    color: var(--ink);
+    font: inherit;
+    background-color: var(--button-tone);
+    border: none;
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-button);
+    cursor: pointer;
+    transition-property: box-shadow, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  button:hover {
+    background-color: var(--button-tone-hover);
+    box-shadow: var(--shadow-1);
+  }
+
+  button:active {
+    box-shadow: none;
+  }
+
+  button:focus-visible {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  button:disabled {
+    color: var(--ink-600);
+    cursor: not-allowed;
+    background-color: var(--wash);
+    box-shadow: none;
+  }
+
+  button :global(.theme-toggle__icon--sun),
+  button[aria-pressed='true'] :global(.theme-toggle__icon--moon) {
+    display: none;
+  }
+
+  button[aria-pressed='true'] :global(.theme-toggle__icon--sun) {
+    display: inline-block;
+  }
+
+  /* Visually hidden, anchored to the right edge so the hidden text never
+     extends the page's scrollable area. */
+  .theme-toggle__label,
+  [data-theme-toggle-status] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  [data-theme-toggle-status] {
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button:active:not(:disabled) {
+      transform: translateY(var(--press-shift));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      transition-property: none;
+    }
+  }
+</style>

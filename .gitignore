@@ -1,0 +1,52 @@
+# Dependencies
+node_modules
+.pnpm-store/
+
+# Build output
+dist/
+.astro/
+.output/
+/public/images/og/
+# The price sitemaps are written from the price data by every build (E11.6-10,
+# the hubs E11.6-12)
+/public/sitemaps/prices-service-market.xml
+/public/sitemaps/prices-index.xml
+/public/sitemaps/prices-service-hubs.xml
+/public/sitemaps/prices-market-hubs.xml
+# and the monthly reports' (E11.6-13)
+/public/sitemaps/price-index-monthly.xml
+
+# Environment — never commit a secret (docs/engineering/ci-cd.md#secrets)
+.env
+.env.*
+!.env.example
+
+# Local-only documents: the founder's source documents and the review of the
+# copied Valstara code are kept on the development machine, never in this
+# public repository. A lane links to the main folder's copies. No pattern ends in
+# a slash, so the lanes' links are ignored too. Never `git add -f` them.
+/docs/sources
+/docs/00-valstara-prelaunch-review.md
+
+# Local
+/.claude
+/pr-*.md
+*.log
+.DS_Store
+coverage/
+.design-contact-sheets/
+.taste-skill/
+
+# WSL alternate-data-stream artifacts
+*:Zone.Identifier
+
+# Price-index atomic writes: a temporary file a crash left behind (E11.6-03)
+/data/price-index/**/*.tmp
+/.price-index-build.lock
+/data/price-index/.pending-build.json
+
+# Price-index raw store: fetched pages, checkpoints and run reports (E11.6-04)
+/data/raw/
+
+# The social-card cache: rendered cards and their manifest (E11.6-14, D-038)
+/.cache/

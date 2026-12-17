@@ -1,0 +1,225 @@
+---
+// S-02: one card of panels with a tab per panel, switched by CSS alone. The
+// tabs are native radio inputs, each inside its label and laid transparent
+// over the pill the label draws, so the pill is the control's own 44px
+// target; the keyboard moves between them with the arrow keys and nothing
+// runs a script or stores a choice. The first is selected on load. Every panel stays in the HTML and
+// keeps its layout box, and only the selected panel is
+// visible (the others are `visibility: hidden`, so they are out of the tab
+// order and the accessibility tree). The card takes the selected panel's
+// height: the others are laid out over it, clipped, so a short plan leaves
+// no empty card under it. A browser without `:has()` shows every panel, one
+// under another. With one panel there is no tab row.
+//
+// The default slot holds the panels, each an element with the class
+// `price-tabs__panel`, in the order of `tabs`.
+
+interface Tab {
+  /** A stable key for the tab, written to `data-price-tab`. */
+  key: string;
+  label: string;
+}
+
+interface Props {
+  /** The radio group's name, unique on the page. */
+  group: string;
+  tabs: readonly Tab[];
+  /** The id of the heading that names the tab row. */
+  labelledBy: string;
+}
+
+const { group, tabs, labelledBy } = Astro.props;
+// The CSS below selects a panel by its position, up to this many.
+const maxTabs = 8;
+if (tabs.length > maxTabs)
+  throw new Error(`${group} has ${tabs.length} tabs; at most ${maxTabs} fit.`);
+---
+
+<div class="price-tabs" data-price-tabs={group}>
+  {
+    tabs.length > 1 && (
+      <div
+        class="price-tabs__list"
+        role="radiogroup"
+        aria-labelledby={labelledBy}
+      >
+        {tabs.map((tab, index) => (
+          <label class="price-tabs__option" data-price-tab={tab.key}>
+            <input
+              class="price-tabs__input"
+              type="radio"
+              name={group}
+              id={`${group}-${index + 1}`}
+              value={tab.key}
+              checked={index === 0}
+            />
+            <span class="price-tabs__tab">{tab.label}</span>
+          </label>
+        ))}
+      </div>
+    )
+  }
+  <div class="price-tabs__panels">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .price-tabs {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: var(--space-0);
+  }
+
+  /* The tab row: a well holding one pill per tab, wrapping on a narrow
+     screen. The selected tab is the ink pill, its label in the ground's
+     colour. */
+  .price-tabs__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-0-5);
+    justify-self: start;
+    padding: var(--space-0-5);
+    background: var(--well);
+    border-radius: var(--radius-control);
+    box-shadow: var(--inset-line);
+  }
+
+  .price-tabs__option {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .price-tabs__input {
+    position: absolute;
+    inset: var(--space-0);
+    inline-size: 100%;
+    block-size: 100%;
+    margin: var(--space-0);
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .price-tabs__tab {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-control);
+    color: var(--ink-600);
+    font-size: var(--step-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-1);
+    cursor: pointer;
+    transition-property: background-color, color, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .price-tabs__option:hover > .price-tabs__tab {
+    color: var(--ink);
+    background: var(--wash);
+  }
+
+  .price-tabs__input:checked + .price-tabs__tab {
+    color: var(--surface);
+    background: var(--ink);
+  }
+
+  .price-tabs__input:focus-visible + .price-tabs__tab {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .price-tabs__option:active > .price-tabs__tab {
+      transform: translateY(var(--press-shift));
+    }
+  }
+
+  .price-tabs__panels {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: var(--space-0);
+  }
+
+  .price-tabs__panels > :global(.price-tabs__panel) {
+    min-inline-size: var(--space-0);
+  }
+
+  /* With :has(), only the selected panel shows and sets the height; the
+     others lie over it, laid out but hidden, each clipped to the card, so
+     nothing hangs out of it. The one leaving goes at once, the one arriving
+     fades in. */
+  @supports selector(:has(*)) {
+    .price-tabs__panels {
+      position: relative;
+      overflow: clip;
+    }
+
+    .price-tabs__panels > :global(.price-tabs__panel) {
+      position: absolute;
+      inset: var(--space-0);
+      overflow: clip;
+      visibility: hidden;
+      opacity: 0;
+    }
+
+    .price-tabs__panels > :global(.price-tabs__panel:only-child),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(1) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(1)),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(2) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(2)),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(3) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(3)),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(4) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(4)),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(5) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(5)),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(6) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(6)),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(7) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(7)),
+    .price-tabs:has(
+        .price-tabs__option:nth-of-type(8) > .price-tabs__input:checked
+      )
+      .price-tabs__panels
+      > :global(.price-tabs__panel:nth-child(8)) {
+      position: static;
+      overflow: visible;
+      visibility: visible;
+      opacity: 1;
+      transition-property: opacity;
+      transition-duration: var(--duration-base);
+      transition-timing-function: var(--ease-out);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .price-tabs__tab,
+    .price-tabs__panels > :global(.price-tabs__panel) {
+      transition-property: none;
+    }
+  }
+</style>

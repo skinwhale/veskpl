@@ -1,0 +1,8 @@
+---
+import RulesPage from '../../../layouts/giveaway-rules-page.astro';
+import { currentRules } from '../../../server/giveaway/rules-catalog.ts';
+
+const revision = currentRules();
+---
+
+<RulesPage revision={revision} />

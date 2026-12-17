@@ -1,0 +1,1 @@
+- Source: `src/copy/giveaway-award.ts` (English blob `ceb338466ec11fa552d7e4c394065caf7afbb5ad`)

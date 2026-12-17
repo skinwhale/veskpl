@@ -1,0 +1,140 @@
+/* The motion system (E11.5-11i, design rule 12). Waitlist presentation, not
+   part of the portable token file: the storefront adopts or drops it at port
+   time, while the tokens it uses port with tokens.css.
+
+   Everything is declared only under prefers-reduced-motion: no-preference,
+   so with reduced motion requested nothing enters, reveals, cross-fades or
+   scrolls smoothly. Each start state exists only as the first keyframe, and
+   no keyframe names an end, so an animation always ends on the element's own
+   resting style. A browser that runs none of it shows the content at rest:
+   nothing is hidden unless the animation that reveals it is running. */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Anchors scroll smoothly. */
+  :root {
+    scroll-behavior: smooth;
+  }
+
+  /* A cross-fade between same-origin pages. The theme toggle's cross-fade
+     uses the same root transition. */
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: var(--duration-page);
+    animation-timing-function: var(--ease-out);
+  }
+
+  /* data-enter: the first-paint entrance, once per page load. Each
+     --enter-index starts one --stagger later, capped at index 3, so an
+     entrance ends within --duration-enter plus three steps (580ms).
+     data-enter="shift" only rises into place: the element is at full
+     opacity and usable from first paint. data-enter="fade" only fades. */
+  :where([data-enter]) {
+    --enter-index: 0;
+  }
+
+  [data-enter] {
+    animation-name: motion-enter;
+    animation-duration: var(--duration-enter);
+    animation-timing-function: var(--ease-enter);
+    animation-delay: calc(min(var(--enter-index), 3) * var(--stagger));
+    animation-fill-mode: backwards;
+  }
+
+  [data-enter='shift'] {
+    animation-name: motion-enter-shift;
+  }
+
+  /* data-enter="fade" only fades in, for content inside an element that
+     already rises (E11.5-11l: the microline, trust facts and checkbox row
+     inside the shifting form card), so it travels exactly its container's
+     distance and no further. */
+  [data-enter='fade'] {
+    animation-name: motion-enter-fade;
+  }
+
+  /* Focused content is always at rest. The entrance ends at once rather
+     than being removed: removing its name would start it again from the
+     first keyframe when focus leaves (E11.5-11l). The end lasts only while
+     focus stays, so if focus leaves before the entrance would have ended,
+     the entrance resumes; the signup island removes data-enter from each
+     element focus enters, which makes the end stick. */
+  [data-enter]:focus-within {
+    animation-duration: calc(var(--duration-enter) * 0);
+    animation-delay: calc(var(--stagger) * 0);
+  }
+
+  @keyframes motion-enter {
+    from {
+      opacity: 0;
+      translate: 0 var(--enter-distance);
+    }
+  }
+
+  @keyframes motion-enter-shift {
+    from {
+      translate: 0 var(--enter-distance);
+    }
+  }
+
+  @keyframes motion-enter-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* data-reveal: below-the-fold content rises and fades in as it enters the
+     viewport, over --reveal-range of its view timeline. The range ends a pixel
+     before the element is fully in view, so it is past its animation at the
+     end of any page, however little follows it. Without scroll-driven
+     animations the element simply stays at rest. The timeline's inset is 0,
+     not the root's scroll padding, which reserves the mobile sticky bar's
+     height while it shows: so a reveal measures the whole viewport, and an
+     element is at rest by 70% of its height whether the bar shows or not
+     (E11.5-11n). */
+  @supports (animation-timeline: view()) {
+    :where([data-reveal]) {
+      --reveal-index: 0;
+    }
+
+    [data-reveal] {
+      animation-name: motion-reveal;
+      animation-duration: auto;
+      animation-timing-function: var(--ease-enter);
+      animation-fill-mode: backwards;
+      animation-timeline: view(block 0);
+      animation-range: var(--reveal-range);
+    }
+
+    /* A row reveals in reading order: an item with --reveal-index n starts
+       n × --reveal-step later in the range, and every item comes to rest at
+       the same end. The index is capped at 4, because each step is a fifth
+       of the range: a later start would pass the end, leaving the item
+       hidden and then jumping to rest. */
+    [data-reveal][style*='--reveal-index'] {
+      animation-range-start: entry
+        calc(min(var(--reveal-index), 4) * var(--reveal-step));
+    }
+
+    /* Visible focus puts a reveal at rest at once: keyboard focus, and focus
+       moved by script, on the element itself or anything inside it. A mouse
+       press focuses a link or button without showing focus, so the reveal
+       holds still under the pointer: snapping it to rest on the press would
+       move the target out from under the pointer before the release, and the
+       click would be lost (E11.5-11p, founder decision 2026-11-10). */
+    [data-reveal]:is(:focus-visible, :has(:focus-visible)) {
+      animation-name: none;
+    }
+
+    @keyframes motion-reveal {
+      from {
+        opacity: 0;
+        translate: 0 var(--reveal-distance);
+      }
+    }
+  }
+}

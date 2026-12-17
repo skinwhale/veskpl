@@ -1,0 +1,49 @@
+---
+import { flagCodes, marketFlag } from '../server/prices/marks.ts';
+
+// S-02: a market's national flag (public/images/flags/, flag-icons, MIT), or
+// nothing when the build holds no flag for it. Decorative: the market's name
+// is always printed beside it.
+
+interface Props {
+  market: string;
+  size?: 'small' | 'large';
+}
+
+const { market, size = 'small' } = Astro.props;
+const files = import.meta.glob('/public/images/flags/*.svg');
+const flag = marketFlag(market, flagCodes(Object.keys(files)));
+---
+
+{
+  flag !== null && (
+    <img
+      class:list={['market-flag', `market-flag--${size}`]}
+      src={flag.src}
+      width={flag.width}
+      height={flag.height}
+      decoding="async"
+      alt=""
+      data-market-flag={market}
+    />
+  )
+}
+
+<style>
+  /* 4:3, its own width from the height, on a hairline so white fields read
+     on the light ground. */
+  .market-flag {
+    display: inline-block;
+    flex: none;
+    inline-size: auto;
+    block-size: var(--space-2);
+    border-radius: var(--radius-link);
+    box-shadow: 0 0 0 var(--border-thin) var(--line);
+    vertical-align: middle;
+  }
+
+  .market-flag--large {
+    block-size: var(--space-4);
+    border-radius: var(--radius-check);
+  }
+</style>

@@ -1,0 +1,29 @@
+// removed by E2-07
+
+| `giveawayAwardCopy.meta.title` | Giveaway award | Premio del sorteo |
+| `giveawayAwardCopy.meta.description` | Respond to your provisional Valstara giveaway award. | Responde sobre tu premio provisional del sorteo de Valstara. |
+| `giveawayAwardCopy.heading` | Your giveaway award | Tu premio del sorteo |
+| `giveawayAwardCopy.unavailable` | This award link is not available. Please check the link in your email. | Este enlace del premio no está disponible. Revisa el enlace de tu email. |
+| `giveawayAwardCopy.paused` | Award responses are unavailable right now. Please try again later. | Ahora mismo no se puede responder sobre los premios. Vuelve a intentarlo más tarde. |
+| `giveawayAwardCopy.challengeFailed` | That security check did not go through. Please try again. | La comprobación de seguridad no ha funcionado. Inténtalo de nuevo. |
+| `giveawayAwardCopy.rateLimited` | Too many attempts — try again in a few minutes. | Demasiados intentos. Inténtalo de nuevo dentro de unos minutos. |
+| `giveawayAwardCopy.invalidInput` | Please check your response and try again. | Revisa tu respuesta y vuelve a intentarlo. |
+| `giveawayAwardCopy.saved` | Your response has been recorded. | Hemos guardado tu respuesta. |
+| `giveawayAwardCopy.replaced` | You are not eligible for this prize under the published rules. | Según las bases publicadas, no cumples los requisitos para este premio. |
+| `giveawayAwardCopy.checks.heading` | Confirm your eligibility | Confirma que cumples los requisitos |
+| `giveawayAwardCopy.checks.country` | Country of residence (two-letter country code) | País de residencia (código de país de dos letras) |
+| `giveawayAwardCopy.checks.age` | I confirm that I am 18 or older. | Confirmo que tengo 18 años o más. |
+| `giveawayAwardCopy.checks.skill` | If you live in Canada: what is (8 × 7) − 6? | Si vives en Canadá: ¿cuánto es (8 × 7) − 6? |
+| `giveawayAwardCopy.checks.publicity` | I separately permit use of a photograph or testimonial I provide. | Autorizo por separado el uso de una foto o un testimonio que yo aporte. |
+| `giveawayAwardCopy.checks.submit` | Send my response | Enviar mi respuesta |
+| `giveawayAwardCopy.substitution.heading` | Choose a replacement | Elige una sustitución |
+| `giveawayAwardCopy.substitution.body` | A product in your bundle is unavailable. Choose replacement goods so your bundle keeps at least its stated retail value, or decline replacements to receive the unavailable product’s retail value in cash. | Un producto de tu lote no está disponible. Elige bienes de sustitución para que tu lote mantenga al menos el valor de venta al público indicado, o rechaza las sustituciones y recibe en efectivo el valor de venta al público del producto que falta. |
+| `giveawayAwardCopy.substitution.replacement` | Choose these replacement goods | Elegir estos bienes de sustitución |
+| `giveawayAwardCopy.substitution.decline` | I do not want replacement goods; pay the unavailable product’s retail value in cash. | No quiero bienes de sustitución; pagadme en efectivo el valor de venta al público del producto que no está disponible. |
+| `giveawayAwardCopy.substitution.deadline` | `` (at: Date) => `Choose by ${at.toISOString()}. If you do not choose, the cash option applies.` `` | `` (at: Date) => `Elige antes del ${at.toISOString()}. Si no eliges, se aplica la opción en efectivo.` `` |
+| `giveawayAwardCopy.substitution.product` | `` (name: string, cents: number) => `${name} — €${(cents / 100).toFixed(2)}` `` | `` (name: string, cents: number) => `${name}: ${(cents / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€` `` |
+| `giveawayAwardCopy.confirmed` | Your award is confirmed. | Tu premio está confirmado. |
+| `giveawayAwardCopy.cash` | The cash substitution has been recorded for this award. | Hemos registrado la sustitución en efectivo de este premio. |
+| `giveawayAwardCopy.replacement` | Your replacement choice has been recorded. | Hemos registrado tu elección de sustitución. |
+| `giveawayAwardCopy.exhausted` | No reserve remains for this prize. | No quedan reservas para este premio. |
+| `giveawayAwardCopy.javaScriptRequired` | JavaScript is required to complete the security check. | Necesitas JavaScript para completar la comprobación de seguridad. |

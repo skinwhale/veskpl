@@ -1,0 +1,10 @@
+// removed by E2-07
+
+| `legalPageCopy.terms.title` | Waitlist terms | Nutzungsbedingungen der Warteliste |
+| `legalPageCopy.terms.description` | Terms for the Valstara pre-launch waitlist. | Nutzungsbedingungen für die Warteliste von Valstara vor dem Start. |
+| `legalPageCopy.privacy.title` | Privacy notice | Datenschutzerklärung |
+| `legalPageCopy.privacy.description` | Privacy notice for the Valstara pre-launch waitlist. | Datenschutzerklärung für die Warteliste von Valstara vor dem Start. |
+| `legalPageCopy.storage.title` | Cookie and storage inventory | Übersicht über Cookies und Speicher im Browser |
+| `legalPageCopy.storage.description` | The browser storage used by the Valstara waitlist site. | Der Speicher im Browser, den die Website der Valstara-Warteliste nutzt. |
+| `legalPageCopy.englishBinding.line` | The English version is binding. | Diese Seite ist eine Übersetzung. Verbindlich ist die englische Fassung. |
+| `legalPageCopy.englishBinding.link` | Read the English version | Englische Fassung lesen |

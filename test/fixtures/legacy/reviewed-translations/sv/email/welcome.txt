@@ -1,0 +1,7 @@
+// removed by E2-07
+
+| Subject | `emailCopy.welcome.subject` | Welcome to the Valstara waitlist | Välkommen till Valstaras väntelista |
+| Preheader | `emailCopy.welcome.preheader` | Your status link, referral link and current details. | Din statuslänk, din värvningslänk och dina aktuella uppgifter. |
+| Body | `emailCopy.welcome.firstLine` | Your place on the Valstara waitlist is confirmed. | Din plats på Valstaras väntelista är bekräftad. |
+| Body | `emailCopy.welcome.body` | Your current details are below. They may change as referrals verify. | Här nedan ser du dina aktuella uppgifter. De kan ändras när vänner du har värvat bekräftar sina e-postadresser. |
+| Body | `emailCopy.welcome.referredByMember` | You joined because a friend invited you. If you'd like to do the same, here's your own link. | Du gick med för att en vän bjöd in dig. Om du vill göra detsamma har du din egen länk här. |

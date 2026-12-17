@@ -1,0 +1,1 @@
+- Source: `src/copy/layout.ts` (English blob `7f02a5cf1bb1deb263cea28a97b1f3043b5139dd`)

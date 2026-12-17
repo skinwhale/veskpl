@@ -1,0 +1,23 @@
+---
+import { legalPageCopy } from '../../copy/legal.ts';
+import { pageCopy } from '../../server/languages/copy.ts';
+import { normalPagePath } from '../../server/languages/routes.ts';
+
+const context = Astro.locals.pageLanguage;
+const isTranslated = context !== undefined && context.language !== 'en';
+const path = normalPagePath(Astro.url.pathname);
+const { englishBinding } = pageCopy(context, 'legal', {
+  legalPageCopy,
+}).legalPageCopy;
+---
+
+{
+  isTranslated && (
+    <p>
+      {englishBinding.line}{' '}
+      <a href={path} lang="en">
+        {englishBinding.link}
+      </a>
+    </p>
+  )
+}

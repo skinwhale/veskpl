@@ -1,0 +1,59 @@
+{
+  "urls": [
+    {
+      "path": "/prices/apple-music/united-states",
+      "service_id": "apple-music",
+      "market": "US",
+      "service_name": "Apple Music",
+      "market_name": "the United States",
+      "first_published_on": "2026-11-01"
+    },
+    {
+      "path": "/prices/chatgpt/united-kingdom",
+      "service_id": "chatgpt",
+      "market": "GB",
+      "service_name": "ChatGPT",
+      "market_name": "the United Kingdom",
+      "first_published_on": "2026-11-01"
+    },
+    {
+      "path": "/prices/crunchyroll/sweden",
+      "service_id": "crunchyroll",
+      "market": "SE",
+      "service_name": "Crunchyroll",
+      "market_name": "Sweden",
+      "first_published_on": "2026-11-01"
+    },
+    {
+      "path": "/prices/spotify/finland",
+      "service_id": "spotify",
+      "market": "FI",
+      "service_name": "Spotify Premium",
+      "market_name": "Finland",
+      "first_published_on": "2026-11-01"
+    },
+    {
+      "path": "/prices/spotify/sweden",
+      "service_id": "spotify",
+      "market": "SE",
+      "service_name": "Spotify Premium",
+      "market_name": "Sweden",
+      "first_published_on": "2026-11-01"
+    },
+    {
+      "path": "/prices/crunchyroll/united-states",
+      "service_id": "crunchyroll",
+      "market": "US",
+      "service_name": "Crunchyroll",
+      "market_name": "the United States",
+      "first_published_on": "2026-11-01"
+    },
+    {
+      "kind": "retired",
+      "path": "/prices/crunchyroll/united-states",
+      "to": "/prices/countries/united-states",
+      "actor": "Founder",
+      "retired_on": "2026-12-01"
+    }
+  ]
+}

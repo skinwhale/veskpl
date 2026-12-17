@@ -1,0 +1,15 @@
+# E12-05. Installed to /etc/systemd/system; see infra/ENV.md#origin-lock-down-e12-05.
+# Runs after Docker has created DOCKER-USER, and again whenever Docker restarts.
+[Unit]
+Description=Velskins: admit only Cloudflare to the published web ports
+Requires=docker.service
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /opt/velskins/prelaunch/infra/firewall/origin-firewall.sh
+
+[Install]
+WantedBy=docker.service

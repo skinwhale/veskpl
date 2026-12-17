@@ -1,0 +1,51 @@
+// removed by E2-07
+
+| `verificationCopy.confirm.body` | Confirm your email address | Confirmez votre adresse e-mail |
+| `verificationCopy.confirm.next` | Next, we will show your place and referral link. | Nous vous montrerons ensuite votre place et votre lien de parrainage. |
+| `verificationCopy.confirm.submit` | Confirm email address | Confirmer l'adresse e-mail |
+| `verificationCopy.complete` | Your email address is verified. | Votre adresse e-mail est confirmée. |
+| `verificationCopy.completeNext` | Your place is confirmed. Share your link to earn referral rewards. | Votre place est confirmée. Partagez votre lien pour gagner des récompenses de parrainage. |
+| `verificationCopy.completeNextNoReferral` | Your place is confirmed. | Votre place est confirmée. |
+| `verificationCopy.invalid` | This verification link is not available. | Ce lien de confirmation n'est pas disponible. |
+| `verificationCopy.invalidHeading` | Request a new link | Demander un nouveau lien |
+| `verificationCopy.meta.description` | Confirm your Valstara waitlist email address. | Confirmez votre adresse e-mail pour la liste d'attente Valstara. |
+| `verificationCopy.meta.title` | Verify your email | Confirmez votre adresse e-mail |
+| `verificationCopy.referral.label` | Your referral link | Votre lien de parrainage |
+| `verificationCopy.referral.link` | Share your referral link | Partagez votre lien de parrainage |
+| `verificationCopy.referral.linkLabel` | Referral link | Lien de parrainage |
+| `verificationCopy.referral.copy` | Copy link | Copier le lien |
+| `verificationCopy.referral.copied` | Link copied. | Lien copié. |
+| `verificationCopy.referral.copyFailed` | Select and copy the link instead. | Sélectionnez le lien et copiez-le vous-même. |
+| `verificationCopy.referral.share` | Share link | Partager le lien |
+| `verificationCopy.resend.emailLabel` | Email address | Adresse e-mail |
+| `verificationCopy.resend.javaScriptRequired` | JavaScript is required to complete the security check and request a new link. | JavaScript est nécessaire pour effectuer le contrôle de sécurité et demander un nouveau lien. |
+| `verificationCopy.resend.submit` | Request a new link | Demander un nouveau lien |
+| `verificationCopy.status.label` | Your waitlist status | Votre statut sur la liste d'attente |
+| `verificationCopy.status.link` | View your status | Voir votre statut |
+| `verificationCopy.survey.categoryLabel` | What digital goods interest you? | Quels biens numériques vous intéressent&nbsp;? |
+| `verificationCopy.survey.categoryOptions[0].label` | AI tools | Outils d'IA |
+| `verificationCopy.survey.categoryOptions[0].value` | ai | ai |
+| `verificationCopy.survey.categoryOptions[1].label` | Streaming and subscriptions | Streaming et abonnements |
+| `verificationCopy.survey.categoryOptions[1].value` | subscriptions | subscriptions |
+| `verificationCopy.survey.categoryOptions[2].label` | Software | Logiciels |
+| `verificationCopy.survey.categoryOptions[2].value` | software | software |
+| `verificationCopy.survey.categoryOptions[3].label` | Gift cards | Cartes cadeaux |
+| `verificationCopy.survey.categoryOptions[3].value` | gift\_cards | gift\_cards |
+| `verificationCopy.survey.categoryOptions[4].label` | Game keys | Clés de jeux |
+| `verificationCopy.survey.categoryOptions[4].value` | game\_keys | game\_keys |
+| `verificationCopy.survey.categoryOptions[5].label` | Game top-ups | Recharges de jeux |
+| `verificationCopy.survey.categoryOptions[5].value` | game\_top\_ups | game\_top\_ups |
+| `verificationCopy.survey.categoryOptions[6].label` | In-game currency | Monnaie virtuelle de jeu |
+| `verificationCopy.survey.categoryOptions[6].value` | in\_game\_currency | in\_game\_currency |
+| `verificationCopy.survey.frequencyLabel` | How often do you buy digital goods? | À quelle fréquence achetez-vous des biens numériques&nbsp;? |
+| `verificationCopy.survey.frequencyOptions[0].label` | Weekly | Chaque semaine |
+| `verificationCopy.survey.frequencyOptions[0].value` | weekly | weekly |
+| `verificationCopy.survey.frequencyOptions[1].label` | Monthly | Chaque mois |
+| `verificationCopy.survey.frequencyOptions[1].value` | monthly | monthly |
+| `verificationCopy.survey.frequencyOptions[2].label` | A few times a year | Quelques fois par an |
+| `verificationCopy.survey.frequencyOptions[2].value` | a few times a year | a few times a year |
+| `verificationCopy.survey.frequencyOptions[3].label` | Rarely | Rarement |
+| `verificationCopy.survey.frequencyOptions[3].value` | rarely | rarely |
+| `verificationCopy.survey.heading` | Help us prepare for launch | Aidez-nous à préparer le lancement |
+| `verificationCopy.survey.submit` | Save preferences | Enregistrer mes préférences |
+| `verificationCopy.survey.skip` | Skip | Passer |

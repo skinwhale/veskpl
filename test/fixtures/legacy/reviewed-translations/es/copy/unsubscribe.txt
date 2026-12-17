@@ -1,0 +1,18 @@
+// removed by E2-07
+
+| `unsubscribeCopy.meta.title` | Email preferences | Preferencias de email |
+| `unsubscribeCopy.meta.description` | Change what email you receive from Valstara. | Elige qué emails recibes de Valstara. |
+| `unsubscribeCopy.confirm.heading` | Choose what to stop | Elige qué quieres dejar de recibir |
+| `unsubscribeCopy.confirm.body` | A marketing email link stops marketing. A service email link stops all email. You can also leave the waitlist entirely. | El enlace de un email promocional detiene los emails promocionales. El enlace de un email de servicio detiene todos los emails. También puedes salir por completo de la lista de espera. |
+| `unsubscribeCopy.confirm.message` | Unsubscribe from this email | Darme de baja de estos emails |
+| `unsubscribeCopy.confirm.leave` | Leave the waitlist and stop all email | Salir de la lista de espera y dejar de recibir emails |
+| `unsubscribeCopy.complete.heading` | Your choice is saved | Hemos guardado tu elección |
+| `unsubscribeCopy.complete.body` | Your email preference has been updated. | Hemos actualizado tu preferencia de email. |
+| `unsubscribeCopy.invalid.heading` | This link is not available | Este enlace no está disponible |
+| `unsubscribeCopy.invalid.body` | This email preference link has expired or is invalid. | Este enlace de preferencias de email ha caducado o no es válido. |
+| `unsubscribeCopy.unavailable.heading` | That did not work | No ha funcionado |
+| `unsubscribeCopy.unavailable.body` | Your choice was not saved. Please try again. | No hemos guardado tu elección. Inténtalo de nuevo. |
+| `unsubscribeCopy.unavailable.retry` | Try again | Volver a intentarlo |
+| `unsubscribeCopy.rateLimitedHeading` | Please wait a moment | Espera un momento |
+| `unsubscribeCopy.rateLimited` | Too many attempts. Please try again in a few minutes. | Demasiados intentos. Inténtalo de nuevo dentro de unos minutos. |
+| `unsubscribeCopy.invalidInput` | This request could not be used. | No podemos usar esta solicitud. |

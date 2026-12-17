@@ -1,0 +1,18 @@
+// removed by E2-07
+
+| `unsubscribeCopy.meta.title` | Email preferences | Préférences e-mail |
+| `unsubscribeCopy.meta.description` | Change what email you receive from Valstara. | Choisissez les e-mails que vous recevez de Valstara. |
+| `unsubscribeCopy.confirm.heading` | Choose what to stop | Choisissez ce que vous arrêtez |
+| `unsubscribeCopy.confirm.body` | A marketing email link stops marketing. A service email link stops all email. You can also leave the waitlist entirely. | Le lien d'un e-mail promotionnel arrête les e-mails promotionnels. Le lien d'un e-mail de service arrête tous les e-mails. Vous pouvez aussi quitter complètement la liste d'attente. |
+| `unsubscribeCopy.confirm.message` | Unsubscribe from this email | Se désabonner de cet e-mail |
+| `unsubscribeCopy.confirm.leave` | Leave the waitlist and stop all email | Quitter la liste d'attente et arrêter tous les e-mails |
+| `unsubscribeCopy.complete.heading` | Your choice is saved | Votre choix est enregistré |
+| `unsubscribeCopy.complete.body` | Your email preference has been updated. | Nous avons mis à jour votre préférence e-mail. |
+| `unsubscribeCopy.invalid.heading` | This link is not available | Ce lien n'est pas disponible |
+| `unsubscribeCopy.invalid.body` | This email preference link has expired or is invalid. | Ce lien de préférences e-mail a expiré ou n'est pas valide. |
+| `unsubscribeCopy.unavailable.heading` | That did not work | Cela n'a pas fonctionné |
+| `unsubscribeCopy.unavailable.body` | Your choice was not saved. Please try again. | Votre choix n'a pas été enregistré. Veuillez réessayer. |
+| `unsubscribeCopy.unavailable.retry` | Try again | Réessayer |
+| `unsubscribeCopy.rateLimitedHeading` | Please wait a moment | Veuillez patienter un instant |
+| `unsubscribeCopy.rateLimited` | Too many attempts. Please try again in a few minutes. | Trop de tentatives. Veuillez réessayer dans quelques minutes. |
+| `unsubscribeCopy.invalidInput` | This request could not be used. | Nous n'avons pas pu traiter cette demande. |

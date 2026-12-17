@@ -1,0 +1,3 @@
+// removed by E4-07
+
+- **Prize limits:** each prize has an approximate retail value of **€449 or less**, and the total prize pool stays **below US$5,000**, checked at a conservative euro-to-dollar rate recorded in the rules content. Values are stated in euros.

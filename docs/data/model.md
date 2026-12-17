@@ -1,0 +1,52 @@
+# Data model — Velskins changes
+
+Status: authoritative for the **changes** the plan makes to the copied schema. The copied schema (78 migrations in `src/server/db/migrations/`, tables listed in `../00-valstara-prelaunch-review.md` §3) is the baseline; columns not named here are unchanged. Rows in [`../change-inventory.md`](../change-inventory.md) §1.15.
+
+## Conventions
+
+- SteamID64: `text` with check `steam_id64 ~ '^[0-9]{17}$'`; never a numeric type, never a JS `number`.
+- Money: `bigint` minor units with a currency column where money is stored (only settings hold money on this site).
+- Tokens: stored as SHA-256 hashes (`bytea`), never in clear.
+- Timestamps: `timestamptz`, UTC.
+- IDs: as copied (UUIDs generated in application code).
+- Every table that a standing rule governs gets its constraint, grant or trigger in the same migration (plan §4 rule 20).
+
+## Migrations
+
+Forward-only, additive first, never edited after they have run anywhere. **One exception, once:** the copied migrations have never run against a Velskins database, so E1-01 renames role and object names inside them in place (for example `valstara_app` → `velskins_app`). From E1-01's merge on, the rule applies without exception: removals are new `drop` migrations.
+
+## Changes by table
+
+| Table | Change | Ticket |
+|---|---|---|
+| `subscriber` | Add `steam_id64 text unique` (required for new members), `steam_persona text`, `steam_avatar_ref text`, `steam_limited boolean`, `steam_checked_at timestamptz`; `email`/`email_normalised` nullable until the e-mail step; unique index on `email_normalised` where verified; drop age-policy columns per PL-OQ-13 | E4-02, E4-03, E2-05 |
+| `member_session` (new) | `id`, `token_hash bytea unique`, `steam_id64 text`, `created_at`, `last_seen_at`, `expires_at`, `rotated_from`; index on `steam_id64`; purge sweep | E4-01 |
+| `openid_nonce` (new) | `nonce text primary key`, `seen_at`, `expires_at`; purge sweep | E4-01 |
+| `verification_token` | Unchanged | — |
+| `referral_code` | Check constraint for the contract format; rewrite of non-conforming codes | E4-04 |
+| `referral_edge` | Referred identity is the member with `steam_id64`; unique on the referred member; `attributed_at` = first Steam sign-in; `confirmed_at` when verified; self-referral check by SteamID64 | E4-05 |
+| `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | Dropped | E2-03 |
+| `partner` | Kind enum `creator \| community \| vendor`; add `steam_id64 text` per PL-OQ-17; drop student fields | E2-04, E4-06 |
+| `partner_form_intake` | Fields per PL-OQ-17 | E4-06 |
+| `partner_leaderboard_snapshot`, `partner_leaderboard_rank`, `leaderboard_snapshot`, `leaderboard_served_snapshot` | One leaderboard per PL-OQ-07; public name per OQ-19 | E4-12 |
+| `giveaway_entry` | Kinds `join`, `referral`, `x_share`, `discord_join`; unique per (member, kind, source) | E4-07, E4-08 |
+| `giveaway_draw`, `giveaway_award`, `top_twenty_review*` | Award as a skin; store-credit columns dropped | E4-09 |
+| `survey_response` | Dropped | E2-06 |
+| Trust-ledger tables | Dropped | E2-02 |
+| Hand-off and attribution-export tables (freeze records) | Dropped or replaced by the export's own run record | E2-08, E6-02 |
+| `fraud_flag` | Signals keyed by SteamID64 per OQ-33 | E8-02 |
+| DSR structures | Include `member_session` and Steam columns | E4-01, E4-02 |
+
+## Retention
+
+| Data | Kept until | Ticket |
+|---|---|---|
+| Sessions | Expiry, then purged within a day | E4-01 |
+| OpenID nonces | Expiry (minutes), then purged | E4-01 |
+| Steam persona and avatar | Membership; refreshed at most every `steam.profileRefreshHours` | E4-03 |
+| Unverified members | The copied expiry ladder | E4-02 |
+| Everything after launch | PL-OQ-15 (d) | E10-06 |
+
+## IP handling
+
+Unchanged from the copy: a full IP address is never stored, logged or returned; prefixes are truncated and hashed with the server-side pepper.

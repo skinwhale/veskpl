@@ -1,0 +1,26 @@
+// removed by E2-07
+
+| English entry | Polish terms (never use) | Use instead |
+|---|---|---|
+| cracked | crack · cracki · cracka · crackiem · scrackowan · scrackowany · scrackowana · scrackowane · scrackowanych · scrackowanego · scrackowanej · scrackowanym · scrackowanymi · scrackowanemu · crackowany · crackowana · crackowane · crackowanych · crackowanego · crackowanej · crackowanym · crackowanymi · crackowanemu | pochodzący od |
+| hacked | hack · zhakowan · zhakowany · zhakowana · zhakowane · zhakowanych · zhakowanego · zhakowanej · zhakowanym · zhakowanymi · zhakowanemu · shakowan · shakowany · shakowana · shakowane · shakowanych · shakowanego · shakowanej · shakowanym · shakowanymi · shakowanemu | pochodzący od |
+| leaked | z wycieku · wyciekłe · wyciekły · wyciekła · wyciekłych · wyciekłego · wyciekłej · wyciekłym | zweryfikowany dostawca |
+| black market | czarny rynek · czarnego rynku · czarnym rynku · czarnym rynkiem · czarnemu rynkowi · czarnorynkow · czarnorynkowy · czarnorynkowa · czarnorynkowe · czarnorynkowych · czarnorynkowego · czarnorynkowej · czarnorynkowym · czarnorynkowymi · czarnorynkowemu | regionalne ceny |
+| grey market | szara strefa · szarej strefy · szarej strefie · szarą stref · szary rynek · szarego rynku · szarym rynku · szarym rynkiem | regionalne ceny |
+| underground | z podziemia · podziemn · podziemny · podziemna · podziemne · podziemnych · podziemnego · podziemnej · podziemnym · podziemnymi · podziemnemu | ceny promocyjne |
+| no refunds | bez zwrotu pieni · brak zwrotu · brak zwrotów · bez zwrotów · bez możliwości zwrotu · zwrot nie przysługuje · zwroty nie przysługuj · nie podlega zwrotowi · nie podlegają zwrotowi · nie zwracamy pieni | gwarancja |
+| all sales final | sprzedaż jest ostateczna · sprzedaż ostateczna · wszystkie sprzedaże · zwrotów nie przyjmujemy · bez możliwości wymiany · nie podlega wymianie · nie podlegają wymianie | wymiana |
+| dirt cheap | za grosze · tanio jak barszcz · miesznie tani · miesznie tania · miesznie tanie · miesznie tanio · miesznie niskie ceny · psie pieniądze · cena z kosmosu | poniżej oficjalnej ceny |
+| insane deal | szalona okazja · szalona oferta · szalona promocja · szalone ceny · okazja życia · okazja stulecia · niesamowita okazja · niesamowita oferta | poniżej oficjalnej ceny |
+| unbeatable | bezkonkurencyjn · bezkonkurencyjny · bezkonkurencyjna · bezkonkurencyjne · bezkonkurencyjnych · bezkonkurencyjnego · bezkonkurencyjnej · bezkonkurencyjnym · bezkonkurencyjnymi · bezkonkurencyjnemu · bezkonkurencyjnie · nie do pobicia | poniżej oficjalnej ceny |
+| shared account | współdzielon · współdzielony · współdzielona · współdzielone · współdzielonych · współdzielonego · współdzielonej · współdzielonym · współdzielonymi · współdzielonemu · współdzielenie konta · współdzielenie kont · współdzielenia kont · wspólne konto · wspólnego konta · wspólnym koncie · dzielone konto · dzielenie konta · dzielenie kont · dzielenia kont | konto |
+| stolen | kradzion · kradziony · kradziona · kradzione · kradzionych · kradzionego · kradzionej · kradzionym · kradzionymi · kradzionemu · skradzion · skradziony · skradziona · skradzione · skradzionych · skradzionego · skradzionej · skradzionym · skradzionymi · skradzionemu | licencja |
+| bypass | obej · obejście · obejścia · obejściu · obchodzenie zabezpiecze · obchodzenia zabezpiecze · omijanie zabezpiecze · omijania zabezpiecze · ominięcie zabezpiecze | klucz |
+| instant delivery | natychmiastowa dostawa · natychmiastowej dostawy · natychmiastową dostaw · natychmiastowa wysyłka · natychmiastowej wysyłki · natychmiastową wysyłk · natychmiastowe dostarczenie · dostawa natychmiastowa · dostarczamy natychmiast · dostawa od ręki · wysyłka od ręki | dostawa w ciągu 24 godzin |
+| immediate access | natychmiastowy dostęp · natychmiastowego dostępu · natychmiastowym dostępem · natychmiastowym dostępie · dostęp od ręki · dostęp natychmiast | dostawa w ciągu 24 godzin |
+| digital products | produkty cyfrowe · produktów cyfrowych · produktach cyfrowych · produktami cyfrowymi · produktom cyfrowym · produkt cyfrowy · produktu cyfrowego · produkty digitalowe · produktów digitalowych | dobra cyfrowe |
+| passive income | dochód pasywny · dochodu pasywnego · dochody pasywne · pasywny dochód · pasywnego dochodu · pasywne dochody · pasywnych dochodów · przychód pasywny · pasywny przychód · zarabianie pasywne | prowizja |
+| financial freedom | wolność finansowa · wolności finansowej · wolność finansow · finansowa wolno · finansową wolno · niezależność finansowa · niezależności finansowej · niezależność finansow · finansowa niezależno · finansową niezależno | prowizja |
+| unlimited | nielimitowan · nielimitowany · nielimitowana · nielimitowane · nielimitowanych · nielimitowanego · nielimitowanej · nielimitowanym · nielimitowanymi · nielimitowanemu · nieograniczon · nieograniczony · nieograniczona · nieograniczone · nieograniczonych · nieograniczonego · nieograniczonej · nieograniczonym · nieograniczonymi · nieograniczonemu · bez limitu · bez limitów | prowizja |
+| team | zesp · zespo · zespole · ekip · ekipa · ekipy · ekipie · ekipami · ekipom · dru | partnerzy |
+| downline | downliny · downlinu · downlinie · downlinem · struktura sieciowa · struktury sieciowej · strukturze sieciowej · strukturą sieciow | klienci z polecenia |

@@ -1,0 +1,151 @@
+import type { MiddlewareHandler } from 'astro';
+import { defineMiddleware } from 'astro:middleware';
+
+import { securityCopy } from './copy/security.ts';
+import { createAdminAuthenticator } from './server/admin-auth/authenticate.ts';
+import { createAdminAuthMiddleware } from './server/admin-auth/middleware.ts';
+import { serveRender } from './server/cache/render-runtime.ts';
+import { getConfig, getRelease } from './server/config.ts';
+import {
+  isLanguagePage,
+  languageRoute,
+  normalPagePath,
+} from './server/languages/routes.ts';
+import {
+  activeLanguages,
+  loadLanguageCopy,
+} from './server/languages/runtime.ts';
+import { withReleaseHeader } from './server/release-header.ts';
+import { ensureMaintenanceWatchdog } from './server/subscriber/heartbeat-runtime.ts';
+
+let middleware: ReturnType<typeof createAdminAuthMiddleware> | undefined;
+let release: string | null | undefined;
+
+function configuredMiddleware(): ReturnType<typeof createAdminAuthMiddleware> {
+  if (middleware === undefined) {
+    const configuration = getConfig().adminAuth;
+    middleware = createAdminAuthMiddleware(
+      createAdminAuthenticator(configuration),
+    );
+  }
+  return middleware;
+}
+
+// A form write is same-origin only when its Origin is exactly the request's
+// scheme plus its own Host header. Since Astro 7.4, context.url keeps the Host
+// only when it matches security.allowedDomains and otherwise reads
+// localhost:<port>, so it cannot stand for the request's origin (D-010). A
+// missing or unparseable Host or Origin is never same-origin.
+function requestOrigin(protocol: string, host: string | null): string | null {
+  if (host === null || host === '' || /[/\\?#@\s]/u.test(host)) return null;
+  try {
+    const url = new URL(`${protocol}//${host}`);
+    if (
+      url.username ||
+      url.password ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    ) {
+      return null;
+    }
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+// These native forms protect emailed links with no-referrer. Fetch Metadata
+// distinguishes a same-origin navigation from a sandbox or cross-site form.
+const privateNativeFormPaths = new Set([
+  '/partners/apply',
+  '/dsr',
+  '/giveaway/award',
+]);
+
+export const onRequest = defineMiddleware(async (context, next) => {
+  const response = await handleRequest(context, next);
+  if (context.isPrerendered) return response;
+  release ??= getRelease();
+  return withReleaseHeader(response, release);
+});
+
+async function handleRequest(
+  context: Parameters<MiddlewareHandler>[0],
+  next: Parameters<MiddlewareHandler>[1],
+): Promise<Response> {
+  if (!context.isPrerendered) ensureMaintenanceWatchdog();
+  const method = context.request.method;
+  const path = normalPagePath(context.url.pathname);
+  const languagePage = languageRoute(path);
+  const staticPath = languagePage?.path ?? path;
+  if (
+    !context.isPrerendered &&
+    method !== 'GET' &&
+    method !== 'HEAD' &&
+    method !== 'OPTIONS' &&
+    !(context.url.pathname === '/api/unsubscribe' && method === 'POST') &&
+    !(context.url.pathname.startsWith('/api/webhooks/') && method === 'POST')
+  ) {
+    const contentType = context.request.headers.get('content-type');
+    const formLike =
+      contentType !== null &&
+      [
+        'application/x-www-form-urlencoded',
+        'multipart/form-data',
+        'text/plain',
+      ].some((type) => contentType.toLowerCase().includes(type));
+    if (formLike || contentType === null) {
+      const headers = context.request.headers;
+      const origin = headers.get('origin');
+      const expected = requestOrigin(context.url.protocol, headers.get('host'));
+      const exact = expected !== null && origin === expected;
+      // D-064: a native submission under no-referrer sends a literal null
+      // Origin. The dashboard still authenticates its single-use token.
+      if (
+        !exact &&
+        !(
+          expected !== null &&
+          origin === 'null' &&
+          method === 'POST' &&
+          headers.get('sec-fetch-site') === 'same-origin' &&
+          (staticPath === '/partners/dashboard' ||
+            (privateNativeFormPaths.has(staticPath) &&
+              headers.get('sec-fetch-mode') === 'navigate' &&
+              headers.get('sec-fetch-dest') === 'document'))
+        )
+      ) {
+        return new Response(securityCopy.crossSiteForm, { status: 403 });
+      }
+    }
+  }
+  if (context.isPrerendered && (path === '/404' || path === '/500'))
+    return next();
+
+  let target: URL | undefined;
+  if (!context.isPrerendered && isLanguagePage(staticPath)) {
+    const published = await activeLanguages();
+    if (languagePage !== null) {
+      if (!published.includes(languagePage.language)) return next();
+      target = new URL(context.url);
+      target.pathname = staticPath;
+    }
+    context.locals.pageLanguage = {
+      language: languagePage?.language ?? 'en',
+      published,
+      ...(languagePage === null
+        ? {}
+        : { copy: await loadLanguageCopy(languagePage.language) }),
+    };
+  }
+  return configuredMiddleware()(context, () =>
+    serveRender(
+      {
+        method: context.request.method,
+        url: target ?? context.url,
+        locals: context.locals,
+      },
+      () => next(target),
+    ),
+  );
+}

@@ -1,0 +1,154 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { primitivesCopy as englishPrimitivesCopy } from '../copy/primitives.ts';
+import Icon from './icon.astro';
+import { pageCopy } from '../server/languages/copy.ts';
+
+const { primitivesCopy } = pageCopy(Astro.locals.pageLanguage, 'primitives', {
+  primitivesCopy: englishPrimitivesCopy,
+});
+
+type Props = Omit<HTMLAttributes<'input'>, 'type'> & {
+  id: string;
+  // Shows the "Optional" pill before the label, as on the marketing box.
+  optional?: boolean;
+};
+
+const {
+  class: className,
+  id,
+  optional = false,
+  checked,
+  ...attributes
+} = Astro.props;
+
+// A consent box is never pre-ticked (ADR-024, ADR-027): ticking is the
+// visitor's own action, so the primitive refuses a server-set tick.
+if (checked !== undefined && checked !== false) {
+  throw new Error('A Checkbox is never pre-ticked.');
+}
+---
+
+<label class:list={['checkbox', className]} for={id}>
+  <span class="checkbox__control">
+    <input {...attributes} class="checkbox__input" id={id} type="checkbox" />
+    <span class="checkbox__box" aria-hidden="true">
+      <Icon name="check" size="sm" class="checkbox__mark" />
+    </span>
+  </span>
+  <span class="checkbox__text">
+    {
+      optional && (
+        <span class="checkbox__optional">{primitivesCopy.optional}</span>
+      )
+    }<slot />
+  </span>
+</label>
+
+<style>
+  .checkbox {
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: flex-start;
+    color: var(--ink-600);
+    font-family: var(--font-sans);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    cursor: pointer;
+  }
+
+  /* The drawn box is 20 × 20; the native input over it is a transparent
+     --tap-min square centred on the box, so the target is 44px without
+     moving the drawing. */
+  .checkbox__control {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    inline-size: var(--check-size);
+    block-size: var(--check-size);
+  }
+
+  .checkbox__input {
+    position: absolute;
+    inset: var(--check-target-offset);
+    inline-size: var(--tap-min);
+    block-size: var(--tap-min);
+    margin: var(--space-0);
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .checkbox__box {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--check-size);
+    block-size: var(--check-size);
+    color: transparent;
+    background-color: var(--surface);
+    border: var(--border-check) solid var(--field);
+    border-radius: var(--radius-check);
+    box-shadow: var(--shadow-button);
+    pointer-events: none;
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  /* The 14px mark, at the heavier stroke a glyph inside a control takes. */
+  .checkbox__box :global(.checkbox__mark) {
+    inline-size: var(--space-1-75);
+    block-size: var(--space-1-75);
+  }
+
+  .checkbox__box :global(.checkbox__mark path) {
+    stroke-width: var(--stroke-heavy);
+  }
+
+  .checkbox:hover .checkbox__box {
+    border-color: var(--ink);
+  }
+
+  .checkbox__input:checked + .checkbox__box {
+    color: var(--paper);
+    background-color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  /* The drawn ring is a box shadow, as on the input. The transparent outline
+     becomes the focus indicator in forced-colours mode. */
+  .checkbox__input:focus-visible + .checkbox__box {
+    border-color: var(--coral);
+    outline: var(--focus-width) solid transparent;
+    box-shadow: var(--ring-focus);
+  }
+
+  .checkbox__input:disabled {
+    cursor: not-allowed;
+  }
+
+  .checkbox__input:disabled + .checkbox__box {
+    background-color: var(--paper);
+    border-color: var(--ink-300);
+    box-shadow: none;
+  }
+
+  .checkbox__optional {
+    display: inline-flex;
+    margin-inline-end: var(--space-0-75);
+    padding-inline: var(--space-1);
+    font-size: var(--step-0);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-0);
+    vertical-align: var(--border-thin);
+    border-radius: var(--radius-pill);
+    background-color: var(--wash);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .checkbox__box {
+      transition-property: none;
+    }
+  }
+</style>

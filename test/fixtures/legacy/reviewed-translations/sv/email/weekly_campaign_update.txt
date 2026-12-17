@@ -1,0 +1,10 @@
+// removed by E2-07
+
+| Subject | `emailCopy.weekly.subject` | Your weekly Valstara waitlist update | Din veckouppdatering från Valstaras väntelista |
+| Preheader | `emailCopy.weekly.preheader` | This week’s leaderboard by confirmed referrals. | Veckans topplista efter bekräftade värvningar. |
+| Body | `emailCopy.weekly.firstLine` | Here is this week’s Valstara waitlist update. | Här är veckans uppdatering från Valstaras väntelista. |
+| Body | `emailCopy.weekly.leaderboardHeading` | Top 10 by confirmed referrals | Topp 10 efter bekräftade värvningar |
+| Body | `emailCopy.weekly.snapshotAsOf` | `` (asOf: string) => `Leaderboard as of ${asOf}.` `` | `` (asOf: string) => `Topplistan per ${asOf}.` `` |
+| Body | `emailCopy.weekly.empty` | No confirmed referrals are on the leaderboard yet. | Det finns inga bekräftade värvningar på topplistan än. |
+| Body | `emailCopy.weekly.entry` | `` (rank: number, handle: string, count: number) => `${rank}. ${handle}: ${count} confirmed ${count === 1 ? 'referral' : 'referrals'}` `` | `` (rank: number, handle: string, count: number) => `${rank}. ${handle}: ${count} ${count === 1 ? 'bekräftad värvning' : 'bekräftade värvningar'}` `` |
+| Body | `emailCopy.weekly.noteHeading` | A note from the founder: | Några rader från grundaren: |

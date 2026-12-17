@@ -1,0 +1,8 @@
+// removed by E2-07
+
+| `surveyCopy.invalidInput` | Choose a listed option or leave the question unanswered. | Wybierz jedną z podanych odpowiedzi albo zostaw pytanie bez odpowiedzi. |
+| `surveyCopy.rateLimited` | Too many attempts — try again in a few minutes. | Zbyt wiele prób. Spróbuj ponownie za kilka minut. |
+| `surveyCopy.saved` | Your preferences are saved. | Twoje preferencje są zapisane. |
+| `surveyCopy.skipped` | Skipped. We won't ask again. | Pominięto. Nie zapytamy ponownie. |
+| `surveyCopy.unavailable` | We cannot save preferences right now — try again shortly. | Nie możemy teraz zapisać preferencji. Spróbuj ponownie za chwilę. |
+| `surveyCopy.invalidToken` | This status link is not available. | Ten link do statusu jest niedostępny. |

@@ -1,0 +1,8 @@
+// removed by E2-07
+
+| Subject | `partnersCopy.email.firstSignup.subject` | Your first confirmed partner signup | La tua prima iscrizione confermata come partner |
+| Preheader | `partnersCopy.email.firstSignup.preheader` | Someone you referred has confirmed their email address. | Una persona che hai invitato ha confermato il suo indirizzo email. |
+| Body | `partnersCopy.email.firstSignup.firstLine` | Your first confirmed partner signup is in. | È arrivata la tua prima iscrizione confermata come partner. |
+| Body | `partnersCopy.email.firstSignup.body` | Someone who signed up through your partner link or code has confirmed their email address, so they now count in your confirmed signups. | Una persona che si è iscritta con il tuo link o codice partner ha confermato il suo indirizzo email, quindi ora rientra nelle tue iscrizioni confermate. |
+| Body | `partnersCopy.email.firstSignup.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Il tuo pannello partner privato mostra i tuoi numeri. Lo apri con il link nella tua email di benvenuto come partner. Se non hai più quel link, puoi chiederne uno nuovo. |
+| Body | `partnersCopy.email.firstSignup.action` | Ask for a new dashboard link | Chiedi un nuovo link al pannello partner |

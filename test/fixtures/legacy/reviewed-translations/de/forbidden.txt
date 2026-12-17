@@ -1,0 +1,26 @@
+// removed by E2-07
+
+| English entry | German terms (never use) | Use instead |
+|---|---|---|
+| cracked | gecrackt · gecrackte · gecrackten · gecrackter · gecracktes | bezogen |
+| hacked | gehackt · gehackte · gehackten · gehackter · gehacktes | bezogen |
+| leaked | geleakt · geleakte · geleakten · geleakter · geleaktes | geprüfter Lieferant |
+| black market | Schwarzmarkt · Schwarzmarkts · Schwarzmarktes · Schwarzhandel | regionale Preise |
+| grey market | Graumarkt · Graumarkts · Graumarktes · Grauimport · Grauimporte | regionale Preise |
+| underground | Untergrund · Untergrundmarkt | Aktionspreise |
+| no refunds | keine Rückerstattung · keine Rückerstattungen · keine Erstattung · keine Erstattungen | Gewährleistung |
+| all sales final | alle Verkäufe sind endgültig · kein Umtausch · vom Umtausch ausgeschlossen · Umtausch ausgeschlossen | Ersatz |
+| dirt cheap | spottbillig · Spottpreis · Spottpreise · Schleuderpreis · Schleuderpreise | unter dem Listenpreis |
+| insane deal | Wahnsinnsangebot · Wahnsinnsdeal · Hammerangebot · Hammerdeal · irres Angebot | unter dem Listenpreis |
+| unbeatable | unschlagbar · unschlagbare · unschlagbaren · unschlagbarer · unschlagbares | unter dem Listenpreis |
+| shared account | geteiltes Konto · geteilte Konten · geteilter Account · geteilte Accounts · Account-Sharing · Kontoteilung | Konto |
+| stolen | gestohlen · gestohlene · gestohlenen · gestohlener · gestohlenes | Lizenz |
+| bypass | umgehen · umgeht · umgangen · Umgehung | Schlüssel |
+| instant delivery | Sofortlieferung · sofortige Lieferung · sofort geliefert · Lieferung sofort | innerhalb von 24 Stunden geliefert |
+| immediate access | sofortiger Zugang · sofortigen Zugang · Sofortzugang · sofortiger Zugriff · Sofortzugriff | innerhalb von 24 Stunden geliefert |
+| digital products | digitale Produkte · digitalen Produkte · digitaler Produkte · digitalen Produkten · Digitalprodukte | digitale Waren |
+| passive income | passives Einkommen · passiven Einkommens · passivem Einkommen | Provision |
+| financial freedom | finanzielle Freiheit · finanziellen Freiheit | Provision |
+| unlimited | unbegrenzt · unbegrenzte · unbegrenzten · unbegrenzter · unbegrenztes · unlimitiert · grenzenlos | Provision |
+| team | Teams | Partner |
+| downline | Downlines | geworbene Kunden |

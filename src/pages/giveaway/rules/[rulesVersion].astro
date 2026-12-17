@@ -1,0 +1,14 @@
+---
+import RulesPage from '../../../layouts/giveaway-rules-page.astro';
+import { allRulesRevisions } from '../../../server/giveaway/rules-catalog.ts';
+const revision = allRulesRevisions().find(
+  (item) => item.rulesVersion === Astro.params.rulesVersion,
+);
+if (revision === undefined)
+  return new Response(null, {
+    status: 404,
+    headers: { 'X-Astro-Error': 'true' },
+  });
+---
+
+<RulesPage revision={revision} />

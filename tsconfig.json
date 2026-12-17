@@ -1,0 +1,11 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "include": [
+    ".astro/types.d.ts",
+    "src/**/*.ts",
+    "src/**/*.astro",
+    "packages/price-index/src/**/*.ts",
+    "packages/price-index/copy/**/*.ts",
+    "test/**/*.ts"
+  ]
+}

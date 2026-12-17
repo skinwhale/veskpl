@@ -1,0 +1,7 @@
+// removed by E2-07
+
+| Subject | `emailCopy.reminder.subject` | Reminder: verify your Valstara email address | Recordatorio: confirma tu dirección de email para Valstara |
+| Preheader | `emailCopy.reminder.preheader` | Confirm your address if you still want to join the waitlist. | Confirma tu dirección si aún quieres unirte a la lista de espera. |
+| Body | `emailCopy.reminder.firstLine` | Your Valstara email address is still unverified. | Tu dirección de email para Valstara aún no está confirmada. |
+| Body | `emailCopy.reminder.body` | Use the link below if you still want to join the waitlist. | Usa el enlace de abajo si aún quieres unirte a la lista de espera. |
+| Body | `emailCopy.reminder.action` | Verify email address | Confirmar mi email |

@@ -1,0 +1,447 @@
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src:
+    url('/fonts/instrument-sans-latin-wght-normal.woff2')
+      format('woff2-variations'),
+    url('/fonts/instrument-sans-latin-wght-normal.woff')
+      format('woff-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+/* The sans fallback is split by weight under one family name (D-107, D-108).
+   Regular: Arial and Liberation Sans regular, scaled to Instrument Sans
+   regular (1.014) with its 970/250 per 1000 em ascent and descent divided by
+   that scale. Semibold and bold: the original synthesised face from the
+   regular sources at 108%, which matches the semibold headings. */
+@font-face {
+  font-family: 'Instrument Sans Fallback';
+  font-weight: 400 500;
+  src:
+    local('Arial'), local('ArialMT'), local('Liberation Sans'),
+    local('LiberationSans');
+  size-adjust: 101.4%;
+  ascent-override: 95.6607%;
+  descent-override: 24.6548%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Instrument Sans Fallback';
+  font-weight: 600 700;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 108%;
+  ascent-override: 89.8148%;
+  descent-override: 23.1481%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src:
+    url('/fonts/jetbrains-mono-latin-wght-normal.woff2')
+      format('woff2-variations'),
+    url('/fonts/jetbrains-mono-latin-wght-normal.woff')
+      format('woff-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('Courier New'), local('Liberation Mono');
+  size-adjust: 99.9837%;
+  ascent-override: 102.0166%;
+  descent-override: 30.0049%;
+  line-gap-override: 0%;
+}
+
+:root {
+  /* colour */
+  --paper: #fafafa;
+  --surface: #ffffff;
+  --ink: #101014;
+  --ink-600: #55555e;
+  --ink-300: #a0a0a8;
+  --line: #e5e5e5;
+  --coral: #e8654a;
+  --coral-lift: #ff8a66;
+  --coral-tint: #fdeee9;
+  --midnight: #171733;
+  --midnight-deep: #0d0d1f;
+  --on-midnight: #fafafa;
+
+  /* functional */
+  --error: #c0392b;
+  --warning: #b7791f;
+  --success: #2e7d57;
+
+  /* roles */
+  --field: var(--ink-600);
+  --on-coral: #101014;
+  --error-text: var(--error);
+  /* E11.5-11j: a success icon on a card or notice. Dark ink, because #2E7D57 on
+     #171733 is below 3:1. */
+  --success-icon: var(--success);
+  /* E11.5-11m: a recessed fill inside a card, such as the echoed address.
+     Paper in light, midnight-deep in dark, as the canvas draws it. */
+  --well: var(--paper);
+
+  /* alpha variants of locked colours (E11.5-11j, the canvas's token delta) */
+  --on-midnight-600: rgba(250, 250, 250, 0.74);
+  --on-midnight-line: rgba(250, 250, 250, 0.12);
+  --wash: rgba(16, 16, 20, 0.05);
+  --wash-strong: rgba(16, 16, 20, 0.09);
+  --success-tint: rgba(46, 125, 87, 0.12);
+  --error-tint: rgba(192, 57, 43, 0.1);
+
+  /* type */
+  --font-sans:
+    'Instrument Sans', 'Instrument Sans Fallback', system-ui, sans-serif;
+  --font-mono:
+    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace;
+  --step-5: 2rem;
+  --leading-5: 2.5rem;
+  --step-4: 1.5rem;
+  --leading-4: 2rem;
+  --step-3: 1.25rem;
+  --leading-3: 1.75rem;
+  --step-2: 1rem;
+  --leading-2: 1.5rem;
+  --step-1: 0.875rem;
+  --leading-1: 1.25rem;
+  --step-0: 0.8125rem;
+  --leading-0: 1.125rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0;
+
+  /* E11.9-01 waitlist display scale and shared surfaces. */
+  --text-display-1: clamp(
+    2.375rem,
+    2.375rem + (100vw - 24.375rem) * 34 / 1050,
+    4.5rem
+  );
+  --leading-display-1: clamp(
+    2.5rem,
+    2.5rem + (100vw - 24.375rem) * 34 / 1050,
+    4.625rem
+  );
+  --text-display-2: clamp(
+    1.875rem,
+    1.875rem + (100vw - 24.375rem) * 18 / 1050,
+    3rem
+  );
+  --leading-display-2: clamp(
+    2.25rem,
+    2.25rem + (100vw - 24.375rem) * 16 / 1050,
+    3.25rem
+  );
+  --tracking-display: -0.025em;
+  --section-min: var(--section-min-at-width);
+  --button-tone: color-mix(in srgb, var(--ink) 8%, transparent);
+  --button-tone-hover: color-mix(in srgb, var(--ink) 14%, transparent);
+  --section-min-at-width: 0px;
+  --redesign-container-max: 80rem;
+  --panel-ground: linear-gradient(to bottom, var(--coral-tint), var(--paper));
+  --shadow-mock:
+    0 4px 10px rgba(16, 16, 20, 0.08), 0 16px 32px rgba(16, 16, 20, 0.14);
+
+  /* spacing */
+  --space-0: 0;
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --space-5: 2.5rem;
+  --space-6: 3rem;
+  --space-7: 3.5rem;
+  --space-8: 4rem;
+  --space-9: 4.5rem;
+  --space-10: 5rem;
+  --space-0-5: 0.25rem;
+  --space-0-75: 0.375rem;
+  --space-1-5: 0.75rem;
+  --space-1-75: 0.875rem;
+  --space-2-5: 1.25rem;
+
+  /* layout */
+  --container-max: 75rem;
+  --gutter: var(--space-2);
+  --gutter-wide: var(--space-4);
+  --section-gap: var(--space-8);
+  --section-gap-wide: var(--space-10);
+  --measure: 68ch;
+  /* E11.5-11s: how far a full-bleed band's paint reaches past its container
+     (the document header band, the archived-rules notice). Drawn as a shadow,
+     which never widens the page, and clipped to the band's own height. */
+  --bleed: 100vmax;
+  --grid-columns: 4;
+  --grid-columns-wide: 12;
+  --grid-gap: var(--space-2);
+  --grid-gap-wide: var(--space-3);
+  --header-height: var(--space-9);
+  --header-height-wide: var(--space-10);
+
+  /* radius */
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+  --radius-check: 4px;
+  --radius-link: 2px;
+
+  /* lines and focus */
+  --border-thin: 1px;
+  --border-check: 1.5px;
+  --border-strong: 2px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --underline-thickness: 2px;
+  --underline-offset: 3px;
+  --ring-focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--coral);
+  --ring-focus-error: 0 0 0 2px var(--surface), 0 0 0 4px var(--error);
+  --inset-line: inset 0 0 0 1px var(--line);
+  --inset-strong: inset 0 0 0 1px var(--ink-300);
+  /* E11.5-11j: an error notice's rule. An inset, because Chromium snaps a 1.5px
+     border to whole pixels. */
+  --inset-error: inset 0 0 0 1.5px var(--error);
+  /* E11.5-11f (founder-authorised 2026-10-29): the guarantee numeral ring.
+     No dark override: dark redefines --coral. */
+  --ring-numeral: inset 0 0 0 1.5px var(--coral);
+
+  /* elevation, sizing and layering */
+  --shadow-1:
+    0 1px 2px rgba(16, 16, 20, 0.05), 0 6px 16px rgba(16, 16, 20, 0.06);
+  --shadow-2:
+    0 2px 6px rgba(16, 16, 20, 0.07), 0 18px 44px rgba(16, 16, 20, 0.14);
+  --shadow-3:
+    0 10px 28px rgba(16, 16, 20, 0.16), 0 36px 80px rgba(16, 16, 20, 0.22);
+  --edge: 0 0 0 0 transparent;
+  --shadow-button: 0 1px 2px rgba(16, 16, 20, 0.14);
+  --overlay-hover: inset 0 0 0 100px rgba(16, 16, 20, 0.08);
+  --overlay-active: inset 0 0 0 100px rgba(16, 16, 20, 0.12);
+  --on-midnight-border: rgba(250, 250, 250, 0.45);
+  --on-midnight-hover: rgba(250, 250, 250, 0.08);
+  --on-midnight-active: rgba(250, 250, 250, 0.14);
+  --on-midnight-disabled: rgba(250, 250, 250, 0.45);
+  --on-midnight-disabled-border: var(--on-midnight-line);
+  --inset-on-midnight: inset 0 0 0 1px var(--on-midnight-border);
+  --inset-on-midnight-disabled: inset 0 0 0 1px
+    var(--on-midnight-disabled-border);
+  /* E11.5-11p: the guarantee promise panel's 1px alpha edge on midnight
+     (change log "Guarantee band · promises"). */
+  --inset-on-midnight-line: inset 0 0 0 1px var(--on-midnight-line);
+  --shadow-chip: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.16);
+  --banner-white: #ffffff;
+  --banner-ink: #101014;
+  --banner-tone-dark: rgba(255, 255, 255, 0.13);
+  --banner-tone-light: rgba(255, 255, 255, 0.16);
+  --banner-tone-ink: rgba(16, 16, 20, 0.1);
+  --banner-ring-dark: rgba(255, 255, 255, 0.2);
+  --banner-ring-ink: rgba(16, 16, 20, 0.14);
+  --banner-sheen: rgba(255, 255, 255, 0.14);
+  --banner-shape-t1-top: -80%;
+  --banner-shape-t1-right: -12%;
+  --banner-shape-t2-right: -20%;
+  --banner-shape-t2-bottom: -75%;
+  --banner-shape-t3-top: -140%;
+  --banner-shape-t3-left: -34%;
+  --banner-shape-t4-top: -90%;
+  --banner-shape-t4-right: 16%;
+  --banner-shape-t5-top: -64%;
+  --banner-shape-t5-right: 6%;
+  --banner-shape-t6-top: 38%;
+  --banner-shape-t6-left: 52%;
+  /* E11.5-11n: the catalogue's ring layer, placed per composition as the
+     canvas's .banner--t1 to .banner--t6 rings, one offset per side. */
+  --banner-ring-t1-right: 30%;
+  --banner-ring-t1-bottom: -70%;
+  --banner-ring-t2-right: 22%;
+  --banner-ring-t2-top: -46%;
+  --banner-ring-t3-right: -18%;
+  --banner-ring-t3-bottom: -60%;
+  --banner-ring-t4-right: -8%;
+  --banner-ring-t4-top: -24%;
+  --banner-ring-t5-right: -24%;
+  --banner-ring-t5-top: -100%;
+  --banner-ring-t6-left: 34%;
+  --banner-ring-t6-top: -40%;
+  /* E11.5-11n: the "How it works" step badge's 3px ring of the panel's
+     surface, and the dash of the connector into the optional step. */
+  --ring-badge: 0 0 0 3px var(--surface);
+  --connector-dash: 6px 6px;
+  --shadow-chip-dark:
+    0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.16);
+  --banner-edge: 0 0 0 0 transparent;
+  --banner-edge-hero: 0 0 0 0 transparent;
+  --banner-edge-hover: 0 0 0 0 transparent;
+  --shadow-sticky:
+    0 -2px 6px rgba(16, 16, 20, 0.06), 0 -16px 40px rgba(16, 16, 20, 0.14);
+  --shadow-band: none;
+  --tap-min: 2.75rem;
+  --icon-sm: 1rem;
+  --icon-md: 1.5rem;
+  --icon-lg: 2.5rem;
+  --icon-base: 1.25rem;
+  /* The heavier stroke of a glyph drawn inside a control, such as the checkbox
+     mark. A number, not a length: it is in the icon's 24-unit grid. */
+  --stroke-heavy: 2.25;
+  --star-sm: 0.75rem;
+  --star-md: 1rem;
+  --control-height: 3rem;
+  --control-inset-strong: calc(var(--space-2) - var(--border-thin));
+  --check-size: 1.25rem;
+  --check-target-offset: calc((var(--check-size) - var(--tap-min)) / 2);
+  --badge-size: 1.5rem;
+  --tile-size: 2.5rem;
+  /* E11.5-11q: the access-wave badge's four bars (the canvas's
+     .badge-wave__bars), and the 1.5px ink rule of a selected read-only
+     field (the canvas's .linkbox.is-selected). */
+  --wave-bar-width: 3px;
+  --wave-bar-gap: 2px;
+  --wave-bar-radius: 1px;
+  --inset-selected: inset 0 0 0 1.5px var(--ink);
+  /* E11.5-11r: the marketing switch's resting track, a 1.5px ring in the
+     field colour (Components.dc.html, valstara.css .switch). */
+  --inset-field: inset 0 0 0 1.5px var(--field);
+  --layer-dock: 20;
+  --layer-skip: 30;
+
+  /* motion — on bare :root only, because motion does not change with the
+     theme. The E11.5-11i values are starting values the founder tunes by
+     token edits (E11.5-12). */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-enter: 400ms;
+  --stagger: 60ms;
+  --duration-page: 200ms;
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --reveal-distance: 1.5rem;
+  --enter-distance: 0.75rem;
+  --lift: -0.125rem;
+  --press-shift: 0.0625rem;
+  --arrow-shift: 0.125rem;
+  --arrow-shift-card: 0.1875rem;
+  --error-rise: 0.25rem;
+  --spinner-opacity: 0.8;
+  --duration-spin: 800ms;
+  /* The landing hero's ambient light (2026-12-08): its one slow drift,
+     at most five seconds so nothing moves on without a pause control, and
+     how far a shape travels in it. */
+  --duration-drift: 5s;
+  --ease-drift: cubic-bezier(0.45, 0, 0.55, 1);
+  --drift-distance: 3rem;
+  --star-turn: -45deg;
+  --star-scale: 0.6;
+  --enter-scale: 0.9;
+  --reveal-range: entry 0% entry min(100% - 1px, 20vh);
+  --reveal-step: min(20%, 4vh);
+  /* E11.5-11n: a catalogue banner's tonal layer shifts by 4% of its size on
+     hover, and a "How it works" connector draws on its step's view timeline
+     from the end of the step's reveal until the step's top is at 75% of the
+     viewport height. */
+  --tone-shift: 4%;
+  --draw-range: entry min(100% - 1px, 20vh) cover 25vh;
+  /* E11.5-11o: a sequence on an element's view timeline (the "What you get"
+     referral equation) runs from --sequence-start to --sequence-end into
+     its cover range: from its top at 90% of the viewport height to its top
+     at 75%, so it is at rest well before 70%. */
+  --sequence-start: 10vh;
+  --sequence-end: 25vh;
+  /* E11.9-07: as the seller section enters, letters start in reading order
+     over 40% of the viewport. Each travels for another 30%. */
+  --seller-stagger-range: 40svh;
+  --seller-travel-range: 30svh;
+  /* E11.5-11q (founder decision 2026-11-10): how long Copy link shows
+     "Link copied." before its label returns, the canvas's 2s. */
+  --copy-confirm-hold: 2s;
+  /* E11.5-11r (founder decision 2026-11-11): the step between leaderboard
+     rows as they enter, so ten rows end by 580ms (400ms + 9 x 20ms). */
+  --stagger-row: 20ms;
+}
+
+.tabular-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme='dark'] {
+  --paper: #0f0f1a;
+  --surface: #171733;
+  --ink: #f0f0ee;
+  --ink-600: #a0a0a8;
+  --coral: #ff8a66;
+  --on-midnight: #f0f0ee;
+  --line: rgba(240, 240, 238, 0.14);
+  --coral-tint: rgba(255, 138, 102, 0.16);
+  --error-text: var(--ink);
+  --success-icon: var(--ink);
+  --well: var(--midnight-deep);
+  --text-display-1: clamp(
+    2.375rem,
+    2.375rem + (100vw - 24.375rem) * 34 / 1050,
+    4.5rem
+  );
+  --leading-display-1: clamp(
+    2.5rem,
+    2.5rem + (100vw - 24.375rem) * 34 / 1050,
+    4.625rem
+  );
+  --text-display-2: clamp(
+    1.875rem,
+    1.875rem + (100vw - 24.375rem) * 18 / 1050,
+    3rem
+  );
+  --leading-display-2: clamp(
+    2.25rem,
+    2.25rem + (100vw - 24.375rem) * 16 / 1050,
+    3.25rem
+  );
+  --tracking-display: -0.025em;
+  --section-min: var(--section-min-at-width);
+  --button-tone: color-mix(in srgb, var(--ink) 8%, transparent);
+  --button-tone-hover: color-mix(in srgb, var(--ink) 14%, transparent);
+  --panel-ground: linear-gradient(to bottom, var(--surface), var(--paper));
+  --shadow-mock:
+    0 4px 10px rgba(0, 0, 0, 0.25), 0 16px 32px rgba(0, 0, 0, 0.46);
+  --on-midnight-600: rgba(240, 240, 238, 0.74);
+  --wash: rgba(240, 240, 238, 0.06);
+  --wash-strong: rgba(240, 240, 238, 0.1);
+  --success-tint: rgba(46, 125, 87, 0.28);
+  --error-tint: rgba(192, 57, 43, 0.24);
+  --overlay-hover: inset 0 0 0 100px rgba(16, 16, 20, 0.1);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 20px 48px rgba(0, 0, 0, 0.55);
+  /* prettier-ignore */
+  --shadow-3: 0 4px 8px rgb(0 0 0 / 0.40), 0 16px 40px rgb(0 0 0 / 0.50);
+  --edge: 0 0 0 1px rgba(240, 240, 238, 0.1);
+  --banner-edge: inset 0 0 0 1px rgba(240, 240, 238, 0.1);
+  --banner-edge-hero: inset 0 0 0 1px rgba(240, 240, 238, 0.12);
+  --banner-edge-hover: inset 0 0 0 1px rgba(240, 240, 238, 0.14);
+  --shadow-chip-dark:
+    0 0 0 1px rgba(240, 240, 238, 0.18), 0 6px 14px rgba(0, 0, 0, 0.3);
+  --shadow-sticky:
+    0 -1px 0 rgba(240, 240, 238, 0.1), 0 -16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-band:
+    0 0 0 1px rgba(240, 240, 238, 0.1), 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --section-min-at-width: 100svh;
+  }
+}

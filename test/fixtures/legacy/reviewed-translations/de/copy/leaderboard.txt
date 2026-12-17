@@ -1,0 +1,35 @@
+// removed by E2-07
+
+| `leaderboardCopy.meta.title` | Valstara referral leaderboard | Valstara-Rangliste der Empfehlungen |
+| `leaderboardCopy.meta.description` | See the anonymised Valstara waitlist leaderboard, ranked by confirmed referrals. | Die anonymisierte Rangliste der Valstara-Warteliste, sortiert nach bestätigten Empfehlungen. |
+| `leaderboardCopy.heading` | Referral leaderboard | Rangliste der Empfehlungen |
+| `leaderboardCopy.introduction` | Ranked by confirmed referrals, up to the top 10. | Sortiert nach bestätigten Empfehlungen, höchstens die ersten 10. |
+| `leaderboardCopy.loading` | Loading the latest leaderboard snapshot. | Der neueste Stand der Rangliste wird geladen. |
+| `leaderboardCopy.empty` | No verified referrals appear in this snapshot yet. | In diesem Stand gibt es noch keine bestätigten Empfehlungen. |
+| `leaderboardCopy.paused` | The leaderboard is paused right now. | Die Rangliste ist gerade pausiert. |
+| `leaderboardCopy.unavailable` | The leaderboard is unavailable right now. Please check back shortly. | Die Rangliste ist gerade nicht verfügbar. Bitte schau bald wieder vorbei. |
+| `leaderboardCopy.snapshotAsOf` | Snapshot taken at | Stand vom |
+| `leaderboardCopy.snapshotAge` | `` snapshotAge(seconds: number): string { if (seconds < 60) { return `Snapshot age: ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`; } const minutes = Math.floor(seconds / 60); return `Snapshot age: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`; } `` | `` snapshotAge(seconds: number): string { if (seconds < 60) { return `Alter des Stands: ${seconds} ${seconds === 1 ? 'Sekunde' : 'Sekunden'}.`; } const minutes = Math.floor(seconds / 60); return `Alter des Stands: ${minutes} ${minutes === 1 ? 'Minute' : 'Minuten'}.`; } `` |
+| `leaderboardCopy.rankLabel` (from `rankLabel`) | Rank | Platz |
+| `leaderboardCopy.rank` | `` rank(rank: number): string { return `${rankLabel} ${rank}`; } `` | `` rank(rank: number): string { return `${rankLabel} ${rank}`; } `` |
+| `leaderboardCopy.handle` | `` handle(handle: string): string { return `Anonymous ${handle}`; } `` | `` handle(handle: string): string { return `Anonym ${handle}`; } `` |
+| `leaderboardCopy.confirmedReferralsLabel` (from `confirmedReferralsLabel`) | `` confirmedReferralsLabel `` | `` confirmedReferralsLabel `` |
+| `leaderboardCopy.confirmedReferrals` | `` confirmedReferrals(count: number): string { return `${count} ${confirmedReferralsLabel(count)}`; } `` | `` confirmedReferrals(count: number): string { return `${count} ${confirmedReferralsLabel(count)}`; } `` |
+| `leaderboardPanelCopy.counts.heading` | What counts | Was zählt |
+| `leaderboardPanelCopy.counts.lines[0]` | Only referrals who verified their email address count. | Es zählen nur Empfehlungen, die ihre E-Mail-Adresse bestätigt haben. |
+| `leaderboardPanelCopy.counts.lines[1]` | Counts are exact, and every person is shown as an anonymous handle. | Die Zahlen sind exakt, und jede Person erscheint unter einem anonymen Namen. |
+| `leaderboardPanelCopy.cta.heading` | Get your own referral link | Hol dir deinen eigenen Einladungslink |
+| `leaderboardPanelCopy.cta.join` | Join the waitlist | Auf die Warteliste |
+| `leaderboardPanelCopy.cta.member` | Already joined? Open your status page from the link in our emails. | Schon eingetragen? Öffne deine Statusseite über den Link in unseren E-Mails. |
+
+## Helpers the German templates use
+
+These declarations sit at the top of the German module, outside the exported copy, exactly as below.
+
+```ts
+const rankLabel = 'Platz';
+
+function confirmedReferralsLabel(count: number): string {
+  return `bestätigte ${count === 1 ? 'Empfehlung' : 'Empfehlungen'}`;
+}
+```

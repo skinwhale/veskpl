@@ -1,0 +1,593 @@
+---
+import Container from '../components/container.astro';
+import Icon from '../components/icon.astro';
+import CloseSection from '../components/landing/close-section.astro';
+import FaqSection from '../components/landing/faq-section.astro';
+import HeroPriceCards from '../components/landing/hero-price-cards.astro';
+import ProductsSection from '../components/landing/products-section.astro';
+import GuaranteeSection from '../components/landing/guarantee-section.astro';
+import GuaranteeText from '../components/landing/guarantee-text.astro';
+import SellerSection from '../components/landing/seller-section.astro';
+import StepsSection from '../components/landing/steps-section.astro';
+import RewardsSection from '../components/landing/rewards-section.astro';
+import landingHeroContent from '../content/landing-hero.json';
+import { svgIntrinsicSize } from '../components/provider-banner.ts';
+import { checkHeroLead, parseLandingHero } from '../content/landing-hero.ts';
+import { resolveSupportPhoto } from '../content/support-photo.ts';
+import providerData from '../content/provider-showcase.json';
+import type { Provider } from '../content/provider-showcase.ts';
+import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
+import SignupForm from '../islands/SignupForm.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  hasNonDefaultFlagState,
+  landingCacheVary,
+  landingFlagGeneration,
+} from '../server/cache/landing.ts';
+import { landingReferralField } from '../server/cache/render.ts';
+import { getConfig } from '../server/config.ts';
+import { getFlagService } from '../server/flags/app-service.ts';
+import { campaignFlagRegistry } from '../server/flags/registry.ts';
+import { giveawayBoxPolicy } from '../server/giveaway/age-policy.ts';
+import { landingGiveaway } from '../server/giveaway/landing-presentation.ts';
+import { currentRules } from '../server/giveaway/rules-catalog.ts';
+import { bundledPriceSite } from '../server/prices/bundled.ts';
+import { resolveHeroCards } from '../server/prices/hero.ts';
+import {
+  ladderPresentationFor,
+  landingEarlyAccessLine,
+  landingFaq,
+  landingHeroNote,
+  landingLaunchLine,
+  landingRewardLadder,
+  landingReferralProgress,
+} from '../server/referral/ladder-presentation.ts';
+import {
+  createReferralCaptureService,
+  referralPrefill,
+} from '../server/referral/capture.ts';
+import { pageCopy } from '../server/languages/copy.ts';
+
+const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
+  landingCopy: englishLandingCopy,
+});
+
+const flags = await getFlagService().list();
+const enabled = (key: keyof typeof campaignFlagRegistry) =>
+  flags.find((flag) => flag.key === key)?.enabled ?? campaignFlagRegistry[key];
+const signupEnabled = enabled('signup.enabled');
+const referralEnabled = enabled('referral.enabled');
+const giveawayEnabled = enabled('giveaway.open');
+const ageThirteen = enabled('waitlist.age_13');
+const leaderboardEnabled = enabled('leaderboard.public');
+const rules = giveawayEnabled ? currentRules() : null;
+const providers = providerData as Provider[];
+// The logos' declared sizes, bundled at build time, so each hero image
+// reserves its box before it loads (no layout shift).
+const logoSources = import.meta.glob<string>('/public/images/providers/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+// The three cards of three products. No price, discount or discount range
+// renders while landing.offers is off.
+const offersOn = enabled('landing.offers');
+const heroContent = parseLandingHero(landingHeroContent, providers);
+const heroCards = resolveHeroCards({
+  site: bundledPriceSite(Astro.locals.pageLanguage),
+  content: heroContent,
+  providers,
+  offersOn,
+  logoSize: (logo) => {
+    const source = logoSources[`/public${logo}`];
+    return source === undefined ? null : svgIntrinsicSize(source);
+  },
+});
+const ladder = ladderPresentationFor(Astro.locals.pageLanguage);
+const heroNote = landingHeroNote(ladder);
+const earlyAccessLine = landingEarlyAccessLine(referralEnabled, ladder);
+checkHeroLead(landingCopy.hero.leadProviders, providers);
+const heroHeading = offersOn
+  ? landingCopy.hero.heading(heroContent.discount)
+  : landingCopy.hero.headingWithoutOffers;
+const heroLeadLine = landingCopy.hero.lead(
+  landingCopy.hero.leadProviders,
+  heroContent.moreProducts,
+);
+const closeHeading = offersOn
+  ? landingCopy.final.heading(heroContent.discount)
+  : landingCopy.final.headingWithoutOffers;
+const rewards = landingRewardLadder(ladder);
+const boxPolicy =
+  rules &&
+  (await giveawayBoxPolicy({ isEnabled: async (key) => enabled(key) }, rules));
+const giveaway =
+  rules &&
+  boxPolicy &&
+  landingGiveaway(rules, referralEnabled, boxPolicy, Astro.locals.pageLanguage);
+const referralProgress = referralEnabled
+  ? landingReferralProgress(ladder)
+  : null;
+// The questions (E11.9-11): each that states a reward or the giveaway
+// follows its flag, with the figures this page already computes.
+const faqItems = landingFaq(
+  {
+    referralEnabled,
+    giveawayOpen: giveawayEnabled,
+    rules,
+    boxPolicy,
+  },
+  ladder,
+);
+// P14: the support photograph, once the founder commits it to
+// src/assets/support/ (src/content/support-photo.ts); until then, none.
+const supportPhoto = resolveSupportPhoto(
+  import.meta.glob('/src/assets/support/*.{avif,jpeg,jpg,png,webp}', {
+    import: 'default',
+    eager: true,
+  }),
+);
+
+const signedReferralCapture = landingReferralField(
+  createReferralCaptureService(getConfig().referralSigningSecret),
+  Astro.url,
+  flags,
+);
+const prefill =
+  signupEnabled && referralEnabled
+    ? referralPrefill(Astro.url.searchParams.get('ref'))
+    : undefined;
+const flagGeneration = landingFlagGeneration(flags);
+// The origin render cache (G7-1-I4) stores this render under the generation
+// it was rendered for, and substitutes each request's own signed field.
+Astro.locals.renderCache = {
+  generation: flagGeneration,
+  field: signedReferralCapture,
+  ...(prefill === undefined ? {} : { prefill }),
+};
+const hasReferralQuery = Astro.url.searchParams.has('ref');
+const bypassLandingCache = hasReferralQuery || hasNonDefaultFlagState(flags);
+Astro.response.headers.set(
+  'Cache-Control',
+  bypassLandingCache ? 'private, no-store' : 'public, max-age=0, s-maxage=10',
+);
+Astro.response.headers.set('Vary', landingCacheVary);
+Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
+---
+
+<BaseLayout
+  title={landingCopy.meta.title}
+  description={landingCopy.meta.description}
+>
+  {signupEnabled && <Fragment slot="banner">{earlyAccessLine}</Fragment>}
+  <div class="landing">
+    <section id="join" class="landing-hero" aria-labelledby="landing-title">
+      {
+        /*
+          The hero's ambient light (2026-12-08): four soft shapes in the
+          brand's coral and midnight drifting slowly behind the content, so
+          the first screen is not flat. Decorative; still under reduced
+          motion. Each drifts once and rests within five seconds, so no
+          motion runs on without a pause control (design rule 12, WCAG
+          2.2.2).
+        */
+      }
+      <div class="landing-hero__ambient" aria-hidden="true">
+        <span class="landing-hero__light landing-hero__light--one"></span>
+        <span class="landing-hero__light landing-hero__light--two"></span>
+        <span class="landing-hero__light landing-hero__light--three"></span>
+        <span class="landing-hero__light landing-hero__light--four"></span>
+      </div>
+      <Container class="landing-hero__container">
+        <div class="landing-hero__copy">
+          {
+            /*
+            The centred hero and its first-paint entrance, on E11.5-11i's
+            data-enter rules: the H1 (0), the lead (1), the note (2), then the
+            form (3). The H1 and the form only rise, so they are visible and
+            usable from first paint. The frame never waits.
+          */
+          }
+          <h1 id="landing-title" data-enter="shift" style="--enter-index: 0">
+            {heroHeading}
+          </h1>
+          <p class="landing-hero__body" data-enter style="--enter-index: 1">
+            <GuaranteeText text={heroLeadLine} />
+          </p>
+          {
+            signupEnabled ? (
+              <>
+                <p
+                  class="landing-hero__note"
+                  data-enter
+                  style="--enter-index: 2"
+                >
+                  <Icon name="check-circle" size="sm" />
+                  <span>{heroNote}</span>
+                </p>
+                <SignupForm
+                  signedReferralCapture={signedReferralCapture}
+                  referralPrefill={prefill}
+                  giveawayEnabled={giveawayEnabled}
+                  ageThirteen={ageThirteen}
+                />
+              </>
+            ) : (
+              <div class="landing-paused" role="status">
+                <div class="landing-paused__head">
+                  <span class="landing-paused__tile">
+                    <Icon name="pause" size="md" />
+                  </span>
+                  <h2>{landingCopy.paused.heading}</h2>
+                </div>
+                <p>{landingCopy.paused.body}</p>
+              </div>
+            )
+          }
+        </div>
+        {
+          /*
+            The three cards of products and the lines around them, on the
+            hero's own ground (2026-12-08: no midnight panel).
+          */
+        }
+        <div class="landing-hero__frame">
+          <HeroPriceCards hero={heroCards} />
+        </div>
+      </Container>
+    </section>
+
+    <ProductsSection providers={providers} />
+
+    <SellerSection />
+
+    <GuaranteeSection />
+
+    <StepsSection {referralProgress} />
+
+    <RewardsSection
+      {rewards}
+      {giveaway}
+      {referralEnabled}
+      {leaderboardEnabled}
+      discount={offersOn ? heroContent.discount : null}
+    />
+
+    <FaqSection items={faqItems} photo={supportPhoto} />
+
+    {
+      signupEnabled && (
+        <CloseSection
+          heading={closeHeading}
+          launch={landingLaunchLine(ladder)}
+          note={heroNote}
+        >
+          <SignupForm
+            variant="close"
+            signedReferralCapture={signedReferralCapture}
+            referralPrefill={prefill}
+            giveawayEnabled={giveawayEnabled}
+            ageThirteen={ageThirteen}
+          />
+        </CloseSection>
+      )
+    }
+  </div>
+</BaseLayout>
+
+<style>
+  .landing {
+    margin-inline: calc(-1 * var(--space-3));
+    margin-block-start: calc(-1 * var(--space-4));
+  }
+  .landing :global(h1),
+  .landing :global(h2),
+  .landing :global(h3),
+  .landing :global(p) {
+    margin-block-start: var(--space-0);
+  }
+  .landing :global(h1) {
+    font-size: var(--step-5);
+    font-weight: var(--weight-bold);
+    line-height: var(--leading-5);
+    letter-spacing: var(--tracking-tight);
+  }
+  .landing :global(h2) {
+    font-size: var(--step-4);
+    line-height: var(--leading-4);
+  }
+  .landing :global(h3) {
+    font-size: var(--step-3);
+    line-height: var(--leading-3);
+  }
+  /*
+    The centred hero on the redesign container (at most 1280px, 24px gutters).
+    The H1, the lead, the note and the form stand centred in one column; the
+    frame of product cards spans the container under them. The hero takes its
+    natural height.
+  */
+  .landing-hero {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    position: relative;
+    /* The hero is its own stacking context, and the signup island's mobile
+       dock is fixed inside it: at the dock's layer the whole hero paints
+       above the later sections, so no positioned card, title or progress bar
+       below crosses the dock. The hero clips its own overflow, so nothing
+       else of it can cover those sections. */
+    z-index: var(--layer-dock);
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+    padding-block: var(--space-3);
+    text-align: center;
+  }
+  /*
+    The ambient light: each shape a soft radial glow fading to nothing,
+    sized and placed in proportion to the hero, under the content.
+  */
+  .landing-hero__ambient {
+    position: absolute;
+    inset: var(--space-0);
+    overflow: clip;
+    pointer-events: none;
+  }
+  /* The content paints over the light, which comes first. */
+  .landing-hero > :global(.container) {
+    position: relative;
+  }
+  .landing-hero__light {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: var(--radius-pill);
+  }
+  .landing-hero__light--one {
+    inset-block-start: calc(12% * -1);
+    inset-inline-start: calc(14% * -1);
+    inline-size: max(55%, calc(var(--space-10) * 5));
+    background-image: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--coral-lift) 26%, transparent),
+      transparent
+    );
+  }
+  .landing-hero__light--two {
+    inset-block-start: calc(6% * -1);
+    inset-inline-end: calc(16% * -1);
+    inline-size: max(50%, calc(var(--space-10) * 4));
+    background-image: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--midnight) 14%, transparent),
+      transparent
+    );
+  }
+  .landing-hero__light--three {
+    inset-block-start: calc(34%);
+    inset-inline-start: calc(24%);
+    inline-size: max(52%, calc(var(--space-10) * 5));
+    background-image: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--coral) 12%, transparent),
+      transparent
+    );
+  }
+  .landing-hero__light--four {
+    inset-block-end: calc(10% * -1);
+    inset-inline-end: calc(2%);
+    inline-size: max(34%, calc(var(--space-10) * 3));
+    background-image: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--coral-lift) 20%, transparent),
+      transparent
+    );
+  }
+  /*
+    Each shape drifts once to its own point and rests there, each over its
+    own share of --duration-drift (at most five seconds), so the four never
+    move in step and nothing loops. Only transforms run.
+  */
+  @media (prefers-reduced-motion: no-preference) {
+    .landing-hero__light {
+      animation-name: landing-hero-drift;
+      animation-duration: var(--duration-drift);
+      animation-timing-function: var(--ease-drift);
+      animation-fill-mode: forwards;
+    }
+    .landing-hero__light--one {
+      --drift-x: var(--drift-distance);
+      --drift-y: calc(var(--drift-distance) * 0.75);
+      --drift-scale: 1.12;
+    }
+    .landing-hero__light--two {
+      --drift-x: calc(var(--drift-distance) * -1.25);
+      --drift-y: var(--drift-distance);
+      --drift-scale: 0.9;
+      animation-duration: calc(var(--duration-drift) * 0.9);
+    }
+    .landing-hero__light--three {
+      --drift-x: calc(var(--drift-distance) * -1.5);
+      --drift-y: calc(var(--drift-distance) * -0.75);
+      --drift-scale: 1.18;
+      animation-duration: calc(var(--duration-drift) * 0.8);
+    }
+    .landing-hero__light--four {
+      --drift-x: calc(var(--drift-distance) * -1);
+      --drift-y: calc(var(--drift-distance) * -1.25);
+      --drift-scale: 1.1;
+      animation-duration: calc(var(--duration-drift) * 0.7);
+    }
+  }
+  @keyframes landing-hero-drift {
+    to {
+      translate: var(--drift-x) var(--drift-y);
+      scale: var(--drift-scale);
+    }
+  }
+  .landing-hero > :global(.container) {
+    flex: 1 1 auto;
+  }
+  .landing-hero :global(.landing-hero__container) {
+    display: flex;
+    flex-direction: column;
+  }
+  .landing-hero__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+  .landing-hero h1,
+  .landing-hero :global(p) {
+    margin-block-end: var(--space-0);
+  }
+  /*
+    The display line height is tighter than the face's content area, so the
+    last line's descenders reach about a tenth of the size below the line
+    box; the H1's own bottom padding holds them, so its text never overflows
+    its box.
+  */
+  /*
+    The hero's vertical rhythm (founder, 2026-12-04): each step down the
+    column, title, lead, note and form, has room of its own, and the
+    widths from 48rem take the larger steps.
+  */
+  .landing-hero h1 {
+    margin-block-start: var(--space-2);
+    padding-block-end: calc(var(--text-display-1) / 10);
+    font-size: var(--text-display-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-1);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+  /* Under .landing-hero so it outranks the page's paragraph reset. */
+  .landing-hero .landing-hero__body {
+    max-inline-size: calc(var(--space-10) * 9);
+    margin-block-start: var(--space-2);
+    color: var(--ink-600);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: balance;
+    text-rendering: geometricPrecision;
+  }
+  /* The form, or the paused panel in its place, at most 560px wide. */
+  .landing-hero :global(valstara-signup-form),
+  .landing-paused {
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-10) * 7);
+    margin-block-start: var(--space-2);
+  }
+  /*
+    The lead, the note and the field hint render at their exact scaled size,
+    not a hinted whole-pixel one, so these centred lines keep their place
+    when the web font swaps in (D-108).
+  */
+  /*
+    The note reads as the form's own label (founder, 2026-12-08): it takes
+    the form's width and starts on the email field's left edge, the check
+    first, 8px above the field, so it belongs to the field and not to the
+    centred lines above it.
+  */
+  .landing-hero .landing-hero__note {
+    box-sizing: border-box;
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-10) * 7);
+    margin-block-start: var(--space-4);
+    color: var(--ink-600);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+    text-align: start;
+    text-rendering: geometricPrecision;
+  }
+
+  .landing-hero__note :global(.icon) {
+    flex: none;
+    color: var(--success-icon);
+  }
+
+  .landing-hero .landing-hero__note + :global(valstara-signup-form) {
+    margin-block-start: var(--space-1);
+  }
+  /* The product cards stand on the hero's ground, under the form. */
+  .landing-hero__frame {
+    margin-block-start: var(--space-5);
+  }
+  /*
+    The paused panel (state 17, Hero.dc.html, E11.5-11m) is the signup
+    form's success panel with the pause icon: a surface card, radius 12,
+    --shadow-2, 24px padding (32px from 48rem), a
+    column holding the head (the 48px neutral tile and the 24/32 600
+    heading, 16px apart and centred on each other) and, 12px below, the
+    16/24 ink-600 body, at most 32rem wide. Since E11.9-05 it is centred,
+    as the success panel is.
+  */
+  .landing-paused {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-3);
+    text-align: center;
+    background-color: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
+  }
+  .landing-paused__head {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+  .landing-paused__tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    color: var(--ink);
+    background-color: var(--wash);
+    border-radius: var(--radius-control);
+  }
+  .landing-paused h2 {
+    margin: var(--space-0);
+    text-wrap: balance;
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+    letter-spacing: var(--tracking-tight);
+  }
+  .landing-hero .landing-paused p {
+    max-inline-size: calc(var(--space-8) * 8);
+    margin: var(--space-1-5) var(--space-0) var(--space-0);
+    color: var(--ink-600);
+    text-wrap: pretty;
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+  }
+  @media (min-width: 48rem) {
+    .landing-hero h1 {
+      margin-block-start: var(--space-4);
+    }
+    .landing-hero__frame {
+      margin-block-start: var(--space-8);
+    }
+    .landing-hero .landing-hero__note {
+      margin-block-start: var(--space-5);
+    }
+    .landing-hero .landing-hero__body {
+      margin-block-start: var(--space-3);
+      font-size: var(--step-3);
+      line-height: var(--leading-3);
+    }
+    .landing-paused {
+      padding: var(--space-4);
+    }
+  }
+</style>

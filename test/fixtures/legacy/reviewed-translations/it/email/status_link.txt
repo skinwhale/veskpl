@@ -1,0 +1,6 @@
+// removed by E2-07
+
+| Subject | `emailCopy.statusLink.subject` | Your Valstara waitlist status link | Il tuo link personale per la lista d'attesa di Valstara |
+| Preheader | `emailCopy.statusLink.preheader` | Your private link to view your waitlist status. | Il tuo link privato per vedere il tuo stato nella lista d'attesa. |
+| Body | `emailCopy.statusLink.firstLine` | Here is your private waitlist status link. | Ecco il tuo link privato per vedere il tuo stato nella lista d'attesa. |
+| Body | `emailCopy.statusLink.body` | This link expires 30 days after it was issued. You can request another if it expires. | Questo link scade 30 giorni dopo essere stato creato. Se scade, puoi chiederne un altro. |

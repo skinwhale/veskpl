@@ -1,0 +1,117 @@
+---
+import Container from '../container.astro';
+import TextLink from '../text-link.astro';
+import GuaranteePromise from './guarantee-promise.astro';
+import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
+import { pageCopy } from '../../server/languages/copy.ts';
+import { localPageHref } from '../../server/languages/routes.ts';
+
+const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
+  landingCopy: englishLandingCopy,
+});
+
+const { heading, intro, promises, link } = landingCopy.trust;
+---
+
+{
+  /*
+  The section is solid midnight from its first pixel. The heading, then the
+  cards in order, rise as they enter (motion.css), so it reads top to bottom.
+*/
+}
+<section id="guarantee" aria-labelledby="guarantee-title">
+  <Container class="wrap guarantee__layout">
+    <h2 class="guarantee__heading" id="guarantee-title" data-reveal>
+      <span class="guarantee__name">{heading}</span>{' '}
+      <span class="guarantee__intro">{intro}</span>
+    </h2>
+    <ol class="landing-guarantee" role="list">
+      {
+        promises.map((_promise, index) => (
+          <li
+            class="guarantee__card"
+            data-reveal
+            style={`--reveal-index: ${index}`}
+          >
+            <GuaranteePromise index={index} heading />
+          </li>
+        ))
+      }
+    </ol>
+    <div class="guarantee__action">
+      <TextLink
+        href={localPageHref(Astro.locals.pageLanguage, '/guarantee')}
+        variant="on-midnight"
+        class="landing-guarantee__link"
+        arrow
+      >
+        {link}
+      </TextLink>
+    </div>
+  </Container>
+</section>
+
+<style>
+  #guarantee {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    box-sizing: border-box;
+    display: grid;
+    align-items: center;
+    overflow: clip;
+    min-block-size: var(--section-min);
+    padding-block: var(--section-gap);
+    color: var(--on-midnight);
+    background: var(--midnight);
+  }
+
+  #guarantee :global(.guarantee__layout) {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  #guarantee .guarantee__heading {
+    max-inline-size: calc(var(--space-10) * 10);
+    margin: var(--space-0);
+    padding-block-end: var(--space-0-5);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  .guarantee__intro {
+    color: var(--on-midnight-600);
+  }
+
+  .landing-guarantee {
+    display: grid;
+    gap: var(--space-3);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+
+  .guarantee__card {
+    min-inline-size: var(--space-0);
+  }
+
+  .guarantee__action :global(.landing-guarantee__link) {
+    min-block-size: var(--tap-min);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+  }
+
+  @media (min-width: 64rem) {
+    #guarantee {
+      padding-block: var(--section-gap-wide);
+    }
+
+    .landing-guarantee {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

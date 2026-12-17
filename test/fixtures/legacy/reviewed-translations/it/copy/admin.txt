@@ -1,0 +1,51 @@
+// removed by E2-07
+
+| `adminCopy.authenticationRequired` | Authentication required. | Serve l'autenticazione. |
+| `adminCopy.invalidRequest` | The request could not be processed. | Non è stato possibile elaborare la richiesta. |
+| `adminCopy.temporarilyUnavailable` | The review queue is temporarily unavailable. | La coda di revisione è temporaneamente non disponibile. |
+| `adminCopy.exportUnavailable` | The export is temporarily unavailable. | L'esportazione è temporaneamente non disponibile. |
+| `adminCopy.healthUnavailable` | The health view is temporarily unavailable. | La vista sullo stato del sistema è temporaneamente non disponibile. |
+| `adminCopy.referralVoidInvalid` | Send a subscriber id and a reason: one line of 1 to 200 characters, with no email or IP address. | Invia l'id di un iscritto e un motivo: una riga da 1 a 200 caratteri, senza indirizzi email o IP. |
+| `adminCopy.referralNotFound` | No referral exists for that subscriber. | Non esiste nessun invito per questo iscritto. |
+| `adminCopy.referralAlreadyVoided` | That referral is already voided. | Questo invito è già annullato. |
+| `adminCopy.referralNotVoided` | That referral is not voided. | Questo invito non è annullato. |
+| `adminCopy.referralNotChangeable` | That referral cannot be changed: it was rejected, or its referrer is disqualified, being erased or erased. | Questo invito non si può modificare: è stato respinto, oppure chi l'ha inviato è squalificato, in fase di cancellazione o già cancellato. |
+| `adminCopy.referralVoidUnavailable` | The referral command is temporarily unavailable. | Il comando sugli inviti è temporaneamente non disponibile. |
+| `adminCopy.partnerInput.partnerId` | Name the partner by its id. | Indica il partner con il suo id. |
+| `adminCopy.partnerInput.actor` | A human actor is required. | Serve un operatore umano. |
+| `adminCopy.partnerInput.date` | Write the date as YYYY-MM-DD, using a real calendar date. | Scrivi la data nel formato YYYY-MM-DD, con una data di calendario reale. |
+| `adminCopy.partnerInput.contractVersion` | A contract version is 1 to 50 letters, digits, dots, dashes or underscores, starting with a letter or digit. It cannot contain an IP address. | Una versione del contratto ha da 1 a 50 lettere, cifre, punti, trattini o trattini bassi, e inizia con una lettera o una cifra. Non può contenere un indirizzo IP. |
+| `adminCopy.partnerInput.contractReference` | A contract reference is one line of 1 to 200 characters, with no email or IP address. | Un riferimento del contratto è una riga da 1 a 200 caratteri, senza indirizzi email o IP. |
+| `adminCopy.partnerInput.signedInFuture` | A contract cannot be signed in the future. | Un contratto non può essere firmato in una data futura. |
+| `adminCopy.partnerInput.signedBeforeSent` | A contract cannot be signed before it was sent. | Un contratto non può essere firmato prima di essere stato inviato. |
+| `adminCopy.partnerInput.status` | A status is one of applied, approved, contract\_sent, active, paused, terminated or rejected. | Uno stato è uno tra applied, approved, contract\_sent, active, paused, terminated o rejected. |
+| `adminCopy.partnerInput.type` | A type is one of standard, student\_ambassador or creator. | Un tipo è uno tra standard, student\_ambassador o creator. |
+| `adminCopy.partnerInput.university` | A student ambassador needs a university: one line of 1 to 200 characters, with no email or IP address. | Uno student ambassador deve indicare un'università: una riga da 1 a 200 caratteri, senza indirizzi email o IP. |
+| `adminCopy.partnerInput.universityNotAllowed` | Only a student ambassador takes a university. | Solo uno student ambassador può indicare un'università. |
+| `adminCopy.partnerInput.notes` | Notes are 1 to 2,000 characters, with no email or IP address. | Le note hanno da 1 a 2.000 caratteri, senza indirizzi email o IP. |
+| `adminCopy.partnerListInvalid` | Filter by status, type, since (YYYY-MM-DD), stale=true or after, each at most once. | Filtra per status, type, since (YYYY-MM-DD), stale=true o after, ognuno al massimo una volta. |
+| `adminCopy.partnerBodyInvalid` | The request body does not match this partner command. | Il corpo della richiesta non corrisponde a questo comando partner. |
+| `adminCopy.partnerNotFound` | No partner application exists with that id. | Non esiste nessuna candidatura partner con questo id. |
+| `adminCopy.partnerPurged` | That application’s personal data has been purged, so it cannot change. | I dati personali di questa candidatura sono stati eliminati, quindi non può cambiare. |
+| `adminCopy.partnerWrongStatus` | `` (status: string) => `That command does not apply to a partner whose status is ${status}.` `` | `` (status: string) => `Questo comando non vale per un partner con stato ${status}.` `` |
+| `adminCopy.partnerCodeRefusal.format` | That code is not 4 to 16 letters and digits. | Questo codice non ha da 4 a 16 lettere e cifre. |
+| `adminCopy.partnerCodeRefusal.blocked` | That code is on the blocklist. | Questo codice è nella lista dei codici bloccati. |
+| `adminCopy.partnerCodeRefusal.taken` | That code is already registered. | Questo codice è già registrato. |
+| `adminCopy.partnerCodeAlternatives` | `` (alternatives: readonly string[]) => alternatives.length === 0 ? 'No alternative is available.' : `Available instead: ${alternatives.join(', ')}.` `` | `` (alternatives: readonly string[]) => alternatives.length === 0 ? 'Non ci sono alternative disponibili.' : `Disponibili al suo posto: ${alternatives.join(', ')}.` `` |
+| `adminCopy.partnerUnavailable` | The partner command is temporarily unavailable. | Il comando partner è temporaneamente non disponibile. |
+| `adminCopy.partnerExportUnavailable` | The partners export is temporarily unavailable. | L'esportazione dei partner è temporaneamente non disponibile. |
+| `adminCopy.partnerAnnouncement.bodyInvalid` | Send { "id": "\<announcement id\>" } and, for a dry run, "dry\_run": true. | Invia { "id": "\<announcement id\>" } e, per una prova senza invio, "dry\_run": true. |
+| `adminCopy.partnerAnnouncement.notFound` | No announcement exists with that id in src/content/partner-announcements/. | In src/content/partner-announcements/ non esiste nessun annuncio con questo id. |
+| `adminCopy.partnerAnnouncement.invalid` | `` (problems: readonly string[]) => `That announcement breaks its rules: ${problems.join('; ')}.` `` | `` (problems: readonly string[]) => `Questo annuncio non rispetta le sue regole: ${problems.join('; ')}.` `` |
+| `adminCopy.partnerAnnouncement.flagsOff` | `` (flags: readonly string[]) => `Nothing was queued: these flags are off: ${flags.join(', ')}.` `` | `` (flags: readonly string[]) => `Nessun invio in coda: questi flag sono disattivati: ${flags.join(', ')}.` `` |
+| `adminCopy.partnerAnnouncement.unavailable` | The announcement command is temporarily unavailable. | Il comando sugli annunci è temporaneamente non disponibile. |
+| `adminCopy.trustLedgerFigures.query` | Name one month as month=YYYY-MM, and nothing else. | Indica un solo mese come month=YYYY-MM, e nient'altro. |
+| `adminCopy.trustLedgerFigures.futureMonth` | That month has not begun, so it has no figures yet. | Questo mese non è ancora iniziato, quindi non ha ancora dati. |
+| `adminCopy.trustLedgerFigures.actor` | A human actor is required. | Serve un operatore umano. |
+| `adminCopy.trustLedgerFigures.unavailable` | The Trust Ledger figures are temporarily unavailable. | I dati del Trust Ledger sono temporaneamente non disponibili. |
+| `adminCopy.sourceReport.query` | Name the range as from=YYYY-MM-DD and to=YYYY-MM-DD, each once, and nothing else. | Indica l'intervallo come from=YYYY-MM-DD e to=YYYY-MM-DD, ognuno una volta, e nient'altro. |
+| `adminCopy.sourceReport.range` | The range must run from a real calendar date to the same date or a later one. | L'intervallo deve andare da una data di calendario reale alla stessa data o a una successiva. |
+| `adminCopy.sourceReport.tooManyRows` | That range holds more rows than one report prints. Choose a shorter range. | Questo intervallo ha più righe di quante ne stampi un solo report. Scegli un intervallo più breve. |
+| `adminCopy.sourceReport.actor` | A human actor is required. | Serve un operatore umano. |
+| `adminCopy.sourceReport.unavailable` | The source report is temporarily unavailable. | Il report sulle provenienze è temporaneamente non disponibile. |
+| `adminCopy.sourceReport.retention` | UTM values are kept for 12 months, so this report covers only signups whose values are still held. Erased members and pending erasures are not counted. | Conserviamo i valori UTM per 12 mesi, quindi questo report copre solo le iscrizioni di cui conserviamo ancora i valori. Non conta i membri cancellati né le cancellazioni in corso. |

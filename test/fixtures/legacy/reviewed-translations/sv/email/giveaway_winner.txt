@@ -1,0 +1,7 @@
+// removed by E2-07
+
+| Subject | `emailCopy.winner.subject` | Response needed for your provisional giveaway award | Svar behövs för din preliminära vinst i utlottningen |
+| Preheader | `emailCopy.winner.preheader` | Complete the winner checks before the response deadline. | Slutför vinnarkontrollerna innan tiden för att svara går ut. |
+| Body | `emailCopy.winner.firstLine` | You are a provisional Valstara giveaway winner. | Du är preliminär vinnare i Valstaras utlottning. |
+| Body | `emailCopy.winner.deadline` | `` (date: Date) => `Respond by ${date.toISOString()} to complete the winner checks in Section 9 of the giveaway rules.` `` | `` (date: Date) => `Svara senast ${date.toISOString()} för att slutföra vinnarkontrollerna i avsnitt 9 i reglerna för utlottningen.` `` |
+| Body | `emailCopy.winner.action` | Respond to your provisional award | Svara om din preliminära vinst |

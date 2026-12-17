@@ -1,0 +1,95 @@
+name: Velskins main image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'infra/**'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  ASTRO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  build-and-push:
+    name: Build and push SHA image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Derive lowercase GHCR image name
+        id: image
+        shell: bash
+        run: |
+          image_name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/velskins-prelaunch"
+          echo "name=${image_name}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4
+
+      - name: Build the image locally for the smoke start
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Set up Node for the smoke start
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22.23.5
+
+      # The maintenance worker runs from TypeScript source in the image, so a
+      # module missing from the runtime stage only fails when it starts. Nothing
+      # is pushed unless it starts and stays up (QA gate 7, G7-1-B1).
+      - name: Smoke-start the image's maintenance worker
+        run: node infra/compose/assert-maintenance-start.mjs "${{ steps.image.outputs.name }}:${{ github.sha }}"
+
+      # One plain image manifest per commit, never an index with attestation
+      # children: the retention step below counts every manifest as a
+      # package version, so it deleted children that tagged indexes still
+      # referenced and left no tag pullable (found on the host in E12-02).
+      # The revision label makes each commit's manifest unique, so a rebuild
+      # of an unchanged image cannot attach the newest tag to an old version
+      # that retention then removes.
+      - name: Build and push immutable image
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Keep only the newest three images
+        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5
+        with:
+          owner: ${{ github.repository_owner }}
+          package-name: velskins-prelaunch
+          package-type: container
+          min-versions-to-keep: 3
+          token: ${{ secrets.GITHUB_TOKEN }}

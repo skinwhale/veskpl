@@ -1,0 +1,82 @@
+// removed by E2-07
+
+| `memberStatusCopy.authenticated.body` | This private page shows the waitlist details attached to this link. | Den här privata sidan visar uppgifterna på väntelistan som hör till den här länken. |
+| `memberStatusCopy.authenticated.confirmedReferrals` | Confirmed referrals | Bekräftade värvningar |
+| `memberStatusCopy.authenticated.entries` | Giveaway entries | Lotter i utlottningen |
+| `memberStatusCopy.authenticated.giveaway` | Giveaway | Utlottning |
+| `memberStatusCopy.authenticated.notEntered` | Not entered | Inte med |
+| `memberStatusCopy.authenticated.heading` | Your waitlist status | Din status på väntelistan |
+| `memberStatusCopy.authenticated.rank` | Your rank | Din placering |
+| `memberStatusCopy.authenticated.rankUnavailable` | Not currently ranked | Ingen placering just nu |
+| `memberStatusCopy.authenticated.status` | Status | Status |
+| `memberStatusCopy.authenticated.statusValues.verified` | Verified | Bekräftad |
+| `memberStatusCopy.authenticated.wave` | Your access | Din tillgång |
+| `memberStatusCopy.authenticated.earlyAccess` | Early access | Tidig tillgång |
+| `memberStatusCopy.authenticated.earlyAccessNotYet` | Not yet | Inte än |
+| `memberStatusCopy.authenticated.wavePending` | Not assigned yet | Inte tilldelad än |
+| `memberStatusCopy.referral.copied` | Referral link copied. | Värvningslänken är kopierad. |
+| `memberStatusCopy.referral.copy` | Copy referral link | Kopiera värvningslänken |
+| `memberStatusCopy.referral.copyFailed` | Copy failed. Select and copy the link instead. | Det gick inte att kopiera. Markera och kopiera länken själv i stället. |
+| `memberStatusCopy.referral.heading` | Your referral link | Din värvningslänk |
+| `memberStatusCopy.referral.linkLabel` | Referral link | Värvningslänk |
+| `memberStatusCopy.referral.share` | Share link | Dela länken |
+| `memberStatusCopy.rewards.heading` | Your coupons | Dina kuponger |
+| `memberStatusCopy.rewards.empty` | `` (threshold: number) => `No coupons yet. Your first unlocks at ${threshold} confirmed referrals.` `` | `` (threshold: number) => `Inga kuponger än. Din första låses upp vid ${threshold} bekräftade värvningar.` `` |
+| `memberStatusCopy.preferences.heading` | Preferences | Inställningar |
+| `memberStatusCopy.survey.heading` | Update your launch preferences | Uppdatera dina val inför lanseringen |
+| `memberStatusCopy.survey.submit` | Save updated preferences | Spara dina ändrade val |
+| `memberStatusCopy.marketing.heading` | Marketing email | Marknadsföringsmejl |
+| `memberStatusCopy.marketing.enabled` | On | På |
+| `memberStatusCopy.marketing.disabled` | Off | Av |
+| `memberStatusCopy.marketing.wording` (from `marketingOptInCopy.wording`) | Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime. | Ja, mejla mig veckovisa uppdateringar och produktnyheter från Valstara. Avregistrera dig när du vill. |
+| `memberStatusCopy.marketing.turnOn` | Turn on marketing email | Slå på marknadsföringsmejl |
+| `memberStatusCopy.marketing.turnOff` | Turn off marketing email | Stäng av marknadsföringsmejl |
+| `memberStatusCopy.marketing.saved` | Your marketing email preference is updated. | Ditt val för marknadsföringsmejl är uppdaterat. |
+| `memberStatusCopy.marketing.paused` | This preference is unavailable right now. Please try again later. | Den här inställningen går inte att ändra just nu. Försök igen senare. |
+| `memberStatusCopy.marketing.invalidInput` | Choose an email preference and try again. | Välj ett alternativ för mejl och försök igen. |
+| `memberStatusCopy.marketing.challengeFailed` | That security check did not go through. Please try again. | Säkerhetskontrollen gick inte igenom. Försök igen. |
+| `memberStatusCopy.marketing.rateLimited` | Too many attempts — try again in a few minutes. | För många försök. Försök igen om några minuter. |
+| `memberStatusCopy.marketing.unavailable` | We could not save that preference right now. Please try again later. | Vi kunde inte spara inställningen just nu. Försök igen senare. |
+| `memberStatusCopy.marketing.javaScriptRequired` | JavaScript is required to complete the security check. | JavaScript krävs för att göra säkerhetskontrollen. |
+| `memberStatusCopy.marketing.sixteen.wording` (from `marketingOptInSixteenCopy.wording`) | Yes, email me weekly updates and product news from Valstara. I'm 16 or over, and I can switch this off at any time. | Ja, mejla mig veckovisa uppdateringar och produktnyheter från Valstara. Jag är 16 år eller äldre, och jag kan stänga av det när som helst. |
+| `memberStatusCopy.marketing.sixteen.affirmation` | I'm 16 or over | Jag är 16 år eller äldre |
+| `memberStatusCopy.marketing.sixteen.required` | Confirm you are 16 or over to turn on marketing email. | Bekräfta att du är 16 år eller äldre för att slå på marknadsföringsmejl. |
+| `memberStatusCopy.marketing.grantPaused` | Marketing email cannot be turned on right now. | Marknadsföringsmejl går inte att slå på just nu. |
+| `memberStatusCopy.giveaway.heading` | The giveaway | Utlottningen |
+| `memberStatusCopy.giveaway.body` | You are not entered in the giveaway. The giveaway is for people aged 18 and over. | Du är inte med i utlottningen. Utlottningen är för personer som är 18 år eller äldre. |
+| `memberStatusCopy.giveaway.bodyHeld` | You keep the entries you hold. To earn new entries, tick the box below. The giveaway is for people aged 18 and over. | Du behåller de lotter du redan har. Kryssa i rutan nedan för att få nya lotter. Utlottningen är för personer som är 18 år eller äldre. |
+| `memberStatusCopy.giveaway.optIn` (from `signupFormCopy.ageThirteen.giveawayOptIn`) | I'm 18 or over, enter me in the giveaway | Jag är 18 år eller äldre, anmäl mig till utlottningen |
+| `memberStatusCopy.giveaway.submit` | Enter the giveaway | Delta i utlottningen |
+| `memberStatusCopy.giveaway.saved` | You are entered in the giveaway. | Du är med i utlottningen. |
+| `memberStatusCopy.giveaway.rulesLink` (from `signupFormCopy.giveawayRulesLink`) | See the giveaway rules | Läs reglerna för utlottningen |
+| `memberStatusCopy.giveaway.rulesLinkEnd` (from `signupFormCopy.giveawayRulesLinkEnd`) | . | . |
+| `memberStatusCopy.giveaway.freeEntry` (from `signupFormCopy.freeEntryDisclosure`) | No purchase necessary. | Inget köp krävs. |
+| `memberStatusCopy.giveaway.closed` | Giveaway entries have closed. | Utlottningen är stängd för nya lotter. |
+| `memberStatusCopy.giveaway.paused` | Entering the giveaway is unavailable right now. Please try again later. | Det går inte att gå med i utlottningen just nu. Försök igen senare. |
+| `memberStatusCopy.giveaway.invalidInput` | Tick the box to enter the giveaway. | Kryssa i rutan för att delta i utlottningen. |
+| `memberStatusCopy.giveaway.challengeFailed` | That security check did not go through. Please try again. | Säkerhetskontrollen gick inte igenom. Försök igen. |
+| `memberStatusCopy.giveaway.rateLimited` | Too many attempts — try again in a few minutes. | För många försök. Försök igen om några minuter. |
+| `memberStatusCopy.giveaway.unavailable` | We could not save that right now. Please try again later. | Vi kunde inte spara det just nu. Försök igen senare. |
+| `memberStatusCopy.giveaway.javaScriptRequired` | JavaScript is required to complete the security check. | JavaScript krävs för att göra säkerhetskontrollen. |
+| `memberStatusCopy.dataRights.heading` | Your data | Dina uppgifter |
+| `memberStatusCopy.leave.heading` | Leave the waitlist | Lämna väntelistan |
+| `memberStatusCopy.leave.body` | This stops all Valstara email to this address. | Det här stoppar alla mejl från Valstara till den här adressen. |
+| `memberStatusCopy.leave.submit` | Leave the waitlist and stop all email | Lämna väntelistan och stoppa alla mejl |
+| `memberStatusCopy.leave.saved` | You have left the waitlist. We will not email this address again. | Du har lämnat väntelistan. Vi skickar inga fler mejl till den här adressen. |
+| `memberStatusCopy.leave.invalidInput` | This request could not be used. | Den här begäran gick inte att använda. |
+| `memberStatusCopy.leave.challengeFailed` | That security check did not go through. Please try again. | Säkerhetskontrollen gick inte igenom. Försök igen. |
+| `memberStatusCopy.leave.rateLimited` | Too many attempts. Please try again in a few minutes. | För många försök. Försök igen om några minuter. |
+| `memberStatusCopy.leave.unavailable` | Your choice was not saved. Please try again. | Ditt val sparades inte. Försök igen. |
+| `memberStatusCopy.leave.javaScriptRequired` | JavaScript is required to complete the security check. | JavaScript krävs för att göra säkerhetskontrollen. |
+| `memberStatusCopy.left.heading` | You have left the waitlist | Du har lämnat väntelistan |
+| `memberStatusCopy.left.body` | We will not send email to this address. | Vi skickar inga mejl till den här adressen. |
+| `memberStatusCopy.disabled.body` | The member page is unavailable right now. Your waitlist place is unchanged. | Medlemssidan går inte att öppna just nu. Din plats på väntelistan är oförändrad. |
+| `memberStatusCopy.disabled.heading` | Member page unavailable | Medlemssidan är inte tillgänglig |
+| `memberStatusCopy.meta.description` | View your Valstara waitlist status. | Se din status på Valstaras väntelista. |
+| `memberStatusCopy.meta.title` | Your waitlist status | Din status på väntelistan |
+| `memberStatusCopy.recovery.body` | Request a new private link by email. | Be om en ny privat länk via e-post. |
+| `memberStatusCopy.recovery.challengeFailed` | That security check did not go through. Please try again. | Säkerhetskontrollen gick inte igenom. Försök igen. |
+| `memberStatusCopy.recovery.heading` | Request a new status link | Be om en ny statuslänk |
+| `memberStatusCopy.recovery.javaScriptRequired` | JavaScript is required to complete the security check. | JavaScript krävs för att göra säkerhetskontrollen. |
+| `memberStatusCopy.recovery.sent` | If this link can be renewed, a new one will arrive by email. | Om den här länken kan förnyas får du en ny via e-post. |
+| `memberStatusCopy.recovery.submit` | Email me a new link | Mejla mig en ny länk |

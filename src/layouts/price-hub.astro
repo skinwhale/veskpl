@@ -1,0 +1,784 @@
+---
+import { pricesCopy as englishPricesCopy } from '../copy/prices.ts';
+import type { PriceHub, PriceIndex } from '../server/prices/site.ts';
+import Container from '../components/container.astro';
+import MarketFlag from '../components/market-flag.astro';
+import PriceTabs from '../components/price-tabs.astro';
+import ServiceMark from '../components/service-mark.astro';
+import TextLink from '../components/text-link.astro';
+import { pageCopy } from '../server/languages/copy.ts';
+import { localPageHref } from '../server/languages/routes.ts';
+
+const { pricesCopy } = pageCopy(Astro.locals.pageLanguage, 'prices', {
+  pricesCopy: englishPricesCopy,
+});
+
+// The body of a price hub (E11.6-12): `/prices`, a service hub or a market
+// hub, rendered from its view model in src/server/prices/site.ts. Every
+// figure is a published record, in its market's own currency, set in the
+// monospace token; every link is a generated page or a hub.
+//
+// S-02 lays them out for scanning: every service shows its logo and every
+// market its flag. `/prices` puts the services and the countries side by
+// side; a service hub shows its plans, and a market hub its categories, as
+// tabs of one card beside the heading.
+
+interface Props {
+  view: PriceHub | PriceIndex;
+}
+
+const { view } = Astro.props;
+const lastCrumb = view.breadcrumbs.length - 1;
+const columns = pricesCopy.hubs.columns;
+const href = (path: string) => localPageHref(Astro.locals.pageLanguage, path);
+---
+
+<article class="price-hub" data-price-hub={view.kind}>
+  <Container class="price-hub__body">
+    <div class="price-head">
+      <nav class="price-breadcrumbs" aria-label={pricesCopy.breadcrumbLabel}>
+        <ol>
+          {
+            view.breadcrumbs.map((crumb, index) =>
+              index === lastCrumb ? (
+                <li>
+                  <span aria-current="page">{crumb.name}</span>
+                </li>
+              ) : (
+                <li>
+                  <TextLink
+                    href={new URL(crumb.url).pathname}
+                    class="price-link"
+                  >
+                    {crumb.name}
+                  </TextLink>
+                </li>
+              ),
+            )
+          }
+        </ol>
+      </nav>
+      <div class="price-head__text">
+        {
+          view.kind === 'service-hub' && (
+            <ServiceMark serviceId={view.serviceId} size="large" />
+          )
+        }
+        {
+          view.kind === 'market-hub' && (
+            <MarketFlag market={view.market} size="large" />
+          )
+        }
+        <h1 id="price-hub-title">{view.heading}</h1>
+        {view.kind === 'index' && <p class="price-hub__note">{view.intro}</p>}
+        {
+          view.kind !== 'index' && (
+            <p class="price-hub__verified" data-verified-line>
+              {view.verifiedLine}
+            </p>
+          )
+        }
+        {
+          view.kind === 'index' && view.empty !== null && (
+            <p class="price-hub__empty" role="status" data-hub-empty>
+              {view.empty}
+            </p>
+          )
+        }
+      </div>
+      {
+        view.kind === 'service-hub' && (
+          <div class="price-card">
+            <PriceTabs
+              group="price-hub-plans"
+              labelledBy="price-hub-title"
+              tabs={view.plans.map((plan) => ({
+                key: `${plan.planId}-${plan.billingPeriod}`,
+                label: plan.planName,
+              }))}
+            >
+              {view.plans.map((plan) => (
+                <section
+                  class="price-tabs__panel price-panel"
+                  aria-labelledby={`price-hub-plan-${plan.planId}-${plan.billingPeriod}`}
+                  data-hub-plan={plan.planId}
+                  data-hub-billing-period={plan.billingPeriod}
+                >
+                  <div class="price-panel__head">
+                    <h2
+                      id={`price-hub-plan-${plan.planId}-${plan.billingPeriod}`}
+                    >
+                      {pricesCopy.planLabel(view.serviceName, plan.planName)}
+                    </h2>
+                    {plan.orderNote !== null && (
+                      <p class="price-hub__note" data-hub-order>
+                        {plan.orderNote}
+                      </p>
+                    )}
+                  </div>
+                  <table class="price-table">
+                    <caption>{plan.tableCaption}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{columns.market}</th>
+                        <th scope="col">{columns.price}</th>
+                        <th scope="col">{columns.verified}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {plan.rows.map((row) => (
+                        <tr
+                          data-hub-row
+                          data-hub-market={row.market}
+                          data-hub-rank={
+                            row.rank === null ? 'unranked' : row.rank
+                          }
+                        >
+                          <th scope="row">
+                            <span class="price-table__name">
+                              <MarketFlag market={row.market} />
+                              <TextLink
+                                href={row.path}
+                                class="price-table__link"
+                              >
+                                {row.marketName}
+                              </TextLink>
+                            </span>
+                          </th>
+                          <td>
+                            <span
+                              class="price-table__amount"
+                              data-price-amount={row.amount}
+                              data-price-currency={row.currency}
+                            >
+                              {row.priceText}
+                            </span>
+                            <span class="price-table__period">
+                              {row.periodText}
+                            </span>
+                          </td>
+                          <td>
+                            <time datetime={row.verifiedOn}>
+                              {row.verifiedText}
+                            </time>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ))}
+            </PriceTabs>
+          </div>
+        )
+      }
+      {
+        view.kind === 'market-hub' && (
+          <div class="price-card">
+            <PriceTabs
+              group="price-hub-categories"
+              labelledBy="price-hub-title"
+              tabs={view.categories.map((category) => ({
+                key: category.category,
+                label: category.heading,
+              }))}
+            >
+              {view.categories.map((category) => (
+                <section
+                  class="price-tabs__panel price-panel"
+                  aria-labelledby={`price-hub-category-${category.category}`}
+                  data-hub-category={category.category}
+                >
+                  <div class="price-panel__head">
+                    <h2 id={`price-hub-category-${category.category}`}>
+                      {category.heading}
+                    </h2>
+                  </div>
+                  <table class="price-table">
+                    <caption>{category.tableCaption}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{columns.plan}</th>
+                        <th scope="col">{columns.price}</th>
+                        <th scope="col">{columns.verified}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {category.rows.map((row) => (
+                        <tr
+                          data-hub-row
+                          data-hub-service={row.serviceId}
+                          data-hub-plan={row.planId}
+                        >
+                          <th scope="row">
+                            <span class="price-table__name">
+                              <ServiceMark serviceId={row.serviceId} />
+                              <TextLink
+                                href={row.path}
+                                class="price-table__link"
+                              >
+                                {row.planLabel}
+                              </TextLink>
+                            </span>
+                          </th>
+                          <td>
+                            <span
+                              class="price-table__amount"
+                              data-price-amount={row.amount}
+                              data-price-currency={row.currency}
+                            >
+                              {row.priceText}
+                            </span>
+                            <span class="price-table__period">
+                              {row.periodText}
+                            </span>
+                          </td>
+                          <td>
+                            <time datetime={row.verifiedOn}>
+                              {row.verifiedText}
+                            </time>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ))}
+            </PriceTabs>
+          </div>
+        )
+      }
+    </div>
+    {
+      view.kind === 'index' && view.empty === null && (
+        <div class="price-pair">
+          <section
+            class="price-pair__half"
+            aria-labelledby="price-index-services"
+            data-hub-services
+          >
+            <h2 id="price-index-services">
+              {pricesCopy.hubs.index.servicesHeading}
+            </h2>
+            <div class="price-card price-card--stack">
+              {view.services.map((group) => (
+                <div class="price-hub__group">
+                  <h3>{group.heading}</h3>
+                  <ul class="price-tiles" role="list">
+                    {group.links.map((link) => (
+                      <li>
+                        <a
+                          href={href(link.path)}
+                          data-hub-link={link.path}
+                          class="price-tile"
+                        >
+                          <ServiceMark serviceId={link.serviceId} />
+                          <span class="price-tile__name">{link.label}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section
+            class="price-pair__half"
+            aria-labelledby="price-index-markets"
+            data-hub-markets
+          >
+            <h2 id="price-index-markets">
+              {pricesCopy.hubs.index.marketsHeading}
+            </h2>
+            <div class="price-card">
+              <ul class="price-tiles price-tiles--markets" role="list">
+                {view.markets.map((link) => (
+                  <li>
+                    <a
+                      href={href(link.path)}
+                      data-hub-link={link.path}
+                      class="price-tile price-tile--market"
+                    >
+                      <MarketFlag market={link.market} />
+                      <span class="price-tile__name">{link.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        </div>
+      )
+    }
+    <div class="price-hub__close">
+      {
+        view.kind === 'index' && view.verifiedLine !== null && (
+          <p class="price-hub__note" data-verified-line>
+            {view.verifiedLine}
+          </p>
+        )
+      }
+      <p class="price-hub__note">{view.notAffiliated}</p>
+    </div>
+  </Container>
+</article>
+
+<style>
+  /*
+    The redesign (E11.9-16, design rules 2 to 4), as S-02 lays it out for
+    scanning: the shell's 1280px container with 24px gutters, taking back the
+    shell's main padding; the breadcrumb and a Display 2 H1, under the
+    service's logo or the market's flag on a hub. A hub's tabbed card is the
+    head's picture: from 64rem the head is the 12-column split, its text in
+    columns 1–6 and the card from column 7, top-aligned; below 64rem they
+    stack, text first. On `/prices` the services and the countries sit side
+    by side from 64rem, each its H2 over its card, and stack below. Every
+    card is E11.9-04's (surface, radius 12, padded 16px, --shadow-2).
+  */
+  .price-hub {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-inline: calc(-1 * var(--space-3));
+    margin-block-start: calc(-1 * var(--space-4));
+  }
+
+  :global(.price-hub__body) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    padding-block-start: var(--space-4);
+  }
+
+  h1,
+  h2,
+  h3,
+  p,
+  ul {
+    margin: 0;
+  }
+
+  .price-head,
+  .price-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: start;
+  }
+
+  .price-head__text,
+  .price-hub__close {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    max-inline-size: var(--measure);
+  }
+
+  .price-head__text > h1,
+  .price-head__text > p {
+    justify-self: stretch;
+  }
+
+  .price-pair__half {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: var(--space-0);
+  }
+
+  /* E11.9-04's card style, for every block's data. */
+  .price-card {
+    min-inline-size: var(--space-0);
+    padding: var(--space-2);
+    background-color: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
+  }
+
+  .price-card--stack {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .price-breadcrumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--ink-600);
+    font-size: var(--step-0);
+  }
+
+  .price-breadcrumbs li + li::before {
+    content: '/';
+    margin-inline-end: var(--space-1);
+    color: var(--ink-300);
+  }
+
+  /* Display 2, left-aligned, as every redesigned page heading, with a 4px
+     foot for its tallest glyphs. */
+  .price-hub h1 {
+    padding-block-end: var(--space-0-5);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  /* A block heading is §6.1's H2; a group heading its H3. */
+  .price-pair h2 {
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  /* A panel's own heading names its plan or category. Under a tab row,
+     which already names it, the heading is read by assistive technology
+     and search engines but not drawn twice. */
+  .price-panel {
+    position: relative;
+    display: grid;
+    gap: var(--space-1-5);
+    align-content: start;
+  }
+
+  .price-head :global(.price-tabs__list ~ .price-tabs__panels) .price-panel h2 {
+    position: absolute;
+    inset: var(--space-0);
+    overflow: hidden;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+
+  .price-panel__head:not(:has(> :not(h2))) {
+    display: contents;
+  }
+
+  .price-panel__head {
+    display: grid;
+    gap: var(--space-0-5);
+  }
+
+  .price-panel h2 {
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+  }
+
+  .price-hub__group {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .price-hub__group h3 {
+    color: var(--ink-600);
+    font-size: var(--step-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-1);
+  }
+
+  /* The hub head's verified line reads as a note, but it is not the page's
+     intro, which the search copy checks read from .price-hub__note. */
+  .price-hub__note,
+  .price-hub__verified {
+    color: var(--ink-600);
+  }
+
+  .price-hub__empty {
+    padding: var(--space-2);
+    border-radius: var(--radius-card);
+    background: var(--well);
+  }
+
+  /* The tiles: one link each, its mark and its name, on the well. A service
+     tile stands its logo over its name; a country tile puts its flag beside
+     its name. A tile lifts on hover and steps down on press. */
+  .price-tiles {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(calc(var(--space-10) + var(--space-5)), 1fr)
+    );
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .price-tiles--markets {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(calc(var(--space-10) + var(--space-6)), 1fr)
+    );
+  }
+
+  .price-tile {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+    align-content: start;
+    block-size: 100%;
+    box-sizing: border-box;
+    min-block-size: var(--tap-min);
+    padding: var(--space-1-5);
+    border-radius: var(--radius-control);
+    background: var(--well);
+    box-shadow: var(--inset-line);
+    color: var(--ink);
+    text-decoration: none;
+    transition-property: box-shadow, transform, background-color;
+    transition-duration: var(--duration-base);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .price-tile--market {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    align-content: center;
+  }
+
+  .price-tile:hover {
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+  }
+
+  .price-tile:focus-visible {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  .price-tile__name {
+    font-size: var(--step-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-1);
+    text-underline-offset: var(--underline-offset);
+  }
+
+  .price-tile:hover .price-tile__name {
+    text-decoration-line: underline;
+    text-decoration-thickness: var(--underline-thickness);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .price-tile:hover:not(:active) {
+      transform: translateY(var(--lift));
+    }
+
+    .price-tile:active {
+      transform: translateY(var(--press-shift));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .price-tile {
+      transition-property: none;
+    }
+  }
+
+  /* D-040 item 3 (finding L2): every price link is the site's text link
+     (text-link.astro). Below 48rem it is a --tap-min target, its 12px
+     vertical padding on a box at least --tap-min each way. A table link
+     fills its cell, so the cell is the target. */
+  .price-hub :global(.price-link) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap-min);
+    min-inline-size: var(--tap-min);
+  }
+
+  .price-table tbody th {
+    position: relative;
+  }
+
+  /* A row's name: its mark, then its link filling the rest of the cell.
+     Below 48rem the name, not the link, takes the cell's padding back, so
+     the 44px link stays inside it. */
+  .price-table__name {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    margin-block: calc(-1 * var(--space-1));
+  }
+
+  .price-table .price-table__name > :global(.price-table__link) {
+    flex: 1;
+    margin-block: var(--space-0);
+  }
+
+  /* D-041 (finding V2): on a screen narrower than 22.5rem a row's name
+     stands alone, so every table fits a 320px screen with its prices
+     whole. */
+  @media not (min-width: 22.5rem) {
+    .price-table__name > :global(.market-flag),
+    .price-table__name > :global(.service-mark) {
+      display: none;
+    }
+  }
+
+  .price-table :global(.price-table__link) {
+    display: block;
+    margin-block: calc(-1 * var(--space-1));
+    min-block-size: var(--tap-min);
+    align-content: center;
+  }
+
+  .price-table :global(.price-table__link)::after {
+    content: '';
+    position: absolute;
+    inset: var(--space-0);
+  }
+
+  .price-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--step-0);
+  }
+
+  .price-table caption {
+    padding-block-end: var(--space-1-5);
+    color: var(--ink-600);
+    text-align: start;
+  }
+
+  /* D-041 (finding V2): below 48rem a cell's inline padding is
+     --space-0-5, and none at the table's outer edges, so every table fits
+     a 320px screen with its prices whole. */
+  .price-table th,
+  .price-table td {
+    padding: var(--space-1) var(--space-0-5);
+    border-block-end: var(--border-thin) solid var(--line);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  .price-table tbody tr:last-child > * {
+    border-block-end: none;
+  }
+
+  .price-table :is(th, td):first-child {
+    padding-inline-start: var(--space-0);
+  }
+
+  .price-table :is(th, td):last-child {
+    padding-inline-end: var(--space-0);
+  }
+
+  .price-table thead th {
+    color: var(--ink-600);
+    font-weight: var(--weight-medium);
+  }
+
+  .price-table tbody th {
+    font-weight: var(--weight-semibold);
+  }
+
+  /* Identity §6.2: every published number is set in the monospace token
+     with tabular figures. */
+  .price-table__amount,
+  .price-table time {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* D-040 item 5 (finding V2): a price never leaves its currency, and a
+     name wraps only between words. */
+  .price-table__amount {
+    display: block;
+    font-weight: var(--weight-semibold);
+    white-space: nowrap;
+  }
+
+  /* From 48rem a hub's price and its period share one line, so a row is one
+     line tall and the table scans down. */
+  @media (min-width: 48rem) {
+    .price-table__amount {
+      display: inline;
+      margin-inline-end: var(--space-0-5);
+    }
+  }
+
+  .price-table__period {
+    color: var(--ink-600);
+  }
+
+  .price-table time {
+    color: var(--ink-600);
+  }
+
+  @media (min-width: 48rem) {
+    :global(.price-hub__body) {
+      gap: var(--section-gap);
+      padding-block-start: var(--space-6);
+    }
+
+    .price-head,
+    .price-pair {
+      gap: var(--space-3);
+    }
+
+    .price-pair__half {
+      gap: var(--space-3);
+    }
+
+    .price-table th,
+    .price-table td,
+    .price-table :is(th, td):is(:first-child, :last-child) {
+      padding-inline: var(--space-2);
+    }
+
+    .price-hub :global(.price-link) {
+      display: inline;
+      min-block-size: auto;
+      min-inline-size: auto;
+    }
+
+    .price-table :global(.price-table__link),
+    .price-table__name {
+      margin-block: var(--space-0);
+    }
+
+    .price-table :global(.price-table__link) {
+      min-block-size: auto;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    :global(.price-hub__body) {
+      padding-block-start: var(--space-8);
+    }
+
+    .price-head,
+    .price-pair {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--space-3);
+    }
+
+    .price-breadcrumbs {
+      grid-column: 1 / -1;
+    }
+
+    .price-head__text,
+    .price-pair__half:first-child {
+      grid-column: 1 / span 6;
+    }
+
+    .price-head > .price-card,
+    .price-pair__half:last-child {
+      grid-column: 7 / span 6;
+    }
+    /* Side by side, the two halves' cards end on one line. */
+    .price-pair {
+      align-items: stretch;
+    }
+
+    .price-pair__half {
+      grid-template-rows: auto 1fr;
+    }
+  }
+</style>

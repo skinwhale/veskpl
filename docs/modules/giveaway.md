@@ -1,0 +1,20 @@
+# Module: giveaway (Giveaway 1)
+
+Status: authoritative for the target; open parts in ADR-008. Tickets E2-05, E4-07, E4-08, E4-09, E5-07, E8-03.
+
+## Responsibilities
+
+Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 — values from settings), eligibility (verified member, non-limited Steam account, age per PL-OQ-13), rules versions and hashes, the audited draw (drand beacon, snapshot hash, reproducible), top-twenty review, winner verification and the 37-day hold, the award flow, the draw proof.
+
+## Invariants
+
+1. No entry for an unverified member or a limited account; no double credit under concurrency (unique per member, kind, source).
+2. Every entry stamps the rules version and hash in force.
+3. Entry never depends on marketing consent.
+4. A draw is published only when it reproduces from its seed and snapshot hash.
+5. No code path sets `disqualified` without a recorded human actor.
+6. Rules are published before entries open and never changed; a change is a new version (BG §4.5).
+
+## Not this module
+
+Giveaway 2 and the referral competition are announced here but run on the main platform after launch ([`campaigns.md`](campaigns.md)).

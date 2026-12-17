@@ -1,0 +1,62 @@
+// removed by E2-07
+
+| `layoutCopy.skipToContent` | Skip to content | Hoppa till innehållet |
+| `layoutCopy.siteName` | Valstara | Valstara |
+| `layoutCopy.headerNavLabel` | Page sections | Sidans avsnitt |
+| `layoutCopy.menuLabel` | Menu | Meny |
+| `layoutCopy.languageMenuLabel` | Language | Språk |
+| `layoutCopy.englishLanguageName` | English | English |
+| `layoutCopy.productsMenuLabel` | Browse product groups | Bläddra bland produktgrupper |
+| `layoutCopy.headerLinks[0].anchor` | #products | #products |
+| `layoutCopy.headerLinks[0].label` | Products | Produkter |
+| `layoutCopy.headerLinks[1].anchor` | #guarantee | #guarantee |
+| `layoutCopy.headerLinks[1].label` | Triple Guarantee | Trippelgaranti |
+| `layoutCopy.headerLinks[2].anchor` | #how | #how |
+| `layoutCopy.headerLinks[2].label` | How to join | Så går du med |
+| `layoutCopy.headerLinks[3].anchor` | #rewards | #rewards |
+| `layoutCopy.headerLinks[3].label` | Rewards | Belöningar |
+| `layoutCopy.headerLinks[4].anchor` | #faq | #faq |
+| `layoutCopy.headerLinks[4].label` | Questions | Frågor |
+| `layoutCopy.joinAnchor` | #join | #join |
+| `layoutCopy.joinLabel` | Join the waitlist | Gå med i listan |
+| `layoutCopy.footerNavLabel` | Products and company | Produkter och företag |
+| `layoutCopy.footerGroups[0].id` | products | products |
+| `layoutCopy.footerGroups[0].heading` | Products | Produkter |
+| `layoutCopy.footerGroups[1].id` | company | company |
+| `layoutCopy.footerGroups[1].heading` | Company | Företaget |
+| `layoutCopy.footerBoilerplate` | Valstara sells digital goods with a guarantee. | Valstara säljer digitala varor med garanti. |
+| `layoutCopy.footerCopyright` | `` (year: number) => `© ${year} 3NITY Digital Limited` `` | `` (year: number) => `© ${year} 3NITY Digital Limited` `` |
+| `layoutCopy.footerLegalLabel` | Legal | Juridik |
+| `layoutCopy.footerLinks[0].group` | company | company |
+| `layoutCopy.footerLinks[0].href` | /guarantee | /guarantee |
+| `layoutCopy.footerLinks[0].label` | Guarantee | Garanti |
+| `layoutCopy.footerLinks[1].group` | company | company |
+| `layoutCopy.footerLinks[1].href` | /about | /about |
+| `layoutCopy.footerLinks[1].label` | About | Om oss |
+| `layoutCopy.footerLinks[2].group` | company | company |
+| `layoutCopy.footerLinks[2].href` | /legit | /legit |
+| `layoutCopy.footerLinks[2].label` | Is Valstara legit? | Är Valstara seriöst? |
+| `layoutCopy.footerLinks[3].group` | company | company |
+| `layoutCopy.footerLinks[3].href` | /prices | /prices |
+| `layoutCopy.footerLinks[3].label` | Price index | Prisindex |
+| `layoutCopy.footerLinks[4].group` | company | company |
+| `layoutCopy.footerLinks[4].href` | /partners | /partners |
+| `layoutCopy.footerLinks[4].label` | Partners | Partner |
+| `layoutCopy.footerLinks[5].group` | legal | legal |
+| `layoutCopy.footerLinks[5].href` | /privacy | /privacy |
+| `layoutCopy.footerLinks[5].label` | Privacy | Integritet |
+| `layoutCopy.footerLinks[6].group` | legal | legal |
+| `layoutCopy.footerLinks[6].href` | /terms | /terms |
+| `layoutCopy.footerLinks[6].label` | Terms | Villkor |
+| `layoutCopy.footerLinks[7].group` | legal | legal |
+| `layoutCopy.footerLinks[7].href` | /privacy/storage | /privacy/storage |
+| `layoutCopy.footerLinks[7].label` | Storage | Lagring i webbläsaren |
+| `layoutCopy.footerLinks[8].group` | legal | legal |
+| `layoutCopy.footerLinks[8].href` | /giveaway/rules | /giveaway/rules |
+| `layoutCopy.footerLinks[8].label` | Giveaway rules | Regler för utlottningen |
+| `layoutCopy.trustLedgerFooterLink.group` | company | company |
+| `layoutCopy.trustLedgerFooterLink.href` | /trust-ledger | /trust-ledger |
+| `layoutCopy.trustLedgerFooterLink.label` | Trust Ledger | Trust Ledger |
+| `layoutCopy.contactHeading` | Contact | Kontakt |
+| `layoutCopy.supportEmail` | support@valstara.com | support@valstara.com |
+| `layoutCopy.legalLine` | Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong. | Valstara är ett handelsnamn för 3NITY Digital Limited, ett bolag registrerat i Hongkong. |

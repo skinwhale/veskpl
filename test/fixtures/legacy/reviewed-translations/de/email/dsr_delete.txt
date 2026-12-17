@@ -1,0 +1,8 @@
+// removed by E2-07
+
+| Subject | `dsrCopy.delete.subject` | Confirm your erasure request | Bestätige deinen Löschantrag |
+| Preheader | `dsrCopy.delete.preheader` | Confirm your request to erase your waitlist record. | Bestätige deine Anfrage, deinen Eintrag auf der Warteliste zu löschen. |
+| Body | `dsrCopy.delete.heading` | Erase your data | Deine Daten löschen |
+| Body | `dsrCopy.delete.body` | Confirm to stop processing your waitlist record and request erasure. The privacy notice explains the retained award records, backups and delivery logs. | Bestätige, um die Verarbeitung deines Eintrags auf der Warteliste zu beenden und die Löschung zu beantragen. Die Datenschutzerklärung erklärt, welche Unterlagen zu Gewinnen, Sicherungskopien und Zustellprotokolle wir aufbewahren. |
+| Body | `dsrCopy.delete.button` | Request erasure | Löschung beantragen |
+| Body | `dsrCopy.emailBody` | Use this link to confirm your request. It is valid for 24 hours. If you did not request it, no action is needed. | Bestätige deine Anfrage über diesen Link. Er ist 24 Stunden gültig. Wenn du die Anfrage nicht gestellt hast, musst du nichts tun. |

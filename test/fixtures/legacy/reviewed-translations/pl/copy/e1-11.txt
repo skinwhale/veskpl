@@ -1,0 +1,16 @@
+// removed by E2-07
+
+| `thinSliceCopy.challengeFailed` | We could not verify this signup. Please try again. | Nie udało się zweryfikować tego zapisu. Spróbuj ponownie. |
+| `thinSliceCopy.signupTitle` | Valstara waitlist | Lista oczekujących Valstara |
+| `thinSliceCopy.signupDescription` | Join the Valstara waitlist and verify your email to confirm your place. | Dołącz do listy oczekujących Valstara i potwierdź adres e-mail, aby zapewnić sobie miejsce. |
+| `thinSliceCopy.verifyTitle` | Verify your email | Potwierdź adres e-mail |
+| `thinSliceCopy.verifyDescription` | Confirm your Valstara waitlist email address. | Potwierdź adres e-mail podany na liście oczekujących Valstara. |
+| `thinSliceCopy.invalidInput` | Enter a valid email address. | Wpisz poprawny adres e-mail. |
+| `thinSliceCopy.rateLimited` | Too many attempts — try again in a few minutes. | Zbyt wiele prób. Spróbuj ponownie za kilka minut. |
+| `thinSliceCopy.signupComplete` | Check your inbox for your verification link. | Sprawdź skrzynkę. Tam znajdziesz link potwierdzający. |
+| `thinSliceCopy.signupSubmit` | Join the waitlist | Dołącz do listy oczekujących |
+| `thinSliceCopy.unavailable` | The waitlist is temporarily unavailable. Please try again soon. | Lista oczekujących jest chwilowo niedostępna. Spróbuj ponownie za jakiś czas. |
+| `thinSliceCopy.verificationComplete` | Your email address is verified. | Twój adres e-mail jest potwierdzony. |
+| `thinSliceCopy.verificationInvalid` | This verification link is not available. | Ten link potwierdzający jest niedostępny. |
+| `thinSliceCopy.verificationSubject` | Verify your Valstara waitlist email | Potwierdź adres e-mail na liście oczekujących Valstara |
+| `thinSliceCopy.verificationText` | `` (verificationUrl: string) => `Verify your waitlist email: ${verificationUrl}` `` | `` (verificationUrl: string) => `Potwierdź adres e-mail na liście oczekujących: ${verificationUrl}` `` |

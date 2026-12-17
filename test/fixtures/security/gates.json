@@ -1,0 +1,121 @@
+{
+  "secret": {
+    "path": ".env",
+    "contentParts": [
+      "RESEND_API_KEY=",
+      "ghp_",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "\n"
+    ],
+    "diagnostic": "\\[secret\\]"
+  },
+  "secret-markdown": {
+    "path": "docs/ci-secret-fixture.md",
+    "contentParts": [
+      "Fixture credential: ghp_",
+      "cccccccccccccccccccccccccccccccccccccccc",
+      "\\n"
+    ],
+    "diagnostic": "\\[secret\\]"
+  },
+  "dependency": {
+    "path": "scripts/ci/dependency-allowlist.json",
+    "content": "{\n  \"allowlist\": [\n    {\n      \"package\": \"fixture-package\",\n      \"justification\": \"A fixture proves missing expiry dates fail.\"\n    }\n  ]\n}\n",
+    "diagnostic": "requires a valid expiry date"
+  },
+  "dependency-expired": {
+    "path": "scripts/ci/dependency-allowlist.json",
+    "content": "{\n  \"allowlist\": [\n    {\n      \"package\": \"fixture-package\",\n      \"justification\": \"A fixture proves expired entries fail.\",\n      \"expiresAt\": \"2020-01-01\"\n    }\n  ]\n}\n",
+    "diagnostic": "entry expiry must be in the future"
+  },
+  "dependency-no-justification": {
+    "path": "scripts/ci/dependency-allowlist.json",
+    "content": "{\n  \"allowlist\": [\n    {\n      \"package\": \"fixture-package\",\n      \"justification\": \"\",\n      \"expiresAt\": \"2030-01-01\"\n    }\n  ]\n}\n",
+    "diagnostic": "entry requires a written justification"
+  },
+  "cookie-storage": {
+    "path": "src/pages/ci-cookie-storage-fixture.astro",
+    "content": "<script>document.cookie = 'tracking=1';</script>\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
+  "theme-storage-second-key": {
+    "path": "src/islands/theme-toggle.ts",
+    "content": "localStorage.setItem('second-theme-key', 'dark');\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
+  "inventory-second-write": {
+    "path": "src/islands/theme-toggle.ts",
+    "content": "const extraKey = 'inventory-fixture';\nlocalStorage.setItem('valstara-theme', 'dark');\nlocalStorage.setItem(extraKey, 'dark');\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
+  "fingerprinting": {
+    "path": "scripts/ci-timing-fixture.ts",
+    "contentParts": ["export const entropy = performance", ".now();\\n"],
+    "diagnostic": "\\[fingerprinting\\]"
+  },
+  "fingerprinting-price-index": {
+    "path": "packages/price-index/test/ci-timing-fixture.mjs",
+    "contentParts": ["export const entropy = performance", ".now();\\n"],
+    "diagnostic": "\\[fingerprinting\\] packages/price-index/test/ci-timing-fixture\\.mjs"
+  },
+  "third-party": {
+    "path": "src/pages/ci-third-party-fixture.astro",
+    "content": "<script src=\"https://example.invalid/fixture.js\"></script>\n",
+    "diagnostic": "\\[third-party\\]"
+  },
+  "third-party-template": {
+    "path": "src/pages/ci-template-request-fixture.astro",
+    "content": "<script>fetch(`https://example.invalid/fixture`)</script>\\n",
+    "diagnostic": "\\[third-party\\]"
+  },
+  "retired-trustpilot-second-host": {
+    "path": "src/components/ci-second-host-fixture.astro",
+    "content": "<script src=\"https://widget.trustpilot.com/fixture.js\"></script>\n",
+    "diagnostic": "\\[third-party\\]"
+  },
+  "turnstile-outside-island": {
+    "path": "src/components/ci-turnstile-fixture.astro",
+    "content": "<script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\"></script>\n",
+    "diagnostic": "\\[third-party\\]"
+  },
+  "vendor-boundary": {
+    "path": "src/server/ci-vendor-boundary-fixture.ts",
+    "content": "import { Resend } from 'resend';\nexport const provider = Resend;\n",
+    "diagnostic": "email SDK resend is outside its provider module"
+  },
+  "vendor-dynamic-import": {
+    "path": "src/server/ci-vendor-dynamic-fixture.ts",
+    "content": "const target = 'resend';\nexport const provider = import(target);\n",
+    "diagnostic": "runtime import target is not static"
+  },
+  "vendor-dynamic-static-import": {
+    "path": "scripts/ci-vendor-dynamic-fixture.ts",
+    "content": "export const provider = import('resend');\\n",
+    "diagnostic": "email SDK resend is outside its provider module"
+  },
+  "forbidden-copy": {
+    "path": "src/pages/ci-forbidden-copy-fixture.astro",
+    "content": "<p>instant delivery</p>\n",
+    "diagnostic": "forbidden copy"
+  },
+  "price-index-copy-forbidden": {
+    "path": "packages/price-index/copy/ci-forbidden-copy-fixture.ts",
+    "content": "export const line = 'An unbeatable price this month.';\n",
+    "diagnostic": "\\[forbidden-copy\\] packages/price-index/copy/ci-forbidden-copy-fixture\\.ts: forbidden copy \"unbeatable\""
+  },
+  "partner-copy-forbidden": {
+    "path": "src/copy/partners.ts",
+    "content": "export const line = 'Grow your downline with the partner programme.';\n",
+    "diagnostic": "\\[forbidden-copy\\] src/copy/partners\\.ts: forbidden copy \"downline\""
+  },
+  "inline-prose": {
+    "path": "src/pages/ci-inline-prose-fixture.astro",
+    "content": "<p>Welcome to the Valstara waitlist.</p>\n",
+    "diagnostic": "move this string into src/copy"
+  },
+  "price-index-isolation": {
+    "path": "src/server/ci-price-index-isolation-fixture.ts",
+    "content": "import { runCli } from '../../packages/price-index/src/cli/main.ts';\nexport const tool = runCli;\n",
+    "diagnostic": "\\[price-index-isolation\\] src/server/ci-price-index-isolation-fixture\\.ts: imports \\.\\./\\.\\./packages/price-index/src/cli/main\\.ts"
+  }
+}

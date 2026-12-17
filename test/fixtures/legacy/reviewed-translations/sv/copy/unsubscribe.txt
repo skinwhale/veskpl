@@ -1,0 +1,18 @@
+// removed by E2-07
+
+| `unsubscribeCopy.meta.title` | Email preferences | E-postinställningar |
+| `unsubscribeCopy.meta.description` | Change what email you receive from Valstara. | Ändra vilka mejl du får från Valstara. |
+| `unsubscribeCopy.confirm.heading` | Choose what to stop | Välj vad du vill stoppa |
+| `unsubscribeCopy.confirm.body` | A marketing email link stops marketing. A service email link stops all email. You can also leave the waitlist entirely. | En länk i ett marknadsföringsmejl stoppar marknadsföringsmejlen. En länk i ett servicemejl stoppar alla mejl. Du kan också lämna väntelistan helt. |
+| `unsubscribeCopy.confirm.message` | Unsubscribe from this email | Avregistrera dig från de här mejlen |
+| `unsubscribeCopy.confirm.leave` | Leave the waitlist and stop all email | Lämna väntelistan och stoppa alla mejl |
+| `unsubscribeCopy.complete.heading` | Your choice is saved | Ditt val är sparat |
+| `unsubscribeCopy.complete.body` | Your email preference has been updated. | Dina e-postinställningar är uppdaterade. |
+| `unsubscribeCopy.invalid.heading` | This link is not available | Den här länken går inte att använda |
+| `unsubscribeCopy.invalid.body` | This email preference link has expired or is invalid. | Länken till dina e-postinställningar har gått ut eller är ogiltig. |
+| `unsubscribeCopy.unavailable.heading` | That did not work | Det gick inte |
+| `unsubscribeCopy.unavailable.body` | Your choice was not saved. Please try again. | Ditt val sparades inte. Försök igen. |
+| `unsubscribeCopy.unavailable.retry` | Try again | Försök igen |
+| `unsubscribeCopy.rateLimitedHeading` | Please wait a moment | Vänta en stund |
+| `unsubscribeCopy.rateLimited` | Too many attempts. Please try again in a few minutes. | För många försök. Försök igen om några minuter. |
+| `unsubscribeCopy.invalidInput` | This request could not be used. | Den här begäran gick inte att använda. |

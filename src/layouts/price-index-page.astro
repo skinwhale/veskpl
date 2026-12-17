@@ -1,0 +1,994 @@
+---
+import Container from '../components/container.astro';
+import Icon from '../components/icon.astro';
+import MarketFlag from '../components/market-flag.astro';
+import ServiceMark from '../components/service-mark.astro';
+import TextLink from '../components/text-link.astro';
+import { pricesCopy as englishPricesCopy } from '../copy/prices.ts';
+import type {
+  MonthlyReportPage,
+  PriceIndex,
+  PriceIndexLanding,
+} from '../server/prices/site.ts';
+import { pageCopy } from '../server/languages/copy.ts';
+import { localPageHref } from '../server/languages/routes.ts';
+
+const { pricesCopy } = pageCopy(Astro.locals.pageLanguage, 'prices', {
+  pricesCopy: englishPricesCopy,
+});
+
+// The body of `/price-index` and of a monthly report (E11.6-13), rendered
+// from the view model in src/server/prices/site.ts. On `/price-index` the
+// default slot is the methodology's content article, whose own H1 is the
+// page's only H1; the layout frames it with the monthly reports and a link
+// to the prices, and never edits it (ADR-017). A monthly report shows the
+// figures of its data file, every price in its market's own currency set in
+// the monospace token, and links every page it mentions while that page
+// exists.
+//
+// S-02: beside the methodology, `/price-index` shows what the index covers,
+// every service by its logo and every country by its flag, each linking to
+// its hub, with the monthly reports under them; a monthly report's market
+// shows its flag.
+
+interface Props {
+  view: PriceIndexLanding | MonthlyReportPage;
+  /** `/prices`' view: the services and countries the index covers. */
+  coverage?: PriceIndex | null;
+}
+
+const { view, coverage = null } = Astro.props;
+const href = (path: string) => localPageHref(Astro.locals.pageLanguage, path);
+const lastCrumb = view.breadcrumbs.length - 1;
+const monthly = pricesCopy.monthly;
+---
+
+<article class="price-report" data-price-report={view.kind}>
+  <Container class="price-report__body">
+    <div class="price-head">
+      <nav class="price-breadcrumbs" aria-label={pricesCopy.breadcrumbLabel}>
+        <ol>
+          {
+            view.breadcrumbs.map((crumb, index) =>
+              index === lastCrumb ? (
+                <li>
+                  <span aria-current="page">{crumb.name}</span>
+                </li>
+              ) : (
+                <li>
+                  <TextLink
+                    href={new URL(crumb.url).pathname}
+                    class="price-link"
+                  >
+                    {crumb.name}
+                  </TextLink>
+                </li>
+              ),
+            )
+          }
+        </ol>
+      </nav>
+      {
+        view.kind === 'price-index' ? (
+          <div class="price-head__text">
+            <div class="price-report__prose" data-price-methodology>
+              <slot />
+            </div>
+            {view.verifiedLine !== null && (
+              <p class="price-report__note" data-verified-line>
+                {view.verifiedLine}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div class="price-head__text price-head__text--report">
+            <h1>{view.heading}</h1>
+            <p class="price-report__lead">{view.intro}</p>
+          </div>
+        )
+      }
+      {
+        view.kind === 'price-index' && (
+          <div class="price-index__aside">
+            {coverage !== null && coverage.empty === null && (
+              <div class="price-card price-coverage" data-price-coverage>
+                <section
+                  class="price-coverage__group"
+                  aria-labelledby="price-coverage-services"
+                >
+                  <h2 id="price-coverage-services">
+                    {pricesCopy.hubs.index.servicesHeading}
+                  </h2>
+                  <ul class="price-coverage__marks" role="list">
+                    {coverage.services
+                      .flatMap((group) => group.links)
+                      .map((link) => (
+                        <li>
+                          <a
+                            href={href(link.path)}
+                            data-coverage-link={link.path}
+                            class="price-coverage__link"
+                          >
+                            <ServiceMark serviceId={link.serviceId} />
+                            <span class="price-coverage__name">
+                              {link.label}
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                  </ul>
+                </section>
+                <section
+                  class="price-coverage__group"
+                  aria-labelledby="price-coverage-markets"
+                >
+                  <h2 id="price-coverage-markets">
+                    {pricesCopy.hubs.index.marketsHeading}
+                  </h2>
+                  <ul
+                    class="price-coverage__marks price-coverage__marks--markets"
+                    role="list"
+                  >
+                    {coverage.markets.map((link) => (
+                      <li>
+                        <a
+                          href={href(link.path)}
+                          data-coverage-link={link.path}
+                          class="price-coverage__link"
+                        >
+                          <MarketFlag market={link.market} />
+                          <span class="price-coverage__name">{link.label}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+            )}
+            <section
+              class="price-coverage__reports"
+              aria-labelledby="price-index-reports"
+              data-price-index-reports
+            >
+              <h2 id="price-index-reports">
+                {pricesCopy.priceIndex.reportsHeading}
+              </h2>
+              {view.reports.length === 0 ? (
+                <p class="price-report__note" data-no-reports>
+                  {pricesCopy.priceIndex.noReports}
+                </p>
+              ) : (
+                <ul class="price-report__links price-report__links--chips">
+                  {view.reports.map((link) => (
+                    <li>
+                      <a
+                        href={href(link.path)}
+                        data-report-link={link.path}
+                        class="price-report__chip"
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        )
+      }
+    </div>
+    {
+      view.kind === 'price-index' ? (
+        <>
+          <p class="price-report__note">
+            <TextLink
+              href={localPageHref(Astro.locals.pageLanguage, '/prices')}
+              class="price-link"
+              data-prices-link
+            >
+              {pricesCopy.priceIndex.pricesLink}
+            </TextLink>
+          </p>
+        </>
+      ) : (
+        <>
+          <section
+            class="report-section"
+            aria-labelledby="price-report-changes"
+            data-report-changes
+          >
+            <h2 id="price-report-changes">{monthly.changesHeading}</h2>
+            {view.noChanges !== null ? (
+              <p class="report-empty" data-no-changes>
+                <Icon name="check-circle" size="base" />
+                <span>{view.noChanges}</span>
+              </p>
+            ) : (
+              <div class="price-card">
+                <table class="price-table">
+                  <caption>{view.changesCaption}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{monthly.columns.plan}</th>
+                      <th scope="col">{monthly.columns.market}</th>
+                      <th scope="col">{monthly.columns.was}</th>
+                      <th scope="col">{monthly.columns.now}</th>
+                      <th scope="col">{monthly.columns.change}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {view.changes.map((row) => (
+                      <tr
+                        data-change-service={row.serviceId}
+                        data-change-plan={row.planId}
+                        data-change-market={row.market}
+                      >
+                        <th scope="row">
+                          <span class="price-table__name">
+                            <ServiceMark serviceId={row.serviceId} />
+                            <span>{row.planLabel}</span>
+                          </span>
+                        </th>
+                        <td class="price-table__link-cell">
+                          <span class="price-table__name">
+                            <MarketFlag market={row.market} />
+                            {row.marketPart.href === null ? (
+                              <span data-mention-unlinked>
+                                {row.marketPart.text}
+                              </span>
+                            ) : (
+                              <TextLink
+                                href={row.marketPart.href}
+                                class="price-table__link"
+                                data-mention-link
+                              >
+                                {row.marketPart.text}
+                              </TextLink>
+                            )}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            class="price-table__amount price-table__was"
+                            data-price-amount={row.oldAmount}
+                            data-price-currency={row.currency}
+                          >
+                            {row.oldText}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            class="price-table__amount"
+                            data-price-amount={row.newAmount}
+                            data-price-currency={row.currency}
+                          >
+                            {row.newText}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            class:list={[
+                              'price-table__amount',
+                              'price-table__change',
+                              row.changePercent.startsWith('-')
+                                ? 'price-table__change--down'
+                                : 'price-table__change--up',
+                            ]}
+                            data-change-percent={row.changePercent}
+                          >
+                            {row.percentText}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <section
+            class="report-section"
+            aria-labelledby="price-report-direction"
+            data-report-direction
+          >
+            <h2 id="price-report-direction">{monthly.directionHeading}</h2>
+            {view.direction.length === 0 ? (
+              <p class="report-empty">
+                <Icon name="check-circle" size="base" />
+                <span>{monthly.noDirection}</span>
+              </p>
+            ) : (
+              <ul class="report-list" role="list">
+                {view.direction.map((parts, index) => (
+                  <li class="report-list__item">
+                    <ServiceMark
+                      serviceId={view.directionServices[index] ?? ''}
+                    />
+                    <span>
+                      {parts.map((part) =>
+                        part.href === null ? (
+                          part.text
+                        ) : (
+                          <TextLink
+                            href={part.href}
+                            class="price-link"
+                            data-mention-link
+                          >
+                            {part.text}
+                          </TextLink>
+                        ),
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <section
+            class="report-section"
+            aria-labelledby="price-report-extremes"
+            data-report-extremes
+          >
+            <div class="report-section__head">
+              <h2 id="price-report-extremes">{monthly.extremesHeading}</h2>
+              {view.extremeRows.length === 0 ? (
+                <p>{monthly.noExtremes}</p>
+              ) : (
+                <p class="price-report__note">{monthly.extremesBasis}</p>
+              )}
+              {view.unranked !== null && (
+                <p class="price-report__note">{view.unranked}</p>
+              )}
+            </div>
+            {view.extremeRows.length > 0 && (
+              <div class="price-card">
+                <table
+                  class="price-table extremes-table"
+                  role="table"
+                  data-extremes-table
+                >
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th scope="col" role="columnheader">
+                        {monthly.columns.plan}
+                      </th>
+                      <th scope="col" role="columnheader">
+                        {pricesCopy.page.comparison.mostExpensive}
+                      </th>
+                      <th scope="col" role="columnheader">
+                        {pricesCopy.page.comparison.cheapest}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {view.extremeRows.map((row) => (
+                      <tr
+                        role="row"
+                        data-extreme-service={row.serviceId}
+                        data-extreme-plan={row.planId}
+                      >
+                        <th
+                          scope="row"
+                          role="rowheader"
+                          class="price-table__link-cell"
+                        >
+                          <span class="price-table__name">
+                            <ServiceMark serviceId={row.serviceId} />
+                            {row.planPart.href === null ? (
+                              <span data-mention-unlinked>
+                                {row.planPart.text}
+                              </span>
+                            ) : (
+                              <TextLink
+                                href={row.planPart.href}
+                                class="price-table__link"
+                                data-mention-link
+                              >
+                                {row.planPart.text}
+                              </TextLink>
+                            )}
+                          </span>
+                        </th>
+                        {(
+                          [
+                            [
+                              pricesCopy.page.comparison.mostExpensive,
+                              row.mostExpensive,
+                            ],
+                            [pricesCopy.page.comparison.cheapest, row.cheapest],
+                          ] as const
+                        ).map(([position, extreme]) => (
+                          <td
+                            role="cell"
+                            class="price-table__link-cell"
+                            data-label={position}
+                            data-extreme-market={extreme.market}
+                          >
+                            <span class="extreme">
+                              <span class="price-table__name">
+                                <MarketFlag market={extreme.market} />
+                                {extreme.marketPart.href === null ? (
+                                  <span data-mention-unlinked>
+                                    {extreme.marketPart.text}
+                                  </span>
+                                ) : (
+                                  <TextLink
+                                    href={extreme.marketPart.href}
+                                    class="price-table__link"
+                                    data-mention-link
+                                  >
+                                    {extreme.marketPart.text}
+                                  </TextLink>
+                                )}
+                              </span>
+                              <span
+                                class="price-table__amount"
+                                data-extreme-amount={extreme.amount}
+                                data-extreme-currency={extreme.currency}
+                              >
+                                {extreme.priceText}
+                              </span>
+                            </span>
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+          <p class="price-report__note">
+            <TextLink
+              href={localPageHref(Astro.locals.pageLanguage, '/price-index')}
+              class="price-link"
+              data-methodology-link
+            >
+              {pricesCopy.page.methodologyLink}
+            </TextLink>
+          </p>
+        </>
+      )
+    }
+    <p class="price-report__note">{view.notAffiliated}</p>
+  </Container>
+</article>
+
+<style>
+  /*
+    The redesign (E11.9-16, design rules 2 to 4), as the price pages draw
+    it: the shell's 1280px container with 24px gutters, taking back the
+    shell's main padding; the breadcrumb and a Display 2 H1 (the
+    methodology's own, on /price-index). On /price-index the methodology
+    and the coverage card split the head from 64rem. A monthly report reads
+    top to bottom (S-02, second pass, 2026-12-08): each block is its H2 and
+    notes over its data, the data in E11.9-04's card across the container's
+    full width, every plan by its logo and every market by its flag.
+  */
+  .price-report {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-inline: calc(-1 * var(--space-3));
+    margin-block-start: calc(-1 * var(--space-4));
+  }
+
+  :global(.price-report__body) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    padding-block-start: var(--space-4);
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  .price-head,
+  .report-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: start;
+    min-inline-size: var(--space-0);
+  }
+
+  .price-head__text,
+  .report-section__head {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+  }
+
+  .report-section__head {
+    gap: var(--space-1);
+  }
+
+  .price-report__lead {
+    max-inline-size: var(--measure);
+    color: var(--ink-600);
+    font-size: var(--step-3);
+    line-height: var(--leading-3);
+  }
+
+  /* A block with nothing to show this month says so in one quiet line. */
+  .report-empty {
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: center;
+    padding: var(--space-2);
+    border-radius: var(--radius-card);
+    background: var(--well);
+    box-shadow: var(--inset-line);
+    color: var(--ink-600);
+  }
+
+  .report-empty :global(.icon) {
+    flex: none;
+    color: var(--success-icon);
+  }
+
+  /* The rises and falls: one row per sentence in one card, each with the
+     service's logo. */
+  .report-list {
+    display: grid;
+    margin: 0;
+    padding: var(--space-0-5) var(--space-2);
+    list-style: none;
+    background-color: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
+  }
+
+  .report-list__item {
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: center;
+    padding-block: var(--space-1-5);
+  }
+
+  .report-list__item + .report-list__item {
+    border-block-start: var(--border-thin) solid var(--line);
+  }
+
+  .report-section .price-table tbody :is(th, td) {
+    vertical-align: middle;
+  }
+
+  /* A market at an extreme: its flag and name, its price under them. */
+  .extreme {
+    display: grid;
+    gap: var(--space-0-5);
+  }
+
+  .extremes-table thead th:first-child {
+    inline-size: 34%;
+  }
+
+  /* Below 48rem a row is a small card: the plan across the top, the two
+     markets side by side under it, each under its column's name. The
+     table keeps its roles in the markup, so it stays a table to assistive
+     technology, and the visible labels carry empty alternative text. */
+  @media (width < 48rem) {
+    .extremes-table {
+      position: relative;
+    }
+
+    .extremes-table thead {
+      position: absolute;
+      inset: var(--space-0);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .extremes-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-2);
+      row-gap: var(--space-1-5);
+      padding-block: var(--space-2);
+      border-block-end: var(--border-thin) solid var(--line);
+    }
+
+    .extremes-table tbody tr:first-child {
+      padding-block-start: var(--space-0);
+    }
+
+    .extremes-table tbody tr:last-child {
+      padding-block-end: var(--space-0);
+      border-block-end: none;
+    }
+
+    .extremes-table tbody :is(th, td) {
+      display: block;
+      padding: var(--space-0);
+      border-block-end: none;
+    }
+
+    .extremes-table tbody th {
+      grid-column: 1 / -1;
+    }
+
+    .extremes-table tbody td::before {
+      display: block;
+      margin-block-end: var(--space-0-5);
+      color: var(--ink-600);
+      font-size: var(--step-0);
+      line-height: var(--leading-0);
+      content: attr(data-label);
+      content: attr(data-label) / '';
+    }
+  }
+
+  .price-table__was {
+    color: var(--ink-600);
+    font-weight: var(--weight-regular);
+  }
+
+  .price-table__change--up {
+    color: var(--ink);
+  }
+
+  .price-table__change--down {
+    color: var(--success);
+  }
+
+  /* E11.9-04's card style, for every block's data. */
+  .price-card {
+    min-inline-size: var(--space-0);
+    padding: var(--space-2);
+    background-color: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
+  }
+
+  .price-breadcrumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--ink-600);
+    font-size: var(--step-0);
+  }
+
+  .price-breadcrumbs li + li::before {
+    content: '/';
+    margin-inline-end: var(--space-1);
+    color: var(--ink-300);
+  }
+
+  /* Display 2, left-aligned, as every redesigned page heading, with a 4px
+     foot for its tallest glyphs. */
+  .price-report h1,
+  .price-report__prose :global(h1) {
+    margin: 0;
+    padding-block-end: var(--space-0-5);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .price-report__prose {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  /* A block heading is §6.1's H2, in the methodology too. */
+  .price-report__prose :global(h2),
+  .report-section h2 {
+    margin: 0;
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .price-report__prose :global(h2) {
+    margin-block-start: var(--space-2);
+  }
+
+  .price-report__prose :global(p) {
+    margin: 0;
+  }
+
+  .price-report__note {
+    max-inline-size: var(--measure);
+    color: var(--ink-600);
+  }
+
+  .price-report__links,
+  .price-report__sentences {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* D-040 item 3 (finding L2): every price link is the site's text link
+     (text-link.astro). Below 48rem it is a --tap-min target, its 12px
+     vertical padding on a box at least --tap-min each way. A table link
+     fills its cell, so the cell is the target. */
+  .price-report :global(.price-link) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap-min);
+    min-inline-size: var(--tap-min);
+  }
+
+  .price-table__link-cell {
+    position: relative;
+  }
+
+  .price-table :global(.price-table__link) {
+    display: block;
+    margin-block: calc(-1 * var(--space-1-5));
+    min-block-size: var(--tap-min);
+  }
+
+  .price-table :global(.price-table__link)::after {
+    content: '';
+    position: absolute;
+    inset: var(--space-0);
+  }
+
+  .price-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-size: var(--step-0);
+  }
+
+  .price-table caption {
+    padding-block-end: var(--space-1-5);
+    color: var(--ink-600);
+    text-align: start;
+  }
+
+  /* D-041 (finding V2): below 48rem a cell's inline padding is
+     --space-0-5, and none at the table's outer edges, so every table fits
+     a 320px screen with its prices whole. */
+  .price-table th,
+  .price-table td {
+    padding: var(--space-1-5) var(--space-0-5);
+    border-block-end: var(--border-thin) solid var(--line);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .price-table tbody tr:last-child > * {
+    border-block-end: none;
+  }
+
+  .price-table :is(th, td):first-child {
+    padding-inline-start: var(--space-0);
+  }
+
+  .price-table :is(th, td):last-child {
+    padding-inline-end: var(--space-0);
+  }
+
+  .price-table thead th {
+    color: var(--ink-600);
+    font-weight: var(--weight-medium);
+  }
+
+  .price-table tbody th {
+    font-weight: var(--weight-semibold);
+  }
+
+  /* Identity §6.2: every published number is set in the monospace token
+     with tabular figures. D-040 item 5 (finding V2): a price never leaves
+     its currency, and a name wraps only between words. */
+  .price-table__amount {
+    display: block;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-semibold);
+    white-space: nowrap;
+  }
+
+  /* S-02: what the index covers, beside the methodology from 64rem: every
+     service by its logo and every country by its flag, each a link to its
+     hub, then the monthly reports as chips. It stays in view while the
+     methodology scrolls. */
+  .price-index__aside {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    min-inline-size: var(--space-0);
+  }
+
+  .price-coverage {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .price-coverage__group,
+  .price-coverage__reports {
+    display: grid;
+    gap: var(--space-1-5);
+  }
+
+  /* Every h2 on the page is one size, the coverage card's included. */
+  .price-coverage h2,
+  .price-coverage__reports h2 {
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .price-coverage__marks {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(calc(var(--space-10) + var(--space-5)), 1fr)
+    );
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .price-coverage__link,
+  .price-report__chip {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    box-sizing: border-box;
+    block-size: 100%;
+    min-block-size: var(--tap-min);
+    padding: var(--space-0-5) var(--space-1);
+    border-radius: var(--radius-control);
+    background: var(--well);
+    box-shadow: var(--inset-line);
+    color: var(--ink);
+    text-decoration: none;
+    text-underline-offset: var(--underline-offset);
+    transition-property: box-shadow, transform, background-color;
+    transition-duration: var(--duration-base);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .price-report__chip {
+    display: inline-flex;
+    padding-inline: var(--space-2);
+    font-weight: var(--weight-semibold);
+  }
+
+  .price-coverage__link:hover,
+  .price-report__chip:hover {
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+    text-decoration-line: underline;
+    text-decoration-thickness: var(--underline-thickness);
+  }
+
+  .price-coverage__link:focus-visible,
+  .price-report__chip:focus-visible {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .price-coverage__link:hover:not(:active),
+    .price-report__chip:hover:not(:active) {
+      transform: translateY(var(--lift));
+    }
+
+    .price-coverage__link:active,
+    .price-report__chip:active {
+      transform: translateY(var(--press-shift));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .price-coverage__link,
+    .price-report__chip {
+      transition-property: none;
+    }
+  }
+
+  .price-coverage__name {
+    min-inline-size: var(--space-0);
+    font-size: var(--step-0);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-0);
+  }
+
+  .price-coverage :global(.service-mark) {
+    inline-size: var(--space-5);
+    block-size: var(--space-4);
+  }
+
+  .price-coverage :global(.service-mark img) {
+    max-block-size: var(--space-2);
+  }
+
+  .price-report__links--chips {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  /* A market's name beside its flag. */
+  .price-table__name {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+  }
+
+  @media (min-width: 48rem) {
+    :global(.price-report__body) {
+      gap: var(--section-gap);
+      padding-block-start: var(--space-6);
+    }
+
+    .price-head,
+    .report-section {
+      gap: var(--space-3);
+    }
+
+    .price-card {
+      padding: var(--space-3);
+    }
+
+    .report-list {
+      padding-inline: var(--space-3);
+    }
+
+    .price-table th,
+    .price-table td,
+    .price-table :is(th, td):is(:first-child, :last-child) {
+      padding-inline: var(--space-2);
+    }
+
+    .price-report :global(.price-link) {
+      display: inline;
+      min-block-size: auto;
+      min-inline-size: auto;
+    }
+
+    .price-table :global(.price-table__link) {
+      margin-block: var(--space-0);
+      min-block-size: auto;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    :global(.price-report__body) {
+      padding-block-start: var(--space-8);
+    }
+
+    [data-price-report='price-index'] .price-head {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--space-3);
+    }
+
+    .price-breadcrumbs {
+      grid-column: 1 / -1;
+    }
+
+    [data-price-report='price-index'] .price-head__text {
+      grid-column: 1 / span 6;
+    }
+
+    .price-index__aside {
+      grid-column: 7 / span 6;
+    }
+
+    .price-index__aside {
+      position: sticky;
+      inset-block-start: calc(var(--header-height-wide) + var(--space-3));
+    }
+  }
+</style>

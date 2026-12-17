@@ -1,0 +1,3 @@
+// removed by E2-07
+
+| `securityCopy.crossSiteForm` | This form could not be submitted from another site. | Formuläret kan inte skickas från en annan webbplats. |

@@ -1,0 +1,49 @@
+// removed by E2-07
+
+| `referralLadderCopy.separator` | &#32;·&#32; | &#32;·&#32; |
+| `referralLadderCopy.coupon` | `` (number: number, percent: number) => `Coupon ${number}: ${percent}%` `` | `` (number: number, percent: number) => `Kupong ${number}: ${percent}\u00a0%` `` |
+| `referralLadderCopy.couponName` | `` (number: number) => `Coupon ${number}` `` | `` (number: number) => `Kupong ${number}` `` |
+| `referralLadderCopy.percent` | `` (percent: number) => `${percent}%` `` | `` (percent: number) => `${percent}\u00a0%` `` |
+| `referralLadderCopy.nextPercent` | `` (remaining: number, percent: number) => `${referrals(remaining)} to ${percent}%` `` | `` (remaining: number, percent: number) => `${referrals(remaining)} till ${percent}\u00a0%` `` |
+| `referralLadderCopy.nextCoupon` | `` (remaining: number, number: number, percent: number) => `${referrals(remaining)} to Coupon ${number} at ${percent}%` `` | `` (remaining: number, number: number, percent: number) => `${referrals(remaining)} till kupong ${number} på ${percent}\u00a0%` `` |
+| `referralLadderCopy.complete` | The ladder is complete | Du har klarat alla steg |
+| `referralLadderCopy.held` | `` (expiryYears: number) => `Coupons become usable once one of your referred friends places their first order, and last ${expiryYears} years after launch.` `` | `` (expiryYears: number) => `Kupongerna går att använda när en av vännerna du har värvat lägger sin första beställning, och de gäller i ${expiryYears} år efter lanseringen.` `` |
+| `referralLadderCopy.heldShort` | Usable once one of your referred friends places their first order. | Går att använda när en av vännerna du har värvat lägger sin första beställning. |
+| `referralLadderCopy.heldState` | Held | Väntar |
+| `referralLadderCopy.nextAt` | `` (target: number) => `At ${target} confirmed referrals` `` | `` (target: number) => `Vid ${target} bekräftade värvningar` `` |
+| `referralLadderCopy.earlyAccessPill` | Early access | Tidig tillgång |
+| `referralLadderCopy.afterHandover` | 12 Sept 2027 | 12 sep. 2027 |
+| `referralLadderCopy.earlyAccessOpens` (from `earlyAccessOpens`) | Early access opens on 12 September 2027. | Tidig tillgång öppnar den 12 september 2027. |
+| `referralLadderCopy.partnerWelcome.named` | You joined through&#32; | Du gick med via&#32; |
+| `referralLadderCopy.partnerWelcome.namedBenefits` | `` (percent: number) => `: early access and ${percent}% off your first order. ${earlyAccessOpens}` `` | `` (percent: number) => `: tidig tillgång och ${percent}\u00a0% rabatt på din första beställning. ${earlyAccessOpens}` `` |
+| `referralLadderCopy.partnerWelcome.retained` | `` (percent: number) => `Your partner referral gives you early access and ${percent}% off your first order. ${earlyAccessOpens}` `` | `` (percent: number) => `Eftersom en partner värvade dig får du tidig tillgång och ${percent}\u00a0% rabatt på din första beställning. ${earlyAccessOpens}` `` |
+| `referralLadderCopy.waveOne.firstMembers` | `` (firstMembers: string) => `You have early access as one of the first ${firstMembers} verified members.` `` | `` (firstMembers: string) => `Du har tidig tillgång som en av de första ${firstMembers} bekräftade medlemmarna.` `` |
+| `referralLadderCopy.waveOne.referrals` | `` (threshold: number) => `You have early access for reaching ${threshold} confirmed referrals.` `` | `` (threshold: number) => `Du har tidig tillgång eftersom du har nått ${threshold} bekräftade värvningar.` `` |
+| `referralLadderCopy.waveOne.activePartner` | You have early access as an active partner. | Du har tidig tillgång som aktiv partner. |
+| `referralLadderCopy.waveOne.partnerReferral` | You have early access through a partner referral. | Du har tidig tillgång eftersom en partner värvade dig. |
+| `referralLadderCopy.waveOne.other` | You have early access. | Du har tidig tillgång. |
+| `referralLadderCopy.waveOne.notYet` | `` (remaining: number) => `${referrals(remaining)} to get early access.` `` | `` (remaining: number) => `${referrals(remaining)} till tidig tillgång.` `` |
+| `referralLadderCopy.landing.sentence` | `` (threshold: number, percent: number, qualifiesForWaveOne: boolean) => !qualifiesForWaveOne ? `${threshold} confirmed referrals → a ${percent}% coupon` : `${threshold} confirmed referrals → early access and a ${percent}% coupon` `` | `` (threshold: number, percent: number, qualifiesForWaveOne: boolean) => !qualifiesForWaveOne ? `${threshold} bekräftade värvningar → en kupong på ${percent}\u00a0%` : `${threshold} bekräftade värvningar → tidig tillgång och en kupong på ${percent}\u00a0%` `` |
+| `referralLadderCopy.landing.couponLabel` | coupon | kupong |
+| `referralLadderCopy.landing.steps` | `` (stepPercent: number, stepReferrals: number, maximumPercent: number) => `Each coupon rises ${stepPercent}% every ${stepReferrals} more confirmed referrals, up to ${maximumPercent}%.` `` | `` (stepPercent: number, stepReferrals: number, maximumPercent: number) => `Varje kupong ökar med ${stepPercent}\u00a0% för varje ${stepReferrals} nya bekräftade värvningar, upp till ${maximumPercent}\u00a0%.` `` |
+| `referralLadderCopy.landing.moreCoupons` | `` (numbers: readonly number[], unlocks: readonly number[]) => `Coupon${numbers.length === 1 ? '' : 's'} ${list(numbers)} ${numbers.length === 1 ? 'starts' : 'start'} at ${list(unlocks)}.` `` | `` (numbers: readonly number[], unlocks: readonly number[]) => `${numbers.length === 1 ? 'Kupong' : 'Kupongerna'} ${list(numbers)} ${numbers.length === 1 ? 'börjar' : 'börjar'} vid ${list(unlocks)}.` `` |
+| `referralLadderCopy.landing.condition` | Coupons unlock after your referral places their first order. | Kupongerna låses upp efter att personen du har värvat har lagt sin första beställning. |
+| `referralLadderCopy.landing.held` | `` (expiryYears: number) => `Coupons apply once a referred friend places a first order, for ${expiryYears} years after launch.` `` | `` (expiryYears: number) => `Kupongerna gäller när en vän du har värvat har lagt sin första beställning, i ${expiryYears} år efter lanseringen.` `` |
+| `referralLadderCopy.landing.waveOne` | `` (threshold: number) => `${threshold} confirmed referrals also get you early access.` `` | `` (threshold: number) => `Med ${threshold} bekräftade värvningar får du också tidig tillgång.` `` |
+
+## Helpers the Swedish templates use
+
+These declarations sit at the top of the Swedish module, outside the exported copy, exactly as below. `referrals` keeps the English `count === 1` test; the adjective changes with the noun ("1 bekräftad värvning", "2 bekräftade värvningar"), and "kvar" says how many are still needed. `landing.moreCoupons` keeps both English choices; Swedish verbs do not change with the number of their subject, so the verb choice gives "börjar" both times ("Kupong 2 börjar", "Kupongerna 2 och 3 börjar").
+
+```ts
+const referrals = (count: number) =>
+  `${count} ${count === 1 ? 'bekräftad värvning' : 'bekräftade värvningar'} kvar`;
+
+const list = (values: readonly (number | string)[]) =>
+  values.length < 2
+    ? values.join('')
+    : `${values.slice(0, -1).join(', ')} och ${values.at(-1)}`;
+
+const earlyAccessOpens =
+  'Tidig tillgång öppnar den 12 september 2027.';
+```

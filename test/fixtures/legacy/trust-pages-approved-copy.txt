@@ -1,0 +1,151 @@
+// removed by E2-02
+
+## /legit
+
+**Title:** Who runs Valstara
+**Description:** Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong. Our company details, how to reach us, and how to check us for yourself.
+
+### Page copy
+
+# Who runs Valstara
+
+Valstara was founded by Boris Lovrenovic and is a trading brand of 3NITY Digital Limited, a company registered in Hong Kong. Valstara is the name you see on this site and in the emails we send you. 3NITY Digital Limited is the company behind it. It runs this waitlist and the launch giveaway, it is responsible for the personal data you give us, and it will be the seller when the store opens.
+
+This page sets out the company's details, how to reach us, and the records you can check without relying on anything we say about ourselves.
+
+## Company details
+
+| | |
+|---|---|
+| Registered name | 3NITY DIGITAL LIMITED |
+| Business Registration No. | 79886556 |
+| Registered address | Unit B, 12/F, Hang Seng Causeway Bay Building, 28 Yee Wo Street, Causeway Bay, Hong Kong |
+| Place of registration | Hong Kong |
+
+## Checking us for yourself
+
+Every limited company in Hong Kong is entered on the public register kept by the Hong Kong Companies Registry. You can search that register for 3NITY DIGITAL LIMITED and compare what it shows with the details above. The company's Business Registration No. is 79886556, the number shown on the Business Registration Certificate that the Hong Kong Inland Revenue Department issues to every business operating in Hong Kong. If anything differs, please tell us, and treat the difference as a reason for caution until we have explained it.
+
+The same company details appear in section 1 of the official rules for our launch giveaway, published at valstara.com/giveaway/rules. Every version of those rules stays online at its own permanent address, so no change to them can happen quietly.
+
+## How to reach us
+
+Write to support@valstara.com with any question about Valstara, the waitlist or the giveaway. The same address handles legal matters, payment enquiries and requests to review a decision we have made about you.
+
+The emails we send you about the waitlist also come from addresses on valstara.com.
+
+## What this site does with your visit
+
+This site sets no tracking cookies and runs no advertising trackers, which is why you will not see a cookie banner. There is nothing to ask your consent for. The only thing it stores on your device is your choice of light or dark theme.
+
+## Reviews
+
+We do not show a Trustpilot star rating on this site yet. A score built on a handful of reviews tells you very little, so we will display ours once enough customers have reviewed us for the number to mean something. We will never buy reviews.
+
+You can read and leave reviews on <a href="https://www.trustpilot.com/review/valstara.com" rel="noopener">our Trustpilot page</a>.
+
+### Source notes
+
+1. That Valstara was founded by Boris Lovrenovic comes from the founder's instruction of 2026-10-01, recorded under "Decisions applied" above. That Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong, comes from the brand guidelines, section 1.1 and the legal footer in section 3.4. The guidelines keep the entity name to places where it is legally required. This page names it anyway, because the question the page answers cannot be answered without it.
+
+---
+
+## /guarantee
+
+**Title:** The Triple Guarantee
+**Description:** Every Valstara order is covered by three promises. Delivered within 24 hours, your payment and data protected, and resolved, replaced or refunded.
+
+### Page copy
+
+# The Triple Guarantee
+
+Every Valstara order is covered by three promises. They answer the three questions a careful buyer asks before paying for anything online, in the order people ask them. Will I actually get it? Are my money and my data safe? What happens if it stops working?
+
+*Pre-launch paragraph, removed at the storefront port:* The store is not open yet. We are publishing the guarantee in full before we take a single order, so you can read exactly what we are committing to before you decide whether to trust us with one.
+
+## I. Delivered within 24 hours.
+
+We prepare every order by hand, Monday to Friday, and deliver it within 24 hours of purchase.
+
+We state the real number because a timeframe we keep every weekday is worth more to you than a faster one you have reason to doubt.
+
+## II. Your payment and data, protected.
+
+256-bit encryption throughout. PCI-compliant payment handling. We never sell your data.
+
+We chose those words with care. To send you email at all, we have to pass your address to the companies that deliver it for us, and we would rather tell you so than claim otherwise.
+
+## III. Resolved, replaced, or refunded.
+
+If anything goes wrong at any point in your subscription period, we fix it. If we can't fix it, we replace it. If we can't replace it, we refund you. In that order, without argument.
+
+The order is the promise. Plenty of sellers offer a replacement or a refund and then make you fight for it. We set out the sequence now so that you never have to argue for it later.
+
+## The price you see is the price you pay
+
+This is not one of the three promises, but we hold ourselves to it in the same way. There are no currency conversion tricks and no fees introduced at checkout. There are no mandatory service charges and no bait listings.
+
+## Cover for each kind of product
+
+Each category in the store will state its warranty cover in plain language, and we will publish those terms when the store opens. No category goes on sale until we can state its delivery time and a warranty we are able to honour.
+
+## Why we can promise this
+
+Valstara is the seller, not a marketplace. Every order is sold under our name at our prices, and we carry full responsibility for fulfilment and support. When something goes wrong there is no third party to point at, so honouring the guarantee falls to us, and we set its terms at a level we can keep even when supply is under strain.
+
+You can find out who we are and how to reach us at valstara.com/legit.
+
+### Source notes
+
+1. The three questions and their order come from the brand guidelines, section 2.2.
+
+---
+
+## /about
+
+**Title:** About Valstara
+**Description:** Valstara sells digital goods well below list price, with a guarantee on every order. Why we exist, how we work and who is behind us.
+
+### Page copy
+
+# About Valstara
+
+Valstara sells digital goods with a guarantee. We sell subscriptions, software licences, gift cards, game keys and in-game currency at prices well below list, and every order is covered by the Triple Guarantee.
+
+## Why we exist
+
+Most people who buy digital goods below list price do it through marketplaces. A marketplace connects buyers with sellers and disclaims everything in between, so when something goes wrong the buyer is left chasing a stranger. People who shop in this category have learned to expect the worst, and the category has given them reasons to.
+
+Valstara works differently. We are the seller, not a listing board. When something goes wrong, we put it right, because there is nobody else to point at.
+
+## What we are, and what we are not
+
+We will not always have the lowest price on the internet. On marketplaces where sellers undercut each other down to nothing, someone will sometimes beat us. What we offer is a price well below list from a seller that states its terms and keeps them.
+
+We sell every product under its provider's own name, so you always know exactly what you are buying. A category goes on sale only when we can state its delivery time and a warranty we are able to honour.
+
+We will not rush you. You will not find countdown timers on this site, or invented scarcity, or figures inflated to look bigger than they are. When we tell you where you stand on the waitlist, it is the real figure from our records.
+
+## The name
+
+Val comes from the Latin valere, to be worth. It is the root of value, and everything we do is about worth, meaning real goods well below list price and the assurance that what you bought is what you get.
+
+The star sits inside the name, VAL·STAR·A. It is the symbol people already look for when deciding whether to trust a shop, and it is what travellers once steered by when nothing else could be relied on. Valstara is meant to be that fixed point, the mark you steer by to find real value.
+
+## Who is behind Valstara
+
+Valstara was founded by Boris Lovrenovic and is run by 3NITY Digital Limited, a company registered in Hong Kong.
+
+The company's registration details, how to reach us, and how to check us for yourself are at valstara.com/legit.
+
+## When we open
+
+The store is not open yet. Early access opens on 12 September 2027. The public launch is on 12 December 2027. Join the waitlist and we will email you when the store opens.
+
+Premium for less.
+
+### Source notes
+
+1. The opening line is the one-line boilerplate from the brand guidelines, section 3.4. The list of what Valstara sells comes from the short boilerplate in the same section.
+
+---

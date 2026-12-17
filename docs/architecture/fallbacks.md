@@ -1,0 +1,30 @@
+# Degradation and fallback matrix
+
+Status: authoritative. **Every row is testable.** Visitor-facing failure copy lives in the copy layer and follows [`../brand/copy-rules.md`](../brand/copy-rules.md). Alert severities: **P1** act now · **P2** within the hour · **P3** daily digest (the copied alert webhook carries `severity`).
+
+The Valstara matrix's rows for signup, verification, e-mail, Turnstile, the waiting room, backups and the draw are **kept in behaviour** (see `../00-valstara-prelaunch-review.md` §4); the rows below are the Velskins changes and additions.
+
+## Two properties
+
+- **A member row that reached PostgreSQL is safe.** E-mail, analytics, leaderboard and provider sync are downstream.
+- **Nothing on this site is time-critical to a visitor** except the sign-in round trip; everything else may queue.
+
+## The two silent failures (kept)
+
+| Failure | Guard |
+|---|---|
+| Verification mail stops being delivered | Verification-rate alert on the share of signed-in members who complete the e-mail step (rolling baseline, P1 on a 50 % relative drop with at least 50 sign-ins) and weekly seed tests |
+| Referral attribution silently stops | Attribution-health monitor: share of new members with an edge vs the previous seven days (P1 on a 50 % relative drop); CI asserts `/r/{CODE}` → signed state → edge after OpenID |
+
+## Velskins rows
+
+| Failure | Detection | Fallback | Visitor sees | Alert |
+|---|---|---|---|---|
+| Steam OpenID unreachable or slow | Callback timeout, `check_authentication` error | No session is created; nothing is trusted from an unverified response | "Steam sign-in is not responding. Try again in a few minutes." | P2 (P1 if 15 minutes) |
+| OpenID response invalid, replayed or tampered | Verification fails, nonce seen | Rejected, logged without personal data | "We couldn't confirm your Steam sign-in. Please try again." | P3 |
+| Steam Web API unavailable (after E4-03) | Provider error | Sign-in still works; persona shown as "Signed in"; eligibility checks wait and retry (fail closed for entries) | Nothing, or "Signed in" | P3 |
+| Session store unavailable (PostgreSQL down) | Connection errors | Pages render signed-out; writes refused honestly | "We can't take sign-ins right now — try again in a few minutes." | P1 |
+| Comparison data stale | `checkedOn` older than `comparison.maxAgeDays` | That marketplace is not offered | The remaining marketplaces; Velskins alone if none | P3 (daily) |
+| Settings file invalid | Boot validation | The app does not start; the previous release keeps serving | Nothing | P1 (deploy fails) |
+| Leaderboard snapshot job fails | Job result | The last good snapshot is served with its time | "Updated {time}" | P2 |
+| Export validation fails (E6) | Validator | No file is handed over | Nothing | P1 during the freeze |

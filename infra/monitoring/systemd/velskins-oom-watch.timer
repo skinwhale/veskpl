@@ -1,0 +1,11 @@
+# E12-06. Installed to /etc/systemd/system; see docs/ops/runbook.md#a-container-was-killed-out-of-memory.
+[Unit]
+Description=Schedule: Velskins out-of-memory watch, every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

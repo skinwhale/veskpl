@@ -1,0 +1,11 @@
+# E12-04. Installed to /etc/systemd/system; see docs/engineering/ci-cd.md#backups.
+[Unit]
+Description=Velskins differential pgBackRest backup to R2
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+OnFailure=velskins-backup-alert@%N.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/velskins-run sh infra/backups/production-backup.sh diff
+TimeoutStartSec=2h

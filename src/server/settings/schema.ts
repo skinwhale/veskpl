@@ -1,0 +1,166 @@
+import { z } from 'zod';
+
+const text = z.string().trim().min(1);
+const integer = z.int().nonnegative();
+const positiveInteger = z.int().positive();
+const bps = integer.max(10_000);
+const minor = z
+  .string()
+  .regex(/^[0-9]+$/u)
+  .transform(BigInt);
+const currencies = new Set(Intl.supportedValuesOf('currency'));
+const currency = z.string().refine((value) => currencies.has(value));
+const host = z.string().regex(z.regexes.domain);
+const url = z.url({ protocol: /^https?$/u, hostname: z.regexes.domain });
+const datetime = z.iso.datetime();
+const rounding = z.enum(['half_up', 'floor']);
+
+const itemDirectory = 'public/images/items/';
+const itemPath = z.string().refine((value) => {
+  if (!value.startsWith(itemDirectory) || /[\\%?#\p{Cc}]/u.test(value)) {
+    return false;
+  }
+  return value
+    .slice(itemDirectory.length)
+    .split('/')
+    .every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+});
+
+const places = z
+  .strictObject({ from: positiveInteger, to: positiveInteger })
+  .refine(({ from, to }) => from <= to, { path: ['to'] });
+
+const prizes = z
+  .array(
+    z.strictObject({
+      places,
+      label: text,
+      valueMinor: minor.nullish(),
+      imagePath: itemPath.nullish(),
+      kind: z.enum(['item', 'balance']),
+    }),
+  )
+  .superRefine((rows, context) => {
+    for (let index = 1; index < rows.length; index += 1) {
+      if (rows[index].places.from <= rows[index - 1].places.to) {
+        context.addIssue({ code: 'custom', path: [index, 'places', 'from'] });
+      }
+    }
+  });
+
+const comparison = z
+  .strictObject({
+    currency,
+    defaultPriceMinor: minor,
+    pricePresetsMinor: z.array(minor),
+    minPriceMinor: minor,
+    maxPriceMinor: minor,
+    defaultCompetitor: z.string().regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/u),
+    maxAgeDays: positiveInteger,
+    rounding: z.strictObject({
+      sellerFee: rounding,
+      withdrawalFee: rounding,
+      conversionFee: rounding,
+    }),
+  })
+  .superRefine((settings, context) => {
+    const { minPriceMinor, maxPriceMinor } = settings;
+    if (minPriceMinor > maxPriceMinor) {
+      context.addIssue({ code: 'custom', path: ['maxPriceMinor'] });
+      return;
+    }
+    const inRange = (price: bigint) =>
+      price >= minPriceMinor && price <= maxPriceMinor;
+    if (!inRange(settings.defaultPriceMinor)) {
+      context.addIssue({ code: 'custom', path: ['defaultPriceMinor'] });
+    }
+    for (const [index, price] of settings.pricePresetsMinor.entries()) {
+      if (!inRange(price)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['pricePresetsMinor', index],
+        });
+      }
+    }
+  });
+
+export const campaignSettingsSchema = z.strictObject({
+  launch: z.strictObject({
+    month: z.string().regex(/^[0-9]{4}-(?:0[1-9]|1[0-2])$/u),
+    at: datetime.nullable(),
+  }),
+  fees: z.strictObject({
+    sellerFeeBps: bps,
+    buyerFeeBps: bps,
+    withdrawalFeeBps: bps,
+  }),
+  site: z.strictObject({
+    canonicalHost: host,
+    marketplaceUrl: url.nullable(),
+  }),
+  comparison,
+  campaign: z.strictObject({
+    giveaway1: z.strictObject({
+      prizeName: text.nullable(),
+      prizeValueMinor: minor.nullable(),
+      currency: currency.nullable(),
+      imagePath: itemPath.nullable(),
+      drawAt: datetime.nullable(),
+      entries: z.strictObject({
+        join: integer,
+        referralPerFriend: integer,
+        referralMax: integer,
+        xShare: integer,
+        discordJoin: integer,
+        cap: positiveInteger,
+      }),
+      prizeHoldDays: positiveInteger,
+    }),
+    giveaway2: z.strictObject({
+      prizeName: text.nullable(),
+      prizeValueMinor: minor.nullable(),
+      currency: currency.nullable(),
+      entryUnitMinor: minor.nullable(),
+      imagePath: itemPath.nullable(),
+    }),
+    competition: z.strictObject({
+      topN: positiveInteger,
+      poolMinor: minor.nullable(),
+      currency: currency.nullable(),
+      prizes,
+      prizeHoldDays: positiveInteger,
+    }),
+  }),
+  leaderboard: z.strictObject({
+    publicRows: positiveInteger,
+    snapshotMinutes: positiveInteger,
+  }),
+  partners: z.strictObject({
+    commissionBps: bps,
+    replyWithinDays: positiveInteger,
+  }),
+  session: z.strictObject({
+    maxAgeDays: positiveInteger,
+    idleDays: positiveInteger,
+  }),
+  steam: z.strictObject({ profileRefreshHours: positiveInteger }),
+  verification: z.strictObject({ tokenHours: positiveInteger }),
+  email: z.strictObject({
+    fromName: text,
+    transactionalDomain: host.nullable(),
+    broadcastDomain: host.nullable(),
+  }),
+  contact: z.strictObject({ email: z.email().nullable() }),
+  social: z.strictObject({
+    x: url.nullable(),
+    discord: url.nullable(),
+    youtube: url.nullable(),
+    tiktok: url.nullable(),
+    instagram: url.nullable(),
+    reddit: url.nullable(),
+  }),
+  trustpilot: z.strictObject({ url: url.nullable() }),
+  hero: z.strictObject({ imagePath: itemPath.nullable() }),
+});
+
+export type CampaignSettings = z.infer<typeof campaignSettingsSchema>;

@@ -1,0 +1,9 @@
+# E12-06. Installed to /etc/systemd/system; see docs/ops/runbook.md#a-container-was-killed-out-of-memory.
+[Unit]
+Description=Velskins P1 alert for production containers killed out of memory
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/velskins-run sh infra/monitoring/oom-watch.sh

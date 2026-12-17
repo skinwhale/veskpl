@@ -1,0 +1,16 @@
+// removed by E2-07
+
+| `thinSliceCopy.challengeFailed` | We could not verify this signup. Please try again. | Vi kunde inte kontrollera den här anmälan. Försök igen. |
+| `thinSliceCopy.signupTitle` | Valstara waitlist | Valstaras väntelista |
+| `thinSliceCopy.signupDescription` | Join the Valstara waitlist and verify your email to confirm your place. | Gå med i Valstaras väntelista och bekräfta din e-postadress för att säkra din plats. |
+| `thinSliceCopy.verifyTitle` | Verify your email | Bekräfta din e-postadress |
+| `thinSliceCopy.verifyDescription` | Confirm your Valstara waitlist email address. | Bekräfta e-postadressen du angav för Valstaras väntelista. |
+| `thinSliceCopy.invalidInput` | Enter a valid email address. | Ange en giltig e-postadress. |
+| `thinSliceCopy.rateLimited` | Too many attempts — try again in a few minutes. | För många försök. Försök igen om några minuter. |
+| `thinSliceCopy.signupComplete` | Check your inbox for your verification link. | Titta i din inkorg. Där hittar du din bekräftelselänk. |
+| `thinSliceCopy.signupSubmit` | Join the waitlist | Gå med i väntelistan |
+| `thinSliceCopy.unavailable` | The waitlist is temporarily unavailable. Please try again soon. | Väntelistan är tillfälligt otillgänglig. Försök igen snart. |
+| `thinSliceCopy.verificationComplete` | Your email address is verified. | Din e-postadress är bekräftad. |
+| `thinSliceCopy.verificationInvalid` | This verification link is not available. | Den här bekräftelselänken går inte att använda. |
+| `thinSliceCopy.verificationSubject` | Verify your Valstara waitlist email | Bekräfta din e-postadress för Valstaras väntelista |
+| `thinSliceCopy.verificationText` | `` (verificationUrl: string) => `Verify your waitlist email: ${verificationUrl}` `` | `` (verificationUrl: string) => `Bekräfta din e-postadress för väntelistan: ${verificationUrl}` `` |

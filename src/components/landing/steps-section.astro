@@ -1,0 +1,296 @@
+---
+import Container from '../container.astro';
+import Icon from '../icon.astro';
+import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
+import type { landingReferralProgress } from '../../server/referral/ladder-presentation.ts';
+import { pageCopy } from '../../server/languages/copy.ts';
+
+const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
+  landingCopy: englishLandingCopy,
+});
+
+interface Props {
+  referralProgress: ReturnType<typeof landingReferralProgress> | null;
+}
+
+const { referralProgress } = Astro.props;
+const { how } = landingCopy;
+const headingLine =
+  referralProgress === null ? how.headingLineWithoutReferrals : how.headingLine;
+const steps = [
+  { title: how.steps[0], line: how.joinLine, kind: 'join' },
+  {
+    title: how.steps[1],
+    line: how.confirmLine,
+    kind: 'confirm',
+  },
+  {
+    title: referralProgress === null ? how.inboxHeading : how.steps[2],
+    line: referralProgress?.line ?? how.inboxLine,
+    kind: referralProgress === null ? 'inbox' : 'share',
+  },
+];
+---
+
+<section id="how" class="steps" aria-labelledby="how-title">
+  <Container class="wrap">
+    <h2 id="how-title">{how.heading}{' '}<span>{headingLine}</span></h2>
+    <div>
+      <ol class="steps__list" role="list">
+        {
+          steps.map(({ title, line, kind }, index) => (
+            <li class="steps__card">
+              <div class="steps__track" aria-hidden="true">
+                <span class="steps__disc">{index + 1}</span>
+              </div>
+              <h3>{title}</h3>
+              <p>{line}</p>
+              <div class="steps__panel" aria-hidden="true">
+                <div class="steps__mock">
+                  {kind === 'join' ? (
+                    <div class="steps__field-row">
+                      <span class="steps__field">{landingCopy.form.label}</span>
+                      <span class="steps__action">{how.illustration.join}</span>
+                    </div>
+                  ) : kind === 'share' && referralProgress ? (
+                    <>
+                      <span class="steps__subject">
+                        {referralProgress.label}
+                      </span>
+                      <meter
+                        min="0"
+                        value={referralProgress.count}
+                        max={referralProgress.target}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <div class="steps__mail">
+                        <span class="steps__mail-icon">
+                          <Icon name="mail" size="sm" />
+                        </span>
+                        <span>
+                          <span class="steps__subject">
+                            {kind === 'confirm'
+                              ? how.illustration.confirmSubject
+                              : how.illustration.earlyAccessSubject}
+                          </span>
+                          <span class="steps__sender">
+                            {how.illustration.confirmSender}
+                          </span>
+                        </span>
+                      </div>
+                      {kind === 'confirm' && (
+                        <span class="steps__action">
+                          {how.illustration.confirm}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </Container>
+</section>
+
+<style>
+  .steps {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-block-start: var(--section-gap);
+    padding-block-end: var(--space-3);
+    color: var(--ink);
+    font-family: var(--font-sans);
+  }
+
+  .steps #how-title {
+    margin: var(--space-0) var(--space-0) var(--space-4);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  #how-title span {
+    display: block;
+    padding-block-end: var(--space-0-5);
+    color: var(--ink-600);
+  }
+
+  .steps__list {
+    display: grid;
+    gap: var(--grid-gap-wide);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+
+  .steps__card {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-1);
+  }
+
+  .steps__track {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+  }
+
+  .steps__disc {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--space-4);
+    block-size: var(--space-4);
+    color: var(--paper);
+    background: var(--ink);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+  }
+
+  .steps .steps__card h3 {
+    margin: var(--space-0);
+    font-size: var(--step-3);
+    line-height: var(--leading-3);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .steps .steps__card p {
+    margin: var(--space-0);
+    color: var(--ink-600);
+  }
+
+  .steps__panel {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    min-block-size: calc(var(--space-10) * 2.75);
+    margin-block-start: var(--space-1);
+    padding: var(--space-2);
+    background: var(--panel-ground);
+    border-radius: var(--radius-card);
+  }
+
+  .steps__mock {
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--space-1);
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-8) * 5);
+    padding: var(--space-2);
+    background: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-mock);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  .steps__field-row,
+  .steps__mail {
+    display: grid;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .steps__field-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .steps__field,
+  .steps__action {
+    padding: var(--space-0-75) var(--space-1);
+    border-radius: var(--radius-check);
+  }
+
+  .steps__field {
+    border: var(--border-thin) solid var(--field);
+    color: var(--ink-600);
+  }
+
+  .steps__action {
+    justify-self: start;
+    color: var(--midnight);
+    background: var(--coral);
+    font-weight: var(--weight-semibold);
+  }
+
+  .steps__mail {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .steps__mail-icon {
+    display: grid;
+    place-items: center;
+    inline-size: var(--space-4);
+    block-size: var(--space-4);
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: var(--radius-check);
+  }
+
+  .steps__subject,
+  .steps__sender {
+    display: block;
+  }
+
+  .steps__subject {
+    font-weight: var(--weight-semibold);
+  }
+
+  .steps__sender {
+    color: var(--ink-600);
+    font-size: var(--step-0);
+    line-height: var(--leading-0);
+  }
+
+  .steps__mock meter {
+    appearance: none;
+    inline-size: 100%;
+    block-size: var(--space-1);
+  }
+
+  .steps__mock meter::-webkit-meter-bar {
+    background: var(--well);
+    border: none;
+  }
+
+  .steps__mock meter::-webkit-meter-optimum-value {
+    background: var(--coral);
+  }
+
+  .steps__mock meter::-moz-meter-bar {
+    background: var(--coral);
+  }
+
+  @media (min-width: 64rem) {
+    .steps {
+      margin-block-start: var(--section-gap-wide);
+    }
+
+    .steps__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(4, auto);
+      row-gap: var(--space-1);
+    }
+
+    .steps__card {
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+    }
+
+    .steps__panel {
+      padding-inline: var(--space-3);
+    }
+  }
+</style>

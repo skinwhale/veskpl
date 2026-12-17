@@ -1,0 +1,1527 @@
+---
+import BrandLockup from '../components/brand-lockup.astro';
+import Button from '../components/button.astro';
+import Container from '../components/container.astro';
+import Icon from '../components/icon.astro';
+import MarketFlag from '../components/market-flag.astro';
+import { svgIntrinsicSize } from '../components/provider-banner.ts';
+import providerData from '../content/provider-showcase.json';
+import { landingGroups, type Provider } from '../content/provider-showcase.ts';
+import { layoutCopy as englishLayout } from '../copy/layout.ts';
+import { providerShowcaseCopy as englishProviders } from '../copy/provider-showcase.ts';
+import ThemeToggle from '../islands/ThemeToggle.astro';
+import PageViewEmitter from './page-view-emitter.astro';
+import { themeBootstrapScript } from '../islands/theme-toggle.ts';
+import { seoCopy } from '../copy/seo.ts';
+import {
+  languageFlags,
+  supportedLanguages,
+  type SiteLanguage,
+} from '../server/languages/config.ts';
+import { pageCopy } from '../server/languages/copy.ts';
+import {
+  languageMenuHref,
+  languagePath,
+  normalPagePath,
+} from '../server/languages/routes.ts';
+import { hasLanguageAlternates } from '../server/languages/sitemaps.ts';
+import { languageAlternates } from '../server/languages/search.ts';
+import { bundledTrustLedger } from '../server/trust-ledger/bundled.ts';
+import {
+  canonicalUrl,
+  jsonLd,
+  organisationData,
+  socialFallbackImageUrl,
+  socialImageUrl,
+  socialPageKind,
+} from '../server/seo.ts';
+import '../styles/tokens.css';
+import '../styles/motion.css';
+
+interface Props {
+  title: string;
+  description: string;
+  // Trust and legal pages ship no client JavaScript beyond the page-view
+  // emitter (E9-02, E9-03, E9-04), so they render the shell without the toggle
+  // and are always light.
+  themeToggle?: boolean;
+}
+
+const { title, description, themeToggle = true } = Astro.props;
+const pageLanguage = Astro.locals.pageLanguage;
+const language = pageLanguage?.language ?? 'en';
+const { layoutCopy } = pageCopy(pageLanguage, 'layout', {
+  layoutCopy: englishLayout,
+});
+const { providerShowcaseCopy } = pageCopy(pageLanguage, 'provider-showcase', {
+  providerShowcaseCopy: englishProviders,
+});
+const path = normalPagePath(Astro.url.pathname);
+const published = pageLanguage?.published ?? [];
+const languages: SiteLanguage[] =
+  published.length === 0 ? [] : ['en', ...published];
+const languageLinks = languages.map((code) => ({
+  code,
+  flag: languageFlags[code],
+  label:
+    code === 'en'
+      ? englishLayout.englishLanguageName
+      : supportedLanguages[code],
+  href: languageMenuHref(code, path, Astro.url.searchParams),
+}));
+const currentLanguage = languageLinks.find(({ code }) => code === language);
+const alternates =
+  languages.length > 0 &&
+  hasLanguageAlternates(path, Astro.response.status ?? 200)
+    ? languageAlternates(path, published)
+    : [];
+const isLanding = Astro.url.pathname === '/';
+const sectionPrefix = isLanding ? '' : languagePath(language, '/');
+const [productsLink, ...sectionLinks] = layoutCopy.headerLinks;
+const providers = providerData as Provider[];
+const logoSources = import.meta.glob<string>('/public/images/providers/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const productGroups = landingGroups.map((group) => ({
+  ...providerShowcaseCopy.groups[group],
+  href: `${sectionPrefix}#${group.replaceAll('_', '-')}`,
+  logos: providers
+    .filter((provider) => provider.landingGroup === group)
+    .slice(0, 3)
+    .map((provider) => {
+      const source = logoSources[`/public${provider.logo}`];
+      const size = source === undefined ? null : svgIntrinsicSize(source);
+      if (size === null)
+        throw new Error(`Missing Products logo dimensions: ${provider.name}`);
+      return { src: provider.logo, ink: provider.chipTone === 'dark', ...size };
+    }),
+}));
+// The Trust Ledger follows published entries at build time. Prices keep their
+// permanent link during a pause.
+const companyLinks = layoutCopy.footerLinks
+  .filter((link) => link.group === 'company')
+  .flatMap<{ href: string; label: string }>((link) =>
+    link.href === '/prices' && bundledTrustLedger().published
+      ? [layoutCopy.trustLedgerFooterLink, link]
+      : [link],
+  );
+const legalLinks = layoutCopy.footerLinks.filter(
+  (link) => link.group === 'legal',
+);
+const contactHref = `mailto:${layoutCopy.supportEmail}`;
+const footerGroups = layoutCopy.footerGroups.map((group) => ({
+  ...group,
+  links:
+    group.id === 'products'
+      ? productGroups
+      : [
+          ...companyLinks,
+          { href: contactHref, label: layoutCopy.contactHeading },
+        ],
+}));
+const canonical = canonicalUrl(languagePath(language, path));
+const socialKind = socialPageKind(Astro.url.pathname);
+const image = socialImageUrl(
+  language !== 'en' && socialKind === 'prices'
+    ? languagePath(language, path)
+    : Astro.url.pathname,
+);
+const fallbackImage = socialFallbackImageUrl(socialKind);
+// The header Join button has a fixed width (zero CLS on the font swap). A
+// label longer than the English one, which fills that width, takes the
+// smaller type and padding so it still fits on one line; a longer one still
+// wraps inside the button rather than spilling out of it.
+const joinLabelIsLong =
+  layoutCopy.joinLabel.length > englishLayout.joinLabel.length;
+---
+
+<!doctype html>
+<html lang={language}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="canonical" href={canonical} />
+    {
+      alternates.map(({ language: code, href }) => (
+        <link rel="alternate" hreflang={code} href={href} />
+      ))
+    }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={seoCopy.organisationName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
+    <meta property="og:image" content={fallbackImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={seoCopy.organisationName} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <meta name="twitter:image:alt" content={title} />
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={jsonLd(organisationData())}
+    />
+    <slot name="head" />
+    <PageViewEmitter />
+    <link
+      rel="preload"
+      href="/fonts/instrument-sans-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    {themeToggle && <script is:inline set:html={themeBootstrapScript} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{layoutCopy.skipToContent}</a>
+    {
+      /*
+        A page's announcement above the header (the landing page's
+        early-access line, 2026-12-08): one line on the midnight band that
+        closes every page, with a coral mark before it. From 64rem it is one
+        fixed line over the fixed header; below, it leads the page and scrolls
+        away under the header, which then sticks.
+      */
+      Astro.slots.has('banner') && (
+        <div class="site-banner">
+          <Container class="site-banner__inner">
+            <span class="site-banner__mark" aria-hidden="true" />
+            <p class="site-banner__text">
+              <slot name="banner" />
+            </p>
+          </Container>
+        </div>
+      )
+    }
+    <header class="site-header">
+      <Container class="wrap site-header__inner">
+        <a
+          class="site-name"
+          href={languagePath(language, '/')}
+          data-grid-align="start"
+        >
+          <BrandLockup name={layoutCopy.siteName} />
+        </a>
+        <nav class="site-nav" aria-label={layoutCopy.headerNavLabel}>
+          <ul class="site-nav__links" role="list">
+            <li>
+              <a
+                href={`${sectionPrefix}${productsLink.anchor}`}
+                {...{ interestfor: 'site-products-menu' }}
+              >
+                {productsLink.label}
+                <span class="site-nav__interest" aria-hidden="true"
+                  ><Icon name="chevron-down" size="sm" /></span
+                >
+              </a>
+              <button
+                type="button"
+                class="site-nav__fallback site-menu-toggle"
+                popovertarget="site-products-menu"
+                aria-label={layoutCopy.productsMenuLabel}
+              >
+                <Icon name="chevron-down" size="sm" />
+              </button>
+              <div
+                id="site-products-menu"
+                class="site-menu site-menu--products"
+                popover="auto"
+              >
+                <Container class="site-products-menu__cards">
+                  {
+                    productGroups.map((group) => (
+                      <a class="site-products-menu__card" href={group.href}>
+                        <span
+                          class="site-products-menu__picture"
+                          aria-hidden="true"
+                        >
+                          {group.logos.map(({ src, width, height, ink }) => (
+                            <span
+                              class:list={[
+                                'site-products-menu__chip',
+                                ink && 'site-products-menu__chip--ink',
+                              ]}
+                            >
+                              <img
+                                src={src}
+                                width={width}
+                                height={height}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            </span>
+                          ))}
+                        </span>
+                        <strong>{group.label}</strong>
+                        <span>{group.description}</span>
+                      </a>
+                    ))
+                  }
+                </Container>
+              </div>
+            </li>
+            {
+              sectionLinks.map((link) => (
+                <li>
+                  <a href={`${sectionPrefix}${link.anchor}`}>{link.label}</a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <div class="site-header__actions">
+          <button
+            type="button"
+            class="site-menu-toggle site-menu-toggle--mobile"
+            popovertarget="site-mobile-menu"
+            aria-label={layoutCopy.menuLabel}
+          >
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path
+                d="M4 8h16M4 16h16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"></path>
+            </svg>
+          </button>
+          <div
+            id="site-mobile-menu"
+            class="site-menu site-menu--mobile"
+            popover="auto"
+          >
+            <div class="site-mobile-menu__content">
+              <nav
+                class="site-mobile-menu__links"
+                aria-label={layoutCopy.headerNavLabel}
+              >
+                <a href={`${sectionPrefix}${productsLink.anchor}`}
+                  >{productsLink.label}</a
+                >
+                <ul role="list">
+                  {
+                    productGroups.map((group) => (
+                      <li>
+                        <a href={group.href}>{group.label}</a>
+                      </li>
+                    ))
+                  }
+                </ul>
+                {
+                  sectionLinks.map((link) => (
+                    <a href={`${sectionPrefix}${link.anchor}`}>{link.label}</a>
+                  ))
+                }
+              </nav>
+              {themeToggle && <ThemeToggle />}
+            </div>
+          </div>
+          {
+            /*
+              The language menu (founder, 2026-12-08): a button with the
+              current language's flag and, from 80rem, its name, then a
+              chevron; it opens a card anchored under it with every published
+              language by its flag and its own name, the current one ticked.
+              Below 64rem it sits in the bar too, showing the flag and the
+              language code (founder, 2026-12-12, option A), and the menu
+              panel no longer lists the languages.
+            */
+            languages.length > 0 && currentLanguage !== undefined && (
+              <div class="site-language-menu">
+                <button
+                  class="site-language-toggle"
+                  type="button"
+                  popovertarget="site-language-menu"
+                >
+                  <MarketFlag market={currentLanguage.flag} />
+                  <span class="site-language-toggle__label">
+                    <span class="site-language-toggle__hidden">
+                      {layoutCopy.languageMenuLabel}
+                    </span>
+                    <span class="site-language-toggle__name">
+                      {currentLanguage.label}
+                    </span>
+                    <span class="site-language-toggle__code" aria-hidden="true">
+                      {currentLanguage.code}
+                    </span>
+                  </span>
+                  <Icon
+                    name="chevron-down"
+                    size="sm"
+                    class="site-language-toggle__chevron"
+                  />
+                </button>
+                <div
+                  class="site-language-panel"
+                  id="site-language-menu"
+                  popover="auto"
+                >
+                  <nav aria-label={layoutCopy.languageMenuLabel}>
+                    <p class="site-language-panel__heading" aria-hidden="true">
+                      {layoutCopy.languageMenuLabel}
+                    </p>
+                    <ul class="site-language-panel__list" role="list">
+                      {languageLinks.map(({ code, flag, label, href }) => (
+                        <li>
+                          <a
+                            class="site-language-option"
+                            href={href}
+                            lang={code}
+                            hreflang={code}
+                            aria-current={
+                              language === code ? 'page' : undefined
+                            }
+                          >
+                            <span class="site-language-option__flag">
+                              <MarketFlag market={flag} />
+                            </span>
+                            <span class="site-language-option__name">
+                              {label}
+                            </span>
+                            {language === code ? (
+                              <Icon
+                                name="check"
+                                size="sm"
+                                class="site-language-option__check"
+                              />
+                            ) : (
+                              <span
+                                class="site-language-option__code"
+                                aria-hidden="true"
+                              >
+                                {code}
+                              </span>
+                            )}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+                </div>
+              </div>
+            )
+          }
+          <Button
+            class={joinLabelIsLong
+              ? 'site-header__join site-header__join--long'
+              : 'site-header__join'}
+            variant={isLanding ? 'primary' : 'secondary'}
+            size="h44"
+            href={`${sectionPrefix}${layoutCopy.joinAnchor}`}
+            data-focus-signup={isLanding ? '' : undefined}
+            data-grid-align="end"
+          >
+            {layoutCopy.joinLabel}
+          </Button>
+        </div>
+      </Container>
+    </header>
+    <main id="main" class="site-main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <Container class="wrap site-footer__inner">
+        <div class="site-footer__grid">
+          <div class="site-footer__brand">
+            <a
+              class="site-name site-name--footer"
+              href={languagePath(language, '/')}>{layoutCopy.siteName}</a
+            >
+            <p>{layoutCopy.footerBoilerplate}</p>
+          </div>
+          <nav class="site-footer__nav" aria-label={layoutCopy.footerNavLabel}>
+            {
+              footerGroups.map((group) => (
+                <div class="site-footer__column">
+                  <h2 class="site-footer__heading" id={`footer-${group.id}`}>
+                    {group.heading}
+                  </h2>
+                  <ul
+                    class="footer-links"
+                    role="list"
+                    aria-labelledby={`footer-${group.id}`}
+                  >
+                    {group.links.map((link) => (
+                      <li>
+                        <a
+                          class:list={[
+                            link.href === contactHref && 'site-footer__contact',
+                          ]}
+                          href={
+                            link.href.startsWith('/') &&
+                            !link.href.startsWith(sectionPrefix || '/#')
+                              ? languagePath(language, link.href)
+                              : link.href
+                          }
+                        >
+                          {link.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            }
+          </nav>
+        </div>
+        <div class="site-footer__lines">
+          <div class="site-footer__legal-row">
+            <p>{layoutCopy.footerCopyright(new Date().getUTCFullYear())}</p>
+            <nav aria-label={layoutCopy.footerLegalLabel}>
+              <ul class="footer-links" role="list">
+                {
+                  legalLinks.map((link) => (
+                    <li>
+                      <a href={languagePath(language, link.href)}>
+                        {link.label}
+                      </a>
+                    </li>
+                  ))
+                }
+              </ul>
+            </nav>
+          </div>
+          <p class="site-footer__legal">{layoutCopy.legalLine}</p>
+          <p class="site-footer__trademark">{providerShowcaseCopy.trademark}</p>
+        </div>
+      </Container>
+    </footer>
+  </body>
+</html>
+
+<style>
+  :global(html) {
+    color: var(--ink);
+    color-scheme: light;
+    background-color: var(--paper);
+  }
+
+  :global(html[data-theme='dark']) {
+    color-scheme: dark;
+  }
+
+  :global(body) {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    background-color: var(--paper);
+  }
+
+  :global(html:has(.site-header)) {
+    --site-header-height: var(--header-height);
+    --site-banner-height: calc(var(--space-1) * 0);
+    --site-navigation-offset: var(--site-header-height);
+    scroll-padding-block-start: var(--site-navigation-offset);
+  }
+
+  .site-header,
+  .site-footer {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+  }
+
+  .skip-link {
+    position: fixed;
+    inset-block-start: calc(var(--space-6) * -2);
+    inset-inline-start: var(--gutter);
+    z-index: var(--layer-skip);
+    padding: var(--space-1-5) var(--space-2);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--step-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-2);
+    text-decoration: none;
+    background-color: var(--surface);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-2), var(--edge);
+  }
+
+  .skip-link:focus {
+    inset-block-start: var(--space-1);
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  .site-header {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: calc(var(--layer-skip) - 1);
+    background-color: var(--paper);
+    box-shadow: 0 var(--border-thin) 0 var(--line);
+  }
+
+  .site-header__inner {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    justify-content: space-between;
+    block-size: var(--site-header-height);
+  }
+
+  /* The announcement banner: one centred line, 14/20 500 on-midnight over a
+     hairline, after the brand mark in coral. */
+  .site-banner {
+    position: relative;
+    z-index: calc(var(--layer-skip) - 1);
+    box-sizing: border-box;
+    overflow: clip;
+    color: var(--on-midnight);
+    background-color: var(--midnight);
+    border-block-end: var(--border-thin) solid var(--on-midnight-line);
+  }
+
+  .site-banner :global(.site-banner__inner) {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    justify-content: center;
+    padding-block: var(--space-1);
+  }
+
+  /* The brand's four-point star (identity §4.2): sharp, its vertical arms
+     1.5 times its horizontal ones. */
+  .site-banner__mark {
+    flex: none;
+    inline-size: var(--space-1);
+    block-size: var(--space-1-5);
+    background-color: var(--coral-lift);
+    clip-path: polygon(
+      50% 0%,
+      64% 36%,
+      100% 50%,
+      64% 64%,
+      50% 100%,
+      36% 64%,
+      0% 50%,
+      36% 36%
+    );
+  }
+
+  .site-banner__text {
+    margin: 0;
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* The banner drops in from above the page once, on first paint. */
+  @media (prefers-reduced-motion: no-preference) {
+    .site-banner {
+      animation-name: site-banner-drop;
+      animation-duration: var(--duration-enter);
+      animation-timing-function: var(--ease-enter);
+      animation-fill-mode: backwards;
+    }
+  }
+
+  @keyframes site-banner-drop {
+    from {
+      transform: translateY(-100%);
+    }
+  }
+
+  .site-name {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-block-size: var(--tap-min);
+    min-inline-size: var(--tap-min);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    letter-spacing: var(--tracking-tight);
+    text-decoration: none;
+    border-radius: var(--radius-check);
+  }
+
+  .site-name:focus-visible,
+  .site-nav a:focus-visible,
+  .site-menu a:focus-visible,
+  .site-menu-toggle:focus-visible {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  .site-nav {
+    display: none;
+  }
+
+  .site-nav__links {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-nav__links > li {
+    display: flex;
+    align-items: center;
+  }
+
+  .site-language-menu {
+    order: -1;
+  }
+
+  /* The visible language code beside the flag, below 64rem only; the
+     button's accessible name stays the menu label and the language name. */
+  .site-language-toggle__code {
+    text-transform: uppercase;
+  }
+
+  /* The language button: the theme toggle's tone and height, the current
+     language's flag, its name from 80rem, and a chevron that turns while
+     the menu is open. */
+  .site-language-toggle {
+    box-sizing: border-box;
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: center;
+    block-size: var(--tap-min);
+    padding-inline: var(--space-1-5) var(--space-1);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--step-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-1);
+    background-color: var(--button-tone);
+    border: none;
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-button);
+    cursor: pointer;
+    anchor-name: --site-language;
+    transition-property: background-color, box-shadow, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .site-language-toggle:hover {
+    background-color: var(--button-tone-hover);
+    box-shadow: var(--shadow-1);
+  }
+
+  .site-language-toggle:focus-visible {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  .site-language-toggle :global(.market-flag) {
+    block-size: var(--space-2);
+    border-radius: var(--radius-link);
+  }
+
+  .site-language-toggle__label {
+    display: inline-flex;
+  }
+
+  /* The menu's name stays in the button's accessible name only: visually
+     hidden, anchored to the right edge as the theme toggle's label is, so
+     the hidden text never extends the page or reads as clipped. */
+  .site-language-toggle__hidden,
+  .site-language-toggle__name {
+    position: absolute;
+    inset-block-start: var(--space-0);
+    inset-inline-end: var(--space-0);
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .site-language-toggle :global(.site-language-toggle__chevron) {
+    color: var(--ink-600);
+    transition-property: transform;
+    transition-duration: var(--duration-base);
+    transition-timing-function: var(--ease-out);
+  }
+
+  :global(html:has(#site-language-menu:popover-open))
+    .site-language-toggle
+    :global(.site-language-toggle__chevron) {
+    transform: rotate(180deg);
+  }
+
+  /*
+    The language card: a surface card on --shadow-2, anchored 8px under the
+    button and flush with its right edge. Without anchor positioning it
+    lines up with the header's right line instead. Each language is a 44px
+    row: its flag on a hairline tile, its own name, and its code, or a
+    coral tick on the current one.
+  */
+  .site-language-panel {
+    /* The header's right line: the container's edge, or the gutter. */
+    --site-language-panel-end: max(
+      var(--gutter-wide),
+      calc((100% - var(--container-max)) / 2)
+    );
+
+    position: fixed;
+    inset: auto;
+    inset-block-start: calc(
+      var(--site-header-height) + var(--site-banner-height) - var(--space-1)
+    );
+    inset-inline-end: var(--site-language-panel-end);
+    box-sizing: border-box;
+    inline-size: calc(var(--space-10) * 3);
+    margin: 0;
+    padding: var(--space-1);
+    color: var(--ink);
+    background-color: var(--surface);
+    border: none;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2), var(--inset-line);
+  }
+
+  /* Where anchor positioning is supported, the card sits in the area under
+     the button, spanning leftwards from its right edge. */
+  /* The card hangs 8px under the button. From 64rem its right edge meets
+     the button's; below it the button sits too far left for the card, so
+     the card spans under the bar and keeps the header's right line. */
+  @supports (position-area: block-end span-inline-start) {
+    .site-language-panel {
+      position-anchor: --site-language;
+      position-area: block-end span-all;
+      justify-self: end;
+      inset-block-start: auto;
+      margin-block-start: var(--space-1);
+    }
+
+    @media (min-width: 64rem) {
+      .site-language-panel {
+        position-area: block-end span-inline-start;
+        justify-self: auto;
+        inset-inline-end: auto;
+      }
+    }
+  }
+
+  .site-language-panel nav {
+    display: grid;
+    gap: var(--space-0-5);
+  }
+
+  .site-language-panel__heading {
+    margin: 0;
+    padding: var(--space-1) var(--space-1-5) var(--space-0-5);
+    color: var(--ink-600);
+    font-size: var(--step-0);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-0);
+  }
+
+  .site-language-panel__list {
+    display: grid;
+    gap: var(--space-0-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-language-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-1-5);
+    align-items: center;
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-1-5);
+    color: var(--ink);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+    text-decoration: none;
+    border-radius: var(--radius-control);
+    transition-property: background-color, color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .site-language-option:hover {
+    background-color: var(--wash);
+  }
+
+  .site-language-option:focus-visible {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--space-0);
+  }
+
+  .site-language-option[aria-current='page'] {
+    background-color: var(--coral-tint);
+    font-weight: var(--weight-semibold);
+  }
+
+  .site-language-option__flag {
+    display: inline-grid;
+    place-items: center;
+  }
+
+  .site-language-option__flag :global(.market-flag) {
+    block-size: calc(var(--space-2) + var(--space-0-5));
+    border-radius: var(--radius-link);
+    transition-property: transform;
+    transition-duration: var(--duration-base);
+    transition-timing-function: var(--ease-out);
+  }
+
+  /* The code stays in the page's own face: the monospace face would be a
+     font request the moment the menu opens. */
+  .site-language-option__code {
+    color: var(--ink-600);
+    font-size: var(--step-0);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-0);
+    text-transform: uppercase;
+  }
+
+  .site-language-option :global(.site-language-option__check) {
+    color: var(--coral);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-language-panel:popover-open {
+      animation: site-language-open var(--duration-base) var(--ease-enter);
+    }
+
+    .site-language-option:hover
+      .site-language-option__flag
+      :global(.market-flag) {
+      transform: scale(1.08);
+    }
+
+    .site-language-toggle:active {
+      transform: translateY(var(--press-shift));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-language-toggle,
+    .site-language-toggle :global(.site-language-toggle__chevron),
+    .site-language-option,
+    .site-language-option__flag :global(.market-flag) {
+      transition-property: none;
+    }
+  }
+
+  @keyframes site-language-open {
+    from {
+      opacity: 0;
+      transform: translateY(calc(var(--space-1) * -1));
+    }
+  }
+
+  .site-nav__links > li > a,
+  .site-mobile-menu__links a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-0-5);
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-1-5);
+    color: var(--ink-600);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+    text-decoration: none;
+    border-radius: var(--radius-control);
+    transition-property: background-color, color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .site-nav__links > li > a:hover,
+  .site-mobile-menu__links a:hover {
+    color: var(--ink);
+    background-color: var(--wash);
+  }
+
+  .site-nav__links > li > a:active {
+    color: var(--ink);
+    background-color: var(--wash-strong);
+  }
+
+  .site-nav__links > li > a:focus-visible,
+  .site-mobile-menu__links a:focus-visible {
+    color: var(--ink);
+  }
+
+  .site-menu-toggle {
+    display: grid;
+    place-items: center;
+    min-inline-size: var(--tap-min);
+    min-block-size: var(--tap-min);
+    padding: 0;
+    color: var(--ink);
+    background: var(--button-tone);
+    border: 0;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+
+  .site-menu-toggle:hover {
+    background: var(--button-tone-hover);
+  }
+
+  .site-nav__interest {
+    display: none;
+  }
+
+  @supports selector(:interest-source) {
+    .site-nav__interest {
+      display: inline-flex;
+    }
+
+    .site-nav__fallback {
+      display: none;
+    }
+
+    [interestfor] {
+      interest-delay-start: var(--duration-fast);
+      interest-delay-end: var(--duration-fast);
+    }
+
+    [interestfor]:focus-visible {
+      interest-delay-start: calc(var(--duration-fast) * 0);
+    }
+  }
+
+  .site-menu {
+    position: fixed;
+    inset-block-start: calc(
+      var(--site-header-height) + var(--site-banner-height)
+    );
+    inset-block-end: auto;
+    inset-inline: 0;
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: calc(
+      100dvh - var(--site-header-height) - var(--site-banner-height)
+    );
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--ink);
+    background: var(--paper);
+    border: 0;
+    border-block-start: var(--border-thin) solid var(--line);
+    box-shadow: var(--shadow-2);
+    overflow: auto;
+  }
+
+  .site-mobile-menu__content,
+  .site-mobile-menu__links {
+    display: grid;
+    justify-items: stretch;
+    gap: var(--space-0-5);
+  }
+
+  .site-mobile-menu__links {
+    margin-block-end: var(--space-1);
+  }
+
+  .site-mobile-menu__links ul {
+    display: grid;
+    margin: 0;
+    padding-inline-start: var(--space-2);
+    list-style: none;
+  }
+
+  .site-mobile-menu__links a {
+    display: flex;
+  }
+
+  .site-menu--products {
+    padding-inline: var(--space-0);
+  }
+
+  .site-products-menu__cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--grid-gap-wide);
+  }
+
+  .site-products-menu__card {
+    display: grid;
+    align-content: start;
+    gap: var(--space-0-5);
+    padding: var(--space-1);
+    color: var(--ink);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-decoration: none;
+    background: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-mock);
+  }
+
+  .site-products-menu__card:hover strong {
+    text-decoration: underline;
+    text-underline-offset: var(--underline-offset);
+  }
+
+  .site-products-menu__card > span:last-child {
+    color: var(--ink-600);
+  }
+
+  .site-products-menu__picture {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--space-0-5);
+    min-block-size: var(--space-10);
+    margin-block-end: var(--space-0-5);
+    padding: var(--space-1);
+    background: var(--panel-ground);
+    border-radius: var(--radius-control);
+  }
+
+  .site-products-menu__chip {
+    display: grid;
+    min-block-size: var(--space-5);
+    place-items: center;
+    padding-inline: var(--space-0-5);
+    background: var(--banner-white);
+    border-radius: var(--radius-check);
+  }
+
+  .site-products-menu__chip--ink {
+    background: var(--banner-ink);
+  }
+
+  .site-products-menu__chip img {
+    display: block;
+    inline-size: auto;
+    block-size: var(--space-2-5);
+    max-inline-size: 100%;
+    object-fit: contain;
+  }
+
+  .site-header__actions {
+    display: flex;
+    flex: none;
+    gap: var(--space-1);
+    align-items: center;
+    margin-inline-start: auto;
+  }
+
+  /* A fixed, token-derived width: the label's width differs slightly between
+     the metric-matched fallback and the loaded face, and the right-aligned
+     actions must not move when the font swaps (zero CLS, E2-02). 160px is the
+     canvas's Join in either variant (E11.5-11k). */
+  .site-header :global(.site-header__join) {
+    inline-size: calc(var(--space-10) * 2);
+    white-space: nowrap;
+  }
+
+  /* A label longer than the English one (other languages): if it does not
+     fit, it wraps inside the button instead of overflowing it. From 64rem it
+     also takes smaller type and padding, so it fits on one line. */
+  .site-header :global(.site-header__join--long) {
+    text-align: center;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  @media (min-width: 64rem) {
+    .site-header :global(.site-header__join--long) {
+      padding-inline: var(--space-1-5);
+      font-size: var(--step-1);
+      line-height: var(--leading-0);
+    }
+  }
+
+  /* Below 64rem the bar holds the language button, the menu button and
+     Join, so all three look compact (founder, 2026-12-12): each is drawn
+     36px high inside a transparent 4px border, so its touch target stays
+     44px (the layout checks' minimum), without the raised shadow. Join is a
+     fixed 124px at 14px with 4px padding, which holds every label (the
+     widest, French and Italian, are 111px) and fits the 360px bar, and still
+     does not move on the font swap. Below 22.5rem Join is 120px at 13px and
+     the language button shows the flag alone, without the code or the
+     chevron. Below 48rem the lockup shows the mark alone. */
+  @media (width < 64rem) {
+    .site-header .site-header__actions {
+      gap: var(--space-0-5);
+    }
+
+    .site-header .site-header__actions :global(.site-header__join),
+    .site-header .site-menu-toggle--mobile,
+    .site-header .site-language-toggle {
+      box-sizing: border-box;
+      background-clip: padding-box;
+      border-block: var(--space-0-5) solid transparent;
+      /* The drawn shape keeps the control radius inside the border. */
+      border-radius: calc(var(--radius-control) + var(--space-0-5));
+    }
+
+    .site-header .site-header__actions :global(.site-header__join),
+    .site-header .site-header__actions :global(.site-header__join:hover),
+    .site-header .site-header__actions :global(.site-header__join:active),
+    .site-header .site-language-toggle,
+    .site-header .site-language-toggle:hover {
+      box-shadow: none;
+    }
+
+    .site-header .site-header__actions :global(.site-header__join) {
+      inline-size: calc(var(--space-2) * 7.75);
+      min-block-size: var(--tap-min);
+      padding-inline: var(--space-0-5);
+      font-size: var(--step-1);
+      line-height: var(--leading-0);
+    }
+
+    .site-header .site-menu-toggle--mobile {
+      border-inline: var(--space-0-5) solid transparent;
+    }
+
+    .site-header .site-menu-toggle--mobile svg {
+      inline-size: var(--space-2-5);
+      block-size: var(--space-2-5);
+    }
+
+    .site-header .site-language-toggle {
+      gap: var(--space-0-75);
+      padding-inline: var(--space-1) var(--space-0-75);
+    }
+  }
+
+  @media (width < 48rem) {
+    .site-header .site-name :global(.brand-lockup__wordmark) {
+      display: none;
+    }
+  }
+
+  @media (width < 22.5rem) {
+    .site-header .site-header__actions :global(.site-header__join) {
+      inline-size: calc(var(--space-2) * 7.5);
+      font-size: var(--step-0);
+    }
+
+    .site-language-toggle__code,
+    .site-header .site-language-toggle :global(.site-language-toggle__chevron) {
+      display: none;
+    }
+  }
+
+  .site-main {
+    margin-block-start: var(--site-navigation-offset);
+    padding-inline: var(--space-3);
+    padding-block-start: var(--space-4);
+  }
+
+  .site-footer {
+    margin-block-start: var(--section-gap);
+    padding-block: var(--space-8) var(--space-6);
+    color: var(--on-midnight);
+    background-color: var(--midnight);
+    box-shadow: var(--shadow-band);
+  }
+
+  .site-footer__grid {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .site-name--footer {
+    color: var(--on-midnight);
+  }
+
+  .site-name--footer:focus-visible {
+    outline-color: var(--coral-lift);
+  }
+
+  .site-footer__brand p {
+    margin: 0;
+    color: var(--on-midnight-600);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+  }
+
+  .site-footer__nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--grid-gap-wide);
+  }
+
+  .site-footer__heading {
+    margin: 0;
+    margin-block-end: var(--space-1);
+    color: var(--on-midnight);
+    font-size: var(--step-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-1);
+  }
+
+  .footer-links {
+    display: grid;
+    justify-items: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .footer-links a {
+    display: inline-block;
+    min-inline-size: var(--tap-min);
+    padding-block: var(--space-1-5);
+    color: var(--on-midnight-600);
+    font-family: var(--font-sans);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-decoration: none;
+    border-radius: var(--radius-link);
+    transition-property: color, text-decoration-color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .footer-links a:hover {
+    color: var(--on-midnight);
+    text-decoration-line: underline;
+    text-decoration-color: var(--coral-lift);
+    text-decoration-thickness: var(--underline-thickness);
+    text-underline-offset: var(--underline-offset);
+  }
+
+  .footer-links a:focus-visible {
+    color: var(--on-midnight);
+    outline: var(--focus-width) solid var(--coral-lift);
+    outline-offset: var(--focus-offset);
+  }
+
+  .site-footer__lines {
+    display: grid;
+    gap: var(--space-1);
+    margin-block-start: var(--space-4);
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-thin) solid var(--on-midnight-line);
+  }
+
+  .site-footer__legal-row,
+  .site-footer__legal-row .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .site-footer__legal-row p,
+  .site-footer__trademark,
+  .site-footer__legal {
+    margin: 0;
+    color: var(--on-midnight-600);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+
+  @media (min-width: 48rem) {
+    :global(html:has(.site-header)) {
+      --site-header-height: var(--header-height-wide);
+    }
+
+    .site-header__actions {
+      gap: var(--space-1-5);
+    }
+
+    .site-footer__lines {
+      margin-block-start: var(--space-6);
+    }
+  }
+
+  @media (width < 64rem) {
+    /* A non-modal popover permits Tab into the page while it is open. Reserve
+       space for its rows, and keep a portion of short viewports for the page. */
+    :global(html:has(.site-menu--mobile:popover-open)) {
+      --site-mobile-menu-space: min(
+        calc(var(--tap-min) * 15 + var(--space-10)),
+        max(
+          var(--tap-min),
+          calc(100dvh - var(--site-header-height) - var(--tap-min) * 2)
+        )
+      );
+      --site-navigation-offset: calc(
+        var(--site-header-height) + var(--site-mobile-menu-space)
+      );
+    }
+
+    .site-menu--mobile:popover-open {
+      max-block-size: var(--site-mobile-menu-space);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .site-language-toggle__code {
+      display: none;
+    }
+
+    .site-menu-toggle--mobile,
+    .site-mobile-menu__links {
+      display: none;
+    }
+
+    .site-menu--mobile:popover-open {
+      display: none;
+    }
+
+    .site-nav {
+      display: block;
+    }
+
+    /* Once closed, the compact panel leaves the theme control in the row. */
+    .site-menu--mobile,
+    .site-mobile-menu__content {
+      display: contents;
+    }
+
+    .site-footer {
+      margin-block-start: var(--section-gap-wide);
+    }
+
+    .site-footer__grid {
+      grid-template-columns: repeat(var(--grid-columns-wide), minmax(0, 1fr));
+      gap: var(--grid-gap-wide);
+    }
+
+    .site-footer__brand,
+    .site-footer__nav {
+      grid-column: span 6;
+    }
+
+    .footer-links a {
+      padding-block: var(--space-0-75);
+    }
+  }
+
+  @supports not selector(:interest-source) {
+    @media (min-width: 64rem) {
+      /* Native activation popovers stay open on same-page navigation. Cap
+         the panel at the space reserved above fragment destinations. */
+      :global(html:has(.site-menu--products:popover-open)) {
+        --site-products-menu-space: min(
+          calc(var(--space-10) * 3),
+          max(
+            var(--tap-min),
+            calc(100dvh - var(--site-header-height) - var(--tap-min) * 2)
+          )
+        );
+      }
+
+      :global(
+        html:has(.site-menu--products:popover-open)
+          :is(#products, .products__group)
+      ) {
+        scroll-margin-block-start: var(--site-products-menu-space);
+      }
+
+      .site-menu--products:popover-open {
+        max-block-size: var(--site-products-menu-space);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-nav__links > li > a,
+    .site-mobile-menu__links a,
+    .footer-links a {
+      transition-property: none;
+    }
+  }
+
+  /* With a banner, below 64rem: the banner leads the page and scrolls away,
+     and the header sticks once it reaches the top, so main needs no room for
+     it. An open menu takes the banner's place. */
+  @media (width < 64rem) {
+    :global(html:has(.site-banner)) .site-header {
+      position: sticky;
+    }
+
+    :global(html:has(.site-banner)) .site-main {
+      margin-block-start: calc(
+        var(--site-navigation-offset) - var(--site-header-height)
+      );
+    }
+
+    :global(html:has(.site-menu--mobile:popover-open)) .site-banner {
+      display: none;
+    }
+  }
+
+  /* From 64rem the banner is one fixed line above the fixed header, and the
+     page and the menus start below both. */
+  @media (min-width: 64rem) {
+    :global(html:has(.site-banner)) {
+      --site-banner-height: calc(
+        var(--leading-1) + var(--space-1) * 2 + var(--border-thin)
+      );
+      --site-navigation-offset: calc(
+        var(--site-header-height) + var(--site-banner-height)
+      );
+    }
+
+    .site-banner {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline: 0;
+      block-size: var(--site-banner-height);
+    }
+
+    .site-banner__text {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    :global(html:has(.site-banner)) .site-header {
+      inset-block-start: var(--site-banner-height);
+    }
+  }
+  /* From 80rem the five links sit in the true centre of the bar
+     (2026-12-08): the lockup and the actions take equal outer columns,
+     whatever their widths, and the language button shows its name. Between
+     64rem and 80rem the bar is too tight for both: the links follow the
+     lockup and the button shows its flag alone. */
+  @media (min-width: 80rem) {
+    .site-header__inner {
+      display: grid;
+      grid-template-columns: minmax(max-content, 1fr) auto minmax(
+          max-content,
+          1fr
+        );
+    }
+
+    .site-header__inner > .site-name {
+      justify-self: start;
+    }
+
+    .site-header__actions {
+      justify-self: end;
+      margin-inline-start: 0;
+    }
+
+    .site-language-toggle__name {
+      position: static;
+      overflow: visible;
+      clip-path: none;
+    }
+  }
+</style>

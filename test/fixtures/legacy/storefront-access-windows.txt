@@ -1,0 +1,5 @@
+// removed by E2-03
+
+## The launch-day handoff contract
+
+assign customer groups `wave-1`…`wave-4`

@@ -1,0 +1,13 @@
+// removed by E4-02
+
+| `invalid_input` | 400 |
+| `invalid_email` | 400 |
+| `blocked_domain` | 400 |
+| `challenge_failed` | 400 |
+| `token_invalid` | 400 |
+| `token_expired` | 410 |
+| `rate_limited` | 429 |
+| `suppressed` | 200 |
+| `unavailable` | 503 |
+| `internal` | 500 |
+| `unauthorized` | 401 |

@@ -1,0 +1,18 @@
+@media (prefers-reduced-motion: no-preference) {
+  .arrow {
+    animation: fill var(--loop-cycle) linear infinite;
+  }
+
+  [data-loop]:has(:checked) .arrow {
+    animation-play-state: paused;
+  }
+
+  @keyframes fill {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}

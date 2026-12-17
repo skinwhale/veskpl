@@ -1,0 +1,40 @@
+// removed by E2-07
+
+| `signupCopy.pending` | Thanks — any next step will arrive by email. | Merci. S'il y a une prochaine étape, nous vous l'enverrons par e-mail. |
+| `signupCopy.referralUnavailable` | This referral code could not be applied. | Nous n'avons pas pu appliquer ce code de parrainage. |
+| `signupCopy.paused` | We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon. | Nous ne prenons pas de nouvelles inscriptions pour le moment. Revenez un peu plus tard, la liste d'attente rouvrira bientôt. |
+| `signupCopy.invalidInput` | Enter a valid email address. | Saisissez une adresse e-mail valide. |
+| `signupCopy.invalidEmail` | Enter a valid email address. | Saisissez une adresse e-mail valide. |
+| `signupCopy.blockedDomain` | Use a permanent email address to join the waitlist. | Utilisez une adresse e-mail permanente pour rejoindre la liste d'attente. |
+| `signupCopy.challengeFailed` | We couldn't confirm that request. Please try again. | Nous n'avons pas pu valider cette demande. Veuillez réessayer. |
+| `signupCopy.rateLimited` | Too many attempts — try again in a few minutes. | Trop de tentatives. Réessayez dans quelques minutes. |
+| `signupCopy.rateLimitedWait` | `` (minutes: number) => `Too many attempts — try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.` `` | `` (minutes: number) => `Trop de tentatives. Réessayez dans ${minutes} ${minutes > 1 ? 'minutes' : 'minute'}.` `` |
+| `signupCopy.unavailable` | We can't take signups right now — try again in a few minutes. | Nous ne pouvons pas prendre d'inscriptions pour le moment. Réessayez dans quelques minutes. |
+| `signupCopy.internal` | Something went wrong — please try again in a few minutes. | Un problème est survenu. Veuillez réessayer dans quelques minutes. |
+| `signupCopy.formChanged` | This form has changed since you opened it. Reload the page to see the current form, then join again. | Ce formulaire a changé depuis que vous l'avez ouvert. Rechargez la page pour afficher le formulaire actuel, puis inscrivez-vous à nouveau. |
+| `signupFormCopy.javaScriptRequired` | JavaScript is required to complete the security check and join the waitlist. | JavaScript est nécessaire pour effectuer le contrôle de sécurité et rejoindre la liste d'attente. |
+| `signupFormCopy.challengePending` | Completing the security check… | Contrôle de sécurité en cours… |
+| `signupFormCopy.challengeUnavailable` | We couldn't complete the security check. Please try again. | Nous n'avons pas pu effectuer le contrôle de sécurité. Veuillez réessayer. |
+| `signupFormCopy.submitting` | Adding you to the waitlist… | Nous vous ajoutons à la liste d'attente… |
+| `signupFormCopy.connection` | We couldn't reach the waitlist just now — check your connection and try again. | Nous n'avons pas pu joindre la liste d'attente. Vérifiez votre connexion et réessayez. |
+| `signupFormCopy.emailRequired` | Enter your email address. | Saisissez votre adresse e-mail. |
+| `signupFormCopy.referralToggle` | Have a referral code? | Vous avez un code de parrainage&nbsp;? |
+| `signupFormCopy.referralLabel` | Referral code | Code de parrainage |
+| `signupFormCopy.marketing.version` | v3 | v3 |
+| `signupFormCopy.marketing.wording` | Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime. | Oui, envoyez-moi par e-mail le point hebdomadaire et les actualités produits de Valstara. Désabonnement possible à tout moment. |
+| `signupFormCopy.giveawayAgeStatement` | The giveaway is for people aged 18 and over. | Le jeu-concours est réservé aux personnes de 18 ans et plus. |
+| `signupFormCopy.ageThirteen.ageStatement` | Open to people aged 13 and over. | Ouvert aux personnes de 13 ans et plus. |
+| `signupFormCopy.ageThirteen.marketing.version` | v2 | v2 |
+| `signupFormCopy.ageThirteen.marketing.wording` | Yes, email me weekly updates and product news from Valstara. I'm 16 or over, and I can switch this off at any time. | Oui, envoyez-moi par e-mail le point hebdomadaire et les actualités produits de Valstara. J'ai 16 ans ou plus, et je peux désactiver cette option à tout moment. |
+| `signupFormCopy.ageThirteen.giveawayOptIn` | I'm 18 or over, enter me in the giveaway | J'ai 18 ans ou plus, inscrivez-moi au jeu-concours |
+| `signupFormCopy.freeEntryDisclosure` | No purchase necessary. | Sans obligation d'achat. |
+| `signupFormCopy.giveawayRulesLink` | See the giveaway rules | Voir le règlement du jeu-concours |
+| `signupFormCopy.giveawayRulesLinkEnd` | . | . |
+| `signupFormCopy.successHeading` | Check your inbox | Consultez votre boîte de réception |
+| `signupFormCopy.successStep` | If an email from Valstara arrives, open it and click the link to confirm your address. Nothing counts until you do. | Si un e-mail de Valstara arrive, ouvrez-le et cliquez sur le lien pour confirmer votre adresse. Rien ne compte tant que vous ne l'avez pas fait. |
+| `signupFormCopy.differentAddress` | Use a different address | Utiliser une autre adresse |
+| `signupFormCopy.resendLink` | Send the link again | Renvoyer le lien |
+| `signupFormCopy.barLabel` | Join the waitlist | Rejoindre la liste d'attente |
+| `signupFormCopy.barEmailLabel` | Email address | Adresse e-mail |
+| `signupFormCopy.barClose` | Close | Fermer |
+| `signupFormCopy.barConfirmation` | Check your inbox. | Consultez votre boîte de réception. |

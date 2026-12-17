@@ -1,0 +1,56 @@
+// removed by E2-07
+
+| `referralLadderCopy.separator` | &#32;·&#32; | &#32;·&#32; |
+| `referralLadderCopy.coupon` | `` (number: number, percent: number) => `Coupon ${number}: ${percent}%` `` | `` (number: number, percent: number) => `Kupon ${number}: ${percent}%` `` |
+| `referralLadderCopy.couponName` | `` (number: number) => `Coupon ${number}` `` | `` (number: number) => `Kupon ${number}` `` |
+| `referralLadderCopy.percent` | `` (percent: number) => `${percent}%` `` | `` (percent: number) => `${percent}%` `` |
+| `referralLadderCopy.nextPercent` | `` (remaining: number, percent: number) => `${referrals(remaining)} to ${percent}%` `` | `` (remaining: number, percent: number) => `${referrals(remaining)} do ${percent}%` `` |
+| `referralLadderCopy.nextCoupon` | `` (remaining: number, number: number, percent: number) => `${referrals(remaining)} to Coupon ${number} at ${percent}%` `` | `` (remaining: number, number: number, percent: number) => `${referrals(remaining)} do kuponu ${number} z rabatem ${percent}%` `` |
+| `referralLadderCopy.complete` | The ladder is complete | Wszystkie progi są osiągnięte |
+| `referralLadderCopy.held` | `` (expiryYears: number) => `Coupons become usable once one of your referred friends places their first order, and last ${expiryYears} years after launch.` `` | `` (expiryYears: number) => `Kupony można wykorzystać, gdy jedna z poleconych przez ciebie osób złoży pierwsze zamówienie. Są ważne do upływu ${expiryYears} lat od oficjalnego startu.` `` |
+| `referralLadderCopy.heldShort` | Usable once one of your referred friends places their first order. | Do wykorzystania, gdy jedna z poleconych przez ciebie osób złoży pierwsze zamówienie. |
+| `referralLadderCopy.heldState` | Held | Oczekuje |
+| `referralLadderCopy.nextAt` | `` (target: number) => `At ${target} confirmed referrals` `` | `` (target: number) => `Przy ${target} potwierdzonych poleceniach` `` |
+| `referralLadderCopy.earlyAccessPill` | Early access | Wcześniejszy dostęp |
+| `referralLadderCopy.afterHandover` | 12 Sept 2027 | 12 wrz 2027 |
+| `referralLadderCopy.earlyAccessOpens` (from `earlyAccessOpens`) | Early access opens on 12 September 2027. | Wcześniejszy dostęp otworzymy 12 września 2027. |
+| `referralLadderCopy.partnerWelcome.named` | You joined through&#32; | Jesteś na liście z polecenia partnera&#32; |
+| `referralLadderCopy.partnerWelcome.namedBenefits` | `` (percent: number) => `: early access and ${percent}% off your first order. ${earlyAccessOpens}` `` | `` (percent: number) => `: wcześniejszy dostęp i ${percent}% rabatu na pierwsze zamówienie. ${earlyAccessOpens}` `` |
+| `referralLadderCopy.partnerWelcome.retained` | `` (percent: number) => `Your partner referral gives you early access and ${percent}% off your first order. ${earlyAccessOpens}` `` | `` (percent: number) => `Polecenie partnera daje ci wcześniejszy dostęp i ${percent}% rabatu na pierwsze zamówienie. ${earlyAccessOpens}` `` |
+| `referralLadderCopy.waveOne.firstMembers` | `` (firstMembers: string) => `You have early access as one of the first ${firstMembers} verified members.` `` | `` (firstMembers: string) => `Masz wcześniejszy dostęp jako jedna z pierwszych ${firstMembers} osób z potwierdzonym adresem.` `` |
+| `referralLadderCopy.waveOne.referrals` | `` (threshold: number) => `You have early access for reaching ${threshold} confirmed referrals.` `` | `` (threshold: number) => `Masz wcześniejszy dostęp za osiągnięcie progu ${threshold} potwierdzonych poleceń.` `` |
+| `referralLadderCopy.waveOne.activePartner` | You have early access as an active partner. | Masz wcześniejszy dostęp dzięki aktywnemu kontu partnera. |
+| `referralLadderCopy.waveOne.partnerReferral` | You have early access through a partner referral. | Masz wcześniejszy dostęp dzięki poleceniu partnera. |
+| `referralLadderCopy.waveOne.other` | You have early access. | Masz wcześniejszy dostęp. |
+| `referralLadderCopy.waveOne.notYet` | `` (remaining: number) => `${referrals(remaining)} to get early access.` `` | `` (remaining: number) => `${referrals(remaining)} do wcześniejszego dostępu.` `` |
+| `referralLadderCopy.landing.sentence` | `` (threshold: number, percent: number, qualifiesForWaveOne: boolean) => !qualifiesForWaveOne ? `${threshold} confirmed referrals → a ${percent}% coupon` : `${threshold} confirmed referrals → early access and a ${percent}% coupon` `` | `` (threshold: number, percent: number, qualifiesForWaveOne: boolean) => !qualifiesForWaveOne ? `Po ${threshold} potwierdzonych poleceniach → kupon rabatowy ${percent}%` : `Po ${threshold} potwierdzonych poleceniach → wcześniejszy dostęp i kupon rabatowy ${percent}%` `` |
+| `referralLadderCopy.landing.couponLabel` | coupon | kupon |
+| `referralLadderCopy.landing.steps` | `` (stepPercent: number, stepReferrals: number, maximumPercent: number) => `Each coupon rises ${stepPercent}% every ${stepReferrals} more confirmed referrals, up to ${maximumPercent}%.` `` | `` (stepPercent: number, stepReferrals: number, maximumPercent: number) => `Każdy kupon rośnie o ${stepPercent}% po każdych kolejnych ${stepReferrals} potwierdzonych poleceniach, aż do ${maximumPercent}%.` `` |
+| `referralLadderCopy.landing.moreCoupons` | `` (numbers: readonly number[], unlocks: readonly number[]) => `Coupon${numbers.length === 1 ? '' : 's'} ${list(numbers)} ${numbers.length === 1 ? 'starts' : 'start'} at ${list(unlocks)}.` `` | `` (numbers: readonly number[], unlocks: readonly number[]) => `${numbers.length === 1 ? 'Kupon' : 'Kupony'} ${list(numbers)} ${numbers.length === 1 ? 'zaczyna się' : 'zaczynają się'} od ${list(unlocks)}.` `` |
+| `referralLadderCopy.landing.condition` | Coupons unlock after your referral places their first order. | Kupony odblokowują się, gdy polecona przez ciebie osoba złoży pierwsze zamówienie. |
+| `referralLadderCopy.landing.held` | `` (expiryYears: number) => `Coupons apply once a referred friend places a first order, for ${expiryYears} years after launch.` `` | `` (expiryYears: number) => `Kupony działają, gdy polecona osoba złoży pierwsze zamówienie, do upływu ${expiryYears} lat od oficjalnego startu.` `` |
+| `referralLadderCopy.landing.waveOne` | `` (threshold: number) => `${threshold} confirmed referrals also get you early access.` `` | `` (threshold: number) => `Po ${threshold} potwierdzonych poleceniach dostajesz też wcześniejszy dostęp.` `` |
+
+## Helpers the Polish templates use
+
+These declarations sit at the top of the Polish module, outside the exported copy, exactly as below. `referrals` replaces the English `count === 1` choice with `plural`; its result always opens the line, so it starts with a capital letter. The other templates put the count after "przy", "po", "progu" or "upływu", where every count from 2 up takes the same ending, so they need no plural choice, as in the English.
+
+```ts
+function plural(n: number, one: string, few: string, many: string): string {
+  if (n === 1) return one;
+  const lastDigit = n % 10;
+  const lastTwo = n % 100;
+  return lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14) ? few : many;
+}
+
+const referrals = (count: number) =>
+  `Jeszcze ${count} ${plural(count, 'potwierdzone polecenie', 'potwierdzone polecenia', 'potwierdzonych poleceń')}`;
+
+const list = (values: readonly (number | string)[]) =>
+  values.length < 2
+    ? values.join('')
+    : `${values.slice(0, -1).join(', ')} i ${values.at(-1)}`;
+
+const earlyAccessOpens =
+  'Wcześniejszy dostęp otworzymy 12 września 2027.';
+```

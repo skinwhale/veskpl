@@ -1,0 +1,175 @@
+---
+import Container from '../container.astro';
+import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
+import { sellerLetters } from './seller-letters.ts';
+import { pageCopy } from '../../server/languages/copy.ts';
+
+const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
+  landingCopy: englishLandingCopy,
+});
+
+const { heading, supportingLine } = landingCopy.seller;
+const words = sellerLetters(heading);
+---
+
+<section id="seller" data-moment="letters-assemble">
+  <Container class="wrap seller__layout">
+    <div class="seller__copy">
+      <h2 class="seller__heading" aria-label={heading}>
+        <span aria-hidden="true"
+          >{
+            words.map((word, index) => (
+              <>
+                {index > 0 && ' '}
+                <span class="seller__word">
+                  {word.map(({ glyph, order, x, y, turn }) => (
+                    <span
+                      class="mo-i"
+                      aria-hidden="true"
+                      style={`--seller-order: ${order}; --seller-x: ${x}; --seller-y: ${y}; --seller-turn: ${turn}deg`}
+                    >
+                      {glyph}
+                    </span>
+                  ))}
+                </span>
+              </>
+            ))
+          }</span
+        >
+      </h2>
+      <p class="seller__line">{supportingLine}</p>
+    </div>
+    <div class="seller__panel" data-ui>
+      <img
+        class="seller__logo"
+        src="/images/brand/valstara-stacked-on-dark.svg"
+        width="122"
+        height="101"
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+  </Container>
+</section>
+
+<style>
+  #seller {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    box-sizing: border-box;
+    padding-block: var(--section-gap);
+    overflow: clip;
+    color: var(--ink);
+  }
+
+  #seller :global(.seller__layout) {
+    display: grid;
+    gap: var(--space-4);
+    align-items: center;
+  }
+
+  .seller__copy {
+    min-inline-size: var(--space-0);
+  }
+
+  /* The official stacked logo, the coral star over the wordmark, on the same
+     midnight ground in both themes. */
+  .seller__panel {
+    display: grid;
+    place-items: center;
+    padding: var(--space-6) var(--space-3);
+    background-color: var(--midnight);
+    background-image: radial-gradient(
+      ellipse at 50% 100%,
+      color-mix(in srgb, var(--coral-lift) 34%, var(--midnight)),
+      var(--midnight) 72%
+    );
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-mock);
+  }
+
+  .seller__logo {
+    display: block;
+    inline-size: min(100%, calc(var(--space-10) * 3));
+    block-size: auto;
+  }
+
+  #seller .seller__heading {
+    --seller-descender-room: calc(var(--text-display-1) / 10);
+
+    max-inline-size: calc(var(--text-display-1) * 8);
+    margin: var(--space-0) var(--space-0) var(--space-3);
+    padding-block-end: var(--seller-descender-room);
+    font-size: var(--text-display-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-1);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  .seller__word,
+  .mo-i {
+    display: inline-block;
+    /* Fit the font's descenders inside the word and letter boxes while
+       preserving the display line height and each letter's baseline. */
+    padding-block-end: var(--seller-descender-room);
+    margin-block-end: calc(-1 * var(--seller-descender-room));
+  }
+
+  #seller .seller__line {
+    max-inline-size: var(--measure);
+    margin: var(--space-0);
+    color: var(--ink-600);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+  }
+
+  @media (min-width: 64rem) {
+    #seller {
+      padding-block: var(--section-gap-wide);
+    }
+
+    #seller :global(.seller__layout) {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--grid-gap-wide);
+    }
+
+    .seller__panel {
+      min-block-size: calc(var(--space-10) * 4);
+    }
+  }
+
+  @supports (animation-timeline: view()) and (view-timeline-name: --seller-view)
+    and (animation-range: cover 0% cover 100%) {
+    @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+      #seller {
+        view-timeline-name: --seller-view;
+        view-timeline-inset: 0;
+      }
+
+      .mo-i {
+        --seller-start: calc(var(--seller-order) * var(--seller-stagger-range));
+        animation: seller-assemble auto var(--ease-enter) both;
+        animation-timeline: --seller-view;
+        animation-range: cover var(--seller-start) cover
+          calc(var(--seller-start) + var(--seller-travel-range));
+      }
+    }
+  }
+
+  @keyframes seller-assemble {
+    from {
+      transform: translate(
+          calc(var(--seller-x) * var(--text-display-1)),
+          calc(var(--seller-y) * var(--space-1-5))
+        )
+        rotate(var(--seller-turn));
+    }
+    to {
+      transform: none;
+    }
+  }
+</style>

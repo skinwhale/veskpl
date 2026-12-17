@@ -1,0 +1,37 @@
+---
+import { pricesCopy as englishPricesCopy } from '../copy/prices.ts';
+import BaseLayout from './BaseLayout.astro';
+import TaskCard from './task-card.astro';
+import Button from '../components/button.astro';
+import { pageCopy } from '../server/languages/copy.ts';
+import { localPageHref } from '../server/languages/routes.ts';
+
+const { pricesCopy } = pageCopy(Astro.locals.pageLanguage, 'prices', {
+  pricesCopy: englishPricesCopy,
+});
+
+// The hubs' `prices.pages` off state (E11.6-12): the same paused card, with
+// `noindex`, as the service × market page shows (E11.6-10). The route sets
+// the 503, `Retry-After` and `X-Robots-Tag`.
+---
+
+<BaseLayout
+  title={pricesCopy.paused.meta.title}
+  description={pricesCopy.paused.meta.description}
+>
+  <meta slot="head" name="robots" content="noindex" />
+  <TaskCard
+    redesign
+    heading={pricesCopy.paused.heading}
+    icon="pause"
+    tone="neutral"
+    state="prices-paused"
+    line={pricesCopy.paused.body}
+  >
+    <div class="task-card__actions">
+      <Button href={localPageHref(Astro.locals.pageLanguage, '/')}
+        >{pricesCopy.paused.home}</Button
+      >
+    </div>
+  </TaskCard>
+</BaseLayout>

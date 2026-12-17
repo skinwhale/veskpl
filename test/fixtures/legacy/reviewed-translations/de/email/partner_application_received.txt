@@ -1,0 +1,7 @@
+// removed by E2-07
+
+| Subject | `partnersCopy.email.received.subject` | Your Valstara partner application is received | Deine Bewerbung als Valstara-Partner ist eingegangen |
+| Preheader | `partnersCopy.email.received.preheader` | The founder reviews every application by hand. | Der Gründer prüft jede Bewerbung persönlich. |
+| Body | `partnersCopy.email.received.firstLine` | We have your partner application. | Deine Bewerbung als Partner ist bei uns eingegangen. |
+| Body | `partnersCopy.email.received.body` | The founder reviews every application by hand and replies by email. Nothing more is needed from you for now. | Der Gründer prüft jede Bewerbung persönlich und antwortet per E-Mail. Mehr musst du im Moment nicht tun. |
+| Body | `partnersCopy.email.received.action` | Read about the partner programme | Mehr über das Partnerprogramm |

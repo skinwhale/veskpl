@@ -1,0 +1,33 @@
+services:
+  postgres:
+    networks:
+      - backend
+      - chaos_db
+    ports:
+      - '127.0.0.1:${CHAOS_POSTGRES_PORT:-55435}:5432'
+  app:
+    environment:
+      NODE_ENV: development
+      NODE_OPTIONS: --import=/app/scripts/chaos/provider-preload.mjs
+    ports:
+      - '127.0.0.1:${CHAOS_APP_PORT:-54322}:4321'
+    volumes:
+      - ${VELSKINS_CHAOS_SCRIPTS_DIR:?Set the absolute scripts/chaos path}:/app/scripts/chaos:ro
+      - ${VELSKINS_CHAOS_SOURCE_DIR:?Set the absolute src/server path}:/app/src/server:ro
+      - ${VELSKINS_CHAOS_STATE_DIR:?Set a disposable state path}:/run/chaos
+  # Drills 2, 4 and 5 run through the deployed maintenance worker (QA gate 7,
+  # G7-1-I3). Unlike the app, it gets no source mount: it runs the image's own
+  # src/server tree, so a module the image omits fails the drill. Only the
+  # provider preload and its state directory are added, to fake Resend and the
+  # alert webhook. NODE_ENV matches the app: test-mode keys are refused in
+  # production.
+  maintenance:
+    environment:
+      NODE_ENV: development
+      NODE_OPTIONS: --import=/app/scripts/chaos/provider-preload.mjs
+    volumes:
+      - ${VELSKINS_CHAOS_SCRIPTS_DIR:?Set the absolute scripts/chaos path}:/app/scripts/chaos:ro
+      - ${VELSKINS_CHAOS_STATE_DIR:?Set a disposable state path}:/run/chaos
+
+networks:
+  chaos_db:

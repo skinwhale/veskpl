@@ -1,0 +1,3 @@
+// removed by E4-07
+
+The current revision is `VAL-GW-LAUNCH-20261126-r1` (E11.8-05: entries close at 23:59:59 UTC on 31 August 2027 and winners are drawn on 1 September 2027); the earlier `VAL-GW-LAUNCH-20260925-r1`, `VAL-GW-LAUNCH-20261001-r1` and `VAL-GW-LAUNCH-20261009-r1` revisions remain directly served at their permanent URLs as archived records,

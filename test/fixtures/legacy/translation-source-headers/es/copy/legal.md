@@ -1,0 +1,1 @@
+- Source: `src/copy/legal.ts` (English blob `84bfada1b120c24f611c78251857e5693e01df9b`)

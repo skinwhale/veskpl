@@ -1,0 +1,261 @@
+// removed by E2-07
+
+| `pricesCopy.dayText` (from `dayText`) | `` dayText `` | `` dayText `` |
+| `pricesCopy.monthText` (from `monthText`) | `` monthText `` | `` monthText `` |
+| `pricesCopy.ordinal` (from `ordinal`) | `` ordinal `` | `` ordinal `` |
+| `pricesCopy.planLabel` (from `planLabel`) | `` planLabel `` | `` planLabel `` |
+| `pricesCopy.marketName` | `` (englishName: string) => englishName `` | `` (englishName: string) => Object.hasOwn(frenchMarkets, englishName) ? frenchMarkets[englishName]!.name : englishName `` |
+| `pricesCopy.breadcrumbLabel` | Breadcrumb | Fil d'Ariane |
+| `pricesCopy.home` | Valstara | Valstara |
+| `pricesCopy.page.heading` | `` (service: string, market: string, newest: string) => `${service} price in ${market} (${monthText(newest)})` `` | `` (service: string, market: string, newest: string) => `${service}\u00a0: prix ${inMarket(market)} (${monthText(newest)})` `` |
+| `pricesCopy.page.title` | `` (service: string, market: string, newest: string) => `${service} price in ${market} (${monthText(newest)}) — Valstara` `` | `` (service: string, market: string, newest: string) => `${service}\u00a0: prix ${inMarket(market)} (${monthText(newest)}) — Valstara` `` |
+| `pricesCopy.page.cardTitle` | `` (service: string, market: string, newest: string) => `${service} price in ${market} (${monthText(newest)})` `` | `` (service: string, market: string, newest: string) => `${service}\u00a0: prix ${inMarket(market)} (${monthText(newest)})` `` |
+| `pricesCopy.page.description` | `` (service: string, market: string, newest: string) => `${service} list prices in ${market}, shown in local currency and last verified on ${dayText(newest)}.` `` | `` (service: string, market: string, newest: string) => `Combien coûte ${service} ${inMarket(market)}\u00a0? Prix officiels en monnaie locale, vérifiés le ${dayText(newest)}.` `` |
+| `pricesCopy.page.name` | `` (service: string, market: string) => `${service} price in ${market}` `` | `` (service: string, market: string) => `${service}\u00a0: prix ${inMarket(market)}` `` |
+| `pricesCopy.page.tableCaption` | `` (service: string, market: string) => `${service} plans and list prices in ${market}` `` | `` (service: string, market: string) => `${service}\u00a0: formules et prix officiels ${inMarket(market)}` `` |
+| `pricesCopy.page.columns.plan` | Plan | Formule |
+| `pricesCopy.page.columns.price` | List price | Prix officiel |
+| `pricesCopy.page.columns.verified` | Last verified | Dernière vérification |
+| `pricesCopy.page.price` (from `price`) | `` price `` | `` price `` |
+| `pricesCopy.page.period.month` | per month | par mois |
+| `pricesCopy.page.period.year` | per year | par an |
+| `pricesCopy.page.socialCardLine` | `` (plan: string, price: string, period: string) => `${plan} · ${price} ${period}` `` | `` (plan: string, price: string, period: string) => `${plan} · ${price} ${period}` `` |
+| `pricesCopy.page.verifiedOn` | `` (date: string) => `Prices verified on ${dayText(date)}.` `` | `` (date: string) => `Prix vérifiés le ${dayText(date)}.` `` |
+| `pricesCopy.page.verifiedBetween` | `` (oldest: string, newest: string) => `Prices verified between ${dayText(oldest)} and ${dayText(newest)}.` `` | `` (oldest: string, newest: string) => `Prix vérifiés entre le ${dayText(oldest)} et le ${dayText(newest)}.` `` |
+| `pricesCopy.page.methodologyLink` | How we collect and check these prices | Comment nous relevons et vérifions ces prix |
+| `pricesCopy.page.notAffiliated` | `` (service: string) => `Valstara is an independent seller. It is not affiliated with or endorsed by ${service}, and the names of the services belong to their owners.` `` | `` (service: string) => `Valstara est un vendeur indépendant. Valstara n'est ni affilié à ${service}, ni approuvé par ${service}, et les noms des services appartiennent à leurs propriétaires.` `` |
+| `pricesCopy.page.history.heading` | Price history | Historique des prix |
+| `pricesCopy.page.history.raised` | `` (oldPrice: string, newPrice: string, detectedOn: string) => `Raised from ${oldPrice} to ${newPrice} in ${monthText(detectedOn)}.` `` | `` (oldPrice: string, newPrice: string, detectedOn: string) => `Hausse de ${oldPrice} à ${newPrice} en ${monthText(detectedOn)}.` `` |
+| `pricesCopy.page.history.lowered` | `` (oldPrice: string, newPrice: string, detectedOn: string) => `Lowered from ${oldPrice} to ${newPrice} in ${monthText(detectedOn)}.` `` | `` (oldPrice: string, newPrice: string, detectedOn: string) => `Baisse de ${oldPrice} à ${newPrice} en ${monthText(detectedOn)}.` `` |
+| `pricesCopy.page.comparison.heading` | Compared with our other markets | Par rapport à nos autres pays |
+| `pricesCopy.page.comparison.rank` | `` (market: string, rank: number, tied: boolean, markets: number, plan: string) => `${sentenceStart(market)} is ${rankPhrase(rank, tied)} of our ${markets} markets for ${plan}.` `` | `` (market: string, rank: number, tied: boolean, markets: number, plan: string) => { const { text, plural } = marketSubject(market); const place = rank === 1 ? 'le pays le plus cher' : `le ${ordinal(rank)} pays le plus cher`; return `${text} ${plural ? 'sont' : 'est'}${tied ? ', à égalité,' : ''} ${place} de nos ${markets} pays pour ${plan}.`; } `` |
+| `pricesCopy.page.comparison.tableCaption` | `` (markets: number, plan: string) => `The most expensive and the cheapest of our ${markets} markets for ${plan}` `` | `` (markets: number, plan: string) => `${plan}\u00a0: le pays le plus cher et le moins cher de nos ${markets} pays` `` |
+| `pricesCopy.page.comparison.columns.position` | Position | Position |
+| `pricesCopy.page.comparison.columns.market` | Market | Pays |
+| `pricesCopy.page.comparison.columns.price` | List price | Prix officiel |
+| `pricesCopy.page.comparison.mostExpensive` | Most expensive | Le plus cher |
+| `pricesCopy.page.comparison.cheapest` | Cheapest | Le moins cher |
+| `pricesCopy.page.related.heading` | `` (market: string) => `Related services in ${market}` `` | `` (market: string) => `Services similaires ${inMarket(market)}` `` |
+| `pricesCopy.page.faq.heading` | Questions about these prices | Questions sur ces prix |
+| `pricesCopy.page.faq.priceQuestion` | `` (service: string, market: string) => `How much does ${service} cost in ${market}?` `` | `` (service: string, market: string) => `Combien coûte ${service} ${inMarket(market)}\u00a0?` `` |
+| `pricesCopy.page.faq.priceAnswer` | `` (plan: string, amount: string, period: string) => `${plan} costs ${amount} ${period}.` `` | `` (plan: string, amount: string, period: string) => `${plan} coûte ${amount} ${period}.` `` |
+| `pricesCopy.page.faq.comparisonQuestion` | `` (service: string, market: string) => `How does the ${service} price in ${market} compare with other markets?` `` | `` (service: string, market: string) => `Comment se situe le prix ${service} ${inMarket(market)} par rapport aux autres pays\u00a0?` `` |
+| `pricesCopy.page.faq.historyQuestion` | `` (service: string, market: string) => `Has the ${service} price in ${market} changed?` `` | `` (service: string, market: string) => `Le prix ${service} ${inMarket(market)} a-t-il changé\u00a0?` `` |
+| `pricesCopy.page.faq.historyAnswer.raised` | `` (plan: string, oldPrice: string, newPrice: string, detectedOn: string) => `${plan} rose from ${oldPrice} to ${newPrice} in ${monthText(detectedOn)}.` `` | `` (plan: string, oldPrice: string, newPrice: string, detectedOn: string) => `${plan} a augmenté en ${monthText(detectedOn)}, de ${oldPrice} à ${newPrice}.` `` |
+| `pricesCopy.page.faq.historyAnswer.lowered` | `` (plan: string, oldPrice: string, newPrice: string, detectedOn: string) => `${plan} fell from ${oldPrice} to ${newPrice} in ${monthText(detectedOn)}.` `` | `` (plan: string, oldPrice: string, newPrice: string, detectedOn: string) => `${plan} a baissé en ${monthText(detectedOn)}, de ${oldPrice} à ${newPrice}.` `` |
+| `pricesCopy.page.valstara.heading` | The Valstara price | Le prix Valstara |
+| `pricesCopy.page.valstara.tableCaption` | `` (service: string, market: string) => `${service} list prices and Valstara prices in ${market}` `` | `` (service: string, market: string) => `${service}\u00a0: prix officiels et prix Valstara ${inMarket(market)}` `` |
+| `pricesCopy.page.valstara.columns.plan` | Plan | Formule |
+| `pricesCopy.page.valstara.columns.term` | Term | Durée |
+| `pricesCopy.page.valstara.columns.list` | List price | Prix officiel |
+| `pricesCopy.page.valstara.columns.valstara` | Valstara price | Prix Valstara |
+| `pricesCopy.page.valstara.columns.below` | Below list price | Sous le prix officiel |
+| `pricesCopy.page.valstara.term` (from `termText`) | `` termText `` | `` termText `` |
+| `pricesCopy.page.valstara.below` | `` (percent: string) => `${percent}% below list price` `` | `` (percent: string) => `${decimal(percent)}\u00a0% sous le prix officiel` `` |
+| `pricesCopy.page.valstara.basis` | `` (plan: string, months: number, monthly: string) => `For ${termText(months)} of ${plan}, the list price shown is the monthly list price, ${monthly}, multiplied by ${months}.` `` | `` (plan: string, months: number, monthly: string) => `${plan}, ${termText(months)}\u00a0: le prix officiel affiché est le prix officiel mensuel, ${monthly}, multiplié par ${months}.` `` |
+| `pricesCopy.page.cta.heading` | Join the Valstara waitlist | Rejoignez la liste d'attente Valstara |
+| `pricesCopy.page.cta.body` | Join the waitlist for earlier access to Valstara, a direct seller of digital goods backed by the Triple Guarantee. | Rejoignez la liste d'attente pour accéder plus tôt à Valstara, un vendeur direct de biens numériques couvert par la Triple garantie. |
+| `pricesCopy.page.signupPaused.heading` | Signups are paused | Les inscriptions sont suspendues |
+| `pricesCopy.page.signupPaused.body` | We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon. | Nous ne prenons pas de nouvelles inscriptions pour le moment. Revenez un peu plus tard, la liste d'attente rouvrira bientôt. |
+| `pricesCopy.unavailable.heading` | `` (service: string, market: string) => `${service} price in ${market}` `` | `` (service: string, market: string) => `${service}\u00a0: prix ${inMarket(market)}` `` |
+| `pricesCopy.unavailable.title` | `` (service: string, market: string) => `${service} price in ${market} — temporarily unavailable — Valstara` `` | `` (service: string, market: string) => `${service}\u00a0: prix ${inMarket(market)} temporairement indisponible — Valstara` `` |
+| `pricesCopy.unavailable.description` | `` (service: string, market: string) => `The ${service} price in ${market} is temporarily unavailable on Valstara.` `` | `` (service: string, market: string) => `Le prix ${service} ${inMarket(market)} est temporairement indisponible sur Valstara.` `` |
+| `pricesCopy.unavailable.note` | This price is temporarily unavailable. We show a price only while we have a verified one, so this page has none right now. | Ce prix est temporairement indisponible. Nous affichons un prix seulement quand nous en avons un vérifié, et cette page n'en a pas pour le moment. |
+| `pricesCopy.hubs.pricesCrumb` | Prices | Prix |
+| `pricesCopy.hubs.notAffiliated` | Valstara is an independent seller. It is not affiliated with or endorsed by the services listed, and the names of the services belong to their owners. | Valstara est un vendeur indépendant. Valstara n'est affilié à aucun des services cités, ni approuvé par eux, et les noms des services appartiennent à leurs propriétaires. |
+| `pricesCopy.hubs.columns.market` | Market | Pays |
+| `pricesCopy.hubs.columns.plan` | Plan | Formule |
+| `pricesCopy.hubs.columns.price` | List price | Prix officiel |
+| `pricesCopy.hubs.columns.verified` | Last verified | Dernière vérification |
+| `pricesCopy.hubs.categories.ai` | AI tools | Outils d'IA |
+| `pricesCopy.hubs.categories.streaming` | Streaming | Streaming |
+| `pricesCopy.hubs.categories.music` | Music | Musique |
+| `pricesCopy.hubs.categories.productivity` | Productivity | Productivité |
+| `pricesCopy.hubs.categories.learning` | Learning | Apprentissage |
+| `pricesCopy.hubs.categories.fitness` | Fitness | Fitness |
+| `pricesCopy.hubs.index.heading` | Subscription prices by service and country | Prix des abonnements par service et par pays |
+| `pricesCopy.hubs.index.title` | Subscription prices by service and country — Valstara | Prix des abonnements par service et par pays — Valstara |
+| `pricesCopy.hubs.index.cardTitle` | Subscription prices by service and country | Prix des abonnements par service et par pays |
+| `pricesCopy.hubs.index.description` | List prices of the subscriptions Valstara tracks, by service and by country, in local currency. | Les prix officiels des abonnements suivis par Valstara, par service et par pays, en monnaie locale. |
+| `pricesCopy.hubs.index.intro` | Each price is a list price in the local currency of its market, with the date we last verified it. | Chaque prix est un prix officiel dans la monnaie locale de son pays, avec la date de notre dernière vérification. |
+| `pricesCopy.hubs.index.servicesHeading` | Prices by service | Prix par service |
+| `pricesCopy.hubs.index.marketsHeading` | Prices by country | Prix par pays |
+| `pricesCopy.hubs.index.empty` | No prices are published yet. We publish a price only once we have verified it. | Aucun prix n'est encore publié. Nous publions un prix seulement après l'avoir vérifié. |
+| `pricesCopy.hubs.service.heading` | `` (service: string, newest: string) => `${service} prices by country (${monthText(newest)})` `` | `` (service: string, newest: string) => `${service}\u00a0: prix par pays (${monthText(newest)})` `` |
+| `pricesCopy.hubs.service.title` | `` (service: string, newest: string) => `${service} prices by country (${monthText(newest)}) — Valstara` `` | `` (service: string, newest: string) => `${service}\u00a0: prix par pays (${monthText(newest)}) — Valstara` `` |
+| `pricesCopy.hubs.service.cardTitle` | `` (service: string, newest: string) => `${service} prices by country (${monthText(newest)})` `` | `` (service: string, newest: string) => `${service}\u00a0: prix par pays (${monthText(newest)})` `` |
+| `pricesCopy.hubs.service.description` | `` (service: string, newest: string) => `${service} list prices in each of our markets, in local currency, last verified on ${dayText(newest)}.` `` | `` (service: string, newest: string) => `Combien coûte ${service} dans chacun de nos pays\u00a0? Prix officiels en monnaie locale, vérifiés le ${dayText(newest)}.` `` |
+| `pricesCopy.hubs.service.name` | `` (service: string) => `${service} prices by country` `` | `` (service: string) => `${service}\u00a0: prix par pays` `` |
+| `pricesCopy.hubs.service.tableCaption` | `` (plan: string) => `${plan} list prices by market` `` | `` (plan: string) => `${plan}\u00a0: prix officiels par pays` `` |
+| `pricesCopy.hubs.service.orderNote` (from `hubOrderNote`) | `` hubOrderNote `` | `` hubOrderNote `` |
+| `pricesCopy.hubs.market.heading` | `` (market: string, newest: string) => `Subscription prices in ${market} (${monthText(newest)})` `` | `` (market: string, newest: string) => `Prix des abonnements ${inMarket(market)} (${monthText(newest)})` `` |
+| `pricesCopy.hubs.market.title` | `` (market: string, newest: string) => `Subscription prices in ${market} (${monthText(newest)}) — Valstara` `` | `` (market: string, newest: string) => `Prix des abonnements ${inMarket(market)} (${monthText(newest)}) — Valstara` `` |
+| `pricesCopy.hubs.market.cardTitle` | `` (market: string, newest: string) => `Subscription prices in ${market} (${monthText(newest)})` `` | `` (market: string, newest: string) => `Prix des abonnements ${inMarket(market)} (${monthText(newest)})` `` |
+| `pricesCopy.hubs.market.description` | `` (market: string, newest: string) => `List prices of the subscriptions we track in ${market}, in local currency, last verified on ${dayText(newest)}.` `` | `` (market: string, newest: string) => `Les prix officiels des abonnements que nous suivons ${inMarket(market)}, en monnaie locale, vérifiés le ${dayText(newest)}.` `` |
+| `pricesCopy.hubs.market.name` | `` (market: string) => `Subscription prices in ${market}` `` | `` (market: string) => `Prix des abonnements ${inMarket(market)}` `` |
+| `pricesCopy.hubs.market.tableCaption` | `` (category: string, market: string) => `${category} list prices in ${market}` `` | `` (category: string, market: string) => `${category}\u00a0: prix officiels ${inMarket(market)}` `` |
+| `pricesCopy.hubs.pageLinksHeading` | More prices | Plus de prix |
+| `pricesCopy.priceIndex.crumb` | Price index | Indice des prix |
+| `pricesCopy.priceIndex.dataset.name` | Valstara subscription price index | Indice Valstara des prix des abonnements |
+| `pricesCopy.priceIndex.dataset.description` | Official list prices of the subscriptions Valstara tracks, in each market it serves, in local currency. We collect them once a month from public price listings, and check them by hand against providers' own pricing pages where needed. | Les prix officiels des abonnements suivis par Valstara, dans chaque pays où Valstara vend, en monnaie locale. Nous les relevons une fois par mois dans des grilles tarifaires publiques et, si nécessaire, nous les vérifions à la main sur les pages de prix des marques elles-mêmes. |
+| `pricesCopy.priceIndex.reportsHeading` | Monthly reports | Rapports mensuels |
+| `pricesCopy.priceIndex.noReports` | No monthly report is published yet. | Aucun rapport mensuel n'est encore publié. |
+| `pricesCopy.priceIndex.reportLink` | `` (month: string) => monthText(`${month}-01`) `` | `` (month: string) => monthText(`${month}-01`) `` |
+| `pricesCopy.priceIndex.pricesLink` | See prices by service and country | Voir les prix par service et par pays |
+| `pricesCopy.monthly.name` | `` (month: string) => `Price index report: ${monthText(`${month}-01`)}` `` | `` (month: string) => `Rapport de l'indice des prix\u00a0: ${monthText(`${month}-01`)}` `` |
+| `pricesCopy.monthly.title` | `` (month: string) => `Price index report: ${monthText(`${month}-01`)} — Valstara` `` | `` (month: string) => `Rapport de l'indice des prix\u00a0: ${monthText(`${month}-01`)} — Valstara` `` |
+| `pricesCopy.monthly.cardTitle` | `` (month: string) => `Price index report: ${monthText(`${month}-01`)}` `` | `` (month: string) => `Rapport de l'indice des prix\u00a0: ${monthText(`${month}-01`)}` `` |
+| `pricesCopy.monthly.description` | `` (month: string) => `The list price changes in our price index for ${monthText(`${month}-01`)}, and the most and least expensive of our markets, in local currency.` `` | `` (month: string) => `Les changements de prix officiels de notre indice en ${monthText(`${month}-01`)}, et nos pays les plus chers et les moins chers, en monnaie locale.` `` |
+| `pricesCopy.monthly.intro` | `` (markets: number, builtOn: string) => `List prices across our ${markets} ${markets === 1 ? 'market' : 'markets'}, from the price index as updated on ${dayText(builtOn)}. Every price is in its market's own currency.` `` | `` (markets: number, builtOn: string) => `Prix officiels dans ${markets > 1 ? 'nos' : 'notre'} ${markets} pays, selon l'indice des prix mis à jour le ${dayText(builtOn)}. Chaque prix est dans la monnaie de son pays.` `` |
+| `pricesCopy.monthly.changesHeading` | Price changes | Changements de prix |
+| `pricesCopy.monthly.changesCaption` | `` (month: string) => `List price changes in ${monthText(`${month}-01`)}, largest first` `` | `` (month: string) => `Changements de prix officiels en ${monthText(`${month}-01`)}, les plus importants en premier` `` |
+| `pricesCopy.monthly.columns.plan` | Plan | Formule |
+| `pricesCopy.monthly.columns.market` | Market | Pays |
+| `pricesCopy.monthly.columns.was` | Was | Avant |
+| `pricesCopy.monthly.columns.now` | Now | Maintenant |
+| `pricesCopy.monthly.columns.change` | Change | Variation |
+| `pricesCopy.monthly.noChanges` | `` (month: string) => `No list price we track changed in ${monthText(`${month}-01`)}.` `` | `` (month: string) => `Aucun des prix officiels que nous suivons n'a changé en ${monthText(`${month}-01`)}.` `` |
+| `pricesCopy.monthly.percent` | `` (signed: string) => signed.startsWith('-') ? `${signed}%` : `+${signed}%` `` | `` (signed: string) => signed.startsWith('-') ? `${decimal(signed)}\u00a0%` : `+${decimal(signed)}\u00a0%` `` |
+| `pricesCopy.monthly.directionHeading` | Rises and falls | Hausses et baisses |
+| `pricesCopy.monthly.rose` | `` (count: number, of: number) => ` rose in ${count} of ${of} ${of === 1 ? 'market' : 'markets'}.` `` | `` (count: number, of: number) => ` a augmenté dans ${count} pays sur ${of}.` `` |
+| `pricesCopy.monthly.fell` | `` (count: number, of: number) => ` fell in ${count} of ${of} ${of === 1 ? 'market' : 'markets'}.` `` | `` (count: number, of: number) => ` a baissé dans ${count} pays sur ${of}.` `` |
+| `pricesCopy.monthly.noDirection` | No plan rose or fell this month. | Aucune formule n'a augmenté ni baissé ce mois-ci. |
+| `pricesCopy.monthly.extremesHeading` | Most and least expensive markets | Pays les plus chers et les moins chers |
+| `pricesCopy.monthly.extremesBasis` | Markets are ranked by price on a common basis and shown in their own currency. | Nous classons les pays selon leur prix sur une base commune, et affichons chaque prix dans la monnaie de son pays. |
+| `pricesCopy.monthly.extremes.most` | : most expensive in&#32; | . Le plus cher&nbsp;:&#32; |
+| `pricesCopy.monthly.extremes.least` | , least expensive in&#32; | . Le moins cher&nbsp;:&#32; |
+| `pricesCopy.monthly.extremes.price` | `` (price: string) => ` (${price})` `` | `` (price: string) => ` (${price})` `` |
+| `pricesCopy.monthly.extremes.end` | . | . |
+| `pricesCopy.monthly.noExtremes` | No plan has a published price in two or more markets to compare. | Aucune formule n'a de prix publié dans au moins deux pays à comparer. |
+| `pricesCopy.monthly.unranked` | `` (plans: number) => `${plans} more ${plans === 1 ? 'plan has' : 'plans have'} a published price in fewer than two comparable markets, so ${plans === 1 ? 'it is' : 'they are'} not ranked.` `` | `` (plans: number) => plans > 1 ? `${plans} autres formules ont un prix publié dans moins de deux pays comparables, elles ne sont donc pas classées.` : `${plans} autre formule a un prix publié dans moins de deux pays comparables, elle n'est donc pas classée.` `` |
+| `pricesCopy.paused.meta.title` | Prices are temporarily unavailable — Valstara | Prix temporairement indisponibles — Valstara |
+| `pricesCopy.paused.meta.description` | Valstara price pages are temporarily unavailable. | Les pages de prix de Valstara sont temporairement indisponibles. |
+| `pricesCopy.paused.heading` | Prices are temporarily unavailable | Prix temporairement indisponibles |
+| `pricesCopy.paused.body` | Our price pages are offline for a short while. Please check back later. | Nos pages de prix sont hors ligne pour un court moment. Revenez un peu plus tard. |
+| `pricesCopy.paused.home` | Go to the home page | Aller à la page d'accueil |
+
+## Helpers the French templates use
+
+These declarations sit at the top of the French module, outside the exported copy, exactly as below.
+
+`pricesCopy.marketName` (D-153) turns a market's English name into the form a table or list shows. In English it returns the name unchanged; in French it returns `frenchMarkets[name].name` (for example "the United Kingdom" → "Royaume-Uni"). A name it does not know is returned as it is. `frenchMarkets` below has an entry for every name in `config/markets.json` and every `market_name` in `data/price-index/published-urls.json`, with and without "the", and for every French name.
+
+The price templates receive a configured market's name already in French (E11.10-06a), and add the article and preposition themselves: `inMarket` gives "au Royaume-Uni", "en Suisse", "aux États-Unis", and `marketSubject` gives the subject that opens the rank sentence ("La Suisse est …", "Les États-Unis sont …"). A market removed from `config/markets.json` reaches the templates under its English ledger name, which keeps its English spelling (D-155 Q2): `inMarket` then writes "en" before it unchanged.
+
+```ts
+const monthNames = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+] as const;
+
+function dayText(date: string): string {
+  const [year, month, day] = date.split('-');
+  const dayNumber = Number(day);
+  return `${dayNumber === 1 ? '1er' : dayNumber} ${monthNames[Number(month) - 1]} ${year}`;
+}
+
+function monthText(date: string): string {
+  const [year, month] = date.split('-');
+  return `${monthNames[Number(month) - 1]} ${year}`;
+}
+
+function ordinal(value: number): string {
+  return value === 1 ? '1er' : `${value}e`;
+}
+
+const frenchMarkets: Readonly<
+  Record<
+    string,
+    {
+      readonly name: string;
+      readonly subject: string;
+      readonly in: string;
+      readonly plural: boolean;
+    }
+  >
+> = (() => {
+  const rows: readonly (readonly [
+    readonly string[],
+    string,
+    string,
+    string,
+    boolean,
+  ])[] = [
+    [['the United Kingdom', 'United Kingdom'], 'Royaume-Uni', 'Le Royaume-Uni', 'au Royaume-Uni', false],
+    [['Germany'], 'Allemagne', "L'Allemagne", 'en Allemagne', false],
+    [['Spain'], 'Espagne', "L'Espagne", 'en Espagne', false],
+    [['France'], 'France', 'La France', 'en France', false],
+    [['Italy'], 'Italie', "L'Italie", 'en Italie', false],
+    [['Poland'], 'Pologne', 'La Pologne', 'en Pologne', false],
+    [['Romania'], 'Roumanie', 'La Roumanie', 'en Roumanie', false],
+    [['Sweden'], 'Suède', 'La Suède', 'en Suède', false],
+    [['Norway'], 'Norvège', 'La Norvège', 'en Norvège', false],
+    [['Denmark'], 'Danemark', 'Le Danemark', 'au Danemark', false],
+    [['Finland'], 'Finlande', 'La Finlande', 'en Finlande', false],
+    [['Switzerland'], 'Suisse', 'La Suisse', 'en Suisse', false],
+    [['the Netherlands', 'Netherlands'], 'Pays-Bas', 'Les Pays-Bas', 'aux Pays-Bas', true],
+    [['Croatia'], 'Croatie', 'La Croatie', 'en Croatie', false],
+    [['Ireland'], 'Irlande', "L'Irlande", 'en Irlande', false],
+    [['Austria'], 'Autriche', "L'Autriche", 'en Autriche', false],
+    [['Portugal'], 'Portugal', 'Le Portugal', 'au Portugal', false],
+    [['Canada'], 'Canada', 'Le Canada', 'au Canada', false],
+    [['the United States', 'United States'], 'États-Unis', 'Les États-Unis', 'aux États-Unis', true],
+    [['Australia'], 'Australie', "L'Australie", 'en Australie', false],
+  ];
+  const entries: [string, { name: string; subject: string; in: string; plural: boolean }][] = [];
+  for (const [english, name, subject, inPhrase, plural] of rows) {
+    const entry = { name, subject, in: inPhrase, plural };
+    for (const key of [...english, name]) entries.push([key, entry]);
+  }
+  return Object.fromEntries(entries);
+})();
+
+function inMarket(market: string): string {
+  // Configured names reach the templates already in French (E11.10-06a). A
+  // market's English ledger name keeps its spelling (D-155 Q2).
+  const entry = frenchMarkets[market];
+  return entry?.name === market ? entry.in : `en ${market}`;
+}
+
+function marketSubject(market: string): { text: string; plural: boolean } {
+  const entry = frenchMarkets[market];
+  return entry === undefined
+    ? { text: `${market.charAt(0).toUpperCase()}${market.slice(1)}`, plural: false }
+    : { text: entry.subject, plural: entry.plural };
+}
+
+function decimal(value: string): string {
+  return value.replace('.', ',');
+}
+
+function price(amount: string, currency: string): string {
+  return `${decimal(amount)}\u00a0${currency}`;
+}
+
+function planLabel(service: string, plan: string): string {
+  return `${service} — ${plan}`;
+}
+
+function termText(months: number): string {
+  return `${months} mois`;
+}
+
+function hubOrderNote(ranked: number, unranked: number): string {
+  if (ranked === 0) {
+    return "Classés par ordre alphabétique, car nous ne pouvons pas encore comparer ces pays.";
+  }
+  return unranked === 0
+    ? 'Classés du pays le plus cher au moins cher.'
+    : "Classés du pays le plus cher au moins cher, puis par ordre alphabétique les pays que nous ne pouvons pas encore comparer.";
+}
+```

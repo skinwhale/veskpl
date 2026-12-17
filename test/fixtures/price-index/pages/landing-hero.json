@@ -1,0 +1,77 @@
+{
+  "market": "US",
+  "discount": {
+    "minimum": 40,
+    "maximum": 80
+  },
+  "more_products": 30,
+  "cards": [
+    [
+      {
+        "service_id": "chatgpt",
+        "plan_id": "plus",
+        "term_months": 1,
+        "percent": 40
+      },
+      {
+        "service_id": "netflix",
+        "plan_id": "standard",
+        "term_months": 1,
+        "valstara_price": "9.99"
+      },
+      {
+        "service_id": "spotify",
+        "plan_id": "individual",
+        "term_months": 3,
+        "valstara_price": "19.99"
+      }
+    ],
+    [
+      {
+        "service_id": "netflix",
+        "plan_id": "standard",
+        "term_months": 12,
+        "percent": 58
+      },
+      {
+        "service_id": "spotify",
+        "plan_id": "individual",
+        "term_months": 12,
+        "percent": 62
+      },
+      {
+        "service_id": "apple-music",
+        "plan_id": "individual",
+        "term_months": 12,
+        "percent": 66
+      }
+    ],
+    [
+      {
+        "service_id": "duolingo",
+        "plan_id": "max",
+        "term_months": 12,
+        "percent": 71
+      },
+      {
+        "service_id": "duolingo",
+        "plan_id": "super",
+        "term_months": 12,
+        "percent": 73
+      },
+      {
+        "service_id": "chatgpt",
+        "plan_id": "plus",
+        "term_months": 24,
+        "percent": 78
+      }
+    ]
+  ],
+  "logos": {
+    "apple-music": "Apple Music",
+    "chatgpt": "ChatGPT",
+    "duolingo": "Duolingo",
+    "netflix": "Netflix",
+    "spotify": "Spotify"
+  }
+}

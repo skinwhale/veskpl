@@ -1,0 +1,17 @@
+// removed by E3-01
+
+## 5. Colour — LOCKED
+| `paper` | `#FAFAFA` |
+| `surface` | `#FFFFFF` |
+| `ink` | `#101014` |
+| `ink-600` | `#55555E` |
+| `ink-300` | `#A0A0A8` |
+| `line` | `#E5E5E5` |
+| `coral` | `#E8654A` |
+| `coral-lift` | `#FF8A66` |
+| `coral-tint` | `#FDEEE9` |
+| `midnight` | `#171733` |
+| `midnight-deep` | `#0D0D1F` |
+**Dark mode (toggle):** `paper` `#0F0F1A` · `surface` `#171733` · `ink` `#F0F0EE` · `coral` `#FF8A66` · `ink-600` `#A0A0A8`
+**Functional, UI only:** `error` `#C0392B` · `warning` `#B7791F` · `success` `#2E7D57`.
+### 5.1 The coral rule

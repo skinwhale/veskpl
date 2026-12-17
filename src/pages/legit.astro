@@ -1,0 +1,36 @@
+---
+import { getEntry, render } from 'astro:content';
+import { languageMarkdown } from '../server/languages/content.ts';
+import TrustPage from '../layouts/trust-page.astro';
+
+export const prerender = false;
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const english = await getEntry('trust', 'legit');
+if (!english) throw new Error('Missing English document.');
+const translated = await languageMarkdown(
+  Astro.locals.pageLanguage,
+  'legit.md',
+);
+const entry =
+  translated === null
+    ? english
+    : {
+        data: { ...english.data, ...translated.data },
+        rendered: { html: translated.html },
+      };
+if (!entry || entry.data.portTarget !== '/legit') {
+  throw new Error('Missing or misrouted /legit content.');
+}
+const { Content } = translated ?? (await render(english));
+---
+
+<TrustPage
+  title={entry.data.title}
+  description={entry.data.description}
+  kind="trust"
+  summary={entry.data.description}
+  renderedHtml={entry.rendered?.html ?? ''}
+>
+  <Content />
+</TrustPage>

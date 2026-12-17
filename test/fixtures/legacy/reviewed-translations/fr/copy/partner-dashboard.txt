@@ -1,0 +1,107 @@
+// removed by E2-07
+
+| `partnerDashboardCopy.title` | Partner dashboard | Tableau de bord partenaire |
+| `partnerDashboardCopy.count` | `` (count: number) => count.toLocaleString('en-US') `` | `` (count: number) => count.toLocaleString('fr-FR') `` |
+| `partnerDashboardCopy.description` | View your Valstara partner referrals, terms and settings. | Consultez vos parrainages, vos conditions et vos paramètres de partenaire Valstara. |
+| `partnerDashboardCopy.recoveryLink` | Send me a new link | M'envoyer un nouveau lien |
+| `partnerDashboardCopy.invalid` | This dashboard link is unavailable. Request a new one using the email address on your partnership. | Ce lien vers le tableau de bord n'est pas disponible. Demandez-en un nouveau avec l'adresse e-mail de votre partenariat. |
+| `partnerDashboardCopy.paused` | The partner programme is paused. | Le programme partenaires est suspendu. |
+| `partnerDashboardCopy.unavailable` | We can’t open the dashboard right now. Please try again in a few minutes. | Nous ne pouvons pas ouvrir le tableau de bord pour le moment. Veuillez réessayer dans quelques minutes. |
+| `partnerDashboardCopy.invalidSettings` | This settings form has expired. Open your dashboard link again to get a fresh form. | Ce formulaire de paramètres a expiré. Rouvrez le lien de votre tableau de bord pour obtenir un nouveau formulaire. |
+| `partnerDashboardCopy.limitedSettings` | Too many attempts. Please wait a few minutes, then open your dashboard link again. | Trop de tentatives. Patientez quelques minutes, puis rouvrez le lien de votre tableau de bord. |
+| `partnerDashboardCopy.badName` | Enter a display name of up to 200 characters to show your name. Leave out email addresses and IP addresses. | Pour afficher votre nom, saisissez un nom d'affichage de 200 caractères maximum. N'y mettez ni adresse e-mail ni adresse IP. |
+| `partnerDashboardCopy.saved` | Your partner settings are saved. | Vos paramètres de partenaire sont enregistrés. |
+| `partnerDashboardCopy.sharing.heading` | Your referral link and code | Votre lien et votre code de parrainage |
+| `partnerDashboardCopy.sharing.link` | Referral link | Lien de parrainage |
+| `partnerDashboardCopy.sharing.code` | Referral code | Code de parrainage |
+| `partnerDashboardCopy.sharing.paused` | Your partner link is paused and won’t credit new signups while your partnership is paused. | Tant que votre partenariat est suspendu, votre lien partenaire l'est aussi et ne vous attribue aucune nouvelle inscription. |
+| `partnerDashboardCopy.sharing.inactive` | Your partner link is currently unavailable for new referrals. | Votre lien partenaire est actuellement indisponible pour de nouveaux parrainages. |
+| `partnerDashboardCopy.stats.heading` | Your referrals | Vos parrainages |
+| `partnerDashboardCopy.stats.confirmed` | Confirmed | Confirmés |
+| `partnerDashboardCopy.stats.pending` | Pending confirmation | En attente de confirmation |
+| `partnerDashboardCopy.stats.voided` | Voided | Annulés |
+| `partnerDashboardCopy.stats.weekly` | Confirmed signups per week | Inscriptions confirmées par semaine |
+| `partnerDashboardCopy.stats.week` | Week starting (UTC) | Début de semaine (UTC) |
+| `partnerDashboardCopy.stats.signups` | Signups | Inscriptions |
+| `partnerDashboardCopy.stats.noWeeks` | You have no confirmed signups yet. | Vous n'avez encore aucune inscription confirmée. |
+| `partnerDashboardCopy.stats.survey` | Survey categories among confirmed referrals | Catégories du questionnaire parmi les parrainages confirmés |
+| `partnerDashboardCopy.stats.category` | Category | Catégorie |
+| `partnerDashboardCopy.stats.responses` | Responses | Réponses |
+| `partnerDashboardCopy.leaderboard.heading` | Partner leaderboard | Classement des partenaires |
+| `partnerDashboardCopy.leaderboard.rank` | Rank | Rang |
+| `partnerDashboardCopy.leaderboard.partner` | Partner | Partenaire |
+| `partnerDashboardCopy.leaderboard.confirmed` | Confirmed signups | Inscriptions confirmées |
+| `partnerDashboardCopy.leaderboard.genericName` | Partner | Partenaire |
+| `partnerDashboardCopy.leaderboard.asOf` | As of | Situation au |
+| `partnerDashboardCopy.leaderboard.ownRank` | Your rank | Votre rang |
+| `partnerDashboardCopy.leaderboard.unranked` | You do not have a rank in this snapshot. | Vous n'avez pas de rang dans le classement à cette date. |
+| `partnerDashboardCopy.leaderboard.empty` | No partner ranks are available in this snapshot. | Aucun rang de partenaire n'est disponible à cette date. |
+| `partnerDashboardCopy.leaderboard.unavailable` | The leaderboard is currently unavailable. | Le classement est indisponible pour le moment. |
+| `partnerDashboardCopy.rewards.heading` | Your referral rewards | Vos récompenses de parrainage |
+| `partnerDashboardCopy.rewards.welcome` | `` (discount: number) => `Friends you refer now get ${discount}% off their first order.` `` | `` (discount: number) => `Les amis que vous parrainez maintenant bénéficient de ${discount}\u00a0% de réduction sur leur première commande.` `` |
+| `partnerDashboardCopy.terms.heading` | Your partner terms | Vos conditions de partenaire |
+| `partnerDashboardCopy.terms.commission` | You earn 10% of order value on all products from customers you refer during the pre-launch campaign. The rate applies to their orders from early access until one year after public launch. | Vous recevez 10&nbsp;% de la valeur des commandes, sur tous les produits, des clients que vous parrainez pendant la campagne de prélancement. Ce taux s'applique à leurs commandes, de l'accès anticipé jusqu'à un an après le lancement officiel. |
+| `partnerDashboardCopy.terms.level` | Commission is one level and applies to customers you refer directly. | La commission porte sur un seul niveau et s'applique aux clients que vous parrainez directement. |
+| `partnerDashboardCopy.terms.lock` | Your founding rate is locked for that one year. | Votre taux fondateur reste fixe pendant cette période d'un an. |
+| `partnerDashboardCopy.terms.timing` | Commission starts with eligible early-access orders from 12 September 2027. | La commission commence avec les commandes éligibles de l'accès anticipé, à partir du 12 septembre 2027. |
+| `partnerDashboardCopy.terms.date` | Contract signed | Contrat signé le |
+| `partnerDashboardCopy.terms.version` | Contract version | Version du contrat |
+| `partnerDashboardCopy.settings.heading` | Settings | Paramètres |
+| `partnerDashboardCopy.settings.displayName` | Display name | Nom d'affichage |
+| `partnerDashboardCopy.settings.nameDisclosure` | Saving a display name lets other partners see your initials on the leaderboard. They see your full display name only if you choose to share it. Clear the name and save to hide both. | Enregistrer un nom d'affichage permet aux autres partenaires de voir vos initiales dans le classement. Ils ne voient votre nom d'affichage complet que si vous choisissez de le partager. Effacez le nom et enregistrez pour masquer les deux. |
+| `partnerDashboardCopy.settings.confirmName` | Use this name for leaderboard sharing | Utiliser ce nom pour le partage dans le classement |
+| `partnerDashboardCopy.settings.showOnLeaderboard` | Show my display name on the partner leaderboard | Afficher mon nom d'affichage dans le classement des partenaires |
+| `partnerDashboardCopy.settings.nonessentialMail` | Send me optional partner programme emails | M'envoyer les e-mails facultatifs du programme partenaires |
+| `partnerDashboardCopy.settings.save` | Save settings | Enregistrer les paramètres |
+| `partnerDashboardCopy.recovery.title` | Request a new partner dashboard link | Demander un nouveau lien vers votre tableau de bord partenaire |
+| `partnerDashboardCopy.recovery.description` | Request a replacement for your private Valstara partner dashboard link. | Demandez un nouveau lien privé vers votre tableau de bord partenaire Valstara. |
+| `partnerDashboardCopy.recovery.line` | Enter the email address you used for your partnership. | Saisissez l'adresse e-mail utilisée pour votre partenariat. |
+| `partnerDashboardCopy.recovery.address` | Email address | Adresse e-mail |
+| `partnerDashboardCopy.recovery.submit` | Send me a new link | M'envoyer un nouveau lien |
+| `partnerDashboardCopy.recovery.accepted` | If we can match your address to an eligible partnership, we’ll email you a new dashboard link. | Si votre adresse correspond à un partenariat éligible, nous vous enverrons par e-mail un nouveau lien vers votre tableau de bord. |
+| `partnerDashboardCopy.recovery.challenge` | We couldn’t confirm that request. Please try again. | Nous n'avons pas pu vérifier cette demande. Veuillez réessayer. |
+| `partnerDashboardCopy.recovery.invalid` | Enter a valid email address. | Saisissez une adresse e-mail valide. |
+| `partnerDashboardCopy.recovery.limited` | Too many requests. Please try again in a few minutes. | Trop de demandes. Veuillez réessayer dans quelques minutes. |
+| `partnerDashboardCopy.recovery.unavailable` | We can’t take link requests right now. Please try again in a few minutes. | Nous ne pouvons pas traiter les demandes de lien pour le moment. Veuillez réessayer dans quelques minutes. |
+| `partnerDashboardCopy.kit.heading` | Your asset kit | Votre kit de partage |
+| `partnerDashboardCopy.kit.line` | Share your link with a QR code, a printed flyer or a ready-made message. Each one carries your own link and code. | Partagez votre lien avec un QR code, un flyer imprimé ou un message tout prêt. Chacun contient votre propre lien et votre code. |
+| `partnerDashboardCopy.kit.qrHeading` | QR code | QR code |
+| `partnerDashboardCopy.kit.qrLabel` | `` (link: string) => `QR code for ${link}` `` | `` (link: string) => `QR code pour ${link}` `` |
+| `partnerDashboardCopy.kit.downloadPng` | Download the QR code as PNG | Télécharger le QR code en PNG |
+| `partnerDashboardCopy.kit.downloadSvg` | Download the QR code as SVG | Télécharger le QR code en SVG |
+| `partnerDashboardCopy.kit.flyerHeading` | Print flyer | Flyer à imprimer |
+| `partnerDashboardCopy.kit.flyerLine` | A one-page flyer with your QR code, code and welcome offer, for A4 or US Letter paper. | Un flyer d'une page avec votre QR code, votre code et l'offre de bienvenue, au format A4 ou US Letter. |
+| `partnerDashboardCopy.kit.flyerAction` | Open your print flyer | Ouvrir votre flyer à imprimer |
+| `partnerDashboardCopy.kit.messagesHeading` | Message templates | Modèles de messages |
+| `partnerDashboardCopy.kit.messagesLine` | Copy a message and post it wherever you share. Your link and code are already filled in. | Copiez un message et publiez-le partout où vous partagez. Votre lien et votre code y sont déjà insérés. |
+| `partnerDashboardCopy.kit.downloadsHeading` | Files and videos | Fichiers et vidéos |
+| `partnerDashboardCopy.kit.fileKind.image` | Image | Image |
+| `partnerDashboardCopy.kit.fileKind.pdf` | PDF | PDF |
+| `partnerDashboardCopy.kit.video` | Video | Vidéo |
+| `partnerDashboardCopy.flyer.title` | Partner flyer | Flyer partenaire |
+| `partnerDashboardCopy.flyer.description` | Print your Valstara partner flyer. | Imprimez votre flyer partenaire Valstara. |
+| `partnerDashboardCopy.flyer.heading` | Join the Valstara waitlist | Rejoignez la liste d'attente Valstara |
+| `partnerDashboardCopy.flyer.line` | Valstara is a direct seller of digital goods backed by the Triple Guarantee. | Valstara vend directement des biens numériques, couverts par la Triple garantie. |
+| `partnerDashboardCopy.flyer.scan` | Scan the code or visit | Scannez le code ou rendez-vous sur |
+| `partnerDashboardCopy.flyer.code` | Referral code | Code de parrainage |
+| `partnerDashboardCopy.flyer.perk` | `` (percent: number) => `Join with this code and confirm your email to get early access and at least ${percent}% off your first order. ${referralLadderCopy.earlyAccessOpens}` `` | `` (percent: number) => `Inscrivez-vous avec ce code et confirmez votre adresse e-mail pour obtenir l'accès anticipé et au moins ${percent}\u00a0% de réduction sur votre première commande. ${referralLadderCopy.earlyAccessOpens}` `` |
+| `partnerDashboardCopy.flyer.printHeading` | Print this flyer | Imprimer ce flyer |
+| `partnerDashboardCopy.flyer.printLine` | Print this page on A4 or US Letter paper. The flyer fits on one page, and nothing else on this page is printed. | Imprimez cette page sur du papier A4 ou US Letter. Le flyer tient sur une page, et rien d'autre de cette page n'est imprimé. |
+| `partnerDashboardCopy.flyer.back` | Back to your dashboard | Retour à votre tableau de bord |
+| `partnerDashboardCopy.welcome.subject` | Your Valstara partnership is active | Votre partenariat Valstara est actif |
+| `partnerDashboardCopy.welcome.preheader` | Your dashboard, link, code and asset kit. | Votre tableau de bord, votre lien, votre code et votre kit de partage. |
+| `partnerDashboardCopy.welcome.firstLine` | Your Valstara partnership is active, and your link and code now credit new signups. | Votre partenariat Valstara est actif. Votre lien et votre code vous attribuent désormais les nouvelles inscriptions. |
+| `partnerDashboardCopy.welcome.dashboard` | Your private dashboard shows your confirmed signups, your asset kit and your settings. This link is valid for 30 days, and you can request a new one from the dashboard at any time. | Votre tableau de bord privé affiche vos inscriptions confirmées, votre kit de partage et vos paramètres. Ce lien est valable 30 jours, et vous pouvez à tout moment en demander un nouveau depuis le tableau de bord. |
+| `partnerDashboardCopy.welcome.checklist` | Three steps to get started: | Trois étapes pour commencer&nbsp;: |
+| `partnerDashboardCopy.welcome.steps[0]` | 1. Get your code: it is below and on your dashboard. | 1. Récupérez votre code&nbsp;: il figure ci-dessous et sur votre tableau de bord. |
+| `partnerDashboardCopy.welcome.steps[1]` | 2. Share it once: post a message from your asset kit, or print your flyer. | 2. Partagez-le une fois&nbsp;: publiez un message de votre kit de partage ou imprimez votre flyer. |
+| `partnerDashboardCopy.welcome.steps[2]` | 3. See your first confirmed signup: it shows on your dashboard once your friend confirms their email. | 3. Voyez votre première inscription confirmée&nbsp;: elle apparaît sur votre tableau de bord dès que la personne que vous avez parrainée confirme son adresse e-mail. |
+| `partnerDashboardCopy.welcome.kitFiles` | Your dashboard also has files and videos to share. | Votre tableau de bord propose aussi des fichiers et des vidéos à partager. |
+| `partnerDashboardCopy.welcome.code` | `` (code: string) => `Code: ${code}` `` | `` (code: string) => `Code\u00a0: ${code}` `` |
+| `partnerDashboardCopy.welcome.link` | `` (link: string) => `Link: ${link}` `` | `` (link: string) => `Lien\u00a0: ${link}` `` |
+| `partnerDashboardCopy.welcome.action` | Open your partner dashboard | Ouvrir votre tableau de bord partenaire |
+| `partnerDashboardCopy.welcome.flyer` | Open your print flyer | Ouvrir votre flyer à imprimer |
+| `partnerDashboardCopy.mail.subject` | Your new Valstara partner dashboard link | Votre nouveau lien vers le tableau de bord partenaire Valstara |
+| `partnerDashboardCopy.mail.preheader` | Open your private partner dashboard. | Ouvrez votre tableau de bord partenaire privé. |
+| `partnerDashboardCopy.mail.body` | This private link is valid for 30 days. It replaces your previous dashboard link. | Ce lien privé est valable 30 jours. Il remplace votre ancien lien vers le tableau de bord. |
+| `partnerDashboardCopy.mail.action` | Open your partner dashboard | Ouvrir votre tableau de bord partenaire |

@@ -1,0 +1,79 @@
+{
+  "launch": { "month": "2027-07", "at": null },
+  "fees": {
+    "sellerFeeBps": 180,
+    "buyerFeeBps": 0,
+    "withdrawalFeeBps": 50
+  },
+  "site": {
+    "canonicalHost": "velskins.com",
+    "marketplaceUrl": null
+  },
+  "comparison": {
+    "currency": "EUR",
+    "defaultPriceMinor": "10000",
+    "pricePresetsMinor": ["10000", "30000", "50000", "100000"],
+    "minPriceMinor": "100",
+    "maxPriceMinor": "1000000",
+    "defaultCompetitor": "csfloat",
+    "maxAgeDays": 31,
+    "rounding": {
+      "sellerFee": "half_up",
+      "withdrawalFee": "floor",
+      "conversionFee": "floor"
+    }
+  },
+  "campaign": {
+    "giveaway1": {
+      "prizeName": null,
+      "prizeValueMinor": null,
+      "currency": null,
+      "imagePath": null,
+      "drawAt": null,
+      "entries": {
+        "join": 1,
+        "referralPerFriend": 1,
+        "referralMax": 3,
+        "xShare": 1,
+        "discordJoin": 1,
+        "cap": 10
+      },
+      "prizeHoldDays": 37
+    },
+    "giveaway2": {
+      "prizeName": null,
+      "prizeValueMinor": null,
+      "currency": null,
+      "entryUnitMinor": null,
+      "imagePath": null
+    },
+    "competition": {
+      "topN": 10,
+      "poolMinor": null,
+      "currency": null,
+      "prizes": [],
+      "prizeHoldDays": 37
+    }
+  },
+  "leaderboard": { "publicRows": 10, "snapshotMinutes": 15 },
+  "partners": { "commissionBps": 2000, "replyWithinDays": 7 },
+  "session": { "maxAgeDays": 30, "idleDays": 14 },
+  "steam": { "profileRefreshHours": 24 },
+  "verification": { "tokenHours": 168 },
+  "email": {
+    "fromName": "Velskins",
+    "transactionalDomain": null,
+    "broadcastDomain": null
+  },
+  "contact": { "email": null },
+  "social": {
+    "x": null,
+    "discord": null,
+    "youtube": null,
+    "tiktok": null,
+    "instagram": null,
+    "reddit": null
+  },
+  "trustpilot": { "url": null },
+  "hero": { "imagePath": null }
+}

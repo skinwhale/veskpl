@@ -1,0 +1,34 @@
+{
+  "ai": ["ChatGPT", "Gemini", "Cursor", "Bolt.new", "Lovable", "n8n"],
+  "streaming": [
+    "Spotify",
+    "YouTube Premium",
+    "Prime Video",
+    "Netflix",
+    "Apple Music",
+    "Apple TV",
+    "Crunchyroll",
+    "Discord",
+    "Duolingo",
+    "LinkedIn",
+    "MyFitnessPal",
+    "PlayStation",
+    "Xbox"
+  ],
+  "creative": [
+    "Figma",
+    "Canva",
+    "CapCut",
+    "Notion",
+    "Dropbox",
+    "Adobe Creative Cloud"
+  ],
+  "microsoft-security": [
+    "Microsoft",
+    "NordVPN",
+    "Norton",
+    "Kaspersky",
+    "Microsoft 365",
+    "CyberGhost"
+  ]
+}

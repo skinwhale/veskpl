@@ -1,0 +1,62 @@
+// removed by E2-07
+
+| `layoutCopy.skipToContent` | Skip to content | Przejdź do treści |
+| `layoutCopy.siteName` | Valstara | Valstara |
+| `layoutCopy.headerNavLabel` | Page sections | Sekcje strony |
+| `layoutCopy.menuLabel` | Menu | Menu |
+| `layoutCopy.languageMenuLabel` | Language | Język |
+| `layoutCopy.englishLanguageName` | English | English |
+| `layoutCopy.productsMenuLabel` | Browse product groups | Przeglądaj grupy produktów |
+| `layoutCopy.headerLinks[0].anchor` | #products | #products |
+| `layoutCopy.headerLinks[0].label` | Products | Produkty |
+| `layoutCopy.headerLinks[1].anchor` | #guarantee | #guarantee |
+| `layoutCopy.headerLinks[1].label` | Triple Guarantee | Potrójna gwarancja |
+| `layoutCopy.headerLinks[2].anchor` | #how | #how |
+| `layoutCopy.headerLinks[2].label` | How to join | Jak dołączyć |
+| `layoutCopy.headerLinks[3].anchor` | #rewards | #rewards |
+| `layoutCopy.headerLinks[3].label` | Rewards | Nagrody |
+| `layoutCopy.headerLinks[4].anchor` | #faq | #faq |
+| `layoutCopy.headerLinks[4].label` | Questions | Pytania |
+| `layoutCopy.joinAnchor` | #join | #join |
+| `layoutCopy.joinLabel` | Join the waitlist | Dołącz do listy |
+| `layoutCopy.footerNavLabel` | Products and company | Produkty i firma |
+| `layoutCopy.footerGroups[0].id` | products | products |
+| `layoutCopy.footerGroups[0].heading` | Products | Produkty |
+| `layoutCopy.footerGroups[1].id` | company | company |
+| `layoutCopy.footerGroups[1].heading` | Company | Firma |
+| `layoutCopy.footerBoilerplate` | Valstara sells digital goods with a guarantee. | Valstara sprzedaje dobra cyfrowe z gwarancją. |
+| `layoutCopy.footerCopyright` | `` (year: number) => `© ${year} 3NITY Digital Limited` `` | `` (year: number) => `© ${year} 3NITY Digital Limited` `` |
+| `layoutCopy.footerLegalLabel` | Legal | Informacje prawne |
+| `layoutCopy.footerLinks[0].group` | company | company |
+| `layoutCopy.footerLinks[0].href` | /guarantee | /guarantee |
+| `layoutCopy.footerLinks[0].label` | Guarantee | Gwarancja |
+| `layoutCopy.footerLinks[1].group` | company | company |
+| `layoutCopy.footerLinks[1].href` | /about | /about |
+| `layoutCopy.footerLinks[1].label` | About | O nas |
+| `layoutCopy.footerLinks[2].group` | company | company |
+| `layoutCopy.footerLinks[2].href` | /legit | /legit |
+| `layoutCopy.footerLinks[2].label` | Is Valstara legit? | Czy Valstara jest wiarygodna? |
+| `layoutCopy.footerLinks[3].group` | company | company |
+| `layoutCopy.footerLinks[3].href` | /prices | /prices |
+| `layoutCopy.footerLinks[3].label` | Price index | Indeks cen |
+| `layoutCopy.footerLinks[4].group` | company | company |
+| `layoutCopy.footerLinks[4].href` | /partners | /partners |
+| `layoutCopy.footerLinks[4].label` | Partners | Partnerzy |
+| `layoutCopy.footerLinks[5].group` | legal | legal |
+| `layoutCopy.footerLinks[5].href` | /privacy | /privacy |
+| `layoutCopy.footerLinks[5].label` | Privacy | Prywatność |
+| `layoutCopy.footerLinks[6].group` | legal | legal |
+| `layoutCopy.footerLinks[6].href` | /terms | /terms |
+| `layoutCopy.footerLinks[6].label` | Terms | Regulamin |
+| `layoutCopy.footerLinks[7].group` | legal | legal |
+| `layoutCopy.footerLinks[7].href` | /privacy/storage | /privacy/storage |
+| `layoutCopy.footerLinks[7].label` | Storage | Dane w przeglądarce |
+| `layoutCopy.footerLinks[8].group` | legal | legal |
+| `layoutCopy.footerLinks[8].href` | /giveaway/rules | /giveaway/rules |
+| `layoutCopy.footerLinks[8].label` | Giveaway rules | Regulamin losowania |
+| `layoutCopy.trustLedgerFooterLink.group` | company | company |
+| `layoutCopy.trustLedgerFooterLink.href` | /trust-ledger | /trust-ledger |
+| `layoutCopy.trustLedgerFooterLink.label` | Trust Ledger | Trust Ledger |
+| `layoutCopy.contactHeading` | Contact | Kontakt |
+| `layoutCopy.supportEmail` | support@valstara.com | support@valstara.com |
+| `layoutCopy.legalLine` | Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong. | Valstara jest marką handlową spółki 3NITY Digital Limited, zarejestrowanej w Hongkongu. |

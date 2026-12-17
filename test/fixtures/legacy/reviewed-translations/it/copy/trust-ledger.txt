@@ -1,0 +1,35 @@
+// removed by E2-07
+
+| `trustLedgerCopy.sections.introduction` | Introduction | Introduzione |
+| `trustLedgerCopy.sections.waitlist` | Waitlist | Lista d'attesa |
+| `trustLedgerCopy.sections.buildProgress` | Build progress | Avanzamento dei lavori |
+| `trustLedgerCopy.sections.supplyReadiness` | Supply readiness | Fornitori pronti |
+| `trustLedgerCopy.sections.partnerProgramme` | Partner programme | Programma partner |
+| `trustLedgerCopy.sections.policyChanges` | Policy changes | Modifiche alle regole |
+| `trustLedgerCopy.sections.corrections` | Corrections | Correzioni |
+| `trustLedgerCopy.sections.launchStatus` | Launch status | Stato del lancio |
+| `trustLedgerCopy.sections.whatWentWrong` | What went wrong | Cosa è andato storto |
+| `trustLedgerCopy.sections.whatWeChanged` | What we changed | Cosa abbiamo cambiato |
+| `trustLedgerCopy.sections.focusForNextMonth` | Focus for next month | Obiettivi del mese prossimo |
+| `trustLedgerCopy.sections.howWeCountChanges` | Changes to how we count | Modifiche al modo in cui contiamo |
+| `trustLedgerCopy.figure` | `` (label: string, value: string) => `${label}: ${value}` `` | `` (label: string, value: string) => `${label}: ${value}` `` |
+| `trustLedgerCopy.share` | `` (part: string, whole: string) => `${part} of ${whole}` `` | `` (part: string, whole: string) => `${part} su ${whole}` `` |
+| `trustLedgerCopy.datedItem` | `` (date: string, text: string) => `${date}: ${text}` `` | `` (date: string, text: string) => `${date}: ${text}` `` |
+| `trustLedgerCopy.waitlist.countedOn` | `` (date: string) => `Counted on ${date}.` `` | `` (date: string) => `Conteggio: ${date}.` `` |
+| `trustLedgerCopy.waitlist.total` | Total | Totale |
+| `trustLedgerCopy.waitlist.newThisMonth` | New this month | Nuovi questo mese |
+| `trustLedgerCopy.waitlist.joinedThroughReferral` | Joined through a referral | Iscritti tramite un invito |
+| `trustLedgerCopy.supply.evaluated` | Suppliers evaluated | Fornitori valutati |
+| `trustLedgerCopy.supply.verified` | Verified | Verificati |
+| `trustLedgerCopy.supply.rejected` | Rejected | Respinti |
+| `trustLedgerCopy.supply.evaluatedThisMonth` | Suppliers evaluated this month | Fornitori valutati questo mese |
+| `trustLedgerCopy.supply.verifiedThisMonth` | Verified this month | Verificati questo mese |
+| `trustLedgerCopy.supply.rejectedThisMonth` | Rejected this month | Respinti questo mese |
+| `trustLedgerCopy.supply.launchProducts` | Launch products | Prodotti per il lancio |
+| `trustLedgerCopy.supply.withVerifiedSupply` | Launch products with verified supply | Prodotti per il lancio con fornitura verificata |
+| `trustLedgerCopy.partners.applicationsReceived` | Applications received | Candidature ricevute |
+| `trustLedgerCopy.partners.approved` | Approved | Approvate |
+| `trustLedgerCopy.partners.active` | Active | Attivi |
+| `trustLedgerCopy.link.lead` | We publish our real numbers every month, the bad ones included, in&#32; | Ogni mese pubblichiamo i nostri numeri reali, anche quelli negativi, nel nostro registro pubblico,&#32; |
+| `trustLedgerCopy.link.label` | the Trust Ledger | il Trust Ledger |
+| `trustLedgerCopy.link.end` | . | . |

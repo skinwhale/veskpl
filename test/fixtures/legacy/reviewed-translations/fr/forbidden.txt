@@ -1,0 +1,26 @@
+// removed by E2-07
+
+| English entry | French terms (never use) | Use instead |
+|---|---|---|
+| cracked | crack · craqu | provenant de |
+| hacked | hack · pirat | provenant de |
+| leaked | fuit · divulgu | fournisseur vérifié |
+| black market | marché noir · marchés noirs | prix régionaux |
+| grey market | marché gris · marchés gris · marché parallèle · marchés parallèles | prix régionaux |
+| underground | clandestin · clandestine · clandestins · clandestines | prix promotionnels |
+| no refunds | sans remboursement · aucun remboursement · non remboursable · non remboursables | garantie |
+| all sales final | vente définitive · ventes définitives · vente ferme · ventes fermes · ni reprise ni échange · ni repris ni | remplacement |
+| dirt cheap | prix cass · prix brad · prix sacrifi | sous le prix officiel |
+| insane deal | affaire de folie · offre de folie · promo de folie · affaire en or | sous le prix officiel |
+| unbeatable | imbattable · imbattables · défiant toute concurrence | sous le prix officiel |
+| shared account | compte partag · comptes partag · partage de compte · partage de comptes | compte |
+| stolen | volée · volés · volées | licence |
+| bypass | contourner · contourne · contournent · contournement · contourn | clé |
+| instant delivery | livraison instantanée · livraison immédiate · livré instantanément · livré immédiatement · livrée instantanément · livrée immédiatement | livré sous 24 heures |
+| immediate access | accès immédiat · accès instantan | livré sous 24 heures |
+| digital products | produits numériques · produit numérique · produits digitaux · produit digital | biens numériques |
+| passive income | revenu passif · revenus passifs | commission |
+| financial freedom | liberté financière | commission |
+| unlimited | illimit · sans limite · sans limites | commission |
+| team | quipe · quipes | partenaires |
+| downline | downlines | clients parrainés |

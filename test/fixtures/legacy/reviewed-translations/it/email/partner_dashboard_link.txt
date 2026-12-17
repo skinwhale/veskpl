@@ -1,0 +1,6 @@
+// removed by E2-07
+
+| Subject | `partnerDashboardCopy.mail.subject` | Your new Valstara partner dashboard link | Il tuo nuovo link al pannello partner Valstara |
+| Preheader | `partnerDashboardCopy.mail.preheader` | Open your private partner dashboard. | Apri il tuo pannello partner privato. |
+| Body | `partnerDashboardCopy.mail.body` | This private link is valid for 30 days. It replaces your previous dashboard link. | Questo link privato vale 30 giorni. Sostituisce il link al pannello che avevi prima. |
+| Body | `partnerDashboardCopy.mail.action` | Open your partner dashboard | Apri il tuo pannello partner |

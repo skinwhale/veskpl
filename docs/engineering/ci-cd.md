@@ -1,0 +1,61 @@
+# CI/CD, environments and rollback
+
+Status: authoritative. The copied pipelines are kept and renamed (E1-03); this file states what each does for Velskins.
+
+## PR pipeline (`.github/workflows/pr.yml`)
+
+The Velskins PR checks workflow uses an isolated PostgreSQL service with its
+own Velskins test role.
+
+1. Install with a frozen lockfile.
+2. Lint · format · typecheck — **zero warnings**.
+3. Unit, module-contract and integration tests against a disposable PostgreSQL service, under coverage, split across eight shards (`scripts/ci/shard-plan.mjs`, timings in `scripts/ci/shard-timings.json`).
+4. The Astro production build.
+5. Coverage gate on the merged shard reports (`../testing/strategy.md#coverage-bars`).
+6. Security and privacy gates (`scripts/ci/security-gates.mjs`): secrets, dependency allowlist, privacy allowlist (one cookie, no storage, Turnstile only), fingerprinting scan, forbidden copy, literal values, motion; **legacy-brand scan** from E10-05.
+7. Migration check (checksums; schema reproducible from migrations).
+8. Accessibility pass (axe over the built pages).
+
+**All are mandatory. Never skip, delete or weaken one to get green.** Docs-only changes (`docs/**`) run nothing. A QA gate runs the full suite on `main` with `gh workflow run pr.yml --ref main`.
+
+## Local checks
+
+| Command | Runs |
+|---|---|
+| `npm run check` | Lint, format, typecheck, `npm run security`, the build (stamped so tests reuse it), and after E10-05 the legacy-brand scan |
+| `npm run test:changed -- <files>` | Exactly the files named (the ticket's Tests line plus any test a finding names) and the test files the branch adds or changes. Nothing else |
+| `npm run test:changed -- --base <commit> <files>` | As above, but the added or changed test files count from `<commit>` instead of `main`. Fix-and-verify rounds use the commit their findings were raised against (`prompts/04-fix-and-verify.md`), so a round tests its own fixes; implementation and pre-push count from `main` |
+| `npm run test:changed -- --wide <files>` | Every test the change reaches (imports, file reads, dependencies, browser suites). Not part of any gate |
+| `npm run test:changed -- --dry-run [--wide] <files>` | Prints the selection and reasons; runs nothing |
+
+**The local gate runs the ticket's own tests; CI runs the full suite on the pull request.** A test outside the Tests line that the change breaks is caught in CI and handled by `05-ci-triage.md`. To reproduce a CI failure, run the failing file (`COVERAGE_SOURCE_MAPS=1 npm test -- <file>`).
+
+Start the local stack with `docker compose -f infra/compose/docker-compose.yml up -d`.
+It uses the Velskins project name and ports established in E1-01.
+
+## Main pipeline (`.github/workflows/main-image.yml`)
+
+The Velskins main image workflow builds and pushes
+`ghcr.io/<owner>/velskins-prelaunch:<sha>` on qualifying pushes to `main`.
+GitHub Actions supplies the owner, which the workflow lowercases for GHCR.
+The retention step keeps the newest three versions of the same package.
+
+## Environments
+
+Local (Compose), CI (service containers), production (Compose behind Caddy and Cloudflare on a host per PL-OQ-14). Environment variables: `infra/ENV.md`, `.env.example`.
+
+## Deploy, rollback, backups
+
+`infra/deploy/deploy.sh` records the migration audit and
+`infra/deploy/rollback.sh` handles rollback. The deployment also includes
+pgBackRest backups and restore drills (`infra/backups/`), systemd timers, the
+origin firewall, and the OOM watch. The R2 backup scripts read their account
+endpoint and bucket from the environment.
+
+The Cloudflare scripts require `CLOUDFLARE_ZONE_NAME` and `SITE_ORIGIN`. The
+live edge check expects `X-Velskins-Release` and `X-Velskins-Flag-Generation`.
+E10-06 records the operating procedures in the go-live runbook.
+
+## Secrets
+
+Only in the host's environment or GitHub Actions secrets; names in `infra/ENV.md`; placeholders in `.env.example`; never in the repository.

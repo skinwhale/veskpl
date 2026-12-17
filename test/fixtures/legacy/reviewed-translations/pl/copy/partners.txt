@@ -1,0 +1,153 @@
+// removed by E2-07
+
+| `partnersCopy.programme.eyebrow` | Partner programme | Program partnerski |
+| `partnersCopy.programme.cardHeading` | Apply to be a partner | Zgłoś się jako partner |
+| `partnersCopy.programme.cardBody` | Tell us where you would share Valstara. The founder reviews every application by hand. | Napisz nam, gdzie chcesz polecać sklep Valstara. Założyciel sam rozpatruje każde zgłoszenie. |
+| `partnersCopy.programme.apply` | Apply to the partner programme | Zgłoś się do programu partnerskiego |
+| `partnersCopy.apply.title` | Apply to the partner programme | Zgłoś się do programu partnerskiego |
+| `partnersCopy.apply.description` | Apply to promote the Valstara pre-launch campaign with your own link and code. | Zgłoś się, aby promować kampanię przed startem Valstara własnym linkiem i kodem. |
+| `partnersCopy.apply.heading` | Apply to the partner programme | Zgłoś się do programu partnerskiego |
+| `partnersCopy.apply.line` | Tell us how you would share Valstara. The founder reviews every application by hand. | Napisz nam, jak chcesz polecać sklep Valstara. Założyciel sam rozpatruje każde zgłoszenie. |
+| `partnersCopy.apply.noJavaScript` | Enable JavaScript to complete the security check and send your application. | Włącz JavaScript, aby przejść weryfikację bezpieczeństwa i wysłać zgłoszenie. |
+| `partnersCopy.apply.summaryLink` | Read about the partner programme | Przeczytaj o programie partnerskim |
+| `partnersCopy.apply.fields.fullName` | Full name | Imię i nazwisko |
+| `partnersCopy.apply.fields.emailAddress` | Email address | Adres e-mail |
+| `partnersCopy.apply.fields.emailAddressDescription` | We send a confirmation link to this address. | Na ten adres wyślemy link potwierdzający. |
+| `partnersCopy.apply.fields.country` | Country of residence | Kraj zamieszkania |
+| `partnersCopy.apply.fields.countryPrompt` | Choose your country | Wybierz kraj |
+| `partnersCopy.apply.fields.countryDescription` | Used for the partner contract only. | Używamy go tylko do umowy partnerskiej. |
+| `partnersCopy.apply.fields.partnerType` | Partner type | Typ partnera |
+| `partnersCopy.apply.fields.typePrompt` | Choose a type | Wybierz typ |
+| `partnersCopy.apply.fields.types.standard` | Standard | Standardowy |
+| `partnersCopy.apply.fields.types.student_ambassador` | Student ambassador | Ambasador studencki |
+| `partnersCopy.apply.fields.types.creator` | Creator | Twórca treści |
+| `partnersCopy.apply.fields.channels` | Main promotion channels | Główne kanały promocji |
+| `partnersCopy.apply.fields.channelOptions.tiktok` | TikTok | TikTok |
+| `partnersCopy.apply.fields.channelOptions.youtube` | YouTube | YouTube |
+| `partnersCopy.apply.fields.channelOptions.instagram` | Instagram | Instagram |
+| `partnersCopy.apply.fields.channelOptions.x` | X | X |
+| `partnersCopy.apply.fields.channelOptions.discord` | Discord | Discord |
+| `partnersCopy.apply.fields.channelOptions.telegram_whatsapp` | Telegram or WhatsApp groups | Grupy Telegram lub WhatsApp |
+| `partnersCopy.apply.fields.channelOptions.newsletter_blog` | Newsletter or blog | Newsletter lub blog |
+| `partnersCopy.apply.fields.channelOptions.campus_offline` | Campus or offline | Uczelnia lub poza internetem |
+| `partnersCopy.apply.fields.channelOptions.other` | Other | Inne |
+| `partnersCopy.apply.fields.handles` | Handles or links | Nazwy profili lub linki |
+| `partnersCopy.apply.fields.handlesDescription` | At least one. Separate several with commas or spaces. | Co najmniej jedna pozycja. Kilka pozycji oddziel przecinkami lub spacjami. |
+| `partnersCopy.apply.fields.audienceSize` | Approximate audience size | Przybliżona liczba odbiorców |
+| `partnersCopy.apply.fields.audiencePrompt` | Choose a range | Wybierz przedział |
+| `partnersCopy.apply.fields.audienceOptions.under_1k` | Under 1,000 | Poniżej 1000 |
+| `partnersCopy.apply.fields.audienceOptions.1k_10k` | 1,000 to 10,000 | Od 1000 do 10&nbsp;000 |
+| `partnersCopy.apply.fields.audienceOptions.10k_50k` | 10,000 to 50,000 | Od 10&nbsp;000 do 50&nbsp;000 |
+| `partnersCopy.apply.fields.audienceOptions.50k_150k` | 50,000 to 150,000 | Od 50&nbsp;000 do 150&nbsp;000 |
+| `partnersCopy.apply.fields.audienceOptions.150k_plus` | 150,000 or more | 150&nbsp;000 lub więcej |
+| `partnersCopy.apply.fields.promotionPlan` | How will you promote Valstara? | Jak będziesz promować sklep Valstara? |
+| `partnersCopy.apply.fields.promotionPlanDescription` | Up to 500 characters. | Maksymalnie 500 znaków. |
+| `partnersCopy.apply.fields.requestedCode` | Preferred code | Preferowany kod |
+| `partnersCopy.apply.fields.requestedCodeDescription` | 4 to 16 letters and numbers. The founder may change it at approval. | Od 4 do 16 liter i cyfr. Założyciel może go zmienić przy akceptacji zgłoszenia. |
+| `partnersCopy.apply.fields.university` | University or college | Uczelnia lub szkoła |
+| `partnersCopy.apply.fields.universityDescription` | Required for student ambassadors. | Wymagane dla ambasadorów studenckich. |
+| `partnersCopy.apply.fields.studentEmail` | Student email | Studencki adres e-mail |
+| `partnersCopy.apply.fields.studentEmailDescription` | Optional, for student ambassadors. | Opcjonalnie, dla ambasadorów studenckich. |
+| `partnersCopy.apply.fields.companyName` | Company name | Nazwa firmy |
+| `partnersCopy.apply.fields.companyNameDescription` | Optional, if you are applying as a business. | Opcjonalnie, jeśli zgłaszasz się jako firma. |
+| `partnersCopy.apply.fields.age` | I am 18 or older. | Mam ukończone 18 lat. |
+| `partnersCopy.apply.fields.terms` | I agree to the partner programme summary and the privacy policy. | Akceptuję podsumowanie programu partnerskiego i politykę prywatności. |
+| `partnersCopy.apply.fields.privacyLink` | Read the privacy policy | Przeczytaj politykę prywatności |
+| `partnersCopy.apply.membership.waitlist` | Confirming your application also joins the Valstara waitlist. | Potwierdzenie zgłoszenia zapisuje cię też na listę oczekujących Valstara. |
+| `partnersCopy.apply.membership.waitlistAndGiveaway` | Confirming your application also joins the Valstara waitlist and enters you in the giveaway. | Potwierdzenie zgłoszenia zapisuje cię też na listę oczekujących Valstara i daje ci udział w losowaniu nagród. |
+| `partnersCopy.apply.membership.waitlistThenGiveaway` | Confirming your application also joins the Valstara waitlist. It does not enter you in the giveaway, which is for people aged 18 and over: once you have confirmed, you can enter it from your status page. | Potwierdzenie zgłoszenia zapisuje cię też na listę oczekujących Valstara. Nie daje ci udziału w losowaniu nagród, które jest dla osób od 18 lat: po potwierdzeniu możesz dołączyć do losowania na swojej stronie statusu. |
+| `partnersCopy.apply.ageStatement` | Open to people aged 18 and over. | Dla osób od 18 lat. |
+| `partnersCopy.apply.freeEntryDisclosure` (from `signupFormCopy.freeEntryDisclosure`) | No purchase necessary. | Zakup nie jest wymagany. |
+| `partnersCopy.apply.giveawayRulesLink` (from `signupFormCopy.giveawayRulesLink`) | See the giveaway rules | Zobacz regulamin losowania |
+| `partnersCopy.apply.giveawayRulesLinkEnd` (from `signupFormCopy.giveawayRulesLinkEnd`) | . | . |
+| `partnersCopy.apply.submit` | Send application | Wyślij zgłoszenie |
+| `partnersCopy.apply.errors.required` | Complete this field. | Uzupełnij to pole. |
+| `partnersCopy.apply.errors.too_long` | This is longer than the form allows. | Ten tekst jest dłuższy, niż pozwala formularz. |
+| `partnersCopy.apply.errors.invalid` | Check this field. | Sprawdź to pole. |
+| `partnersCopy.apply.errors.blocked_domain` (from `signupCopy.blockedDomain`) | Use a permanent email address to join the waitlist. | Aby dołączyć do listy oczekujących, użyj stałego adresu e-mail. |
+| `partnersCopy.apply.errors.format` | Use 4 to 16 letters and numbers, with no spaces. | Użyj od 4 do 16 liter i cyfr, bez spacji. |
+| `partnersCopy.apply.errors.blocked` | This code cannot be used. | Tego kodu nie można użyć. |
+| `partnersCopy.apply.errors.taken` | This code is already in use. | Ten kod jest już zajęty. |
+| `partnersCopy.apply.alternatives` | These codes are available: | Te kody są wolne: |
+| `partnersCopy.apply.refused` | Check the marked fields and send your application again. | Sprawdź zaznaczone pola i wyślij zgłoszenie jeszcze raz. |
+| `partnersCopy.apply.challengeFailed` | We couldn't confirm that request. Please try again. | Nie udało nam się zweryfikować tej prośby. Spróbuj ponownie. |
+| `partnersCopy.apply.rateLimited` | Too many applications from this connection. Please wait a few minutes and try again. | Z tego połączenia wysłano zbyt wiele zgłoszeń. Odczekaj kilka minut i spróbuj ponownie. |
+| `partnersCopy.apply.unavailable` | We can't take applications right now. Please try again in a few minutes. | Nie możemy teraz przyjmować zgłoszeń. Spróbuj ponownie za kilka minut. |
+| `partnersCopy.apply.paused` | Applications to the partner programme are paused. Please check back later. | Przyjmowanie zgłoszeń do programu partnerskiego jest wstrzymane. Zajrzyj tu później. |
+| `partnersCopy.apply.pausedHeading` | Applications are paused | Zgłoszenia są wstrzymane |
+| `partnersCopy.apply.accepted.heading` | Check your email | Sprawdź skrzynkę e-mail |
+| `partnersCopy.apply.accepted.line` | If this address can apply, we have sent it a confirmation link. Your application counts once you confirm it. | Jeśli ten adres może się zgłosić, wysłaliśmy na niego link potwierdzający. Twoje zgłoszenie liczy się od chwili, gdy je potwierdzisz. |
+| `partnersCopy.apply.confirm.heading` | Confirm your application | Potwierdź zgłoszenie |
+| `partnersCopy.apply.confirm.line` | Confirm to send your application to the founder for review. | Potwierdź, aby przekazać zgłoszenie założycielowi do oceny. |
+| `partnersCopy.apply.confirm.button` | Confirm application | Potwierdź zgłoszenie |
+| `partnersCopy.apply.confirmed.heading` | Application received | Zgłoszenie otrzymane |
+| `partnersCopy.apply.confirmed.line` | Thank you. The founder reviews every application by hand and replies by email. | Dziękujemy. Założyciel sam rozpatruje każde zgłoszenie i odpowiada e-mailem. |
+| `partnersCopy.apply.invalid.heading` | This link is not available | Ten link jest niedostępny |
+| `partnersCopy.apply.invalid.line` | Apply again for a new confirmation link. | Zgłoś się ponownie, aby dostać nowy link potwierdzający. |
+| `partnersCopy.apply.invalid.apply` | Apply again | Zgłoś się ponownie |
+| `partnersCopy.email.confirm.subject` | Confirm your Valstara partner application | Potwierdź zgłoszenie do programu partnerskiego Valstara |
+| `partnersCopy.email.confirm.preheader` | Confirm your email address to send your application. | Potwierdź adres e-mail, aby wysłać zgłoszenie. |
+| `partnersCopy.email.confirm.firstLine` | Confirm your Valstara partner application. | Potwierdź swoje zgłoszenie do programu partnerskiego Valstara. |
+| `partnersCopy.email.confirm.body` | Use the link below to confirm your email address. Your application counts once you do, and confirming also joins the Valstara waitlist. If you did not apply, ignore this email. | Kliknij link poniżej, aby potwierdzić adres e-mail. Od tej chwili twoje zgłoszenie się liczy, a potwierdzenie zapisuje cię też na listę oczekujących Valstara. Jeśli zgłoszenie nie pochodzi od ciebie, zignoruj ten e-mail. |
+| `partnersCopy.email.confirm.action` | Confirm application | Potwierdź zgłoszenie |
+| `partnersCopy.email.received.subject` | Your Valstara partner application is received | Otrzymaliśmy twoje zgłoszenie do programu partnerskiego Valstara |
+| `partnersCopy.email.received.preheader` | The founder reviews every application by hand. | Założyciel sam rozpatruje każde zgłoszenie. |
+| `partnersCopy.email.received.firstLine` | We have your partner application. | Mamy twoje zgłoszenie do programu partnerskiego. |
+| `partnersCopy.email.received.body` | The founder reviews every application by hand and replies by email. Nothing more is needed from you for now. | Założyciel sam rozpatruje każde zgłoszenie i odpowiada e-mailem. Na razie nie musisz nic więcej robić. |
+| `partnersCopy.email.received.action` | Read about the partner programme | Przeczytaj o programie partnerskim |
+| `partnersCopy.email.approved.subject` | Your Valstara partner application is approved | Przyjęliśmy twoje zgłoszenie do programu partnerskiego Valstara |
+| `partnersCopy.email.approved.preheader` | Your partner contract is the next step. | Następny krok to umowa partnerska. |
+| `partnersCopy.email.approved.firstLine` | Your partner application is approved. | Przyjęliśmy twoje zgłoszenie do programu partnerskiego. |
+| `partnersCopy.email.approved.body` | Your contract will arrive by email from signfree.io shortly. Your code and link go live once your signed contract is recorded, and we will email you when they do. | Wkrótce dostaniesz umowę e-mailem z serwisu signfree.io. Twój kod i link zaczną działać, gdy zarejestrujemy twoją podpisaną umowę. Wtedy damy ci znać e-mailem. |
+| `partnersCopy.email.approved.action` | Read about the partner programme | Przeczytaj o programie partnerskim |
+| `partnersCopy.email.rejected.subject` | Your Valstara partner application | Twoje zgłoszenie do programu partnerskiego Valstara |
+| `partnersCopy.email.rejected.preheader` | Thank you for applying to the partner programme. | Dziękujemy za zgłoszenie do programu partnerskiego. |
+| `partnersCopy.email.rejected.firstLine` | Thank you for applying to the Valstara partner programme. | Dziękujemy za zgłoszenie do programu partnerskiego Valstara. |
+| `partnersCopy.email.rejected.body` | We are not able to offer you a partnership this time. Your waitlist place is unchanged, and you are welcome to apply again later. | Tym razem nie możemy zaproponować ci współpracy partnerskiej. Twoje miejsce na liście oczekujących się nie zmienia, a później możesz zgłosić się ponownie. |
+| `partnersCopy.email.invite.subject` | An invitation to apply to the Valstara partner programme | Zaproszenie: zgłoś się do programu partnerskiego Valstara |
+| `partnersCopy.email.invite.preheader` | You can apply to promote Valstara with your own code. | Możesz zgłosić się, aby promować sklep Valstara własnym kodem. |
+| `partnersCopy.email.invite.firstLine` | `` (threshold: number) => `${threshold} people you referred have confirmed their place on the Valstara waitlist.` `` | `` (threshold: number) => `${threshold} – tyle osób z twojego polecenia potwierdziło miejsce na liście oczekujących Valstara.` `` |
+| `partnersCopy.email.invite.body` | You are invited to apply to the Valstara partner programme. Partners promote Valstara with their own link and code, and can earn a commission once early access opens. The programme page sets out the terms. | Zapraszamy cię do zgłoszenia się do programu partnerskiego Valstara. Partnerzy promują sklep Valstara własnym linkiem i kodem, a po otwarciu wcześniejszego dostępu mogą zarabiać prowizję. Warunki opisuje strona programu. |
+| `partnersCopy.email.invite.review` | The application link fills in your email address. The founder reviews every application by hand. | Link do zgłoszenia wpisuje za ciebie adres e-mail. Założyciel sam rozpatruje każde zgłoszenie. |
+| `partnersCopy.email.invite.action` | Apply to the partner programme | Zgłoś się do programu partnerskiego |
+| `partnersCopy.email.invite.programme` | Read about the partner programme | Przeczytaj o programie partnerskim |
+| `partnersCopy.email.firstSignup.subject` | Your first confirmed partner signup | Twój pierwszy potwierdzony zapis z polecenia |
+| `partnersCopy.email.firstSignup.preheader` | Someone you referred has confirmed their email address. | Osoba z twojego polecenia potwierdziła adres e-mail. |
+| `partnersCopy.email.firstSignup.firstLine` | Your first confirmed partner signup is in. | Masz pierwszy potwierdzony zapis z polecenia partnerskiego. |
+| `partnersCopy.email.firstSignup.body` | Someone who signed up through your partner link or code has confirmed their email address, so they now count in your confirmed signups. | Osoba, która zapisała się przez twój link lub kod partnerski, potwierdziła adres e-mail, więc liczy się już w twoich potwierdzonych zapisach. |
+| `partnersCopy.email.firstSignup.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Twoje wyniki znajdziesz w prywatnym panelu partnera. Otwiera go link z powitalnego e-maila dla partnerów. Jeśli nie masz już tego linku, możesz poprosić o nowy. |
+| `partnersCopy.email.firstSignup.action` | Ask for a new dashboard link | Poproś o nowy link do panelu |
+| `partnersCopy.email.digest.subject` | `` (period: string) => `Your Valstara partner digest for ${period}` `` | `` (period: string) => `Twoje podsumowanie partnerskie Valstara za ${period}` `` |
+| `partnersCopy.email.digest.preheader` | Your confirmed signups, your rank and the waitlist’s growth, with a note from the founder. | Twoje potwierdzone zapisy, miejsce w rankingu i wzrost listy oczekujących, a do tego kilka słów od założyciela. |
+| `partnersCopy.email.digest.firstLine` | `` (period: string) => `Here is your Valstara partner digest for ${period}.` `` | `` (period: string) => `Oto twoje podsumowanie partnerskie Valstara za ${period}.` `` |
+| `partnersCopy.email.digest.monthLabel` | `` (month: string, year: number) => `${month} ${year}` `` | `` (month: string, year: number) => `${month} ${year}` `` |
+| `partnersCopy.email.digest.weekLabel` | `` (week: number, year: number) => `week ${week} of ${year}` `` | `` (week: number, year: number) => `tydzień ${week} roku ${year}` `` |
+| `partnersCopy.email.digest.months[0]` | January | styczeń |
+| `partnersCopy.email.digest.months[1]` | February | luty |
+| `partnersCopy.email.digest.months[2]` | March | marzec |
+| `partnersCopy.email.digest.months[3]` | April | kwiecień |
+| `partnersCopy.email.digest.months[4]` | May | maj |
+| `partnersCopy.email.digest.months[5]` | June | czerwiec |
+| `partnersCopy.email.digest.months[6]` | July | lipiec |
+| `partnersCopy.email.digest.months[7]` | August | sierpień |
+| `partnersCopy.email.digest.months[8]` | September | wrzesień |
+| `partnersCopy.email.digest.months[9]` | October | październik |
+| `partnersCopy.email.digest.months[10]` | November | listopad |
+| `partnersCopy.email.digest.months[11]` | December | grudzień |
+| `partnersCopy.email.digest.noteHeading` | A note from the founder: | Kilka słów od założyciela: |
+| `partnersCopy.email.digest.confirmedInPeriod` | `` (period: string, count: number) => `Confirmed signups in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Potwierdzone zapisy za ${period}: ${count.toLocaleString('pl-PL')}` `` |
+| `partnersCopy.email.digest.confirmedTotal` | `` (count: number) => `Confirmed signups in total: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Potwierdzone zapisy łącznie: ${count.toLocaleString('pl-PL')}` `` |
+| `partnersCopy.email.digest.rank` | `` (rank: number, asOf: string) => `Your partner leaderboard rank: ${rank} (as of ${asOf})` `` | `` (rank: number, asOf: string) => `Twoje miejsce w rankingu partnerów: ${rank} (stan na ${asOf})` `` |
+| `partnersCopy.email.digest.unranked` | `` (asOf: string) => `You do not have a rank in the partner leaderboard (as of ${asOf}).` `` | `` (asOf: string) => `Nie masz miejsca w rankingu partnerów (stan na ${asOf}).` `` |
+| `partnersCopy.email.digest.rankUnavailable` | The partner leaderboard is currently unavailable. | Ranking partnerów jest teraz niedostępny. |
+| `partnersCopy.email.digest.categories` | Survey categories among your confirmed signups: | Kategorie z ankiety wśród twoich potwierdzonych zapisów: |
+| `partnersCopy.email.digest.category` | `` (label: string, count: number) => `${label}: ${count.toLocaleString('en-US')}` `` | `` (label: string, count: number) => `${label}: ${count.toLocaleString('pl-PL')}` `` |
+| `partnersCopy.email.digest.waitlistInPeriod` | `` (period: string, count: number) => `People who confirmed their place on the waitlist in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Osoby, które potwierdziły miejsce na liście oczekujących (${period}): ${count.toLocaleString('pl-PL')}` `` |
+| `partnersCopy.email.digest.waitlistTotal` | `` (count: number) => `People with a confirmed place on the waitlist: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Osoby z potwierdzonym miejscem na liście oczekujących: ${count.toLocaleString('pl-PL')}` `` |
+| `partnersCopy.email.digest.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Twoje wyniki znajdziesz w prywatnym panelu partnera. Otwiera go link z powitalnego e-maila dla partnerów. Jeśli nie masz już tego linku, możesz poprosić o nowy. |
+| `partnersCopy.email.digest.choice` | You receive this digest because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged. | Dostajesz to podsumowanie, ponieważ masz zaznaczoną zgodę na opcjonalne e-maile programu partnerskiego. Wypisanie się z niego wyłącza tylko tę zgodę: twoje partnerstwo, twoje miejsce na liście oczekujących i pozostałe e-maile dla partnerów się nie zmieniają. |
+| `partnersCopy.email.digest.action` | Ask for a new dashboard link | Poproś o nowy link do panelu |
+| `partnersCopy.email.announcement.preheader` | An announcement from the Valstara partner programme. | Ogłoszenie z programu partnerskiego Valstara. |
+| `partnersCopy.email.announcement.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Twoje wyniki znajdziesz w prywatnym panelu partnera. Otwiera go link z powitalnego e-maila dla partnerów. Jeśli nie masz już tego linku, możesz poprosić o nowy. |
+| `partnersCopy.email.announcement.choice` | You receive this announcement because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged. | Dostajesz to ogłoszenie, ponieważ masz zaznaczoną zgodę na opcjonalne e-maile programu partnerskiego. Wypisanie się z tych ogłoszeń wyłącza tylko tę zgodę: twoje partnerstwo, twoje miejsce na liście oczekujących i pozostałe e-maile dla partnerów się nie zmieniają. |
+| `partnersCopy.email.announcement.action` | Ask for a new dashboard link | Poproś o nowy link do panelu |

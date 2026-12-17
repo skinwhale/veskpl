@@ -1,0 +1,47 @@
+# Threat model and security notes
+
+Status: authoritative for the target. Adapted from the copied Valstara model; Velskins adds Steam identity and sessions. Changes to the paths in §5 need a human review.
+
+## 1. Assets
+
+Members' SteamID64s, Steam personas, verified e-mail addresses and consent records; referral attribution (it becomes commission data on the main platform); Giveaway 1 entries and the draw; partner applications; admin access; the sending reputation of the e-mail domains; the brand's trust (phishing of `velskins.com` lookalikes, BG §2.5).
+
+## 2. Threats and controls
+
+| Threat | Control | Ticket |
+|---|---|---|
+| Forged or replayed Steam sign-in | `check_authentication` with Steam, claimed-ID format, return-URL match, single-use nonce, signed `state` with expiry | E4-01 |
+| Session theft or fixation | `__Host-` cookie, HttpOnly, Secure, SameSite=Lax, hashed token, rotation at sign-in, idle and absolute expiry, sign-out | E4-01 |
+| CSRF on member writes | Per-session CSRF token checked on every session-authenticated write | E4-01 |
+| Open redirect via `return_to` or `next` | Fixed return URL; internal-path allowlist for post-sign-in redirects | E4-01 |
+| Phishing and lookalike domains | Required phrases ("Verify the exact URL: velskins.com", "We will never ask for your Steam API key."); the site never asks for a Steam API key or trade link | E3-04, E5 |
+| Bot sign-ups and entry farming | Turnstile on the e-mail step and applications; non-limited Steam account for entries; per-identity and per-prefix rate limits; fraud flags; activity check before the draw (OQ-18) | E4-02, E4-07, E8-02 |
+| Referral self-dealing | One edge per referred SteamID64, first touch, immutable; self-referral by SteamID64 rejected; linked-identity flags (OQ-33); humans decide | E4-05, E8-02 |
+| Enumeration of members or e-mails | Identical responses for every address; no counts or positions in public responses | E4-02 |
+| Admin compromise | Credential + TOTP; audited writes; no tokens in responses | E8-01 |
+| Draw manipulation | Seed round committed in advance, snapshot hash, reproducible draw, top-twenty human review | E4-09 |
+| Export leak | Files 0600 outside the web root, never committed, hand-over channel per founder; only contract fields | E6-02, E6-03 |
+| Third-party tracking | Privacy gate: one cookie, no storage, no third-party request except Turnstile; avatars proxied | E4-01, E4-03, E10-02 |
+| Secrets in the repository | `.env.example` placeholders only; secret scanning in CI (copied gate) | E1-01, E1-03 |
+
+## 3. Redaction
+
+Logs are structured JSON with a `request_id`. **Redacted:** session, verification, partner and OpenID tokens; `openid.sig` and `openid.assoc_handle`; secrets and API keys (including the Steam Web API key); signatures; full IP addresses; e-mail addresses. SteamID64s are logged only where an admin action needs them, never in request logs.
+
+## 4. Personal data inventory
+
+| Data | Why | Kept |
+|---|---|---|
+| SteamID64 | Identity, attribution, export | Membership; exported per PL-OQ-09 |
+| Steam persona, avatar | Display, public leaderboard name per OQ-19 | Membership; refreshed |
+| Limited-account flag | Giveaway eligibility (BG §7.4) | Membership |
+| E-mail, consent records | Verification, updates, giveaway contact | Membership; copied expiry for unverified |
+| Session records | Sign-in | Until expiry |
+| Truncated hashed IP prefixes | Rate limits, fraud | Copied retention |
+| Partner application fields | Review | Copied purge for rejected |
+
+Legal basis, notices and retention after launch are founder and legal decisions (PL-OQ-14, PL-OQ-15).
+
+## 5. Human-review paths
+
+A pull request touching any of these is labelled `human-review-required`: `src/server/steam/`, `src/server/session/`, `src/server/subscriber/`, `src/server/verification/`, `src/server/referral/`, `src/server/partner/`, `src/server/giveaway/`, `src/server/export/`, `src/server/admin/`, `src/server/admin-auth/`, `src/server/fraud/`, `src/server/dsr/`, `src/pages/auth/`, `src/pages/api/admin/`, `src/pages/api/me/`, `src/middleware.ts`, `src/server/db/migrations/`, `scripts/export-*`, `scripts/ci/privacy-allowlist.json`.

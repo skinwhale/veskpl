@@ -1,0 +1,21 @@
+// removed by E2-07
+
+| `marketingOptInWordingByVersion.v1` | Yes, email me weekly updates and product news from Valstara. I can switch this off at any time. | Ja, schickt mir wöchentliche Neuigkeiten und Produktnachrichten von Valstara per E-Mail. Ich kann das jederzeit abschalten. |
+| `marketingOptInWordingByVersion.v2` | Yes, email me weekly updates and product news from Valstara. I'm 16 or over, and I can switch this off at any time. | Ja, schickt mir wöchentliche Neuigkeiten und Produktnachrichten von Valstara per E-Mail. Ich bin 16 Jahre oder älter und kann das jederzeit abschalten. |
+| `marketingOptInWordingByVersion.v3` | Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime. | Ja, schickt mir wöchentliche Neuigkeiten und Produktnachrichten von Valstara per E-Mail. Abmelden jederzeit möglich. |
+| `marketingOptInVersionsByAgePolicy.18_plus[0]` | v1 | v1 |
+| `marketingOptInVersionsByAgePolicy.18_plus[1]` | v3 | v3 |
+| `marketingOptInVersionsByAgePolicy.13_plus[0]` | v2 | v2 |
+| `marketingOptInCopy.version` | v3 | v3 |
+| `marketingOptInCopy.wording` (from `marketingOptInWordingByVersion.v3`) | Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime. | Ja, schickt mir wöchentliche Neuigkeiten und Produktnachrichten von Valstara per E-Mail. Abmelden jederzeit möglich. |
+| `marketingOptInSixteenCopy.version` | v2 | v2 |
+| `marketingOptInSixteenCopy.wording` (from `marketingOptInWordingByVersion.v2`) | Yes, email me weekly updates and product news from Valstara. I'm 16 or over, and I can switch this off at any time. | Ja, schickt mir wöchentliche Neuigkeiten und Produktnachrichten von Valstara per E-Mail. Ich bin 16 Jahre oder älter und kann das jederzeit abschalten. |
+| `marketingOptInCopyFor` | `` export function marketingOptInCopyFor(agePolicy: '18_plus' \| '13_plus'): typeof marketingOptInCopy \| typeof marketingOptInSixteenCopy { return agePolicy === '13_plus' ? marketingOptInSixteenCopy : marketingOptInCopy; } `` | `` export function marketingOptInCopyFor(agePolicy: '18_plus' \| '13_plus'): typeof marketingOptInCopy \| typeof marketingOptInSixteenCopy { return agePolicy === '13_plus' ? marketingOptInSixteenCopy : marketingOptInCopy; } `` |
+
+## Helpers the German templates use
+
+These declarations sit at the top of the German module, outside the exported copy, exactly as below.
+
+```ts
+export type MarketingOptInVersion = keyof typeof marketingOptInWordingByVersion;
+```

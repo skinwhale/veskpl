@@ -1,0 +1,6 @@
+// removed by E2-07
+
+| `themeToggleCopy.darkSelected` | Dark theme selected. | Wybrano ciemny motyw. |
+| `themeToggleCopy.lightSelected` | Light theme selected. | Wybrano jasny motyw. |
+| `themeToggleCopy.useDark` | Use dark theme | Włącz ciemny motyw |
+| `themeToggleCopy.useLight` | Use light theme | Włącz jasny motyw |

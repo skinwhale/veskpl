@@ -1,0 +1,35 @@
+// removed by E2-07
+
+| `leaderboardCopy.meta.title` | Valstara referral leaderboard | Classement des parrainages Valstara |
+| `leaderboardCopy.meta.description` | See the anonymised Valstara waitlist leaderboard, ranked by confirmed referrals. | Consultez le classement anonymisé de la liste d'attente Valstara, trié par parrainages confirmés. |
+| `leaderboardCopy.heading` | Referral leaderboard | Classement des parrainages |
+| `leaderboardCopy.introduction` | Ranked by confirmed referrals, up to the top 10. | Classement par parrainages confirmés, jusqu'aux 10 premiers. |
+| `leaderboardCopy.loading` | Loading the latest leaderboard snapshot. | Chargement du dernier relevé du classement. |
+| `leaderboardCopy.empty` | No verified referrals appear in this snapshot yet. | Aucun parrainage confirmé ne figure encore dans ce relevé. |
+| `leaderboardCopy.paused` | The leaderboard is paused right now. | Le classement est en pause pour le moment. |
+| `leaderboardCopy.unavailable` | The leaderboard is unavailable right now. Please check back shortly. | Le classement n'est pas disponible pour le moment. Revenez dans un instant. |
+| `leaderboardCopy.snapshotAsOf` | Snapshot taken at | Relevé du |
+| `leaderboardCopy.snapshotAge` | `` snapshotAge(seconds: number): string { if (seconds < 60) { return `Snapshot age: ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`; } const minutes = Math.floor(seconds / 60); return `Snapshot age: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`; } `` | `` snapshotAge(seconds: number): string { if (seconds < 60) { return `Relevé pris il y a ${seconds} ${seconds > 1 ? 'secondes' : 'seconde'}.`; } const minutes = Math.floor(seconds / 60); return `Relevé pris il y a ${minutes} ${minutes > 1 ? 'minutes' : 'minute'}.`; } `` |
+| `leaderboardCopy.rankLabel` (from `rankLabel`) | Rank | Rang |
+| `leaderboardCopy.rank` | `` rank(rank: number): string { return `${rankLabel} ${rank}`; } `` | `` rank(rank: number): string { return `${rankLabel} ${rank}`; } `` |
+| `leaderboardCopy.handle` | `` handle(handle: string): string { return `Anonymous ${handle}`; } `` | `` handle(handle: string): string { return `Anonyme ${handle}`; } `` |
+| `leaderboardCopy.confirmedReferralsLabel` (from `confirmedReferralsLabel`) | `` confirmedReferralsLabel `` | `` confirmedReferralsLabel `` |
+| `leaderboardCopy.confirmedReferrals` | `` confirmedReferrals(count: number): string { return `${count} ${confirmedReferralsLabel(count)}`; } `` | `` confirmedReferrals(count: number): string { return `${count} ${confirmedReferralsLabel(count)}`; } `` |
+| `leaderboardPanelCopy.counts.heading` | What counts | Ce qui compte |
+| `leaderboardPanelCopy.counts.lines[0]` | Only referrals who verified their email address count. | Seuls comptent les parrainages dont l'adresse e-mail est confirmée. |
+| `leaderboardPanelCopy.counts.lines[1]` | Counts are exact, and every person is shown as an anonymous handle. | Les chiffres sont exacts, et chaque personne apparaît sous un identifiant anonyme. |
+| `leaderboardPanelCopy.cta.heading` | Get your own referral link | Obtenez votre propre lien de parrainage |
+| `leaderboardPanelCopy.cta.join` | Join the waitlist | Rejoindre la liste d'attente |
+| `leaderboardPanelCopy.cta.member` | Already joined? Open your status page from the link in our emails. | Déjà sur la liste&nbsp;? Ouvrez votre page de suivi avec le lien reçu dans nos e-mails. |
+
+## Helpers the French templates use
+
+These declarations sit at the top of the French module, outside the exported copy, exactly as below.
+
+```ts
+const rankLabel = 'Rang';
+
+function confirmedReferralsLabel(count: number): string {
+  return count > 1 ? 'parrainages confirmés' : 'parrainage confirmé';
+}
+```

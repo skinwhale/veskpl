@@ -1,0 +1,12 @@
+// removed by E2-07
+
+| `errorPagesCopy.notFound.meta.title` | Page not found | Seite nicht gefunden |
+| `errorPagesCopy.notFound.meta.description` | This Valstara page does not exist or has moved. | Diese Seite von Valstara gibt es nicht oder sie ist umgezogen. |
+| `errorPagesCopy.notFound.heading` | We could not find that page | Wir konnten diese Seite nicht finden |
+| `errorPagesCopy.notFound.body` | The link may be mistyped, or the page may have moved. | Vielleicht enthält der Link einen Tippfehler, oder die Seite ist umgezogen. |
+| `errorPagesCopy.serverError.meta.title` | Something went wrong | Etwas ist schiefgelaufen |
+| `errorPagesCopy.serverError.meta.description` | Valstara could not load this page right now. | Valstara konnte diese Seite gerade nicht laden. |
+| `errorPagesCopy.serverError.heading` | Something went wrong on our side | Bei uns ist etwas schiefgelaufen |
+| `errorPagesCopy.serverError.body` | Please try again in a few minutes. | Bitte versuch es in ein paar Minuten noch einmal. |
+| `errorPagesCopy.home` | Go to the home page | Zur Startseite |
+| `errorPagesCopy.legit` | Is Valstara legit? | Ist Valstara seriös? |

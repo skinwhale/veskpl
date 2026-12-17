@@ -1,0 +1,74 @@
+// removed by E5-16
+
+## `subscriber`
+
+| Column |
+|---|
+| `id` |
+| `email` |
+| `email_normalised` |
+| `email_domain` |
+| `signup_had_ref` |
+| `admission_age_policy` |
+| `status` |
+| `category_preference` |
+| `source` |
+| `utm` |
+| `referral_code` |
+| `referred_by_id` |
+| `referral_tier` |
+| `confirmed_referrals` |
+| `access_window` |
+| `verification_order_window` |
+| `subslush_customer` |
+| `giveaway_rules_version` |
+| `giveaway_opt_in_at` |
+| `giveaway_opt_in_source` |
+| `marketing_consent_at` |
+| `marketing_consent_version` |
+| `marketing_consent_source` |
+| `marketing_opt_in_pending` |
+| `marketing_opt_in_pending_version` |
+| `signup_ip_prefix_hash` |
+| `verified_at` `unsubscribed_at` `expired_at` `disqualified_at` |
+| `disqualification_previous_status` |
+| `disqualified_by_flag_id` |
+| `created_at` `updated_at` |
+
+---
+
+## `verification_token`
+
+## `referral_edge`
+
+## `referral_code`
+
+## `partner`
+
+## `milestone_award`
+
+## `referral_coupon`
+
+## `retained_partner_entitlement`
+
+## `survey_response`
+
+## `giveaway_entry`
+
+## `giveaway_award`
+
+A separate `giveaway_award_candidate`
+
+## `fraud_flag`
+
+## `email_send`
+
+## `suppression`
+
+### `dsr_erasure`
+
+### `erasure_ledger`
+
+### `giveaway_draw_void`
+
+## `brevo_contact_sync`

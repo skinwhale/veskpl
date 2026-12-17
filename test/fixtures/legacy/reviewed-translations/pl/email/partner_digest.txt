@@ -1,0 +1,32 @@
+// removed by E2-07
+
+| Subject | `partnersCopy.email.digest.subject` | `` (period: string) => `Your Valstara partner digest for ${period}` `` | `` (period: string) => `Twoje podsumowanie partnerskie Valstara za ${period}` `` |
+| Preheader | `partnersCopy.email.digest.preheader` | Your confirmed signups, your rank and the waitlist’s growth, with a note from the founder. | Twoje potwierdzone zapisy, miejsce w rankingu i wzrost listy oczekujących, a do tego kilka słów od założyciela. |
+| Body | `partnersCopy.email.digest.firstLine` | `` (period: string) => `Here is your Valstara partner digest for ${period}.` `` | `` (period: string) => `Oto twoje podsumowanie partnerskie Valstara za ${period}.` `` |
+| Body | `partnersCopy.email.digest.monthLabel` | `` (month: string, year: number) => `${month} ${year}` `` | `` (month: string, year: number) => `${month} ${year}` `` |
+| Body | `partnersCopy.email.digest.weekLabel` | `` (week: number, year: number) => `week ${week} of ${year}` `` | `` (week: number, year: number) => `tydzień ${week} roku ${year}` `` |
+| Body | `partnersCopy.email.digest.months[0]` | January | styczeń |
+| Body | `partnersCopy.email.digest.months[1]` | February | luty |
+| Body | `partnersCopy.email.digest.months[2]` | March | marzec |
+| Body | `partnersCopy.email.digest.months[3]` | April | kwiecień |
+| Body | `partnersCopy.email.digest.months[4]` | May | maj |
+| Body | `partnersCopy.email.digest.months[5]` | June | czerwiec |
+| Body | `partnersCopy.email.digest.months[6]` | July | lipiec |
+| Body | `partnersCopy.email.digest.months[7]` | August | sierpień |
+| Body | `partnersCopy.email.digest.months[8]` | September | wrzesień |
+| Body | `partnersCopy.email.digest.months[9]` | October | październik |
+| Body | `partnersCopy.email.digest.months[10]` | November | listopad |
+| Body | `partnersCopy.email.digest.months[11]` | December | grudzień |
+| Body | `partnersCopy.email.digest.noteHeading` | A note from the founder: | Kilka słów od założyciela: |
+| Body | `partnersCopy.email.digest.confirmedInPeriod` | `` (period: string, count: number) => `Confirmed signups in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Potwierdzone zapisy za ${period}: ${count.toLocaleString('pl-PL')}` `` |
+| Body | `partnersCopy.email.digest.confirmedTotal` | `` (count: number) => `Confirmed signups in total: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Potwierdzone zapisy łącznie: ${count.toLocaleString('pl-PL')}` `` |
+| Body | `partnersCopy.email.digest.rank` | `` (rank: number, asOf: string) => `Your partner leaderboard rank: ${rank} (as of ${asOf})` `` | `` (rank: number, asOf: string) => `Twoje miejsce w rankingu partnerów: ${rank} (stan na ${asOf})` `` |
+| Body | `partnersCopy.email.digest.unranked` | `` (asOf: string) => `You do not have a rank in the partner leaderboard (as of ${asOf}).` `` | `` (asOf: string) => `Nie masz miejsca w rankingu partnerów (stan na ${asOf}).` `` |
+| Body | `partnersCopy.email.digest.rankUnavailable` | The partner leaderboard is currently unavailable. | Ranking partnerów jest teraz niedostępny. |
+| Body | `partnersCopy.email.digest.categories` | Survey categories among your confirmed signups: | Kategorie z ankiety wśród twoich potwierdzonych zapisów: |
+| Body | `partnersCopy.email.digest.category` | `` (label: string, count: number) => `${label}: ${count.toLocaleString('en-US')}` `` | `` (label: string, count: number) => `${label}: ${count.toLocaleString('pl-PL')}` `` |
+| Body | `partnersCopy.email.digest.waitlistInPeriod` | `` (period: string, count: number) => `People who confirmed their place on the waitlist in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Osoby, które potwierdziły miejsce na liście oczekujących (${period}): ${count.toLocaleString('pl-PL')}` `` |
+| Body | `partnersCopy.email.digest.waitlistTotal` | `` (count: number) => `People with a confirmed place on the waitlist: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Osoby z potwierdzonym miejscem na liście oczekujących: ${count.toLocaleString('pl-PL')}` `` |
+| Body | `partnersCopy.email.digest.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Twoje wyniki znajdziesz w prywatnym panelu partnera. Otwiera go link z powitalnego e-maila dla partnerów. Jeśli nie masz już tego linku, możesz poprosić o nowy. |
+| Body | `partnersCopy.email.digest.choice` | You receive this digest because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged. | Dostajesz to podsumowanie, ponieważ masz zaznaczoną zgodę na opcjonalne e-maile programu partnerskiego. Wypisanie się z niego wyłącza tylko tę zgodę: twoje partnerstwo, twoje miejsce na liście oczekujących i pozostałe e-maile dla partnerów się nie zmieniają. |
+| Body | `partnersCopy.email.digest.action` | Ask for a new dashboard link | Poproś o nowy link do panelu |

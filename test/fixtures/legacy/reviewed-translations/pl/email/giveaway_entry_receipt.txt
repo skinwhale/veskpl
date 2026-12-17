@@ -1,0 +1,6 @@
+// removed by E2-07
+
+| Subject | `emailCopy.receipt.subject` | Your Valstara giveaway entry receipt | Potwierdzenie twoich losów w losowaniu nagród Valstara |
+| Preheader | `emailCopy.receipt.preheader` | Your entries and the rules version that governs them. | Twoje losy i wersja regulaminu, która ich dotyczy. |
+| Body | `emailCopy.receipt.firstLine` | Your giveaway entries are recorded. | Twoje losy w losowaniu nagród są zapisane. |
+| Body | `emailCopy.receipt.count` | `` (entries: number, version: string) => `You have ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.` `` | `` (entries: number, version: string) => `Masz ${entries} ${plural(entries, 'los', 'losy', 'losów')} według regulaminu w wersji ${version}.` `` |

@@ -1,0 +1,153 @@
+// removed by E2-07
+
+| `partnersCopy.programme.eyebrow` | Partner programme | Programme partenaires |
+| `partnersCopy.programme.cardHeading` | Apply to be a partner | Postuler pour devenir partenaire |
+| `partnersCopy.programme.cardBody` | Tell us where you would share Valstara. The founder reviews every application by hand. | Dites-nous où vous partageriez Valstara. Le fondateur examine lui-même chaque candidature. |
+| `partnersCopy.programme.apply` | Apply to the partner programme | Postuler au programme partenaires |
+| `partnersCopy.apply.title` | Apply to the partner programme | Postuler au programme partenaires |
+| `partnersCopy.apply.description` | Apply to promote the Valstara pre-launch campaign with your own link and code. | Postulez pour faire connaître la campagne de prélancement de Valstara avec votre propre lien et votre propre code. |
+| `partnersCopy.apply.heading` | Apply to the partner programme | Postuler au programme partenaires |
+| `partnersCopy.apply.line` | Tell us how you would share Valstara. The founder reviews every application by hand. | Dites-nous comment vous partageriez Valstara. Le fondateur examine lui-même chaque candidature. |
+| `partnersCopy.apply.noJavaScript` | Enable JavaScript to complete the security check and send your application. | Activez JavaScript pour terminer la vérification de sécurité et envoyer votre candidature. |
+| `partnersCopy.apply.summaryLink` | Read about the partner programme | Découvrir le programme partenaires |
+| `partnersCopy.apply.fields.fullName` | Full name | Nom complet |
+| `partnersCopy.apply.fields.emailAddress` | Email address | Adresse e-mail |
+| `partnersCopy.apply.fields.emailAddressDescription` | We send a confirmation link to this address. | Nous envoyons un lien de confirmation à cette adresse. |
+| `partnersCopy.apply.fields.country` | Country of residence | Pays de résidence |
+| `partnersCopy.apply.fields.countryPrompt` | Choose your country | Choisissez votre pays |
+| `partnersCopy.apply.fields.countryDescription` | Used for the partner contract only. | Utilisé uniquement pour le contrat de partenariat. |
+| `partnersCopy.apply.fields.partnerType` | Partner type | Type de partenaire |
+| `partnersCopy.apply.fields.typePrompt` | Choose a type | Choisissez un type |
+| `partnersCopy.apply.fields.types.standard` | Standard | Standard |
+| `partnersCopy.apply.fields.types.student_ambassador` | Student ambassador | Ambassadeur étudiant |
+| `partnersCopy.apply.fields.types.creator` | Creator | Créateur de contenu |
+| `partnersCopy.apply.fields.channels` | Main promotion channels | Principaux canaux de promotion |
+| `partnersCopy.apply.fields.channelOptions.tiktok` | TikTok | TikTok |
+| `partnersCopy.apply.fields.channelOptions.youtube` | YouTube | YouTube |
+| `partnersCopy.apply.fields.channelOptions.instagram` | Instagram | Instagram |
+| `partnersCopy.apply.fields.channelOptions.x` | X | X |
+| `partnersCopy.apply.fields.channelOptions.discord` | Discord | Discord |
+| `partnersCopy.apply.fields.channelOptions.telegram_whatsapp` | Telegram or WhatsApp groups | Groupes Telegram ou WhatsApp |
+| `partnersCopy.apply.fields.channelOptions.newsletter_blog` | Newsletter or blog | Newsletter ou blog |
+| `partnersCopy.apply.fields.channelOptions.campus_offline` | Campus or offline | Campus ou hors ligne |
+| `partnersCopy.apply.fields.channelOptions.other` | Other | Autre |
+| `partnersCopy.apply.fields.handles` | Handles or links | Pseudos ou liens |
+| `partnersCopy.apply.fields.handlesDescription` | At least one. Separate several with commas or spaces. | Au moins un. Pour en indiquer plusieurs, séparez-les par des virgules ou des espaces. |
+| `partnersCopy.apply.fields.audienceSize` | Approximate audience size | Taille approximative de votre audience |
+| `partnersCopy.apply.fields.audiencePrompt` | Choose a range | Choisissez une tranche |
+| `partnersCopy.apply.fields.audienceOptions.under_1k` | Under 1,000 | Moins de 1&nbsp;000 |
+| `partnersCopy.apply.fields.audienceOptions.1k_10k` | 1,000 to 10,000 | De 1&nbsp;000 à 10&nbsp;000 |
+| `partnersCopy.apply.fields.audienceOptions.10k_50k` | 10,000 to 50,000 | De 10&nbsp;000 à 50&nbsp;000 |
+| `partnersCopy.apply.fields.audienceOptions.50k_150k` | 50,000 to 150,000 | De 50&nbsp;000 à 150&nbsp;000 |
+| `partnersCopy.apply.fields.audienceOptions.150k_plus` | 150,000 or more | 150&nbsp;000 ou plus |
+| `partnersCopy.apply.fields.promotionPlan` | How will you promote Valstara? | Comment allez-vous promouvoir Valstara&nbsp;? |
+| `partnersCopy.apply.fields.promotionPlanDescription` | Up to 500 characters. | 500 caractères maximum. |
+| `partnersCopy.apply.fields.requestedCode` | Preferred code | Code souhaité |
+| `partnersCopy.apply.fields.requestedCodeDescription` | 4 to 16 letters and numbers. The founder may change it at approval. | De 4 à 16 lettres et chiffres. Le fondateur peut le modifier en approuvant votre candidature. |
+| `partnersCopy.apply.fields.university` | University or college | Université ou école |
+| `partnersCopy.apply.fields.universityDescription` | Required for student ambassadors. | Obligatoire pour les ambassadeurs étudiants. |
+| `partnersCopy.apply.fields.studentEmail` | Student email | Adresse e-mail étudiante |
+| `partnersCopy.apply.fields.studentEmailDescription` | Optional, for student ambassadors. | Facultatif, pour les ambassadeurs étudiants. |
+| `partnersCopy.apply.fields.companyName` | Company name | Nom de l'entreprise |
+| `partnersCopy.apply.fields.companyNameDescription` | Optional, if you are applying as a business. | Facultatif, si vous postulez au nom d'une entreprise. |
+| `partnersCopy.apply.fields.age` | I am 18 or older. | J'ai 18 ans ou plus. |
+| `partnersCopy.apply.fields.terms` | I agree to the partner programme summary and the privacy policy. | J'accepte le résumé du programme partenaires et la politique de confidentialité. |
+| `partnersCopy.apply.fields.privacyLink` | Read the privacy policy | Lire la politique de confidentialité |
+| `partnersCopy.apply.membership.waitlist` | Confirming your application also joins the Valstara waitlist. | En confirmant votre candidature, vous rejoignez aussi la liste d'attente de Valstara. |
+| `partnersCopy.apply.membership.waitlistAndGiveaway` | Confirming your application also joins the Valstara waitlist and enters you in the giveaway. | En confirmant votre candidature, vous rejoignez aussi la liste d'attente de Valstara et vous participez au jeu-concours. |
+| `partnersCopy.apply.membership.waitlistThenGiveaway` | Confirming your application also joins the Valstara waitlist. It does not enter you in the giveaway, which is for people aged 18 and over: once you have confirmed, you can enter it from your status page. | En confirmant votre candidature, vous rejoignez aussi la liste d'attente de Valstara. Cette confirmation ne vous fait pas participer au jeu-concours, réservé aux personnes de 18 ans et plus&nbsp;: une fois votre candidature confirmée, vous pourrez y participer depuis votre page de suivi. |
+| `partnersCopy.apply.ageStatement` | Open to people aged 18 and over. | Ouvert aux personnes de 18 ans et plus. |
+| `partnersCopy.apply.freeEntryDisclosure` (from `signupFormCopy.freeEntryDisclosure`) | No purchase necessary. | Sans obligation d'achat. |
+| `partnersCopy.apply.giveawayRulesLink` (from `signupFormCopy.giveawayRulesLink`) | See the giveaway rules | Voir le règlement du jeu-concours |
+| `partnersCopy.apply.giveawayRulesLinkEnd` (from `signupFormCopy.giveawayRulesLinkEnd`) | . | . |
+| `partnersCopy.apply.submit` | Send application | Envoyer ma candidature |
+| `partnersCopy.apply.errors.required` | Complete this field. | Remplissez ce champ. |
+| `partnersCopy.apply.errors.too_long` | This is longer than the form allows. | Ce texte dépasse la longueur autorisée par le formulaire. |
+| `partnersCopy.apply.errors.invalid` | Check this field. | Vérifiez ce champ. |
+| `partnersCopy.apply.errors.blocked_domain` (from `signupCopy.blockedDomain`) | Use a permanent email address to join the waitlist. | Utilisez une adresse e-mail permanente pour rejoindre la liste d'attente. |
+| `partnersCopy.apply.errors.format` | Use 4 to 16 letters and numbers, with no spaces. | Utilisez de 4 à 16 lettres et chiffres, sans espace. |
+| `partnersCopy.apply.errors.blocked` | This code cannot be used. | Ce code ne peut pas être utilisé. |
+| `partnersCopy.apply.errors.taken` | This code is already in use. | Ce code est déjà utilisé. |
+| `partnersCopy.apply.alternatives` | These codes are available: | Ces codes sont disponibles&nbsp;: |
+| `partnersCopy.apply.refused` | Check the marked fields and send your application again. | Vérifiez les champs signalés et envoyez à nouveau votre candidature. |
+| `partnersCopy.apply.challengeFailed` | We couldn't confirm that request. Please try again. | Nous n'avons pas pu valider cette demande. Veuillez réessayer. |
+| `partnersCopy.apply.rateLimited` | Too many applications from this connection. Please wait a few minutes and try again. | Trop de candidatures depuis cette connexion. Patientez quelques minutes, puis réessayez. |
+| `partnersCopy.apply.unavailable` | We can't take applications right now. Please try again in a few minutes. | Nous ne pouvons pas recevoir de candidatures pour le moment. Veuillez réessayer dans quelques minutes. |
+| `partnersCopy.apply.paused` | Applications to the partner programme are paused. Please check back later. | Les candidatures au programme partenaires sont suspendues. Revenez plus tard. |
+| `partnersCopy.apply.pausedHeading` | Applications are paused | Les candidatures sont suspendues |
+| `partnersCopy.apply.accepted.heading` | Check your email | Consultez vos e-mails |
+| `partnersCopy.apply.accepted.line` | If this address can apply, we have sent it a confirmation link. Your application counts once you confirm it. | Si cette adresse peut postuler, nous lui avons envoyé un lien de confirmation. Votre candidature compte dès que vous la confirmez. |
+| `partnersCopy.apply.confirm.heading` | Confirm your application | Confirmez votre candidature |
+| `partnersCopy.apply.confirm.line` | Confirm to send your application to the founder for review. | Confirmez pour envoyer votre candidature au fondateur, qui l'examinera. |
+| `partnersCopy.apply.confirm.button` | Confirm application | Confirmer ma candidature |
+| `partnersCopy.apply.confirmed.heading` | Application received | Candidature reçue |
+| `partnersCopy.apply.confirmed.line` | Thank you. The founder reviews every application by hand and replies by email. | Merci. Le fondateur examine lui-même chaque candidature et vous répond par e-mail. |
+| `partnersCopy.apply.invalid.heading` | This link is not available | Ce lien n'est pas disponible |
+| `partnersCopy.apply.invalid.line` | Apply again for a new confirmation link. | Postulez à nouveau pour recevoir un nouveau lien de confirmation. |
+| `partnersCopy.apply.invalid.apply` | Apply again | Postuler à nouveau |
+| `partnersCopy.email.confirm.subject` | Confirm your Valstara partner application | Confirmez votre candidature de partenaire Valstara |
+| `partnersCopy.email.confirm.preheader` | Confirm your email address to send your application. | Confirmez votre adresse e-mail pour envoyer votre candidature. |
+| `partnersCopy.email.confirm.firstLine` | Confirm your Valstara partner application. | Confirmez votre candidature de partenaire Valstara. |
+| `partnersCopy.email.confirm.body` | Use the link below to confirm your email address. Your application counts once you do, and confirming also joins the Valstara waitlist. If you did not apply, ignore this email. | Utilisez le lien ci-dessous pour confirmer votre adresse e-mail. Votre candidature compte dès que c'est fait, et cette confirmation vous fait aussi rejoindre la liste d'attente de Valstara. Si vous n'avez pas postulé, ignorez cet e-mail. |
+| `partnersCopy.email.confirm.action` | Confirm application | Confirmer ma candidature |
+| `partnersCopy.email.received.subject` | Your Valstara partner application is received | Nous avons bien reçu votre candidature de partenaire Valstara |
+| `partnersCopy.email.received.preheader` | The founder reviews every application by hand. | Le fondateur examine lui-même chaque candidature. |
+| `partnersCopy.email.received.firstLine` | We have your partner application. | Votre candidature de partenaire nous est bien parvenue. |
+| `partnersCopy.email.received.body` | The founder reviews every application by hand and replies by email. Nothing more is needed from you for now. | Le fondateur examine lui-même chaque candidature et vous répond par e-mail. Vous n'avez rien d'autre à faire pour le moment. |
+| `partnersCopy.email.received.action` | Read about the partner programme | Découvrir le programme partenaires |
+| `partnersCopy.email.approved.subject` | Your Valstara partner application is approved | Votre candidature de partenaire Valstara est acceptée |
+| `partnersCopy.email.approved.preheader` | Your partner contract is the next step. | La prochaine étape est votre contrat de partenariat. |
+| `partnersCopy.email.approved.firstLine` | Your partner application is approved. | Votre candidature de partenaire est acceptée. |
+| `partnersCopy.email.approved.body` | Your contract will arrive by email from signfree.io shortly. Your code and link go live once your signed contract is recorded, and we will email you when they do. | Vous recevrez bientôt votre contrat par e-mail, envoyé par signfree.io. Votre code et votre lien seront activés dès que votre contrat signé sera enregistré, et nous vous préviendrons par e-mail à ce moment-là. |
+| `partnersCopy.email.approved.action` | Read about the partner programme | Découvrir le programme partenaires |
+| `partnersCopy.email.rejected.subject` | Your Valstara partner application | Votre candidature de partenaire Valstara |
+| `partnersCopy.email.rejected.preheader` | Thank you for applying to the partner programme. | Merci d'avoir postulé au programme partenaires. |
+| `partnersCopy.email.rejected.firstLine` | Thank you for applying to the Valstara partner programme. | Merci d'avoir postulé au programme partenaires de Valstara. |
+| `partnersCopy.email.rejected.body` | We are not able to offer you a partnership this time. Your waitlist place is unchanged, and you are welcome to apply again later. | Nous ne pouvons pas vous proposer de partenariat cette fois-ci. Votre place sur la liste d'attente ne change pas, et vous pourrez postuler à nouveau plus tard si vous le souhaitez. |
+| `partnersCopy.email.invite.subject` | An invitation to apply to the Valstara partner programme | Une invitation à postuler au programme partenaires de Valstara |
+| `partnersCopy.email.invite.preheader` | You can apply to promote Valstara with your own code. | Vous pouvez postuler pour faire connaître Valstara avec votre propre code. |
+| `partnersCopy.email.invite.firstLine` | `` (threshold: number) => `${threshold} people you referred have confirmed their place on the Valstara waitlist.` `` | `` (threshold: number) => `${threshold} personnes que vous avez parrainées ont confirmé leur place sur la liste d'attente de Valstara.` `` |
+| `partnersCopy.email.invite.body` | You are invited to apply to the Valstara partner programme. Partners promote Valstara with their own link and code, and can earn a commission once early access opens. The programme page sets out the terms. | Nous vous invitons à postuler au programme partenaires de Valstara. Les partenaires font connaître Valstara avec leur propre lien et leur propre code, et peuvent toucher une commission dès l'ouverture de l'accès anticipé. La page du programme en présente les conditions. |
+| `partnersCopy.email.invite.review` | The application link fills in your email address. The founder reviews every application by hand. | Le lien de candidature préremplit votre adresse e-mail. Le fondateur examine lui-même chaque candidature. |
+| `partnersCopy.email.invite.action` | Apply to the partner programme | Postuler au programme partenaires |
+| `partnersCopy.email.invite.programme` | Read about the partner programme | Découvrir le programme partenaires |
+| `partnersCopy.email.firstSignup.subject` | Your first confirmed partner signup | Votre première inscription confirmée en tant que partenaire |
+| `partnersCopy.email.firstSignup.preheader` | Someone you referred has confirmed their email address. | Une personne que vous avez parrainée a confirmé son adresse e-mail. |
+| `partnersCopy.email.firstSignup.firstLine` | Your first confirmed partner signup is in. | Vous avez votre première inscription confirmée en tant que partenaire. |
+| `partnersCopy.email.firstSignup.body` | Someone who signed up through your partner link or code has confirmed their email address, so they now count in your confirmed signups. | Une personne inscrite avec votre lien ou votre code partenaire a confirmé son adresse e-mail. Elle compte donc désormais dans vos inscriptions confirmées. |
+| `partnersCopy.email.firstSignup.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Votre tableau de bord privé affiche vos chiffres. Vous l'ouvrez avec le lien de votre e-mail de bienvenue partenaire. Si vous n'avez plus ce lien, vous pouvez en demander un nouveau. |
+| `partnersCopy.email.firstSignup.action` | Ask for a new dashboard link | Demander un nouveau lien vers le tableau de bord |
+| `partnersCopy.email.digest.subject` | `` (period: string) => `Your Valstara partner digest for ${period}` `` | `` (period: string) => `Votre bilan partenaire Valstara\u00a0: ${period}` `` |
+| `partnersCopy.email.digest.preheader` | Your confirmed signups, your rank and the waitlist’s growth, with a note from the founder. | Vos inscriptions confirmées, votre rang et la croissance de la liste d'attente, avec un mot du fondateur. |
+| `partnersCopy.email.digest.firstLine` | `` (period: string) => `Here is your Valstara partner digest for ${period}.` `` | `` (period: string) => `Voici votre bilan partenaire Valstara (${period}).` `` |
+| `partnersCopy.email.digest.monthLabel` | `` (month: string, year: number) => `${month} ${year}` `` | `` (month: string, year: number) => `${month} ${year}` `` |
+| `partnersCopy.email.digest.weekLabel` | `` (week: number, year: number) => `week ${week} of ${year}` `` | `` (week: number, year: number) => `semaine ${week} de ${year}` `` |
+| `partnersCopy.email.digest.months[0]` | January | janvier |
+| `partnersCopy.email.digest.months[1]` | February | février |
+| `partnersCopy.email.digest.months[2]` | March | mars |
+| `partnersCopy.email.digest.months[3]` | April | avril |
+| `partnersCopy.email.digest.months[4]` | May | mai |
+| `partnersCopy.email.digest.months[5]` | June | juin |
+| `partnersCopy.email.digest.months[6]` | July | juillet |
+| `partnersCopy.email.digest.months[7]` | August | août |
+| `partnersCopy.email.digest.months[8]` | September | septembre |
+| `partnersCopy.email.digest.months[9]` | October | octobre |
+| `partnersCopy.email.digest.months[10]` | November | novembre |
+| `partnersCopy.email.digest.months[11]` | December | décembre |
+| `partnersCopy.email.digest.noteHeading` | A note from the founder: | Un mot du fondateur&nbsp;: |
+| `partnersCopy.email.digest.confirmedInPeriod` | `` (period: string, count: number) => `Confirmed signups in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Inscriptions confirmées (${period})\u00a0: ${count.toLocaleString('fr-FR')}` `` |
+| `partnersCopy.email.digest.confirmedTotal` | `` (count: number) => `Confirmed signups in total: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Inscriptions confirmées au total\u00a0: ${count.toLocaleString('fr-FR')}` `` |
+| `partnersCopy.email.digest.rank` | `` (rank: number, asOf: string) => `Your partner leaderboard rank: ${rank} (as of ${asOf})` `` | `` (rank: number, asOf: string) => `Votre rang au classement des partenaires\u00a0: ${rank} (situation au ${asOf})` `` |
+| `partnersCopy.email.digest.unranked` | `` (asOf: string) => `You do not have a rank in the partner leaderboard (as of ${asOf}).` `` | `` (asOf: string) => `Vous n'avez pas de rang au classement des partenaires (situation au ${asOf}).` `` |
+| `partnersCopy.email.digest.rankUnavailable` | The partner leaderboard is currently unavailable. | Le classement des partenaires est indisponible pour le moment. |
+| `partnersCopy.email.digest.categories` | Survey categories among your confirmed signups: | Catégories du questionnaire parmi vos inscriptions confirmées&nbsp;: |
+| `partnersCopy.email.digest.category` | `` (label: string, count: number) => `${label}: ${count.toLocaleString('en-US')}` `` | `` (label: string, count: number) => `${label}\u00a0: ${count.toLocaleString('fr-FR')}` `` |
+| `partnersCopy.email.digest.waitlistInPeriod` | `` (period: string, count: number) => `People who confirmed their place on the waitlist in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Personnes ayant confirmé leur place sur la liste d'attente (${period})\u00a0: ${count.toLocaleString('fr-FR')}` `` |
+| `partnersCopy.email.digest.waitlistTotal` | `` (count: number) => `People with a confirmed place on the waitlist: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Personnes ayant une place confirmée sur la liste d'attente\u00a0: ${count.toLocaleString('fr-FR')}` `` |
+| `partnersCopy.email.digest.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Votre tableau de bord privé affiche vos chiffres. Vous l'ouvrez avec le lien de votre e-mail de bienvenue partenaire. Si vous n'avez plus ce lien, vous pouvez en demander un nouveau. |
+| `partnersCopy.email.digest.choice` | You receive this digest because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged. | Vous recevez ce bilan parce que vous avez choisi de recevoir les e-mails facultatifs du programme partenaires. Vous désabonner de ce bilan désactive uniquement ce choix&nbsp;: votre partenariat, votre place sur la liste d'attente et vos autres e-mails de partenaire restent inchangés. |
+| `partnersCopy.email.digest.action` | Ask for a new dashboard link | Demander un nouveau lien vers le tableau de bord |
+| `partnersCopy.email.announcement.preheader` | An announcement from the Valstara partner programme. | Une annonce du programme partenaires de Valstara. |
+| `partnersCopy.email.announcement.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Votre tableau de bord privé affiche vos chiffres. Vous l'ouvrez avec le lien de votre e-mail de bienvenue partenaire. Si vous n'avez plus ce lien, vous pouvez en demander un nouveau. |
+| `partnersCopy.email.announcement.choice` | You receive this announcement because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged. | Vous recevez cette annonce parce que vous avez choisi de recevoir les e-mails facultatifs du programme partenaires. Vous désabonner de ces annonces désactive uniquement ce choix&nbsp;: votre partenariat, votre place sur la liste d'attente et vos autres e-mails de partenaire restent inchangés. |
+| `partnersCopy.email.announcement.action` | Ask for a new dashboard link | Demander un nouveau lien vers le tableau de bord |

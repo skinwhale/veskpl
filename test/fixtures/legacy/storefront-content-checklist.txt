@@ -1,0 +1,18 @@
+// removed by E2-08
+
+| `src/content/legit.md` | `/legit` | Port at the same URL |
+| `src/content/guarantee.md` | `/guarantee` | Port at the same URL |
+| `src/content/about.md` | `/about` | Port at the same URL |
+| `src/content/terms.md` | `/terms` | Port and revise for storefront processing |
+| `src/content/privacy.md` | `/privacy` | Port and revise for storefront processing |
+| `src/content/privacy-storage.md` | `/privacy/storage` | Port with the privacy notice |
+| `src/content/price-index-methodology.md` | `/price-index` | Port at the same URL, with the reconciliation test, so each statement stays true of the storefront's own price index |
+| `src/content/trust-ledger-how-we-count.md` | `/trust-ledger` | Port at the same URL, a permanent URL the storefront keeps, with every entry; no entry is ever edited |
+| `src/content/giveaway-rules/VAL-GW-LAUNCH-20260925-r1.md` | `/giveaway/rules/VAL-GW-LAUNCH-20260925-r1` | Retain as an archived, hash-preserved revision |
+| `src/content/giveaway-rules/VAL-GW-LAUNCH-20261001-r1.md` | `/giveaway/rules/VAL-GW-LAUNCH-20261001-r1` | Retain as an archived, hash-preserved revision |
+| `src/content/giveaway-rules/VAL-GW-LAUNCH-20261009-r1.md` | `/giveaway/rules/VAL-GW-LAUNCH-20261009-r1` | Retain as an archived, hash-preserved revision |
+| `src/content/giveaway-rules/VAL-GW-LAUNCH-20261126-r1.md` | `/giveaway/rules/VAL-GW-LAUNCH-20261126-r1` and `/giveaway/rules` | Retain as the current, hash-preserved revision |
+Translations in `src/content/languages/` follow the port disposition of the corresponding English source.
+ Likewise the Markdown files in `src/content/weekly-notes/` (E11.8-03) are the founder's notes in the weekly update, sent by email and never rendered as a page, with no storefront port target and no row.
+The entries in `src/content/trust-ledger/` port with `/trust-ledger` and its "How we count" (E11.8-01): one `YYYY-MM.json` data file per month, rendered on that page and never edited, so they have no row of their own; none is committed before December 2026.
+`src/content/giveaway-award-catalog.json` is a pre-launch award configuration file with no published prose and no storefront port target.

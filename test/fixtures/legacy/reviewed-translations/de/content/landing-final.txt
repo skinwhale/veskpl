@@ -1,0 +1,7 @@
+// removed by E2-07
+
+````json
+{
+  "banners": ["ChatGPT", "Netflix", "Microsoft 365"]
+}
+````

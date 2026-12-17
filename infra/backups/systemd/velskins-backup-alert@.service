@@ -1,0 +1,7 @@
+# E12-04. Installed to /etc/systemd/system; see docs/engineering/ci-cd.md#backups.
+[Unit]
+Description=Velskins P1 alert for the failed job %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/velskins-run sh infra/backups/backup-alert.sh %i

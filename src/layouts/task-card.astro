@@ -1,0 +1,684 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import Card from '../components/card.astro';
+import Container from '../components/container.astro';
+import Icon, { type IconName } from '../components/icon.astro';
+import TaskNotice from './task-notice.astro';
+
+// The one task-card pattern (E11.5-10, final design E11.5-11t, Task.dc.html):
+// a left-aligned card on the container grid with the state tile beside the
+// page's only H1, then one line, an outcome notice, and in the default slot
+// any form, the actions and a link. Zero JavaScript.
+//
+// Motion (E11.5-11t). The card enters at first paint, rising only, so every
+// word and control is at full opacity from the first frame: the tile and H1
+// (index 0), the line (1), then the form or actions (2). On a page the server
+// renders after a POST (`outcome`), the outcome notice, or the line where
+// there is no notice, fades in instead, opacity only, over --duration-base
+// (founder decision 2026-11-12). With reduced motion nothing moves.
+//
+// The redesign (E11.9-17) is opted into with `redesign`, by /unsubscribe,
+// /dsr, /giveaway/award, /404 and /500: the card on the shell's 1280px
+// container with 24px gutters, the state tile above a Display 2 heading, and
+// from 64rem the 12-column split with the card in columns 1–6 and its
+// picture from the split line at column 7, as /verify's task card is drawn
+// (E11.9-12). The picture is the state's icon on a surface tile on the panel
+// ground, hidden from assistive technology. The paused price card opts in
+// with E11.9-16, and the partner pages (/partners/apply, the dashboard and
+// the flyer) with E11.9-15. A card far taller than a screen (the partner
+// application and dashboard) also sets `pinnedPicture`: from 64rem its
+// picture's tile sits at the top of the panel and stays 80px below the fixed
+// header while the card scrolls, instead of centring out of view.
+type Props = HTMLAttributes<'article'> & {
+  heading: string;
+  icon: IconName;
+  state: string;
+  tone?: 'accent' | 'neutral' | 'success' | 'error';
+  line?: string | null;
+  notice?: {
+    readonly tone: 'error' | 'success' | 'info' | 'wait';
+    readonly message: string;
+  } | null;
+  outcome?: boolean;
+  redesign?: boolean;
+  pinnedPicture?: boolean;
+};
+
+const {
+  class: className,
+  heading,
+  icon,
+  state,
+  tone = 'accent',
+  line = null,
+  notice = null,
+  outcome = false,
+  redesign = false,
+  pinnedPicture = false,
+  ...attributes
+} = Astro.props;
+const lineIsOutcome = outcome && notice === null;
+---
+
+<div
+  class:list={['task-page', redesign && 'task-page--redesign']}
+  data-task-design={redesign ? 'redesign' : undefined}
+>
+  <Container class="task-container">
+    <div
+      class:list={[
+        'task',
+        redesign && 'task--split',
+        redesign && pinnedPicture && 'task--pinned',
+      ]}
+    >
+      <Card
+        {...attributes}
+        class:list={['task-card', className]}
+        aria-labelledby="task-card-title"
+        data-task-state={state}
+      >
+        <div
+          class="task-card__head"
+          data-enter="shift"
+          style="--enter-index: 0"
+        >
+          <span
+            class:list={['task-card__tile', `task-card__tile--${tone}`]}
+            aria-hidden="true"
+          >
+            <Icon name={icon} size="md" />
+          </span>
+          <h1 id="task-card-title">{heading}</h1>
+        </div>
+        {
+          line === null ? null : lineIsOutcome ? (
+            <p class="task-card__line" data-task-outcome>
+              {line}
+            </p>
+          ) : (
+            <p
+              class="task-card__line"
+              data-enter="shift"
+              style="--enter-index: 1"
+            >
+              {line}
+            </p>
+          )
+        }
+        {
+          notice === null ? null : outcome ? (
+            <TaskNotice
+              tone={notice.tone}
+              message={notice.message}
+              live
+              data-task-outcome
+            />
+          ) : (
+            <TaskNotice
+              tone={notice.tone}
+              message={notice.message}
+              live
+              data-enter="shift"
+              style="--enter-index: 1"
+            />
+          )
+        }
+        <div
+          class="task-card__body"
+          data-enter="shift"
+          style="--enter-index: 2"
+        >
+          <slot />
+        </div>
+      </Card>
+      {
+        redesign && (
+          <div class="task-picture" aria-hidden="true">
+            <span
+              class:list={['task-picture__tile', `task-picture__tile--${tone}`]}
+            >
+              <Icon name={icon} size="lg" />
+            </span>
+          </div>
+        )
+      }
+    </div>
+  </Container>
+</div>
+
+<style>
+  /* The page takes back the shell's main padding, as /verify and /me do, so
+     the card sits on the canvas's gutters 32, 48 or 64px below the header
+     (.page-main), and the footer follows at the section gap. */
+  .task-page {
+    margin-inline: calc(-1 * var(--space-3));
+    margin-block-start: calc(-1 * var(--space-4));
+  }
+
+  .task-page :global(.task-container) {
+    padding-block-start: var(--space-4);
+  }
+
+  /* Full width below 48rem, at most 40rem to 64rem, columns 1–7 from 64rem. */
+  .task {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task > :global(.task-card) {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: var(--space-3);
+  }
+
+  @media (min-width: 48rem) {
+    .task-page :global(.task-container) {
+      padding-block-start: var(--space-6);
+    }
+
+    .task > :global(.task-card) {
+      max-inline-size: calc(var(--space-10) * 8);
+      padding: var(--space-5);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .task-page :global(.task-container) {
+      padding-block-start: var(--space-8);
+    }
+
+    .task {
+      grid-template-columns: repeat(var(--grid-columns-wide), minmax(0, 1fr));
+      column-gap: var(--grid-gap-wide);
+    }
+
+    .task > :global(.task-card) {
+      grid-column: 1 / span 7;
+      max-inline-size: none;
+    }
+  }
+
+  /* The head: the 48px tile 16px before the 32/40 bold H1, which sits 4px
+     down so its first line centres on the tile. */
+  .task-card__head {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+  }
+
+  .task-card__tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    color: var(--ink);
+    background-color: var(--coral-tint);
+    border-radius: var(--radius-control);
+  }
+
+  .task-card__tile--neutral {
+    background-color: var(--wash);
+  }
+
+  .task-card__tile--success {
+    color: var(--success-icon);
+    background-color: var(--success-tint);
+  }
+
+  /* --error-text is --error in light and ink in dark, as the canvas's error
+     tile is. */
+  .task-card__tile--error {
+    color: var(--error-text);
+    background-color: var(--error-tint);
+  }
+
+  .task-card__head h1 {
+    min-inline-size: 0;
+    margin: 0;
+    padding-block-start: var(--space-0-5);
+    color: var(--ink);
+    font-size: var(--step-5);
+    font-weight: var(--weight-bold);
+    line-height: var(--leading-5);
+    letter-spacing: var(--tracking-tight);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .task-card__line {
+    margin: 0;
+    margin-block-start: var(--space-2);
+    color: var(--ink-600);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+  }
+
+  /* The slot's parts: a form 24px below, its fields 24px apart, the actions
+     32px below the last field, and a link 16px below the actions. */
+  .task-card__body :global(p) {
+    margin: 0;
+  }
+
+  .task :global(.task-card__form) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    margin: 0;
+    margin-block-start: var(--space-3);
+  }
+
+  .task :global(.task-card__form h2) {
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .task :global(.task-card__form h2 + p) {
+    margin-block-start: calc(-1 * var(--space-1-5));
+    color: var(--ink-600);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+  }
+
+  /* Below 48rem the actions stack, each the full width of the card; from
+     48rem they sit in a row that wraps. */
+  .task :global(.task-card__actions) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    align-items: stretch;
+    margin-block-start: var(--space-4);
+  }
+
+  .task :global(.task-card__form > .task-card__actions) {
+    margin-block-start: calc(var(--space-4) - var(--space-3));
+  }
+
+  /* Every action is the 48px control height at every width (the canvas's
+     task-card rule), the secondary included. */
+  .task :global(.task-card__actions .button) {
+    min-block-size: var(--control-height);
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  /* The wrapping secondary (the cash decline): left-aligned text that may
+     run to several lines, at least the button height (the canvas's
+     .btn--wrap). */
+  .task :global(.task-card__actions .task-card__wrap) {
+    padding-block: var(--space-1-5);
+    padding-inline: var(--space-3);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-align: start;
+    justify-content: flex-start;
+  }
+
+  .task :global(.task-card__actions .button) {
+    inline-size: 100%;
+  }
+
+  @media (min-width: 48rem) {
+    .task :global(.task-card__actions) {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .task :global(.task-card__actions .button) {
+      inline-size: auto;
+    }
+  }
+
+  .task :global(.task-card__link) {
+    align-self: flex-start;
+    min-block-size: var(--tap-min);
+    margin-block-start: var(--space-2);
+  }
+
+  .task-card__body {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .task-card__body > :global(.task-card__link) {
+    align-self: flex-start;
+  }
+
+  /* A checkbox (the canvas's .check): a 20px drawn box with a transparent
+     --tap-min native input centred over it, the label 12px beside it. */
+  .task :global(.task-card__choice) {
+    position: relative;
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: flex-start;
+    margin-block-start: var(--space-0-5);
+    /* The 44px target hangs 12px below a one-line label. The label's box
+       takes it in with padding, and an equal negative margin keeps every
+       position as drawn. */
+    margin-block-end: var(--check-target-offset);
+    padding-block-end: calc(-1 * var(--check-target-offset));
+    color: var(--ink-600);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    cursor: pointer;
+  }
+
+  /* The label text (the canvas's .check__text) may shrink and wrap. */
+  .task :global(.task-card__choice > span:last-child) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .task :global(.task-card__choice--strong) {
+    color: var(--ink);
+    font-weight: var(--weight-medium);
+  }
+
+  .task :global(.task-card__control) {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    inline-size: var(--check-size);
+    block-size: var(--check-size);
+  }
+
+  .task :global(.task-card__control input),
+  .task :global(.task-card__option input) {
+    position: absolute;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .task :global(.task-card__control input) {
+    inset: var(--check-target-offset);
+    inline-size: var(--tap-min);
+    block-size: var(--tap-min);
+  }
+
+  .task :global(.task-card__box) {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--check-size);
+    block-size: var(--check-size);
+    color: transparent;
+    background-color: var(--surface);
+    border: var(--border-check) solid var(--field);
+    border-radius: var(--radius-check);
+    pointer-events: none;
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .task :global(.task-card__box .icon) {
+    inline-size: var(--space-1-75);
+    block-size: var(--space-1-75);
+  }
+
+  .task :global(.task-card__box .icon path) {
+    stroke-width: var(--stroke-heavy);
+  }
+
+  .task :global(.task-card__choice:hover .task-card__box),
+  .task :global(.task-card__option:hover .task-card__box) {
+    border-color: var(--ink);
+  }
+
+  .task :global(input:checked + .task-card__box) {
+    color: var(--paper);
+    background-color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .task :global(input:focus-visible + .task-card__box) {
+    border-color: var(--coral);
+    outline: var(--focus-width) solid transparent;
+    box-shadow: var(--ring-focus);
+  }
+
+  .task :global(.task-card__optional) {
+    display: inline-flex;
+    margin-inline-end: var(--space-0-75);
+    padding-inline: var(--space-1);
+    font-size: var(--step-0);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-0);
+    vertical-align: var(--border-thin);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--inset-line);
+  }
+
+  /* A replacement product (the canvas's .option): a row on surface with a
+     1px line, its whole area the native checkbox's target; ticked, a 1.5px
+     ink rule on --well. */
+  .task :global(.task-card__options) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .task :global(.task-card__option) {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-1-5);
+    align-items: center;
+    padding: var(--space-1-5) var(--space-2);
+    color: var(--ink);
+    background-color: var(--surface);
+    border-radius: var(--radius-control);
+    box-shadow: var(--inset-line);
+    cursor: pointer;
+    transition-property: background-color, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .task :global(.task-card__option input) {
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .task :global(.task-card__option:has(input:checked)) {
+    background-color: var(--well);
+    box-shadow: var(--inset-selected);
+  }
+
+  .task :global(.task-card__option-name) {
+    min-inline-size: 0;
+    font-size: var(--step-2);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-2);
+    overflow-wrap: anywhere;
+  }
+
+  /* The substitution deadline (the canvas's .deadline): the 16px clock
+     beside the 14/20 ink-600 line. */
+  .task :global(.task-card__deadline) {
+    display: flex;
+    gap: var(--space-1);
+    align-items: flex-start;
+    color: var(--ink-600);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  .task :global(.task-card__deadline .icon) {
+    flex: none;
+    margin-block-start: calc((var(--leading-1) - var(--icon-sm)) / 2);
+  }
+
+  /* The country and skill-answer fields keep the canvas's control widths. */
+  .task :global(.task-card__country) {
+    max-inline-size: calc(var(--space-8) * 4);
+  }
+
+  .task :global(.task-card__short) {
+    max-inline-size: calc(var(--space-10) * 1.5);
+    font-family: var(--font-mono);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* The outcome of a POST fades in, opacity only, from its first style. A
+       starting style applies once, when the element first renders, so the
+       fade never runs again later in the page's life. */
+    .task :global([data-task-outcome]) {
+      transition-property: opacity;
+      transition-duration: var(--duration-base);
+      transition-timing-function: var(--ease-out);
+    }
+
+    @starting-style {
+      .task :global([data-task-outcome]) {
+        opacity: 0;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .task :global(.task-card__box),
+    .task :global(.task-card__option) {
+      transition-property: none;
+    }
+  }
+  /* ---- The redesign (E11.9-17, design rules 2 to 4) ----
+     The shell's 1280px container with 24px gutters at every width, as
+     /verify's (E11.9-12). Below 64rem the card and its picture stack, full
+     width, 16px apart (24px from 48rem), the picture 160px tall; from 64rem
+     the 12-column split puts the card in columns 1–6 and the picture from
+     column 7, top-aligned and as tall as the card. */
+  .task-page--redesign {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+  }
+
+  .task--split {
+    gap: var(--space-2);
+  }
+
+  /* The state tile sits above the heading, 24px clear, so the Display 2
+     heading takes the card's full measure. */
+  .task--split .task-card__head {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  /* Display 2, left-aligned, as every redesigned heading, with a 4px foot
+     for its tallest glyphs. */
+  .task--split .task-card__head h1 {
+    padding-block: var(--space-0) var(--space-0-5);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+  }
+
+  .task-picture {
+    display: grid;
+    place-items: center;
+    min-block-size: calc(var(--space-10) * 2);
+    background-image: var(--panel-ground);
+    border-radius: var(--radius-card);
+  }
+
+  .task-picture__tile {
+    display: grid;
+    place-items: center;
+    inline-size: calc(var(--space-10) + var(--space-4));
+    block-size: calc(var(--space-10) + var(--space-4));
+    color: var(--ink);
+    background-color: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-mock);
+  }
+
+  .task-picture__tile :global(.icon) {
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+  }
+
+  .task-picture__tile--success {
+    color: var(--success-icon);
+  }
+
+  .task-picture__tile--error {
+    color: var(--error-text);
+  }
+
+  @media (min-width: 48rem) {
+    .task--split {
+      gap: var(--space-3);
+    }
+
+    .task--split > :global(.task-card) {
+      max-inline-size: none;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .task--split {
+      row-gap: var(--space-0);
+    }
+
+    .task--split > :global(*) {
+      grid-row: 1;
+    }
+
+    .task--split > :global(.task-card) {
+      grid-column: 1 / span 6;
+    }
+
+    .task--split > .task-picture {
+      grid-column: 7 / span 6;
+      min-block-size: 100%;
+    }
+
+    /* A long card's picture: the panel stays as tall as the card, and its
+       tile sits 80px below the panel's top and stays 80px below the fixed
+       header while the card scrolls past. */
+    .task--pinned > .task-picture {
+      box-sizing: border-box;
+      align-items: start;
+      padding-block: var(--space-10);
+    }
+
+    .task--pinned .task-picture__tile {
+      position: sticky;
+      inset-block-start: calc(var(--site-navigation-offset) + var(--space-10));
+    }
+
+    /* S-02 (founder, 2026-12-08): a long card (the partner application and
+       dashboard) is the page's content, so it takes columns 1-8 and its
+       picture narrows to columns 9-12. */
+    .task--pinned > :global(.task-card) {
+      grid-column: 1 / span 8;
+    }
+
+    .task--pinned > .task-picture {
+      grid-column: 9 / span 4;
+    }
+  }
+</style>

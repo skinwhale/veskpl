@@ -1,0 +1,241 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { localPageHref } from '../server/languages/routes.ts';
+
+type Variant = 'primary' | 'secondary' | 'on-midnight';
+// The component sheet's sizes: 48px by default, h44 and xs at 44px.
+type Size = 'default' | 'h44' | 'xs';
+type Shared = { variant?: Variant; size?: Size; full?: boolean };
+
+// With an href the button is a link styled as a button: navigation stays a
+// native anchor, so it works without JavaScript.
+type Props =
+  | (HTMLAttributes<'button'> & Shared & { href?: undefined })
+  | (HTMLAttributes<'a'> & Shared & { href: string });
+
+// type leaves the spread so it renders once: a button defaults to button,
+// and an anchor keeps whatever type it was given.
+const {
+  class: className,
+  type,
+  variant = 'primary',
+  size = 'default',
+  full = false,
+  ...attributes
+} = Astro.props;
+const classes = [
+  'button',
+  `button--${variant}`,
+  size !== 'default' && `button--${size}`,
+  full && 'button--full',
+  className,
+];
+if (attributes.href !== undefined)
+  attributes.href = localPageHref(Astro.locals.pageLanguage, attributes.href);
+---
+
+{
+  attributes.href === undefined ? (
+    <button
+      {...(attributes as HTMLAttributes<'button'>)}
+      type={(type as HTMLAttributes<'button'>['type']) ?? 'button'}
+      class:list={classes}
+    >
+      <slot />
+    </button>
+  ) : (
+    <a
+      {...(attributes as HTMLAttributes<'a'>)}
+      type={type}
+      class:list={classes}
+    >
+      <slot />
+    </a>
+  )
+}
+
+<style>
+  /* Primary: coral with the ink label (5.8:1), never white (3.3:1). Hover and
+     active darken through an inset overlay, so the fill stays coral. The
+     button keeps its width (flex: none) and one-line height, and its label
+     wraps only when the button alone is wider than its container, so a long
+     label on a narrow task page never widens the page. */
+  .button {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-block-size: var(--control-height);
+    min-inline-size: var(--tap-min);
+    max-inline-size: 100%;
+    padding-block: var(--space-0);
+    padding-inline: var(--space-3);
+    color: var(--on-coral);
+    font-family: var(--font-sans);
+    font-size: var(--step-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-2);
+    text-align: center;
+    text-decoration: none;
+    background-color: var(--coral);
+    border: none;
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-button);
+    cursor: pointer;
+    transition-property: background-color, box-shadow, color, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .button--h44 {
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-2-5);
+  }
+
+  .button--full {
+    inline-size: 100%;
+  }
+
+  .button--primary:hover {
+    box-shadow: var(--overlay-hover), var(--shadow-1);
+  }
+
+  .button--primary:active {
+    box-shadow: var(--overlay-active);
+  }
+
+  /* Mobile-first: below 48rem the secondary button is 44px with 14/20 text,
+     and 48px with 16/24 text from 48rem. */
+  .button--secondary {
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-2);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    color: var(--ink);
+    background-color: var(--button-tone);
+    box-shadow: var(--shadow-button);
+  }
+
+  .button--secondary:hover {
+    background-color: var(--button-tone-hover);
+    box-shadow: var(--shadow-1);
+  }
+
+  .button--secondary:active {
+    background-color: var(--button-tone-hover);
+    box-shadow: none;
+  }
+
+  .button--on-midnight {
+    padding-inline: var(--space-2-5);
+    color: var(--on-midnight);
+    background-color: var(--on-midnight-hover);
+    box-shadow: var(--shadow-button);
+  }
+
+  .button--on-midnight:hover {
+    background-color: var(--on-midnight-active);
+    box-shadow: var(--shadow-1);
+  }
+
+  .button--on-midnight:active {
+    background-color: var(--on-midnight-active);
+    box-shadow: none;
+  }
+
+  .button:focus-visible {
+    outline: var(--focus-width) solid var(--coral);
+    outline-offset: var(--focus-offset);
+  }
+
+  .button--on-midnight:focus-visible {
+    outline-color: var(--coral-lift);
+  }
+
+  .button--primary:disabled,
+  .button--primary:disabled:hover {
+    color: var(--ink-600);
+    background-color: var(--coral-tint);
+    box-shadow: none;
+  }
+
+  .button--secondary:disabled,
+  .button--secondary:disabled:hover {
+    color: var(--ink-600);
+    background-color: var(--wash);
+    box-shadow: none;
+  }
+
+  .button--on-midnight:disabled,
+  .button--on-midnight:disabled:hover {
+    color: var(--on-midnight-600);
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  .button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Loading is the disabled button with a turning spinner before its label,
+     in the label's colour. The owner shows it with the hidden attribute. */
+  .button :global(.button__spinner) {
+    box-sizing: border-box;
+    flex: none;
+    inline-size: var(--icon-sm);
+    block-size: var(--icon-sm);
+    border: var(--border-strong) solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: var(--radius-pill);
+    opacity: var(--spinner-opacity);
+    animation-name: button-spin;
+    animation-duration: var(--duration-spin);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  @keyframes button-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .button--secondary {
+      min-block-size: var(--control-height);
+      padding-inline: var(--space-2-5);
+      font-size: var(--step-2);
+      line-height: var(--leading-2);
+    }
+
+    .button--secondary.button--h44 {
+      min-block-size: var(--tap-min);
+    }
+  }
+
+  .button--xs {
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-1-5);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  /* The press moves the button down, only where motion is allowed. */
+  @media (prefers-reduced-motion: no-preference) {
+    .button:active:not(:disabled) {
+      transform: translateY(var(--press-shift));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .button {
+      transition-property: none;
+    }
+
+    .button :global(.button__spinner) {
+      animation-name: none;
+    }
+  }
+</style>

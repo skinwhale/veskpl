@@ -1,0 +1,1 @@
+- Source: `src/copy/resend-verification.ts` (English blob `8bb6662891f512cd2ed64c1775bbe8a594707701`)

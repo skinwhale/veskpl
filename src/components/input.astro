@@ -1,0 +1,84 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = HTMLAttributes<'input'> & {
+  invalid?: boolean;
+};
+
+const { class: className, invalid = false, ...attributes } = Astro.props;
+---
+
+<input
+  {...attributes}
+  class:list={['input', className]}
+  aria-invalid={invalid ? 'true' : undefined}
+/>
+
+<style>
+  .input {
+    box-sizing: border-box;
+    appearance: none;
+    width: 100%;
+    min-inline-size: 0;
+    block-size: var(--control-height);
+    padding-block: var(--space-0);
+    padding-inline: var(--space-2);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    background-color: var(--surface);
+    border: var(--border-thin) solid var(--field);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-button);
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  /* ink-600, not the drawn ink-300: ink-300 is 2.60:1 on surface in light
+     (founder-authorised 2026-10-26). Dark ink-600 is the drawn value. */
+  .input::placeholder {
+    color: var(--ink-600);
+  }
+
+  .input:hover {
+    border-color: var(--ink);
+  }
+
+  /* The drawn ring is a box shadow. The transparent outline is invisible in
+     normal rendering and becomes the focus indicator in forced-colours mode,
+     where box shadows are removed. */
+  .input:focus-visible {
+    border-color: var(--coral);
+    outline: var(--focus-width) solid transparent;
+    box-shadow: var(--ring-focus);
+  }
+
+  /* Invalid is a 2px border as well as the error colour, and the Field pairs
+     it with an icon and text, so it never relies on colour. The padding
+     drops by the extra border width, so the text does not move. */
+  .input[aria-invalid='true'] {
+    padding-inline: var(--control-inset-strong);
+    border-color: var(--error);
+    border-width: var(--border-strong);
+  }
+
+  .input[aria-invalid='true']:focus-visible {
+    box-shadow: var(--ring-focus-error);
+  }
+
+  .input:disabled {
+    color: var(--ink-600);
+    background-color: var(--paper);
+    border-color: var(--line);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .input {
+      transition-property: none;
+    }
+  }
+</style>

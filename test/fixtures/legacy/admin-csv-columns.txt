@@ -1,0 +1,13 @@
+// removed by E8-01
+
+**Per-row payload:**
+
+| `email` (raw) |
+| `email_normalised` |
+| `referral_tier`, `referral_code`, `confirmed_referrals` |
+| `category_preference`, `source` |
+| `marketing_consent_at`, `marketing_consent_version`, `marketing_consent_source` |
+| `access_window` |
+| `subslush_customer` |
+
+**E10-04 admin CSV encoding.**

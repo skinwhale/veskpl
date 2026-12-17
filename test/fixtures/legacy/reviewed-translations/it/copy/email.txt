@@ -1,0 +1,54 @@
+// removed by E2-07
+
+| `emailCopy.senderName` | Valstara | Valstara |
+| `emailCopy.wordmark` (from `layoutCopy.siteName`) | Valstara | Valstara |
+| `emailCopy.footer.legalLine` (from `layoutCopy.legalLine`) | Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong. | Valstara è un marchio commerciale di 3NITY Digital Limited, società registrata a Hong Kong. |
+| `emailCopy.footer.supportEmail` (from `layoutCopy.supportEmail`) | support@valstara.com | support@valstara.com |
+| `emailCopy.seed.subject` | `` (marker: string) => `Valstara delivery seed ${marker}` `` | `` (marker: string) => `Test di consegna Valstara ${marker}` `` |
+| `emailCopy.seed.text` | `` (marker: string) => `Valstara delivery seed ${marker}. This mailbox is used for delivery monitoring.` `` | `` (marker: string) => `Test di consegna Valstara ${marker}. Usiamo questa casella per controllare la consegna delle email.` `` |
+| `emailCopy.seed.broadcastText` | `` (marker: string, url: string) => `Valstara broadcast seed ${marker}. Link: ${url}` `` | `` (marker: string, url: string) => `Test di invio Valstara ${marker}. Link: ${url}` `` |
+| `emailCopy.seed.broadcastHtml` | `` (marker: string, url: string) => `<p>Valstara broadcast seed ${marker}.</p><a href="${url}">Valstara</a>` `` | `` (marker: string, url: string) => `<p>Test di invio Valstara ${marker}.</p><a href="${url}">Valstara</a>` `` |
+| `emailCopy.unsubscribe` | Unsubscribe from Valstara email | Annulla l'iscrizione alle email di Valstara |
+| `emailCopy.status` | View your waitlist status | Vedi il tuo stato nella lista d'attesa |
+| `emailCopy.referral` | Your referral link | Il tuo link di invito |
+| `emailCopy.trust` | How Valstara works | Come funziona Valstara |
+| `emailCopy.rules` | Read the giveaway rules that apply to these entries | Leggi il regolamento del giveaway che vale per queste partecipazioni |
+| `emailCopy.verify.subject` | Verify your Valstara email address | Conferma il tuo indirizzo email per Valstara |
+| `emailCopy.verify.preheader` | Confirm your email address to join the waitlist. | Conferma il tuo indirizzo email per entrare nella lista d'attesa. |
+| `emailCopy.verify.firstLine` | Verify your Valstara email address. | Conferma il tuo indirizzo email per Valstara. |
+| `emailCopy.verify.body` | Use the link below to confirm your place on the waitlist. | Usa il link qui sotto per confermare il tuo posto nella lista d'attesa. |
+| `emailCopy.verify.action` | Verify email address | Conferma l'indirizzo email |
+| `emailCopy.reminder.subject` | Reminder: verify your Valstara email address | Promemoria: conferma il tuo indirizzo email per Valstara |
+| `emailCopy.reminder.preheader` | Confirm your address if you still want to join the waitlist. | Conferma il tuo indirizzo se vuoi ancora entrare nella lista d'attesa. |
+| `emailCopy.reminder.firstLine` | Your Valstara email address is still unverified. | Il tuo indirizzo email per Valstara non è ancora confermato. |
+| `emailCopy.reminder.body` | Use the link below if you still want to join the waitlist. | Usa il link qui sotto se vuoi ancora entrare nella lista d'attesa. |
+| `emailCopy.reminder.action` | Verify email address | Conferma l'indirizzo email |
+| `emailCopy.welcome.subject` | Welcome to the Valstara waitlist | Ti diamo il benvenuto nella lista d'attesa di Valstara |
+| `emailCopy.welcome.preheader` | Your status link, referral link and current details. | Il tuo link personale, il tuo link di invito e i tuoi dati aggiornati. |
+| `emailCopy.welcome.firstLine` | Your place on the Valstara waitlist is confirmed. | Il tuo posto nella lista d'attesa di Valstara è confermato. |
+| `emailCopy.welcome.body` | Your current details are below. They may change as referrals verify. | Qui sotto trovi i tuoi dati aggiornati. Possono cambiare quando le persone che hai invitato confermano il loro indirizzo email. |
+| `emailCopy.welcome.referredByMember` | You joined because a friend invited you. If you'd like to do the same, here's your own link. | Sei qui grazie all'invito di una persona amica. Se vuoi fare lo stesso, ecco il tuo link. |
+| `emailCopy.milestone.subject` | Your Valstara referral rewards | I tuoi premi per gli inviti su Valstara |
+| `emailCopy.milestone.preheader` | Your coupons and early access, as they stand today. | I tuoi coupon e il tuo accesso anticipato, come sono oggi. |
+| `emailCopy.milestone.firstLine` | Here is where your referral rewards stand. | Ecco a che punto sono i tuoi premi per gli inviti. |
+| `emailCopy.statusLink.subject` | Your Valstara waitlist status link | Il tuo link personale per la lista d'attesa di Valstara |
+| `emailCopy.statusLink.preheader` | Your private link to view your waitlist status. | Il tuo link privato per vedere il tuo stato nella lista d'attesa. |
+| `emailCopy.statusLink.firstLine` | Here is your private waitlist status link. | Ecco il tuo link privato per vedere il tuo stato nella lista d'attesa. |
+| `emailCopy.statusLink.body` | This link expires 30 days after it was issued. You can request another if it expires. | Questo link scade 30 giorni dopo essere stato creato. Se scade, puoi chiederne un altro. |
+| `emailCopy.receipt.subject` | Your Valstara giveaway entry receipt | La ricevuta delle tue partecipazioni al giveaway di Valstara |
+| `emailCopy.receipt.preheader` | Your entries and the rules version that governs them. | Le tue partecipazioni e la versione del regolamento che vale per loro. |
+| `emailCopy.receipt.firstLine` | Your giveaway entries are recorded. | Abbiamo registrato le tue partecipazioni al giveaway. |
+| `emailCopy.receipt.count` | `` (entries: number, version: string) => `You have ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.` `` | `` (entries: number, version: string) => `Hai ${entries} ${entries === 1 ? 'partecipazione' : 'partecipazioni'} secondo la versione ${version} del regolamento.` `` |
+| `emailCopy.winner.subject` | Response needed for your provisional giveaway award | Serve una tua risposta per il premio provvisorio del giveaway |
+| `emailCopy.winner.preheader` | Complete the winner checks before the response deadline. | Completa i controlli per la vincita entro la scadenza per rispondere. |
+| `emailCopy.winner.firstLine` | You are a provisional Valstara giveaway winner. | Hai vinto in via provvisoria nel giveaway di Valstara. |
+| `emailCopy.winner.deadline` | `` (date: Date) => `Respond by ${date.toISOString()} to complete the winner checks in Section 9 of the giveaway rules.` `` | `` (date: Date) => `Rispondi entro ${date.toISOString()} per completare i controlli per la vincita previsti dalla sezione 9 del regolamento del giveaway.` `` |
+| `emailCopy.winner.action` | Respond to your provisional award | Rispondi per il tuo premio provvisorio |
+| `emailCopy.weekly.subject` | Your weekly Valstara waitlist update | Il tuo aggiornamento settimanale dalla lista d'attesa di Valstara |
+| `emailCopy.weekly.preheader` | This week’s leaderboard by confirmed referrals. | La classifica della settimana per inviti confermati. |
+| `emailCopy.weekly.firstLine` | Here is this week’s Valstara waitlist update. | Ecco l'aggiornamento di questa settimana dalla lista d'attesa di Valstara. |
+| `emailCopy.weekly.leaderboardHeading` | Top 10 by confirmed referrals | I primi 10 per inviti confermati |
+| `emailCopy.weekly.snapshotAsOf` | `` (asOf: string) => `Leaderboard as of ${asOf}.` `` | `` (asOf: string) => `Classifica aggiornata a: ${asOf}.` `` |
+| `emailCopy.weekly.empty` | No confirmed referrals are on the leaderboard yet. | In classifica non ci sono ancora inviti confermati. |
+| `emailCopy.weekly.entry` | `` (rank: number, handle: string, count: number) => `${rank}. ${handle}: ${count} confirmed ${count === 1 ? 'referral' : 'referrals'}` `` | `` (rank: number, handle: string, count: number) => `${rank}. ${handle}: ${count} ${count === 1 ? 'invito confermato' : 'inviti confermati'}` `` |
+| `emailCopy.weekly.noteHeading` | A note from the founder: | Due righe da chi ha fondato Valstara: |

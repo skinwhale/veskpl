@@ -1,0 +1,296 @@
+name: velskins-prelaunch-production
+
+services:
+  # E12-04: the pinned Alpine base production already ran, plus pgBackRest.
+  # WAL is archived continuously to the R2 repository and forced out at least
+  # every five minutes; the host's systemd timers take the full and
+  # differential backups (infra/backups/systemd). Each object-store request
+  # costs a round trip, so small files are bundled and four processes work
+  # in parallel: unbundled and serial, a 41 MB full backup took 8 minutes.
+  postgres:
+    build:
+      context: ../backups
+      dockerfile: postgres-pgbackrest-production.Dockerfile
+    image: velskins-postgres-pgbackrest:production
+    restart: unless-stopped
+    command:
+      [
+        'postgres',
+        '-c',
+        'archive_mode=on',
+        '-c',
+        'archive_command=pgbackrest --stanza=velskins archive-push %p',
+        '-c',
+        'archive_timeout=300',
+        '-c',
+        'wal_level=replica',
+      ]
+    environment:
+      POSTGRES_DB: velskins_waitlist
+      POSTGRES_USER: ${VELSKINS_DB_USER:?VELSKINS_DB_USER is required}
+      POSTGRES_PASSWORD: ${VELSKINS_DB_PASSWORD:?VELSKINS_DB_PASSWORD is required}
+      UMAMI_DB_NAME: umami
+      UMAMI_DB_USER: ${UMAMI_DB_USER:?UMAMI_DB_USER is required}
+      UMAMI_DB_PASSWORD: ${UMAMI_DB_PASSWORD:?UMAMI_DB_PASSWORD is required}
+      PGBACKREST_PG1_USER: ${VELSKINS_DB_USER:?VELSKINS_DB_USER is required}
+      PGBACKREST_PROCESS_MAX: '4'
+      PGBACKREST_REPO1_BUNDLE: 'y'
+      PGBACKREST_REPO1_CIPHER_PASS: ${PGBACKREST_REPO1_CIPHER_PASS:?PGBACKREST_REPO1_CIPHER_PASS is required}
+      PGBACKREST_REPO1_TYPE: s3
+      PGBACKREST_REPO1_PATH: /pgbackrest
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_R2_BUCKET:?BACKUP_R2_BUCKET is required}
+      PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_R2_ENDPOINT:?BACKUP_R2_ENDPOINT is required}
+      PGBACKREST_REPO1_S3_KEY: ${BACKUP_R2_ACCESS_KEY_ID:?BACKUP_R2_ACCESS_KEY_ID is required}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_R2_SECRET_ACCESS_KEY:?BACKUP_R2_SECRET_ACCESS_KEY is required}
+      PGBACKREST_REPO1_S3_REGION: auto
+      PGBACKREST_REPO1_S3_URI_STYLE: path
+    volumes:
+      - postgres-production-data:/var/lib/postgresql/data
+      - ./init-umami-db.sh:/docker-entrypoint-initdb.d/init-umami-db.sh:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" && pg_isready -h 127.0.0.1 -U "$$UMAMI_DB_USER" -d "$$UMAMI_DB_NAME"',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
+    memswap_limit: ${POSTGRES_MEM_LIMIT:-512m}
+    # outbound: archive-push and backups reach R2 over HTTPS. No port is
+    # published; the database still listens only on the internal network.
+    networks:
+      - backend
+      - outbound
+
+  migrate:
+    image: ${VELSKINS_IMAGE:?VELSKINS_IMAGE must be a SHA-tagged GHCR image}
+    restart: 'no'
+    command:
+      [
+        'node',
+        './src/server/db/run-migrations.ts',
+        '${VELSKINS_RELEASE:?VELSKINS_RELEASE is required}',
+      ]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://${VELSKINS_DB_USER:?VELSKINS_DB_USER is required}:${VELSKINS_DB_PASSWORD:?VELSKINS_DB_PASSWORD is required}@postgres:5432/velskins_waitlist
+      VELSKINS_APP_DB_PASSWORD: ${VELSKINS_APP_DB_PASSWORD:?VELSKINS_APP_DB_PASSWORD is required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: ${MIGRATION_MEM_LIMIT:-768m}
+    memswap_limit: ${MIGRATION_MEM_LIMIT:-768m}
+    networks:
+      - backend
+
+  app:
+    image: ${VELSKINS_IMAGE:?VELSKINS_IMAGE must be a SHA-tagged GHCR image}
+    restart: unless-stopped
+    environment:
+      ADMIN_CREDENTIAL: ${ADMIN_CREDENTIAL:?ADMIN_CREDENTIAL is required}
+      ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:?ADMIN_TOTP_SECRET is required}
+      DATABASE_URL: postgresql://velskins_app:${VELSKINS_APP_DB_PASSWORD:?VELSKINS_APP_DB_PASSWORD is required}@postgres:5432/velskins_waitlist
+      EMAIL_BASE_URL: ${EMAIL_BASE_URL:?EMAIL_BASE_URL is required}
+      EMAIL_TOKEN_SECRET: ${EMAIL_TOKEN_SECRET:?EMAIL_TOKEN_SECRET is required}
+      WEEKLY_SEND_UTC: ${WEEKLY_SEND_UTC:?WEEKLY_SEND_UTC is required}
+      PARTNER_DIGEST_CADENCE: ${PARTNER_DIGEST_CADENCE:-monthly}
+      PARTNER_DIGEST_SEND_UTC: ${PARTNER_DIGEST_SEND_UTC:-09:00}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?TURNSTILE_SECRET_KEY is required}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      IP_VELOCITY_THRESHOLD: ${IP_VELOCITY_THRESHOLD:-10}
+      IP_VELOCITY_WINDOW_MINUTES: ${IP_VELOCITY_WINDOW_MINUTES:-60}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_LIST_ID: ${BREVO_LIST_ID:-}
+      BREVO_SENDING_DOMAIN: ${BREVO_SENDING_DOMAIN:-}
+      REFERRAL_ATTRIBUTION_BASELINE_DAYS: ${REFERRAL_ATTRIBUTION_BASELINE_DAYS:-7}
+      REFERRAL_ATTRIBUTION_COHORT_HOURS: ${REFERRAL_ATTRIBUTION_COHORT_HOURS:-24}
+      REFERRAL_ATTRIBUTION_DROP_PERCENT: ${REFERRAL_ATTRIBUTION_DROP_PERCENT:-50}
+      REFERRAL_ATTRIBUTION_MINIMUM_SIGNUPS: ${REFERRAL_ATTRIBUTION_MINIMUM_SIGNUPS:-50}
+      GIVEAWAY_SANCTIONED_COUNTRIES: ${GIVEAWAY_SANCTIONED_COUNTRIES:-}
+      GIVEAWAY_SUBSTITUTION_DAYS: ${GIVEAWAY_SUBSTITUTION_DAYS:-14}
+      RESEND_TIER: ${RESEND_TIER:-free}
+      RESEND_DAILY_CAP: ${RESEND_DAILY_CAP:-100}
+      BREVO_TIER: ${BREVO_TIER:-free}
+      BREVO_DAILY_CAP: ${BREVO_DAILY_CAP:-300}
+      IP_PREFIX_PEPPER: ${IP_PREFIX_PEPPER:?IP_PREFIX_PEPPER is required}
+      REFERRAL_SIGNING_SECRET: ${REFERRAL_SIGNING_SECRET:?REFERRAL_SIGNING_SECRET is required}
+      RESEND_API_KEY: ${RESEND_API_KEY:?RESEND_API_KEY is required}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:?RESEND_WEBHOOK_SECRET is required}
+      BREVO_WEBHOOK_TOKEN: ${BREVO_WEBHOOK_TOKEN:?BREVO_WEBHOOK_TOKEN is required}
+      RESEND_WEBHOOK_GAP_MINUTES: ${RESEND_WEBHOOK_GAP_MINUTES:-120}
+      RESEND_DKIM_EXPECTED_VALUE: ${RESEND_DKIM_EXPECTED_VALUE:?RESEND_DKIM_EXPECTED_VALUE is required}
+      RESEND_KEY_MODE: ${RESEND_KEY_MODE:?RESEND_KEY_MODE is required}
+      RESEND_RSEND_CNAME_EXPECTED_TARGET: ${RESEND_RSEND_CNAME_EXPECTED_TARGET:?RESEND_RSEND_CNAME_EXPECTED_TARGET is required}
+      RESEND_SEND_CNAME_EXPECTED_TARGET: ${RESEND_SEND_CNAME_EXPECTED_TARGET:?RESEND_SEND_CNAME_EXPECTED_TARGET is required}
+      RESEND_SENDING_DOMAIN: ${RESEND_SENDING_DOMAIN:?RESEND_SENDING_DOMAIN is required}
+      VERIFICATION_RATE_BASELINE_DAYS: ${VERIFICATION_RATE_BASELINE_DAYS:-7}
+      VERIFICATION_RATE_COHORT_HOURS: ${VERIFICATION_RATE_COHORT_HOURS:-24}
+      VERIFICATION_RATE_COLLAPSE_PERCENT: ${VERIFICATION_RATE_COLLAPSE_PERCENT:-50}
+      VERIFICATION_RATE_MINIMUM_SIGNUPS: ${VERIFICATION_RATE_MINIMUM_SIGNUPS:-50}
+      ASTRO_TELEMETRY_DISABLED: '1'
+      HOST: '0.0.0.0'
+      NODE_ENV: production
+      WAITLIST_LIVE_AT: ${WAITLIST_LIVE_AT:-}
+      DRAND_CHAIN_HASH: ${DRAND_CHAIN_HASH:-}
+      DRAND_CHAIN_PUBLIC_KEY: ${DRAND_CHAIN_PUBLIC_KEY:-}
+      DRAND_RELAY_URLS: ${DRAND_RELAY_URLS:-}
+      P1_ALERT_WEBHOOK_TOKEN: ${P1_ALERT_WEBHOOK_TOKEN:?P1_ALERT_WEBHOOK_TOKEN is required}
+      P1_ALERT_WEBHOOK_URL: ${P1_ALERT_WEBHOOK_URL:?P1_ALERT_WEBHOOK_URL is required}
+      PORT: '4321'
+      VELSKINS_RELEASE: ${VELSKINS_RELEASE:?VELSKINS_RELEASE is required}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: ${APP_MEM_LIMIT:-768m}
+    memswap_limit: ${APP_MEM_LIMIT:-768m}
+    networks:
+      - backend
+      - outbound
+
+  maintenance:
+    image: ${VELSKINS_IMAGE:?VELSKINS_IMAGE must be a SHA-tagged GHCR image}
+    restart: unless-stopped
+    command: ['node', './src/server/subscriber/run-maintenance.ts']
+    environment:
+      DATABASE_URL: postgresql://velskins_app:${VELSKINS_APP_DB_PASSWORD:?VELSKINS_APP_DB_PASSWORD is required}@postgres:5432/velskins_waitlist
+      EMAIL_BASE_URL: ${EMAIL_BASE_URL:?EMAIL_BASE_URL is required}
+      EMAIL_TOKEN_SECRET: ${EMAIL_TOKEN_SECRET:?EMAIL_TOKEN_SECRET is required}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_LIST_ID: ${BREVO_LIST_ID:-}
+      BREVO_SENDING_DOMAIN: ${BREVO_SENDING_DOMAIN:-}
+      WEEKLY_SEND_UTC: ${WEEKLY_SEND_UTC:?WEEKLY_SEND_UTC is required}
+      PARTNER_DIGEST_CADENCE: ${PARTNER_DIGEST_CADENCE:-monthly}
+      PARTNER_DIGEST_SEND_UTC: ${PARTNER_DIGEST_SEND_UTC:-09:00}
+      IP_VELOCITY_THRESHOLD: ${IP_VELOCITY_THRESHOLD:-10}
+      IP_VELOCITY_WINDOW_MINUTES: ${IP_VELOCITY_WINDOW_MINUTES:-60}
+      NODE_ENV: production
+      RESEND_API_KEY: ${RESEND_API_KEY:?RESEND_API_KEY is required}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:?RESEND_WEBHOOK_SECRET is required}
+      BREVO_WEBHOOK_TOKEN: ${BREVO_WEBHOOK_TOKEN:?BREVO_WEBHOOK_TOKEN is required}
+      RESEND_WEBHOOK_GAP_MINUTES: ${RESEND_WEBHOOK_GAP_MINUTES:-120}
+      RESEND_DKIM_EXPECTED_VALUE: ${RESEND_DKIM_EXPECTED_VALUE:?RESEND_DKIM_EXPECTED_VALUE is required}
+      RESEND_KEY_MODE: ${RESEND_KEY_MODE:?RESEND_KEY_MODE is required}
+      RESEND_RSEND_CNAME_EXPECTED_TARGET: ${RESEND_RSEND_CNAME_EXPECTED_TARGET:?RESEND_RSEND_CNAME_EXPECTED_TARGET is required}
+      RESEND_SEND_CNAME_EXPECTED_TARGET: ${RESEND_SEND_CNAME_EXPECTED_TARGET:?RESEND_SEND_CNAME_EXPECTED_TARGET is required}
+      RESEND_SENDING_DOMAIN: ${RESEND_SENDING_DOMAIN:?RESEND_SENDING_DOMAIN is required}
+      SEED_TEST_CONFIG_PATH: ${SEED_TEST_CONFIG_PATH:-}
+      WAITLIST_LIVE_AT: ${WAITLIST_LIVE_AT:-}
+      DRAND_CHAIN_HASH: ${DRAND_CHAIN_HASH:-}
+      DRAND_CHAIN_PUBLIC_KEY: ${DRAND_CHAIN_PUBLIC_KEY:-}
+      DRAND_RELAY_URLS: ${DRAND_RELAY_URLS:-}
+      P1_ALERT_WEBHOOK_TOKEN: ${P1_ALERT_WEBHOOK_TOKEN:?P1_ALERT_WEBHOOK_TOKEN is required}
+      P1_ALERT_WEBHOOK_URL: ${P1_ALERT_WEBHOOK_URL:?P1_ALERT_WEBHOOK_URL is required}
+      VERIFICATION_RATE_BASELINE_DAYS: ${VERIFICATION_RATE_BASELINE_DAYS:-7}
+      VERIFICATION_RATE_COHORT_HOURS: ${VERIFICATION_RATE_COHORT_HOURS:-24}
+      VERIFICATION_RATE_COLLAPSE_PERCENT: ${VERIFICATION_RATE_COLLAPSE_PERCENT:-50}
+      VERIFICATION_RATE_MINIMUM_SIGNUPS: ${VERIFICATION_RATE_MINIMUM_SIGNUPS:-50}
+      REFERRAL_ATTRIBUTION_BASELINE_DAYS: ${REFERRAL_ATTRIBUTION_BASELINE_DAYS:-7}
+      REFERRAL_ATTRIBUTION_COHORT_HOURS: ${REFERRAL_ATTRIBUTION_COHORT_HOURS:-24}
+      REFERRAL_ATTRIBUTION_DROP_PERCENT: ${REFERRAL_ATTRIBUTION_DROP_PERCENT:-50}
+      REFERRAL_ATTRIBUTION_MINIMUM_SIGNUPS: ${REFERRAL_ATTRIBUTION_MINIMUM_SIGNUPS:-50}
+      GIVEAWAY_SANCTIONED_COUNTRIES: ${GIVEAWAY_SANCTIONED_COUNTRIES:-}
+      GIVEAWAY_SUBSTITUTION_DAYS: ${GIVEAWAY_SUBSTITUTION_DAYS:-14}
+      RESEND_TIER: ${RESEND_TIER:-free}
+      RESEND_DAILY_CAP: ${RESEND_DAILY_CAP:-100}
+      BREVO_TIER: ${BREVO_TIER:-free}
+      BREVO_DAILY_CAP: ${BREVO_DAILY_CAP:-300}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ${SEED_TEST_SECRETS_HOST_DIR:-/var/lib/velskins/seed-secrets}:/run/seed-secrets:ro
+    # Healthy while the worker's heartbeat file is under two minutes old (QA
+    # gate 7, G7-1-I2). Compose does not restart an unhealthy container: the
+    # app's stale-heartbeat P1 is the recovery signal.
+    healthcheck:
+      test: ['CMD', 'node', './src/server/subscriber/heartbeat-check.ts']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: ${MAINTENANCE_MEM_LIMIT:-128m}
+    memswap_limit: ${MAINTENANCE_MEM_LIMIT:-128m}
+    networks:
+      - backend
+      - outbound
+
+  umami:
+    image: ghcr.io/umami-software/umami:3.3.0
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgresql://${UMAMI_DB_USER:?UMAMI_DB_USER is required}:${UMAMI_DB_PASSWORD:?UMAMI_DB_PASSWORD is required}@postgres:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?UMAMI_APP_SECRET is required}
+      DISABLE_TELEMETRY: '1'
+      PRIVATE_MODE: '1'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'curl --fail http://localhost:3000/api/heartbeat']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    mem_limit: ${UMAMI_MEM_LIMIT:-768m}
+    memswap_limit: ${UMAMI_MEM_LIMIT:-768m}
+    networks:
+      - backend
+
+  caddy:
+    image: caddy:2.11.4-alpine
+    restart: unless-stopped
+    environment:
+      SITE_HOST: ${SITE_HOST:-velskins.com}
+    ports:
+      - '${CADDY_BIND_ADDRESS:-0.0.0.0}:${CADDY_HTTP_PORT:-80}:80'
+      - '${CADDY_BIND_ADDRESS:-0.0.0.0}:${CADDY_HTTPS_PORT:-443}:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    secrets:
+      - caddy_origin_cert
+      - caddy_origin_key
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '--quiet',
+          '--tries=1',
+          '--spider',
+          'http://127.0.0.1:2019/config/',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: ${CADDY_MEM_LIMIT:-128m}
+    memswap_limit: ${CADDY_MEM_LIMIT:-128m}
+    networks:
+      - edge
+      - backend
+
+networks:
+  edge:
+  backend:
+    internal: true
+  outbound:
+
+secrets:
+  caddy_origin_cert:
+    file: ${CADDY_ORIGIN_CERT_PATH:?CADDY_ORIGIN_CERT_PATH is required}
+  caddy_origin_key:
+    file: ${CADDY_ORIGIN_KEY_PATH:?CADDY_ORIGIN_KEY_PATH is required}
+
+volumes:
+  caddy-config:
+  caddy-data:
+  postgres-production-data:

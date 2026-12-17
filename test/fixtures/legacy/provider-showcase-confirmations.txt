@@ -1,0 +1,39 @@
+// removed by E2-01
+
+| Catalogue confirmation | Every provider below is confirmed for the launch catalogue by **Boris Lovrenovic, 2026-10-25** |
+### AI tools — `ai`
+| ChatGPT | `chatgpt.svg` | `#000000` | 1,739 | |
+| Gemini | `gemini.svg` | `#3186ff` | 8,712 | |
+| Perplexity | `perplexity.svg` | `#13343b` | 4,476 | Withdrawn 2026-11-25 (founder) |
+| Cursor | `cursor.svg` | `#26241e` | 6,200 | |
+| Bolt.new | `bolt-new.svg` | `#000000` | 3,868 | |
+| Lovable | `lovable.svg` | `#18181b` | 5,289 | |
+| n8n | `n8n.svg` | `#ea4b71` | 2,911 | |
+### Streaming and subscriptions — `subscriptions`
+| Spotify | `spotify.svg` | `#1ed760` | 2,778 |
+| YouTube Premium | `youtube-premium.svg` | `#ff0000` | 3,569 |
+| Prime Video | `prime-video.svg` | `#00a8e1` | 8,712 |
+| Netflix | `netflix.svg` | `#d81f26` | 1,118 |
+| Apple Music | `apple-music.svg` | `#fb5c74` | 3,365 |
+| Apple TV | `apple-tv.svg` | `#0d0d0d` | 1,478 |
+| Crunchyroll | `crunchyroll.svg` | `#f78b24` | 142,830 |
+| Discord | `discord.svg` | `#5865f2` | 2,039 |
+| Duolingo | `duolingo.svg` | `#78c800` | 3,447 |
+| LinkedIn | `linkedin.svg` | `#0a66c2` | 1,919 |
+| MyFitnessPal | `myfitnesspal.svg` | `#0066ee` | 7,472 |
+| PlayStation | `playstation.svg` | `#1f1f1f` | 4,776 |
+| Xbox | `xbox.svg` | `#000000` | 4,102 |
+### Software — `software`
+| Microsoft | `microsoft.svg` | `#f35325` | 272 |
+| Figma | `figma.svg` | `#ff7262` | 786 |
+| Canva | `canva.svg` | `#00c4cc` | 15,727 |
+| CapCut | `capcut.svg` | `#000000` | 3,451 |
+| Notion | `notion.svg` | `#000000` | 1,578 |
+| Dropbox | `dropbox.svg` | `#0061ff` | 3,916 |
+| NordVPN | `nordvpn.svg` | `#4580ff` | 2,116 |
+| Norton | `norton.svg` | `#fbde2a` | 3,448 |
+| Kaspersky | `kaspersky.svg` | `#009982` | 2,395 |
+| Adobe Creative Cloud | `adobe-creative-cloud.svg` | `#fb3f00` | 57,703 |
+| Microsoft 365 | `microsoft-365.svg` | `#2d3f80` | 6,416 |
+| CyberGhost | `cyberghost.svg` | `#ffcc00` | 4,725 |
+### In-game currency — `in_game_currency`

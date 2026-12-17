@@ -1,0 +1,5 @@
+// removed by E2-07
+
+| Subject | `emailCopy.milestone.subject` | Your Valstara referral rewards | Dina värvningsbelöningar hos Valstara |
+| Preheader | `emailCopy.milestone.preheader` | Your coupons and early access, as they stand today. | Dina kuponger och din tidiga tillgång, som de ser ut i dag. |
+| Body | `emailCopy.milestone.firstLine` | Here is where your referral rewards stand. | Så här ser dina värvningsbelöningar ut just nu. |

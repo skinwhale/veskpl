@@ -1,0 +1,26 @@
+// removed by E2-07
+
+| `dsrCopy.title` | Your data | Tus datos |
+| `dsrCopy.description` | Request a copy of your data or erase your waitlist record. | Pide una copia de tus datos o borra tu registro en la lista de espera. |
+| `dsrCopy.export.heading` | Download your data | Descarga tus datos |
+| `dsrCopy.export.body` | Confirm to download the data held about your waitlist record. | Confirma para descargar los datos que guardamos sobre tu registro en la lista de espera. |
+| `dsrCopy.export.button` | Download my data | Descargar mis datos |
+| `dsrCopy.export.subject` | Your data export link | Tu enlace para descargar tus datos |
+| `dsrCopy.export.preheader` | Confirm your request to download your data. | Confirma tu solicitud para descargar tus datos. |
+| `dsrCopy.delete.heading` | Erase your data | Borra tus datos |
+| `dsrCopy.delete.body` | Confirm to stop processing your waitlist record and request erasure. The privacy notice explains the retained award records, backups and delivery logs. | Al confirmar, dejamos de tratar tu registro en la lista de espera y pides su borrado. La política de privacidad explica qué registros de la adjudicación de premios, copias de seguridad y registros de envío conservamos. |
+| `dsrCopy.delete.button` | Request erasure | Pedir el borrado |
+| `dsrCopy.delete.subject` | Confirm your erasure request | Confirma tu solicitud de borrado |
+| `dsrCopy.delete.preheader` | Confirm your request to erase your waitlist record. | Confirma tu solicitud para borrar tu registro en la lista de espera. |
+| `dsrCopy.emailBody` | Use this link to confirm your request. It is valid for 24 hours. If you did not request it, no action is needed. | Usa este enlace para confirmar tu solicitud. Es válido durante 24 horas. Si no la has pedido tú, no tienes que hacer nada. |
+| `dsrCopy.accepted` | If this address has a waitlist record, we will email a confirmation link. | Si esta dirección tiene un registro en la lista de espera, te enviaremos por email un enlace de confirmación. |
+| `dsrCopy.pending` | If your erasure request was confirmed, processing has stopped and deletion is in progress. | Si confirmaste tu solicitud de borrado, ya hemos dejado de tratar tus datos y el borrado está en curso. |
+| `dsrCopy.exportUsed` | This link has already been used. Request another link if you need a new copy. | Este enlace ya se ha usado. Pide otro enlace si necesitas una copia nueva. |
+| `dsrCopy.invalid` | This link is not available. Request another link using your email address. | Este enlace no está disponible. Pide otro enlace con tu dirección de email. |
+| `dsrCopy.unavailable` | We cannot complete this request right now. Please try again shortly. | Ahora mismo no podemos completar esta solicitud. Vuelve a intentarlo en unos minutos. |
+| `dsrCopy.rateLimited` | Too many attempts. Please try again in 15 minutes. | Demasiados intentos. Vuelve a intentarlo dentro de 15 minutos. |
+| `dsrCopy.challengeFailed` | That did not go through. Please try again. | No se ha podido enviar. Vuelve a intentarlo. |
+| `dsrCopy.request` | Email me a confirmation link | Enviarme un enlace de confirmación |
+| `dsrCopy.email` | Email address | Dirección de email |
+| `dsrCopy.noJavaScript` | Enable JavaScript to request a confirmation link. | Activa JavaScript para pedir un enlace de confirmación. |
+| `dsrCopy.privacy` | Read the privacy notice | Leer la política de privacidad |

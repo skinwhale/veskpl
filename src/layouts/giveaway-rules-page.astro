@@ -1,0 +1,102 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import DocumentPage from './document-page.astro';
+import EnglishBinding from '../components/languages/english-binding.astro';
+import Icon from '../components/icon.astro';
+import { giveawayRulesCopy as englishGiveawayRulesCopy } from '../copy/giveaway-rules.ts';
+import { seoCopy } from '../copy/seo.ts';
+import { currentRules } from '../server/giveaway/rules-catalog.ts';
+import type { RulesRevision } from '../server/giveaway/rules.ts';
+import { contentsFromRenderedHtml } from '../server/content/contents.ts';
+import { languageMarkdown } from '../server/languages/content.ts';
+import { languagePath, normalPagePath } from '../server/languages/routes.ts';
+import {
+  canonicalUrl,
+  jsonLd,
+  rulesPageData,
+  rulesPageMetadata,
+} from '../server/seo.ts';
+import { pageCopy } from '../server/languages/copy.ts';
+import { localPageHref } from '../server/languages/routes.ts';
+
+const { giveawayRulesCopy } = pageCopy(
+  Astro.locals.pageLanguage,
+  'giveaway-rules',
+  { giveawayRulesCopy: englishGiveawayRulesCopy },
+);
+
+interface Props {
+  revision: RulesRevision;
+}
+
+const { revision } = Astro.props;
+const language = Astro.locals.pageLanguage?.language ?? 'en';
+const path = normalPagePath(Astro.url.pathname);
+const translated = await languageMarkdown(
+  Astro.locals.pageLanguage,
+  `giveaway-rules/${revision.rulesVersion}.md`,
+);
+const archived = revision.rulesVersion !== currentRules().rulesVersion;
+const metadata = rulesPageMetadata(
+  {
+    ...revision,
+    ...(translated === null
+      ? {}
+      : {
+          title: translated.data.title,
+          description: translated.data.description,
+        }),
+  },
+  path === '/giveaway/rules',
+  pageCopy(Astro.locals.pageLanguage, 'seo', { seoCopy }).seoCopy,
+);
+const structuredData = rulesPageData(revision, path);
+const html = translated?.html ?? revision.html;
+---
+
+<BaseLayout title={metadata.title} description={metadata.description}>
+  {archived && <meta slot="head" name="robots" content="noindex" />}
+  <script
+    is:inline
+    slot="head"
+    type="application/ld+json"
+    set:html={jsonLd({
+      ...structuredData,
+      name: metadata.title,
+      url: canonicalUrl(languagePath(language, path)),
+    })}
+  />
+  <DocumentPage
+    kind="rules"
+    summary={translated?.data.description ?? revision.description}
+    contents={contentsFromRenderedHtml(html)}
+  >
+    {
+      archived && (
+        <aside
+          slot="notice"
+          class="rules-archived-notice"
+          data-archived-rules-notice
+        >
+          <Icon name="history" size="base" />
+          <p>
+            {giveawayRulesCopy.archivedNoticeBeforeLink}
+            <a
+              href={localPageHref(Astro.locals.pageLanguage, '/giveaway/rules')}
+            >
+              {giveawayRulesCopy.archivedNoticeLink}
+            </a>
+            {giveawayRulesCopy.archivedNoticeAfterLink}
+          </p>
+        </aside>
+      )
+    }
+    <EnglishBinding />
+    <article
+      class="document__prose"
+      data-rules-version={revision.rulesVersion}
+      data-rules-sha256={translated === null ? revision.sha256 : undefined}
+      set:html={html}
+    />
+  </DocumentPage>
+</BaseLayout>

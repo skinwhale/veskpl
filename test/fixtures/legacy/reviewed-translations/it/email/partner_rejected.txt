@@ -1,0 +1,6 @@
+// removed by E2-07
+
+| Subject | `partnersCopy.email.rejected.subject` | Your Valstara partner application | La tua candidatura come partner Valstara |
+| Preheader | `partnersCopy.email.rejected.preheader` | Thank you for applying to the partner programme. | Grazie per la tua candidatura al programma partner. |
+| Body | `partnersCopy.email.rejected.firstLine` | Thank you for applying to the Valstara partner programme. | Grazie per la tua candidatura al programma partner di Valstara. |
+| Body | `partnersCopy.email.rejected.body` | We are not able to offer you a partnership this time. Your waitlist place is unchanged, and you are welcome to apply again later. | Questa volta non possiamo offrirti una collaborazione. Il tuo posto nella lista d'attesa non cambia, e puoi candidarti di nuovo più avanti. |

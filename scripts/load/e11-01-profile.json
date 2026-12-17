@@ -1,0 +1,17 @@
+{
+  "signupRate": 20,
+  "signupSeconds": 600,
+  "burstRate": 50,
+  "burstSeconds": 60,
+  "leaderboardRate": 200,
+  "leaderboardSeconds": 120,
+  "referralLandingRate": 200,
+  "leaderboardPageRate": 200,
+  "pageSeconds": 120,
+  "referralCodes": 200,
+  "hostileRate": 20,
+  "hostileSeconds": 10,
+  "exportRows": 50000,
+  "maxFiveHundreds": 0,
+  "memorySampleSeconds": 5
+}

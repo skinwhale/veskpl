@@ -1,0 +1,72 @@
+// removed by E6-02
+
+## The attribution hand-over (E11.7-14)
+
+#### `partner` records
+
+| Field | Definition |
+|---|---|
+| `partner_id` | The partner's identifier. A `referral` record's `partner_id` names it |
+| `subscriber_id` | The partner's own member record. The partner's own referrals have it as `referrer_subscriber_id` |
+| `legal_name` | The full name given in the application, as on the contract |
+| `email` | The partner's address as entered |
+| `email_normalised` | The partner's normalised address: the customer import key |
+| `country` | The country of residence given for the contract (ISO 3166-1 alpha-2). The only country this repository holds outside a giveaway award (ADR-026) |
+| `partner_type` | `standard`, `student_ambassador` or `creator` |
+| `status` | `active`, `paused` or `terminated` at export. Only `active` codes redirect |
+| `partner_code` | The partner's registered code, served at `/r/{CODE}` |
+| `member_code` | The partner's own member referral code |
+| `approved_at` | When the founder approved the application |
+| `contract_signed_at` | The date the partner contract was signed |
+| `contract_version` | The version of the contract signed |
+| `founding_partner` | Always `true`: every exported partner was accepted during the pre-launch campaign, so the pre-launch commission terms below apply |
+| `display_name` | The partner's optional display name from their dashboard, or null |
+
+#### `referral` records
+
+| Field | Definition |
+|---|---|
+| `edge_id` | The referral's identifier |
+| `referred_subscriber_id` | The referred person's member record |
+| `referred_email` | The referred person's address as entered |
+| `referred_email_normalised` | The referred person's customer import key |
+| `referrer_subscriber_id` | The referrer's member record |
+| `referrer_email_normalised` | The referrer's customer import key |
+| `referrer_type` | `partner` for a partner referral, credited to `partner_id`; `member` for a member referral |
+| `partner_id` | The credited partner on a partner referral; null on a member referral |
+| `partner_code` | The credited partner's code on a partner referral; null on a member referral |
+| `attribution_method` | `link` (a referral link or `/r/` code), `code` (a code typed at signup) or `retroactive` (a confirmed referral the person made before becoming an active partner, credited to them at activation) |
+| `signup_at` | When the referred person signed up. The pre-launch commission terms cover a customer whose partner referral exists in this export |
+| `confirmed_at` | When the referred person confirmed their address, which made the referral count |
+| `voided` | `true` when the founder voided the referral: it counts for nothing, earns no coupon, wave, commission, credit or welcome discount, and is kept only as a record |
+| `voided_at` | When it was voided, or null |
+| `void_reason` | The founder's reason for the void, or null |
+| `referred_access_window` | The referred person's early-access wave, `wave-1` to `wave-4` |
+| `referred_early_access` | Whether the referred person is in wave 1, which opens after awards resolve and handover is verified |
+| `welcome_discount_pct` | The referred person's welcome discount on their first order: 10, 15 or 20, on a partner referral that is not voided; null otherwise |
+| `welcome_discount_expires_at` | When that welcome discount expires, or null |
+
+#### `coupon` records
+
+| Field | Definition |
+|---|---|
+| `coupon_id` | The coupon's identifier, the same as in the customer handoff's `held_coupon` record |
+| `subscriber_id` | The member who owns it, the referrer |
+| `email_normalised` | The owner's customer import key |
+| `coupon_number` | Its place in the ladder: 1, 2 or 3 |
+| `percent` | Its discount, 5% to 30% |
+| `state` | Always `held` |
+| `expires_at` | When it expires |
+
+#### `welcome_discount` records
+
+| Field | Definition |
+|---|---|
+| `subscriber_id` | The member who owns the welcome discount |
+| `email` | Their address as entered |
+| `email_normalised` | Their customer import key |
+| `welcome_discount_pct` | Their welcome discount on their first order: 10, 15 or 20 |
+| `wave_one` | Always `true`: they keep the wave-1 place that came with it |
+| `expires_at` | When it expires |
+
+default 2027-12-12, so 2032-12-12T00:00:00.000Z

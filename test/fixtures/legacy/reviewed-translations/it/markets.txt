@@ -1,0 +1,22 @@
+// removed by E2-01
+
+| GB | United Kingdom | Regno Unito | |
+| DE | Germany | Germania | |
+| ES | Spain | Spagna | |
+| FR | France | Francia | |
+| IT | Italy | Italia | |
+| PL | Poland | Polonia | |
+| RO | Romania | Romania | |
+| SE | Sweden | Svezia | |
+| NO | Norway | Norvegia | |
+| DK | Denmark | Danimarca | |
+| FI | Finland | Finlandia | |
+| CH | Switzerland | Svizzera | |
+| NL | Netherlands | Paesi Bassi | |
+| HR | Croatia | Croazia | |
+| IE | Ireland | Irlanda | |
+| AT | Austria | Austria | |
+| PT | Portugal | Portogallo | |
+| CA | Canada | Canada | |
+| US | United States | Stati Uniti | |
+| AU | Australia | Australia | |

@@ -1,0 +1,1 @@
+- Source: `src/copy/landing.ts` (English blob `057c5a0dca236ebe9bbe79243f5ae007ad014704`)

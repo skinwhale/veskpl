@@ -1,0 +1,10 @@
+// removed by E2-07
+
+| `legalPageCopy.terms.title` | Waitlist terms | Villkor för väntelistan |
+| `legalPageCopy.terms.description` | Terms for the Valstara pre-launch waitlist. | Villkor för Valstaras väntelista före lanseringen. |
+| `legalPageCopy.privacy.title` | Privacy notice | Integritetspolicy |
+| `legalPageCopy.privacy.description` | Privacy notice for the Valstara pre-launch waitlist. | Integritetspolicy för Valstaras väntelista före lanseringen. |
+| `legalPageCopy.storage.title` | Cookie and storage inventory | Förteckning över cookies och lagring i webbläsaren |
+| `legalPageCopy.storage.description` | The browser storage used by the Valstara waitlist site. | Den lagring i webbläsaren som Valstaras webbplats för väntelistan använder. |
+| `legalPageCopy.englishBinding.line` | The English version is binding. | Den här sidan är en översättning. Bara den engelska versionen är bindande. |
+| `legalPageCopy.englishBinding.link` | Read the English version | Läs den engelska versionen |

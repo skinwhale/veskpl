@@ -1,0 +1,10 @@
+# E12-04. Installed to /etc/systemd/system; see docs/engineering/ci-cd.md#backups.
+[Unit]
+Description=Schedule: Velskins differential pgBackRest backup to R2
+
+[Timer]
+OnCalendar=Mon..Sat *-*-* 02:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

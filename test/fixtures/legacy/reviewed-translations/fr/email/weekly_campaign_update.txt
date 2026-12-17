@@ -1,0 +1,10 @@
+// removed by E2-07
+
+| Subject | `emailCopy.weekly.subject` | Your weekly Valstara waitlist update | Votre point hebdomadaire sur la liste d'attente Valstara |
+| Preheader | `emailCopy.weekly.preheader` | This week’s leaderboard by confirmed referrals. | Le classement de la semaine par parrainages confirmés. |
+| Body | `emailCopy.weekly.firstLine` | Here is this week’s Valstara waitlist update. | Voici le point de la semaine sur la liste d'attente Valstara. |
+| Body | `emailCopy.weekly.leaderboardHeading` | Top 10 by confirmed referrals | Les 10 premiers par parrainages confirmés |
+| Body | `emailCopy.weekly.snapshotAsOf` | `` (asOf: string) => `Leaderboard as of ${asOf}.` `` | `` (asOf: string) => `Classement au ${asOf}.` `` |
+| Body | `emailCopy.weekly.empty` | No confirmed referrals are on the leaderboard yet. | Aucun parrainage confirmé ne figure encore au classement. |
+| Body | `emailCopy.weekly.entry` | `` (rank: number, handle: string, count: number) => `${rank}. ${handle}: ${count} confirmed ${count === 1 ? 'referral' : 'referrals'}` `` | `` (rank: number, handle: string, count: number) => `${rank}. ${handle}\u00a0: ${count} ${count > 1 ? 'parrainages confirmés' : 'parrainage confirmé'}` `` |
+| Body | `emailCopy.weekly.noteHeading` | A note from the founder: | Un mot du fondateur&nbsp;: |

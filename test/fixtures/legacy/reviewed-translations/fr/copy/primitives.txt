@@ -1,0 +1,3 @@
+// removed by E2-07
+
+| `primitivesCopy.optional` | Optional | Facultatif |

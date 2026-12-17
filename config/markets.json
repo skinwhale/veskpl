@@ -1,0 +1,547 @@
+{
+  "markets": [
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "name_in_sentence": "the United Kingdom",
+      "slug": "united-kingdom",
+      "currency": "GBP",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Vereinigtes Königreich"
+        },
+        "fr": {
+          "name": "Royaume-Uni"
+        },
+        "pl": {
+          "name": "Wielka Brytania"
+        },
+        "sv": {
+          "name": "Storbritannien"
+        },
+        "it": {
+          "name": "Regno Unito"
+        },
+        "es": {
+          "name": "Reino Unido"
+        }
+      }
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "slug": "germany",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Deutschland"
+        },
+        "fr": {
+          "name": "Allemagne"
+        },
+        "pl": {
+          "name": "Niemcy"
+        },
+        "sv": {
+          "name": "Tyskland"
+        },
+        "it": {
+          "name": "Germania"
+        },
+        "es": {
+          "name": "Alemania"
+        }
+      }
+    },
+    {
+      "code": "ES",
+      "name": "Spain",
+      "slug": "spain",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Spanien"
+        },
+        "fr": {
+          "name": "Espagne"
+        },
+        "pl": {
+          "name": "Hiszpania"
+        },
+        "sv": {
+          "name": "Spanien"
+        },
+        "it": {
+          "name": "Spagna"
+        },
+        "es": {
+          "name": "España"
+        }
+      }
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "slug": "france",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Frankreich"
+        },
+        "fr": {
+          "name": "France"
+        },
+        "pl": {
+          "name": "Francja"
+        },
+        "sv": {
+          "name": "Frankrike"
+        },
+        "it": {
+          "name": "Francia"
+        },
+        "es": {
+          "name": "Francia"
+        }
+      }
+    },
+    {
+      "code": "IT",
+      "name": "Italy",
+      "slug": "italy",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Italien"
+        },
+        "fr": {
+          "name": "Italie"
+        },
+        "pl": {
+          "name": "Włochy"
+        },
+        "sv": {
+          "name": "Italien"
+        },
+        "it": {
+          "name": "Italia"
+        },
+        "es": {
+          "name": "Italia"
+        }
+      }
+    },
+    {
+      "code": "PL",
+      "name": "Poland",
+      "slug": "poland",
+      "currency": "PLN",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Polen"
+        },
+        "fr": {
+          "name": "Pologne"
+        },
+        "pl": {
+          "name": "Polska"
+        },
+        "sv": {
+          "name": "Polen"
+        },
+        "it": {
+          "name": "Polonia"
+        },
+        "es": {
+          "name": "Polonia"
+        }
+      }
+    },
+    {
+      "code": "RO",
+      "name": "Romania",
+      "slug": "romania",
+      "currency": "RON",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Rumänien"
+        },
+        "fr": {
+          "name": "Roumanie"
+        },
+        "pl": {
+          "name": "Rumunia"
+        },
+        "sv": {
+          "name": "Rumänien"
+        },
+        "it": {
+          "name": "Romania"
+        },
+        "es": {
+          "name": "Rumanía"
+        }
+      }
+    },
+    {
+      "code": "SE",
+      "name": "Sweden",
+      "slug": "sweden",
+      "currency": "SEK",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Schweden"
+        },
+        "fr": {
+          "name": "Suède"
+        },
+        "pl": {
+          "name": "Szwecja"
+        },
+        "sv": {
+          "name": "Sverige"
+        },
+        "it": {
+          "name": "Svezia"
+        },
+        "es": {
+          "name": "Suecia"
+        }
+      }
+    },
+    {
+      "code": "NO",
+      "name": "Norway",
+      "slug": "norway",
+      "currency": "NOK",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Norwegen"
+        },
+        "fr": {
+          "name": "Norvège"
+        },
+        "pl": {
+          "name": "Norwegia"
+        },
+        "sv": {
+          "name": "Norge"
+        },
+        "it": {
+          "name": "Norvegia"
+        },
+        "es": {
+          "name": "Noruega"
+        }
+      }
+    },
+    {
+      "code": "DK",
+      "name": "Denmark",
+      "slug": "denmark",
+      "currency": "DKK",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Dänemark"
+        },
+        "fr": {
+          "name": "Danemark"
+        },
+        "pl": {
+          "name": "Dania"
+        },
+        "sv": {
+          "name": "Danmark"
+        },
+        "it": {
+          "name": "Danimarca"
+        },
+        "es": {
+          "name": "Dinamarca"
+        }
+      }
+    },
+    {
+      "code": "FI",
+      "name": "Finland",
+      "slug": "finland",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Finnland"
+        },
+        "fr": {
+          "name": "Finlande"
+        },
+        "pl": {
+          "name": "Finlandia"
+        },
+        "sv": {
+          "name": "Finland"
+        },
+        "it": {
+          "name": "Finlandia"
+        },
+        "es": {
+          "name": "Finlandia"
+        }
+      }
+    },
+    {
+      "code": "CH",
+      "name": "Switzerland",
+      "slug": "switzerland",
+      "currency": "CHF",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Schweiz"
+        },
+        "fr": {
+          "name": "Suisse"
+        },
+        "pl": {
+          "name": "Szwajcaria"
+        },
+        "sv": {
+          "name": "Schweiz"
+        },
+        "it": {
+          "name": "Svizzera"
+        },
+        "es": {
+          "name": "Suiza"
+        }
+      }
+    },
+    {
+      "code": "NL",
+      "name": "Netherlands",
+      "name_in_sentence": "the Netherlands",
+      "slug": "netherlands",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Niederlande"
+        },
+        "fr": {
+          "name": "Pays-Bas"
+        },
+        "pl": {
+          "name": "Holandia"
+        },
+        "sv": {
+          "name": "Nederländerna"
+        },
+        "it": {
+          "name": "Paesi Bassi"
+        },
+        "es": {
+          "name": "Países Bajos"
+        }
+      }
+    },
+    {
+      "code": "HR",
+      "name": "Croatia",
+      "slug": "croatia",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Kroatien"
+        },
+        "fr": {
+          "name": "Croatie"
+        },
+        "pl": {
+          "name": "Chorwacja"
+        },
+        "sv": {
+          "name": "Kroatien"
+        },
+        "it": {
+          "name": "Croazia"
+        },
+        "es": {
+          "name": "Croacia"
+        }
+      }
+    },
+    {
+      "code": "IE",
+      "name": "Ireland",
+      "slug": "ireland",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Irland"
+        },
+        "fr": {
+          "name": "Irlande"
+        },
+        "pl": {
+          "name": "Irlandia"
+        },
+        "sv": {
+          "name": "Irland"
+        },
+        "it": {
+          "name": "Irlanda"
+        },
+        "es": {
+          "name": "Irlanda"
+        }
+      }
+    },
+    {
+      "code": "AT",
+      "name": "Austria",
+      "slug": "austria",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Österreich"
+        },
+        "fr": {
+          "name": "Autriche"
+        },
+        "pl": {
+          "name": "Austria"
+        },
+        "sv": {
+          "name": "Österrike"
+        },
+        "it": {
+          "name": "Austria"
+        },
+        "es": {
+          "name": "Austria"
+        }
+      }
+    },
+    {
+      "code": "PT",
+      "name": "Portugal",
+      "slug": "portugal",
+      "currency": "EUR",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Portugal"
+        },
+        "fr": {
+          "name": "Portugal"
+        },
+        "pl": {
+          "name": "Portugalia"
+        },
+        "sv": {
+          "name": "Portugal"
+        },
+        "it": {
+          "name": "Portogallo"
+        },
+        "es": {
+          "name": "Portugal"
+        }
+      }
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
+      "slug": "canada",
+      "currency": "CAD",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Kanada"
+        },
+        "fr": {
+          "name": "Canada"
+        },
+        "pl": {
+          "name": "Kanada"
+        },
+        "sv": {
+          "name": "Kanada"
+        },
+        "it": {
+          "name": "Canada"
+        },
+        "es": {
+          "name": "Canadá"
+        }
+      }
+    },
+    {
+      "code": "US",
+      "name": "United States",
+      "name_in_sentence": "the United States",
+      "slug": "united-states",
+      "currency": "USD",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "USA"
+        },
+        "fr": {
+          "name": "États-Unis"
+        },
+        "pl": {
+          "name": "Stany Zjednoczone"
+        },
+        "sv": {
+          "name": "USA"
+        },
+        "it": {
+          "name": "Stati Uniti"
+        },
+        "es": {
+          "name": "Estados Unidos"
+        }
+      }
+    },
+    {
+      "code": "AU",
+      "name": "Australia",
+      "slug": "australia",
+      "currency": "AUD",
+      "enabled": true,
+      "names": {
+        "de": {
+          "name": "Australien"
+        },
+        "fr": {
+          "name": "Australie"
+        },
+        "pl": {
+          "name": "Australia"
+        },
+        "sv": {
+          "name": "Australien"
+        },
+        "it": {
+          "name": "Australia"
+        },
+        "es": {
+          "name": "Australia"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "_comment": "E11.7-05: the /partners programme page, covering the brief's section 3.11 points with the founder's 2026-11-22 terms and positioning line (Epic E11.7 decisions 2 and 3). Sentence case, no exclamation marks, and none of the brief's banned words.",
+  "title": "Programme partenaires",
+  "description": "Faites connaître la campagne de prélancement de Valstara avec votre propre lien et votre propre code, et recevez 10 % de ce qu'achètent les clients que vous parrainez.",
+  "heading": "Le programme partenaires de Valstara",
+  "sections": [
+    {
+      "heading": "Comment ça marche",
+      "paragraphs": [
+        "Vous recommandez. Votre audience économise. Vous recevez 10 % de ce qu'elle achète.",
+        "Vous recevez votre propre code et un lien permanent. Quand une personne rejoint la liste d'attente par l'un ou l'autre, nous l'enregistrons comme parrainée par vous. Valstara vend des biens numériques bien en dessous du prix officiel, et les personnes que vous envoyez sont couvertes par la garantie de Valstara."
+      ]
+    },
+    {
+      "heading": "Les conditions",
+      "paragraphs": [
+        "Vous recevez 10 % de la valeur de la commande, sur tous les produits, pour chaque commande passée par les clients que vous parrainez pendant la campagne de prélancement.",
+        "Ces commandes comptent de l'accès anticipé jusqu'à un an après le lancement officiel. Passé ce délai, un client ne vous est plus attribué selon ces conditions.",
+        "Un seul niveau : le recrutement d'autres partenaires ne donne droit à aucune commission.",
+        "Ces conditions s'appliquent uniquement aux partenaires acceptés pendant la campagne de prélancement. Le taux fondateur vaut pour cette période d'un an, et il n'est pas garanti à vie. Les clients que vous parrainez après le lancement officiel relèvent des taux d'après-lancement, convenus séparément.",
+        "La commission commence avec les commandes éligibles de l'accès anticipé, à partir du 12 septembre 2027. La boutique Valstara calcule et verse la commission après le lancement, jamais sur ce site."
+      ]
+    },
+    {
+      "heading": "Comparé aux autres programmes",
+      "paragraphs": [
+        "Notre taux représente plus du triple du taux de commission de GameSeal sur les abonnements, et le double du taux de G2A et d'Eneba. Chaque comparaison porte sur le taux standard du programme concerné et ne vaut que pour ces conditions de prélancement."
+      ]
+    },
+    {
+      "heading": "Comment postuler",
+      "paragraphs": [
+        "Dites-nous qui vous êtes, où vous partageriez Valstara et quel code vous aimeriez. Le fondateur examine lui-même chaque candidature.",
+        "Si votre candidature est acceptée, vous signez un contrat court, rédigé en anglais simple, que nous vous envoyons par e-mail. Votre code et votre lien sont activés dès sa signature."
+      ]
+    }
+  ]
+}

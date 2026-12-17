@@ -1,0 +1,82 @@
+// removed by E2-07
+
+| `memberStatusCopy.authenticated.body` | This private page shows the waitlist details attached to this link. | Ta prywatna strona pokazuje dane z listy oczekujących powiązane z tym linkiem. |
+| `memberStatusCopy.authenticated.confirmedReferrals` | Confirmed referrals | Potwierdzone polecenia |
+| `memberStatusCopy.authenticated.entries` | Giveaway entries | Losy w losowaniu nagród |
+| `memberStatusCopy.authenticated.giveaway` | Giveaway | Losowanie nagród |
+| `memberStatusCopy.authenticated.notEntered` | Not entered | Nie bierzesz udziału |
+| `memberStatusCopy.authenticated.heading` | Your waitlist status | Twój status na liście oczekujących |
+| `memberStatusCopy.authenticated.rank` | Your rank | Twoje miejsce |
+| `memberStatusCopy.authenticated.rankUnavailable` | Not currently ranked | Na razie poza rankingiem |
+| `memberStatusCopy.authenticated.status` | Status | Status |
+| `memberStatusCopy.authenticated.statusValues.verified` | Verified | Adres potwierdzony |
+| `memberStatusCopy.authenticated.wave` | Your access | Twój dostęp |
+| `memberStatusCopy.authenticated.earlyAccess` | Early access | Wcześniejszy dostęp |
+| `memberStatusCopy.authenticated.earlyAccessNotYet` | Not yet | Jeszcze nie |
+| `memberStatusCopy.authenticated.wavePending` | Not assigned yet | Jeszcze nie przydzielono |
+| `memberStatusCopy.referral.copied` | Referral link copied. | Skopiowano link polecający. |
+| `memberStatusCopy.referral.copy` | Copy referral link | Skopiuj link polecający |
+| `memberStatusCopy.referral.copyFailed` | Copy failed. Select and copy the link instead. | Nie udało się skopiować. Zaznacz link i skopiuj go ręcznie. |
+| `memberStatusCopy.referral.heading` | Your referral link | Twój link polecający |
+| `memberStatusCopy.referral.linkLabel` | Referral link | Link polecający |
+| `memberStatusCopy.referral.share` | Share link | Udostępnij link |
+| `memberStatusCopy.rewards.heading` | Your coupons | Twoje kupony |
+| `memberStatusCopy.rewards.empty` | `` (threshold: number) => `No coupons yet. Your first unlocks at ${threshold} confirmed referrals.` `` | `` (threshold: number) => `Nie masz jeszcze kuponów. Pierwszy odblokujesz przy ${threshold} potwierdzonych poleceniach.` `` |
+| `memberStatusCopy.preferences.heading` | Preferences | Preferencje |
+| `memberStatusCopy.survey.heading` | Update your launch preferences | Zaktualizuj swoje preferencje na oficjalny start |
+| `memberStatusCopy.survey.submit` | Save updated preferences | Zapisz zmienione preferencje |
+| `memberStatusCopy.marketing.heading` | Marketing email | E-maile marketingowe |
+| `memberStatusCopy.marketing.enabled` | On | Włączone |
+| `memberStatusCopy.marketing.disabled` | Off | Wyłączone |
+| `memberStatusCopy.marketing.wording` (from `marketingOptInCopy.wording`) | Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime. | Tak, chcę dostawać e-mailem cotygodniowe aktualności i nowości produktowe od sklepu Valstara. Wypisać się można w każdej chwili. |
+| `memberStatusCopy.marketing.turnOn` | Turn on marketing email | Włącz e-maile marketingowe |
+| `memberStatusCopy.marketing.turnOff` | Turn off marketing email | Wyłącz e-maile marketingowe |
+| `memberStatusCopy.marketing.saved` | Your marketing email preference is updated. | Zapisano twoje ustawienie e-maili marketingowych. |
+| `memberStatusCopy.marketing.paused` | This preference is unavailable right now. Please try again later. | To ustawienie jest teraz niedostępne. Spróbuj ponownie później. |
+| `memberStatusCopy.marketing.invalidInput` | Choose an email preference and try again. | Wybierz ustawienie e-maili i spróbuj ponownie. |
+| `memberStatusCopy.marketing.challengeFailed` | That security check did not go through. Please try again. | Weryfikacja bezpieczeństwa się nie powiodła. Spróbuj ponownie. |
+| `memberStatusCopy.marketing.rateLimited` | Too many attempts — try again in a few minutes. | Zbyt wiele prób. Spróbuj ponownie za kilka minut. |
+| `memberStatusCopy.marketing.unavailable` | We could not save that preference right now. Please try again later. | Nie udało się teraz zapisać tego ustawienia. Spróbuj ponownie później. |
+| `memberStatusCopy.marketing.javaScriptRequired` | JavaScript is required to complete the security check. | Do weryfikacji bezpieczeństwa potrzebny jest JavaScript. |
+| `memberStatusCopy.marketing.sixteen.wording` (from `marketingOptInSixteenCopy.wording`) | Yes, email me weekly updates and product news from Valstara. I'm 16 or over, and I can switch this off at any time. | Tak, chcę dostawać e-mailem cotygodniowe aktualności i nowości produktowe od sklepu Valstara. Mam ukończone 16 lat i mogę to wyłączyć w każdej chwili. |
+| `memberStatusCopy.marketing.sixteen.affirmation` | I'm 16 or over | Mam ukończone 16 lat |
+| `memberStatusCopy.marketing.sixteen.required` | Confirm you are 16 or over to turn on marketing email. | Potwierdź, że masz ukończone 16 lat, aby włączyć e-maile marketingowe. |
+| `memberStatusCopy.marketing.grantPaused` | Marketing email cannot be turned on right now. | Na razie nie można włączyć e-maili marketingowych. |
+| `memberStatusCopy.giveaway.heading` | The giveaway | Losowanie nagród |
+| `memberStatusCopy.giveaway.body` | You are not entered in the giveaway. The giveaway is for people aged 18 and over. | Nie bierzesz udziału w losowaniu nagród. Losowanie jest przeznaczone dla osób od 18 lat. |
+| `memberStatusCopy.giveaway.bodyHeld` | You keep the entries you hold. To earn new entries, tick the box below. The giveaway is for people aged 18 and over. | Losy, które już masz, zostają przy tobie. Aby zdobywać nowe losy, zaznacz pole poniżej. Losowanie jest przeznaczone dla osób od 18 lat. |
+| `memberStatusCopy.giveaway.optIn` (from `signupFormCopy.ageThirteen.giveawayOptIn`) | I'm 18 or over, enter me in the giveaway | Mam ukończone 18 lat, zapiszcie mnie do losowania nagród |
+| `memberStatusCopy.giveaway.submit` | Enter the giveaway | Weź udział w losowaniu nagród |
+| `memberStatusCopy.giveaway.saved` | You are entered in the giveaway. | Bierzesz udział w losowaniu nagród. |
+| `memberStatusCopy.giveaway.rulesLink` (from `signupFormCopy.giveawayRulesLink`) | See the giveaway rules | Zobacz regulamin losowania |
+| `memberStatusCopy.giveaway.rulesLinkEnd` (from `signupFormCopy.giveawayRulesLinkEnd`) | . | . |
+| `memberStatusCopy.giveaway.freeEntry` (from `signupFormCopy.freeEntryDisclosure`) | No purchase necessary. | Zakup nie jest wymagany. |
+| `memberStatusCopy.giveaway.closed` | Giveaway entries have closed. | Zapisy do losowania nagród są zamknięte. |
+| `memberStatusCopy.giveaway.paused` | Entering the giveaway is unavailable right now. Please try again later. | Zapisy do losowania są teraz niedostępne. Spróbuj ponownie później. |
+| `memberStatusCopy.giveaway.invalidInput` | Tick the box to enter the giveaway. | Zaznacz pole, aby wziąć udział w losowaniu. |
+| `memberStatusCopy.giveaway.challengeFailed` | That security check did not go through. Please try again. | Weryfikacja bezpieczeństwa się nie powiodła. Spróbuj ponownie. |
+| `memberStatusCopy.giveaway.rateLimited` | Too many attempts — try again in a few minutes. | Zbyt wiele prób. Spróbuj ponownie za kilka minut. |
+| `memberStatusCopy.giveaway.unavailable` | We could not save that right now. Please try again later. | Nie udało się teraz tego zapisać. Spróbuj ponownie później. |
+| `memberStatusCopy.giveaway.javaScriptRequired` | JavaScript is required to complete the security check. | Do weryfikacji bezpieczeństwa potrzebny jest JavaScript. |
+| `memberStatusCopy.dataRights.heading` | Your data | Twoje dane |
+| `memberStatusCopy.leave.heading` | Leave the waitlist | Wypisz się z listy oczekujących |
+| `memberStatusCopy.leave.body` | This stops all Valstara email to this address. | Po wypisaniu Valstara nie wyśle już żadnego e-maila na ten adres. |
+| `memberStatusCopy.leave.submit` | Leave the waitlist and stop all email | Wypisz się z listy i zatrzymaj wszystkie e-maile |
+| `memberStatusCopy.leave.saved` | You have left the waitlist. We will not email this address again. | Nie jesteś już na liście oczekujących. Nie wyślemy więcej e-maili na ten adres. |
+| `memberStatusCopy.leave.invalidInput` | This request could not be used. | Nie możemy przetworzyć tej prośby. |
+| `memberStatusCopy.leave.challengeFailed` | That security check did not go through. Please try again. | Weryfikacja bezpieczeństwa się nie powiodła. Spróbuj ponownie. |
+| `memberStatusCopy.leave.rateLimited` | Too many attempts. Please try again in a few minutes. | Zbyt wiele prób. Spróbuj ponownie za kilka minut. |
+| `memberStatusCopy.leave.unavailable` | Your choice was not saved. Please try again. | Nie zapisano twojego wyboru. Spróbuj ponownie. |
+| `memberStatusCopy.leave.javaScriptRequired` | JavaScript is required to complete the security check. | Do weryfikacji bezpieczeństwa potrzebny jest JavaScript. |
+| `memberStatusCopy.left.heading` | You have left the waitlist | Nie jesteś już na liście oczekujących |
+| `memberStatusCopy.left.body` | We will not send email to this address. | Nie będziemy wysyłać e-maili na ten adres. |
+| `memberStatusCopy.disabled.body` | The member page is unavailable right now. Your waitlist place is unchanged. | Strona statusu jest teraz niedostępna. Twoje miejsce na liście oczekujących się nie zmienia. |
+| `memberStatusCopy.disabled.heading` | Member page unavailable | Strona statusu niedostępna |
+| `memberStatusCopy.meta.description` | View your Valstara waitlist status. | Sprawdź swój status na liście oczekujących Valstara. |
+| `memberStatusCopy.meta.title` | Your waitlist status | Twój status na liście oczekujących |
+| `memberStatusCopy.recovery.body` | Request a new private link by email. | Poproś o nowy prywatny link. Wyślemy go e-mailem. |
+| `memberStatusCopy.recovery.challengeFailed` | That security check did not go through. Please try again. | Weryfikacja bezpieczeństwa się nie powiodła. Spróbuj ponownie. |
+| `memberStatusCopy.recovery.heading` | Request a new status link | Poproś o nowy link do statusu |
+| `memberStatusCopy.recovery.javaScriptRequired` | JavaScript is required to complete the security check. | Do weryfikacji bezpieczeństwa potrzebny jest JavaScript. |
+| `memberStatusCopy.recovery.sent` | If this link can be renewed, a new one will arrive by email. | Jeśli ten link da się odnowić, nowy przyjdzie e-mailem. |
+| `memberStatusCopy.recovery.submit` | Email me a new link | Wyślij mi nowy link |

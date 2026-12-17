@@ -1,0 +1,26 @@
+// removed by E2-07
+
+| English entry | Swedish terms (never use) | Use instead |
+|---|---|---|
+| cracked | crackad · crackade · crackat · crackversion · knäckt · knäckta | köpt från |
+| hacked | hackad · hackade · hackat · hackat konto · hackade konton | köpt från |
+| leaked | läckt · läckta · läckte · läckt konto · läckta konton | verifierad leverantör |
+| black market | svart marknad · svarta marknaden · svartmarknad · svartmarknaden · svartmarknadspris · svartmarknadspriser | regionala priser |
+| grey market | grå marknad · grå marknaden · gråmarknad · gråmarknaden · gråimport · gråimporterad · gråimporterade | regionala priser |
+| underground | undre världen · underjordisk · underjordiska · underjordiskt | kampanjpriser |
+| no refunds | inga återbetalningar · ingen återbetalning · terbetalas inte · terbetalas ej · inga pengar tillbaka | garanti |
+| all sales final | alla köp är slutgiltiga · alla köp är bindande · köpet är slutgiltigt · alla försäljningar är slutgiltiga · inget byte · inga returer | ersättning |
+| dirt cheap | skitbillig · skitbilligt · skitbilliga · spottstyver · vrakpris · vrakpriser · superbillig · superbilligt · superbilliga | under ordinarie pris |
+| insane deal | galet erbjudande · galna erbjudanden · sjukt erbjudande · sjuka erbjudanden · sjukt billig · sjukt billigt · vansinnigt erbjudande · vansinniga erbjudanden | under ordinarie pris |
+| unbeatable | oslagbar · oslagbart · oslagbara | under ordinarie pris |
+| shared account | delat konto · delade konton · dela konto · kontodelning · delat abonnemang · delade abonnemang | konto |
+| stolen | stulen · stulet · stulna · stöldgods | licens |
+| bypass | kringg · kringgick · förbig | nyckel |
+| instant delivery | omedelbar leverans · omedelbart levererad · omedelbart levererat · levereras omedelbart · direktleverans · direkt leverans · levereras direkt · leverans direkt · blixtsnabb leverans · leverans på sekunder | levererat inom 24 timmar |
+| immediate access | omedelbar åtkomst · omedelbar tillgång · direkt åtkomst · direkt tillgång · tillgång direkt · tkomst direkt | levererat inom 24 timmar |
+| digital products | digitala produkter · digital produkt · digitalprodukter | digitala varor |
+| passive income | passiv inkomst · passiva inkomster · passiva intäkter | provision |
+| financial freedom | ekonomisk frihet · ekonomiska friheten · finansiell frihet · ekonomiskt oberoende | provision |
+| unlimited | obegränsad · obegränsat · obegränsade · gränslös · gränslöst · gränslösa | provision |
+| team | teamet · teamets · teamen · teammedlem · teammedlemmar · säljteam · säljteamet | partner |
+| downline | nedlinje · nedlinjen · nätverksmarknadsföring · pyramidspel | värvade kunder |

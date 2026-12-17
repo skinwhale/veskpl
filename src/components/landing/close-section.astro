@@ -1,0 +1,109 @@
+---
+import Container from '../container.astro';
+import Icon from '../icon.astro';
+
+interface Props {
+  heading: string;
+  launch: string;
+  note: string;
+}
+
+const { heading, launch, note } = Astro.props;
+---
+
+{
+  /*
+  The closing signup: the hero's form again, on the page's own ground, so a
+  visitor at the bottom can join without scrolling back up.
+*/
+}
+<section id="join-close" class="close" aria-labelledby="close-title">
+  <Container class="wrap close__inner">
+    <h2 id="close-title">{heading}</h2>
+    <p class="close__launch">{launch}</p>
+    <p class="close__note">
+      <Icon name="check-circle" size="sm" />
+      <span>{note}</span>
+    </p>
+    <slot />
+  </Container>
+</section>
+
+<style>
+  .close {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-block-start: var(--section-gap);
+    padding-block-start: var(--section-gap);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    text-align: center;
+    border-block-start: var(--border-thin) solid var(--line);
+  }
+
+  .close :global(.close__inner) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .close #close-title {
+    margin: var(--space-0);
+    /* Display 2's tallest glyphs can extend below the line box. */
+    padding-block-end: calc(var(--text-display-2) / 10);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  .close .close__launch,
+  .close .close__note {
+    margin: var(--space-0);
+    color: var(--ink-600);
+    text-wrap: balance;
+  }
+
+  .close .close__launch {
+    margin-block-start: var(--space-0-5);
+    font-size: var(--step-3);
+    line-height: var(--leading-3);
+  }
+
+  /* As in the hero: the note is the form's label, on the field's left
+     edge, the check first, 8px above the field. */
+  .close .close__note {
+    box-sizing: border-box;
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-10) * 7);
+    margin-block-start: var(--space-4);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+    text-align: start;
+  }
+
+  .close__note :global(.icon) {
+    flex: none;
+    color: var(--success-icon);
+  }
+
+  .close :global(valstara-signup-form) {
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-10) * 7);
+    margin-block-start: var(--space-1);
+  }
+
+  @media (min-width: 64rem) {
+    .close {
+      margin-block-start: var(--section-gap-wide);
+      padding-block-start: var(--section-gap-wide);
+    }
+  }
+</style>

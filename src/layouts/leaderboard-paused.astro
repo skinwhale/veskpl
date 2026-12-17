@@ -1,0 +1,148 @@
+---
+import { leaderboardCopy as englishLeaderboardCopy } from '../copy/leaderboard.ts';
+import Icon from '../components/icon.astro';
+import { pageCopy } from '../server/languages/copy.ts';
+
+const { leaderboardCopy } = pageCopy(Astro.locals.pageLanguage, 'leaderboard', {
+  leaderboardCopy: englishLeaderboardCopy,
+});
+
+// The switched-off leaderboard (E11.5-11r decision 3, Leaderboard frame 05):
+// the heading, the intro and the paused card, with no ranked list and
+// neither side panel. The page renders it in place of the flagged section
+// when leaderboard.public is off, and the island swaps it in for the whole
+// section when a poll gets the paused 503. It is never inside
+// [data-leaderboard-section], so the kill-switch drill is unchanged.
+//
+// Its global styles are the page frame both states share: the intro, the
+// grid, the board card and its state block. The island renders this
+// component in a template, so the frame's styles ship with it too.
+---
+
+<div class="leaderboard-paused" data-leaderboard-paused>
+  <div class="leaderboard-grid">
+    <div class="leaderboard-intro">
+      <h1 class="leaderboard-heading">{leaderboardCopy.heading}</h1>
+      <p class="leaderboard-introduction">{leaderboardCopy.introduction}</p>
+    </div>
+    <div class="leaderboard-board" data-state="paused">
+      <div class="leaderboard-state">
+        <span class="leaderboard-tile">
+          <Icon name="pause" />
+        </span>
+        <p class="leaderboard-status" role="status">
+          {leaderboardCopy.paused}
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .leaderboard-paused,
+  .leaderboard-section {
+    display: block;
+  }
+
+  .leaderboard-intro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-inline-size: calc(var(--space-10) * 8);
+  }
+
+  .leaderboard-heading,
+  .leaderboard-introduction,
+  .leaderboard-status {
+    margin: 0;
+    font-family: var(--font-sans);
+  }
+
+  .leaderboard-heading {
+    padding-block-end: var(--space-0-5);
+    color: var(--ink);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  .leaderboard-introduction {
+    color: var(--ink-600);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+  }
+
+  .leaderboard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  /* The board card: unpadded, so its rows and meta line run edge to edge. */
+  .leaderboard-board {
+    display: block;
+    overflow: hidden;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    background-color: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-1);
+  }
+
+  /* The state block: empty, unavailable or paused. */
+  .leaderboard-state {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .leaderboard-status {
+    max-inline-size: calc(var(--space-10) * 5 + var(--space-6));
+    color: var(--ink-600);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+  }
+
+  /* The 48px neutral tile. */
+  .leaderboard-tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    color: var(--ink);
+    background-color: var(--wash);
+    border-radius: var(--radius-control);
+  }
+
+  @media (min-width: 48rem) {
+    .leaderboard-state {
+      padding: var(--space-6) var(--space-3);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .leaderboard-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: auto 1fr;
+    }
+
+    .leaderboard-grid > .leaderboard-intro,
+    .leaderboard-grid > .leaderboard-aside {
+      grid-column: 1 / span 6;
+    }
+
+    .leaderboard-grid > .leaderboard-board {
+      grid-column: 7 / span 6;
+      grid-row: 1 / span 2;
+    }
+  }
+</style>

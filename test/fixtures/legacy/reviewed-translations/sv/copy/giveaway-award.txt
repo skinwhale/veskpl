@@ -1,0 +1,29 @@
+// removed by E2-07
+
+| `giveawayAwardCopy.meta.title` | Giveaway award | Vinst i utlottningen |
+| `giveawayAwardCopy.meta.description` | Respond to your provisional Valstara giveaway award. | Svara om din preliminära vinst i Valstaras utlottning. |
+| `giveawayAwardCopy.heading` | Your giveaway award | Din vinst i utlottningen |
+| `giveawayAwardCopy.unavailable` | This award link is not available. Please check the link in your email. | Den här vinstlänken går inte att använda. Kontrollera länken i ditt mejl. |
+| `giveawayAwardCopy.paused` | Award responses are unavailable right now. Please try again later. | Det går inte att svara om vinster just nu. Försök igen senare. |
+| `giveawayAwardCopy.challengeFailed` | That security check did not go through. Please try again. | Säkerhetskontrollen gick inte igenom. Försök igen. |
+| `giveawayAwardCopy.rateLimited` | Too many attempts — try again in a few minutes. | För många försök. Försök igen om några minuter. |
+| `giveawayAwardCopy.invalidInput` | Please check your response and try again. | Kontrollera ditt svar och försök igen. |
+| `giveawayAwardCopy.saved` | Your response has been recorded. | Vi har registrerat ditt svar. |
+| `giveawayAwardCopy.replaced` | You are not eligible for this prize under the published rules. | Enligt de publicerade reglerna uppfyller du inte villkoren för den här vinsten. |
+| `giveawayAwardCopy.checks.heading` | Confirm your eligibility | Bekräfta att du uppfyller villkoren |
+| `giveawayAwardCopy.checks.country` | Country of residence (two-letter country code) | Land där du bor (landskod med två bokstäver) |
+| `giveawayAwardCopy.checks.age` | I confirm that I am 18 or older. | Jag bekräftar att jag är 18 år eller äldre. |
+| `giveawayAwardCopy.checks.skill` | If you live in Canada: what is (8 × 7) − 6? | Om du bor i Kanada: vad är (8 × 7) − 6? |
+| `giveawayAwardCopy.checks.publicity` | I separately permit use of a photograph or testimonial I provide. | Jag godkänner separat att ett foto eller ett omdöme som jag lämnar får användas. |
+| `giveawayAwardCopy.checks.submit` | Send my response | Skicka mitt svar |
+| `giveawayAwardCopy.substitution.heading` | Choose a replacement | Välj en ersättning |
+| `giveawayAwardCopy.substitution.body` | A product in your bundle is unavailable. Choose replacement goods so your bundle keeps at least its stated retail value, or decline replacements to receive the unavailable product’s retail value in cash. | En produkt i ditt paket är inte tillgänglig. Välj ersättningsvaror så att paketet behåller minst sitt angivna värde enligt ordinarie pris, eller tacka nej till ersättning och få den otillgängliga produktens värde enligt ordinarie pris kontant. |
+| `giveawayAwardCopy.substitution.replacement` | Choose these replacement goods | Välj de här ersättningsvarorna |
+| `giveawayAwardCopy.substitution.decline` | I do not want replacement goods; pay the unavailable product’s retail value in cash. | Jag vill inte ha ersättningsvaror; betala ut den otillgängliga produktens värde enligt ordinarie pris kontant. |
+| `giveawayAwardCopy.substitution.deadline` | `` (at: Date) => `Choose by ${at.toISOString()}. If you do not choose, the cash option applies.` `` | `` (at: Date) => `Välj senast ${at.toISOString()}. Om du inte väljer gäller kontantalternativet.` `` |
+| `giveawayAwardCopy.substitution.product` | `` (name: string, cents: number) => `${name} — €${(cents / 100).toFixed(2)}` `` | `` (name: string, cents: number) => `${name}: ${(cents / 100).toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€` `` |
+| `giveawayAwardCopy.confirmed` | Your award is confirmed. | Din vinst är bekräftad. |
+| `giveawayAwardCopy.cash` | The cash substitution has been recorded for this award. | Vi har registrerat att den här vinsten byts mot kontanter. |
+| `giveawayAwardCopy.replacement` | Your replacement choice has been recorded. | Vi har registrerat ditt val av ersättning. |
+| `giveawayAwardCopy.exhausted` | No reserve remains for this prize. | Det finns ingen reserv kvar för den här vinsten. |
+| `giveawayAwardCopy.javaScriptRequired` | JavaScript is required to complete the security check. | JavaScript krävs för att göra säkerhetskontrollen. |

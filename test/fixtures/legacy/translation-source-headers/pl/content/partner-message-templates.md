@@ -1,0 +1,1 @@
+- Source: `src/content/partner-message-templates.json` (English blob `09752cd6ad054a33f55943c4c4abda5e5d48961c`)

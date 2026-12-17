@@ -1,0 +1,32 @@
+// removed by E2-07
+
+| Subject | `partnersCopy.email.digest.subject` | `` (period: string) => `Your Valstara partner digest for ${period}` `` | `` (period: string) => `Din partnersammanfattning från Valstara för ${period}` `` |
+| Preheader | `partnersCopy.email.digest.preheader` | Your confirmed signups, your rank and the waitlist’s growth, with a note from the founder. | Dina bekräftade anmälningar, din placering och väntelistans tillväxt, med några rader från grundaren. |
+| Body | `partnersCopy.email.digest.firstLine` | `` (period: string) => `Here is your Valstara partner digest for ${period}.` `` | `` (period: string) => `Här är din partnersammanfattning från Valstara för ${period}.` `` |
+| Body | `partnersCopy.email.digest.monthLabel` | `` (month: string, year: number) => `${month} ${year}` `` | `` (month: string, year: number) => `${month} ${year}` `` |
+| Body | `partnersCopy.email.digest.weekLabel` | `` (week: number, year: number) => `week ${week} of ${year}` `` | `` (week: number, year: number) => `vecka ${week} år ${year}` `` |
+| Body | `partnersCopy.email.digest.months[0]` | January | januari |
+| Body | `partnersCopy.email.digest.months[1]` | February | februari |
+| Body | `partnersCopy.email.digest.months[2]` | March | mars |
+| Body | `partnersCopy.email.digest.months[3]` | April | april |
+| Body | `partnersCopy.email.digest.months[4]` | May | maj |
+| Body | `partnersCopy.email.digest.months[5]` | June | juni |
+| Body | `partnersCopy.email.digest.months[6]` | July | juli |
+| Body | `partnersCopy.email.digest.months[7]` | August | augusti |
+| Body | `partnersCopy.email.digest.months[8]` | September | september |
+| Body | `partnersCopy.email.digest.months[9]` | October | oktober |
+| Body | `partnersCopy.email.digest.months[10]` | November | november |
+| Body | `partnersCopy.email.digest.months[11]` | December | december |
+| Body | `partnersCopy.email.digest.noteHeading` | A note from the founder: | Några rader från grundaren: |
+| Body | `partnersCopy.email.digest.confirmedInPeriod` | `` (period: string, count: number) => `Confirmed signups in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Bekräftade anmälningar under ${period}: ${count.toLocaleString('sv-SE')}` `` |
+| Body | `partnersCopy.email.digest.confirmedTotal` | `` (count: number) => `Confirmed signups in total: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Bekräftade anmälningar totalt: ${count.toLocaleString('sv-SE')}` `` |
+| Body | `partnersCopy.email.digest.rank` | `` (rank: number, asOf: string) => `Your partner leaderboard rank: ${rank} (as of ${asOf})` `` | `` (rank: number, asOf: string) => `Din placering på partnertopplistan: ${rank} (per ${asOf})` `` |
+| Body | `partnersCopy.email.digest.unranked` | `` (asOf: string) => `You do not have a rank in the partner leaderboard (as of ${asOf}).` `` | `` (asOf: string) => `Du har ingen placering på partnertopplistan (per ${asOf}).` `` |
+| Body | `partnersCopy.email.digest.rankUnavailable` | The partner leaderboard is currently unavailable. | Partnertopplistan är inte tillgänglig just nu. |
+| Body | `partnersCopy.email.digest.categories` | Survey categories among your confirmed signups: | Enkätkategorier bland dina bekräftade anmälningar: |
+| Body | `partnersCopy.email.digest.category` | `` (label: string, count: number) => `${label}: ${count.toLocaleString('en-US')}` `` | `` (label: string, count: number) => `${label}: ${count.toLocaleString('sv-SE')}` `` |
+| Body | `partnersCopy.email.digest.waitlistInPeriod` | `` (period: string, count: number) => `People who confirmed their place on the waitlist in ${period}: ${count.toLocaleString('en-US')}` `` | `` (period: string, count: number) => `Personer som bekräftade sin plats på väntelistan under ${period}: ${count.toLocaleString('sv-SE')}` `` |
+| Body | `partnersCopy.email.digest.waitlistTotal` | `` (count: number) => `People with a confirmed place on the waitlist: ${count.toLocaleString('en-US')}` `` | `` (count: number) => `Personer med en bekräftad plats på väntelistan: ${count.toLocaleString('sv-SE')}` `` |
+| Body | `partnersCopy.email.digest.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Din privata partnerpanel visar dina siffror. Du öppnar den med länken i ditt välkomstmejl som partner. Om du inte längre har den länken kan du be om en ny. |
+| Body | `partnersCopy.email.digest.choice` | You receive this digest because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged. | Du får den här sammanfattningen eftersom du har valt att få frivilliga mejl från partnerprogrammet. Om du avregistrerar dig från den stängs bara det valet av: ditt partnerskap, din plats på väntelistan och dina övriga partnermejl förblir oförändrade. |
+| Body | `partnersCopy.email.digest.action` | Ask for a new dashboard link | Be om en ny länk till partnerpanelen |

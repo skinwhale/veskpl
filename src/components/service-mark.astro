@@ -1,0 +1,90 @@
+---
+import landingHeroContent from '../content/landing-hero.json';
+import providerData from '../content/provider-showcase.json';
+import type { Provider } from '../content/provider-showcase.ts';
+import { svgIntrinsicSize } from './provider-banner.ts';
+import { serviceMark } from '../server/prices/marks.ts';
+
+// S-02: a service's provider logo on the light chip the landing's hero cards
+// draw (the ink chip for a white-only mark), or nothing when the service has
+// no logo. Decorative: the service's name is always printed beside it.
+
+interface Props {
+  serviceId: string;
+  size?: 'small' | 'large';
+}
+
+const { serviceId, size = 'small' } = Astro.props;
+const logoSources = import.meta.glob<string>('/public/images/providers/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const mark = serviceMark(
+  serviceId,
+  landingHeroContent.logos as Record<string, string>,
+  providerData as Provider[],
+  (logo) => {
+    const source = logoSources[`/public${logo}`];
+    return source === undefined ? null : svgIntrinsicSize(source);
+  },
+);
+---
+
+{
+  mark !== null && (
+    <span
+      class:list={[
+        'service-mark',
+        `service-mark--${size}`,
+        { 'service-mark--ink': mark.ink },
+      ]}
+      data-service-mark={serviceId}
+    >
+      <img
+        src={mark.src}
+        width={mark.width}
+        height={mark.height}
+        decoding="async"
+        alt=""
+      />
+    </span>
+  )
+}
+
+<style>
+  .service-mark {
+    box-sizing: border-box;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-5);
+    padding: var(--space-0-5);
+    background: var(--banner-white);
+    border-radius: var(--radius-control);
+    box-shadow: var(--inset-line);
+  }
+
+  .service-mark--large {
+    inline-size: var(--space-8);
+    block-size: var(--space-6);
+    padding: var(--space-1);
+  }
+
+  .service-mark--ink {
+    background: var(--banner-ink);
+  }
+
+  .service-mark img {
+    display: block;
+    inline-size: auto;
+    max-inline-size: 100%;
+    block-size: auto;
+    max-block-size: var(--space-3);
+  }
+
+  .service-mark--large img {
+    max-block-size: var(--space-4);
+  }
+</style>
