@@ -21,8 +21,6 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import { landingCopy } from '../src/copy/landing.ts';
-
 import { designThemes } from '../scripts/design/layout-checks.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { scrollSettled } from './helpers/motion.mjs';
@@ -40,10 +38,9 @@ const browserContainer = 'velskins-document-final-' + process.pid;
 const tolerance = 1;
 
 const archivedRoute = '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1';
-const trustRoutes = ['/legit', '/guarantee', '/about'];
 const legalRoutes = ['/privacy', '/terms', '/privacy/storage'];
 const rulesRoutes = ['/giveaway/rules', archivedRoute];
-const routes = [...trustRoutes, ...legalRoutes, ...rulesRoutes];
+const routes = [...legalRoutes, ...rulesRoutes];
 // The redesign's measured widths (E11.9-14), as /verify's (E11.9-12): every
 // page at 390, 768, 1024 and 1440.
 const drawnWidths = () => [390, 768, 1024, 1440];
@@ -57,7 +54,7 @@ before(async () => {
   await executeFile('npm', ['run', 'build'], { cwd: root });
   app = await startAppServer({
     label: 'Document pages final design',
-    readyPath: '/legit',
+    readyPath: '/privacy',
     env: () => ({
       ADMIN_CREDENTIAL: 'document-final-admin-credential-32-chars',
       ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
@@ -185,7 +182,6 @@ function measureDocument(page) {
     const aside = document.querySelector('.document__aside');
     const card = document.querySelector('.document__card');
     const cardHeading = document.querySelector('.document__card-heading');
-    const bar = document.querySelector('[data-join-bar]');
     const band = getComputedStyle(main, '::before');
     const rule = getComputedStyle(eyebrow, '::before');
     const mainStyle = getComputedStyle(main);
@@ -279,53 +275,6 @@ function measureDocument(page) {
             icon: box(notice.querySelector('svg')),
           }
         : null,
-      bar: bar
-        ? {
-            ...box(bar),
-            visible: getComputedStyle(bar).display !== 'none',
-            padding: `${getComputedStyle(bar).paddingTop} ${getComputedStyle(bar).paddingLeft}`,
-            link: box(bar.querySelector('a')),
-          }
-        : null,
-      // /guarantee's band (D-130 Q1 A): E11.9-08's three promise cards
-      // after the summary, inside the midnight paint, as one picture.
-      bandHeight: Number.parseFloat(band.height),
-      bandRows: `${band.gridRowStart} / ${band.gridRowEnd}`,
-      guarantee: (() => {
-        const group = document.querySelector('[data-document-guarantee]');
-        if (!group) return null;
-        const text = (element) => element?.textContent.trim() ?? null;
-        return {
-          ...box(group),
-          ariaHidden: group.getAttribute('aria-hidden'),
-          focusable: group.querySelectorAll(
-            'a, button, input, select, textarea, summary, iframe, [tabindex], [contenteditable]',
-          ).length,
-          headings: group.querySelectorAll(
-            'h1, h2, h3, h4, h5, h6, [role="heading"]',
-          ).length,
-          prefixes: group.querySelectorAll('.landing-promise__prefix').length,
-          moving: group
-            .getAnimations({ subtree: true })
-            .filter((animation) => animation.playState === 'running').length,
-          cards: [...group.children].map((card) => ({
-            ...box(card),
-            numeral: text(card.querySelector('.landing-promise__numeral')),
-            title: text(card.querySelector('.landing-promise__title')),
-            line: text(card.querySelector('.landing-promise__line')),
-            panel: [...card.querySelectorAll('.guarantee__panel li')].map(text),
-            numeralColor: getComputedStyle(
-              card.querySelector('.landing-promise__numeral'),
-            ).color,
-            titleColor: getComputedStyle(
-              card.querySelector('.landing-promise__title'),
-            ).color,
-            lineColor: getComputedStyle(
-              card.querySelector('.landing-promise__line'),
-            ).color,
-          })),
-        };
-      })(),
       moments: document.querySelectorAll('[data-moment]').length,
       // IMG-01 is not built (final-design rule 3): no image, slot or box.
       media: document.querySelectorAll(
@@ -370,7 +319,6 @@ function documentIssues(route, width, m) {
   const gap = (actual, expected, label) =>
     check(near(actual, expected), `${label}: ${actual} ≠ ${expected}`);
   const t = m.tokens;
-  const midnight = route === '/guarantee';
   const small = width < 768;
 
   // The redesign's container: at most 1280px wide, 24px from each viewport
@@ -410,76 +358,8 @@ function documentIssues(route, width, m) {
   gap(m.eyebrowText - above, small ? 40 : 64, 'band top padding');
   gap(m.title.top - m.eyebrow.bottom, 12, 'eyebrow to title');
   gap(m.summary.top - m.title.bottom, 12, 'title to summary');
-  // On /guarantee the band carries on into the promise cards (D-130 Q1 A):
-  // the cards start 40px below the summary (48 from 48rem), the band ends
-  // the same distance below them, and the body keeps its distance from the
-  // band's foot.
-  const bandFoot = small ? 40 : 48;
   const bodyGap = small ? 80 : width < 1024 ? 96 : 112;
-  if (midnight) {
-    const g = m.guarantee;
-    check(g !== null, 'promise cards present');
-    if (g) {
-      // The group's own box holds the band's foot as padding, so the cards'
-      // extent is read from the cards.
-      const cardsBottom = Math.max(...g.cards.map((card) => card.bottom));
-      gap(g.top - m.summaryText, bandFoot, 'summary to cards');
-      gap(m.body.top - cardsBottom, bodyGap, 'cards to body');
-      equal(m.bandRows, '1 / 5', 'band rows');
-      gap(m.main.top + m.bandHeight - cardsBottom, bandFoot, 'band foot');
-      check(
-        g.top >= m.summary.bottom - tolerance &&
-          cardsBottom <= m.main.top + m.bandHeight + tolerance,
-        'cards inside the band, below the summary',
-      );
-      check(cardsBottom < m.body.top, 'cards above the first prose block');
-      gap(g.left, edge, 'cards on the left line');
-      gap(g.right, width - edge, 'cards on the right line');
-      equal(g.cards.length, 3, 'three promise cards');
-      const row = width >= 1024;
-      g.cards.forEach((card, index) => {
-        const promise = landingCopy.trust.promises[index];
-        equal(card.numeral, promise.numeral, `card ${index + 1} numeral`);
-        equal(card.title, promise.title, `card ${index + 1} title`);
-        equal(card.line, promise.line, `card ${index + 1} line`);
-        equal(
-          JSON.stringify(card.panel),
-          JSON.stringify(landingCopy.trust.interfaces[index]),
-          `card ${index + 1} interface`,
-        );
-        equal(card.numeralColor, t.coralText, `card ${index + 1} numeral ink`);
-        equal(card.titleColor, t.onMidnight, `card ${index + 1} title ink`);
-        equal(card.lineColor, t.onMidnight600, `card ${index + 1} line ink`);
-        if (row) {
-          gap(card.top, g.top, `card ${index + 1} on the row`);
-          gap(card.width, (content - 48) / 3, `card ${index + 1} width`);
-          if (index > 0)
-            gap(
-              card.left - g.cards[index - 1].right,
-              24,
-              `card ${index + 1} gutter`,
-            );
-        } else {
-          gap(card.left, edge, `card ${index + 1} left line`);
-          gap(card.width, content, `card ${index + 1} width`);
-          if (index > 0)
-            gap(
-              card.top - g.cards[index - 1].bottom,
-              24,
-              `card ${index + 1} stacked`,
-            );
-        }
-      });
-      equal(g.ariaHidden, 'true', 'cards aria-hidden');
-      equal(g.focusable, 0, 'focusable elements in the cards');
-      equal(g.headings, 0, 'headings in the cards');
-      equal(g.prefixes, 0, 'numeral prefixes in the cards');
-      equal(g.moving, 0, 'moving card animations');
-    }
-  } else {
-    gap(m.body.top - m.summaryText, bodyGap, 'summary to body');
-    equal(m.guarantee, null, 'promise cards only on /guarantee');
-  }
+  gap(m.body.top - m.summaryText, bodyGap, 'summary to body');
   equal(m.moments, 0, 'scroll moments');
   equal(m.eyebrowFont, '14px/20px 600', 'eyebrow type');
   // The left-aligned display heading: Display 2, semibold, display tracking.
@@ -488,9 +368,9 @@ function documentIssues(route, width, m) {
   equal(m.summaryFont, '16px/24px 400', 'summary type');
   equal(m.rule.width, '16px', 'eyebrow rule width');
   equal(m.rule.height, '2px', 'eyebrow rule height');
-  // The band paints surface (midnight on /guarantee) and bleeds to both
+  // The band paints surface and bleeds to both
   // viewport edges as a shadow clipped to its own height.
-  const bandColour = midnight ? t.midnight : t.surface;
+  const bandColour = t.surface;
   equal(m.band.color, bandColour, 'band colour');
   check(
     m.band.shadow.startsWith(bandColour) &&
@@ -498,18 +378,17 @@ function documentIssues(route, width, m) {
     `band bleed: ${m.band.shadow}`,
   );
   check(/^inset\(0px -\d/u.test(m.band.clip), `band clip: ${m.band.clip}`);
-  equal(m.eyebrowColor, midnight ? t.onMidnight600 : t.ink600, 'eyebrow ink');
-  equal(m.rule.color, midnight ? t.coralLift : t.coral, 'eyebrow rule');
-  equal(m.titleColor, midnight ? t.onMidnight : t.ink, 'title ink');
-  equal(m.summaryColor, midnight ? t.onMidnight600 : t.ink600, 'summary ink');
+  equal(m.eyebrowColor, t.ink600, 'eyebrow ink');
+  equal(m.rule.color, t.coral, 'eyebrow rule');
+  equal(m.titleColor, t.ink, 'title ink');
+  equal(m.summaryColor, t.ink600, 'summary ink');
   equal(m.media, 0, 'image slot');
 
-  // Prose: 16/24 paragraphs; an H2 24/32 600, except the three /guarantee
-  // promises, 32/40 700 under a 2px ink rule.
+  // Prose: 16/24 paragraphs and 24/32 semibold H2s.
   equal(m.paragraphFont, '16px/24px 400', 'paragraph type');
   if (m.h2) {
-    equal(m.h2.font, midnight ? '32px/40px 700' : '24px/32px 600', 'H2 type');
-    equal(m.h2.border, midnight ? '2px' : '0px', 'H2 rule');
+    equal(m.h2.font, '24px/32px 600', 'H2 type');
+    equal(m.h2.border, '0px', 'H2 rule');
   }
 
   // The reading column: from 64rem it ends before the split line; below it,
@@ -579,20 +458,6 @@ function documentIssues(route, width, m) {
     gap(m.notice.top, m.header.bottom, 'notice under the header');
   }
 
-  // The trust pages' join bar: below 48rem only, docked at the viewport's
-  // foot across its width, padded 12px and the 24px gutter, the link a full
-  // width 48px control.
-  if (m.bar) {
-    equal(m.bar.visible, small, 'join bar shown');
-    if (small) {
-      gap(m.bar.bottom, m.viewport.height, 'join bar docked');
-      gap(m.bar.left, 0, 'join bar left');
-      gap(m.bar.right, m.viewport.width, 'join bar right');
-      equal(m.bar.padding, '12px 24px', 'join bar padding');
-      gap(m.bar.link.width, m.viewport.width - 48, 'join link width');
-      gap(m.bar.link.height, 48, 'join link height');
-    }
-  }
   return issues;
 }
 
@@ -619,49 +484,8 @@ test('every page renders to the redesign at 390, 768, 1024 and 1440, in both the
   assert.deepEqual(issues, []);
 });
 
-test('/guarantee: the promise cards are at rest from first paint, with motion allowed, at every width', async () => {
-  const issues = [];
-  for (const width of drawnWidths('/guarantee')) {
-    const { context, page } = await openPage('/guarantee', {
-      width,
-      motion: true,
-    });
-    try {
-      const reading = await page.evaluate(() => {
-        const { document, getComputedStyle } = globalThis;
-        const group = document.querySelector('[data-document-guarantee]');
-        const parts = [group, ...group.querySelectorAll('*')];
-        return {
-          animations: group.getAnimations({ subtree: true }).length,
-          names: parts
-            .map((part) => getComputedStyle(part).animationName)
-            .filter((name) => name !== 'none'),
-          transitions: parts
-            .map((part) => getComputedStyle(part).transitionProperty)
-            .filter((property) => !['all', 'none'].includes(property)),
-          moved: parts.filter((part) => {
-            const style = getComputedStyle(part);
-            return style.transform !== 'none' || style.opacity !== '1';
-          }).length,
-          enter: group.querySelectorAll('[data-enter], [data-reveal]').length,
-        };
-      });
-      const label = `/guarantee ${width}px`;
-      if (reading.animations > 0)
-        issues.push(`${label} ${reading.animations} card animations`);
-      if (reading.names.length > 0)
-        issues.push(`${label} animation names ${reading.names.join(', ')}`);
-      if (reading.moved > 0) issues.push(`${label} ${reading.moved} moved`);
-      if (reading.enter > 0) issues.push(`${label} entrance or reveal`);
-    } finally {
-      await context.close();
-    }
-  }
-  assert.deepEqual(issues, []);
-});
-
 test('tables of three or more columns restack per row on phone, and no table overflows the page at 320', async () => {
-  for (const route of ['/privacy', '/privacy/storage', '/legit']) {
+  for (const route of ['/privacy', '/privacy/storage']) {
     for (const width of [320, 390, 1440]) {
       const { context, page } = await openPage(route, { width });
       try {
@@ -762,10 +586,8 @@ function readEntrance(page) {
   });
 }
 
-test('the band and the side card rise in at first paint within 600ms, the join bar slides in, and the title never moves', async () => {
+test('the band and the side card rise in at first paint within 600ms and the title never moves', async () => {
   for (const [route, width] of [
-    ['/legit', 390],
-    ['/guarantee', 1440],
     ['/privacy', 1440],
     [archivedRoute, 390],
   ]) {
@@ -805,25 +627,7 @@ test('the band and the side card rise in at first paint within 600ms, the join b
           Math.round(entrance[part].endTime) <= 580,
           `${label} ${part} ends: ${entrance[part].endTime}`,
         );
-      // The join bar, on trust pages only, slides up from below its own
-      // height over --duration-base, as the sticky bar does.
-      if (route === '/legit') {
-        assert.equal(entrance.bar.name, 'document-join-bar-in', label);
-        assert.equal(entrance.bar.duration, 200, `${label} bar duration`);
-        const [, , , , , y] = entrance.bar.start.transform
-          .match(/-?[\d.]+/gu)
-          .map(Number);
-        const height = await page
-          .locator('[data-join-bar]')
-          .evaluate((bar) => bar.getBoundingClientRect().height);
-        assert.ok(near(y, height), `${label} bar starts below: ${y}`);
-        assert.deepEqual(entrance.bar.end, rest, `${label} bar rest`);
-      } else if (trustRoutes.includes(route)) {
-        // From 48rem the bar is not shown, so it has nothing to animate.
-        assert.equal(entrance.bar.name, 'none', `${label} bar hidden`);
-      } else {
-        assert.equal(entrance.bar, null, `${label} has no join bar`);
-      }
+      assert.equal(entrance.bar, null, `${label} has no join bar`);
     } finally {
       await context.close();
     }

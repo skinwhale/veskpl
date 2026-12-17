@@ -16,11 +16,6 @@ export const campaignFlagRegistry = Object.freeze({
   // nothing is queued or sent and the command refuses
   // (docs/features/partner-programme.md#partner-announcements).
   'partners.announcements': false,
-  // E11.8-01: the Trust Ledger page and its child sitemap. Off until the
-  // founder turns it on after the first entry is merged; off, /trust-ledger
-  // answers 404 and /sitemaps/trust-ledger.xml lists nothing
-  // (docs/features/trust-ledger.md#feature-flag).
-  'trust_ledger.page': false,
   // E11.8-03: the founder note in the weekly update. Off until the founder
   // turns it on; off, no run records a note and the weekly update is exactly
   // as before (docs/features/email-campaign.md#the-founder-note-e118-03).

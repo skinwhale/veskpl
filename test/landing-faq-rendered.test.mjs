@@ -50,11 +50,11 @@ function faqSection(body) {
 }
 
 const combinations = [
-  { referral: true, giveaway: true, age13: false, count: 10 },
-  { referral: true, giveaway: false, age13: false, count: 9 },
-  { referral: false, giveaway: true, age13: false, count: 9 },
-  { referral: false, giveaway: false, age13: false, count: 8 },
-  { referral: true, giveaway: true, age13: true, count: 10 },
+  { referral: true, giveaway: true, age13: false, count: 7 },
+  { referral: true, giveaway: false, age13: false, count: 6 },
+  { referral: false, giveaway: true, age13: false, count: 6 },
+  { referral: false, giveaway: false, age13: false, count: 5 },
+  { referral: true, giveaway: true, age13: true, count: 7 },
 ];
 
 for (const { referral, giveaway, age13, count } of combinations) {
@@ -109,13 +109,9 @@ for (const { referral, giveaway, age13, count } of combinations) {
       assert.ok(item.question.length > 0 && item.answer.length > 0);
     }
 
-    // The left column renders under every flag, and no photograph is
-    // committed, so no image element renders.
+    // The support action renders under every flag.
     assert.ok(decode(section).includes(landingCopy.faq.heading));
     assert.match(section, /href="mailto:support@valstara\.com"/u);
-    assert.match(section, /href="\/legit"/u);
-    assert.match(section, /href="\/about"/u);
-    assert.doesNotMatch(section, /<img\b/u);
     assert.doesNotMatch(section, /data-reveal/u);
   });
 }

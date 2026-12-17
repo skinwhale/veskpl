@@ -93,21 +93,6 @@ test('the checklist maps every portable Markdown source to one known storefront 
     checklist,
     /Markdown files in `src\/content\/weekly-notes\/` \(E11\.8-03\)/u,
   );
-  // E11.8-01: the Trust Ledger's entries are data files that port with
-  // `/trust-ledger` and its "How we count" (its checklist row), every one
-  // kept unedited. Every file there is an entry.
-  const trustLedgerFolder = 'src/content/trust-ledger/';
-  for (const file of allContentFiles.filter((path) =>
-    path.startsWith(trustLedgerFolder),
-  ))
-    assert.match(
-      file.slice(trustLedgerFolder.length),
-      /^[0-9]{4}-(?:0[1-9]|1[0-2])\.json$/u,
-    );
-  assert.match(
-    checklist,
-    /`src\/content\/trust-ledger\/` port with `\/trust-ledger`/u,
-  );
   const markdownFiles = allContentFiles
     .filter(
       (file) =>
@@ -117,9 +102,7 @@ test('the checklist maps every portable Markdown source to one known storefront 
     )
     .sort();
   assert.deepEqual(
-    allContentFiles.filter(
-      (file) => !file.endsWith('.md') && !file.startsWith(trustLedgerFolder),
-    ),
+    allContentFiles.filter((file) => !file.endsWith('.md')),
     [
       'src/content/giveaway-award-catalog.json',
       // E11.7-05: the partner application's country list, and the partner
@@ -134,9 +117,6 @@ test('the checklist maps every portable Markdown source to one known storefront 
       'src/content/partner-kit.json',
       'src/content/partner-message-templates.json',
       'src/content/partner-programme.json',
-      // E11.9-11 (founder-authorised 2026-12-02, additive): P14's photograph
-      // resolver. No prose, no storefront port target (docs/brand/tokens.md).
-      'src/content/support-photo.ts',
     ],
   );
   const rows = [
@@ -151,14 +131,9 @@ test('the checklist maps every portable Markdown source to one known storefront 
 
   assert.deepEqual(rows.map((row) => row.file).sort(), markdownFiles);
   const expectedTargets = new Set([
-    '/legit',
-    '/guarantee',
-    '/about',
     '/terms',
     '/privacy',
     '/privacy/storage',
-    // E11.8-01: the Trust Ledger's "How we count".
-    '/trust-ledger',
     '/giveaway/rules',
     ...rulesFiles.map(
       (file) => `/giveaway/rules/${file.split('/').at(-1)?.slice(0, -3)}`,

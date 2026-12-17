@@ -76,12 +76,6 @@ test('with signup.enabled on, the landing page renders the signup form and every
   assert.ok(rendersCopy(body, landingCopy.form.submit));
   assert.ok(rendersCopy(body, landingCopy.how.heading));
   assert.ok(rendersCopy(body, landingCopy.rewards.heading));
-  assert.ok(rendersCopy(body, landingCopy.trust.heading));
-  assert.ok(rendersCopy(body, landingCopy.trust.intro));
-  for (const promise of landingCopy.trust.promises) {
-    assert.ok(rendersCopy(body, promise.title));
-    assert.ok(rendersCopy(body, promise.line));
-  }
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
   // for the flag states rendered (referral.enabled on and giveaway.open off,
   // their registered defaults).
@@ -104,18 +98,18 @@ test('with signup.enabled on, the landing page renders the signup form and every
 
 test('sections and header targets follow the landing brief in DOM order', async () => {
   const { body } = await renderLanding();
-  const anchors = ['join', 'guarantee', 'how', 'rewards', 'faq', 'join-close'];
+  const anchors = ['join', 'how', 'rewards', 'faq', 'join-close'];
   const positions = anchors.map((id) => body.indexOf(`id="${id}"`));
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual(
     positions,
     [...positions].sort((a, b) => a - b),
   );
-  for (const anchor of ['#join', '#how', '#rewards', '#guarantee', '#faq']) {
+  for (const anchor of ['#join', '#how', '#rewards', '#faq']) {
     assert.ok(body.includes(`href="${anchor}"`), anchor);
   }
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the "Get to know
-  // Valstara" trust row is retired; its destinations live in #faq.
+  // Valstara" trust row is retired.
   assert.ok(!rendersCopy(body, 'Get to know Valstara'));
   assert.doesNotMatch(body, /trust-links-title|landing-trust-/u);
   // The closing form is the last section, above the footer.

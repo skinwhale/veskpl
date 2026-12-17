@@ -63,13 +63,6 @@ export const adminCopy = {
       `Nic nie trafiło do kolejki, bo te flagi są wyłączone: ${flags.join(', ')}.`,
     unavailable: 'Operacja ogłoszeń jest chwilowo niedostępna.',
   },
-  trustLedgerFigures: {
-    query: 'Podaj jeden miesiąc jako month=YYYY-MM i nic więcej.',
-    futureMonth:
-      'Ten miesiąc jeszcze się nie zaczął, więc nie ma jeszcze danych.',
-    actor: 'Trzeba podać osobę, która wykonuje działanie.',
-    unavailable: 'Dane do rejestru Trust Ledger są chwilowo niedostępne.',
-  },
   sourceReport: {
     query:
       'Podaj zakres jako from=YYYY-MM-DD i to=YYYY-MM-DD, każde raz, i nic więcej.',

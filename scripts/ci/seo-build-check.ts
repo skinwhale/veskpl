@@ -40,7 +40,6 @@ import {
   languageAlternates,
   type LanguageSearchPage,
 } from '../../src/server/languages/search.ts';
-import { trustLedgerEntryFile } from '../../src/server/trust-ledger/ledger.ts';
 import { parsePartnerProgrammeContent } from '../../src/server/partner/programme-content.ts';
 import { dsrCopy } from '../../src/copy/dsr.ts';
 import { errorPagesCopy } from '../../src/copy/error-pages.ts';
@@ -75,12 +74,9 @@ const pageBindings: Record<string, string> = {
   '/': 'landingCopy.meta',
   '/404': 'errorPagesCopy.notFound.meta',
   '/500': 'errorPagesCopy.serverError.meta',
-  '/about': 'entry.data',
   '/dsr': 'dsrCopy',
   '/giveaway/award': 'copy.meta',
-  '/guarantee': 'entry.data',
   '/leaderboard': 'leaderboardCopy.meta',
-  '/legit': 'entry.data',
   '/me': 'memberStatusCopy.meta',
   // E11.7-05: the programme page from its content file, and the application.
   '/partners': 'programme',
@@ -93,8 +89,6 @@ const pageBindings: Record<string, string> = {
   '/terms': 'legalPageCopy.terms',
   '/unsubscribe': 'unsubscribeCopy.meta',
   '/verify': 'verificationCopy.meta',
-  // E11.8-01: the Trust Ledger, from its "How we count" content file.
-  '/trust-ledger': 'entry.data',
 };
 
 const expandedRouteFiles = new Set(['giveaway/rules/[rulesVersion].astro']);
@@ -132,29 +126,6 @@ export async function collectSeoPages(
     context === undefined
       ? join(root, 'src/content')
       : join(root, 'src/content/languages', context.language);
-  const trustPaths = ['legit', 'guarantee', 'about'] as const;
-  // E11.8-01: the Trust Ledger's metadata is its "How we count" content
-  // file's frontmatter, whether or not an entry is committed yet.
-  const trustLedgerSource = await readFile(
-    join(contentDirectory, 'trust-ledger-how-we-count.md'),
-    'utf8',
-  );
-  const trustLedger = page('/trust-ledger', {
-    title: frontmatterField(trustLedgerSource, 'title'),
-    description: frontmatterField(trustLedgerSource, 'description'),
-  });
-  const trust = await Promise.all(
-    trustPaths.map(async (name) => {
-      const source = await readFile(
-        join(contentDirectory, `${name}.md`),
-        'utf8',
-      );
-      return page(`/${name}`, {
-        title: frontmatterField(source, 'title'),
-        description: frontmatterField(source, 'description'),
-      });
-    }),
-  );
   const rulesDirectory = join(contentDirectory, 'giveaway-rules');
   const ruleFiles = (await readdir(rulesDirectory)).filter((file) =>
     file.endsWith('.md'),
@@ -176,8 +147,6 @@ export async function collectSeoPages(
   if (!current) throw new Error('SEO metadata is missing for /giveaway/rules');
   const pages: PageMetadata[] = [
     page('/', pageCopy(context, 'landing', { landingCopy }).landingCopy.meta),
-    ...trust,
-    trustLedger,
     page(
       '/terms',
       pageCopy(context, 'legal', { legalPageCopy }).legalPageCopy.terms,
@@ -293,16 +262,10 @@ async function indexedLanguagePaths(root: string, files: readonly string[]) {
   const versions = (await readdir(join(root, 'src/content/giveaway-rules')))
     .filter((file) => file.endsWith('.md'))
     .map((file) => file.slice(0, -3));
-  const hasLedger = (
-    await readdir(join(root, 'src/content/trust-ledger'))
-  ).some((file) => trustLedgerEntryFile.test(file));
-  return [
-    ...sitemapPaths(
-      files.map((file) => `src/pages/${file}`),
-      versions,
-    ),
-    ...(hasLedger ? ['/trust-ledger'] : []),
-  ];
+  return sitemapPaths(
+    files.map((file) => `src/pages/${file}`),
+    versions,
+  );
 }
 
 async function checkPublishedLanguageSeo(
@@ -445,10 +408,7 @@ export async function checkBuiltLanguageResponses(handler: RequestListener) {
     value: async (statement: string) => {
       if (/^SELECT key, enabled\s+FROM campaign_flag\b/u.test(statement)) {
         return {
-          rows: [
-            { key: 'site.languages', enabled: true },
-            { key: 'trust_ledger.page', enabled: true },
-          ],
+          rows: [{ key: 'site.languages', enabled: true }],
         };
       }
       unexpectedQuery = true;

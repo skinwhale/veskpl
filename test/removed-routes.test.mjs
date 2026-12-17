@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { fetchRoutes, startPriceAuditServer } from './helpers/price-audit.mjs';
+import {
+  fetchRoutes,
+  fixtureAdminHeaders,
+  startPriceAuditServer,
+} from './helpers/price-audit.mjs';
 
 test('the price index, price routes and their children return 404', async (t) => {
   const app = await startPriceAuditServer({ label: 'Removed routes' });
@@ -25,4 +29,37 @@ test('the price index, price routes and their children return 404', async (t) =>
   const responses = await fetchRoutes(app.port, ['/', ...paths]);
   assert.equal(responses.get('/').status, 200);
   for (const path of paths) assert.equal(responses.get(path).status, 404, path);
+});
+
+test('the removed trust pages and sitemap return 404, and the removed admin route still requires authentication', async (t) => {
+  const app = await startPriceAuditServer({
+    label: 'Removed trust routes',
+    flags: { 'site.languages': true },
+  });
+  t.after(app.dispose);
+  const publicPaths = [
+    '/trust-ledger',
+    '/legit',
+    '/guarantee',
+    '/about',
+    '/sitemaps/trust-ledger.xml',
+    ...['de', 'es', 'fr', 'it', 'pl', 'sv'].flatMap((language) =>
+      ['/trust-ledger', '/legit', '/guarantee', '/about'].map(
+        (path) => `/${language}${path}`,
+      ),
+    ),
+  ];
+  const responses = await fetchRoutes(app.port, ['/', ...publicPaths]);
+  assert.equal(responses.get('/').status, 200);
+  for (const path of publicPaths) {
+    assert.equal(responses.get(path).status, 404, path);
+  }
+
+  const endpoint = `http://127.0.0.1:${app.port}/api/admin/trust-ledger/waitlist`;
+  const anonymous = await globalThis.fetch(endpoint);
+  assert.equal(anonymous.status, 401);
+  const admin = await globalThis.fetch(endpoint, {
+    headers: fixtureAdminHeaders(new Date()),
+  });
+  assert.equal(admin.status, 404);
 });

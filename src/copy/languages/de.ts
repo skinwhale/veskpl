@@ -22,7 +22,6 @@ import * as seo from './de/seo.ts';
 import * as signup from './de/signup.ts';
 import * as survey from './de/survey.ts';
 import * as theme_toggle from './de/theme-toggle.ts';
-import * as trust_ledger from './de/trust-ledger.ts';
 import * as unsubscribe from './de/unsubscribe.ts';
 import * as verification from './de/verification.ts';
 import * as webhooks from './de/webhooks.ts';
@@ -52,7 +51,6 @@ export default {
   signup,
   survey,
   'theme-toggle': theme_toggle,
-  'trust-ledger': trust_ledger,
   unsubscribe,
   verification,
   webhooks,

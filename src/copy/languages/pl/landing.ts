@@ -23,7 +23,7 @@ export const landingCopy = {
   meta: {
     title: 'Dołącz do listy oczekujących Valstara',
     description:
-      'Dołącz do listy oczekujących Valstara, sklepu, który sam sprzedaje dobra cyfrowe i daje na nie Potrójną gwarancję.',
+      'Dołącz do listy oczekujących Valstara, sklepu, który sam sprzedaje dobra cyfrowe.',
   },
   hero: {
     headingWithoutOffers: 'Subskrypcje i narzędzia AI w niższych cenach',
@@ -128,81 +128,20 @@ export const landingCopy = {
       'Polecenie liczy się, gdy polecona osoba potwierdzi swój adres e-mail.',
     leaderboardLink: 'Zobacz ranking',
   },
-  trust: {
-    heading: 'Potrójna gwarancja.',
-    name: 'Potrójna gwarancja',
-    intro: 'Trzy obietnice przy każdym zamówieniu.',
-    promises: [
-      {
-        numeral: 'I',
-        title: 'Dostawa w ciągu 24 godzin.',
-        line: 'Każde zamówienie przygotowujemy ręcznie, od poniedziałku do piątku, i dostarczamy je w ciągu 24 godzin od zakupu.',
-      },
-      {
-        numeral: 'II',
-        title: 'Twoja płatność i dane pod ochroną.',
-        line: 'Szyfrowanie 256-bitowe na każdym etapie. Obsługa płatności zgodna ze standardem PCI. Nigdy nie sprzedajemy twoich danych.',
-      },
-      {
-        numeral: 'III',
-        title: 'Rozwiązanie problemu, wymiana albo zwrot pieniędzy.',
-        line: 'Jeśli w dowolnym momencie okresu subskrypcji coś pójdzie nie tak, rozwiążemy problem. Jeśli nie zdołamy go rozwiązać, wymienimy produkt. Jeśli nie zdołamy go wymienić, zwrócimy ci pieniądze. W tej kolejności, bez dyskusji.',
-      },
-    ],
-    interfaces: [
-      [
-        'Zamówienie opłacone',
-        'Przygotowane ręcznie',
-        'Dostarczone w ciągu 24 godzin',
-      ],
-      [
-        'Szyfrowanie 256-bitowe',
-        'Płatności zgodne z PCI',
-        'Nigdy nie sprzedajemy twoich danych',
-      ],
-      ['Rozwiązanie problemu', 'Wymiana', 'Zwrot pieniędzy'],
-    ],
-    prefix: (numeral: string) => `${numeral}. `,
-    link: 'Przeczytaj pełną gwarancję',
-  },
   faq: {
     heading: 'Pytania przed zapisem',
     line: 'Nie znajdujesz odpowiedzi? Napisz do nas. Czytamy każdą wiadomość.',
     emailAction: 'Napisz do obsługi klienta',
-    photoAlt:
-      'Osoba, która odpowiada na wiadomości do obsługi klienta Valstara',
-    card: {
-      title: 'Obsługa klienta Valstara',
-      responseTime:
-        'Staramy się odpowiadać w ciągu 24–48 godzin; do 7 dni, jeśli sprawa wymaga sprawdzenia.',
-    },
-    links: [
-      {
-        href: '/legit',
-        label: 'Czy Valstara jest wiarygodna? Zobacz dowody',
-      },
-      {
-        href: '/about',
-        label: 'Kim jesteśmy',
-      },
-    ],
     questions: {
-      price: 'Jak możecie sprzedawać poniżej oficjalnej ceny?',
-      company: 'Czy Valstara to prawdziwa firma?',
       launch: 'Kiedy rusza sklep Valstara?',
       earlyAccess: 'Kto dostanie wcześniejszy dostęp?',
       coupons: 'Jak działają kupony?',
       giveaway: 'Jak działa losowanie nagród?',
       cost: 'Ile kosztuje zapis?',
       email: 'Co robicie z moim adresem e-mail?',
-      delivery: 'Jak szybko dostarczacie zamówienia po starcie?',
       leave: 'Czy mogę zrezygnować z listy oczekujących?',
     },
     answers: {
-      price:
-        'Kupujemy od zweryfikowanych dostawców albo pozyskujemy produkty bezpośrednio. Nie zawsze będziemy mieć najniższą cenę w internecie, ale nasza Potrójna gwarancja obejmuje każde zamówienie: rozwiążemy problem, wymienimy produkt albo zwrócimy ci pieniądze.',
-      company: (legalLine: string) =>
-        `Tak. ${legalLine} Dane rejestrowe spółki i opis, jak samodzielnie nas sprawdzić, znajdziesz na valstara.com/legit.`,
       launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
         `Wcześniejszy dostęp ruszy ${dates.earlyAccess}. Oficjalny start nastąpi ${dates.publicLaunch}. Dołącz do listy oczekujących, a napiszemy do ciebie, gdy otworzymy sklep.`,
       earlyAccess: (members: number) =>
@@ -216,8 +155,6 @@ export const landingCopy = {
       cost: 'Nic. Zapis na listę oczekujących jest bezpłatny i nie potrzebujesz karty płatniczej.',
       email:
         'Przechowujemy go, aby obsługiwać twoje miejsce na liście oczekujących i wysyłać ci link potwierdzający oraz informacje o starcie. Nasi dostawcy usług e-mail przetwarzają go, aby dostarczać te wiadomości. Nasza polityka prywatności wyjaśnia, jak go wykorzystujemy i przechowujemy.',
-      delivery: (promise: string) =>
-        `${promise} To pierwsza obietnica, którą daje Potrójna gwarancja.`,
       leave:
         'Tak. W każdym naszym e-mailu jest link, którym wypiszesz się jednym kliknięciem.',
     },

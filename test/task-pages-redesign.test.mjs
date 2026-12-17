@@ -564,7 +564,6 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
     body = card(html, 'not-found');
     assert.match(html, /<meta name="robots" content="noindex">/u);
     assert.match(body, /href="\/"[^>]*>Go to the home page/u);
-    assert.match(body, /href="\/legit"[^>]*>Is Valstara legit\?/u);
     assert.equal(count(body, /button--primary/gu), 1);
 
     // The branded 500, for a render that fails: /me needs the database, which
@@ -598,7 +597,6 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
     assert.match(html, /<meta name="robots" content="noindex">/u);
     assert.match(body, /Something went wrong on our side/u);
     assert.match(body, /href="\/"/u);
-    assert.match(body, /href="\/legit"/u);
     assert.doesNotMatch(html, /page-view\.js/u);
 
     for (const route of [

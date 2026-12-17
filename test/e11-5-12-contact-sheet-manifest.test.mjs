@@ -24,7 +24,7 @@ import { sourcePagePaths } from './helpers/page-inventory.mjs';
 // capture script runs, against the E11-05 rendered-page inventory.
 
 const { routes: sourceRoutes } = await sourcePagePaths();
-const routes = [...sourceRoutes, '/trust-ledger'];
+const routes = sourceRoutes;
 const manifest = buildManifest({
   rulesRoutes: rulesRoutesOf(sourceRoutes),
 });
@@ -76,13 +76,6 @@ test('a route dropped from the manifest, or one the inventory lacks, is reported
       routes,
     ),
     { uncovered: ['/dsr'], unknown: [] },
-  );
-  assert.deepEqual(
-    coverageGaps(
-      manifest.filter(({ covers }) => covers !== '/trust-ledger'),
-      routes,
-    ),
-    { uncovered: ['/trust-ledger'], unknown: [] },
   );
   assert.deepEqual(
     coverageGaps(
@@ -318,15 +311,12 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'error-404-not-found',
     'error-500-server-error',
   ]);
-  // The trust and legal pages, and the current and archived rules.
+  // The legal pages, and the current and archived rules.
   assert.deepEqual(
     manifest
       .filter((entry) => entry.kind === 'document')
       .map((entry) => entry.covers),
     [
-      '/legit',
-      '/guarantee',
-      '/about',
       '/terms',
       '/privacy',
       '/privacy/storage',

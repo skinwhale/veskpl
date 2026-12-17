@@ -9,10 +9,6 @@ export const layoutCopy = {
   englishLanguageName: 'English',
   headerLinks: [
     {
-      anchor: '#guarantee',
-      label: 'Triple garantía',
-    },
-    {
       anchor: '#how',
       label: 'Cómo unirte',
     },
@@ -40,21 +36,6 @@ export const layoutCopy = {
   footerLinks: [
     {
       group: 'company',
-      href: '/guarantee',
-      label: 'Garantía',
-    },
-    {
-      group: 'company',
-      href: '/about',
-      label: 'Quiénes somos',
-    },
-    {
-      group: 'company',
-      href: '/legit',
-      label: '¿Es fiable Valstara?',
-    },
-    {
-      group: 'company',
       href: '/partners',
       label: 'Partners',
     },
@@ -79,11 +60,6 @@ export const layoutCopy = {
       label: 'Bases del sorteo',
     },
   ],
-  trustLedgerFooterLink: {
-    group: 'company',
-    href: '/trust-ledger',
-    label: 'Trust Ledger',
-  },
   contactHeading: 'Contacto',
   supportEmail: 'support@valstara.com',
   legalLine:

@@ -19,5 +19,4 @@ export const errorPagesCopy = {
     body: 'Vuelve a intentarlo dentro de unos minutos.',
   },
   home: 'Ir a la página de inicio',
-  legit: '¿Es fiable Valstara?',
 } as const;

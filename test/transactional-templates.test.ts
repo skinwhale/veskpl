@@ -206,13 +206,6 @@ test('E8-03 required links and plain-text parity hold for each template', async 
     }
     assert.equal(message.text.includes('/me?t='), verified, template);
     assert.equal(message.html.includes('/me?t='), verified, template);
-    if (template === 'welcome') {
-      const trustUrl = new URL('/legit', baseUrl).toString();
-      assert.ok(message.text.includes(`${emailCopy.trust}: ${trustUrl}`));
-      assert.ok(
-        message.html.includes(`<a href="${trustUrl}">${emailCopy.trust}</a>`),
-      );
-    }
     if (!verified) {
       assert.ok(message.text.includes('/verify?token=verify-signature'));
       assert.ok(message.html.includes('/verify?token=verify-signature'));

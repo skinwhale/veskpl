@@ -8,11 +8,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // with the rules-revision route expanded to every published revision. The
 // privacy audit crawls it, and E11.5-12 asserts the enforced layout-check set
 // equals it, so both read the one derivation.
-//
-// The Trust Ledger is published when its first entry ships.
-export const dataRouteFiles = new Map([
-  ['trust-ledger.astro', '/trust-ledger'],
-]);
+const dataRouteFiles = new Map();
 
 export async function sourcePagePaths() {
   const pages = await readdir(`${root}/src/pages`, { recursive: true });

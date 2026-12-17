@@ -9,10 +9,6 @@ export const layoutCopy = {
   englishLanguageName: 'English',
   headerLinks: [
     {
-      anchor: '#guarantee',
-      label: 'Trippelgaranti',
-    },
-    {
       anchor: '#how',
       label: 'Så går du med',
     },
@@ -40,21 +36,6 @@ export const layoutCopy = {
   footerLinks: [
     {
       group: 'company',
-      href: '/guarantee',
-      label: 'Garanti',
-    },
-    {
-      group: 'company',
-      href: '/about',
-      label: 'Om oss',
-    },
-    {
-      group: 'company',
-      href: '/legit',
-      label: 'Är Valstara seriöst?',
-    },
-    {
-      group: 'company',
       href: '/partners',
       label: 'Partner',
     },
@@ -79,11 +60,6 @@ export const layoutCopy = {
       label: 'Regler för utlottningen',
     },
   ],
-  trustLedgerFooterLink: {
-    group: 'company',
-    href: '/trust-ledger',
-    label: 'Trust Ledger',
-  },
   contactHeading: 'Kontakt',
   supportEmail: 'support@valstara.com',
   legalLine:

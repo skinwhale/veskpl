@@ -1,7 +1,7 @@
 // removed by E2-07
 
 | `landingCopy.meta.title` | Join the Valstara waitlist | Gå med i Valstaras väntelista |
-| `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods backed by the Triple Guarantee. | Gå med i väntelistan för Valstara, som säljer digitala varor direkt och står bakom dem med Trippelgarantin. |
+| `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods. | Gå med i väntelistan för Valstara, som säljer digitala varor direkt. |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Abonnemang och AI-verktyg till lägre pris |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Gratis att gå med. Du behöver inget betalkort. |
 | `landingCopy.hero.earlyAccess` | `` (members: string, referrals: number) => `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.` `` | `` (members: string, referrals: number) => `Tidig tillgång för de första ${members} medlemmarna, eller för alla som får ${referrals} ${referrals === 1 ? 'vän' : 'vänner'} att gå med.` `` |
@@ -63,51 +63,16 @@
 | `landingCopy.rewards.rulesLink` | Read the giveaway rules | Läs reglerna för utlottningen |
 | `landingCopy.rewards.verifiedOnly` | A referral counts once your friend confirms their email. | En värvning räknas när din vän har bekräftat sin e-postadress. |
 | `landingCopy.rewards.leaderboardLink` | See the leaderboard | Se topplistan |
-| `landingCopy.trust.heading` | The Triple Guarantee. | Trippelgarantin. |
-| `landingCopy.trust.name` | Triple Guarantee | Trippelgaranti |
-| `landingCopy.trust.intro` | Three promises on every order. | Tre löften för varje beställning. |
-| `landingCopy.trust.promises[0].numeral` | I | I |
-| `landingCopy.trust.promises[0].title` | Delivered within 24 hours. | Levererat inom 24 timmar. |
-| `landingCopy.trust.promises[0].line` | We prepare every order by hand, Monday to Friday, and deliver it within 24 hours of purchase. | Vi förbereder varje beställning för hand, måndag till fredag, och levererar den inom 24 timmar efter köpet. |
-| `landingCopy.trust.promises[1].numeral` | II | II |
-| `landingCopy.trust.promises[1].title` | Your payment and data, protected. | Din betalning och dina uppgifter är skyddade. |
-| `landingCopy.trust.promises[1].line` | 256-bit encryption throughout. PCI-compliant payment handling. We never sell your data. | 256-bitars kryptering hela vägen. PCI-kompatibel betalningshantering. Vi säljer aldrig dina uppgifter. |
-| `landingCopy.trust.promises[2].numeral` | III | III |
-| `landingCopy.trust.promises[2].title` | Resolved, replaced, or refunded. | Löst, ersatt eller återbetalt. |
-| `landingCopy.trust.promises[2].line` | If anything goes wrong at any point in your subscription period, we fix it. If we can't fix it, we replace it. If we can't replace it, we refund you. In that order, without argument. | Om något går fel när som helst under din abonnemangsperiod löser vi det. Om vi inte kan lösa det ersätter vi det. Om vi inte kan ersätta det betalar vi tillbaka pengarna. I den ordningen, utan diskussion. |
-| `landingCopy.trust.interfaces[0][0]` | Order paid | Beställningen är betald |
-| `landingCopy.trust.interfaces[0][1]` | Prepared by hand | Förberedd för hand |
-| `landingCopy.trust.interfaces[0][2]` | Delivered within 24 hours | Levererad inom 24 timmar |
-| `landingCopy.trust.interfaces[1][0]` | 256-bit encryption | 256-bitars kryptering |
-| `landingCopy.trust.interfaces[1][1]` | PCI-compliant payments | PCI-kompatibla betalningar |
-| `landingCopy.trust.interfaces[1][2]` | Your data is never sold | Dina uppgifter säljs aldrig |
-| `landingCopy.trust.interfaces[2][0]` | Resolved | Löst |
-| `landingCopy.trust.interfaces[2][1]` | Replaced | Ersatt |
-| `landingCopy.trust.interfaces[2][2]` | Refunded | Återbetalt |
-| `landingCopy.trust.prefix` | `` (numeral: string) => `${numeral}. ` `` | `` (numeral: string) => `${numeral}. ` `` |
-| `landingCopy.trust.link` | Read the full guarantee | Läs hela garantin |
 | `landingCopy.faq.heading` | Questions before you join | Frågor innan du går med |
 | `landingCopy.faq.line` | Can't find your answer? Email us. We read every message. | Hittar du inte svaret? Mejla oss. Vi läser varje meddelande. |
 | `landingCopy.faq.emailAction` | Email support | Mejla kundtjänst |
-| `landingCopy.faq.photoAlt` | The person who answers Valstara support | Personen som svarar i Valstaras kundtjänst |
-| `landingCopy.faq.card.title` | Valstara support | Valstaras kundtjänst |
-| `landingCopy.faq.card.responseTime` | We aim to reply within 24–48 hours; up to 7 days if it needs investigation. | Vi strävar efter att svara inom 24–48 timmar; upp till 7 dagar om ärendet behöver utredas. |
-| `landingCopy.faq.links[0].href` | /legit | /legit |
-| `landingCopy.faq.links[0].label` | Is Valstara legit? See the evidence | Är Valstara seriöst? Se bevisen |
-| `landingCopy.faq.links[1].href` | /about | /about |
-| `landingCopy.faq.links[1].label` | Who we are | Vilka vi är |
-| `landingCopy.faq.questions.price` | How can you sell below retail price? | Hur kan ni sälja under ordinarie pris? |
-| `landingCopy.faq.questions.company` | Is Valstara a real company? | Är Valstara ett riktigt företag? |
 | `landingCopy.faq.questions.launch` | When does Valstara open? | När öppnar Valstara? |
 | `landingCopy.faq.questions.earlyAccess` | Who gets early access? | Vem får tidig tillgång? |
 | `landingCopy.faq.questions.coupons` | How do the coupons work? | Hur fungerar kupongerna? |
 | `landingCopy.faq.questions.giveaway` | How does the giveaway work? | Hur fungerar utlottningen? |
 | `landingCopy.faq.questions.cost` | What does it cost to join? | Vad kostar det att gå med? |
 | `landingCopy.faq.questions.email` | What do you do with my email? | Vad gör ni med min e-postadress? |
-| `landingCopy.faq.questions.delivery` | How fast is delivery after launch? | Hur snabb är leveransen efter lanseringen? |
 | `landingCopy.faq.questions.leave` | Can I leave the waitlist? | Kan jag lämna väntelistan? |
-| `landingCopy.faq.answers.price` | We buy from verified suppliers or acquire products directly. We won't always be the lowest price on the internet, but every order is covered by our Triple Guarantee: we fix it, replace it, or refund you. | Vi köper från verifierade leverantörer eller skaffar produkterna direkt. Vi kommer inte alltid att ha det lägsta priset på internet, men varje beställning omfattas av vår Trippelgaranti: vi löser problemet, ersätter produkten eller betalar tillbaka pengarna. |
-| `landingCopy.faq.answers.company` | `` (legalLine: string) => `Yes. ${legalLine} The company's registration details, and how to check us for yourself, are at valstara.com/legit.` `` | `` (legalLine: string) => `Ja. ${legalLine} Företagets registreringsuppgifter, och hur du själv kan kontrollera oss, finns på valstara.com/legit.` `` |
 | `landingCopy.faq.answers.launch` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Early access opens on ${dates.earlyAccess}. The public launch is on ${dates.publicLaunch}. Join the waitlist and we'll email you when the store opens.` `` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Den tidiga tillgången öppnar den ${dates.earlyAccess}. Den officiella lanseringen sker den ${dates.publicLaunch}. Gå med i väntelistan så mejlar vi dig när butiken öppnar.` `` |
 | `landingCopy.faq.answers.earlyAccess` | `` (members: number) => `The first ${members.toLocaleString('en-US')} members to join and confirm their email.` `` | `` (members: number) => `De första ${members.toLocaleString('sv-SE')} medlemmarna som går med och bekräftar sin e-postadress.` `` |
 | `landingCopy.faq.answers.earlyAccessReferrals` | `` (threshold: number) => `You can also get in by referring ${threshold} friends who confirm. You only need one of the two.` `` | `` (threshold: number) => `Du kan också komma in genom att värva ${threshold} vänner som bekräftar. Det räcker med ett av de två sätten.` `` |
@@ -115,7 +80,6 @@
 | `landingCopy.faq.answers.giveaway` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} There are ${prizeCount} prizes, each a bundle of digital goods worth approximately €${valueEur.toLocaleString('en-US')}. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.` `` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} Det finns ${prizeCount} vinster, och varje vinst är ett paket digitala varor värt cirka ${valueEur.toLocaleString('sv-SE')}\u00a0€. Inget köp krävs, du måste vara 18 år eller äldre, och det är en vinst per person. Se reglerna för utlottningen.` `` |
 | `landingCopy.faq.answers.cost` | Nothing. Joining the waitlist is free, and you do not need a credit card. | Ingenting. Det är gratis att gå med i väntelistan, och du behöver inget betalkort. |
 | `landingCopy.faq.answers.email` | We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it. | Vi sparar den för att hantera din plats på väntelistan och skicka din bekräftelselänk och nyheter om lanseringen. Våra e-postleverantörer behandlar den för att leverera de mejlen. Vår integritetspolicy förklarar hur vi använder och sparar den. |
-| `landingCopy.faq.answers.delivery` | `` (promise: string) => `${promise} It is the first promise of the Triple Guarantee.` `` | `` (promise: string) => `${promise} Det är det första löftet i vår Trippelgaranti.` `` |
 | `landingCopy.faq.answers.leave` | Yes. Every email we send carries a one-click unsubscribe. | Ja. Varje mejl vi skickar har en länk där du avregistrerar dig med ett klick. |
 | `landingCopy.final.headingWithoutOffers` | Join the Valstara waitlist | Gå med i Valstaras väntelista |
 | `landingCopy.final.launch` | `` (publicLaunch: string) => `We open to everyone on ${publicLaunch}. Join and we'll email you.` `` | `` (publicLaunch: string) => `Vi öppnar för alla den ${publicLaunch}. Gå med så mejlar vi dig.` `` |

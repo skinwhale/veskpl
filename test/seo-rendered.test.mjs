@@ -28,9 +28,6 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   const currentVersion = [...versions].sort().at(-1);
   const paths = [
     '/',
-    '/about',
-    '/guarantee',
-    '/legit',
     '/terms',
     '/privacy',
     '/privacy/storage',
@@ -43,9 +40,8 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   const structured = new Map();
   const checkedMetadata = { titles: new Set(), descriptions: new Set() };
   for (const path of paths) {
-    // The landing and /legit routes are server-rendered. /legit's emitted
-    // metadata is checked by the E9-08 rendered-page test.
-    if (path === '/' || path === '/legit') continue;
+    // The landing page is server-rendered.
+    if (path === '/') continue;
     const html = await servedPageText(port, path);
     checkRenderedHead(html, path, checkedMetadata);
     const title = /<title>([^<]+)<\/title>/u.exec(html)?.[1];

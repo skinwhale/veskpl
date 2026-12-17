@@ -8,8 +8,18 @@ import { Pool } from 'pg';
 
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
 import { startAppServer } from './listen-port.mjs';
+import { generateTotp } from '../../src/server/admin-auth/totp.ts';
 
 const executeFile = promisify(execFile);
+const adminCredential = 'price-audit-admin-credential-32-chars';
+const adminTotpSecret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+export function fixtureAdminHeaders(instant) {
+  return {
+    Authorization: `Bearer ${adminCredential}`,
+    'X-Valstara-TOTP': generateTotp(adminTotpSecret, instant),
+  };
+}
 export const projectRoot = fileURLToPath(new URL('../..', import.meta.url));
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
@@ -94,8 +104,8 @@ export async function startPriceAuditServer({
           : []),
       ],
       env: () => ({
-        ADMIN_CREDENTIAL: 'price-audit-admin-credential-32-chars',
-        ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        ADMIN_CREDENTIAL: adminCredential,
+        ADMIN_TOTP_SECRET: adminTotpSecret,
         DATABASE_URL: appUrl.toString(),
         IP_PREFIX_PEPPER: 'price-audit-prefix-pepper',
         REFERRAL_SIGNING_SECRET: 'price-audit-referral-secret',

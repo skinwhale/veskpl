@@ -9,10 +9,6 @@ export const layoutCopy = {
   englishLanguageName: 'English',
   headerLinks: [
     {
-      anchor: '#guarantee',
-      label: 'Tripla garanzia',
-    },
-    {
       anchor: '#how',
       label: 'Come iscriversi',
     },
@@ -40,21 +36,6 @@ export const layoutCopy = {
   footerLinks: [
     {
       group: 'company',
-      href: '/guarantee',
-      label: 'Garanzia',
-    },
-    {
-      group: 'company',
-      href: '/about',
-      label: 'Chi siamo',
-    },
-    {
-      group: 'company',
-      href: '/legit',
-      label: 'Valstara è affidabile?',
-    },
-    {
-      group: 'company',
       href: '/partners',
       label: 'Partner',
     },
@@ -79,11 +60,6 @@ export const layoutCopy = {
       label: 'Regolamento del giveaway',
     },
   ],
-  trustLedgerFooterLink: {
-    group: 'company',
-    href: '/trust-ledger',
-    label: 'Trust Ledger',
-  },
   contactHeading: 'Contatti',
   supportEmail: 'support@valstara.com',
   legalLine:

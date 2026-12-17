@@ -1,7 +1,7 @@
 // removed by E2-07
 
 | `landingCopy.meta.title` | Join the Valstara waitlist | Dołącz do listy oczekujących Valstara |
-| `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods backed by the Triple Guarantee. | Dołącz do listy oczekujących Valstara, sklepu, który sam sprzedaje dobra cyfrowe i daje na nie Potrójną gwarancję. |
+| `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods. | Dołącz do listy oczekujących Valstara, sklepu, który sam sprzedaje dobra cyfrowe. |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Subskrypcje i narzędzia AI w niższych cenach |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Zapis jest bezpłatny. Nie potrzebujesz karty płatniczej. |
 | `landingCopy.hero.earlyAccess` | `` (members: string, referrals: number) => `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.` `` | `` (members: string, referrals: number) => `Wcześniejszy dostęp dla pierwszych ${members} zapisanych osób albo dla każdego, kto namówi do zapisu ${referrals} ${plural(referrals, 'osobę', 'osoby', 'osób')}.` `` |
@@ -63,51 +63,16 @@
 | `landingCopy.rewards.rulesLink` | Read the giveaway rules | Przeczytaj regulamin losowania |
 | `landingCopy.rewards.verifiedOnly` | A referral counts once your friend confirms their email. | Polecenie liczy się, gdy polecona osoba potwierdzi swój adres e-mail. |
 | `landingCopy.rewards.leaderboardLink` | See the leaderboard | Zobacz ranking |
-| `landingCopy.trust.heading` | The Triple Guarantee. | Potrójna gwarancja. |
-| `landingCopy.trust.name` | Triple Guarantee | Potrójna gwarancja |
-| `landingCopy.trust.intro` | Three promises on every order. | Trzy obietnice przy każdym zamówieniu. |
-| `landingCopy.trust.promises[0].numeral` | I | I |
-| `landingCopy.trust.promises[0].title` | Delivered within 24 hours. | Dostawa w ciągu 24 godzin. |
-| `landingCopy.trust.promises[0].line` | We prepare every order by hand, Monday to Friday, and deliver it within 24 hours of purchase. | Każde zamówienie przygotowujemy ręcznie, od poniedziałku do piątku, i dostarczamy je w ciągu 24 godzin od zakupu. |
-| `landingCopy.trust.promises[1].numeral` | II | II |
-| `landingCopy.trust.promises[1].title` | Your payment and data, protected. | Twoja płatność i dane pod ochroną. |
-| `landingCopy.trust.promises[1].line` | 256-bit encryption throughout. PCI-compliant payment handling. We never sell your data. | Szyfrowanie 256-bitowe na każdym etapie. Obsługa płatności zgodna ze standardem PCI. Nigdy nie sprzedajemy twoich danych. |
-| `landingCopy.trust.promises[2].numeral` | III | III |
-| `landingCopy.trust.promises[2].title` | Resolved, replaced, or refunded. | Rozwiązanie problemu, wymiana albo zwrot pieniędzy. |
-| `landingCopy.trust.promises[2].line` | If anything goes wrong at any point in your subscription period, we fix it. If we can't fix it, we replace it. If we can't replace it, we refund you. In that order, without argument. | Jeśli w dowolnym momencie okresu subskrypcji coś pójdzie nie tak, rozwiążemy problem. Jeśli nie zdołamy go rozwiązać, wymienimy produkt. Jeśli nie zdołamy go wymienić, zwrócimy ci pieniądze. W tej kolejności, bez dyskusji. |
-| `landingCopy.trust.interfaces[0][0]` | Order paid | Zamówienie opłacone |
-| `landingCopy.trust.interfaces[0][1]` | Prepared by hand | Przygotowane ręcznie |
-| `landingCopy.trust.interfaces[0][2]` | Delivered within 24 hours | Dostarczone w ciągu 24 godzin |
-| `landingCopy.trust.interfaces[1][0]` | 256-bit encryption | Szyfrowanie 256-bitowe |
-| `landingCopy.trust.interfaces[1][1]` | PCI-compliant payments | Płatności zgodne z PCI |
-| `landingCopy.trust.interfaces[1][2]` | Your data is never sold | Nigdy nie sprzedajemy twoich danych |
-| `landingCopy.trust.interfaces[2][0]` | Resolved | Rozwiązanie problemu |
-| `landingCopy.trust.interfaces[2][1]` | Replaced | Wymiana |
-| `landingCopy.trust.interfaces[2][2]` | Refunded | Zwrot pieniędzy |
-| `landingCopy.trust.prefix` | `` (numeral: string) => `${numeral}. ` `` | `` (numeral: string) => `${numeral}. ` `` |
-| `landingCopy.trust.link` | Read the full guarantee | Przeczytaj pełną gwarancję |
 | `landingCopy.faq.heading` | Questions before you join | Pytania przed zapisem |
 | `landingCopy.faq.line` | Can't find your answer? Email us. We read every message. | Nie znajdujesz odpowiedzi? Napisz do nas. Czytamy każdą wiadomość. |
 | `landingCopy.faq.emailAction` | Email support | Napisz do obsługi klienta |
-| `landingCopy.faq.photoAlt` | The person who answers Valstara support | Osoba, która odpowiada na wiadomości do obsługi klienta Valstara |
-| `landingCopy.faq.card.title` | Valstara support | Obsługa klienta Valstara |
-| `landingCopy.faq.card.responseTime` | We aim to reply within 24–48 hours; up to 7 days if it needs investigation. | Staramy się odpowiadać w ciągu 24–48 godzin; do 7 dni, jeśli sprawa wymaga sprawdzenia. |
-| `landingCopy.faq.links[0].href` | /legit | /legit |
-| `landingCopy.faq.links[0].label` | Is Valstara legit? See the evidence | Czy Valstara jest wiarygodna? Zobacz dowody |
-| `landingCopy.faq.links[1].href` | /about | /about |
-| `landingCopy.faq.links[1].label` | Who we are | Kim jesteśmy |
-| `landingCopy.faq.questions.price` | How can you sell below retail price? | Jak możecie sprzedawać poniżej oficjalnej ceny? |
-| `landingCopy.faq.questions.company` | Is Valstara a real company? | Czy Valstara to prawdziwa firma? |
 | `landingCopy.faq.questions.launch` | When does Valstara open? | Kiedy rusza sklep Valstara? |
 | `landingCopy.faq.questions.earlyAccess` | Who gets early access? | Kto dostanie wcześniejszy dostęp? |
 | `landingCopy.faq.questions.coupons` | How do the coupons work? | Jak działają kupony? |
 | `landingCopy.faq.questions.giveaway` | How does the giveaway work? | Jak działa losowanie nagród? |
 | `landingCopy.faq.questions.cost` | What does it cost to join? | Ile kosztuje zapis? |
 | `landingCopy.faq.questions.email` | What do you do with my email? | Co robicie z moim adresem e-mail? |
-| `landingCopy.faq.questions.delivery` | How fast is delivery after launch? | Jak szybko dostarczacie zamówienia po starcie? |
 | `landingCopy.faq.questions.leave` | Can I leave the waitlist? | Czy mogę zrezygnować z listy oczekujących? |
-| `landingCopy.faq.answers.price` | We buy from verified suppliers or acquire products directly. We won't always be the lowest price on the internet, but every order is covered by our Triple Guarantee: we fix it, replace it, or refund you. | Kupujemy od zweryfikowanych dostawców albo pozyskujemy produkty bezpośrednio. Nie zawsze będziemy mieć najniższą cenę w internecie, ale nasza Potrójna gwarancja obejmuje każde zamówienie: rozwiążemy problem, wymienimy produkt albo zwrócimy ci pieniądze. |
-| `landingCopy.faq.answers.company` | `` (legalLine: string) => `Yes. ${legalLine} The company's registration details, and how to check us for yourself, are at valstara.com/legit.` `` | `` (legalLine: string) => `Tak. ${legalLine} Dane rejestrowe spółki i opis, jak samodzielnie nas sprawdzić, znajdziesz na valstara.com/legit.` `` |
 | `landingCopy.faq.answers.launch` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Early access opens on ${dates.earlyAccess}. The public launch is on ${dates.publicLaunch}. Join the waitlist and we'll email you when the store opens.` `` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Wcześniejszy dostęp ruszy ${dates.earlyAccess}. Oficjalny start nastąpi ${dates.publicLaunch}. Dołącz do listy oczekujących, a napiszemy do ciebie, gdy otworzymy sklep.` `` |
 | `landingCopy.faq.answers.earlyAccess` | `` (members: number) => `The first ${members.toLocaleString('en-US')} members to join and confirm their email.` `` | `` (members: number) => `Pierwszych ${members.toLocaleString('pl-PL')} osób, które dołączą i potwierdzą adres e-mail.` `` |
 | `landingCopy.faq.answers.earlyAccessReferrals` | `` (threshold: number) => `You can also get in by referring ${threshold} friends who confirm. You only need one of the two.` `` | `` (threshold: number) => `Wcześniejszy dostęp dostaniesz też po ${threshold} potwierdzonych poleceniach. Wystarczy jeden z tych dwóch sposobów.` `` |
@@ -115,7 +80,6 @@
 | `landingCopy.faq.answers.giveaway` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} There are ${prizeCount} prizes, each a bundle of digital goods worth approximately €${valueEur.toLocaleString('en-US')}. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.` `` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} Nagród do wygrania: ${prizeCount}. Każda to pakiet dóbr cyfrowych o wartości około ${valueEur.toLocaleString('pl-PL')}\u00a0€. Zakup nie jest wymagany, trzeba mieć ukończone 18 lat, jedna nagroda na osobę. Zobacz regulamin losowania.` `` |
 | `landingCopy.faq.answers.cost` | Nothing. Joining the waitlist is free, and you do not need a credit card. | Nic. Zapis na listę oczekujących jest bezpłatny i nie potrzebujesz karty płatniczej. |
 | `landingCopy.faq.answers.email` | We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it. | Przechowujemy go, aby obsługiwać twoje miejsce na liście oczekujących i wysyłać ci link potwierdzający oraz informacje o starcie. Nasi dostawcy usług e-mail przetwarzają go, aby dostarczać te wiadomości. Nasza polityka prywatności wyjaśnia, jak go wykorzystujemy i przechowujemy. |
-| `landingCopy.faq.answers.delivery` | `` (promise: string) => `${promise} It is the first promise of the Triple Guarantee.` `` | `` (promise: string) => `${promise} To pierwsza obietnica, którą daje Potrójna gwarancja.` `` |
 | `landingCopy.faq.answers.leave` | Yes. Every email we send carries a one-click unsubscribe. | Tak. W każdym naszym e-mailu jest link, którym wypiszesz się jednym kliknięciem. |
 | `landingCopy.final.headingWithoutOffers` | Join the Valstara waitlist | Dołącz do listy oczekujących Valstara |
 | `landingCopy.final.launch` | `` (publicLaunch: string) => `We open to everyone on ${publicLaunch}. Join and we'll email you.` `` | `` (publicLaunch: string) => `Otwieramy się dla wszystkich ${publicLaunch}. Dołącz, a napiszemy do ciebie.` `` |

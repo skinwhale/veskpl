@@ -75,18 +75,6 @@ export async function writeLanguageFixture(root) {
     let content = await readFile(join(root, 'src/content', relative), 'utf8');
     if (relative.endsWith('.md')) {
       content = content.replace(/^(# .+)$/mu, '$1 (DE)');
-      if (relative === 'legit.md') {
-        content = content.replace(
-          'We do not show a Trustpilot star rating on this site yet.',
-          'Auf dieser Website zeigen wir noch keine Sternebewertung von Trustpilot.',
-        );
-      }
-      if (relative === 'about.md')
-        content = content
-          .replace('12 September 2027', '12. September 2027')
-          .replace('12 December 2027', '12. Dezember 2027');
-      if (relative === 'guarantee.md')
-        content = content.replaceAll('24 hours', '24 Stunden');
       if (relative.startsWith('giveaway-rules/')) {
         content = content.replace(/^sha256:.*\n/mu, '');
         content = content

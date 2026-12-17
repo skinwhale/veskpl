@@ -14,7 +14,7 @@ export const landingCopy = {
   meta: {
     title: 'Gå med i Valstaras väntelista',
     description:
-      'Gå med i väntelistan för Valstara, som säljer digitala varor direkt och står bakom dem med Trippelgarantin.',
+      'Gå med i väntelistan för Valstara, som säljer digitala varor direkt.',
   },
   hero: {
     headingWithoutOffers: 'Abonnemang och AI-verktyg till lägre pris',
@@ -118,80 +118,20 @@ export const landingCopy = {
       'En värvning räknas när din vän har bekräftat sin e-postadress.',
     leaderboardLink: 'Se topplistan',
   },
-  trust: {
-    heading: 'Trippelgarantin.',
-    name: 'Trippelgaranti',
-    intro: 'Tre löften för varje beställning.',
-    promises: [
-      {
-        numeral: 'I',
-        title: 'Levererat inom 24 timmar.',
-        line: 'Vi förbereder varje beställning för hand, måndag till fredag, och levererar den inom 24 timmar efter köpet.',
-      },
-      {
-        numeral: 'II',
-        title: 'Din betalning och dina uppgifter är skyddade.',
-        line: '256-bitars kryptering hela vägen. PCI-kompatibel betalningshantering. Vi säljer aldrig dina uppgifter.',
-      },
-      {
-        numeral: 'III',
-        title: 'Löst, ersatt eller återbetalt.',
-        line: 'Om något går fel när som helst under din abonnemangsperiod löser vi det. Om vi inte kan lösa det ersätter vi det. Om vi inte kan ersätta det betalar vi tillbaka pengarna. I den ordningen, utan diskussion.',
-      },
-    ],
-    interfaces: [
-      [
-        'Beställningen är betald',
-        'Förberedd för hand',
-        'Levererad inom 24 timmar',
-      ],
-      [
-        '256-bitars kryptering',
-        'PCI-kompatibla betalningar',
-        'Dina uppgifter säljs aldrig',
-      ],
-      ['Löst', 'Ersatt', 'Återbetalt'],
-    ],
-    prefix: (numeral: string) => `${numeral}. `,
-    link: 'Läs hela garantin',
-  },
   faq: {
     heading: 'Frågor innan du går med',
     line: 'Hittar du inte svaret? Mejla oss. Vi läser varje meddelande.',
     emailAction: 'Mejla kundtjänst',
-    photoAlt: 'Personen som svarar i Valstaras kundtjänst',
-    card: {
-      title: 'Valstaras kundtjänst',
-      responseTime:
-        'Vi strävar efter att svara inom 24–48 timmar; upp till 7 dagar om ärendet behöver utredas.',
-    },
-    links: [
-      {
-        href: '/legit',
-        label: 'Är Valstara seriöst? Se bevisen',
-      },
-      {
-        href: '/about',
-        label: 'Vilka vi är',
-      },
-    ],
     questions: {
-      price: 'Hur kan ni sälja under ordinarie pris?',
-      company: 'Är Valstara ett riktigt företag?',
       launch: 'När öppnar Valstara?',
       earlyAccess: 'Vem får tidig tillgång?',
       coupons: 'Hur fungerar kupongerna?',
       giveaway: 'Hur fungerar utlottningen?',
       cost: 'Vad kostar det att gå med?',
       email: 'Vad gör ni med min e-postadress?',
-      delivery: 'Hur snabb är leveransen efter lanseringen?',
       leave: 'Kan jag lämna väntelistan?',
     },
     answers: {
-      price:
-        'Vi köper från verifierade leverantörer eller skaffar produkterna direkt. Vi kommer inte alltid att ha det lägsta priset på internet, men varje beställning omfattas av vår Trippelgaranti: vi löser problemet, ersätter produkten eller betalar tillbaka pengarna.',
-      company: (legalLine: string) =>
-        `Ja. ${legalLine} Företagets registreringsuppgifter, och hur du själv kan kontrollera oss, finns på valstara.com/legit.`,
       launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
         `Den tidiga tillgången öppnar den ${dates.earlyAccess}. Den officiella lanseringen sker den ${dates.publicLaunch}. Gå med i väntelistan så mejlar vi dig när butiken öppnar.`,
       earlyAccess: (members: number) =>
@@ -205,8 +145,6 @@ export const landingCopy = {
       cost: 'Ingenting. Det är gratis att gå med i väntelistan, och du behöver inget betalkort.',
       email:
         'Vi sparar den för att hantera din plats på väntelistan och skicka din bekräftelselänk och nyheter om lanseringen. Våra e-postleverantörer behandlar den för att leverera de mejlen. Vår integritetspolicy förklarar hur vi använder och sparar den.',
-      delivery: (promise: string) =>
-        `${promise} Det är det första löftet i vår Trippelgaranti.`,
       leave:
         'Ja. Varje mejl vi skickar har en länk där du avregistrerar dig med ett klick.',
     },

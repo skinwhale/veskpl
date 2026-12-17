@@ -18,5 +18,4 @@ export const errorPagesCopy = {
     body: 'Spróbuj ponownie za kilka minut.',
   },
   home: 'Przejdź na stronę główną',
-  legit: 'Czy Valstara jest wiarygodna?',
 } as const;

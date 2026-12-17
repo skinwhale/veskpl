@@ -52,7 +52,6 @@ export const auditActions = [
   'partner.optional_email_withdrawn',
   'partner.announcement_run',
   'partner.announcement_queued',
-  'trust_ledger.waitlist_counted',
   'report.sources_counted',
   'giveaway.opted_in',
 ] as const;

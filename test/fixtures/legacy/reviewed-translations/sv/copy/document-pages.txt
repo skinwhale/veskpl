@@ -1,12 +1,7 @@
 // removed by E2-07
 
-| `documentPagesCopy.eyebrow.trust` | Trust | Förtroende |
 | `documentPagesCopy.eyebrow.legal` | Legal | Juridik |
 | `documentPagesCopy.eyebrow.rules` | Giveaway rules | Regler för utlottningen |
 | `documentPagesCopy.eyebrow.partners` | Partner programme | Partnerprogram |
 | `documentPagesCopy.contents.heading` | On this page | På den här sidan |
 | `documentPagesCopy.contents.label` | Contents | Innehåll |
-| `documentPagesCopy.guarantee.heading` | The Triple Guarantee | Trippelgarantin |
-| `documentPagesCopy.guarantee.label` | Guarantee summary | Sammanfattning av garantin |
-| `documentPagesCopy.guarantee.readLink` | Read the guarantee | Läs garantin |
-| `documentPagesCopy.joinBar.label` | Join the waitlist | Gå med i väntelistan |

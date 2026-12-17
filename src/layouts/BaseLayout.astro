@@ -20,7 +20,6 @@ import {
 } from '../server/languages/routes.ts';
 import { hasLanguageAlternates } from '../server/languages/sitemaps.ts';
 import { languageAlternates } from '../server/languages/search.ts';
-import { bundledTrustLedger } from '../server/trust-ledger/bundled.ts';
 import {
   canonicalUrl,
   jsonLd,
@@ -35,7 +34,7 @@ import '../styles/motion.css';
 interface Props {
   title: string;
   description: string;
-  // Trust and legal pages ship no client JavaScript beyond the page-view
+  // Legal pages ship no client JavaScript beyond the page-view
   // emitter (E9-02, E9-03, E9-04), so they render the shell without the toggle
   // and are always light.
   themeToggle?: boolean;
@@ -68,14 +67,9 @@ const alternates =
 const isLanding = Astro.url.pathname === '/';
 const sectionPrefix = isLanding ? '' : languagePath(language, '/');
 const sectionLinks = layoutCopy.headerLinks;
-// The Trust Ledger follows published entries at build time.
-const companyLinks = layoutCopy.footerLinks
-  .filter((link) => link.group === 'company')
-  .flatMap<{ href: string; label: string }>((link) =>
-    link.href === '/partners' && bundledTrustLedger().published
-      ? [layoutCopy.trustLedgerFooterLink, link]
-      : [link],
-  );
+const companyLinks = layoutCopy.footerLinks.filter(
+  (link) => link.group === 'company',
+);
 const legalLinks = layoutCopy.footerLinks.filter(
   (link) => link.group === 'legal',
 );

@@ -6,14 +6,12 @@
 | `layoutCopy.menuLabel` | Menu | Menu |
 | `layoutCopy.languageMenuLabel` | Language | Lingua |
 | `layoutCopy.englishLanguageName` | English | English |
-| `layoutCopy.headerLinks[0].anchor` | #guarantee | #guarantee |
-| `layoutCopy.headerLinks[0].label` | Triple Guarantee | Tripla garanzia |
-| `layoutCopy.headerLinks[1].anchor` | #how | #how |
-| `layoutCopy.headerLinks[1].label` | How to join | Come iscriversi |
-| `layoutCopy.headerLinks[2].anchor` | #rewards | #rewards |
-| `layoutCopy.headerLinks[2].label` | Rewards | Ricompense |
-| `layoutCopy.headerLinks[3].anchor` | #faq | #faq |
-| `layoutCopy.headerLinks[3].label` | Questions | Domande |
+| `layoutCopy.headerLinks[0].anchor` | #how | #how |
+| `layoutCopy.headerLinks[0].label` | How to join | Come iscriversi |
+| `layoutCopy.headerLinks[1].anchor` | #rewards | #rewards |
+| `layoutCopy.headerLinks[1].label` | Rewards | Ricompense |
+| `layoutCopy.headerLinks[2].anchor` | #faq | #faq |
+| `layoutCopy.headerLinks[2].label` | Questions | Domande |
 | `layoutCopy.joinAnchor` | #join | #join |
 | `layoutCopy.joinLabel` | Join the waitlist | Iscriviti alla lista |
 | `layoutCopy.footerNavLabel` | Products and company | Prodotti e azienda |
@@ -23,32 +21,20 @@
 | `layoutCopy.footerCopyright` | `` (year: number) => `© ${year} 3NITY Digital Limited` `` | `` (year: number) => `© ${year} 3NITY Digital Limited` `` |
 | `layoutCopy.footerLegalLabel` | Legal | Note legali |
 | `layoutCopy.footerLinks[0].group` | company | company |
-| `layoutCopy.footerLinks[0].href` | /guarantee | /guarantee |
-| `layoutCopy.footerLinks[0].label` | Guarantee | Garanzia |
-| `layoutCopy.footerLinks[1].group` | company | company |
-| `layoutCopy.footerLinks[1].href` | /about | /about |
-| `layoutCopy.footerLinks[1].label` | About | Chi siamo |
-| `layoutCopy.footerLinks[2].group` | company | company |
-| `layoutCopy.footerLinks[2].href` | /legit | /legit |
-| `layoutCopy.footerLinks[2].label` | Is Valstara legit? | Valstara è affidabile? |
-| `layoutCopy.footerLinks[3].group` | company | company |
-| `layoutCopy.footerLinks[3].href` | /partners | /partners |
-| `layoutCopy.footerLinks[3].label` | Partners | Partner |
+| `layoutCopy.footerLinks[0].href` | /partners | /partners |
+| `layoutCopy.footerLinks[0].label` | Partners | Partner |
+| `layoutCopy.footerLinks[1].group` | legal | legal |
+| `layoutCopy.footerLinks[1].href` | /privacy | /privacy |
+| `layoutCopy.footerLinks[1].label` | Privacy | Privacy |
+| `layoutCopy.footerLinks[2].group` | legal | legal |
+| `layoutCopy.footerLinks[2].href` | /terms | /terms |
+| `layoutCopy.footerLinks[2].label` | Terms | Termini |
+| `layoutCopy.footerLinks[3].group` | legal | legal |
+| `layoutCopy.footerLinks[3].href` | /privacy/storage | /privacy/storage |
+| `layoutCopy.footerLinks[3].label` | Storage | Dati salvati nel browser |
 | `layoutCopy.footerLinks[4].group` | legal | legal |
-| `layoutCopy.footerLinks[4].href` | /privacy | /privacy |
-| `layoutCopy.footerLinks[4].label` | Privacy | Privacy |
-| `layoutCopy.footerLinks[5].group` | legal | legal |
-| `layoutCopy.footerLinks[5].href` | /terms | /terms |
-| `layoutCopy.footerLinks[5].label` | Terms | Termini |
-| `layoutCopy.footerLinks[6].group` | legal | legal |
-| `layoutCopy.footerLinks[6].href` | /privacy/storage | /privacy/storage |
-| `layoutCopy.footerLinks[6].label` | Storage | Dati salvati nel browser |
-| `layoutCopy.footerLinks[7].group` | legal | legal |
-| `layoutCopy.footerLinks[7].href` | /giveaway/rules | /giveaway/rules |
-| `layoutCopy.footerLinks[7].label` | Giveaway rules | Regolamento del giveaway |
-| `layoutCopy.trustLedgerFooterLink.group` | company | company |
-| `layoutCopy.trustLedgerFooterLink.href` | /trust-ledger | /trust-ledger |
-| `layoutCopy.trustLedgerFooterLink.label` | Trust Ledger | Trust Ledger |
+| `layoutCopy.footerLinks[4].href` | /giveaway/rules | /giveaway/rules |
+| `layoutCopy.footerLinks[4].label` | Giveaway rules | Regolamento del giveaway |
 | `layoutCopy.contactHeading` | Contact | Contatti |
 | `layoutCopy.supportEmail` | support@valstara.com | support@valstara.com |
 | `layoutCopy.legalLine` | Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong. | Valstara è un marchio commerciale di 3NITY Digital Limited, società registrata a Hong Kong. |

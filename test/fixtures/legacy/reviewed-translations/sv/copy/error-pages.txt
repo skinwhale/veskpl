@@ -9,4 +9,3 @@
 | `errorPagesCopy.serverError.heading` | Something went wrong on our side | Något gick fel hos oss |
 | `errorPagesCopy.serverError.body` | Please try again in a few minutes. | Försök igen om några minuter. |
 | `errorPagesCopy.home` | Go to the home page | Gå till startsidan |
-| `errorPagesCopy.legit` | Is Valstara legit? | Är Valstara seriöst? |

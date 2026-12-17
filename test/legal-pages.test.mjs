@@ -566,10 +566,6 @@ test(
       const signupRoute = await read('src/pages/api/signup.ts');
       assert.match(signupRoute, /createSignupRoute/u);
       assert.doesNotMatch(signupRoute, /representative|article.?27/iu);
-      assert.doesNotMatch(
-        await read('src/content/legit.md'),
-        /representative/iu,
-      );
 
       const response = await globalThis.fetch(`${origin}/api/signup`, {
         method: 'POST',

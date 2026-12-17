@@ -65,12 +65,6 @@ export const adminCopy = {
       `Inget lades i kön, eftersom de här flaggorna är avstängda: ${flags.join(', ')}.`,
     unavailable: 'Åtgärden för meddelanden är tillfälligt otillgänglig.',
   },
-  trustLedgerFigures: {
-    query: 'Ange en månad som month=YYYY-MM, och inget annat.',
-    futureMonth: 'Den månaden har inte börjat, så den har inga siffror än.',
-    actor: 'En person måste anges som utförare.',
-    unavailable: 'Siffrorna för Trust Ledger är tillfälligt otillgängliga.',
-  },
   sourceReport: {
     query:
       'Ange intervallet som from=YYYY-MM-DD och to=YYYY-MM-DD, vart och ett en gång, och inget annat.',

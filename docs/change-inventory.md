@@ -140,7 +140,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-095 | Admin routes and CLI (`src/pages/api/admin/**`, `src/server/admin/cli.ts`) | CHANGE | Members by SteamID64; partner kinds; no coupon, price or ledger commands | — | E8-01 |
 | CI-096 | Admin CSV export | CHANGE | SteamID64 columns; no store hand-off | — | E8-01 |
 | CI-097 | Source report (`report sources`) | KEEP | — | [BP §11] | E9-01 |
-| CI-098 | Trust-ledger admin route | REMOVE | — | — | E2-02 |
+| CI-098 | Trust-ledger admin route | REMOVE | E2-02 removes the route and its registration. | — | E2-02 |
 | CI-099 | Admin draw route | KEEP | — | [BG §7.4] | E4-09 |
 
 ### 1.10 Analytics and exports
@@ -160,8 +160,8 @@ Status: authoritative list of what happens to every part of the copied codebase.
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-110 | `/legit`, `/guarantee`, `/about` and their content, support photo card | REMOVE | Valstara's "Triple Guarantee" and store pages | [mock-up 12] (no such links) | E2-02 |
-| CI-111 | Trust Ledger (`/trust-ledger`, entries, CLI, sitemap, `trust_ledger.page`, privacy reviews config) | REMOVE | No source | — | E2-02 |
+| CI-110 | `/legit`, `/guarantee`, `/about` and their content, support photo card | REMOVE | Removed in E2-02 with their links, translations and FAQ support card. Legal routes retain their rendering. | [mock-up 12] (no such links) | E2-02 |
+| CI-111 | Trust Ledger (`/trust-ledger`, entries, CLI, sitemap, `trust_ledger.page`, privacy reviews config) | REMOVE | Removed in E2-02. The checked-in schema contains no ledger table. | — | E2-02 |
 | CI-112 | `/privacy`, `/privacy/storage`, `/terms` with Valstara legal text | CHANGE | Placeholder routes only, no legal text | Brief rule 8, [OQ PL-OQ-14] | E5-16 |
 | CI-113 | `/dsr` data-subject export and erasure | CHANGE | Covers SteamID64 and Steam data | [BP §9] (compliance placeholder) | E4-02, E5-16 |
 | CI-114 | Giveaway rules pages per version (`/giveaway/rules`, `/giveaway/rules/[rulesVersion]`) | KEEP | Velskins rules content | [BG §4.5] ("published today, never changed") | E4-07, E5-16 |

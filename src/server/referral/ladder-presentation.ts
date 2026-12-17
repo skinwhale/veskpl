@@ -1,7 +1,6 @@
 import type { PageLanguage } from '../languages/routes.ts';
 import { pageCopy } from '../languages/copy.ts';
 import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
-import { layoutCopy as englishLayoutCopy } from '../../copy/layout.ts';
 import { referralLadderCopy as englishReferralLadderCopy } from '../../copy/referral-ladder.ts';
 
 import {
@@ -488,10 +487,8 @@ export interface LandingFaqState {
 }
 
 /**
- * The landing questions (E11.9-11), in the Build's order: ten with every flag
- * on. Each figure comes from its source: the launch date, wave 1 and the
- * coupon ladder from the configuration, the prizes from the current rules
- * revision, the delivery time from the guarantee's first promise.
+ * The landing questions draw the launch date, wave 1 and coupon ladder from
+ * configuration and the prizes from the current rules revision.
  */
 export function landingFaq(
   state: LandingFaqState,
@@ -499,9 +496,6 @@ export function landingFaq(
 ): readonly LandingFaqItem[] {
   const { landingCopy } = pageCopy(configuration.pageLanguage, 'landing', {
     landingCopy: englishLandingCopy,
-  });
-  const { layoutCopy } = pageCopy(configuration.pageLanguage, 'layout', {
-    layoutCopy: englishLayoutCopy,
   });
   const { questions, answers } = landingCopy.faq;
   if (state.giveawayOpen && state.rules === null) {
@@ -515,14 +509,11 @@ export function landingFaq(
     throw new RangeError('Wave 1 requires a verification-order limit.');
   }
   const ladder = landingLadder(configuration);
-  const [delivery] = landingCopy.trust.promises;
   const item = (question: string, answer: string): LandingFaqItem => ({
     question,
     answer,
   });
   return [
-    item(questions.price, answers.price),
-    item(questions.company, answers.company(layoutCopy.legalLine)),
     item(questions.launch, answers.launch(launchDates(configuration))),
     item(
       questions.earlyAccess,
@@ -561,7 +552,6 @@ export function landingFaq(
       : []),
     item(questions.cost, answers.cost),
     item(questions.email, answers.email),
-    item(questions.delivery, answers.delivery(delivery.line)),
     item(questions.leave, answers.leave),
   ];
 }

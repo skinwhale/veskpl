@@ -2,10 +2,8 @@
 import Accordion from '../accordion.astro';
 import Container from '../container.astro';
 import TextLink from '../text-link.astro';
-import GuaranteeText from './guarantee-text.astro';
 import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
 import { layoutCopy as englishLayoutCopy } from '../../copy/layout.ts';
-import type { SupportPhoto } from '../../content/support-photo.ts';
 import type { LandingFaqItem } from '../../server/referral/ladder-presentation.ts';
 import { pageCopy } from '../../server/languages/copy.ts';
 
@@ -16,19 +14,11 @@ const { layoutCopy } = pageCopy(Astro.locals.pageLanguage, 'layout', {
   layoutCopy: englishLayoutCopy,
 });
 
-// E11.9-11: the questions section on the split line. Left, from the
-// container's left line: the heading, its line, the support action, P14's
-// photograph once supplied, the support card (the section's picture, every
-// word live text) and two trust links. Right, from the start of column 7:
-// the questions as native <details>, every one collapsed, each opening on its
-// own. The page passes the questions its flags allow and the photograph, or
-// null until it is supplied (then no image element renders).
 interface Props {
   items: readonly LandingFaqItem[];
-  photo: SupportPhoto | null;
 }
 
-const { items, photo } = Astro.props;
+const { items } = Astro.props;
 const copy = landingCopy.faq;
 ---
 
@@ -43,44 +33,11 @@ const copy = landingCopy.faq;
           class="faq__email"
           arrow>{copy.emailAction}</TextLink
         >
-        {
-          photo !== null && (
-            <img
-              class="faq__photo"
-              src={photo.src}
-              width={photo.width}
-              height={photo.height}
-              alt={copy.photoAlt}
-              loading="lazy"
-              decoding="async"
-            />
-          )
-        }
-        <div class="faq__panel">
-          <div class="faq__reply">
-            <p class="faq__reply-title">{copy.card.title}</p>
-            <p class="faq__reply-body">{copy.card.responseTime}</p>
-            <p class="faq__reply-address">{layoutCopy.supportEmail}</p>
-          </div>
-        </div>
-        <ul class="faq__links" role="list">
-          {
-            copy.links.map((link) => (
-              <li>
-                <TextLink href={link.href} class="faq__link" arrow>
-                  {link.label}
-                </TextLink>
-              </li>
-            ))
-          }
-        </ul>
       </div>
       <div class="faq__list">
         {
           items.map((item) => (
-            <Accordion summary={item.question}>
-              <GuaranteeText text={item.answer} />
-            </Accordion>
+            <Accordion summary={item.question}>{item.answer}</Accordion>
           ))
         }
       </div>
@@ -138,71 +95,8 @@ const copy = landingCopy.faq;
     box-sizing: border-box;
   }
 
-  .faq__photo {
-    display: block;
-    inline-size: 100%;
-    block-size: auto;
-    margin-block-start: var(--space-3);
-    border-radius: var(--radius-card);
-  }
-
-  /* The picture: the support reply on the drawn-picture ground. */
-  .faq__panel {
-    display: grid;
-    align-items: center;
-    align-self: stretch;
-    box-sizing: border-box;
-    margin-block-start: var(--space-3);
-    padding: var(--space-5) var(--space-3);
-    border-radius: var(--radius-card);
-    background: var(--panel-ground);
-  }
-
-  .faq__reply {
-    display: grid;
-    gap: var(--space-1);
-    padding: var(--space-3);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-    box-shadow: var(--shadow-mock);
-  }
-
-  .faq__reply p {
-    margin: var(--space-0);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-  }
-
-  .faq .faq__reply-title {
-    font-weight: var(--weight-semibold);
-  }
-
-  .faq .faq__reply-body {
-    color: var(--ink);
-    text-wrap: pretty;
-  }
-
-  .faq .faq__reply-address {
-    color: var(--ink-600);
-  }
-
-  .faq__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-0) var(--space-4);
-    margin: var(--space-2) var(--space-0) var(--space-0);
-    padding: var(--space-0);
-    list-style: none;
-  }
-
   .faq__list {
     min-inline-size: 0;
-  }
-
-  @media (min-width: 48rem) {
-    .faq__panel {
-      padding: var(--space-6) var(--space-5);
-    }
   }
 
   @media (min-width: 64rem) {

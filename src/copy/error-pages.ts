@@ -18,5 +18,4 @@ export const errorPagesCopy = {
     body: 'Please try again in a few minutes.',
   },
   home: 'Go to the home page',
-  legit: 'Is Valstara legit?',
 } as const;

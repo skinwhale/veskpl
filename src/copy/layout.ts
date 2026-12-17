@@ -6,7 +6,6 @@ export const layoutCopy = {
   languageMenuLabel: 'Language',
   englishLanguageName: 'English',
   headerLinks: [
-    { anchor: '#guarantee', label: 'Triple Guarantee' },
     { anchor: '#how', label: 'How to join' },
     { anchor: '#rewards', label: 'Rewards' },
     { anchor: '#faq', label: 'Questions' },
@@ -19,21 +18,12 @@ export const layoutCopy = {
   footerCopyright: (year: number) => `© ${year} 3NITY Digital Limited`,
   footerLegalLabel: 'Legal',
   footerLinks: [
-    { group: 'company', href: '/guarantee', label: 'Guarantee' },
-    { group: 'company', href: '/about', label: 'About' },
-    { group: 'company', href: '/legit', label: 'Is Valstara legit?' },
     { group: 'company', href: '/partners', label: 'Partners' },
     { group: 'legal', href: '/privacy', label: 'Privacy' },
     { group: 'legal', href: '/terms', label: 'Terms' },
     { group: 'legal', href: '/privacy/storage', label: 'Storage' },
     { group: 'legal', href: '/giveaway/rules', label: 'Giveaway rules' },
   ],
-  // E11.8-01: follows committed entries, including when the page is paused.
-  trustLedgerFooterLink: {
-    group: 'company',
-    href: '/trust-ledger',
-    label: 'Trust Ledger',
-  },
   contactHeading: 'Contact',
   supportEmail: 'support@valstara.com',
   legalLine:

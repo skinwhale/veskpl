@@ -162,9 +162,6 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
       label,
     ]),
     [
-      ['company', '/guarantee', 'Guarantee'],
-      ['company', '/about', 'About'],
-      ['company', '/legit', 'Is Valstara legit?'],
       ['company', '/partners', 'Partners'],
       ['legal', '/privacy', 'Privacy'],
       ['legal', '/terms', 'Terms'],
@@ -173,13 +170,7 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
     ],
   );
   const hrefs = layoutCopy.footerLinks.map(({ href }) => href);
-  for (const permanent of [
-    '/legit',
-    '/guarantee',
-    '/about',
-    '/terms',
-    '/privacy',
-  ]) {
+  for (const permanent of ['/terms', '/privacy']) {
     assert.ok(hrefs.includes(permanent), `the footer keeps ${permanent}`);
   }
   for (const { href, label } of layoutCopy.footerLinks) {
@@ -188,11 +179,6 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
   assert.deepEqual(layoutCopy.footerGroups, [
     { id: 'company', heading: 'Company' },
   ]);
-  assert.deepEqual(layoutCopy.trustLedgerFooterLink, {
-    group: 'company',
-    href: '/trust-ledger',
-    label: 'Trust Ledger',
-  });
   assert.equal(
     layoutCopy.footerBoilerplate,
     'Valstara sells digital goods with a guarantee.',
@@ -206,12 +192,11 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
   assert.match(source, /skipToContent:\s*'[^']+'/u);
 });
 
-test('the header copy carries four landing anchors and the Join action', async () => {
+test('the header copy carries three landing anchors and the Join action', async () => {
   const { layoutCopy } = await import('../src/copy/layout.ts');
   assert.deepEqual(
     layoutCopy.headerLinks.map((link) => [link.anchor, link.label]),
     [
-      ['#guarantee', 'Triple Guarantee'],
       ['#how', 'How to join'],
       ['#rewards', 'Rewards'],
       ['#faq', 'Questions'],

@@ -17,7 +17,7 @@ function matchesPattern(route, pattern) {
 
 test('the reveal guard inventories every rendered route and every data route pattern', async () => {
   const inventory = await sourcePagePaths();
-  const dataPaths = ['/trust-ledger'];
+  const dataPaths = [];
   assert.deepEqual(
     redesignedRoutes.toSorted(),
     [...inventory.routes, ...dataPaths].sort(),

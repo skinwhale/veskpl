@@ -19,7 +19,7 @@ export const landingCopy = {
   meta: {
     title: "Iscriviti alla lista d'attesa di Valstara",
     description:
-      "Iscriviti alla lista d'attesa di Valstara, che vende beni digitali direttamente e li copre con la Tripla garanzia.",
+      "Iscriviti alla lista d'attesa di Valstara, che vende beni digitali direttamente.",
   },
   hero: {
     headingWithoutOffers: 'Abbonamenti e strumenti di IA a prezzi più bassi',
@@ -124,76 +124,20 @@ export const landingCopy = {
       'Un invito conta quando la persona invitata conferma la sua email.',
     leaderboardLink: 'Vedi la classifica',
   },
-  trust: {
-    heading: 'La Tripla garanzia.',
-    name: 'Tripla garanzia',
-    intro: 'Tre promesse su ogni ordine.',
-    promises: [
-      {
-        numeral: 'I',
-        title: 'Consegna entro 24 ore.',
-        line: "Prepariamo ogni ordine a mano, dal lunedì al venerdì, e lo consegniamo entro 24 ore dall'acquisto.",
-      },
-      {
-        numeral: 'II',
-        title: 'Pagamento e dati protetti.',
-        line: 'Crittografia a 256 bit in ogni passaggio. Pagamenti gestiti secondo lo standard PCI. Non vendiamo mai i tuoi dati.',
-      },
-      {
-        numeral: 'III',
-        title: 'Risolto, sostituito o rimborsato.',
-        line: "Se qualcosa va storto in qualsiasi momento del tuo periodo di abbonamento, lo risolviamo. Se non riusciamo a risolverlo, lo sostituiamo. Se non riusciamo a sostituirlo, ti rimborsiamo. In quest'ordine, senza discussioni.",
-      },
-    ],
-    interfaces: [
-      ['Ordine pagato', 'Preparato a mano', 'Consegnato entro 24 ore'],
-      [
-        'Crittografia a 256 bit',
-        'Pagamenti conformi PCI',
-        'Non vendiamo mai i tuoi dati',
-      ],
-      ['Risolto', 'Sostituito', 'Rimborsato'],
-    ],
-    prefix: (numeral: string) => `${numeral}. `,
-    link: 'Leggi la garanzia completa',
-  },
   faq: {
     heading: 'Domande prima di iscriverti',
     line: 'Non trovi la risposta? Scrivici. Leggiamo ogni messaggio.',
     emailAction: "Scrivi all'assistenza",
-    photoAlt: "La persona che risponde all'assistenza Valstara",
-    card: {
-      title: 'Assistenza Valstara',
-      responseTime:
-        "Cerchiamo di rispondere entro 24–48 ore; fino a 7 giorni se serve un'indagine.",
-    },
-    links: [
-      {
-        href: '/legit',
-        label: 'Valstara è affidabile? Guarda le prove',
-      },
-      {
-        href: '/about',
-        label: 'Chi siamo',
-      },
-    ],
     questions: {
-      price: 'Come fate a vendere sotto il prezzo di listino?',
-      company: "Valstara è un'azienda vera?",
       launch: 'Quando apre Valstara?',
       earlyAccess: "Chi ottiene l'accesso anticipato?",
       coupons: 'Come funzionano i coupon?',
       giveaway: 'Come funziona il giveaway?',
       cost: 'Quanto costa iscriversi?',
       email: 'Cosa fate con la mia email?',
-      delivery: 'Quanto è veloce la consegna dopo il lancio?',
       leave: "Posso uscire dalla lista d'attesa?",
     },
     answers: {
-      price:
-        'Compriamo da fornitori verificati o acquistiamo i prodotti direttamente. Non avremo sempre il prezzo più basso di internet, ma ogni ordine è coperto dalla nostra Tripla garanzia: risolviamo il problema, sostituiamo il prodotto o ti rimborsiamo.',
-      company: (legalLine: string) =>
-        `Sì. ${legalLine} I dati di registrazione dell'azienda, e come verificarci di persona, sono su valstara.com/legit.`,
       launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
         `L'accesso anticipato si apre ${onDate(dates.earlyAccess)}. Il lancio ufficiale è ${onDate(dates.publicLaunch)}. Iscriviti alla lista d'attesa e ti scriveremo quando il negozio apre.`,
       earlyAccess: (members: number) =>
@@ -207,8 +151,6 @@ export const landingCopy = {
       cost: "Niente. L'iscrizione alla lista d'attesa è gratuita e non serve la carta di credito.",
       email:
         "La conserviamo per gestire il tuo posto in lista d'attesa e per inviarti il link di conferma e le novità sul lancio. I nostri fornitori di servizi email la trattano per consegnare quei messaggi. La nostra informativa sulla privacy spiega come la usiamo e per quanto la conserviamo.",
-      delivery: (promise: string) =>
-        `${promise} È la prima promessa della nostra Tripla garanzia.`,
       leave:
         "Sì. Ogni email che inviamo contiene un link per annullare l'iscrizione con un clic.",
     },

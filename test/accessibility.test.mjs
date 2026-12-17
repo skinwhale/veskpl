@@ -333,13 +333,10 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
     '/',
     '/404',
     '/500',
-    '/about',
     '/dsr',
     '/giveaway/award',
     '/giveaway/rules',
-    '/guarantee',
     '/leaderboard',
-    '/legit',
     '/me',
     '/partners',
     '/partners/apply',
@@ -349,10 +346,6 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
     '/privacy',
     '/privacy/storage',
     '/terms',
-    // E11.8-01: answers the 404 page here, with no Trust Ledger entry
-    // committed; its own page is checked on the Trust Ledger fixture site by
-    // test/trust-ledger-browser.test.mjs.
-    '/trust-ledger',
     '/unsubscribe',
     '/verify',
   ]);
@@ -524,19 +517,12 @@ test('the site shell passes the layout checks on every rendered page', async () 
   ]);
 });
 
-test('trust and legal pages fit mobile and desktop, and stay light for a dark system setting', async () => {
+test('legal pages fit mobile and desktop, and stay light for a dark system setting', async () => {
   const backgrounds = new Map();
   for (const colorScheme of themes) {
     const context = await browser.newContext({ colorScheme });
     const page = await context.newPage();
-    for (const route of [
-      '/legit',
-      '/guarantee',
-      '/about',
-      '/terms',
-      '/privacy',
-      '/privacy/storage',
-    ]) {
+    for (const route of ['/terms', '/privacy', '/privacy/storage']) {
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`${browserOrigin}${route}`);
@@ -559,14 +545,7 @@ test('trust and legal pages fit mobile and desktop, and stay light for a dark sy
     }
     await context.close();
   }
-  for (const route of [
-    '/legit',
-    '/guarantee',
-    '/about',
-    '/terms',
-    '/privacy',
-    '/privacy/storage',
-  ]) {
+  for (const route of ['/terms', '/privacy', '/privacy/storage']) {
     // No theme switch and no script there, so they stay on the light theme.
     assert.equal(
       backgrounds.get(`${route}:light`),
@@ -724,7 +703,7 @@ test('under reduced motion no route has a scroll-driven animation, a live animat
         `motion under reduced motion on ${route}`,
       );
       // A same-origin navigation away from the route, and into the next page.
-      const destination = route === '/legit' ? '/guarantee' : '/legit';
+      const destination = route === '/terms' ? '/privacy' : '/terms';
       await page.evaluate(
         (href) => globalThis.location.assign(href),
         destination,
@@ -1792,7 +1771,7 @@ async function paintedTextContrast(page, scopes) {
 }
 
 test('E11.5-12: text on midnight bands and the closing form clears AA contrast at rendered sizes in both themes', async () => {
-  const scopes = ['#guarantee', 'body > footer', '#join-close'];
+  const scopes = ['body > footer', '#join-close'];
   for (const colorScheme of themes) {
     for (const width of [390, 1440]) {
       const context = await browser.newContext({

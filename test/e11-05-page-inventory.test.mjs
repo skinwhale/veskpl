@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before, describe } from 'node:test';
@@ -10,13 +9,7 @@ import { chromium } from 'playwright';
 import axe from 'axe-core';
 import { languagePath, languageRoute } from '../src/server/languages/routes.ts';
 import { publishedLanguages } from '../src/server/languages/config.ts';
-import {
-  trustLedgerDirectory,
-  trustLedgerEntryFile,
-} from '../src/server/trust-ledger/ledger.ts';
-import { trustLedgerPath } from '../src/server/trust-ledger/route.ts';
 import { fixtureLanguage } from './helpers/language-fixture.mjs';
-import { trustLedgerFixtureSite } from './helpers/trust-ledger-fixture-site.mjs';
 import { Pool } from 'pg';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
@@ -798,35 +791,6 @@ async function crawl(
     if (!isProtectedPage) {
       assert.ok(!hosts.has(turnstileHost), `${path} loaded Turnstile`);
     }
-    if (pathname === '/legit') {
-      if (language === null) {
-        assert.match(html, /We do not show a Trustpilot star rating/u);
-      } else {
-        const profile = page.locator(
-          'main a[href="https://www.trustpilot.com/review/valstara.com"]',
-        );
-        const notice = profile.locator(
-          'xpath=parent::p/preceding-sibling::*[1][self::p]',
-        );
-        assert.ok(
-          await notice.isVisible(),
-          `${path} shows the localized Reviews notice beside the profile link`,
-        );
-        assert.equal(
-          await page
-            .locator(
-              'main .trustpilot-widget, main [data-businessunit-id], main [itemprop="aggregateRating"]',
-            )
-            .count(),
-          0,
-          `${path} shows a Trustpilot link without a rating widget or aggregate rating`,
-        );
-      }
-      assert.match(
-        html,
-        /href="https:\/\/www\.trustpilot\.com\/review\/valstara\.com" rel="noopener"/u,
-      );
-    }
     assert.ok(
       !requests.some(
         (url) => new URL(url).hostname === 'static.cloudflareinsights.com',
@@ -948,7 +912,7 @@ test(
   async () => {
     await ensureAppBuild();
     const inventory = await sourcePagePaths();
-    assert.deepEqual(inventory.dataRoutes, ['/trust-ledger']);
+    assert.deepEqual(inventory.dataRoutes, []);
     assert.ok(inventory.astro.length > 0, 'rendered pages must be inventoried');
     const errorPages = ['/not-a-page', '/giveaway/rules/not-a-version'];
     const remote = await startBrowser();
@@ -1125,13 +1089,10 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
   let releaseDatabase;
   let databaseClosed;
 
-  const crawlLanguages = async (origin, codes, pages, buildRoot) => {
-    const entries = await readdir(join(buildRoot, trustLedgerDirectory));
-    const liveLedger = entries.some((file) => trustLedgerEntryFile.test(file));
-    const livePages = liveLedger ? [...pages, trustLedgerPath] : pages;
+  const crawlLanguages = async (origin, codes, pages) => {
     const visited = [];
     for (const code of codes) {
-      const localizedPages = await inPool(livePages, 4, async (path) => {
+      const localizedPages = await inPool(pages, 4, async (path) => {
         const localized = languagePath(code, path);
         const observation = await crawl(
           shared.remote.browser,
@@ -1159,7 +1120,7 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
         databaseClosed = withDatabase(async (database, databaseUrl) => {
           const tokens = await seedEmailLinkedPages(database);
           await database.query(`INSERT INTO campaign_flag (key, enabled, updated_by)
-          VALUES ('site.languages', true, 'language-crawl'), ('trust_ledger.page', true, 'language-crawl')`);
+          VALUES ('site.languages', true, 'language-crawl')`);
           await database.query(`UPDATE subscriber SET marketing_consent_at = '2026-11-01Z',
           marketing_consent_source = 'signup', marketing_consent_version = 'v1'
           WHERE email_normalised = 'privacy-owner@example.test'`);
@@ -1215,34 +1176,10 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
         const site = await priceFixtureSite({
           languageFixture: language.fixture,
         });
-        const ledger = await trustLedgerFixtureSite(undefined, {
-          languageFixture: language.fixture,
-        });
         await withServer(
           shared.databaseUrl,
-          (origin) =>
-            crawlLanguages(
-              origin,
-              [language.code],
-              shared.documents,
-              site.root,
-            ),
+          (origin) => crawlLanguages(origin, [language.code], shared.documents),
           site.root,
-        );
-        await withServer(
-          shared.databaseUrl,
-          async (origin) => {
-            const visited = await crawlLanguages(
-              origin,
-              [language.code],
-              [],
-              ledger.root,
-            );
-            assert.deepEqual(visited, [
-              languagePath(language.code, trustLedgerPath),
-            ]);
-          },
-          ledger.root,
         );
       },
     );
@@ -1256,7 +1193,7 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
         await ensureAppBuild();
         const pages = shared.documents;
         await withServer(shared.databaseUrl, (origin) =>
-          crawlLanguages(origin, [code], pages, root),
+          crawlLanguages(origin, [code], pages),
         );
       },
     );

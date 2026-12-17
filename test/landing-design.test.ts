@@ -99,9 +99,6 @@ function landingCards(): ReadonlyArray<readonly [key: string, text: string]> {
       ({ name, count }) => [name, `${name} ${count}`] as const,
     ),
     ['Rewards draw date', rewards.draw('1 September 2027')],
-    // E11.9-11 named rewrite (founder-authorised 2026-12-01, D-119 Q2 A):
-    // the support card's response-time line, with no exception.
-    ['landingCopy.faq.card.responseTime', landingCopy.faq.card.responseTime],
   ];
 }
 
@@ -110,9 +107,6 @@ function landingCardsOverBudget(exceptions: readonly string[]): string[] {
     .filter(([key, text]) => words(text) > 15 && !exceptions.includes(key))
     .map(([key]) => key);
 }
-
-const promiseThreeKey = 'landingCopy.trust.promises[2].line';
-const landingLineBudgetExceptions = [promiseThreeKey];
 
 function landingLinesOverBudget(exceptions: readonly string[]): string[] {
   const lines = {
@@ -129,24 +123,9 @@ function landingLinesOverBudget(exceptions: readonly string[]): string[] {
           line as string,
         ]),
     ),
-    'landingCopy.trust.intro': landingCopy.trust.intro,
     'landingLaunchLine()': landingLaunchLine(),
-    ...Object.fromEntries(
-      landingCopy.trust.promises.map((promise, index) => [
-        `landingCopy.trust.promises[${index}].line`,
-        promise.line,
-      ]),
-    ),
-    // E11.9-11 named rewrite (founder-authorised 2026-12-01): #faq's line and
-    // link labels join the line budget, its heading the heading budget.
     'landingCopy.faq.line': landingCopy.faq.line,
     'landingCopy.faq.emailAction': landingCopy.faq.emailAction,
-    ...Object.fromEntries(
-      landingCopy.faq.links.map((link, index) => [
-        `landingCopy.faq.links[${index}].label`,
-        link.label,
-      ]),
-    ),
   };
   return Object.entries(lines)
     .filter(([key, line]) => words(line) > 20 && !exceptions.includes(key))
@@ -162,18 +141,16 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
     landingCopy.rewards.accessHeading,
     rewardLadder.coupon.heading,
     rewards.prize(giveawayRules),
-    landingCopy.trust.heading,
     landingCopy.faq.heading,
     landingCopy.final.headingWithoutOffers,
-    ...landingCopy.trust.promises.map((promise) => promise.title),
   ];
   for (const heading of headings) assert.ok(words(heading) <= 7, heading);
 
-  assert.deepEqual(landingLinesOverBudget(landingLineBudgetExceptions), []);
+  assert.deepEqual(landingLinesOverBudget([]), []);
 
   assert.deepEqual(landingCardsOverBudget([shareLineKey]), []);
   assert.deepEqual(landingCardsOverBudget([]), [shareLineKey]);
-  // All ten questions, with every flag on.
+  // All seven questions, with every flag on.
   const faq = landingFaq({
     referralEnabled: true,
     giveawayOpen: true,
@@ -183,26 +160,15 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
       referralEntryWithoutGiveawayBox: false,
     },
   });
-  assert.equal(faq.length, 10);
+  assert.equal(faq.length, 7);
   for (const item of faq) {
     assert.ok(words(item.question) <= 7, item.question);
     assert.ok(words(item.answer) <= 45, item.answer);
   }
 });
 
-test('only the named Promise III supporting line exceeds the line budget', () => {
-  assert.deepEqual(landingLineBudgetExceptions, [
-    'landingCopy.trust.promises[2].line',
-  ]);
-  assert.equal(
-    landingCopy.trust.promises[2].line,
-    "If anything goes wrong at any point in your subscription period, we fix it. If we can't fix it, we replace it. If we can't replace it, we refund you. In that order, without argument.",
-  );
-  assert.equal(words(landingCopy.trust.promises[2].line), 35);
-  assert.deepEqual(
-    landingLinesOverBudget([]).sort(),
-    [...landingLineBudgetExceptions].sort(),
-  );
+test('no landing supporting line exceeds the line budget', () => {
+  assert.deepEqual(landingLinesOverBudget([]), []);
 });
 
 // E11.5-11g: the signup states' copy, by key, under the marketing-surface

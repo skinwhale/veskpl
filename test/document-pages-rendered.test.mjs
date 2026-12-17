@@ -1,4 +1,4 @@
-// E11.5-09: the trust, legal and giveaway-rules pages on the document layout.
+// E11.5-09: the legal and giveaway-rules pages on the document layout.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -37,14 +37,13 @@ const rulesVersions = [
   'VAL-GW-LAUNCH-20261126-r1',
 ];
 const currentRulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
-const trustRoutes = ['/legit', '/guarantee', '/about'];
 const legalRoutes = ['/terms', '/privacy', '/privacy/storage'];
 const rulesRoutes = [
   '/giveaway/rules',
   ...rulesVersions.map((version) => `/giveaway/rules/${version}`),
 ];
-const routes = [...trustRoutes, ...legalRoutes, ...rulesRoutes];
-const tableRoutes = ['/legit', '/privacy', '/privacy/storage'];
+const routes = [...legalRoutes, ...rulesRoutes];
+const tableRoutes = ['/privacy', '/privacy/storage'];
 
 // Every content file as it stood when E11.5-09 began. E11.5 changes no
 // content file; a new rules revision may be added, but none listed here may
@@ -53,10 +52,6 @@ const tableRoutes = ['/legit', '/privacy', '/privacy/storage'];
 // E11.7-05 re-records it again: its Build discloses the partner application's
 // fields, purpose and retention there. E11.7-06 re-records it once more: the
 // founder's notes and contract record, and the partners' Brevo import (D-052).
-// The About page is re-recorded for its launch timing: early access opens on
-// 12 September 2027 and the public launch is on 12 December 2027 (founder,
-// 2026-12-12; it re-records the partner programme and message templates for
-// the same dates).
 // The privacy notice and terms are re-recorded on 2026-12-12 (founder
 // decision): both lose their draft notices, and the privacy notice gains its
 // recipients, international transfers, rights and complaint sections.
@@ -64,10 +59,6 @@ const recordedContent = new Map([
   [
     'src/content/.gitkeep',
     '01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b',
-  ],
-  [
-    'src/content/about.md',
-    '7b43f42b3a53cb01a5d416f5678860859765fa99468e2e5a8c1167270b3edb59',
   ],
   [
     'src/content/giveaway-award-catalog.json',
@@ -84,14 +75,6 @@ const recordedContent = new Map([
   [
     'src/content/giveaway-rules/VAL-GW-LAUNCH-20261009-r1.md',
     '9f2141982e7f41f9c6c7add9316196939f93e2ac367707e9fd3acaeb0b610ac4',
-  ],
-  [
-    'src/content/guarantee.md',
-    '95a34b8694e843003565379ba3430a31742627d88b7c70e79939df254fc51d0e',
-  ],
-  [
-    'src/content/legit.md',
-    '8323133f8032fe6ed0ef1e41913b993eebb1c38df394aa3897fb8879d5b4646a',
   ],
   [
     'src/content/privacy-storage.md',
@@ -125,10 +108,8 @@ async function frontmatterValue(file, key) {
 }
 
 // The summary each page must show, read from its own source: the content
-// description for trust and rules pages, the legal.ts entry for legal pages.
+// description for rules pages, the legal.ts entry for legal pages.
 async function expectedSummary(route) {
-  if (trustRoutes.includes(route))
-    return frontmatterValue(`src/content${route}.md`, 'description');
   if (route.startsWith('/giveaway/rules')) {
     const version = route.split('/')[3] ?? currentRulesVersion;
     return frontmatterValue(
@@ -154,7 +135,7 @@ before(async () => {
   await executeFile('npm', ['run', 'build'], { cwd: root });
   app = await startAppServer({
     label: 'Document pages',
-    readyPath: '/legit',
+    readyPath: '/privacy',
     env: () => ({
       ADMIN_CREDENTIAL: 'document-pages-admin-credential-32-chars',
       ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
@@ -298,11 +279,7 @@ test('exactly one H1, from the content, framed by the eyebrow and the summary', 
   for (const route of routes) {
     const page = html.get(route);
     assert.equal(page.match(/<h1\b/gu)?.length, 1, `${route} H1 count`);
-    const kind = trustRoutes.includes(route)
-      ? 'trust'
-      : legalRoutes.includes(route)
-        ? 'legal'
-        : 'rules';
+    const kind = legalRoutes.includes(route) ? 'legal' : 'rules';
     // The eyebrow is immediately followed by the content article, whose first
     // child is the H1; the summary immediately follows the article.
     const band =
@@ -358,17 +335,14 @@ test('these pages ship no client JavaScript beyond the page-view emitter and the
   }
 });
 
-test('the join bar is a link on the trust pages only', () => {
+test('the legal and rules pages have no join bar', () => {
   for (const route of routes) {
     const page = html.get(route);
     const bar =
       /<div class="document-join-bar" data-join-bar>([\s\S]*?)<\/div>/u.exec(
         page,
       );
-    assert.equal(Boolean(bar), trustRoutes.includes(route), route);
-    if (!bar) continue;
-    assert.match(bar[1], /^\s*<a\b[^>]*href="\/#join"[^>]*>[^<]+<\/a>\s*$/u);
-    assert.doesNotMatch(bar[1], /<(?:form|input|button)\b/u);
+    assert.equal(Boolean(bar), false, route);
   }
 });
 
@@ -385,11 +359,6 @@ test('contents lists link only to heading anchors already in the content', () =>
     const anchors = [
       ...article.matchAll(/<h2\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gu),
     ].map((match) => [match[1], textOf(match[2])]);
-    if (trustRoutes.includes(route)) {
-      assert.equal(nav, null, `${route} carries the guarantee card instead`);
-      assert.match(page, /data-document-card="guarantee"/u);
-      continue;
-    }
     if (anchors.length === 0) {
       assert.equal(nav, null, `${route} has no anchors, so no contents`);
       continue;
@@ -503,91 +472,6 @@ test('no table causes page-level horizontal overflow at any test width', async (
         assert.equal(result.pageOverflow, false, `${route} ${width}px`);
         assert.equal(result.outside, 0, `${route} ${width}px`);
         assert.equal(result.scrollContainers, result.tables);
-      } finally {
-        await context.close();
-      }
-    }
-  }
-});
-
-test('the join bar shows below 48rem only', async () => {
-  // E11.5-11a moved the small layout's edge to 48rem (founder-authorised
-  // rewrite, 2026-10-26): 767 and 768 pin it, and 768 is also a design width.
-  for (const width of [...designWidths, 767]) {
-    const context = await browser.newContext({
-      viewport: { width, height: 900 },
-    });
-    try {
-      const page = await context.newPage();
-      await page.goto(origin + '/legit');
-      const visible = await page.locator('[data-join-bar]').isVisible();
-      assert.equal(visible, width < 768, `${width}px`);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// E11.5-11j: the library's side card. Padded 24px, 32px from 48rem, on E1 and
-// the edge, with a tight heading.
-test('the side card matches the component library at each width in both themes', async () => {
-  for (const [width, padding] of [
-    [1440, '32px'],
-    [768, '32px'],
-    [390, '24px'],
-  ]) {
-    for (const colorScheme of designThemes) {
-      const context = await browser.newContext({
-        colorScheme,
-        reducedMotion: 'reduce',
-        viewport: { width, height: 900 },
-      });
-      try {
-        const page = await context.newPage();
-        await page.goto(origin + '/legit');
-        const card = await page
-          .locator('[data-document-card="guarantee"]')
-          .evaluate((element) => {
-            const probe = globalThis.document.createElement('div');
-            probe.style.boxShadow = 'var(--shadow-1)';
-            element.append(probe);
-            const shadow = globalThis.getComputedStyle(probe).boxShadow;
-            probe.remove();
-            const style = globalThis.getComputedStyle(element);
-            const headingElement = element.querySelector(
-              '.document__card-heading',
-            );
-            const heading = globalThis.getComputedStyle(headingElement);
-            const box = element.getBoundingClientRect();
-            const headingBox = headingElement.getBoundingClientRect();
-            return {
-              insetTop: headingBox.top - box.top,
-              insetLeft: headingBox.left - box.left,
-              padding: style.padding,
-              radius: style.borderTopLeftRadius,
-              onDrawnShadow: style.boxShadow === shadow,
-              headingFont: `${heading.fontSize}/${heading.lineHeight} ${heading.fontWeight}`,
-              headingTracking: heading.letterSpacing,
-            };
-          });
-        const { insetTop, insetLeft, ...drawn } = card;
-        // The heading's own box sits on the padding, within 1px (rule 7).
-        for (const inset of [insetTop, insetLeft])
-          assert.ok(
-            Math.abs(inset - Number.parseFloat(padding)) <= 1,
-            `${width} ${colorScheme} heading inset ${inset}`,
-          );
-        assert.deepEqual(
-          drawn,
-          {
-            padding,
-            radius: '12px',
-            onDrawnShadow: true,
-            headingFont: '20px/28px 600',
-            headingTracking: '-0.2px',
-          },
-          `${width} ${colorScheme}`,
-        );
       } finally {
         await context.close();
       }

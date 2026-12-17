@@ -9,4 +9,3 @@
 | `errorPagesCopy.serverError.heading` | Something went wrong on our side | Coś poszło nie tak po naszej stronie |
 | `errorPagesCopy.serverError.body` | Please try again in a few minutes. | Spróbuj ponownie za kilka minut. |
 | `errorPagesCopy.home` | Go to the home page | Przejdź na stronę główną |
-| `errorPagesCopy.legit` | Is Valstara legit? | Czy Valstara jest wiarygodna? |

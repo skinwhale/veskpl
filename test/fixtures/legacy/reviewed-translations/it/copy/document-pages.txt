@@ -1,12 +1,7 @@
 // removed by E2-07
 
-| `documentPagesCopy.eyebrow.trust` | Trust | Fiducia |
 | `documentPagesCopy.eyebrow.legal` | Legal | Note legali |
 | `documentPagesCopy.eyebrow.rules` | Giveaway rules | Regolamento del giveaway |
 | `documentPagesCopy.eyebrow.partners` | Partner programme | Programma partner |
 | `documentPagesCopy.contents.heading` | On this page | In questa pagina |
 | `documentPagesCopy.contents.label` | Contents | Indice |
-| `documentPagesCopy.guarantee.heading` | The Triple Guarantee | La Tripla garanzia |
-| `documentPagesCopy.guarantee.label` | Guarantee summary | Riepilogo della garanzia |
-| `documentPagesCopy.guarantee.readLink` | Read the guarantee | Leggi la garanzia |
-| `documentPagesCopy.joinBar.label` | Join the waitlist | Iscriviti alla lista d'attesa |

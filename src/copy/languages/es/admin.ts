@@ -69,13 +69,6 @@ export const adminCopy = {
       `No se ha puesto nada en cola: estos flags están desactivados: ${flags.join(', ')}.`,
     unavailable: 'El comando de anuncios no está disponible en este momento.',
   },
-  trustLedgerFigures: {
-    query: 'Indica un solo mes como month=YYYY-MM, y nada más.',
-    futureMonth: 'Ese mes aún no ha empezado, así que todavía no tiene cifras.',
-    actor: 'Hace falta una persona responsable de la acción.',
-    unavailable:
-      'Las cifras del Trust Ledger no están disponibles en este momento.',
-  },
   sourceReport: {
     query:
       'Indica el intervalo como from=YYYY-MM-DD y to=YYYY-MM-DD, cada uno una vez, y nada más.',

@@ -1,1 +1,0 @@
-- Source: `src/copy/trust-ledger.ts` (English blob `b59c2addd266fc24515061d5b728e8cd956c5543`)

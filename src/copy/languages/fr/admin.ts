@@ -69,15 +69,6 @@ export const adminCopy = {
       `Rien n'a été mis en file d'envoi, car ces flags sont désactivés\u00a0: ${flags.join(', ')}.`,
     unavailable: "La commande d'annonce est momentanément indisponible.",
   },
-  trustLedgerFigures: {
-    query:
-      "Indiquez un seul mois, sous la forme month=YYYY-MM, et rien d'autre.",
-    futureMonth:
-      "Ce mois n'a pas commencé. Il n'a donc pas encore de chiffres.",
-    actor: "Une personne doit être indiquée comme auteur de l'action.",
-    unavailable:
-      'Les chiffres du Trust Ledger sont momentanément indisponibles.',
-  },
   sourceReport: {
     query:
       "Indiquez la période sous la forme from=YYYY-MM-DD et to=YYYY-MM-DD, une fois chacun, et rien d'autre.",

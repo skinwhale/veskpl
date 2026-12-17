@@ -16,7 +16,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -52,8 +52,6 @@ import {
 } from './email-previews.ts';
 import { designThemes, designWidths, openRoute } from './layout-checks.mjs';
 import { sourcePagePaths } from '../../test/helpers/page-inventory.mjs';
-import { trustLedgerRoute } from '../../test/helpers/redesigned-routes.mjs';
-import { trustLedgerFixtureSite } from '../../test/helpers/trust-ledger-fixture-site.mjs';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -133,8 +131,6 @@ export const flagAnalysis = Object.freeze({
     "not read by any page; the maintenance worker's partner digest only (E11.7-13)",
   'partners.announcements':
     'not read by any page; the founder command and the partner announcement email only (E11.7-16)',
-  'trust_ledger.page':
-    'not read by the landing; /trust-ledger and its child sitemap only (404 and an empty urlset while off), a data route checked for accessibility and layout at every width in both themes on the Trust Ledger fixture site by test/trust-ledger-browser.test.mjs (E11.8-01)',
   'email.weekly_note':
     "not read by any page; the maintenance worker's weekly update only (the founder note, E11.8-03)",
   'email.referred_welcome_line':
@@ -889,9 +885,6 @@ function documentEntries(rulesRoutes) {
   });
   return [
     ...[
-      '/legit',
-      '/guarantee',
-      '/about',
       '/terms',
       '/privacy',
       '/privacy/storage',
@@ -1229,14 +1222,6 @@ export function buildManifest({ rulesRoutes }) {
     ...documentEntries(rulesRoutes),
     ...taskEntries(),
     ...errorEntries(),
-    {
-      label: 'page-trust-ledger',
-      kind: 'trust-ledger',
-      covers: trustLedgerRoute,
-      path: trustLedgerRoute,
-      flags: { 'trust_ledger.page': true },
-      record: true,
-    },
   ];
 }
 
@@ -2092,7 +2077,7 @@ async function main() {
     const complete = buildManifest({
       rulesRoutes: rulesRoutesOf(routes),
     });
-    const gaps = coverageGaps(complete, [...routes, trustLedgerRoute]);
+    const gaps = coverageGaps(complete, routes);
     if (gaps.uncovered.length > 0 || gaps.unknown.length > 0)
       throw new Error(
         `The manifest does not match the inventory: ${JSON.stringify(gaps)}`,
@@ -2111,17 +2096,6 @@ async function main() {
     cleanups.push(() => sink.close());
     const app = await startApp(fixture, sink.port);
     cleanups.push(() => app.stop());
-    let ledgerOrigin;
-    const ledgerFiles = await readdir(join(root, 'src/content/trust-ledger'));
-    if (
-      manifest.some(({ covers }) => covers === trustLedgerRoute) &&
-      !ledgerFiles.some((file) => file.endsWith('.json'))
-    ) {
-      const { root: ledgerRoot } = await trustLedgerFixtureSite();
-      const ledger = await startApp(fixture, sink.port, ledgerRoot);
-      cleanups.push(() => ledger.stop());
-      ledgerOrigin = `http://host.docker.internal:${ledger.port}`;
-    }
     const local = `http://127.0.0.1:${app.port}`;
     const browserServer = await startBrowserServer(
       `velskins-e11-5-12-contact-sheet-${process.pid}`,
@@ -2129,14 +2103,8 @@ async function main() {
     cleanups.push(() => browserServer.stop());
     const origin = `http://host.docker.internal:${app.port}`;
     await waitForBrowserReach(browserServer.endpoint, `${origin}/privacy`);
-    if (ledgerOrigin !== undefined)
-      await waitForBrowserReach(
-        browserServer.endpoint,
-        `${ledgerOrigin}/privacy`,
-      );
     const run = {
-      originFor: (entry) =>
-        entry.covers === trustLedgerRoute ? (ledgerOrigin ?? origin) : origin,
+      originFor: () => origin,
       context: requestContext(local, fixture.database, fixture),
       applyFlags: flagController(fixture.database),
     };

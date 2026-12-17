@@ -21,7 +21,6 @@ export const emailCopy = {
   unsubscribe: 'Darme de baja de los emails de Valstara',
   status: 'Ver mi estado en la lista de espera',
   referral: 'Tu enlace de invitación',
-  trust: 'Cómo funciona Valstara',
   rules: 'Leer las bases del sorteo que se aplican a estas participaciones',
   verify: {
     subject: 'Confirma tu dirección de email para Valstara',

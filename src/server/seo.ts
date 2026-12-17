@@ -6,7 +6,6 @@ export const organisationId = `${siteOrigin}/#organization`;
 
 export const socialPageKinds = [
   'landing',
-  'trust',
   'legal',
   'campaign',
   'rules',
@@ -20,9 +19,6 @@ function socialPathname(pathname: string): string {
 export function socialPageKind(pathname: string): SocialPageKind {
   const path = socialPathname(pathname);
   if (path === '/') return 'landing';
-  // E11.8-01: the Trust Ledger is a trust page, with the typed trust card.
-  if (['/legit', '/guarantee', '/about', '/trust-ledger'].includes(path))
-    return 'trust';
   if (['/terms', '/privacy', '/privacy/storage'].includes(path)) return 'legal';
   if (path === '/giveaway/rules' || path.startsWith('/giveaway/rules/')) {
     return 'rules';
@@ -146,13 +142,9 @@ export function routeFromPageFile(file: string): string | null {
 
 /**
  * The sitemap index (E11.6-10): `/sitemap.xml` lists these child sitemaps.
- * The Trust Ledger's (E11.8-01) is the one served on request
- * (src/pages/sitemaps/trust-ledger.xml.ts): it lists `/trust-ledger` only
- * while `trust_ledger.page` is on and an entry is committed.
  */
 export const childSitemaps = {
   pages: '/sitemaps/pages.xml',
-  trustLedger: '/sitemaps/trust-ledger.xml',
 } as const;
 
 function xmlText(value: string): string {
@@ -206,9 +198,6 @@ export function sitemapPaths(
       // The branded error pages are noindex (E11.5-10).
       route !== '/404' &&
       route !== '/500' &&
-      // E11.8-01: the Trust Ledger follows its flag, so it is listed only in
-      // its own child sitemap, served on request.
-      route !== '/trust-ledger' &&
       !route.startsWith('/api/') &&
       !route.includes('['),
   );

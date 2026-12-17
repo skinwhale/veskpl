@@ -7,7 +7,6 @@ export const seoCopy = {
   revisionRulesPrefix: ' — Règlement, version ',
   socialCardFallbacks: {
     landing: "Liste d'attente Valstara avant le lancement",
-    trust: 'Informations sur la société Valstara',
     legal: 'Informations légales Valstara',
     campaign: 'Informations sur la campagne Valstara',
     rules: 'Règlement du jeu-concours Valstara',
