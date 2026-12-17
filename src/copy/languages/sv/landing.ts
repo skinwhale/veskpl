@@ -33,11 +33,6 @@ export const landingCopy = {
     heading: 'Anmälningarna är pausade',
     body: 'Vi tar inte emot nya anmälningar just nu. Titta in igen om en stund. Väntelistan öppnar snart igen.',
   },
-  seller: {
-    heading: 'Du köper direkt av oss',
-    supportingLine:
-      'Marknadsplatser kopplar ihop dig med säljare du inte känner. Här är Valstara säljaren. Du betalar oss, vi levererar din beställning, och om något går fel löser vi det.',
-  },
   how: {
     heading: 'Gå med i två steg.',
     headingLine: 'Dela sedan din länk och få belöningar.',

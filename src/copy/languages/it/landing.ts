@@ -38,11 +38,6 @@ export const landingCopy = {
     heading: 'Le iscrizioni sono sospese',
     body: "Al momento non accettiamo nuove iscrizioni. Torna tra poco: la lista d'attesa riaprirà presto.",
   },
-  seller: {
-    heading: 'Compri direttamente da noi',
-    supportingLine:
-      'I marketplace ti mettono in contatto con venditori che non conosci. Qui il venditore è Valstara. Paghi noi, noi consegniamo il tuo ordine e, se qualcosa va storto, lo risolviamo.',
-  },
   how: {
     heading: 'Iscriviti in due passaggi.',
     headingLine: 'Poi condividi il tuo link per ottenere ricompense.',

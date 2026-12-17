@@ -35,11 +35,6 @@ export const landingCopy = {
     heading: 'Los registros están en pausa',
     body: 'Ahora mismo no aceptamos registros nuevos. Vuelve dentro de un rato: la lista de espera volverá a abrir pronto.',
   },
-  seller: {
-    heading: 'Nos compras directamente a nosotros',
-    supportingLine:
-      'Los marketplaces te ponen en contacto con vendedores que no conoces. Aquí, el vendedor es Valstara. Nos pagas a nosotros, entregamos tu pedido y, si algo falla, lo resolvemos.',
-  },
   how: {
     heading: 'Únete en dos pasos.',
     headingLine: 'Después, comparte tu enlace para ganar recompensas.',

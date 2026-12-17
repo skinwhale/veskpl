@@ -11,8 +11,6 @@
 | `landingCopy.form.submit` | Join the waitlist | Iscriviti alla lista d'attesa |
 | `landingCopy.paused.heading` | Signups are paused | Le iscrizioni sono sospese |
 | `landingCopy.paused.body` | We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon. | Al momento non accettiamo nuove iscrizioni. Torna tra poco: la lista d'attesa riaprirà presto. |
-| `landingCopy.seller.heading` | You buy directly from us | Compri direttamente da noi |
-| `landingCopy.seller.supportingLine` | Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it. | I marketplace ti mettono in contatto con venditori che non conosci. Qui il venditore è Valstara. Paghi noi, noi consegniamo il tuo ordine e, se qualcosa va storto, lo risolviamo. |
 | `landingCopy.how.heading` | Join in two steps. | Iscriviti in due passaggi. |
 | `landingCopy.how.headingLine` | Then share your link to earn rewards. | Poi condividi il tuo link per ottenere ricompense. |
 | `landingCopy.how.headingLineWithoutReferrals` | Then watch for our email. | Poi aspetta la nostra email. |

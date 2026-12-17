@@ -37,11 +37,6 @@ export const landingCopy = {
     heading: 'Signups are paused',
     body: "We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon.",
   },
-  seller: {
-    heading: 'You buy directly from us',
-    supportingLine:
-      "Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it.",
-  },
   how: {
     heading: 'Join in two steps.',
     headingLine: 'Then share your link to earn rewards.',

@@ -33,11 +33,6 @@ export const landingCopy = {
     heading: 'Les inscriptions sont suspendues',
     body: "Nous ne prenons pas de nouvelles inscriptions pour le moment. Revenez un peu plus tard, la liste d'attente rouvrira bientôt.",
   },
-  seller: {
-    heading: 'Vous achetez directement chez nous',
-    supportingLine:
-      "Les places de marché vous mettent en relation avec des vendeurs que vous ne connaissez pas. Ici, le vendeur, c'est Valstara. Vous nous payez, nous livrons votre commande et, en cas de problème, nous le résolvons.",
-  },
   how: {
     heading: 'Inscrivez-vous en deux étapes.',
     headingLine: 'Partagez ensuite votre lien pour gagner des récompenses.',

@@ -33,11 +33,6 @@ export const landingCopy = {
     heading: 'Anmeldungen sind pausiert',
     body: 'Wir nehmen gerade keine neuen Anmeldungen an. Schau bald wieder vorbei. Die Warteliste öffnet in Kürze wieder.',
   },
-  seller: {
-    heading: 'Du kaufst direkt bei uns',
-    supportingLine:
-      'Marktplätze bringen dich mit Verkäufern zusammen, die du nicht kennst. Hier ist Valstara der Verkäufer. Du bezahlst uns, wir liefern deine Bestellung, und wenn etwas schiefgeht, beheben wir es.',
-  },
   how: {
     heading: 'In zwei Schritten dabei.',
     headingLine: 'Dann teile deinen Link und erhalte Belohnungen.',

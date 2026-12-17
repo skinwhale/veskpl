@@ -42,11 +42,6 @@ export const landingCopy = {
     heading: 'Zapisy są wstrzymane',
     body: 'Na razie nie przyjmujemy nowych zapisów. Wróć tu za jakiś czas. Lista oczekujących wkrótce znów będzie otwarta.',
   },
-  seller: {
-    heading: 'Kupujesz bezpośrednio od nas',
-    supportingLine:
-      'Platformy sprzedażowe łączą cię ze sprzedawcami, których nie znasz. Tutaj sprzedawcą jest Valstara. Płacisz nam, my dostarczamy zamówienie, a jeśli coś pójdzie nie tak, rozwiązujemy problem.',
-  },
   how: {
     heading: 'Dołącz w dwóch krokach.',
     headingLine: 'Potem udostępnij swój link i zdobywaj nagrody.',

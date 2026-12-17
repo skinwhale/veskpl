@@ -11,8 +11,6 @@
 | `landingCopy.form.submit` | Join the waitlist | Gå med i väntelistan |
 | `landingCopy.paused.heading` | Signups are paused | Anmälningarna är pausade |
 | `landingCopy.paused.body` | We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon. | Vi tar inte emot nya anmälningar just nu. Titta in igen om en stund. Väntelistan öppnar snart igen. |
-| `landingCopy.seller.heading` | You buy directly from us | Du köper direkt av oss |
-| `landingCopy.seller.supportingLine` | Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it. | Marknadsplatser kopplar ihop dig med säljare du inte känner. Här är Valstara säljaren. Du betalar oss, vi levererar din beställning, och om något går fel löser vi det. |
 | `landingCopy.how.heading` | Join in two steps. | Gå med i två steg. |
 | `landingCopy.how.headingLine` | Then share your link to earn rewards. | Dela sedan din länk och få belöningar. |
 | `landingCopy.how.headingLineWithoutReferrals` | Then watch for our email. | Håll sedan utkik efter vårt mejl. |

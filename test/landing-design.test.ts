@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-import { sellerLetters } from '../src/components/landing/seller-letters.ts';
 import { landingCopy } from '../src/copy/landing.ts';
 import { landingGiveaway } from '../src/server/giveaway/landing-presentation.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
@@ -112,10 +111,8 @@ function landingCardsOverBudget(exceptions: readonly string[]): string[] {
     .map(([key]) => key);
 }
 
-// D-116 and D-127 name two supporting lines over 20 words.
-const sellerLineKey = 'landingCopy.seller.supportingLine';
 const promiseThreeKey = 'landingCopy.trust.promises[2].line';
-const landingLineBudgetExceptions = [sellerLineKey, promiseThreeKey];
+const landingLineBudgetExceptions = [promiseThreeKey];
 
 function landingLinesOverBudget(exceptions: readonly string[]): string[] {
   const lines = {
@@ -123,7 +120,6 @@ function landingLinesOverBudget(exceptions: readonly string[]): string[] {
     'landingEarlyAccessLine()': landingEarlyAccessLine(true),
     'landingEarlyAccessLine() without referrals': landingEarlyAccessLine(false),
     'landingCopy.paused.body': landingCopy.paused.body,
-    [sellerLineKey]: landingCopy.seller.supportingLine,
     ...rewardLines,
     ...Object.fromEntries(
       Object.entries(rewards.supporting)
@@ -161,7 +157,6 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
   const headings = [
     landingCopy.hero.headingWithoutOffers,
     landingCopy.paused.heading,
-    landingCopy.seller.heading,
     landingCopy.how.heading,
     landingCopy.rewards.heading,
     landingCopy.rewards.accessHeading,
@@ -195,16 +190,10 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
   }
 });
 
-test('only the named seller and Promise III supporting lines exceed the line budget', () => {
+test('only the named Promise III supporting line exceeds the line budget', () => {
   assert.deepEqual(landingLineBudgetExceptions, [
-    'landingCopy.seller.supportingLine',
     'landingCopy.trust.promises[2].line',
   ]);
-  assert.equal(
-    landingCopy.seller.supportingLine,
-    "Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it.",
-  );
-  assert.equal(words(landingCopy.seller.supportingLine), 28);
   assert.equal(
     landingCopy.trust.promises[2].line,
     "If anything goes wrong at any point in your subscription period, we fix it. If we can't fix it, we replace it. If we can't replace it, we refund you. In that order, without argument.",
@@ -214,24 +203,6 @@ test('only the named seller and Promise III supporting lines exceed the line bud
     landingLinesOverBudget([]).sort(),
     [...landingLineBudgetExceptions].sort(),
   );
-});
-
-test('the fixed seed gives the seller letters bounded, staggered offsets in reading order', () => {
-  const heading = landingCopy.seller.heading;
-  const letters = sellerLetters(heading);
-  assert.equal(
-    letters.map((word) => word.map(({ glyph }) => glyph).join('')).join(' '),
-    heading,
-  );
-  assert.deepEqual(sellerLetters(heading), letters);
-  const glyphs = letters.flat();
-  assert.ok(new Set(glyphs.map(({ turn }) => turn)).size > 1);
-  for (const [index, { order, x, y, turn }] of glyphs.entries()) {
-    assert.equal(order, index / glyphs.length);
-    assert.ok(Math.abs(x) <= 0.175);
-    assert.ok(y >= 0.4 && y <= 1.6);
-    assert.ok(Math.abs(turn) <= 16);
-  }
 });
 
 // E11.5-11g: the signup states' copy, by key, under the marketing-surface

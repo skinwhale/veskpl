@@ -305,7 +305,7 @@ test('header Join retains the signup email focus from below the hero', async () 
     await page.evaluate(() =>
       globalThis.customElements.whenDefined('valstara-signup-form'),
     );
-    await page.locator('#seller').scrollIntoViewIfNeeded();
+    await page.locator('#guarantee').scrollIntoViewIfNeeded();
     await page.locator('header a[href="#join"]').press('Enter');
     await page.locator('#signup-email:focus-visible').waitFor();
     const field = await page.locator('#signup-email').boundingBox();
@@ -332,7 +332,7 @@ test('header Join retains the signup email focus from below the hero', async () 
         await page.evaluate(() =>
           globalThis.customElements.whenDefined('valstara-signup-form'),
         );
-        await page.locator('#seller').scrollIntoViewIfNeeded();
+        await page.locator('#guarantee').scrollIntoViewIfNeeded();
         await page
           .getByRole('button', { name: 'Menu', exact: true })
           .press('Enter');
