@@ -1,0 +1,30 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import DocumentPage from './document-page.astro';
+import { contentsFromRenderedHtml } from '../server/content/contents.ts';
+
+interface Props {
+  title: string;
+  description: string;
+  summary: string;
+  renderedHtml: string;
+}
+
+const { title, description, summary, renderedHtml } = Astro.props;
+const contents = contentsFromRenderedHtml(renderedHtml);
+---
+
+{
+  /*
+  Legal pages share the site shell. They ship no client JavaScript
+  beyond the page-view emitter (E9-02), so the shell renders without the theme
+  toggle.
+*/
+}
+<BaseLayout title={title} description={description} themeToggle={false}>
+  <DocumentPage kind="legal" summary={summary} contents={contents}>
+    <article class="document__prose">
+      <slot />
+    </article>
+  </DocumentPage>
+</BaseLayout>

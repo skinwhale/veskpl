@@ -3,7 +3,7 @@ import { getEntry, render } from 'astro:content';
 import EnglishBinding from '../components/languages/english-binding.astro';
 import { languageMarkdown } from '../server/languages/content.ts';
 import { legalPageCopy as englishLegalPageCopy } from '../copy/legal.ts';
-import TrustPage from '../layouts/trust-page.astro';
+import LegalPage from '../layouts/legal-page.astro';
 import { pageCopy } from '../server/languages/copy.ts';
 
 const { legalPageCopy } = pageCopy(Astro.locals.pageLanguage, 'legal', {
@@ -29,13 +29,12 @@ if (!entry || entry.data.portTarget !== '/terms') {
 const { Content } = translated ?? (await render(english));
 ---
 
-<TrustPage
+<LegalPage
   title={legalPageCopy.terms.title}
   description={legalPageCopy.terms.description}
-  kind="legal"
   summary={legalPageCopy.terms.description}
   renderedHtml={entry.rendered?.html ?? ''}
 >
   <EnglishBinding />
   <Content />
-</TrustPage>
+</LegalPage>
