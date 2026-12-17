@@ -500,6 +500,18 @@ for (const { code, language, copy, fixture } of [
         expectedDurations,
         `${code} ${path} durations by section and table cell`,
       );
+      if (path === 'privacy.md') {
+        const withNarrowSpaces = installed.replace(
+          /\b30 (?=\p{L})/gu,
+          '30\u202f',
+        );
+        assert.notEqual(withNarrowSpaces, installed, `${code} states 30 days`);
+        assert.deepEqual(
+          sectionDurations(withNarrowSpaces, code, path),
+          expectedDurations,
+          `${code} narrow no-break spaces preserve the ordered durations`,
+        );
+      }
       if (code === 'de' && path === 'privacy.md') {
         const swapped = installed
           .replace('30 Tage nach Ablauf', '90 Tage nach Ablauf')

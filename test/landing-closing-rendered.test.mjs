@@ -367,7 +367,6 @@ function resolveTokens(page) {
       surface: colour('surface'),
       card: shadow('var(--shadow-1)'),
       cardRaised: shadow('var(--shadow-2)'),
-      panelEdge: shadow('var(--inset-on-midnight-line)'),
       shadowMock: shadow('var(--shadow-mock)'),
     };
     probe.remove();

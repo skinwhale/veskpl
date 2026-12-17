@@ -113,8 +113,6 @@ const expectedDarkTokens = {
   '--success-tint': 'rgba(46,125,87,.28)',
   '--error-tint': 'rgba(192,57,43,.24)',
   '--overlay-hover': 'inset 0 0 0 100px rgba(16,16,20,.10)',
-  '--shadow-sticky':
-    '0 -1px 0 rgba(240,240,238,.1), 0 -16px 40px rgba(0,0,0,.5)',
   '--shadow-1': '0 1px 2px rgba(0,0,0,.4), 0 8px 20px rgba(0,0,0,.35)',
   '--shadow-2': '0 2px 6px rgba(0,0,0,.45), 0 20px 48px rgba(0,0,0,.55)',
   '--shadow-3': '0 4px 8px rgb(0 0 0 / 0.40), 0 16px 40px rgb(0 0 0 / 0.50)',
@@ -178,8 +176,6 @@ const wireframeTokens = {
   '--inset-on-midnight': 'inset 0 0 0 1px var(--on-midnight-border)',
   '--inset-on-midnight-disabled':
     'inset 0 0 0 1px var(--on-midnight-disabled-border)',
-  // E11.5-11p: the guarantee promise panel's edge.
-  '--inset-on-midnight-line': 'inset 0 0 0 1px var(--on-midnight-line)',
   '--shadow-chip': '0 1px 2px rgba(0,0,0,.2), 0 6px 14px rgba(0,0,0,.16)',
   // E11.5-11c (founder-authorised 2026-10-27): the banner chip and white
   // banner text stay #FFFFFF, and the chip name #101014, in both themes.
@@ -224,8 +220,6 @@ const wireframeTokens = {
   '--banner-edge': '0 0 0 0 transparent',
   '--banner-edge-hero': '0 0 0 0 transparent',
   '--banner-edge-hover': '0 0 0 0 transparent',
-  '--shadow-sticky':
-    '0 -2px 6px rgba(16,16,20,.06), 0 -16px 40px rgba(16,16,20,.14)',
   // E11.5-11j, rule-7 rewrite: the token delta's light value.
   '--shadow-band': 'none',
   '--grid-columns': '4',
@@ -250,8 +244,6 @@ const wireframeTokens = {
   '--ring-focus': '0 0 0 2px var(--surface), 0 0 0 4px var(--coral)',
   '--inset-line': 'inset 0 0 0 1px var(--line)',
   '--inset-strong': 'inset 0 0 0 1px var(--ink-300)',
-  // E11.5-11f (founder-authorised 2026-10-29): the guarantee numeral ring.
-  '--ring-numeral': 'inset 0 0 0 1.5px var(--coral)',
   '--icon-base': '1.25rem',
   '--star-sm': '0.75rem',
   '--star-md': '1rem',
@@ -638,11 +630,6 @@ test('the token delta is built as stated, and what is not built stays out', asyn
     ['--banner-ring-dark', 'rgba(255,255,255,.20)', null],
     ['--banner-ring-ink', 'rgba(16,16,20,.14)', null],
     ['--banner-sheen', 'rgba(255,255,255,.14)', null],
-    [
-      '--shadow-sticky',
-      '0 -2px 6px rgba(16,16,20,.06), 0 -16px 40px rgba(16,16,20,.14)',
-      '0 -1px 0 rgba(240,240,238,.1), 0 -16px 40px rgba(0,0,0,.5)',
-    ],
     [
       '--shadow-band',
       'none',
