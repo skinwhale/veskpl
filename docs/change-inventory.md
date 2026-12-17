@@ -52,9 +52,9 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
 | CI-035 | Early access, access windows by referral count (`src/server/referral/config.ts`, copy) | REMOVE | No early access; one launch | [BP §1, §13] | E2-03 |
-| CI-036 | Two launch dates in copy (early access Sep 2027, launch Dec 2027) | CHANGE | "Launching July 2027" | [BP §1], [BG §9.2] | E4-10 |
+| CI-036 | Two launch dates in copy (early access Sep 2027, launch Dec 2027) | CHANGE | "Launching July 2027". E2-03 owns the two-date lines in `src/copy/landing.ts`; E4-10 removes any second date left elsewhere | [BP §1], [BG §9.2] | E2-03, E4-10 |
 | CI-037 | Countdown | NEW | Days/hours/minutes/seconds to `launch.at`; hidden while empty | [BG §4.2], [mock-up 01], [OQ PL-OQ-03] | E4-10, E5-02 |
-| CI-038 | `couponLadder.publicLaunchDate` | CHANGE | Becomes `launch.at` in the settings registry | [BP §1] | E1-05, E4-10 |
+| CI-038 | `couponLadder.publicLaunchDate` | CHANGE | Becomes `launch.at` in the settings registry. E2-03 deletes it with the coupon ladder, and the launch copy reads `launch.month`; the countdown reads `launch.at` (E4-10) | [BP §1] | E1-05, E2-03, E4-10 |
 
 ### 1.4 Leaderboard and campaigns
 
