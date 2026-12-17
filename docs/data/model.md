@@ -19,7 +19,7 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 
 | Table | Change | Ticket |
 |---|---|---|
-| `subscriber` | Add `steam_id64 text unique` (required for new members), `steam_persona text`, `steam_avatar_ref text`, `steam_limited boolean`, `steam_checked_at timestamptz`; `email`/`email_normalised` nullable until the e-mail step; unique index on `email_normalised` where verified; drop age-policy columns per PL-OQ-13 | E4-02, E4-03, E2-05 |
+| `subscriber` | Add `steam_id64 text unique` (required for new members), `steam_persona text`, `steam_avatar_ref text`, `steam_limited boolean`, `steam_checked_at timestamptz`; `email`/`email_normalised` nullable until the e-mail step; unique index on `email_normalised` where verified; drop age-policy columns per PL-OQ-13; drop `subslush_customer`, re-creating `subscriber_erased_fields` and `erase_subscriber_identity` without it | E4-02, E4-03, E2-05, E2-08 |
 | `member_session` (new) | `id`, `token_hash bytea unique`, `steam_id64 text`, `created_at`, `last_seen_at`, `expires_at`, `rotated_from`; index on `steam_id64`; purge sweep | E4-01 |
 | `openid_nonce` (new) | `nonce text primary key`, `seen_at`, `expires_at`; purge sweep | E4-01 |
 | `verification_token` | Unchanged | — |
