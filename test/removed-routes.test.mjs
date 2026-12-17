@@ -31,7 +31,7 @@ test('the price index, price routes and their children return 404', async (t) =>
   for (const path of paths) assert.equal(responses.get(path).status, 404, path);
 });
 
-test('the removed trust pages and sitemap return 404, and the removed admin route still requires authentication', async (t) => {
+test('the removed trust pages, sitemap and admin endpoint return 404, and a registered admin route still requires authentication', async (t) => {
   const app = await startPriceAuditServer({
     label: 'Removed trust routes',
     flags: { 'site.languages': true },
@@ -55,11 +55,20 @@ test('the removed trust pages and sitemap return 404, and the removed admin rout
     assert.equal(responses.get(path).status, 404, path);
   }
 
-  const endpoint = `http://127.0.0.1:${app.port}/api/admin/trust-ledger/waitlist`;
+  const adminBase = `http://127.0.0.1:${app.port}/api/admin`;
+  const endpoint = `${adminBase}/trust-ledger/waitlist`;
   const anonymous = await globalThis.fetch(endpoint);
-  assert.equal(anonymous.status, 401);
+  assert.equal(anonymous.status, 404);
   const admin = await globalThis.fetch(endpoint, {
     headers: fixtureAdminHeaders(new Date()),
   });
   assert.equal(admin.status, 404);
+
+  const health = `${adminBase}/health`;
+  const anonymousHealth = await globalThis.fetch(health);
+  assert.equal(anonymousHealth.status, 401);
+  const adminHealth = await globalThis.fetch(health, {
+    headers: fixtureAdminHeaders(new Date()),
+  });
+  assert.equal(adminHealth.status, 200);
 });
