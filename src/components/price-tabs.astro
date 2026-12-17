@@ -210,15 +210,17 @@ if (tabs.length > maxTabs)
       overflow: visible;
       visibility: visible;
       opacity: 1;
-      transition-property: opacity;
-      transition-duration: var(--duration-base);
-      transition-timing-function: var(--ease-out);
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition-property: opacity;
+        transition-duration: var(--duration-base);
+        transition-timing-function: var(--ease-out);
+      }
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .price-tabs__tab,
-    .price-tabs__panels > :global(.price-tabs__panel) {
+    .price-tabs__tab {
       transition-property: none;
     }
   }

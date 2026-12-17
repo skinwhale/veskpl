@@ -288,7 +288,7 @@ function verifyChrome(cache, target) {
   if (!match)
     throw new Error(`Invalid Chrome configuration at ${envFile}. Run install.`);
   const chrome = match[1].replaceAll(`'"'"'`, "'");
-  const fixture = mkdtempSync(join(tmpdir(), 'valstara-taste-'));
+  const fixture = mkdtempSync(join(tmpdir(), 'velskins-taste-'));
   try {
     const html = join(fixture, 'check.html');
     const screenshot = join(fixture, 'check.png');
@@ -380,7 +380,7 @@ export function runTasteSkill(args, pin = upstream) {
     join(home, '.agents'),
   ];
   const links = agentHomes.map((folder) => join(folder, 'skills', skillName));
-  const localCache = join(home, '.cache/valstara');
+  const localCache = join(home, '.cache/velskins');
   const cache = join(localCache, 'taste-skill');
   const checkout = join(cache, pin.commit);
   const target = join(checkout, skillDirectory);
@@ -410,6 +410,9 @@ if (
     runTasteSkill(process.argv.slice(2));
   } catch (error) {
     console.error(error.message);
+    console.error(
+      'See docs/engineering/taste-skill.md for setup and verification.',
+    );
     process.exitCode = 1;
   }
 }
