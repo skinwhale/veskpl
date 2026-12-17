@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { discoverTestFiles } from './shard-plan.mjs';
+import { discoverTestFiles, timingsPath } from './shard-plan.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -372,6 +372,25 @@ async function lockfileDependencies(root, base, changedFiles) {
   return dependencies;
 }
 
+// CI fails a pull request when a discovered test file has no recorded time in
+// the shard plan. When the branch adds such a file, the local gate runs that
+// check too, so it fails before the push, not in CI.
+export const shardTimingsCheck = 'test/ci-sharding.test.mjs';
+
+/** Discovered test files with no recorded time in the shard plan. */
+export function unrecordedTests(candidates, recorded) {
+  return candidates.filter((file) => !Number.isFinite(recorded[file]));
+}
+
+async function recordedTimings(root) {
+  try {
+    return JSON.parse(await readFile(resolve(root, timingsPath), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 /**
  * What `npm run test:changed` would run in `root`: by default the named files
  * and the branch's added or changed test files; with `wide`, the wider
@@ -392,6 +411,22 @@ export async function chooseTests({ root, base, wide, named, candidates }) {
         dependencies: await lockfileDependencies(root, base, changedFiles),
       })
     : selectBranchTests({ changedFiles, candidates, named });
+  const recorded = await recordedTimings(root);
+  const unrecorded = recorded ? unrecordedTests(candidates, recorded) : [];
+  if (
+    unrecorded.length > 0 &&
+    candidates.includes(shardTimingsCheck) &&
+    !selected.has(shardTimingsCheck)
+  ) {
+    selected.set(
+      shardTimingsCheck,
+      `no recorded time in ${timingsPath}: ${unrecorded.join(', ')}; see docs/engineering/ci-cd.md#refreshing-the-shard-plan`,
+    );
+    return {
+      changedFiles,
+      selected: new Map([...selected].sort(([a], [b]) => a.localeCompare(b))),
+    };
+  }
   return { changedFiles, selected };
 }
 

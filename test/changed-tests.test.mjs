@@ -19,6 +19,8 @@ import {
   repositoryReads,
   selectBranchTests,
   selectTests,
+  shardTimingsCheck,
+  unrecordedTests,
 } from '../scripts/ci/changed-tests.mjs';
 
 async function tree(files) {
@@ -881,4 +883,74 @@ test('--dry-run works with --wide and prints the wide selection', async () => {
     stdout,
   );
   assert.doesNotMatch(stdout, /ℹ tests \d+/u);
+});
+
+test('a discovered test file with no recorded shard time is listed; recorded ones are not', () => {
+  assert.deepEqual(
+    unrecordedTests(['test/a.test.mjs', 'test/b.test.mjs', 'test/c.test.mjs'], {
+      'test/a.test.mjs': 1.5,
+      'test/c.test.mjs': 0,
+    }),
+    ['test/b.test.mjs'],
+  );
+});
+
+test('a branch that adds a test file without a shard time also runs the shard-timing check', async () => {
+  const recordedTree = {
+    ...registryTree,
+    [shardTimingsCheck]: "import assert from 'node:assert/strict';\n",
+    'scripts/ci/shard-timings.json': `${JSON.stringify(
+      Object.fromEntries(
+        [...registryCandidates, shardTimingsCheck].map((file) => [file, 1]),
+      ),
+    )}\n`,
+  };
+  const candidatesWithCheck = [
+    ...registryCandidates,
+    shardTimingsCheck,
+    'test/added.test.mjs',
+  ];
+  const root = await branchRepository(recordedTree, {
+    uncommitted: {
+      'test/added.test.mjs': "import assert from 'node:assert/strict';\n",
+    },
+  });
+  try {
+    const { selected } = await chooseTests({
+      root,
+      base: 'main',
+      wide: false,
+      named: [],
+      candidates: candidatesWithCheck,
+    });
+    assert.deepEqual(
+      [...selected.keys()],
+      ['test/added.test.mjs', shardTimingsCheck],
+    );
+    assert.match(
+      selected.get(shardTimingsCheck),
+      /^no recorded time in scripts\/ci\/shard-timings\.json: test\/added\.test\.mjs; /u,
+    );
+
+    // Once the branch records the new file's time, only the file itself runs.
+    await writeFile(
+      join(root, 'scripts/ci/shard-timings.json'),
+      `${JSON.stringify(
+        Object.fromEntries(candidatesWithCheck.map((file) => [file, 1])),
+      )}\n`,
+    );
+    const recorded = await chooseTests({
+      root,
+      base: 'main',
+      wide: false,
+      named: [],
+      candidates: candidatesWithCheck,
+    });
+    assert.deepEqual(
+      [...recorded.selected],
+      [['test/added.test.mjs', 'changed']],
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

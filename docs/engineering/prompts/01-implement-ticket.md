@@ -121,6 +121,7 @@ The QA gate later is an **audit, not the safety net.** Implement, minimum:
 - **A seeded property-based test only where the Tests line names one** (`AGENTS.md#testing`), with a fixed seed and bounded runs, **alongside** example cases, not instead of them.
 - **Concurrency-sensitive behaviour is tested under genuine concurrency against a real database, never mocked.** Duplicate signup and duplicate entry accrual are the canonical cases — both rely on database constraints, and a mocked test proves nothing about a constraint.
 - **Time-dependent logic injects a clock.** Never `Date.now()` in a test path.
+- **A new test file gets its measured time in `scripts/ci/shard-timings.json`** (`docs/engineering/ci-cd.md#refreshing-the-shard-plan`). CI fails the pull request without it; `npm run test:changed` runs that same check while the time is missing.
 - Coverage bars hold: ≥80% changed code; ≥90% in `steam`, `session`, `subscriber`, `verification`, `referral`, `giveaway`, `export`, `email`.
 
 **A test that would still pass if the feature broke is a defect.** For at least one critical test, mentally mutate the implementation and confirm the test would catch it.
