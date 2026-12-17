@@ -12,6 +12,13 @@ import {
   parseLcov,
   readChangedDiff,
 } from '../scripts/ci/changed-coverage.mjs';
+import {
+  dockerfileBaseImages,
+  dockerHubImages,
+  dockerHubRepository,
+  mirrorReference,
+  pullThroughMirror,
+} from '../scripts/ci/pull-through-mirror.mjs';
 
 const workflowUrl = new URL('../.github/workflows/pr.yml', import.meta.url);
 const imageWorkflowUrl = new URL(
@@ -133,7 +140,13 @@ test('docs-only pull requests are excluded without excluding other changes', asy
 test('the suite runs once, sharded, against disposable PostgreSQL services', async () => {
   const workflow = await readFile(workflowUrl, 'utf8');
 
-  assert.equal((workflow.match(/image: postgres:17-alpine/g) ?? []).length, 1);
+  assert.equal(
+    (
+      workflow.match(/image: mirror\.gcr\.io\/library\/postgres:17-alpine/g) ??
+      []
+    ).length,
+    1,
+  );
   assert.equal((workflow.match(/TEST_DATABASE_URL:/g) ?? []).length, 1);
   assert.match(workflow, /^ {10}POSTGRES_DB: postgres$/m);
   assert.match(workflow, /^ {10}POSTGRES_USER: velskins$/m);
@@ -326,4 +339,163 @@ test('the 90% critical-module list is complete and deliberately deferred', async
     'src/server/giveaway/',
     'src/server/email/',
   ]);
+});
+
+test('Docker Hub references map to the mirror; other registries, digests and unresolved names do not', () => {
+  assert.equal(
+    dockerHubRepository('postgres:17-alpine'),
+    'library/postgres:17-alpine',
+  );
+  assert.equal(
+    dockerHubRepository('docker.io/library/node:22'),
+    'library/node:22',
+  );
+  assert.equal(dockerHubRepository('bitnami/redis:7'), 'bitnami/redis:7');
+  assert.equal(
+    mirrorReference('caddy:2.11.4-alpine'),
+    'mirror.gcr.io/library/caddy:2.11.4-alpine',
+  );
+  for (const image of [
+    'ghcr.io/umami-software/umami:3.3.0',
+    'mcr.microsoft.com/playwright:v1.62.1-noble',
+    'localhost/thing:1',
+    'registry:5000/thing:1',
+    'postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0',
+    'postgres',
+    '${VELSKINS_IMAGE:?VELSKINS_IMAGE must be a SHA-tagged GHCR image}',
+    undefined,
+  ]) {
+    assert.equal(dockerHubRepository(image), null, String(image));
+  }
+});
+
+test('a Dockerfile pulls its FROM images, not its own stages, with ARG defaults resolved', () => {
+  const text = [
+    'ARG BASE=postgres:17-alpine',
+    'FROM node:22-slim AS dependencies',
+    'FROM dependencies AS build',
+    'FROM ${BASE} AS database',
+    'FROM --platform=linux/amd64 caddy:2 AS proxy',
+    'FROM database',
+  ].join('\n');
+  assert.deepEqual(dockerfileBaseImages(text), [
+    'node:22-slim',
+    'postgres:17-alpine',
+    'caddy:2',
+  ]);
+  assert.deepEqual(dockerfileBaseImages(text, { BASE: 'postgres:18' }), [
+    'node:22-slim',
+    'postgres:18',
+    'caddy:2',
+  ]);
+});
+
+test('the images to pull are the Docker Hub images the stacks run and build from', async () => {
+  const backups = new URL('../infra/backups/', import.meta.url).pathname;
+  const images = dockerHubImages({
+    composeConfigs: [
+      {
+        services: {
+          app: { image: 'node:22.23.5-bookworm-slim' },
+          proxy: { image: 'caddy:2.11.4-alpine' },
+          analytics: { image: 'ghcr.io/umami-software/umami:3.3.0' },
+          release: { image: '${VELSKINS_IMAGE:?set it}' },
+          postgres: {
+            image: 'velskins-postgres-pgbackrest:local',
+            build: {
+              context: backups,
+              dockerfile: 'postgres-pgbackrest.Dockerfile',
+            },
+          },
+        },
+      },
+    ],
+    dockerfiles: [
+      await readFile(new URL('../Dockerfile', import.meta.url), 'utf8'),
+    ],
+  });
+  const localBase = dockerfileBaseImages(
+    await readFile(
+      new URL(
+        '../infra/backups/postgres-pgbackrest.Dockerfile',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  );
+  assert.ok(localBase.length > 0);
+  for (const image of localBase) assert.ok(images.includes(image), image);
+  assert.ok(images.includes('node:22.23.5-bookworm-slim'));
+  assert.ok(images.includes('caddy:2.11.4-alpine'));
+  assert.ok(!images.includes('velskins-postgres-pgbackrest:local'));
+  assert.ok(images.every((image) => dockerHubRepository(image) !== null));
+  assert.deepEqual(images, [...images].sort());
+});
+
+test('a missing image is pulled from the mirror and tagged with its Docker Hub name; a present one is not pulled', () => {
+  const calls = [];
+  const logs = [];
+  const run = (args) => {
+    calls.push(args.join(' '));
+    if (args[0] === 'image' && args[1] === 'inspect') {
+      return { status: args[2] === 'caddy:2' ? 0 : 1 };
+    }
+    if (args[0] === 'pull') {
+      return args[2].includes('node')
+        ? { status: 1, stderr: 'unavailable' }
+        : { status: 0 };
+    }
+    return { status: 0 };
+  };
+  const results = pullThroughMirror(
+    ['caddy:2', 'node:22', 'postgres:17'],
+    run,
+    (line) => logs.push(line),
+  );
+  assert.deepEqual(results, [
+    { image: 'caddy:2', outcome: 'present' },
+    { image: 'node:22', outcome: 'failed' },
+    { image: 'postgres:17', outcome: 'pulled' },
+  ]);
+  assert.deepEqual(calls, [
+    'image inspect caddy:2',
+    'image inspect node:22',
+    'pull --quiet mirror.gcr.io/library/node:22',
+    'image inspect postgres:17',
+    'pull --quiet mirror.gcr.io/library/postgres:17',
+    'tag mirror.gcr.io/library/postgres:17 postgres:17',
+    'image rm mirror.gcr.io/library/postgres:17',
+  ]);
+  assert.match(logs[1], /^::warning title=Docker Hub mirror::/);
+});
+
+test('each shard pulls Docker Hub images through the mirror before it starts the stack', async () => {
+  const workflow = await readFile(workflowUrl, 'utf8');
+  const pull = workflow.indexOf(
+    'run: node scripts/ci/pull-through-mirror.mjs ',
+  );
+  const stack = workflow.indexOf('run: docker compose -f infra/compose/');
+  assert.ok(pull > 0 && pull < stack);
+  const files = workflow
+    .slice(pull, workflow.indexOf('\n', pull))
+    .split(' ')
+    .slice(3);
+  assert.deepEqual(files, [
+    'infra/compose/docker-compose.yml',
+    'infra/compose/docker-compose.production.yml',
+    'Dockerfile',
+  ]);
+  for (const file of files) {
+    await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+  }
+  // The service container starts before any step, so it names the mirror.
+  assert.doesNotMatch(workflow, /^ +image: (?!mirror\.gcr\.io\/)/mu);
+});
+
+test('a new push cancels the pull request run it replaces, never a manually started one', async () => {
+  const workflow = await readFile(workflowUrl, 'utf8');
+  assert.match(
+    workflow,
+    /^concurrency:\n {2}group: pr-checks-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/mu,
+  );
 });

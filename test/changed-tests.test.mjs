@@ -18,7 +18,10 @@ import {
   reachesBrowser,
   repositoryReads,
   selectBranchTests,
+  recordedMinutes,
   selectTests,
+  shardTimingsCheck,
+  unrecordedTests,
 } from '../scripts/ci/changed-tests.mjs';
 
 async function tree(files) {
@@ -802,6 +805,7 @@ test('the command line takes --wide, --dry-run and --base beside the named files
     base: undefined,
     dryRun: false,
     wide: false,
+    wideWithin: undefined,
     named: ['test/a.test.mjs', 'test/b.test.ts'],
   });
   assert.deepEqual(
@@ -816,9 +820,26 @@ test('the command line takes --wide, --dry-run and --base beside the named files
       base: 'origin/main',
       dryRun: true,
       wide: true,
+      wideWithin: undefined,
       named: ['test/a.test.mjs'],
     },
   );
+  assert.deepEqual(
+    parseArguments(['--wide-within', '15', 'test/a.test.mjs', '--dry-run']),
+    {
+      base: undefined,
+      dryRun: true,
+      wide: false,
+      wideWithin: 15,
+      named: ['test/a.test.mjs'],
+    },
+  );
+  for (const bad of ['0', 'soon', undefined]) {
+    assert.throws(
+      () => parseArguments(['--wide-within', ...(bad ? [bad] : [])]),
+      /--wide-within takes a number of minutes greater than 0/u,
+    );
+  }
 });
 
 const execFileAsync = promisify(execFile);
@@ -884,4 +905,133 @@ test('--dry-run works with --wide and prints the wide selection', async () => {
     stdout,
   );
   assert.doesNotMatch(stdout, /ℹ tests \d+/u);
+});
+
+test('a discovered test file with no recorded shard time is listed; recorded ones are not', () => {
+  assert.deepEqual(
+    unrecordedTests(['test/a.test.mjs', 'test/b.test.mjs', 'test/c.test.mjs'], {
+      'test/a.test.mjs': 1.5,
+      'test/c.test.mjs': 0,
+    }),
+    ['test/b.test.mjs'],
+  );
+});
+
+test('a branch that adds a test file without a shard time also runs the shard-timing check', async () => {
+  const recordedTree = {
+    ...registryTree,
+    [shardTimingsCheck]: "import assert from 'node:assert/strict';\n",
+    'scripts/ci/shard-timings.json': `${JSON.stringify(
+      Object.fromEntries(
+        [...registryCandidates, shardTimingsCheck].map((file) => [file, 1]),
+      ),
+    )}\n`,
+  };
+  const candidatesWithCheck = [
+    ...registryCandidates,
+    shardTimingsCheck,
+    'test/added.test.mjs',
+  ];
+  const root = await branchRepository(recordedTree, {
+    uncommitted: {
+      'test/added.test.mjs': "import assert from 'node:assert/strict';\n",
+    },
+  });
+  try {
+    const { selected } = await chooseTests({
+      root,
+      base: 'main',
+      wide: false,
+      named: [],
+      candidates: candidatesWithCheck,
+    });
+    assert.deepEqual(
+      [...selected.keys()],
+      ['test/added.test.mjs', shardTimingsCheck],
+    );
+    assert.match(
+      selected.get(shardTimingsCheck),
+      /^no recorded time in scripts\/ci\/shard-timings\.json: test\/added\.test\.mjs; /u,
+    );
+
+    // Once the branch records the new file's time, only the file itself runs.
+    await writeFile(
+      join(root, 'scripts/ci/shard-timings.json'),
+      `${JSON.stringify(
+        Object.fromEntries(candidatesWithCheck.map((file) => [file, 1])),
+      )}\n`,
+    );
+    const recorded = await chooseTests({
+      root,
+      base: 'main',
+      wide: false,
+      named: [],
+      candidates: candidatesWithCheck,
+    });
+    assert.deepEqual(
+      [...recorded.selected],
+      [['test/added.test.mjs', 'changed']],
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('recorded minutes add the shard plan times and count an unrecorded file as the median', () => {
+  const recorded = {
+    'test/a.test.mjs': 60,
+    'test/b.test.mjs': 120,
+    'test/c.test.mjs': 600,
+  };
+  assert.equal(
+    recordedMinutes(['test/a.test.mjs', 'test/c.test.mjs'], recorded),
+    11,
+  );
+  assert.equal(recordedMinutes(['test/new.test.mjs'], recorded), 2);
+  assert.equal(recordedMinutes([], recorded), 0);
+});
+
+test('--wide-within runs the wide selection when its recorded time fits, and the default selection when it does not', async () => {
+  // The registry change reaches the two tests that import it: 2 + 8 minutes.
+  const timedTree = {
+    ...registryTree,
+    'scripts/ci/shard-timings.json': `${JSON.stringify({
+      'test/flags.test.ts': 120,
+      'test/landing.test.ts': 480,
+      'test/reads.test.mjs': 30,
+    })}\n`,
+  };
+  const root = await branchRepository(timedTree, {
+    committed: {
+      'src/server/flags/registry.ts':
+        "export const registry = ['signup', 'prices'];\n",
+    },
+  });
+  try {
+    const choose = (wideWithin) =>
+      chooseTests({
+        root,
+        base: 'main',
+        wide: false,
+        wideWithin,
+        named: ['test/flags.test.ts'],
+        candidates: registryCandidates,
+      });
+    const fits = await choose(15);
+    assert.deepEqual(
+      [...fits.selected.keys()],
+      ['test/flags.test.ts', 'test/landing.test.ts'],
+    );
+    assert.match(
+      fits.note,
+      /^Wide selection \(2 files, about 10 min of recorded CI test time\) fits within 15 min, so it runs here\.$/u,
+    );
+    const over = await choose(9);
+    assert.deepEqual([...over.selected], [['test/flags.test.ts', 'named']]);
+    assert.match(over.note, /is over 9 min, so CI's full suite covers it/u);
+    const plain = await choose(undefined);
+    assert.equal(plain.note, null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
