@@ -14,9 +14,7 @@ import * as marketing from './es/marketing.ts';
 import * as member_status from './es/member-status.ts';
 import * as partner_dashboard from './es/partner-dashboard.ts';
 import * as partners from './es/partners.ts';
-import * as prices from './es/prices.ts';
 import * as primitives from './es/primitives.ts';
-import * as provider_showcase from './es/provider-showcase.ts';
 import * as referral_ladder from './es/referral-ladder.ts';
 import * as resend_verification from './es/resend-verification.ts';
 import * as security from './es/security.ts';
@@ -46,9 +44,7 @@ export default {
   'member-status': member_status,
   'partner-dashboard': partner_dashboard,
   partners,
-  prices,
   primitives,
-  'provider-showcase': provider_showcase,
   'referral-ladder': referral_ladder,
   'resend-verification': resend_verification,
   security,

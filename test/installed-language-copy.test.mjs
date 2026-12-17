@@ -10,24 +10,12 @@ import {
   checkLanguageCompleteness,
   englishContentFiles,
 } from '../scripts/ci/language-check.ts';
-import {
-  checkPriceSearchCopy,
-  priceSearchPages,
-} from '../scripts/ci/seo-build-check.ts';
 import german from '../src/copy/languages/de.ts';
 import spanish from '../src/copy/languages/es.ts';
-import { spanishMarkets } from '../src/copy/languages/es/prices.ts';
 import french from '../src/copy/languages/fr.ts';
-import { frenchMarkets } from '../src/copy/languages/fr/prices.ts';
-import { germanMarkets } from '../src/copy/languages/de/prices.ts';
 import italian from '../src/copy/languages/it.ts';
-import { italianMarkets } from '../src/copy/languages/it/prices.ts';
 import polish from '../src/copy/languages/pl.ts';
-import { polishMarkets } from '../src/copy/languages/pl/prices.ts';
 import swedish from '../src/copy/languages/sv.ts';
-import { swedishMarkets } from '../src/copy/languages/sv/prices.ts';
-import { readPriceSiteInputs } from '../src/server/prices/files.ts';
-import { createPriceSite } from '../src/server/prices/site.ts';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { projectRoot, startPriceAuditServer } from './helpers/price-audit.mjs';
 
@@ -319,131 +307,41 @@ test('Polish signup copy uses the documented plural forms for wait times', () =>
   }
 });
 
-test('Swedish price copy formats ordinals, dates and amounts', () => {
-  const { dayText, monthText, ordinal, page } = swedish.prices.pricesCopy;
-  assert.deepEqual([1, 2, 3, 11, 12, 21, 22, 23].map(ordinal), [
-    '1:a',
-    '2:a',
-    '3:e',
-    '11:e',
-    '12:e',
-    '21:a',
-    '22:a',
-    '23:e',
-  ]);
-  assert.equal(dayText('2026-11-14'), '14 november 2026');
-  assert.equal(monthText('2026-11-14'), 'november 2026');
-  assert.equal(page.price('149.00', 'SEK'), '149,00\u00a0SEK');
-});
-
-test('Italian price copy inflects country and date phrases and formats amounts', () => {
-  const { dayText, monthText, ordinal, page } = italian.prices.pricesCopy;
-  assert.equal(dayText('2026-11-01'), '1º novembre 2026');
-  assert.equal(monthText('2026-11-14'), 'novembre 2026');
-  assert.equal(ordinal(3), '3º');
-  assert.equal(page.price('149.00', 'SEK'), '149,00\u00a0SEK');
-  assert.match(
-    page.description('Spotify', 'Regno Unito', '2026-11-08'),
-    /nel Regno Unito\? .*l'8 novembre 2026\./u,
-  );
-  assert.match(
-    page.description('Netflix', 'Stati Uniti', '2026-11-11'),
-    /negli Stati Uniti\? .*l'11 novembre 2026\./u,
-  );
-  assert.match(
-    page.description('Netflix', 'Italia', '2026-11-14'),
-    /in Italia\? .*il 14 novembre 2026\./u,
-  );
-});
-
-test('Spanish price copy formats articles, dates and currency', () => {
-  const { dayText, monthText, ordinal, page } = spanish.prices.pricesCopy;
-  assert.equal(dayText('2026-11-01'), '1 de noviembre de 2026');
-  assert.equal(monthText('2026-11-14'), 'noviembre de 2026');
-  assert.equal(ordinal(3), '3.º');
-  assert.equal(page.price('149.00', 'SEK'), '149,00\u00a0SEK');
-  assert.match(
-    page.description('Spotify', 'Reino Unido', '2026-11-08'),
-    /en el Reino Unido\? .*el 8 de noviembre de 2026\./u,
-  );
-  assert.match(
-    page.description('Netflix', 'Países Bajos', '2026-11-11'),
-    /en los Países Bajos\?/u,
-  );
-  assert.match(
-    page.description('Netflix', 'España', '2026-11-14'),
-    /en España\?/u,
-  );
-});
-
-for (const {
-  code,
-  language,
-  copy,
-  marketNames,
-  sweden,
-  heading,
-  description,
-  fixture,
-} of [
+for (const { code, language, copy, fixture } of [
   {
     code: 'de',
     language: 'German',
     copy: german,
-    marketNames: germanMarkets,
-    sweden: 'Schweden',
-    heading: /in Sweden$/u,
-    description: /in Sweden/u,
     fixture: 'german',
   },
   {
     code: 'fr',
     language: 'French',
     copy: french,
-    marketNames: frenchMarkets,
-    sweden: 'Suède',
-    heading: /en Sweden$/u,
-    description: /en Sweden/u,
     fixture: 'french',
   },
   {
     code: 'pl',
     language: 'Polish',
     copy: polish,
-    marketNames: polishMarkets,
-    sweden: 'Szwecja',
-    heading: /w Sweden$/u,
-    description: /w Sweden/u,
     fixture: 'polish',
   },
   {
     code: 'sv',
     language: 'Swedish',
     copy: swedish,
-    marketNames: swedishMarkets,
-    sweden: 'Sverige',
-    heading: /i Sweden$/u,
-    description: /i Sweden/u,
     fixture: 'swedish',
   },
   {
     code: 'it',
     language: 'Italian',
     copy: italian,
-    marketNames: italianMarkets,
-    sweden: 'Svezia',
-    heading: /in Sweden$/u,
-    description: /in Sweden/u,
     fixture: 'italian',
   },
   {
     code: 'es',
     language: 'Spanish',
     copy: spanish,
-    marketNames: spanishMarkets,
-    sweden: 'Suecia',
-    heading: /en Sweden$/u,
-    description: /en Sweden/u,
     fixture: 'spanish',
   },
 ]) {
@@ -536,17 +434,9 @@ for (const {
       for (const [name, declaration] of helperDeclarations(reviewed)) {
         const installed = installedHelpers.get(name);
         assert.ok(installed, `${module}: ${name}`);
-        let expected = helperCode(declaration, reviewed);
-        if (code === 'de' && module === 'prices' && name === 'inMarket') {
-          // D-155 Q2 preserves the English spelling of ledger fallbacks.
-          expected = expected.replace(
-            'return germanMarkets[market]?.in ??',
-            'const entry = germanMarkets[market]; return entry?.name === market ? entry.in :',
-          );
-        }
         assert.equal(
           await normaliseCode(helperCode(installed, file)),
-          await normaliseCode(expected),
+          await normaliseCode(helperCode(declaration, reviewed)),
           `${module}: ${name}`,
         );
       }
@@ -711,35 +601,11 @@ for (const {
     }
   });
 
-  test(`${language} market names and forbidden strings come from the reviewed lists`, async () => {
-    const { markets, ledger } = await readPriceSiteInputs(projectRoot);
-    const [marketsDoc, forbiddenDoc, scan] = await Promise.all([
-      readFile(join(translations, 'markets.txt'), 'utf8'),
+  test(`${language} forbidden strings come from the reviewed lists`, async () => {
+    const [forbiddenDoc, scan] = await Promise.all([
       readFile(join(translations, 'forbidden.txt'), 'utf8'),
       readFile(join(projectRoot, 'scripts/forbidden-copy.json'), 'utf8'),
     ]);
-    const marketRows = new Map(
-      [
-        ...marketsDoc.matchAll(
-          /^\| ([A-Z]{2}) \| ([^|]+) \| ([^|]+) \|\s*\|$/gmu,
-        ),
-      ].map(([, code, english, name]) => [
-        code,
-        { english: english.trim(), name: name.trim() },
-      ]),
-    );
-    assert.equal(marketRows.size, markets.markets.length);
-    for (const market of markets.markets) {
-      const row = marketRows.get(market.code);
-      assert.ok(row, market.code);
-      assert.equal(market.name, row.english);
-      assert.deepEqual(market.names[code], { name: row.name }, market.code);
-      assert.equal(copy.prices.pricesCopy.marketName(market.name), row.name);
-      assert.ok(Object.hasOwn(marketNames, market.name), market.name);
-    }
-    for (const { market_name: name } of ledger.urls)
-      assert.ok(Object.hasOwn(marketNames, name), name);
-    assert.equal(copy.prices.pricesCopy.marketName('ZZ'), 'ZZ');
     const entries = JSON.parse(scan).entries;
     for (const [, terms, replacement] of forbiddenDoc.matchAll(
       /^\| [^|]+ \| ([^|]+) \| ([^|]+) \|$/gmu,
@@ -757,92 +623,38 @@ for (const {
     }
   });
 
-  test(`${language} SEO passes against the committed price data`, async () => {
-    const site = createPriceSite(
-      await readPriceSiteInputs(projectRoot),
-      copy.prices.pricesCopy,
-      code,
-    );
-    const pages = priceSearchPages(site);
-    assert.ok(pages.some(({ kind }) => kind === 'generated'));
-    checkPriceSearchCopy(pages);
-  });
-
-  test(`a removed market retains its English ledger name in ${language} prices and reports`, async () => {
-    const { root } = await priceFixtureSite({}, { languageFixture: fixture });
-    const inputs = await readPriceSiteInputs(root);
-    const prices = copy.prices.pricesCopy;
-    const withSweden = createPriceSite(inputs, prices, code);
-    const withoutSweden = createPriceSite(
-      {
-        ...inputs,
-        markets: {
-          markets: inputs.markets.markets.filter(({ code }) => code !== 'SE'),
-        },
-        valstaraPrices: {
-          prices: inputs.valstaraPrices.prices.filter(
-            ({ market }) => market !== 'SE',
-          ),
-        },
-      },
-      prices,
-      code,
-    );
-    const route = withoutSweden.route('/prices/spotify/sweden');
-    assert.equal(route?.kind, 'unavailable');
-    assert.equal(route.marketName, 'Sweden');
-    assert.match(route.heading, heading);
-    assert.match(route.meta.description, description);
-    const reportPath = '/price-index/2026-10';
-    const changes = withSweden.monthlyReport(reportPath)?.changes;
-    const historical = withoutSweden.monthlyReport(reportPath)?.changes;
-    assert.ok(changes?.some(({ marketPart }) => marketPart.text === sweden));
-    assert.ok(
-      historical?.some(({ marketPart }) => marketPart.text === 'Sweden'),
-    );
-    assert.ok(!historical.some(({ marketPart }) => marketPart.text === sweden));
-  });
-
   test(
-    `${language} fixture passes completeness and serves localized price hub and index names`,
+    `${language} fixture passes completeness and serves localized legal pages`,
     { timeout: 180_000 },
     async (t) => {
-      const { root } = await priceFixtureSite({}, { languageFixture: fixture });
+      const { root } = await priceFixtureSite({ languageFixture: fixture });
       await checkLanguageCompleteness(root);
       const { port, dispose } = await startPriceAuditServer({
         root,
-        flags: { 'site.languages': true, 'prices.pages': true },
+        flags: { 'site.languages': true },
       });
       t.after(dispose);
-      for (const path of [`/${code}/prices/netflix`, `/${code}/prices`]) {
+      for (const path of [`/${code}/terms`, `/${code}/privacy`]) {
         const response = await globalThis.fetch(
           `http://127.0.0.1:${port}${path}`,
         );
         assert.equal(response.status, 200, path);
         const html = await response.text();
         assert.match(html, new RegExp(`<html[^>]*lang="${code}"`, 'u'), path);
-        assert.ok(
-          html.includes(`>${sweden}<`),
-          `${path} names Sweden in ${language}`,
-        );
-        assert.ok(
-          !html.includes('>Sweden<'),
-          `${path} avoids the English label`,
-        );
       }
 
       const paused = await startPriceAuditServer({
         root,
-        flags: { 'site.languages': false, 'prices.pages': true },
+        flags: { 'site.languages': false },
       });
       t.after(paused.dispose);
       const pausedOrigin = `http://127.0.0.1:${paused.port}`;
       const localizedPage = await globalThis.fetch(
-        `${pausedOrigin}/${code}/prices`,
+        `${pausedOrigin}/${code}/terms`,
       );
       assert.equal(localizedPage.status, 404);
       await localizedPage.body?.cancel();
-      const englishPage = await globalThis.fetch(`${pausedOrigin}/prices`);
+      const englishPage = await globalThis.fetch(`${pausedOrigin}/terms`);
       assert.equal(englishPage.status, 200);
       assert.match(await englishPage.text(), /<html[^>]*lang="en"/u);
     },

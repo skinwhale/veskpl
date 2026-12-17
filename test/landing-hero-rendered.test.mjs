@@ -285,14 +285,6 @@ function measureHero(page) {
         textAlign: computed.textAlign,
       };
     };
-    const cards = [...document.querySelectorAll('#join .hero-card')].map(
-      (card) => ({
-        position: Number(card.dataset.heroCard),
-        visible: card.getClientRects().length > 0,
-        box: box(card),
-        products: [...card.querySelectorAll('.hero-product')].map(box),
-      }),
-    );
     return {
       viewport: document.documentElement.clientWidth,
       viewportHeight: globalThis.innerHeight,
@@ -303,8 +295,6 @@ function measureHero(page) {
       container: pick('#join [data-design-container]'),
       h1: pick('#landing-title'),
       h1Style: style('#landing-title'),
-      lead: pick('.landing-hero__body'),
-      leadStyle: style('.landing-hero__body'),
       form: pick('#join valstara-signup-form'),
       card: pick('#join valstara-signup-form form'),
       input: pick('#signup-email'),
@@ -314,11 +304,6 @@ function measureHero(page) {
       consent: pick('#join .signup-marketing'),
       note: pick('.landing-hero__note'),
       noteStyle: style('.landing-hero__note'),
-      frame: pick('.landing-hero__frame'),
-      cards,
-      moreLine: pick('#join .hero-offers__more'),
-      guaranteeLine: pick('#join .hero-offers__guarantee'),
-      productsHeading: pick('#products h2'),
     };
   });
 }
@@ -332,52 +317,6 @@ function near(actual, expected, label) {
 
 // A box's horizontal centre.
 const centre = (box) => box.left + box.width / 2;
-
-// Three cards of three products, all on screen at every width: side by side
-// from 1024px, one under the other below, each whole inside the frame.
-function assertCards(hero, width, where) {
-  assert.equal(hero.cards.length, 3, where);
-  assert.deepEqual(
-    hero.cards.map(({ position }) => position),
-    [1, 2, 3],
-    where,
-  );
-  const inside = (inner, outer) =>
-    inner.left >= outer.left - 0.5 &&
-    inner.right <= outer.right + 0.5 &&
-    inner.top >= outer.top - 0.5 &&
-    inner.bottom <= outer.bottom + 0.5;
-  for (const card of hero.cards) {
-    assert.ok(card.visible, `card ${card.position} shows, ${where}`);
-    assert.ok(inside(card.box, hero.frame), `${card.position}, ${where}`);
-    assert.equal(card.products.length, 3, `${card.position}, ${where}`);
-    for (const product of card.products)
-      assert.ok(inside(product, card.box), `${card.position}, ${where}`);
-  }
-  hero.cards.slice(1).forEach((card, index) => {
-    const before = hero.cards[index];
-    if (width >= 1024) {
-      near(card.box.top, before.box.top, `one row, ${where}`);
-      near(card.box.width, before.box.width, `equal widths, ${where}`);
-      near(card.box.height, before.box.height, `equal heights, ${where}`);
-      assert.ok(card.box.left > before.box.right, `left to right, ${where}`);
-    } else {
-      near(card.box.left, before.box.left, `one column, ${where}`);
-      assert.ok(card.box.top > before.box.bottom, `stacked, ${where}`);
-    }
-  });
-  // The brands line above the cards, the guarantee line under them
-  // (founder, 2026-12-04).
-  const firstCard = Math.min(...hero.cards.map(({ box }) => box.top));
-  const lastCard = Math.max(...hero.cards.map(({ box }) => box.bottom));
-  assert.ok(hero.moreLine.bottom <= firstCard, `the line above them, ${where}`);
-  assert.ok(
-    hero.guaranteeLine.top >= lastCard,
-    `the guarantee under them, ${where}`,
-  );
-  assert.ok(inside(hero.moreLine, hero.frame), where);
-  assert.ok(inside(hero.guaranteeLine, hero.frame), where);
-}
 
 // The form and its button are on the first screen.
 test('the field and its button are above the fold on desktop, tablet and phone, in both themes and both giveaway states', async () => {
@@ -402,7 +341,7 @@ test('the field and its button are above the fold on desktop, tablet and phone, 
         const hero = await measureHero(page);
         const where = `${width} × ${height}, ${colorScheme}`;
         near(hero.hero.top, hero.header.bottom, `under the header, ${where}`);
-        for (const key of ['h1', 'lead', 'note', 'input', 'submit'])
+        for (const key of ['h1', 'note', 'input', 'submit'])
           assert.ok(
             hero[key].top >= hero.header.bottom - tolerance &&
               hero[key].bottom <= height,
@@ -414,7 +353,7 @@ test('the field and its button are above the fold on desktop, tablet and phone, 
   }
 });
 
-test('the hero reads H1, lead, note, form, cards in one centred column, at every test width in both themes', async () => {
+test('the hero reads H1, note and form in one centred column, at every test width in both themes', async () => {
   for (const colorScheme of themes) {
     for (const width of heroWidths) {
       const { context, page } = await openHero({
@@ -426,7 +365,7 @@ test('the hero reads H1, lead, note, form, cards in one centred column, at every
       const where = `${width}px, ${colorScheme}`;
       const middle = centre(hero.container);
       assert.equal(hero.heroStyle.textAlign, 'center', where);
-      for (const key of ['h1', 'lead', 'note', 'card', 'frame'])
+      for (const key of ['h1', 'note', 'card'])
         near(centre(hero[key]), middle, `${key} centred, ${where}`);
       // The founder's rhythm (2026-12-04), larger from 48rem: 24px section
       // padding and the H1's own margin, then a step to each part.
@@ -436,28 +375,10 @@ test('the hero reads H1, lead, note, form, cards in one centred column, at every
         wide ? 56 : 40,
         `H1 at the top, ${where}`,
       );
-      near(hero.lead.top - hero.h1.bottom, wide ? 24 : 16, `lead, ${where}`);
-      near(hero.note.top - hero.lead.bottom, wide ? 40 : 32, `note, ${where}`);
       // S-02 (founder, 2026-12-08): the note is the form's label, 8px above.
       near(hero.card.top - hero.note.bottom, 8, `form, ${where}`);
       near(hero.input.top, hero.card.top, `the field opens the form, ${where}`);
-      // S-02 (founder, 2026-12-08): the cards stand on the hero's ground,
-      // --space-8 under the form from 48rem and --space-5 below.
-      near(
-        hero.frame.top - hero.card.bottom,
-        width >= 768 ? 64 : 40,
-        `frame, ${where}`,
-      );
-      near(hero.hero.bottom - hero.frame.bottom, 24, `the end, ${where}`);
-      near(hero.frame.left, hero.container.left, where);
-      near(hero.frame.width, hero.container.width, where);
-      assert.ok(hero.lead.width <= 720 + tolerance, where);
       assert.ok(hero.card.width <= 560 + tolerance, where);
-      assert.deepEqual(
-        [hero.leadStyle.fontSize, hero.leadStyle.lineHeight],
-        width >= 768 ? ['20px', '28px'] : ['16px', '24px'],
-        where,
-      );
       assert.deepEqual(
         [hero.noteStyle.fontSize, hero.noteStyle.lineHeight],
         ['14px', '20px'],
@@ -647,56 +568,6 @@ test('the open Turnstile widget fits the form card at every design width', async
   }
 });
 
-test('the three cards of three products stand whole inside the frame at every design width', async () => {
-  for (const width of designWidths) {
-    const { context, page } = await openHero({ width });
-    const hero = await measureHero(page);
-    assertCards(hero, width, `${width}px`);
-    assert.ok(
-      hero.frame.left >= hero.container.left - 0.5 &&
-        hero.frame.right <= hero.container.right + 0.5,
-      `the frame stays on the container at ${width}`,
-    );
-    await context.close();
-  }
-});
-
-test('the products are lists of live text with loaded, same-origin, decorative logos', async () => {
-  for (const width of [1440, 390]) {
-    const { context, page } = await openHero({ width });
-    const frame = page.locator('.landing-hero__frame');
-    assert.equal(await frame.getAttribute('aria-hidden'), null);
-    assert.equal(await frame.locator('[aria-hidden]').count(), 0);
-    const accessible = await frame.ariaSnapshot({ timeout: 5_000 });
-    assert.match(accessible, /^- list:/mu, 'the cards are a list');
-    const names = await frame
-      .locator('.hero-product__name')
-      .evaluateAll((items) => items.map((item) => item.textContent.trim()));
-    assert.equal(names.length, 9);
-    for (const name of names) assert.ok(accessible.includes(name), name);
-    const logos = await frame.locator('img').evaluateAll((images) =>
-      images.map((image) => ({
-        alt: image.getAttribute('alt'),
-        loaded: image.complete && image.naturalWidth > 0,
-        sameOrigin:
-          new URL(image.currentSrc).origin === globalThis.location.origin,
-        ratio:
-          image.getBoundingClientRect().width /
-          image.getBoundingClientRect().height,
-        natural: image.naturalWidth / image.naturalHeight,
-      })),
-    );
-    assert.equal(logos.length, 9);
-    for (const logo of logos) {
-      assert.equal(logo.alt, '');
-      assert.ok(logo.loaded, 'the same-origin logo loads');
-      assert.ok(logo.sameOrigin, 'the logo is same-origin');
-      assert.ok(Math.abs(logo.ratio - logo.natural) < 0.05);
-    }
-    await context.close();
-  }
-});
-
 test('the giveaway line stands under the button with the giveaway open, and no age line shows without it', async () => {
   const full = `${signupFormCopy.giveawayAgeStatement} ${signupFormCopy.freeEntryDisclosure} ${signupFormCopy.giveawayRulesLink}${signupFormCopy.giveawayRulesLinkEnd}`;
   assert.equal(
@@ -749,8 +620,7 @@ test('with signups paused the panel replaces the form, and no closing form shows
       await panel.getByRole('heading', { level: 2 }).textContent(),
       landingCopy.paused.heading,
     );
-    // The frame stays; the note over the form leaves with it.
-    assert.ok(await page.locator('#join .landing-hero__frame').isVisible());
+    // The note over the form leaves with it.
     assert.equal(await page.locator('.landing-hero__note').count(), 0);
 
     assert.equal(await page.locator('#join-close').count(), 0);
@@ -873,29 +743,20 @@ function measureTextColumn(page) {
     const form = getComputedStyle(
       document.querySelector('#join valstara-signup-form form'),
     );
-    const frame = getComputedStyle(
-      document.querySelector('.landing-hero__frame'),
-    );
     return {
       top:
         base.top -
         document.querySelector('body > header').getBoundingClientRect().bottom,
       h1: box('#landing-title'),
-      lead: box('.landing-hero__body'),
       form: box('#join valstara-signup-form form'),
       input: box('#signup-email'),
       button: box('#join [data-submit]'),
       consent: box('#join label.signup-marketing'),
       note: box('.landing-hero__note'),
-      frame: box('.landing-hero__frame'),
       finish: {
         formBackground: form.backgroundColor,
         formShadow: form.boxShadow,
         formPadding: form.paddingTop,
-        frameBackground: frame.backgroundColor,
-        frameImage: frame.backgroundImage,
-        frameRadius: frame.borderTopLeftRadius,
-        frameShadow: frame.boxShadow,
         h1Wrap: getComputedStyle(document.querySelector('#landing-title'))
           .textWrapStyle,
         heroAlign: getComputedStyle(document.querySelector('#join')).textAlign,
@@ -906,9 +767,7 @@ function measureTextColumn(page) {
   });
 }
 
-// S-02 (founder, 2026-12-08): the product cards stand on the hero's own
-// ground; the frame is no longer a midnight panel.
-test('the form and the product cards stand on the hero ground, in both themes', async () => {
+test('the form stands on the hero ground, in both themes', async () => {
   for (const colorScheme of themes) {
     for (const width of heroWidths) {
       const { context, page } = await openHero({
@@ -922,9 +781,6 @@ test('the form and the product cards stand on the hero ground, in both themes', 
       assert.equal(finish.formBackground, 'rgba(0, 0, 0, 0)', where);
       assert.equal(finish.formShadow, 'none', where);
       assert.equal(finish.formPadding, '0px', where);
-      assert.equal(finish.frameBackground, 'rgba(0, 0, 0, 0)', where);
-      assert.equal(finish.frameImage, 'none', where);
-      assert.equal(finish.frameShadow, 'none', where);
       assert.equal(finish.h1Wrap, 'balance', where);
       assert.equal(finish.heroAlign, 'center', where);
       assert.ok(scrollWidth <= width, `no overflow, ${where}`);
@@ -933,8 +789,6 @@ test('the form and the product cards stand on the hero ground, in both themes', 
   }
 });
 
-// The disclosure adds its height to the form, and the frame and the Products
-// heading move down by exactly that.
 test('the enabled referral disclosure fits the hero collapsed and expanded at all five canvas widths in both themes', async () => {
   for (const colorScheme of themes) {
     for (const width of heroWidths) {
@@ -968,7 +822,6 @@ test('the enabled referral disclosure fits the hero collapsed and expanded at al
           // referral way in, but the early-access banner above the header
           // does; below 64rem it is in flow, so a longer banner moves the
           // whole hero down by its extra lines.
-          const noteGrowth = hero.note.height - baseline.note.height;
           const bannerShift = hero.hero.top - baseline.hero.top;
           near(
             hero.card.height,
@@ -994,21 +847,6 @@ test('the enabled referral disclosure fits the hero collapsed and expanded at al
             hero.note.top,
             baseline.note.top + bannerShift,
             `note position, ${where}`,
-          );
-          near(
-            hero.frame.top - baseline.frame.top,
-            extra + noteGrowth + bannerShift,
-            `frame position, ${where}`,
-          );
-          near(
-            hero.frame.height,
-            baseline.frame.height,
-            `frame height, ${where}`,
-          );
-          near(
-            hero.productsHeading.top - baseline.productsHeading.top,
-            extra + noteGrowth + bannerShift,
-            `Products position, ${where}`,
           );
           assert.ok(
             column.scrollWidth <= width,
@@ -1161,17 +999,9 @@ test('the paused panel takes the form’s place, centred and at most 560px wide'
         colorScheme,
         html: signupsPausedPage,
       });
-      const [lead, panel, frame] = await Promise.all(
-        ['.landing-hero__body', '.landing-paused', '.landing-hero__frame'].map(
-          (selector) => page.locator(`#join ${selector}`).boundingBox(),
-        ),
-      );
+      const panel = await page.locator('#join .landing-paused').boundingBox();
       near(panel.width, width === 1440 ? 560 : 342, where);
       near(panel.x + panel.width / 2, width / 2, where);
-      near(panel.y - (lead.y + lead.height), 16, where);
-      // S-02 (founder, 2026-12-08): the product cards stand on the hero's
-      // ground, --space-8 under the form from 48rem and --space-5 below.
-      near(frame.y - (panel.y + panel.height), width === 1440 ? 64 : 40, where);
       await context.close();
     }
   }
@@ -1204,13 +1034,11 @@ function heroEntrance(page, time = 0) {
     document.head.append(hold);
     const watched = {
       h1: '#landing-title',
-      lede: '.landing-hero__body',
       form: '#join valstara-signup-form form',
       input: '#signup-email',
       button: '#join [data-submit]',
       consent: '.signup-consent',
       note: '.landing-hero__note',
-      frame: '.landing-hero__frame',
     };
     for (const [name, selector] of Object.entries(watched))
       rest.set(
@@ -1288,8 +1116,7 @@ test('the entrance runs once, ends by 580ms, keeps the H1 and form usable, and t
     const first = await heroEntrance(page, 0);
     const where = `${width}px`;
 
-    // The entering elements in document order: 0 the H1, 1 the lead, 2 the
-    // note, 3 the form. The frame never waits.
+    // The entering elements in document order: 0 the H1, 2 the note, 3 the form.
     assert.deepEqual(
       first.entering.map(({ kind, name, endTime, properties }) => [
         kind,
@@ -1299,7 +1126,6 @@ test('the entrance runs once, ends by 580ms, keeps the H1 and form usable, and t
       ]),
       [
         ['shift', 'motion-enter-shift', 400, 'translate'],
-        ['', 'motion-enter', 460, 'opacity translate'],
         ['', 'motion-enter', 520, 'opacity translate'],
         ['shift', 'motion-enter-shift', 580, 'translate'],
       ],
@@ -1314,18 +1140,15 @@ test('the entrance runs once, ends by 580ms, keeps the H1 and form usable, and t
     for (const name of ['h1', 'input', 'button'])
       assert.equal(first.state[name].opacity, 1, `${name} opaque, ${where}`);
     // Everything that enters starts --enter-distance (12px) low. The
-    // checkbox rides the form, and the frame never moves.
+    // checkbox rides the form.
     const travel = (name) => first.state[name].travel;
     near(travel('h1'), 12, `H1 travel, ${where}`);
-    for (const name of ['lede', 'note', 'form', 'consent'])
+    for (const name of ['note', 'form', 'consent'])
       near(
         travel(name),
         travel('h1'),
         `${name} travels as far as the H1, ${where}`,
       );
-    assert.equal(travel('frame'), 0, `the frame never waits, ${where}`);
-    assert.equal(first.state.frame.opacity, 1, `the frame shows, ${where}`);
-    assert.equal(first.state.frame.animations, 0, where);
     await context.close();
   }
 });
@@ -1426,7 +1249,7 @@ test('with reduced motion the hero renders at rest, with no entrance, in the sam
           },
         ),
       );
-      assert.equal(state.length, 4, where);
+      assert.equal(state.length, 3, where);
       for (const entry of state)
         assert.deepEqual(entry, [0, '1', 'none', 'none', 'none'], where);
       assert.equal(
@@ -1440,15 +1263,7 @@ test('with reduced motion the hero renders at rest, with no entrance, in the sam
 
       const moving = await openHero({ width, colorScheme });
       const rested = await measureTextColumn(moving.page);
-      for (const key of [
-        'lead',
-        'form',
-        'input',
-        'button',
-        'consent',
-        'note',
-        'frame',
-      ])
+      for (const key of ['form', 'input', 'button', 'consent', 'note'])
         reduced[key].forEach((value, axis) =>
           near(rested[key][axis], value, `${key} at rest, ${where}`),
         );

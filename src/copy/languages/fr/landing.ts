@@ -17,29 +17,12 @@ export const landingCopy = {
       "Rejoignez la liste d'attente de Valstara, un vendeur direct de biens numériques qui offre la Triple garantie.",
   },
   hero: {
-    heading: (discount: DiscountRange) =>
-      `${discount.minimum}–${discount.maximum}\u00a0% de réduction sur les abonnements et les outils d'IA`,
     headingWithoutOffers: "Des abonnements et des outils d'IA moins chers",
-    leadProviders: ['ChatGPT', 'Netflix', 'Spotify'],
-    lead: (providers: readonly string[], more: number) =>
-      `${providers.join(', ')} et ${more}+ autres produits sous le prix public, tous\u00a0couverts par notre Triple garantie. Nous résolvons le problème, remplaçons le produit ou vous remboursons.`,
     note: 'Inscription gratuite. Aucune carte bancaire requise.',
     earlyAccess: (members: string, referrals: number) =>
       `Accès anticipé pour les ${members} premiers membres, ou pour toute personne qui parraine ${referrals} ${referrals > 1 ? 'amis' : 'ami'}.`,
     earlyAccessWithoutReferrals: (members: string) =>
       `Accès anticipé pour les ${members} premiers membres.`,
-    cards: {
-      name: (service: string, plan: string) => `${service} ${plan}`,
-      terms: (shortest: number, longest: number) =>
-        shortest === longest
-          ? `${longest} mois`
-          : `${shortest}–${longest} mois`,
-      discount: (percent: number) => `${percent}\u00a0% de réduction`,
-      more: (count: number, discount: DiscountRange) =>
-        `Plus de ${count} marques, ${percentRange(discount)} sous le prix public`,
-      moreWithoutOffers: (count: number) => `Plus de ${count} marques`,
-      guarantee: 'Chaque commande est couverte par notre Triple garantie.',
-    },
   },
   form: {
     label: 'Adresse e-mail',
@@ -49,10 +32,6 @@ export const landingCopy = {
   paused: {
     heading: 'Les inscriptions sont suspendues',
     body: "Nous ne prenons pas de nouvelles inscriptions pour le moment. Revenez un peu plus tard, la liste d'attente rouvrira bientôt.",
-  },
-  catalogue: {
-    heading: 'Ce que vous pourrez acheter au lancement.',
-    body: "Outils d'IA, streaming, applications de design et sécurité, le tout chez un seul vendeur.",
   },
   seller: {
     heading: 'Vous achetez directement chez nous',
@@ -236,8 +215,6 @@ export const landingCopy = {
     },
   },
   final: {
-    heading: (discount: DiscountRange) =>
-      `Obtenez ${percentRange(discount)} de réduction sur le prix public dès notre ouverture`,
     headingWithoutOffers: "Rejoignez la liste d'attente Valstara",
     launch: (publicLaunch: string) =>
       `Nous ouvrons à tous le ${publicLaunch}. Inscrivez-vous et nous vous écrirons.`,

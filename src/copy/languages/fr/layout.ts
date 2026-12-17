@@ -7,12 +7,7 @@ export const layoutCopy = {
   menuLabel: 'Menu',
   languageMenuLabel: 'Langue',
   englishLanguageName: 'English',
-  productsMenuLabel: 'Parcourir les catégories de produits',
   headerLinks: [
-    {
-      anchor: '#products',
-      label: 'Produits',
-    },
     {
       anchor: '#guarantee',
       label: 'Triple garantie',
@@ -34,10 +29,6 @@ export const layoutCopy = {
   joinLabel: 'Rejoindre la liste',
   footerNavLabel: 'Produits et société',
   footerGroups: [
-    {
-      id: 'products',
-      heading: 'Produits',
-    },
     {
       id: 'company',
       heading: 'Société',
@@ -61,11 +52,6 @@ export const layoutCopy = {
       group: 'company',
       href: '/legit',
       label: 'Valstara est-il fiable\u00a0?',
-    },
-    {
-      group: 'company',
-      href: '/prices',
-      label: 'Indice des prix',
     },
     {
       group: 'company',

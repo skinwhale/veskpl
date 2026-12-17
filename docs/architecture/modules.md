@@ -42,6 +42,10 @@ Removed by E2 (and never re-added): `packages/price-index/`, `src/server/prices/
 
 At boot, `src/server/config.ts` calls `getCampaignSettings()` from `src/server/settings/index.ts`. The settings module reads `config/campaign.json` from the application root, validates the entire file, and caches the typed settings for the process. See the [settings registry](../config/settings-registry.md).
 
+The config command also runs the boot report in `src/server/flags/boot-report.ts` once after configuration validation. It calls `CampaignFlagRepository.listUnregistered(registeredKeys, limit)` through `database.list`, which returns only unregistered key names in database order. The report caps the read at 100. It names lowercase, dot-separated flag keys of at most 64 characters and counts the other rows. Each segment starts with a letter and holds at most 31 letters, digits and underscores.
+
+The report opens a separate pool. The optional second argument to `createPool` sets PostgreSQL's `statement_timeout` and pg's `query_timeout`, both to 5,000 ms for this pool. One five-second deadline covers connection, read and close. On failure or expiry the report releases the connection, emits a single notice without error detail, and lets startup continue.
+
 ## Dependency rules
 
 | From | May import |

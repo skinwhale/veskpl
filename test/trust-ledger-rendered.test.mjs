@@ -406,15 +406,7 @@ test(
     // `astro build` alone fails, even without the prebuild check.
     const root = await mkdtemp(join(tmpdir(), 'velskins-ledger-invalid-'));
     try {
-      for (const input of [
-        'src',
-        'public',
-        'astro.config.mjs',
-        'config',
-        'data/price-index',
-        'packages/price-index/src/publish',
-        'packages/price-index/src/schema',
-      ])
+      for (const input of ['src', 'public', 'astro.config.mjs', 'config'])
         await cp(join(projectRoot, input), join(root, input), {
           recursive: true,
         });

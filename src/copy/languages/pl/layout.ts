@@ -7,12 +7,7 @@ export const layoutCopy = {
   menuLabel: 'Menu',
   languageMenuLabel: 'Język',
   englishLanguageName: 'English',
-  productsMenuLabel: 'Przeglądaj grupy produktów',
   headerLinks: [
-    {
-      anchor: '#products',
-      label: 'Produkty',
-    },
     {
       anchor: '#guarantee',
       label: 'Potrójna gwarancja',
@@ -34,10 +29,6 @@ export const layoutCopy = {
   joinLabel: 'Dołącz do listy',
   footerNavLabel: 'Produkty i firma',
   footerGroups: [
-    {
-      id: 'products',
-      heading: 'Produkty',
-    },
     {
       id: 'company',
       heading: 'Firma',
@@ -61,11 +52,6 @@ export const layoutCopy = {
       group: 'company',
       href: '/legit',
       label: 'Czy Valstara jest wiarygodna?',
-    },
-    {
-      group: 'company',
-      href: '/prices',
-      label: 'Indeks cen',
     },
     {
       group: 'company',

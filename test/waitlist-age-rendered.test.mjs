@@ -44,7 +44,7 @@ const adminUrl =
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const thirteen = signupFormCopy.ageThirteen;
-const signupPlacements = ['/', '/prices/spotify/sweden'];
+const signupPlacements = ['/'];
 // The hero form and the sticky bar; the landing also closes with the form.
 const formLines = (path) => (path === '/' ? 3 : 2);
 

@@ -2,28 +2,15 @@
 
 | `landingCopy.meta.title` | Join the Valstara waitlist | Trag dich in die Valstara-Warteliste ein |
 | `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods backed by the Triple Guarantee. | Trag dich in die Warteliste von Valstara ein, einem Direktverkäufer digitaler Waren mit der Dreifach-Garantie. |
-| `landingCopy.hero.heading` | `` (discount: DiscountRange) => `${discount.minimum}–${discount.maximum}% off subscriptions and AI tools` `` | `` (discount: DiscountRange) => `${discount.minimum}–${discount.maximum}\u00a0% Rabatt auf Abos und KI-Tools` `` |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Abos und KI-Tools für weniger Geld |
-| `landingCopy.hero.leadProviders[0]` | ChatGPT | ChatGPT |
-| `landingCopy.hero.leadProviders[1]` | Netflix | Netflix |
-| `landingCopy.hero.leadProviders[2]` | Spotify | Spotify |
-| `landingCopy.hero.lead` | `` (providers: readonly string[], more: number) => `${providers.join(', ')} and ${more}+ more products below retail price, all\u00a0covered by our Triple Guarantee. We fix it, replace it, or refund you.` `` | `` (providers: readonly string[], more: number) => `${providers.join(', ')} und ${more}+ weitere Produkte unter dem regulären Preis, alle\u00a0abgesichert durch unsere Dreifach-Garantie. Wir beheben es, ersetzen es oder erstatten dir dein Geld.` `` |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Kostenlos eintragen. Keine Kreditkarte nötig. |
 | `landingCopy.hero.earlyAccess` | `` (members: string, referrals: number) => `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.` `` | `` (members: string, referrals: number) => `Vorabzugang für die ersten ${members} Mitglieder oder wenn sich ${referrals} ${referrals === 1 ? 'Freund über dich einträgt' : 'Freunde über dich eintragen'}.` `` |
 | `landingCopy.hero.earlyAccessWithoutReferrals` | `` (members: string) => `Early access for the first ${members} members.` `` | `` (members: string) => `Vorabzugang für die ersten ${members} Mitglieder.` `` |
-| `landingCopy.hero.cards.name` | `` (service: string, plan: string) => `${service} ${plan}` `` | `` (service: string, plan: string) => `${service} ${plan}` `` |
-| `landingCopy.hero.cards.terms` | `` (shortest: number, longest: number) => shortest === longest ? `${longest} ${longest === 1 ? 'month' : 'months'}` : `${shortest}–${longest} months` `` | `` (shortest: number, longest: number) => shortest === longest ? `${longest} ${longest === 1 ? 'Monat' : 'Monate'}` : `${shortest}–${longest} Monate` `` |
-| `landingCopy.hero.cards.discount` | `` (percent: number) => `${percent}% off` `` | `` (percent: number) => `${percent}\u00a0% Rabatt` `` |
-| `landingCopy.hero.cards.more` | `` (count: number, discount: DiscountRange) => `Over ${count} brands at ${percentRange(discount)} off retail prices` `` | `` (count: number, discount: DiscountRange) => `Über ${count} Marken, ${percentRange(discount)} unter dem regulären Preis` `` |
-| `landingCopy.hero.cards.moreWithoutOffers` | `` (count: number) => `Over ${count} brands` `` | `` (count: number) => `Über ${count} Marken` `` |
-| `landingCopy.hero.cards.guarantee` | Every order is covered by our Triple Guarantee. | Jede Bestellung ist durch unsere Dreifach-Garantie abgesichert. |
 | `landingCopy.form.label` | Email address | E-Mail-Adresse |
 | `landingCopy.form.placeholder` | you@example.com | du@example.com |
 | `landingCopy.form.submit` | Join the waitlist | Auf die Warteliste |
 | `landingCopy.paused.heading` | Signups are paused | Anmeldungen sind pausiert |
 | `landingCopy.paused.body` | We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon. | Wir nehmen gerade keine neuen Anmeldungen an. Schau bald wieder vorbei. Die Warteliste öffnet in Kürze wieder. |
-| `landingCopy.catalogue.heading` | What you can buy at launch. | Was du zum Start kaufen kannst. |
-| `landingCopy.catalogue.body` | AI tools, streaming, design apps and security, all from one seller. | KI-Tools, Streaming, Design-Apps und Sicherheit, alles von einem Verkäufer. |
 | `landingCopy.seller.heading` | You buy directly from us | Du kaufst direkt bei uns |
 | `landingCopy.seller.supportingLine` | Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it. | Marktplätze bringen dich mit Verkäufern zusammen, die du nicht kennst. Hier ist Valstara der Verkäufer. Du bezahlst uns, wir liefern deine Bestellung, und wenn etwas schiefgeht, beheben wir es. |
 | `landingCopy.how.heading` | Join in two steps. | In zwei Schritten dabei. |
@@ -132,7 +119,6 @@
 | `landingCopy.faq.answers.email` | We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it. | Wir speichern sie, um deinen Platz auf der Warteliste zu verwalten und dir deinen Bestätigungslink und Neuigkeiten zum Start zu schicken. Unsere E-Mail-Dienstleister verarbeiten sie, um diese Nachrichten zuzustellen. In unserer Datenschutzerklärung steht, wie wir sie nutzen und aufbewahren. |
 | `landingCopy.faq.answers.delivery` | `` (promise: string) => `${promise} It is the first promise of the Triple Guarantee.` `` | `` (promise: string) => `${promise} Das ist das erste Versprechen der Dreifach-Garantie.` `` |
 | `landingCopy.faq.answers.leave` | Yes. Every email we send carries a one-click unsubscribe. | Ja. Jede E-Mail von uns enthält einen Link, mit dem du dich mit einem Klick abmeldest. |
-| `landingCopy.final.heading` | `` (discount: DiscountRange) => `Get ${percentRange(discount)} off retail prices when we open` `` | `` (discount: DiscountRange) => `Hol dir ${percentRange(discount)} Rabatt auf den regulären Preis, sobald wir öffnen` `` |
 | `landingCopy.final.headingWithoutOffers` | Join the Valstara waitlist | Trag dich in die Valstara-Warteliste ein |
 | `landingCopy.final.launch` | `` (publicLaunch: string) => `We open to everyone on ${publicLaunch}. Join and we'll email you.` `` | `` (publicLaunch: string) => `Wir öffnen am ${publicLaunch} für alle. Trag dich ein, dann schreiben wir dir.` `` |
 

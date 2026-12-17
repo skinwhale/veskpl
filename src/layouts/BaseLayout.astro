@@ -3,18 +3,12 @@ import BrandLockup from '../components/brand-lockup.astro';
 import Button from '../components/button.astro';
 import Container from '../components/container.astro';
 import Icon from '../components/icon.astro';
-import MarketFlag from '../components/market-flag.astro';
-import { svgIntrinsicSize } from '../components/provider-banner.ts';
-import providerData from '../content/provider-showcase.json';
-import { landingGroups, type Provider } from '../content/provider-showcase.ts';
 import { layoutCopy as englishLayout } from '../copy/layout.ts';
-import { providerShowcaseCopy as englishProviders } from '../copy/provider-showcase.ts';
 import ThemeToggle from '../islands/ThemeToggle.astro';
 import PageViewEmitter from './page-view-emitter.astro';
 import { themeBootstrapScript } from '../islands/theme-toggle.ts';
 import { seoCopy } from '../copy/seo.ts';
 import {
-  languageFlags,
   supportedLanguages,
   type SiteLanguage,
 } from '../server/languages/config.ts';
@@ -53,16 +47,12 @@ const language = pageLanguage?.language ?? 'en';
 const { layoutCopy } = pageCopy(pageLanguage, 'layout', {
   layoutCopy: englishLayout,
 });
-const { providerShowcaseCopy } = pageCopy(pageLanguage, 'provider-showcase', {
-  providerShowcaseCopy: englishProviders,
-});
 const path = normalPagePath(Astro.url.pathname);
 const published = pageLanguage?.published ?? [];
 const languages: SiteLanguage[] =
   published.length === 0 ? [] : ['en', ...published];
 const languageLinks = languages.map((code) => ({
   code,
-  flag: languageFlags[code],
   label:
     code === 'en'
       ? englishLayout.englishLanguageName
@@ -77,33 +67,12 @@ const alternates =
     : [];
 const isLanding = Astro.url.pathname === '/';
 const sectionPrefix = isLanding ? '' : languagePath(language, '/');
-const [productsLink, ...sectionLinks] = layoutCopy.headerLinks;
-const providers = providerData as Provider[];
-const logoSources = import.meta.glob<string>('/public/images/providers/*.svg', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
-const productGroups = landingGroups.map((group) => ({
-  ...providerShowcaseCopy.groups[group],
-  href: `${sectionPrefix}#${group.replaceAll('_', '-')}`,
-  logos: providers
-    .filter((provider) => provider.landingGroup === group)
-    .slice(0, 3)
-    .map((provider) => {
-      const source = logoSources[`/public${provider.logo}`];
-      const size = source === undefined ? null : svgIntrinsicSize(source);
-      if (size === null)
-        throw new Error(`Missing Products logo dimensions: ${provider.name}`);
-      return { src: provider.logo, ink: provider.chipTone === 'dark', ...size };
-    }),
-}));
-// The Trust Ledger follows published entries at build time. Prices keep their
-// permanent link during a pause.
+const sectionLinks = layoutCopy.headerLinks;
+// The Trust Ledger follows published entries at build time.
 const companyLinks = layoutCopy.footerLinks
   .filter((link) => link.group === 'company')
   .flatMap<{ href: string; label: string }>((link) =>
-    link.href === '/prices' && bundledTrustLedger().published
+    link.href === '/partners' && bundledTrustLedger().published
       ? [layoutCopy.trustLedgerFooterLink, link]
       : [link],
   );
@@ -113,21 +82,14 @@ const legalLinks = layoutCopy.footerLinks.filter(
 const contactHref = `mailto:${layoutCopy.supportEmail}`;
 const footerGroups = layoutCopy.footerGroups.map((group) => ({
   ...group,
-  links:
-    group.id === 'products'
-      ? productGroups
-      : [
-          ...companyLinks,
-          { href: contactHref, label: layoutCopy.contactHeading },
-        ],
+  links: [
+    ...companyLinks,
+    { href: contactHref, label: layoutCopy.contactHeading },
+  ],
 }));
 const canonical = canonicalUrl(languagePath(language, path));
 const socialKind = socialPageKind(Astro.url.pathname);
-const image = socialImageUrl(
-  language !== 'en' && socialKind === 'prices'
-    ? languagePath(language, path)
-    : Astro.url.pathname,
-);
+const image = socialImageUrl(Astro.url.pathname);
 const fallbackImage = socialFallbackImageUrl(socialKind);
 // The header Join button has a fixed width (zero CLS on the font swap). A
 // label longer than the English one, which fills that width, takes the
@@ -219,63 +181,6 @@ const joinLabelIsLong =
         </a>
         <nav class="site-nav" aria-label={layoutCopy.headerNavLabel}>
           <ul class="site-nav__links" role="list">
-            <li>
-              <a
-                href={`${sectionPrefix}${productsLink.anchor}`}
-                {...{ interestfor: 'site-products-menu' }}
-              >
-                {productsLink.label}
-                <span class="site-nav__interest" aria-hidden="true"
-                  ><Icon name="chevron-down" size="sm" /></span
-                >
-              </a>
-              <button
-                type="button"
-                class="site-nav__fallback site-menu-toggle"
-                popovertarget="site-products-menu"
-                aria-label={layoutCopy.productsMenuLabel}
-              >
-                <Icon name="chevron-down" size="sm" />
-              </button>
-              <div
-                id="site-products-menu"
-                class="site-menu site-menu--products"
-                popover="auto"
-              >
-                <Container class="site-products-menu__cards">
-                  {
-                    productGroups.map((group) => (
-                      <a class="site-products-menu__card" href={group.href}>
-                        <span
-                          class="site-products-menu__picture"
-                          aria-hidden="true"
-                        >
-                          {group.logos.map(({ src, width, height, ink }) => (
-                            <span
-                              class:list={[
-                                'site-products-menu__chip',
-                                ink && 'site-products-menu__chip--ink',
-                              ]}
-                            >
-                              <img
-                                src={src}
-                                width={width}
-                                height={height}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                              />
-                            </span>
-                          ))}
-                        </span>
-                        <strong>{group.label}</strong>
-                        <span>{group.description}</span>
-                      </a>
-                    ))
-                  }
-                </Container>
-              </div>
-            </li>
             {
               sectionLinks.map((link) => (
                 <li>
@@ -311,18 +216,6 @@ const joinLabelIsLong =
                 class="site-mobile-menu__links"
                 aria-label={layoutCopy.headerNavLabel}
               >
-                <a href={`${sectionPrefix}${productsLink.anchor}`}
-                  >{productsLink.label}</a
-                >
-                <ul role="list">
-                  {
-                    productGroups.map((group) => (
-                      <li>
-                        <a href={group.href}>{group.label}</a>
-                      </li>
-                    ))
-                  }
-                </ul>
                 {
                   sectionLinks.map((link) => (
                     <a href={`${sectionPrefix}${link.anchor}`}>{link.label}</a>
@@ -333,15 +226,6 @@ const joinLabelIsLong =
             </div>
           </div>
           {
-            /*
-              The language menu (founder, 2026-12-08): a button with the
-              current language's flag and, from 80rem, its name, then a
-              chevron; it opens a card anchored under it with every published
-              language by its flag and its own name, the current one ticked.
-              Below 64rem it sits in the bar too, showing the flag and the
-              language code (founder, 2026-12-12, option A), and the menu
-              panel no longer lists the languages.
-            */
             languages.length > 0 && currentLanguage !== undefined && (
               <div class="site-language-menu">
                 <button
@@ -349,7 +233,6 @@ const joinLabelIsLong =
                   type="button"
                   popovertarget="site-language-menu"
                 >
-                  <MarketFlag market={currentLanguage.flag} />
                   <span class="site-language-toggle__label">
                     <span class="site-language-toggle__hidden">
                       {layoutCopy.languageMenuLabel}
@@ -377,7 +260,7 @@ const joinLabelIsLong =
                       {layoutCopy.languageMenuLabel}
                     </p>
                     <ul class="site-language-panel__list" role="list">
-                      {languageLinks.map(({ code, flag, label, href }) => (
+                      {languageLinks.map(({ code, label, href }) => (
                         <li>
                           <a
                             class="site-language-option"
@@ -388,9 +271,6 @@ const joinLabelIsLong =
                               language === code ? 'page' : undefined
                             }
                           >
-                            <span class="site-language-option__flag">
-                              <MarketFlag market={flag} />
-                            </span>
                             <span class="site-language-option__name">
                               {label}
                             </span>
@@ -498,7 +378,6 @@ const joinLabelIsLong =
             </nav>
           </div>
           <p class="site-footer__legal">{layoutCopy.legalLine}</p>
-          <p class="site-footer__trademark">{providerShowcaseCopy.trademark}</p>
         </div>
       </Container>
     </footer>
@@ -686,15 +565,10 @@ const joinLabelIsLong =
     order: -1;
   }
 
-  /* The visible language code beside the flag, below 64rem only; the
-     button's accessible name stays the menu label and the language name. */
   .site-language-toggle__code {
     text-transform: uppercase;
   }
 
-  /* The language button: the theme toggle's tone and height, the current
-     language's flag, its name from 80rem, and a chevron that turns while
-     the menu is open. */
   .site-language-toggle {
     box-sizing: border-box;
     display: inline-flex;
@@ -726,11 +600,6 @@ const joinLabelIsLong =
   .site-language-toggle:focus-visible {
     outline: var(--focus-width) solid var(--coral);
     outline-offset: var(--focus-offset);
-  }
-
-  .site-language-toggle :global(.market-flag) {
-    block-size: var(--space-2);
-    border-radius: var(--radius-link);
   }
 
   .site-language-toggle__label {
@@ -767,7 +636,7 @@ const joinLabelIsLong =
     The language card: a surface card on --shadow-2, anchored 8px under the
     button and flush with its right edge. Without anchor positioning it
     lines up with the header's right line instead. Each language is a 44px
-    row: its flag on a hairline tile, its own name, and its code, or a
+    row: its own name and its code, or a
     coral tick on the current one.
   */
   .site-language-panel {
@@ -871,19 +740,6 @@ const joinLabelIsLong =
     font-weight: var(--weight-semibold);
   }
 
-  .site-language-option__flag {
-    display: inline-grid;
-    place-items: center;
-  }
-
-  .site-language-option__flag :global(.market-flag) {
-    block-size: calc(var(--space-2) + var(--space-0-5));
-    border-radius: var(--radius-link);
-    transition-property: transform;
-    transition-duration: var(--duration-base);
-    transition-timing-function: var(--ease-out);
-  }
-
   /* The code stays in the page's own face: the monospace face would be a
      font request the moment the menu opens. */
   .site-language-option__code {
@@ -903,12 +759,6 @@ const joinLabelIsLong =
       animation: site-language-open var(--duration-base) var(--ease-enter);
     }
 
-    .site-language-option:hover
-      .site-language-option__flag
-      :global(.market-flag) {
-      transform: scale(1.08);
-    }
-
     .site-language-toggle:active {
       transform: translateY(var(--press-shift));
     }
@@ -917,8 +767,7 @@ const joinLabelIsLong =
   @media (prefers-reduced-motion: reduce) {
     .site-language-toggle,
     .site-language-toggle :global(.site-language-toggle__chevron),
-    .site-language-option,
-    .site-language-option__flag :global(.market-flag) {
+    .site-language-option {
       transition-property: none;
     }
   }
@@ -981,29 +830,6 @@ const joinLabelIsLong =
     background: var(--button-tone-hover);
   }
 
-  .site-nav__interest {
-    display: none;
-  }
-
-  @supports selector(:interest-source) {
-    .site-nav__interest {
-      display: inline-flex;
-    }
-
-    .site-nav__fallback {
-      display: none;
-    }
-
-    [interestfor] {
-      interest-delay-start: var(--duration-fast);
-      interest-delay-end: var(--duration-fast);
-    }
-
-    [interestfor]:focus-visible {
-      interest-delay-start: calc(var(--duration-fast) * 0);
-    }
-  }
-
   .site-menu {
     position: fixed;
     inset-block-start: calc(
@@ -1038,81 +864,8 @@ const joinLabelIsLong =
     margin-block-end: var(--space-1);
   }
 
-  .site-mobile-menu__links ul {
-    display: grid;
-    margin: 0;
-    padding-inline-start: var(--space-2);
-    list-style: none;
-  }
-
   .site-mobile-menu__links a {
     display: flex;
-  }
-
-  .site-menu--products {
-    padding-inline: var(--space-0);
-  }
-
-  .site-products-menu__cards {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--grid-gap-wide);
-  }
-
-  .site-products-menu__card {
-    display: grid;
-    align-content: start;
-    gap: var(--space-0-5);
-    padding: var(--space-1);
-    color: var(--ink);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-    text-decoration: none;
-    background: var(--surface);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-mock);
-  }
-
-  .site-products-menu__card:hover strong {
-    text-decoration: underline;
-    text-underline-offset: var(--underline-offset);
-  }
-
-  .site-products-menu__card > span:last-child {
-    color: var(--ink-600);
-  }
-
-  .site-products-menu__picture {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: center;
-    gap: var(--space-0-5);
-    min-block-size: var(--space-10);
-    margin-block-end: var(--space-0-5);
-    padding: var(--space-1);
-    background: var(--panel-ground);
-    border-radius: var(--radius-control);
-  }
-
-  .site-products-menu__chip {
-    display: grid;
-    min-block-size: var(--space-5);
-    place-items: center;
-    padding-inline: var(--space-0-5);
-    background: var(--banner-white);
-    border-radius: var(--radius-check);
-  }
-
-  .site-products-menu__chip--ink {
-    background: var(--banner-ink);
-  }
-
-  .site-products-menu__chip img {
-    display: block;
-    inline-size: auto;
-    block-size: var(--space-2-5);
-    max-inline-size: 100%;
-    object-fit: contain;
   }
 
   .site-header__actions {
@@ -1149,15 +902,6 @@ const joinLabelIsLong =
     }
   }
 
-  /* Below 64rem the bar holds the language button, the menu button and
-     Join, so all three look compact (founder, 2026-12-12): each is drawn
-     36px high inside a transparent 4px border, so its touch target stays
-     44px (the layout checks' minimum), without the raised shadow. Join is a
-     fixed 124px at 14px with 4px padding, which holds every label (the
-     widest, French and Italian, are 111px) and fits the 360px bar, and still
-     does not move on the font swap. Below 22.5rem Join is 120px at 13px and
-     the language button shows the flag alone, without the code or the
-     chevron. Below 48rem the lockup shows the mark alone. */
   @media (width < 64rem) {
     .site-header .site-header__actions {
       gap: var(--space-0-5);
@@ -1216,7 +960,6 @@ const joinLabelIsLong =
       font-size: var(--step-0);
     }
 
-    .site-language-toggle__code,
     .site-header .site-language-toggle :global(.site-language-toggle__chevron) {
       display: none;
     }
@@ -1260,6 +1003,10 @@ const joinLabelIsLong =
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--grid-gap-wide);
+  }
+
+  .site-footer__column {
+    grid-column: -2 / -1;
   }
 
   .site-footer__heading {
@@ -1325,7 +1072,6 @@ const joinLabelIsLong =
   }
 
   .site-footer__legal-row p,
-  .site-footer__trademark,
   .site-footer__legal {
     margin: 0;
     color: var(--on-midnight-600);
@@ -1370,10 +1116,6 @@ const joinLabelIsLong =
   }
 
   @media (min-width: 64rem) {
-    .site-language-toggle__code {
-      display: none;
-    }
-
     .site-menu-toggle--mobile,
     .site-mobile-menu__links {
       display: none;
@@ -1409,33 +1151,6 @@ const joinLabelIsLong =
 
     .footer-links a {
       padding-block: var(--space-0-75);
-    }
-  }
-
-  @supports not selector(:interest-source) {
-    @media (min-width: 64rem) {
-      /* Native activation popovers stay open on same-page navigation. Cap
-         the panel at the space reserved above fragment destinations. */
-      :global(html:has(.site-menu--products:popover-open)) {
-        --site-products-menu-space: min(
-          calc(var(--space-10) * 3),
-          max(
-            var(--tap-min),
-            calc(100dvh - var(--site-header-height) - var(--tap-min) * 2)
-          )
-        );
-      }
-
-      :global(
-        html:has(.site-menu--products:popover-open)
-          :is(#products, .products__group)
-      ) {
-        scroll-margin-block-start: var(--site-products-menu-space);
-      }
-
-      .site-menu--products:popover-open {
-        max-block-size: var(--site-products-menu-space);
-      }
     }
   }
 
@@ -1495,12 +1210,16 @@ const joinLabelIsLong =
       inset-block-start: var(--site-banner-height);
     }
   }
-  /* From 80rem the five links sit in the true centre of the bar
+  /* From 80rem the section links sit in the true centre of the bar
      (2026-12-08): the lockup and the actions take equal outer columns,
      whatever their widths, and the language button shows its name. Between
      64rem and 80rem the bar is too tight for both: the links follow the
-     lockup and the button shows its flag alone. */
+     lockup and the button shows its code. */
   @media (min-width: 80rem) {
+    .site-language-toggle__code {
+      display: none;
+    }
+
     .site-header__inner {
       display: grid;
       grid-template-columns: minmax(max-content, 1fr) auto minmax(

@@ -25,21 +25,6 @@ const legal = defineCollection({
   }),
 });
 
-// E11.6-13: the price index's methodology, at its permanent URL. Every
-// statement in it is reconciled with the code and configuration it
-// describes (test/price-index/price-index-methodology.test.ts).
-const priceIndex = defineCollection({
-  loader: glob({
-    base: './src/content',
-    pattern: 'price-index-methodology.md',
-  }),
-  schema: z.object({
-    portTarget: z.enum(['/price-index']),
-    title: z.string().min(1),
-    description: z.string().min(1),
-  }),
-});
-
 // E11.8-01: the Trust Ledger's "How we count", P11 Part 1 as written. Its
 // entries are data files in src/content/trust-ledger/, bundled and validated
 // by src/server/trust-ledger/bundled.ts, not a collection: none is committed
@@ -67,7 +52,6 @@ const giveawayRules = defineCollection({
 export const collections = {
   trust,
   legal,
-  priceIndex,
   trustLedger,
   giveawayRules,
 };

@@ -24,7 +24,6 @@ import {
 } from './helpers/motion.mjs';
 import { loopIssues, momentIssues } from './helpers/redesign-motion.mjs';
 import {
-  redesignPriceRoutes,
   redesignedRoutes,
   scrollRevealCount,
   trustLedgerRoute,
@@ -1474,7 +1473,7 @@ test('every rendered route passes the loop, moment, reveal, reduced-motion and k
     const restingPage = await reduced.newPage();
     // The motion suite's default server has no database. Data pages must
     // render their real content against a migrated fixture, not a pause card.
-    const dataRoutes = new Set([...redesignPriceRoutes, trustLedgerRoute]);
+    const dataRoutes = new Set([trustLedgerRoute]);
     const dataOrigin = `http://host.docker.internal:${ledger.port}`;
     for (const route of redesignedRoutes) {
       const origin = dataRoutes.has(route) ? dataOrigin : browserOrigin;
@@ -1662,7 +1661,7 @@ test('seller fits the redesign grid and passes the ten-position moment guard at 
         );
         assert.equal(box.font, box.displaySize, label);
         assert.equal(box.overflow, 'clip', label);
-        assert.equal(box.previous, 'products', label);
+        assert.equal(box.previous, 'join', label);
         assert.deepEqual(box.composition, ['DIV', 'DIV'], label);
         // The words run in reading order on two or three lines, and "by us"
         // stays together.

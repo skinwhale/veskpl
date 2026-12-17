@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
-import { committedPriceData } from './helpers/price-audit.mjs';
 import { redesignedRoutes } from './helpers/redesigned-routes.mjs';
 
 function matchesPattern(route, pattern) {
@@ -18,8 +17,7 @@ function matchesPattern(route, pattern) {
 
 test('the reveal guard inventories every rendered route and every data route pattern', async () => {
   const inventory = await sourcePagePaths();
-  const prices = await committedPriceData();
-  const dataPaths = [...prices.routes.map(({ path }) => path), '/trust-ledger'];
+  const dataPaths = ['/trust-ledger'];
   assert.deepEqual(
     redesignedRoutes.toSorted(),
     [...inventory.routes, ...dataPaths].sort(),

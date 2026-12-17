@@ -198,11 +198,7 @@ test('blocklist entries match regardless of case, by contained or exact term', a
   }
 });
 
-test('every provider in the showcase is on the brand blocklist', async () => {
-  const providers = JSON.parse(
-    await readFile('src/content/provider-showcase.json', 'utf8'),
-  ) as readonly { readonly name: string }[];
-  assert.ok(providers.length > 0);
+test('the named brands are on the brand blocklist', async () => {
   const document = JSON.parse(
     await readFile('config/partner-code-blocklist.json', 'utf8'),
   ) as { brand: { contains: string[]; exact: string[] } };
@@ -210,20 +206,6 @@ test('every provider in the showcase is on the brand blocklist', async () => {
     ...document.brand.contains,
     ...document.brand.exact,
   ]);
-  for (const { name } of providers) {
-    const term = name.replace(/[^A-Za-z0-9]/gu, '').toUpperCase();
-    assert.ok(brandTerms.has(term), `${name} (${term}) is not blocklisted`);
-    if (term.length >= 4 && term.length <= 16) {
-      assert.equal(blockedPartnerCodeCategory(term), 'brand', name);
-      assert.equal(
-        blockedPartnerCodeCategory(
-          normalisePartnerCode(term.toLowerCase()) ?? '',
-        ),
-        'brand',
-        `${name} lower case`,
-      );
-    }
-  }
   for (const brand of ['VALSTARA', 'NETFLIX', 'SPOTIFY', 'CHATGPT']) {
     assert.ok(brandTerms.has(brand), brand);
   }

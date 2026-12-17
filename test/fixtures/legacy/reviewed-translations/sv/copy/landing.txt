@@ -2,28 +2,15 @@
 
 | `landingCopy.meta.title` | Join the Valstara waitlist | Gå med i Valstaras väntelista |
 | `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods backed by the Triple Guarantee. | Gå med i väntelistan för Valstara, som säljer digitala varor direkt och står bakom dem med Trippelgarantin. |
-| `landingCopy.hero.heading` | `` (discount: DiscountRange) => `${discount.minimum}–${discount.maximum}% off subscriptions and AI tools` `` | `` (discount: DiscountRange) => `${discount.minimum}–${discount.maximum}\u00a0% rabatt på abonnemang och AI-verktyg` `` |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Abonnemang och AI-verktyg till lägre pris |
-| `landingCopy.hero.leadProviders[0]` | ChatGPT | ChatGPT |
-| `landingCopy.hero.leadProviders[1]` | Netflix | Netflix |
-| `landingCopy.hero.leadProviders[2]` | Spotify | Spotify |
-| `landingCopy.hero.lead` | `` (providers: readonly string[], more: number) => `${providers.join(', ')} and ${more}+ more products below retail price, all\u00a0covered by our Triple Guarantee. We fix it, replace it, or refund you.` `` | `` (providers: readonly string[], more: number) => `${providers.join(', ')} och ${more}+ andra produkter under ordinarie pris, alla\u00a0skyddade av vår Trippelgaranti. Vi löser problemet, ersätter produkten eller betalar tillbaka pengarna.` `` |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Gratis att gå med. Du behöver inget betalkort. |
 | `landingCopy.hero.earlyAccess` | `` (members: string, referrals: number) => `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.` `` | `` (members: string, referrals: number) => `Tidig tillgång för de första ${members} medlemmarna, eller för alla som får ${referrals} ${referrals === 1 ? 'vän' : 'vänner'} att gå med.` `` |
 | `landingCopy.hero.earlyAccessWithoutReferrals` | `` (members: string) => `Early access for the first ${members} members.` `` | `` (members: string) => `Tidig tillgång för de första ${members} medlemmarna.` `` |
-| `landingCopy.hero.cards.name` | `` (service: string, plan: string) => `${service} ${plan}` `` | `` (service: string, plan: string) => `${service} ${plan}` `` |
-| `landingCopy.hero.cards.terms` | `` (shortest: number, longest: number) => shortest === longest ? `${longest} ${longest === 1 ? 'month' : 'months'}` : `${shortest}–${longest} months` `` | `` (shortest: number, longest: number) => shortest === longest ? `${longest} ${longest === 1 ? 'månad' : 'månader'}` : `${shortest}–${longest} månader` `` |
-| `landingCopy.hero.cards.discount` | `` (percent: number) => `${percent}% off` `` | `` (percent: number) => `${percent}\u00a0% rabatt` `` |
-| `landingCopy.hero.cards.more` | `` (count: number, discount: DiscountRange) => `Over ${count} brands at ${percentRange(discount)} off retail prices` `` | `` (count: number, discount: DiscountRange) => `Över ${count} varumärken till ${percentRange(discount)} under ordinarie pris` `` |
-| `landingCopy.hero.cards.moreWithoutOffers` | `` (count: number) => `Over ${count} brands` `` | `` (count: number) => `Över ${count} varumärken` `` |
-| `landingCopy.hero.cards.guarantee` | Every order is covered by our Triple Guarantee. | Varje beställning omfattas av vår Trippelgaranti. |
 | `landingCopy.form.label` | Email address | E-postadress |
 | `landingCopy.form.placeholder` | you@example.com | du@example.com |
 | `landingCopy.form.submit` | Join the waitlist | Gå med i väntelistan |
 | `landingCopy.paused.heading` | Signups are paused | Anmälningarna är pausade |
 | `landingCopy.paused.body` | We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon. | Vi tar inte emot nya anmälningar just nu. Titta in igen om en stund. Väntelistan öppnar snart igen. |
-| `landingCopy.catalogue.heading` | What you can buy at launch. | Det här kan du köpa vid lanseringen. |
-| `landingCopy.catalogue.body` | AI tools, streaming, design apps and security, all from one seller. | AI-verktyg, streaming, designappar och säkerhet, allt från en och samma säljare. |
 | `landingCopy.seller.heading` | You buy directly from us | Du köper direkt av oss |
 | `landingCopy.seller.supportingLine` | Marketplaces connect you with sellers you don't know. Here, Valstara is the seller. You pay us, we deliver your order, and if something goes wrong, we fix it. | Marknadsplatser kopplar ihop dig med säljare du inte känner. Här är Valstara säljaren. Du betalar oss, vi levererar din beställning, och om något går fel löser vi det. |
 | `landingCopy.how.heading` | Join in two steps. | Gå med i två steg. |
@@ -132,7 +119,6 @@
 | `landingCopy.faq.answers.email` | We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it. | Vi sparar den för att hantera din plats på väntelistan och skicka din bekräftelselänk och nyheter om lanseringen. Våra e-postleverantörer behandlar den för att leverera de mejlen. Vår integritetspolicy förklarar hur vi använder och sparar den. |
 | `landingCopy.faq.answers.delivery` | `` (promise: string) => `${promise} It is the first promise of the Triple Guarantee.` `` | `` (promise: string) => `${promise} Det är det första löftet i vår Trippelgaranti.` `` |
 | `landingCopy.faq.answers.leave` | Yes. Every email we send carries a one-click unsubscribe. | Ja. Varje mejl vi skickar har en länk där du avregistrerar dig med ett klick. |
-| `landingCopy.final.heading` | `` (discount: DiscountRange) => `Get ${percentRange(discount)} off retail prices when we open` `` | `` (discount: DiscountRange) => `Få ${percentRange(discount)} rabatt på ordinarie pris när vi öppnar` `` |
 | `landingCopy.final.headingWithoutOffers` | Join the Valstara waitlist | Gå med i Valstaras väntelista |
 | `landingCopy.final.launch` | `` (publicLaunch: string) => `We open to everyone on ${publicLaunch}. Join and we'll email you.` `` | `` (publicLaunch: string) => `Vi öppnar för alla den ${publicLaunch}. Gå med så mejlar vi dig.` `` |
 

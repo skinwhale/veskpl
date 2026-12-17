@@ -7,12 +7,7 @@ export const layoutCopy = {
   menuLabel: 'Meny',
   languageMenuLabel: 'Språk',
   englishLanguageName: 'English',
-  productsMenuLabel: 'Bläddra bland produktgrupper',
   headerLinks: [
-    {
-      anchor: '#products',
-      label: 'Produkter',
-    },
     {
       anchor: '#guarantee',
       label: 'Trippelgaranti',
@@ -34,10 +29,6 @@ export const layoutCopy = {
   joinLabel: 'Gå med i listan',
   footerNavLabel: 'Produkter och företag',
   footerGroups: [
-    {
-      id: 'products',
-      heading: 'Produkter',
-    },
     {
       id: 'company',
       heading: 'Företaget',
@@ -61,11 +52,6 @@ export const layoutCopy = {
       group: 'company',
       href: '/legit',
       label: 'Är Valstara seriöst?',
-    },
-    {
-      group: 'company',
-      href: '/prices',
-      label: 'Prisindex',
     },
     {
       group: 'company',

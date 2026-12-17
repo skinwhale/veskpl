@@ -5,9 +5,7 @@ export const layoutCopy = {
   menuLabel: 'Menu',
   languageMenuLabel: 'Language',
   englishLanguageName: 'English',
-  productsMenuLabel: 'Browse product groups',
   headerLinks: [
-    { anchor: '#products', label: 'Products' },
     { anchor: '#guarantee', label: 'Triple Guarantee' },
     { anchor: '#how', label: 'How to join' },
     { anchor: '#rewards', label: 'Rewards' },
@@ -16,10 +14,7 @@ export const layoutCopy = {
   joinAnchor: '#join',
   joinLabel: 'Join the waitlist',
   footerNavLabel: 'Products and company',
-  footerGroups: [
-    { id: 'products', heading: 'Products' },
-    { id: 'company', heading: 'Company' },
-  ],
+  footerGroups: [{ id: 'company', heading: 'Company' }],
   footerBoilerplate: 'Valstara sells digital goods with a guarantee.',
   footerCopyright: (year: number) => `© ${year} 3NITY Digital Limited`,
   footerLegalLabel: 'Legal',
@@ -27,8 +22,6 @@ export const layoutCopy = {
     { group: 'company', href: '/guarantee', label: 'Guarantee' },
     { group: 'company', href: '/about', label: 'About' },
     { group: 'company', href: '/legit', label: 'Is Valstara legit?' },
-    // D-098 Q3: kept when the price index serves its paused page as well.
-    { group: 'company', href: '/prices', label: 'Price index' },
     { group: 'company', href: '/partners', label: 'Partners' },
     { group: 'legal', href: '/privacy', label: 'Privacy' },
     { group: 'legal', href: '/terms', label: 'Terms' },

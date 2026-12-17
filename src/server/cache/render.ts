@@ -20,13 +20,6 @@ import { landingFlagGeneration } from './landing.ts';
  * route, whether the page carries a signed field, whether the URL has a `ref`
  * parameter (which decides the landing's Cache-Control), and the flag
  * generation. It never grows with distinct referral codes.
- *
- * The service × market price pages (E11.6-10, D1) render through it too, with
- * the landing's signed field, keyed by their path as well. They are hundreds
- * of routes, so they have their own bounded cache: a crawl of every price
- * page can never evict the landing's or the leaderboard's entries. Only a
- * 200 is stored, so an unknown pair (404) or the `prices.pages` off state
- * (503) never takes a slot.
  */
 
 /** What a cacheable page reports about its own render, through locals. */
@@ -56,13 +49,6 @@ interface CachedRender {
 
 /** A bound well above the five variants one flag generation can produce. */
 export const renderCacheMaxEntries = 16;
-
-/**
- * The price pages' own bound (E11.6-10): the hot pages of a referral spike
- * and their variants, at a few tens of kilobytes each, so a few megabytes at
- * most of the app's memory.
- */
-export const priceRenderCacheMaxEntries = 64;
 
 export interface RenderCache {
   get(key: string): CachedRender | undefined;
@@ -147,8 +133,6 @@ export interface RenderCacheRequest {
 
 export interface RenderCacheDependencies {
   readonly cache: RenderCache;
-  /** The service × market price pages' own cache (E11.6-10). */
-  readonly priceCache: RenderCache;
   readonly documents?: Readonly<Record<DocumentKind, RenderCache>>;
   readonly flags: () => Promise<readonly Flag[]>;
   readonly referral: Pick<ReferralCaptureService, 'capture' | 'signRef'>;
@@ -159,11 +143,6 @@ function toHeaders(entries: readonly (readonly [string, string])[]): Headers {
   for (const [name, value] of entries) headers.append(name, value);
   return headers;
 }
-
-// `/prices/{service}/{country}`: two lower-case kebab-case segments, exactly
-// the paths the price route can answer with a page.
-const servicePricePath =
-  /^\/prices\/[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 export const documentKinds = ['trust', 'legal', 'rules', 'partners'] as const;
 type DocumentKind = (typeof documentKinds)[number];
@@ -181,10 +160,9 @@ function documentKind(path: string): DocumentKind | null {
 // The Astro Node static handler used the send library's default cache header.
 export const documentCacheControl = 'public, max-age=0';
 
-function cacheRoute(url: URL): 'landing' | 'leaderboard' | 'prices' | null {
+function cacheRoute(url: URL): 'landing' | 'leaderboard' | null {
   if (url.pathname === '/') return 'landing';
   if (url.pathname === '/leaderboard') return 'leaderboard';
-  if (servicePricePath.test(url.pathname)) return 'prices';
   return null;
 }
 
@@ -211,24 +189,21 @@ export async function serveCachedRender(
 
   const flags = await dependencies.flags();
   const generation = landingFlagGeneration(flags);
-  // A price page carries the landing's signed referral field (D1, E4-02).
   const field =
-    route === 'landing' || route === 'prices'
+    route === 'landing'
       ? landingReferralField(dependencies.referral, request.url, flags)
       : null;
   if (field !== null && !signedFieldPattern.test(field)) return next();
   const key = [
-    route === 'prices' || documentCache !== undefined ? path : route,
+    documentCache !== undefined ? path : route,
     request.locals.pageLanguage?.language ?? 'en',
     request.locals.pageLanguage?.published.join(',') ?? '',
     field === null ? 'plain' : 'field',
     request.url.searchParams.has('ref') ? 'ref' : 'no-ref',
     generation,
   ].join('|');
-  const cache =
-    documentCache ??
-    (route === 'prices' ? dependencies.priceCache : dependencies.cache);
 
+  const cache = documentCache ?? dependencies.cache;
   const cached = cache.get(key);
   if (cached !== undefined) {
     const body = cached.parts.join(field ?? '');

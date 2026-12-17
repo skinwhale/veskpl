@@ -1,6 +1,5 @@
 import { seoCopy } from '../copy/seo.ts';
 import { compareRulesRevisions, type RulesRevision } from './giveaway/rules.ts';
-import { languageRoute } from './languages/routes.ts';
 
 export const siteOrigin = 'https://valstara.com';
 export const organisationId = `${siteOrigin}/#organization`;
@@ -11,9 +10,6 @@ export const socialPageKinds = [
   'legal',
   'campaign',
   'rules',
-  // E11.6-10: the price pages. Each has its own card from E11.6-14; a ledger
-  // URL that publishes no page takes this typed fallback.
-  'prices',
 ] as const;
 export type SocialPageKind = (typeof socialPageKinds)[number];
 
@@ -31,11 +27,6 @@ export function socialPageKind(pathname: string): SocialPageKind {
   if (path === '/giveaway/rules' || path.startsWith('/giveaway/rules/')) {
     return 'rules';
   }
-  if (path === '/prices' || path.startsWith('/prices/')) return 'prices';
-  // E11.6-13: the methodology and the monthly reports are price pages too.
-  if (path === '/price-index' || path.startsWith('/price-index/')) {
-    return 'prices';
-  }
   return 'campaign';
 }
 
@@ -45,17 +36,6 @@ function socialImageKey(pathname: string): string {
 
 export function socialImageUrl(pathname: string): string {
   return `${siteOrigin}/images/og/${socialImageKey(socialPathname(pathname))}.png`;
-}
-
-export function localizedPriceCardLanguage(output: string) {
-  const key = /^images\/og\/([A-Za-z0-9_-]+)\.png$/u.exec(output)?.[1];
-  if (key === undefined) return null;
-  const pathname = Buffer.from(key, 'base64url').toString('utf8');
-  if (socialImageKey(pathname) !== key) return null;
-  const route = languageRoute(pathname);
-  return route !== null && socialPageKind(route.path) === 'prices'
-    ? route.language
-    : null;
 }
 
 export function socialFallbackImageUrl(kind: SocialPageKind): string {
@@ -166,22 +146,12 @@ export function routeFromPageFile(file: string): string | null {
 
 /**
  * The sitemap index (E11.6-10): `/sitemap.xml` lists these child sitemaps.
- * `pages` holds the site's own routes, exactly as `/sitemap.xml` did before;
- * `pricesServiceMarket` the generated service × market price pages. Each
- * kind of hub has its own (E11.6-12): `/prices`, the service hubs and the
- * market hubs, each dated from the newest verification it shows. The monthly
- * reports have their own (E11.6-13), each dated by its snapshot's build.
  * The Trust Ledger's (E11.8-01) is the one served on request
  * (src/pages/sitemaps/trust-ledger.xml.ts): it lists `/trust-ledger` only
  * while `trust_ledger.page` is on and an entry is committed.
  */
 export const childSitemaps = {
   pages: '/sitemaps/pages.xml',
-  pricesServiceMarket: '/sitemaps/prices-service-market.xml',
-  pricesIndex: '/sitemaps/prices-index.xml',
-  pricesServiceHubs: '/sitemaps/prices-service-hubs.xml',
-  pricesMarketHubs: '/sitemaps/prices-market-hubs.xml',
-  priceIndexMonthly: '/sitemaps/price-index-monthly.xml',
   trustLedger: '/sitemaps/trust-ledger.xml',
 } as const;
 
@@ -236,10 +206,6 @@ export function sitemapPaths(
       // The branded error pages are noindex (E11.5-10).
       route !== '/404' &&
       route !== '/500' &&
-      // The price routes come from the price data and have their own child
-      // sitemaps (E11.6-10, E11.6-12).
-      route !== '/prices' &&
-      !route.startsWith('/prices/') &&
       // E11.8-01: the Trust Ledger follows its flag, so it is listed only in
       // its own child sitemap, served on request.
       route !== '/trust-ledger' &&

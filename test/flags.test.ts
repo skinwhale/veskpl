@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,9 +8,10 @@ import { basename, join } from 'node:path';
 import test from 'node:test';
 
 import type { AuditRecordInput } from '../src/server/audit/types.ts';
-import type {
-  CampaignFlagRepository,
-  CampaignFlagRow,
+import {
+  createCampaignFlagRepository,
+  type CampaignFlagRepository,
+  type CampaignFlagRow,
 } from '../src/server/db/campaign-flags.ts';
 import { DatabaseUnavailableError } from '../src/server/db/errors.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
@@ -22,6 +25,7 @@ import {
   createFlagService,
   createFlagServiceWithDependencies,
 } from '../src/server/flags/service.ts';
+import { reportUnregisteredFlags } from '../src/server/flags/boot-report.ts';
 import type { FlagClock } from '../src/server/flags/types.ts';
 
 const defaultDatabaseUrl =
@@ -35,6 +39,7 @@ const migrationDirectory = new URL(
 
 interface DatabaseFixture {
   readonly applicationDatabase: DatabasePool;
+  readonly applicationUrl: string;
   readonly database: DatabasePool;
   dispose(): Promise<void>;
 }
@@ -66,6 +71,13 @@ function createMemoryRepository(): CampaignFlagRepository & {
         const enabled = overrides.get(key);
         return enabled === undefined ? [] : [{ enabled, key }];
       });
+    },
+    async listUnregistered(keys, limit) {
+      return [...overrides.keys()]
+        .filter((key) => !keys.includes(key))
+        .sort()
+        .slice(0, limit)
+        .map((key) => ({ key }));
     },
     async set(key, enabled) {
       overrides.set(key, enabled);
@@ -121,6 +133,7 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
 
   return {
     applicationDatabase: createPool(applicationUrl.toString()),
+    applicationUrl: applicationUrl.toString(),
     database,
     async dispose() {
       await database.close();
@@ -137,7 +150,7 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
   };
 }
 
-test('the code registry declares exactly the eighteen documented keys and defaults', async () => {
+test('the code registry declares exactly the fifteen documented keys and defaults', async () => {
   const featureIndex = await readFile(
     new URL('../docs/features/code-registry.md', import.meta.url),
     'utf8',
@@ -147,7 +160,7 @@ test('the code registry declares exactly the eighteen documented keys and defaul
     ([, key, state]) => [key, state === 'on'] as const,
   );
 
-  assert.equal(campaignFlagKeys.length, 18);
+  assert.equal(campaignFlagKeys.length, 15);
   assert.equal(
     Object.values(campaignFlagRegistry).every(
       (value) => typeof value === 'boolean',
@@ -185,14 +198,13 @@ test('an unregistered key throws without consulting the database', async () => {
   assert.equal(repository.readCount, 0);
 });
 
-// Founder decision 2026-11-29 (E11.6-10, D-092 Q1 B): prices.pages is a named
-// exception to ADR-023's lookup-failure default, so a price pause set during
-// an incident survives a database outage. landing.offers is the second (founder,
-// 2026-12-03), so a wrong hero offer stays hidden during an outage.
-test('a database lookup failure returns every code-declared default except prices.pages and landing.offers, which hide prices', async () => {
+test('a database lookup failure returns every code-declared default', async () => {
   const repository: CampaignFlagRepository = {
     async list() {
       throw new DatabaseUnavailableError(new Error('database stopped'));
+    },
+    async listUnregistered() {
+      throw new Error('not used');
     },
     async set() {
       throw new Error('not used');
@@ -203,17 +215,10 @@ test('a database lookup failure returns every code-declared default except price
   assert.deepEqual(
     await service.list(),
     campaignFlagKeys.map((key) => ({
-      enabled:
-        key === 'prices.pages' || key === 'landing.offers'
-          ? false
-          : campaignFlagRegistry[key],
+      enabled: campaignFlagRegistry[key],
       key,
     })),
   );
-  assert.equal(campaignFlagRegistry['prices.pages'], true);
-  assert.equal(await service.isEnabled('prices.pages'), false);
-  assert.equal(campaignFlagRegistry['landing.offers'], true);
-  assert.equal(await service.isEnabled('landing.offers'), false);
   assert.equal(campaignFlagRegistry['site.languages'], false);
   assert.equal(await service.isEnabled('site.languages'), false);
 });
@@ -543,5 +548,191 @@ test('an audit insertion failure leaves the persisted flag unchanged', async () 
   } finally {
     await fixture.applicationDatabase.close();
     await fixture.dispose();
+  }
+});
+
+const bootNotice = 'Could not check for unregistered campaign flags at boot.';
+
+function captureBootReport(
+  listUnregistered: CampaignFlagRepository['listUnregistered'],
+) {
+  const lines: string[] = [];
+  let closed = 0;
+  const run = (
+    startTimer?: NonNullable<
+      Parameters<typeof reportUnregisteredFlags>[1]
+    >['startTimer'],
+  ) =>
+    reportUnregisteredFlags('unused', {
+      open: () => ({
+        repository: { listUnregistered },
+        async close() {
+          closed += 1;
+        },
+      }),
+      write: (line) => lines.push(line),
+      startTimer,
+    });
+  return { run, lines, closed: () => closed };
+}
+
+test('the boot report reads only unregistered keys, once, and prints only their names', async () => {
+  let reads = 0;
+  const report = captureBootReport(async (keys, limit) => {
+    reads += 1;
+    assert.deepEqual(keys, Object.keys(campaignFlagRegistry));
+    assert.equal(limit, 100);
+    return [
+      { key: 'landing.offers', enabled: true, updatedBy: 'operator' },
+      { key: 'prices.pages', enabled: false },
+    ];
+  });
+  await report.run();
+  assert.equal(reads, 1);
+  assert.deepEqual(report.lines, [
+    'Unregistered campaign flags: landing.offers, prices.pages',
+  ]);
+  assert.equal(report.closed(), 1);
+});
+
+test('the boot report is silent when the store has no unregistered keys', async () => {
+  const report = captureBootReport(async () => []);
+  await report.run();
+  assert.deepEqual(report.lines, []);
+  assert.equal(report.closed(), 1);
+});
+
+test('a failing store produces one detail-free notice and leaves the exit status alone', async () => {
+  const previousExitCode = process.exitCode;
+  const report = captureBootReport(async () => {
+    throw new Error('internal store detail');
+  });
+  await report.run();
+  assert.deepEqual(report.lines, [bootNotice]);
+  assert.equal(process.exitCode, previousExitCode);
+  assert.equal(report.closed(), 1);
+});
+
+test('a stored prices.pages value changes no registered flag', async () => {
+  const repository = createMemoryRepository();
+  repository.overrides.set('prices.pages', true);
+  const service = createTestFlagService(repository, createAuditRecorder());
+  assert.deepEqual(
+    await service.list(),
+    Object.entries(campaignFlagRegistry).map(([key, enabled]) => ({
+      key,
+      enabled,
+    })),
+  );
+});
+
+test('the boot report writes only flag-shaped keys and counts hidden keys', async () => {
+  const hidden = [
+    'somebody@example.test',
+    '192.0.2.1',
+    'Private.flag',
+    `${'x'.repeat(32)}.flag`,
+    `${'x'.repeat(31)}.${'x'.repeat(31)}.flag`,
+  ].map((key) => ({ key }));
+  const report = captureBootReport(async () => [
+    { key: 'prices.pages' },
+    ...hidden,
+  ]);
+  await report.run();
+  assert.deepEqual(report.lines, [
+    'Unregistered campaign flags: prices.pages | 5 not shown',
+  ]);
+
+  const capped = captureBootReport(async () => [
+    ...hidden,
+    ...Array.from({ length: 95 }, (_, i) => ({ key: `Invalid.flag${i}` })),
+  ]);
+  await capped.run();
+  assert.deepEqual(capped.lines, [
+    'Unregistered campaign flags: 100 not shown | list cut short',
+  ]);
+});
+
+test('the boot deadline closes the store when a read never answers', async () => {
+  let reads = 0;
+  let expire: (() => void) | undefined;
+  let cancelled = false;
+  const report = captureBootReport(() => {
+    reads += 1;
+    return new Promise(() => {});
+  });
+  const pending = report.run((callback, delay) => {
+    assert.equal(delay, 5_000);
+    expire = callback;
+    return () => {
+      cancelled = true;
+    };
+  });
+  assert.equal(reads, 1);
+  assert.ok(expire);
+  expire();
+  await pending;
+  assert.equal(reads, 1);
+  assert.deepEqual(report.lines, [bootNotice]);
+  assert.equal(report.closed(), 1);
+  assert.equal(cancelled, true);
+});
+
+test('PostgreSQL lists only unregistered keys, in key order and within the bound', async (t) => {
+  const fixture = await createDatabaseFixture();
+  t.after(async () => {
+    await fixture.applicationDatabase.close();
+    await fixture.dispose();
+  });
+  const repository = createCampaignFlagRepository(fixture.applicationDatabase);
+  for (const key of [
+    'prices.pages',
+    'placeholder.flag',
+    'signup.enabled',
+    'landing.offers',
+  ])
+    await repository.set(key, true, 'test-operator');
+  assert.deepEqual(await repository.listUnregistered(campaignFlagKeys, 2), [
+    { key: 'landing.offers' },
+    { key: 'placeholder.flag' },
+  ]);
+  assert.deepEqual(await repository.listUnregistered(campaignFlagKeys, 3), [
+    { key: 'landing.offers' },
+    { key: 'placeholder.flag' },
+    { key: 'prices.pages' },
+  ]);
+});
+
+test('the boot report exits cleanly within ten seconds while PostgreSQL holds the flag table lock', async (t) => {
+  const fixture = await createDatabaseFixture();
+  t.after(async () => {
+    await fixture.applicationDatabase.close();
+    await fixture.dispose();
+  });
+  const repository = createCampaignFlagRepository(fixture.applicationDatabase);
+  await repository.set('prices.pages', true, 'test-operator');
+  const locker = await fixture.database.connect();
+  try {
+    await locker.execute({ text: 'BEGIN' });
+    await locker.execute({
+      text: 'LOCK TABLE campaign_flag IN ACCESS EXCLUSIVE MODE',
+    });
+    const { stdout, stderr } = await promisify(execFile)(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        "import { reportUnregisteredFlags } from './src/server/flags/boot-report.ts'; await reportUnregisteredFlags(process.env.DATABASE_URL);",
+      ],
+      {
+        env: { ...process.env, DATABASE_URL: fixture.applicationUrl },
+        timeout: 10_000,
+      },
+    );
+    assert.equal(stdout, '');
+    assert.equal(stderr.trim(), bootNotice);
+  } finally {
+    await locker.execute({ text: 'ROLLBACK' });
+    locker.release();
   }
 });

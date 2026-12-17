@@ -12,20 +12,6 @@ export const supportedLanguages = {
 export type PublishedLanguage = keyof typeof supportedLanguages;
 export type SiteLanguage = 'en' | PublishedLanguage;
 
-/**
- * The flag the language menu shows beside each language (founder,
- * 2026-12-08): a market code with a file in public/images/flags/.
- */
-export const languageFlags: Readonly<Record<SiteLanguage, string>> = {
-  en: 'GB',
-  de: 'DE',
-  fr: 'FR',
-  pl: 'PL',
-  sv: 'SE',
-  it: 'IT',
-  es: 'ES',
-};
-
 export function isSupportedLanguage(code: unknown): code is PublishedLanguage {
   return typeof code === 'string' && Object.hasOwn(supportedLanguages, code);
 }

@@ -4,12 +4,8 @@ import test from 'node:test';
 process.env.CLOUDFLARE_ZONE_NAME = 'velskins.test';
 process.env.SITE_ORIGIN = 'https://velskins.test';
 
-const {
-  browserHeaders,
-  cacheableControl,
-  classifyDirectAttempt,
-  pricePageKinds,
-} = await import('../infra/cloudflare/assert-edge.mjs');
+const { browserHeaders, cacheableControl, classifyDirectAttempt } =
+  await import('../infra/cloudflare/assert-edge.mjs');
 const { hostOf, pageFindings } =
   await import('../infra/cloudflare/assert-live-privacy.mjs');
 const {
@@ -231,27 +227,6 @@ test('only a dropped or refused direct connection counts as an unreachable origi
     assert.equal(classifyDirectAttempt(outcome), true, outcome);
   for (const outcome of ['connected', 'error ECONNRESET'])
     assert.equal(classifyDirectAttempt(outcome), false, outcome);
-});
-
-test('one route of each price page kind is picked from the sitemaps, English first', () => {
-  const kinds = pricePageKinds([
-    '/',
-    '/de/prices/netflix/germany',
-    '/prices',
-    '/prices/netflix',
-    '/prices/countries/germany',
-    '/prices/netflix/germany',
-    '/price-index',
-    '/price-index/2026-11',
-  ]);
-  assert.deepEqual(kinds, {
-    'prices hub': '/prices',
-    'service hub': '/prices/netflix',
-    'country hub': '/prices/countries/germany',
-    'service × country page': '/prices/netflix/germany',
-    'price index': '/price-index',
-    'price index month': '/price-index/2026-11',
-  });
 });
 
 test('a clean page has no privacy findings', () => {

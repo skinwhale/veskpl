@@ -17,29 +17,12 @@ export const landingCopy = {
       'Gå med i väntelistan för Valstara, som säljer digitala varor direkt och står bakom dem med Trippelgarantin.',
   },
   hero: {
-    heading: (discount: DiscountRange) =>
-      `${discount.minimum}–${discount.maximum}\u00a0% rabatt på abonnemang och AI-verktyg`,
     headingWithoutOffers: 'Abonnemang och AI-verktyg till lägre pris',
-    leadProviders: ['ChatGPT', 'Netflix', 'Spotify'],
-    lead: (providers: readonly string[], more: number) =>
-      `${providers.join(', ')} och ${more}+ andra produkter under ordinarie pris, alla\u00a0skyddade av vår Trippelgaranti. Vi löser problemet, ersätter produkten eller betalar tillbaka pengarna.`,
     note: 'Gratis att gå med. Du behöver inget betalkort.',
     earlyAccess: (members: string, referrals: number) =>
       `Tidig tillgång för de första ${members} medlemmarna, eller för alla som får ${referrals} ${referrals === 1 ? 'vän' : 'vänner'} att gå med.`,
     earlyAccessWithoutReferrals: (members: string) =>
       `Tidig tillgång för de första ${members} medlemmarna.`,
-    cards: {
-      name: (service: string, plan: string) => `${service} ${plan}`,
-      terms: (shortest: number, longest: number) =>
-        shortest === longest
-          ? `${longest} ${longest === 1 ? 'månad' : 'månader'}`
-          : `${shortest}–${longest} månader`,
-      discount: (percent: number) => `${percent}\u00a0% rabatt`,
-      more: (count: number, discount: DiscountRange) =>
-        `Över ${count} varumärken till ${percentRange(discount)} under ordinarie pris`,
-      moreWithoutOffers: (count: number) => `Över ${count} varumärken`,
-      guarantee: 'Varje beställning omfattas av vår Trippelgaranti.',
-    },
   },
   form: {
     label: 'E-postadress',
@@ -49,10 +32,6 @@ export const landingCopy = {
   paused: {
     heading: 'Anmälningarna är pausade',
     body: 'Vi tar inte emot nya anmälningar just nu. Titta in igen om en stund. Väntelistan öppnar snart igen.',
-  },
-  catalogue: {
-    heading: 'Det här kan du köpa vid lanseringen.',
-    body: 'AI-verktyg, streaming, designappar och säkerhet, allt från en och samma säljare.',
   },
   seller: {
     heading: 'Du köper direkt av oss',
@@ -238,8 +217,6 @@ export const landingCopy = {
     },
   },
   final: {
-    heading: (discount: DiscountRange) =>
-      `Få ${percentRange(discount)} rabatt på ordinarie pris när vi öppnar`,
     headingWithoutOffers: 'Gå med i Valstaras väntelista',
     launch: (publicLaunch: string) =>
       `Vi öppnar för alla den ${publicLaunch}. Gå med så mejlar vi dig.`,

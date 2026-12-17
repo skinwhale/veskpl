@@ -46,7 +46,7 @@ const contentPath = join(
 const buildPath = join(projectRoot, 'node_modules', '.bin', 'astro');
 
 async function buildFixture(changeContent) {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-rules-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-rules-'));
   try {
     await cp(join(projectRoot, 'src'), join(root, 'src'), { recursive: true });
     await cp(join(projectRoot, 'public'), join(root, 'public'), {
@@ -56,22 +56,15 @@ async function buildFixture(changeContent) {
       join(projectRoot, 'astro.config.mjs'),
       join(root, 'astro.config.mjs'),
     );
-    // E11.6-10: the build bundles the price data and the price-index
-    // package's site-importable parts (scripts/ci/app-build.mjs), and since
-    // E11.6-11 the Valstara prices.
     for (const input of [
       'config/campaign.json',
-      'config/catalogue.json',
+
       'config/languages.json',
-      'config/markets.json',
-      'config/valstara-prices.json',
+
       // E11.7-05: the partner application's code blocklist.
       'config/partner-code-blocklist.json',
       // E11.8-02: the source report's UTM convention.
       'config/utm-convention.json',
-      'data/price-index',
-      'packages/price-index/src/publish',
-      'packages/price-index/src/schema',
     ]) {
       await cp(join(projectRoot, input), join(root, input), {
         recursive: true,

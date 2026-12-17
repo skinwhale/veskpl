@@ -7,7 +7,6 @@ import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
 
-import landingHero from '../src/content/landing-hero.json' with { type: 'json' };
 import { landingCopy } from '../src/copy/landing.ts';
 import { layoutCopy } from '../src/copy/layout.ts';
 import {
@@ -46,7 +45,6 @@ const memberLimit = accessWindowBands.find(
   ({ window }) => window === 'wave-1',
 ).maximumVerificationOrder;
 const closeCopy = {
-  // This suite's app has no database, so landing.offers is off.
   heading: landingCopy.final.headingWithoutOffers,
   launch: landingLaunchLine(),
   // S-02 (founder, 2026-12-08): the note says only that joining is free; the
@@ -1174,7 +1172,7 @@ test('the header Join focuses the email after scrolling to #join on a short view
   for (const motion of [true, false]) {
     const { context, page } = await openLanding({
       width: 390,
-      height: 360,
+      height: 240,
       motion,
     });
     try {
@@ -1260,10 +1258,6 @@ test('every closing string matches the approved designs and comes from the copy 
     frameCopy.faqQuestions,
   );
   assert.equal(closeCopy.heading, 'Join the Valstara waitlist');
-  assert.equal(
-    landingCopy.final.heading(landingHero.discount).replaceAll('\u2060', ''),
-    'Get 40–80% off retail prices when we open',
-  );
   assert.equal(landingCopy.form.submit, closeCopy.action);
   assert.equal(landingHeroNote(), closeCopy.note);
   assert.equal(landingEarlyAccessLine(true), closeCopy.earlyAccess);

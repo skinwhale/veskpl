@@ -6,11 +6,6 @@ export const campaignFlagRegistry = Object.freeze({
   'survey.enabled': true,
   'member.dashboard': true,
   'email.broadcast': false,
-  // E11.6-10: every price route; off answers 503 (docs/features/price-index.md).
-  'prices.pages': true,
-  // E11.6-11: the Valstara price on the price pages. Off until the founder
-  // turns it on, because a Valstara price shown is a public price commitment.
-  'prices.valstara_comparison': false,
   // The partner programme incident lever. Off pauses applications and
   // defers activation effects (docs/features/partner-programme.md#feature-flag).
   'partners.enabled': true,
@@ -39,10 +34,6 @@ export const campaignFlagRegistry = Object.freeze({
   // The enable command refuses until E11.8-07 records the lawyer's reviewed
   // wording (docs/features/signup.md#the-waitlist-at-13-and-over-e118-06).
   'waitlist.age_13': false,
-  // The hero's prices and discounts, and the 40–80% claim beside them
-  // (founder, 2026-12-03). On by the founder's instruction; off, the landing
-  // page names the products with no price, discount or range.
-  'landing.offers': true,
   'site.languages': false,
 } as const);
 

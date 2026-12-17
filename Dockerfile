@@ -16,7 +16,6 @@ FROM dependencies AS build
 COPY astro.config.mjs tsconfig.json ./
 COPY src ./src
 COPY public ./public
-COPY scripts/ci/provider-showcase-check.ts ./scripts/ci/provider-showcase-check.ts
 COPY scripts/ci/seo-build-check.ts ./scripts/ci/seo-build-check.ts
 COPY scripts/ci/language-check.ts ./scripts/ci/language-check.ts
 # E11.7-11: the partner kit's content and folder checks run before the build.
@@ -30,15 +29,8 @@ COPY scripts/ci/trust-ledger-check.ts ./scripts/ci/trust-ledger-check.ts
 # build, with the forbidden-copy list.
 COPY scripts/ci/weekly-notes-check.ts ./scripts/ci/weekly-notes-check.ts
 COPY scripts/forbidden-copy.json ./scripts/forbidden-copy.json
-# E11.6-10: the price pages bundle the price data and the price-index
-# package's two site-importable parts (ADR-033); scripts/ci/app-build.mjs
-# lists the same inputs. E11.6-11 adds the Valstara prices, and E11.8-02 the
-# UTM convention the source report bundles.
-COPY config/catalogue.json config/markets.json config/valstara-prices.json config/partner-code-blocklist.json config/utm-convention.json config/trust-ledger-privacy-reviews.json config/languages.json ./config/
+COPY config/partner-code-blocklist.json config/utm-convention.json config/trust-ledger-privacy-reviews.json config/languages.json ./config/
 COPY config/campaign.json ./config/campaign.json
-COPY data/price-index ./data/price-index
-COPY packages/price-index/src/publish ./packages/price-index/src/publish
-COPY packages/price-index/src/schema ./packages/price-index/src/schema
 RUN npm run build
 
 FROM dependencies AS production-dependencies

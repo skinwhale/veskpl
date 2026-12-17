@@ -3,19 +3,11 @@ import Container from '../components/container.astro';
 import Icon from '../components/icon.astro';
 import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
-import HeroPriceCards from '../components/landing/hero-price-cards.astro';
-import ProductsSection from '../components/landing/products-section.astro';
 import GuaranteeSection from '../components/landing/guarantee-section.astro';
-import GuaranteeText from '../components/landing/guarantee-text.astro';
 import SellerSection from '../components/landing/seller-section.astro';
 import StepsSection from '../components/landing/steps-section.astro';
 import RewardsSection from '../components/landing/rewards-section.astro';
-import landingHeroContent from '../content/landing-hero.json';
-import { svgIntrinsicSize } from '../components/provider-banner.ts';
-import { checkHeroLead, parseLandingHero } from '../content/landing-hero.ts';
 import { resolveSupportPhoto } from '../content/support-photo.ts';
-import providerData from '../content/provider-showcase.json';
-import type { Provider } from '../content/provider-showcase.ts';
 import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
 import SignupForm from '../islands/SignupForm.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -31,8 +23,6 @@ import { campaignFlagRegistry } from '../server/flags/registry.ts';
 import { giveawayBoxPolicy } from '../server/giveaway/age-policy.ts';
 import { landingGiveaway } from '../server/giveaway/landing-presentation.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
-import { bundledPriceSite } from '../server/prices/bundled.ts';
-import { resolveHeroCards } from '../server/prices/hero.ts';
 import {
   ladderPresentationFor,
   landingEarlyAccessLine,
@@ -61,42 +51,9 @@ const giveawayEnabled = enabled('giveaway.open');
 const ageThirteen = enabled('waitlist.age_13');
 const leaderboardEnabled = enabled('leaderboard.public');
 const rules = giveawayEnabled ? currentRules() : null;
-const providers = providerData as Provider[];
-// The logos' declared sizes, bundled at build time, so each hero image
-// reserves its box before it loads (no layout shift).
-const logoSources = import.meta.glob<string>('/public/images/providers/*.svg', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
-// The three cards of three products. No price, discount or discount range
-// renders while landing.offers is off.
-const offersOn = enabled('landing.offers');
-const heroContent = parseLandingHero(landingHeroContent, providers);
-const heroCards = resolveHeroCards({
-  site: bundledPriceSite(Astro.locals.pageLanguage),
-  content: heroContent,
-  providers,
-  offersOn,
-  logoSize: (logo) => {
-    const source = logoSources[`/public${logo}`];
-    return source === undefined ? null : svgIntrinsicSize(source);
-  },
-});
 const ladder = ladderPresentationFor(Astro.locals.pageLanguage);
 const heroNote = landingHeroNote(ladder);
 const earlyAccessLine = landingEarlyAccessLine(referralEnabled, ladder);
-checkHeroLead(landingCopy.hero.leadProviders, providers);
-const heroHeading = offersOn
-  ? landingCopy.hero.heading(heroContent.discount)
-  : landingCopy.hero.headingWithoutOffers;
-const heroLeadLine = landingCopy.hero.lead(
-  landingCopy.hero.leadProviders,
-  heroContent.moreProducts,
-);
-const closeHeading = offersOn
-  ? landingCopy.final.heading(heroContent.discount)
-  : landingCopy.final.headingWithoutOffers;
 const rewards = landingRewardLadder(ladder);
 const boxPolicy =
   rules &&
@@ -183,17 +140,14 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
           {
             /*
             The centred hero and its first-paint entrance, on E11.5-11i's
-            data-enter rules: the H1 (0), the lead (1), the note (2), then the
+            data-enter rules: the H1 (0), the note (2), then the
             form (3). The H1 and the form only rise, so they are visible and
-            usable from first paint. The frame never waits.
+            usable from first paint.
           */
           }
           <h1 id="landing-title" data-enter="shift" style="--enter-index: 0">
-            {heroHeading}
+            {landingCopy.hero.headingWithoutOffers}
           </h1>
-          <p class="landing-hero__body" data-enter style="--enter-index: 1">
-            <GuaranteeText text={heroLeadLine} />
-          </p>
           {
             signupEnabled ? (
               <>
@@ -225,19 +179,8 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
             )
           }
         </div>
-        {
-          /*
-            The three cards of products and the lines around them, on the
-            hero's own ground (2026-12-08: no midnight panel).
-          */
-        }
-        <div class="landing-hero__frame">
-          <HeroPriceCards hero={heroCards} />
-        </div>
       </Container>
     </section>
-
-    <ProductsSection providers={providers} />
 
     <SellerSection />
 
@@ -250,7 +193,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       {giveaway}
       {referralEnabled}
       {leaderboardEnabled}
-      discount={offersOn ? heroContent.discount : null}
+      discount={null}
     />
 
     <FaqSection items={faqItems} photo={supportPhoto} />
@@ -258,7 +201,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     {
       signupEnabled && (
         <CloseSection
-          heading={closeHeading}
+          heading={landingCopy.final.headingWithoutOffers}
           launch={landingLaunchLine(ladder)}
           note={heroNote}
         >
@@ -302,9 +245,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
   }
   /*
     The centred hero on the redesign container (at most 1280px, 24px gutters).
-    The H1, the lead, the note and the form stand centred in one column; the
-    frame of product cards spans the container under them. The hero takes its
-    natural height.
+    The H1, the note and the form stand centred in one column.
   */
   .landing-hero {
     --container-max: var(--redesign-container-max);
@@ -451,7 +392,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
   */
   /*
     The hero's vertical rhythm (founder, 2026-12-04): each step down the
-    column, title, lead, note and form, has room of its own, and the
+    column, title, note and form, has room of its own, and the
     widths from 48rem take the larger steps.
   */
   .landing-hero h1 {
@@ -463,16 +404,6 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     letter-spacing: var(--tracking-display);
     text-wrap: balance;
   }
-  /* Under .landing-hero so it outranks the page's paragraph reset. */
-  .landing-hero .landing-hero__body {
-    max-inline-size: calc(var(--space-10) * 9);
-    margin-block-start: var(--space-2);
-    color: var(--ink-600);
-    font-size: var(--step-2);
-    line-height: var(--leading-2);
-    text-wrap: balance;
-    text-rendering: geometricPrecision;
-  }
   /* The form, or the paused panel in its place, at most 560px wide. */
   .landing-hero :global(valstara-signup-form),
   .landing-paused {
@@ -481,7 +412,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     margin-block-start: var(--space-2);
   }
   /*
-    The lead, the note and the field hint render at their exact scaled size,
+    The note and the field hint render at their exact scaled size,
     not a hinted whole-pixel one, so these centred lines keep their place
     when the web font swaps in (D-108).
   */
@@ -514,10 +445,6 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 
   .landing-hero .landing-hero__note + :global(valstara-signup-form) {
     margin-block-start: var(--space-1);
-  }
-  /* The product cards stand on the hero's ground, under the form. */
-  .landing-hero__frame {
-    margin-block-start: var(--space-5);
   }
   /*
     The paused panel (state 17, Hero.dc.html, E11.5-11m) is the signup
@@ -575,16 +502,8 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     .landing-hero h1 {
       margin-block-start: var(--space-4);
     }
-    .landing-hero__frame {
-      margin-block-start: var(--space-8);
-    }
     .landing-hero .landing-hero__note {
       margin-block-start: var(--space-5);
-    }
-    .landing-hero .landing-hero__body {
-      margin-block-start: var(--space-3);
-      font-size: var(--step-3);
-      line-height: var(--leading-3);
     }
     .landing-paused {
       padding: var(--space-4);

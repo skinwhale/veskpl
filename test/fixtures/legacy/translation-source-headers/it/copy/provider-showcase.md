@@ -1,1 +1,0 @@
-- Source: `src/copy/provider-showcase.ts` (English blob `655dd068d7b9a8af66b1799742f5b07da70e5873`)

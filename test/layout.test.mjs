@@ -165,7 +165,6 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
       ['company', '/guarantee', 'Guarantee'],
       ['company', '/about', 'About'],
       ['company', '/legit', 'Is Valstara legit?'],
-      ['company', '/prices', 'Price index'],
       ['company', '/partners', 'Partners'],
       ['legal', '/privacy', 'Privacy'],
       ['legal', '/terms', 'Terms'],
@@ -187,7 +186,6 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
     assert.ok(label.length > 0, `${href} has a label`);
   }
   assert.deepEqual(layoutCopy.footerGroups, [
-    { id: 'products', heading: 'Products' },
     { id: 'company', heading: 'Company' },
   ]);
   assert.deepEqual(layoutCopy.trustLedgerFooterLink, {
@@ -208,12 +206,11 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
   assert.match(source, /skipToContent:\s*'[^']+'/u);
 });
 
-test('the header copy carries five landing anchors and the Join action', async () => {
+test('the header copy carries four landing anchors and the Join action', async () => {
   const { layoutCopy } = await import('../src/copy/layout.ts');
   assert.deepEqual(
     layoutCopy.headerLinks.map((link) => [link.anchor, link.label]),
     [
-      ['#products', 'Products'],
       ['#guarantee', 'Triple Guarantee'],
       ['#how', 'How to join'],
       ['#rewards', 'Rewards'],
@@ -296,8 +293,7 @@ test('every language fits its header Join label inside the fixed-width button', 
 });
 
 test('below 64rem the language button sits in the bar with its code, and the menu panel lists no languages', async () => {
-  // Founder, 2026-12-12 (option A): the language button shows the flag and
-  // the language code on phones; the hamburger panel no longer lists them.
+  // The button shows the code wherever it showed only a flag.
   const source = await layoutSource();
   const mobilePanel = source.slice(
     source.indexOf('id="site-mobile-menu"'),
@@ -309,10 +305,10 @@ test('below 64rem the language button sits in the bar with its code, and the men
     source,
     /<span class="site-language-toggle__code" aria-hidden="true">\s*\{currentLanguage\.code\}\s*<\/span>/u,
   );
-  // The menu is no longer hidden below 64rem, and the code hides from 64rem.
+  // The menu is no longer hidden below 64rem, and the code hides from 80rem.
   assert.doesNotMatch(source, /\.site-language-menu \{\s*display: none;/u);
   assert.match(
     source,
-    /@media \(min-width: 64rem\) \{\s*\.site-language-toggle__code \{\s*display: none;/u,
+    /@media \(min-width: 80rem\) \{\s*\.site-language-toggle__code \{\s*display: none;/u,
   );
 });

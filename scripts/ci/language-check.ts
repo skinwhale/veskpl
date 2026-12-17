@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { marketsFileSchema } from '../../packages/price-index/src/schema/markets.ts';
 import { emailTemplates } from '../../src/server/email/template-copy.ts';
 import {
   readPublishedLanguages,
@@ -32,7 +31,7 @@ export async function checkTranslationSources(root: string): Promise<void> {
       const path = join(directory, file);
       const markdown = await readFile(join(root, path), 'utf8');
       const [, source, recorded] =
-        /^- Source: `(src\/(?:copy|content)\/[\w./-]+|config\/markets\.json)` \(English blob `([a-f0-9]{40})`\)\r?$/mu.exec(
+        /^- Source: `(src\/(?:copy|content)\/[\w./-]+)` \(English blob `([a-f0-9]{40})`\)\r?$/mu.exec(
           markdown,
         ) ?? [];
       if (
@@ -226,19 +225,11 @@ export async function checkLanguageCompleteness(root: string): Promise<void> {
     JSON.parse(await readFile(join(root, 'config/languages.json'), 'utf8')),
   );
   if (published.length === 0) return;
-  const [english, contentFiles, marketSource] = await Promise.all([
+  const [english, contentFiles] = await Promise.all([
     englishCopyModules(root),
     englishContentFiles(root),
-    readFile(join(root, 'config/markets.json'), 'utf8'),
   ]);
-  const { markets } = marketsFileSchema.parse(JSON.parse(marketSource));
   for (const language of published) {
-    for (const market of markets) {
-      if (market.names?.[language] === undefined)
-        throw new Error(
-          `Missing ${language} market name for ${market.code} in config/markets.json`,
-        );
-    }
     const translated = await readLanguageCopy(root, language);
     // The site has an email copy module. Copy-only check fixtures may omit it.
     if (Object.hasOwn(english, 'email'))

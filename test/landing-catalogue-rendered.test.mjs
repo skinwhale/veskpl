@@ -17,19 +17,14 @@ import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
 
-import { landingCopy } from '../src/copy/landing.ts';
 import { waveOneReferralThreshold } from '../src/server/referral/config.ts';
 import {
   ladderPresentationConfiguration,
   landingReferralProgress,
 } from '../src/server/referral/ladder-presentation.ts';
-import productsShowcase from './fixtures/products-showcase.json' with { type: 'json' };
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
-import {
-  checkRegionLayout,
-  designWidths,
-} from '../scripts/design/layout-checks.mjs';
+import { checkRegionLayout } from '../scripts/design/layout-checks.mjs';
 import { entranceEnded } from './helpers/motion.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
 import { loopIssues } from './helpers/redesign-motion.mjs';
@@ -39,7 +34,7 @@ import {
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 
-// Products follows E11.9-06. Steps follows E11.9-09 and D-121.
+// Steps follows E11.9-09 and D-121.
 const execFileAsync = promisify(execFile);
 const browserContainer = `velskins-landing-catalogue-playwright-${process.pid}`;
 const playwrightImage =
@@ -249,182 +244,7 @@ function measureSteps(page) {
   });
 }
 
-test('Products uses the redesign grid at every width in both themes', async () => {
-  for (const width of [...designWidths, 820, 1023]) {
-    for (const colorScheme of themes) {
-      const { context, page } = await openLanding({ width, colorScheme });
-      const section = page.locator('#products');
-      const where = `${width}px ${colorScheme}`;
-      assert.equal(
-        await section
-          .getByRole('heading', {
-            level: 2,
-            name: `${landingCopy.catalogue.heading} ${landingCopy.catalogue.body}`,
-            exact: true,
-          })
-          .count(),
-        1,
-        where,
-      );
-      const cards = section.locator('article');
-      assert.deepEqual(
-        await cards.evaluateAll((items) => items.map((item) => item.id)),
-        Object.keys(productsShowcase),
-        where,
-      );
-      assert.equal(await section.locator('img').count(), 31, where);
-      assert.equal(
-        await section.locator('img[alt*="Perplexity" i]').count(),
-        0,
-        where,
-      );
-      assert.equal(
-        await page
-          .locator('#catalogue, .provider-rail, [data-provider-banner]')
-          .count(),
-        0,
-        where,
-      );
-      const layout = await section.evaluate((element) => {
-        const { document, getComputedStyle } = globalThis;
-        const box = (item) => item.getBoundingClientRect().toJSON();
-        const split = element.querySelector('.products__split');
-        const heading = split.querySelector('h2');
-        const style = getComputedStyle(element);
-        const groups = [...split.querySelectorAll('article')];
-        const tokenProbe = document.createElement('span');
-        const resolved = (property, token) => {
-          tokenProbe.style[property] = `var(--${token})`;
-          return getComputedStyle(tokenProbe)[property];
-        };
-        element.append(tokenProbe);
-        const result = {
-          viewport: document.documentElement.clientWidth,
-          scrollWidth: document.documentElement.scrollWidth,
-          minHeight: style.minHeight,
-          section: box(element),
-          split: box(split),
-          heading: box(heading),
-          gutter: parseFloat(getComputedStyle(split).columnGap),
-          displaySize: resolved('fontSize', 'text-display-2'),
-          headingSize: getComputedStyle(heading).fontSize,
-          muted: resolved('color', 'ink-600'),
-          mutedHeading: getComputedStyle(heading.querySelector('span')).color,
-          panels: groups.map((group) => {
-            const panel = group.querySelector('ul');
-            return {
-              ground: getComputedStyle(panel).backgroundImage,
-              inBounds: [...panel.querySelectorAll('li')].every((tile) => {
-                const tileBox = box(tile);
-                const panelBox = box(panel);
-                const logo = box(tile.querySelector('img'));
-                return (
-                  tileBox.left >= panelBox.left &&
-                  tileBox.right <= panelBox.right &&
-                  tileBox.top >= panelBox.top &&
-                  tileBox.bottom <= panelBox.bottom &&
-                  logo.left >= tileBox.left &&
-                  logo.right <= tileBox.right &&
-                  logo.top >= tileBox.top &&
-                  logo.bottom <= tileBox.bottom &&
-                  logo.width > 0 &&
-                  logo.height > 0
-                );
-              }),
-              tileShadows: [...panel.querySelectorAll('li')].map(
-                (tile) => getComputedStyle(tile).boxShadow,
-              ),
-            };
-          }),
-          ground: resolved('backgroundImage', 'panel-ground'),
-          tileShadow: resolved('boxShadow', 'shadow-mock'),
-          cards: groups.map(box),
-        };
-        tokenProbe.remove();
-        return result;
-      });
-      const edge = Math.max(24, (layout.viewport - 1280) / 2);
-      near(layout.split.left, edge, `${where} left edge`);
-      near(layout.split.right, layout.viewport - edge, `${where} right edge`);
-      near(
-        layout.heading.left,
-        edge,
-        `${where} heading starts at the left edge`,
-      );
-      assert.equal(layout.scrollWidth, layout.viewport, where);
-      assert.equal(layout.gutter, 24, where);
-      assert.equal(layout.headingSize, layout.displaySize, where);
-      assert.equal(layout.mutedHeading, layout.muted, where);
-      for (const panel of layout.panels) {
-        assert.equal(panel.ground, layout.ground, where);
-        assert.ok(panel.inBounds, `${where} logo tiles fit without clipping`);
-        assert.ok(
-          panel.tileShadows.every((shadow) => shadow === layout.tileShadow),
-          where,
-        );
-      }
-      const [first, second, third, fourth] = layout.cards;
-      if (width >= 1024) {
-        assert.equal(layout.minHeight, '900px', where);
-        assert.ok(layout.section.height >= 900, where);
-        near(
-          first.left,
-          layout.split.left + (layout.split.width + layout.gutter) / 2,
-          `${where} column 7`,
-        );
-        near(first.top, layout.heading.top, `${where} split top`);
-        near(first.top, second.top, `${where} first row`);
-        near(third.top, fourth.top, `${where} second row`);
-        near(first.left, third.left, `${where} first column`);
-        near(second.left, fourth.left, `${where} second column`);
-        near(second.left - first.right, layout.gutter, `${where} card gutter`);
-        near(third.top - first.bottom, layout.gutter, `${where} row gap`);
-        near(
-          fourth.bottom,
-          layout.section.bottom,
-          `${where} Products grid reaches the section bottom`,
-        );
-        near(
-          second.right,
-          layout.split.right,
-          `${where} cards reach the right edge`,
-        );
-      } else {
-        assert.equal(layout.minHeight, '0px', where);
-        let preceding = layout.heading;
-        for (const card of layout.cards) {
-          near(card.left, edge, `${where} stacked left edge`);
-          near(card.right, layout.split.right, `${where} stacked right edge`);
-          near(
-            card.top - preceding.bottom,
-            layout.gutter,
-            `${where} stacked row gap`,
-          );
-          preceding = card;
-        }
-      }
-      await context.close();
-    }
-  }
-});
-
-test('Products stays visible at rest with motion enabled', async () => {
-  const { context, page } = await openLanding({ width: 390, motion: true });
-  await scrollToTop(page, '#products', 0.95);
-  const section = page.locator('#products');
-  assert.equal(
-    await section
-      .locator('[data-reveal], script, [tabindex], a, button, input')
-      .count(),
-    0,
-  );
-  const { products } = await readMotion(page);
-  assert.equal(products.length, 36);
-  assert.ok(products.every(atRestState));
-  await context.close();
-});
-
-test('keyboard traversal reaches the footer, with no stop in Products or Steps', async () => {
+test('keyboard traversal reaches the footer, with no stop in Steps', async () => {
   for (const [width, motion] of [
     [1440, true],
     [1440, false],
@@ -439,7 +259,6 @@ test('keyboard traversal reaches the footer, with no stop in Products or Steps',
         const { body, activeElement } = globalThis.document;
         if (!activeElement || activeElement === body) return null;
         return {
-          inProducts: activeElement.closest('#products') !== null,
           inSteps: activeElement.closest('#how') !== null,
           inFooter: activeElement.closest('footer') !== null,
           id: activeElement.id,
@@ -450,10 +269,6 @@ test('keyboard traversal reaches the footer, with no stop in Products or Steps',
       if (stop.inFooter) break;
     }
     assert.ok(stops.at(-1)?.inFooter, `${width}px reaches the footer`);
-    assert.ok(
-      stops.every(({ inProducts }) => !inProducts),
-      `${width}px Products has no tab stop`,
-    );
     assert.ok(
       stops.every(({ inSteps }) => !inSteps),
       `${width}px Steps has no tab stop with motion ${motion}`,
@@ -614,9 +429,6 @@ test('Steps renders the configured threshold and uses the inbox with referrals o
       'src',
       'public',
       'config',
-      'data/price-index',
-      'packages/price-index/src/publish',
-      'packages/price-index/src/schema',
       'astro.config.mjs',
       'package.json',
       'tsconfig.json',
@@ -711,7 +523,7 @@ test('illustrative progress follows a changed wave 1 threshold in both places', 
   );
 });
 
-// The rest state of Products and the Steps cards.
+// The rest state of the Steps cards.
 function readMotion(page) {
   return page.evaluate(() => {
     const { document, getComputedStyle } = globalThis;
@@ -733,9 +545,6 @@ function readMotion(page) {
       };
     };
     return {
-      products: [
-        ...document.querySelectorAll('#products :is(h2, article, li)'),
-      ].map(state),
       steps: [
         ...document.querySelectorAll(
           '#how :is(h2, li, h3, p, .steps__panel, .steps__mock)',
@@ -805,30 +614,29 @@ test('nothing in "How it works" moves, and the three cards stay at rest as the p
   }
 });
 
-test('under reduced motion nothing in Products or "How it works" moves', async () => {
+test('under reduced motion nothing in "How it works" moves', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openLanding({ width });
     for (const fraction of [0.98, 0.7]) {
-      await scrollToTop(page, '#products article', fraction);
+      await scrollToTop(page, '#how ol > li', fraction);
       const moving = await page.evaluate(
         () =>
           globalThis.document
             .getAnimations()
-            .filter((animation) =>
-              animation.effect?.target?.closest?.('#products, #how'),
-            ).length,
+            .filter((animation) => animation.effect?.target?.closest?.('#how'))
+            .length,
       );
       assert.equal(moving, 0, `${width} nothing animates`);
       await scrollToTop(page, '#how ol > li', 0.98);
       const motion = await readMotion(page);
-      for (const element of [...motion.products, ...motion.steps])
+      for (const element of motion.steps)
         assert.ok(atRestState(element), `${width} at rest`);
     }
     await context.close();
   }
 });
 
-test('with animations unsupported, Products and "How it works" are at rest', async () => {
+test('with animations unsupported, "How it works" is at rest', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openLanding({ width, motion: true });
     await page.addStyleTag({
@@ -837,14 +645,14 @@ test('with animations unsupported, Products and "How it works" are at rest', asy
     for (const fraction of [0.98, 0.5]) {
       await scrollToTop(page, '#how ol > li', fraction);
       const motion = await readMotion(page);
-      for (const element of [...motion.products, ...motion.steps])
+      for (const element of motion.steps)
         assert.ok(atRestState(element), `${width} at rest`);
     }
     await context.close();
   }
 });
 
-test('Products and "How it works" pass WCAG axe in both themes', async () => {
+test('"How it works" passes WCAG axe in both themes', async () => {
   for (const colorScheme of themes) {
     for (const [width, motion] of [
       [1440, false],
@@ -857,7 +665,7 @@ test('Products and "How it works" pass WCAG axe in both themes', async () => {
         motion,
       });
       await page.addScriptTag({ content: axe.source });
-      for (const selector of ['#products', '#how']) {
+      for (const selector of ['#how']) {
         const violations = await page.evaluate(
           async (scope) =>
             (

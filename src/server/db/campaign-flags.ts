@@ -7,6 +7,10 @@ export interface CampaignFlagRow {
 
 export interface CampaignFlagRepository {
   list(keys: readonly string[]): Promise<readonly CampaignFlagRow[]>;
+  listUnregistered(
+    registeredKeys: readonly string[],
+    limit: number,
+  ): Promise<readonly Pick<CampaignFlagRow, 'key'>[]>;
   set(key: string, enabled: boolean, actor: string): Promise<void>;
 }
 
@@ -26,6 +30,20 @@ export function createCampaignFlagRepository(
           values: [keys],
         },
         keys.length,
+      );
+    },
+    async listUnregistered(registeredKeys, limit) {
+      return database.list<Pick<CampaignFlagRow, 'key'>>(
+        {
+          text: `
+            SELECT key
+            FROM campaign_flag
+            WHERE NOT (key = ANY($1::text[]))
+            ORDER BY key
+          `,
+          values: [registeredKeys],
+        },
+        limit,
       );
     },
     async set(key, enabled, actor) {

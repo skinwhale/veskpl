@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DomUtils } from 'htmlparser2';
-import productsShowcase from './fixtures/products-showcase.json' with { type: 'json' };
 import { landingCopy } from '../src/copy/landing.ts';
 import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -18,13 +17,8 @@ import {
   startPriceAuditServer,
 } from './helpers/price-audit.mjs';
 
-import {
-  priceFixtureInputs,
-  priceFixtureSite,
-} from './helpers/price-fixture-site.mjs';
+import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { fixtureLanguage } from './helpers/language-fixture.mjs';
-import { createPriceSite } from '../src/server/prices/site.ts';
-import { readPriceSiteInputs } from '../src/server/prices/files.ts';
 import { publishedLanguages } from '../src/server/languages/config.ts';
 import { languagePath } from '../src/server/languages/routes.ts';
 import { formatLanguageDate } from '../src/server/languages/locale.ts';
@@ -359,231 +353,9 @@ test('landing data claim names email processors without promising exclusive proc
 
 // E11.5-12: the claims audit re-run on the redesigned surfaces.
 
-// The P8 record's provider tables: display name, logo file, brand colour,
-// under the category heading whose v2 token they sit beneath.
-async function p8Providers() {
-  const record = await readFile(
-    join(root, 'test/fixtures/legacy/provider-showcase-confirmations.txt'),
-    'utf8',
-  );
-  const providers = [];
-  let category;
-  for (const line of record.split('\n')) {
-    const heading = /^### .+ — `([a-z_]+)`$/u.exec(line);
-    if (heading) {
-      category = heading[1];
-      continue;
-    }
-    const row =
-      /^\| ([^|]+?) \| `([^`]+)` \| `(#[0-9a-f]{6})` \| [\d,]+ \|(?:\s*([^|]*?)\s*\|)?$/u.exec(
-        line,
-      );
-    if (row && category)
-      providers.push({
-        name: row[1],
-        category,
-        logo: `/images/providers/${row[2]}`,
-        brandColor: row[3],
-        withdrawal: row[4] || null,
-      });
-  }
-  return { record, providers };
-}
-
-function showcaseDrift(p8, showcase) {
-  const key = ({ name, category, logo, brandColor }) =>
-    JSON.stringify({ name, category, logo, brandColor });
-  const recorded = new Set(p8.map(key));
-  const built = new Set(showcase.map(key));
-  return {
-    unconfirmed: showcase.filter((entry) => !recorded.has(key(entry))),
-    missing: p8.filter((entry) => !built.has(key(entry))),
-  };
-}
-
-test('every showcase entry matches a current P8 confirmation and the landing page shows exactly those providers', async () => {
-  const { record, providers } = await p8Providers();
-  const p8 = providers.filter(({ withdrawal }) => withdrawal === null);
-  const withdrawn = providers.filter(({ withdrawal }) => withdrawal !== null);
-  const showcase = JSON.parse(
-    await readFile(join(root, 'src/content/provider-showcase.json'), 'utf8'),
-  );
-  assert.equal(p8.length, 31, 'the P8 record lists 31 current providers');
-  assert.deepEqual(
-    withdrawn.map(({ name, withdrawal }) => [name, withdrawal]),
-    [['Perplexity', 'Withdrawn 2026-11-25 (founder)']],
-  );
-  assert.match(
-    record,
-    /Every provider below is confirmed for the launch catalogue by \*\*Boris Lovrenovic, 2026-10-25\*\*/u,
-  );
-  const auditShowcase = (entries) =>
-    assert.deepEqual(showcaseDrift(p8, entries), {
-      unconfirmed: [],
-      missing: [],
-    });
-  auditShowcase(showcase);
-  assert.deepEqual(
-    showcase.map(({ name }) => name),
-    p8.map(({ name }) => name),
-    'the showcase keeps the P8 order',
-  );
-  for (const entry of showcase) {
-    assert.deepEqual(
-      entry.confirmation,
-      { name: 'Boris Lovrenovic', date: '2026-10-25' },
-      `${entry.name}: catalogue confirmation`,
-    );
-    assert.deepEqual(
-      entry.source,
-      { kind: 'founder-supplied', date: '2026-10-25' },
-      `${entry.name}: logo source`,
-    );
-  }
-  // Planted drift in either direction is reported, so the comparison above
-  // cannot pass over an unconfirmed or a dropped provider.
-  assert.deepEqual(
-    showcaseDrift(p8, [
-      ...showcase.slice(1),
-      { ...showcase[0], name: 'Unconfirmed Provider' },
-    ]).unconfirmed.map(({ name }) => name),
-    ['Unconfirmed Provider'],
-  );
-  assert.deepEqual(
-    showcaseDrift(p8, showcase.slice(1)).missing.map(({ name }) => name),
-    [showcase[0].name],
-  );
-  assert.throws(
-    () => auditShowcase([...showcase, ...withdrawn]),
-    { name: 'AssertionError', message: /Perplexity/u },
-    'the audit rejects a planted provider matching a withdrawn P8 row',
-  );
-
+test('the landing has no final banner', async () => {
   const { body } = await renderLanding();
-  const section =
-    /<section\b[^>]*\bid="products"[^>]*>([\s\S]*?)<\/section>/u.exec(body);
-  assert.ok(section, 'Products is rendered');
-  const groups = [
-    ...section[1].matchAll(
-      /<article\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/article>/gu,
-    ),
-  ];
-  assert.deepEqual(
-    groups.map(([, id]) => id),
-    Object.keys(productsShowcase),
-  );
-  for (const [, id, content] of groups) {
-    const images = [...content.matchAll(/<img\b[^>]*\balt="([^"]+)"[^>]*>/gu)];
-    assert.deepEqual(
-      images.map(([, name]) => name.replaceAll('&amp;', '&')),
-      productsShowcase[id],
-      `#${id} renders just the approved group, once each`,
-    );
-    for (const [tag, name] of images) {
-      const entry = p8.find(
-        (provider) => provider.name === name.replaceAll('&amp;', '&'),
-      );
-      assert.ok(entry && tag.includes(`src="${entry.logo}"`), name);
-    }
-  }
-  assert.equal([...section[1].matchAll(/<img\b/gu)].length, 31);
-  // The founder withdrew in-game currency on 2026-12-03.
-  for (const name of ['World of Warcraft', 'AION2']) {
-    assert.ok(!providers.some((provider) => provider.name === name), name);
-    assert.ok(!body.includes(name), `${name} is not on the landing`);
-  }
-  const logos = new Set(
-    [...body.matchAll(/\/images\/providers\/[a-z0-9-]+\.(?:svg|webp)/gu)].map(
-      ([path]) => path,
-    ),
-  );
-  const confirmedLogos = new Set(p8.map(({ logo }) => logo));
-  assert.deepEqual(
-    [...logos].filter((logo) => !confirmedLogos.has(logo)),
-    [],
-    'every rendered logo is a confirmed P8 file',
-  );
   assert.doesNotMatch(body, /data-final-banner=|class="[^"]*landing-final__/u);
-  const heroProducts = [...body.matchAll(/data-hero-product="([^"]+)"/gu)];
-  assert.ok(heroProducts.length > 0, 'hero products render');
-  for (const [, name] of heroProducts)
-    assert.ok(
-      p8.some((provider) => provider.name === name.replaceAll('&amp;', '&')),
-      `hero product ${name} is a confirmed provider`,
-    );
-});
-
-// The hero (founder, 2026-12-03) publishes prices and discounts. A product
-// with a Valstara price compares it with the plan's published US list price
-// for the same number of months, and its percentage follows from the two.
-// The other percentages are the founder's, read from landing-hero.json. With
-// `landing.offers` off, no price or percentage renders in the hero.
-test('every hero price and discount matches the published price data or the founder record, and none shows with landing.offers off', async () => {
-  const { readPriceSiteInputs } = await import('../src/server/prices/files.ts');
-  const { createPriceSite } = await import('../src/server/prices/site.ts');
-  const inputs = await readPriceSiteInputs(root);
-  const site = createPriceSite(inputs);
-  const record = JSON.parse(
-    await readFile(join(root, 'src/content/landing-hero.json'), 'utf8'),
-  );
-  const market = inputs.markets.markets.find(
-    ({ code }) => code === record.market,
-  );
-  const attribute = (tag, name) =>
-    new RegExp(`\\b${name}="([^"]*)"`, 'u').exec(tag)?.[1] ?? null;
-  const hero = (body) => {
-    const start = body.search(/<section\b[^>]*\bid="join"/u);
-    const end = body.search(/<section\b[^>]*\bid="products"/u);
-    assert.ok(start > 0 && end > start, 'the hero renders');
-    return body.slice(start, end);
-  };
-  const { body } = await renderLanding();
-  const products = [
-    ...hero(body).matchAll(
-      /(<li\b[^>]*\bhero-product\b[^>]*>)([\s\S]*?)<\/li>/gu,
-    ),
-  ];
-  const entries = record.cards.flat();
-  assert.equal(entries.length, 9);
-  assert.equal(products.length, entries.length);
-  for (const [index, [, tag, html]] of products.entries()) {
-    const entry = entries[index];
-    const label = `${entry.service_id} ${entry.plan_id}`;
-    assert.equal(attribute(tag, 'data-hero-service'), entry.service_id, label);
-    assert.equal(attribute(tag, 'data-hero-plan'), entry.plan_id, label);
-    const percent = Number(attribute(tag, 'data-hero-percent'));
-    assert.ok(html.includes(`${percent}% off`), label);
-    assert.ok(
-      percent >= record.discount.minimum && percent <= record.discount.maximum,
-      `${label} is inside the stated range`,
-    );
-    // The hero shows each discount only, never a price (founder,
-    // 2026-12-04).
-    assert.doesNotMatch(html, /\$/u, `${label} shows no price`);
-    if (entry.valstara_price === undefined) {
-      assert.equal(percent, entry.percent, label);
-      continue;
-    }
-    const route = site.route(`/prices/${entry.service_id}/${market.slug}`);
-    assert.ok(route?.kind === 'generated', `${label} is published`);
-    const row = route.rows.find(({ planId }) => planId === entry.plan_id);
-    assert.ok(row, `${label} has a published list price`);
-    assert.equal(row.currency, 'USD', label);
-    const cents = (amount) => Math.round(Number(amount) * 100);
-    const list = (cents(row.amount) * entry.term_months) / 100;
-    const saved = cents(list) - cents(entry.valstara_price);
-    assert.equal(percent, Math.floor((saved * 100) / cents(list)), label);
-  }
-  const off = await renderLanding({
-    flags: [{ key: 'landing.offers', enabled: false }],
-  });
-  assert.doesNotMatch(
-    hero(off.body)
-      .replace(/<(style|script)\b[\s\S]*?<\/\1>/gu, ' ')
-      .replace(/<[^>]+>/gu, ' '),
-    /\$\d|\d% off|\d+–\d+%/u,
-    'no price or discount in the hero with landing.offers off',
-  );
 });
 
 test('E11.5-12: every rendered reward figure matches the referral configuration and its documented source', async () => {
@@ -849,21 +621,16 @@ function checkLocalizedClaims(path, language, english, localized) {
 }
 
 test(
-  'published language claims match the English rules, trust claims and exact source prices',
+  'published language claims match the English rules and trust claims',
   { timeout: 180_000 },
   async (t) => {
-    const fixture = await priceFixtureSite({}, { languageFixture: true });
-    const fixtureSite = createPriceSite(await priceFixtureInputs());
-    const audit = async (buildRoot, languages, site) => {
+    const fixture = await priceFixtureSite({ languageFixture: true });
+    const audit = async (buildRoot, languages) => {
       const { port, dispose } = await startPriceAuditServer({
         root: buildRoot,
         flags: { 'site.languages': true },
       });
       t.after(dispose);
-      const generated = site.routes.filter(
-        (route) => route.kind === 'generated',
-      );
-      assert.ok(generated.length > 0);
       const rulesPath = '/giveaway/rules';
       const claimPaths = [
         rulesPath,
@@ -931,41 +698,16 @@ test(
             );
           }
         }
-        for (const route of generated) {
-          const html = await servedPageText(
-            port,
-            languagePath(language, route.path),
-          );
-          for (const row of route.rows) {
-            const precision = row.amount.split('.')[1]?.length ?? 0;
-            const price = new Intl.NumberFormat(language, {
-              style: 'currency',
-              currency: row.currency,
-              currencyDisplay: 'code',
-              minimumFractionDigits: precision,
-              maximumFractionDigits: precision,
-            }).format(Number(row.amount));
-            assert.ok(
-              html.includes(price),
-              `${language} ${route.path} preserves ${row.currency} and the published amount`,
-            );
-          }
-        }
       }
     };
-    await audit(fixture.root, [fixtureLanguage], fixtureSite);
+    await audit(fixture.root, [fixtureLanguage]);
     const installedLanguages = ['de', 'fr', 'pl', 'sv', 'it', 'es'];
-    const installed = await priceFixtureSite(
-      {},
-      { languageFixture: installedLanguages },
-    );
-    await audit(installed.root, installedLanguages, fixtureSite);
+    const installed = await priceFixtureSite({
+      languageFixture: installedLanguages,
+    });
+    await audit(installed.root, installedLanguages);
     if (publishedLanguages.length > 0) {
-      await audit(
-        root,
-        publishedLanguages,
-        createPriceSite(await readPriceSiteInputs(root)),
-      );
+      await audit(root, publishedLanguages);
     }
   },
 );

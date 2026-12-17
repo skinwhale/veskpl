@@ -155,38 +155,6 @@ async function assertNeverCached(label, path) {
   );
 }
 
-async function pathsFromSitemaps() {
-  const index = await get('/sitemap.xml');
-  const childMaps = [...index.body.matchAll(/<loc>([^<]+)<\/loc>/gu)].map(
-    (match) => new URL(match[1]).pathname,
-  );
-  const pages = [];
-  for (const child of childMaps) {
-    const map = await get(child);
-    for (const match of map.body.matchAll(/<loc>([^<]+)<\/loc>/gu))
-      pages.push(new URL(match[1]).pathname);
-  }
-  return pages;
-}
-
-// One route of each price page kind (E11.6-10 to E11.6-13).
-export function pricePageKinds(paths) {
-  const english = paths.filter((path) =>
-    /^\/(?:prices|price-index)(?:\/|$)/u.test(path),
-  );
-  const pick = (pattern) => english.find((path) => pattern.test(path));
-  return {
-    'prices hub': pick(/^\/prices\/?$/u),
-    'service hub': pick(/^\/prices\/(?!countries\/)[^/]+\/?$/u),
-    'country hub': pick(/^\/prices\/countries\/[^/]+\/?$/u),
-    'service × country page': pick(
-      /^\/prices\/(?!countries\/)[^/]+\/[^/]+\/?$/u,
-    ),
-    'price index': pick(/^\/price-index\/?$/u),
-    'price index month': pick(/^\/price-index\/[^/]+\/?$/u),
-  };
-}
-
 async function runChecks() {
   // 1. The origin is not reachable except through Cloudflare.
   const addresses = [
@@ -227,7 +195,7 @@ async function runChecks() {
       /^[0-9a-f]{40}$/u.test(landing.headers.get('x-velskins-release') ?? ''),
     `${landing.status} server=${landing.headers.get('server')}`,
   );
-  const redirectPath = '/prices?x=1';
+  const redirectPath = '/terms?x=1';
   const destination = new URL(redirectPath, site).href;
   const plain = await globalThis.fetch(`http://${site.host}${redirectPath}`, {
     redirect: 'manual',
@@ -315,17 +283,6 @@ async function runChecks() {
     `${generation} vary=${landing.headers.get('vary')}`,
   );
 
-  // 4. The same contract on one route of each price page kind.
-  const kinds = pricePageKinds(await pathsFromSitemaps());
-  for (const [kind, path] of Object.entries(kinds)) {
-    if (!path) {
-      check(`${kind}: found in the sitemaps`, false, 'none listed');
-      continue;
-    }
-    await assertCachedTwice(`${kind} ${path}`, path);
-    await assertNeverCached(`${kind} ${path}?ref=`, `${path}?ref=e1205probe`);
-  }
-
   // 5. Static assets.
   const stylesheet = landing.body.match(/\/_astro\/[^"']+\.css/u)?.[0];
   if (stylesheet) {
@@ -340,8 +297,8 @@ async function runChecks() {
   } else {
     check('the landing links a hashed stylesheet', false, 'none found');
   }
-  const image = landing.body.match(/\/images\/providers\/[^"']+\.svg/u)?.[0];
-  if (image) {
+  const image = '/favicon.svg';
+  {
     await get(image);
     const asset = await get(image);
     check(
