@@ -217,11 +217,13 @@ test('Astro remote-image caching uses only the expected policy methods', async (
   assert.doesNotMatch(source, /satisfiesWithoutRevalidation|max-stale/u);
 });
 
-// picomatch advisory 1247710 is allowlisted on the basis that the built server
-// never imports it (D-022). The walk follows every static import, re-export,
-// require() and string-literal dynamic import, comments excluded, from the
-// server entry, resolving each specifier against the module that names it.
-// Two-argument import.meta.resolve needs the flag, so the walk runs in a child.
+// picomatch advisory 1247710 was allowlisted on the basis that the built server
+// never imports it (D-022). The entry was removed after GitHub withdrew the
+// advisory; this check stays as a defence. The walk follows every static
+// import, re-export, require() and string-literal dynamic import, comments
+// excluded, from the server entry, resolving each specifier against the module
+// that names it. Two-argument import.meta.resolve needs the flag, so the walk
+// runs in a child.
 const unreachablePackages = ['picomatch', 'anymatch', 'tinyglobby', 'fdir'];
 const unreachableFiles = ['@astrojs/internal-helpers/dist/create-filter.js'];
 
