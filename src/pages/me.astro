@@ -1,5 +1,4 @@
 ---
-import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
 import { memberStatusCopy as englishMemberStatusCopy } from '../copy/member-status.ts';
 import { surveyCopy as englishSurveyCopy } from '../copy/survey.ts';
 import { verificationCopy as englishVerificationCopy } from '../copy/verification.ts';
@@ -20,14 +19,8 @@ import {
   type GiveawayMemberEntryView,
 } from '../server/giveaway/member-entry.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
-import { couponLadder } from '../server/referral/config.ts';
-import {
-  ladderPresentationFor,
-  landingRewardLadder,
-} from '../server/referral/ladder-presentation.ts';
 import { createReferralService } from '../server/referral/service.ts';
 import { presentReferralStatus } from '../server/referral/status-presentation.ts';
-import { verificationReferralFigures } from '../server/referral/verification-presentation.ts';
 import { dsrCopy as englishDsrCopy } from '../copy/dsr.ts';
 import {
   createMarketingService,
@@ -46,9 +39,6 @@ import { pageCopy } from '../server/languages/copy.ts';
 import LanguageField from '../components/languages/language-field.astro';
 import { localPageHref } from '../server/languages/routes.ts';
 
-const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
 const { memberStatusCopy } = pageCopy(
   Astro.locals.pageLanguage,
   'member-status',
@@ -159,11 +149,10 @@ if (Astro.request.method === 'POST') {
     await database.close();
   }
 }
-const ladder = ladderPresentationFor(Astro.locals.pageLanguage);
 const dashboardView =
   dashboardStatus === null
     ? null
-    : presentReferralStatus(dashboardStatus, ladder);
+    : presentReferralStatus(dashboardStatus, Astro.locals.pageLanguage);
 // Every fact reads its figure from the one shared status presentation; the
 // keys only decide the order. Giveaway entries show only when there is at
 // least one (E11.5-11r decision 1).
@@ -179,10 +168,8 @@ const heldEntries = dashboardStatus?.giveawayEntries ?? 0;
 const showNotEntered = heldEntries === 0 && giveawayView.notEntered;
 const factKeys: readonly DashboardField['key'][] = [
   'subscriberStatus',
-  'accessWindow',
   'ownRank',
   'confirmedReferrals',
-  'earlyAccess',
   ...(heldEntries > 0 || showNotEntered ? (['giveawayEntries'] as const) : []),
 ];
 const facts = factKeys.flatMap((key): DashboardField[] => {
@@ -192,16 +179,9 @@ const facts = factKeys.flatMap((key): DashboardField[] => {
     ? [{ ...field, value: memberStatusCopy.authenticated.notEntered }]
     : [field];
 });
-const ladderFigures =
-  dashboardStatus === null
-    ? null
-    : verificationReferralFigures(dashboardStatus, ladder).ladder;
-const accessWindow = dashboardStatus?.accessWindow ?? null;
 // A figure is mono; a word in its place ("Not currently ranked") is muted.
 const mutedValue = (field: DashboardField) =>
   (field.key === 'ownRank' && dashboardStatus?.ownRank === null) ||
-  (field.key === 'accessWindow' && accessWindow === null) ||
-  (field.key === 'earlyAccess' && !dashboardView?.earlyAccess.inWaveOne) ||
   (field.key === 'giveawayEntries' && showNotEntered);
 // E11.8-06: the marketing switch's wording, and what turning it on asks.
 const marketingWording =
@@ -229,13 +209,6 @@ const referralParts =
           code: referralCode,
         }
       : { base: referralUrl.toString(), query: '', code: '' };
-const meter = ladderFigures?.meter ?? null;
-const firstCouponUnlock = couponLadder.unlocks[0]!;
-const couponChart = landingRewardLadder(ladder).coupon;
-const meterSegments =
-  meter === null
-    ? []
-    : Array.from({ length: meter.span }, (_, index) => index < meter.progress);
 ---
 
 <BaseLayout
@@ -277,10 +250,7 @@ const meterSegments =
                 <p>{memberStatusCopy.authenticated.body}</p>
               </div>
               <dl
-                class:list={[
-                  'member-facts',
-                  facts.length === 6 && 'member-facts--6',
-                ]}
+                class="member-facts"
                 data-enter="shift"
                 style="--enter-index: 1"
               >
@@ -291,22 +261,6 @@ const meterSegments =
                       <dd>
                         <Icon name="check-circle" size="base" />
                         {field.value}
-                      </dd>
-                    ) : field.key === 'accessWindow' &&
-                      accessWindow !== null ? (
-                      <dd>
-                        <data
-                          data-access-wave
-                          data-enter="shift"
-                          style="--enter-index: 2"
-                          value={field.value}
-                          class:list={[
-                            !dashboardView.earlyAccess.inWaveOne &&
-                              'member-fact__muted',
-                          ]}
-                        >
-                          {dashboardView.accessWaveText}
-                        </data>
                       </dd>
                     ) : (
                       <dd
@@ -322,15 +276,6 @@ const meterSegments =
                   </div>
                 ))}
               </dl>
-              <p
-                class="member-access"
-                data-early-access={
-                  dashboardView.earlyAccess.inWaveOne ? 'wave-1' : 'not-yet'
-                }
-              >
-                {dashboardView.earlyAccess.line}{' '}
-                {dashboardView.earlyAccess.timing}
-              </p>
             </Card>
 
             <Card
@@ -403,135 +348,6 @@ const meterSegments =
                   </Button>
                 </template>
               </div>
-              {ladderFigures === null ? null : meter === null ? (
-                <div class="member-well member-meter">
-                  <p class="member-meter__value" data-meter-text>
-                    {ladderFigures.line}
-                  </p>
-                </div>
-              ) : (
-                <div class="member-well member-meter">
-                  <div class="member-meter__top">
-                    <label
-                      class="member-meter__value"
-                      for="member-referral-progress"
-                      data-meter-text
-                    >
-                      {ladderFigures.line}
-                    </label>
-                  </div>
-                  <progress
-                    class="member-meter__native"
-                    id="member-referral-progress"
-                    data-referral-progress
-                    value={meter.progress}
-                    max={meter.span}
-                  />
-                  <span
-                    class="member-meter__track"
-                    aria-hidden="true"
-                    data-meter-track
-                  >
-                    {meterSegments.map((filled) => (
-                      <i
-                        class:list={[
-                          'member-meter__segment',
-                          filled && 'is-filled',
-                        ]}
-                      >
-                        {filled ? <b class="member-meter__fill" /> : null}
-                      </i>
-                    ))}
-                  </span>
-                </div>
-              )}
-            </Card>
-
-            <Card
-              class="member-card member-side"
-              data-member-card="rewards"
-              aria-labelledby="member-rewards-title"
-            >
-              <div class="member-card-head">
-                <span class="member-tile">
-                  <Icon name="gift" size="base" />
-                </span>
-                <h2 class="member-card-title" id="member-rewards-title">
-                  {memberStatusCopy.rewards.heading}
-                </h2>
-              </div>
-              <div class="member-coupon-chart">
-                <strong>{couponChart.firstName}</strong>
-                <ul class="member-coupon-steps" role="list">
-                  {couponChart.firstSteps.map(
-                    ({ count, percent, fraction }) => (
-                      <li
-                        data-coupon-step
-                        aria-label={landingCopy.rewards.couponStep(
-                          count,
-                          percent,
-                        )}
-                      >
-                        <span aria-hidden="true">{percent}</span>
-                        <span
-                          class:list={[
-                            'member-coupon-step',
-                            count <= dashboardView.ladder.confirmedReferrals &&
-                              'is-earned',
-                          ]}
-                          style={`--coupon-fraction: ${fraction}`}
-                          aria-hidden="true"
-                        />
-                        <span aria-hidden="true">{count}</span>
-                      </li>
-                    ),
-                  )}
-                </ul>
-                <p class="member-coupon-scale" aria-hidden="true">
-                  {landingCopy.rewards.couponScale}
-                </p>
-                {couponChart.laterCoupons.length > 0 && (
-                  <ul class="member-coupon-unlocks" role="list">
-                    {couponChart.laterCoupons.map(({ name, count }) => (
-                      <li data-coupon-unlock>
-                        <strong>{name}</strong>
-                        <span>{count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              {dashboardView.coupons.length === 0 ? (
-                <div class="member-well member-rewards-empty">
-                  <p>{memberStatusCopy.rewards.empty(firstCouponUnlock)}</p>
-                </div>
-              ) : (
-                <ul class="member-rewards">
-                  {/* Every coupon is held, and each row says what makes it
-                      usable: an icon, the word and the condition. */}
-                  {dashboardView.coupons.map((coupon) => (
-                    <li
-                      class="member-reward"
-                      data-reward-state="held"
-                      data-coupon={coupon.number}
-                    >
-                      <span class="member-reward__kind">{coupon.label}</span>
-                      <span class="member-reward__state member-reward__state--held">
-                        <Icon name="clock" size="sm" />
-                        {coupon.state}
-                      </span>
-                      <span class="member-reward__tier tabular-figure">
-                        {coupon.percent}
-                      </span>
-                      <p class="member-reward__why">{coupon.condition}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p class="member-rewards-held" data-held-condition>
-                <Icon name="clock" size="sm" />
-                <span>{dashboardView.ladder.held}</span>
-              </p>
             </Card>
 
             <Card
@@ -1582,16 +1398,7 @@ const meterSegments =
     text-wrap: pretty;
   }
 
-  /* The facts: two columns, three from 48rem, five (six when giveaway
-     entries show) from 64rem, each on the well. */
-  .member-access {
-    margin-block-start: var(--space-3);
-    font-size: var(--step-2);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-2);
-    text-wrap: pretty;
-  }
-
+  /* The facts: two columns, three from 48rem, five from 64rem. */
   .member-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1738,227 +1545,6 @@ const meterSegments =
 
   .member-share:has(.button) {
     margin-block-start: var(--space-1);
-  }
-
-  .member-well {
-    padding: var(--space-2);
-    background-color: var(--well);
-    border-radius: var(--radius-control);
-  }
-
-  .member-meter {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin-block-start: var(--space-3);
-  }
-
-  .member-meter__top {
-    display: flex;
-    gap: var(--space-2);
-    align-items: baseline;
-    justify-content: flex-end;
-  }
-
-  .member-meter__value {
-    font-family: var(--font-mono);
-    font-size: var(--step-1);
-    font-weight: var(--weight-semibold);
-    font-variant-numeric: tabular-nums;
-    line-height: var(--leading-1);
-  }
-
-  /* The native meter stays for assistive technology; the drawn track is
-     its picture, one segment per referral the tier needs. */
-  .member-meter__native {
-    position: absolute;
-    overflow: hidden;
-    inline-size: var(--border-thin);
-    block-size: var(--border-thin);
-    clip-path: inset(50%);
-  }
-
-  .member-meter__track {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: var(--space-0-5);
-  }
-
-  .member-meter__segment {
-    display: block;
-    overflow: hidden;
-    block-size: var(--space-1);
-    background-color: var(--wash-strong);
-    border-radius: var(--radius-pill);
-  }
-
-  .member-meter__fill {
-    display: block;
-    block-size: 100%;
-    background-color: var(--coral);
-  }
-
-  /* The first coupon's rising bars use the same scale as landing Rewards.
-     Only steps earned by this member take the coral fill. */
-  .member-coupon-chart {
-    display: grid;
-    gap: var(--space-1);
-    margin-block-start: var(--space-2);
-    padding: var(--space-2);
-    border: var(--border-thin) solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--well);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-  }
-
-  .member-coupon-steps,
-  .member-coupon-unlocks {
-    display: grid;
-    margin: var(--space-0);
-    padding: var(--space-0);
-    list-style: none;
-  }
-
-  .member-coupon-steps {
-    grid-template-columns: repeat(
-      auto-fit,
-      minmax(min(100%, var(--space-3)), 1fr)
-    );
-    gap: var(--space-0-5);
-  }
-
-  .member-coupon-steps li {
-    display: grid;
-    grid-template-rows: auto var(--space-5) auto;
-    justify-items: center;
-    gap: var(--space-0-5);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .member-coupon-step {
-    align-self: end;
-    inline-size: 65%;
-    block-size: calc(100% * var(--coupon-fraction));
-    border-radius: var(--radius-control) var(--radius-control) var(--space-0)
-      var(--space-0);
-    background: var(--wash-strong);
-  }
-
-  .member-coupon-step.is-earned {
-    background: var(--coral);
-  }
-
-  .member-coupon-scale {
-    margin: var(--space-0);
-    text-align: center;
-  }
-
-  .member-coupon-unlocks {
-    grid-template-columns: repeat(
-      auto-fit,
-      minmax(min(100%, calc(var(--space-10) * 1.5)), 1fr)
-    );
-    gap: var(--space-1);
-  }
-
-  .member-coupon-unlocks li {
-    display: grid;
-    padding: var(--space-1);
-    border: var(--border-thin) solid var(--line);
-    border-radius: var(--radius-control);
-  }
-
-  /* ---- the rewards card ---- */
-  .member-rewards {
-    margin-block-start: var(--space-1);
-  }
-
-  .member-rewards-empty {
-    margin-block-start: var(--space-2);
-  }
-
-  .member-rewards-held {
-    display: flex;
-    gap: var(--space-1);
-    align-items: flex-start;
-    margin-block-start: var(--space-2);
-    color: var(--ink-600);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-  }
-
-  .member-rewards-empty p {
-    color: var(--ink-600);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-  }
-
-  .member-reward {
-    display: grid;
-    font-size: var(--step-2);
-    line-height: var(--leading-2);
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-0-5) var(--space-2);
-    align-items: center;
-    padding-block: var(--space-2);
-  }
-
-  .member-reward + .member-reward {
-    border-block-start: var(--border-thin) solid var(--line);
-  }
-
-  .member-reward__kind {
-    font-weight: var(--weight-semibold);
-  }
-
-  .member-reward__tier {
-    color: var(--ink-600);
-    font-family: var(--font-mono);
-    font-size: var(--step-0);
-    line-height: var(--leading-0);
-  }
-
-  .member-reward__why {
-    grid-column: 1 / -1;
-    color: var(--ink-600);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-  }
-
-  /* Every coupon is held: an outline with a clock. The held outline is a real border, so it survives forced colours, and
-     its padding gives back the border's width, so the badge keeps the
-     board's size. */
-  .member-reward__state {
-    box-sizing: border-box;
-    display: inline-flex;
-    grid-row: 1 / span 2;
-    grid-column: 2;
-    gap: var(--space-0-75);
-    align-items: center;
-    block-size: calc(var(--space-3) + var(--space-0-5));
-    padding-inline: var(--space-1) var(--space-1-5);
-    font-size: var(--step-0);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-0);
-    white-space: nowrap;
-    border-radius: var(--radius-pill);
-  }
-
-  .member-reward__state :global(.icon path) {
-    stroke-width: var(--stroke-heavy);
-  }
-
-  .member-reward__state--held {
-    padding-inline: calc(var(--space-1) - var(--border-check))
-      calc(var(--space-1-5) - var(--border-check));
-    color: var(--ink);
-    background-color: transparent;
-    border: var(--border-check) solid var(--ink-300);
   }
 
   /* ---- the preferences card ---- */
@@ -2555,19 +2141,8 @@ const meterSegments =
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
 
-    /* Keep room for the labels when all six facts are present. */
-    .member-facts--6 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
     .member-leave {
       margin-block-start: var(--space-6);
-    }
-  }
-
-  @media (min-width: 80rem) {
-    .member-facts--6 {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
   }
 </style>

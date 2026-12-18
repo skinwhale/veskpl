@@ -9,7 +9,6 @@ import { partnerDashboardCopy as englishPartnerDashboardCopy } from '../../copy/
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TaskCard from '../../layouts/task-card.astro';
 import TaskNotice from '../../layouts/task-notice.astro';
-import { getFlagService } from '../../server/flags/app-service.ts';
 import { languagePath } from '../../server/languages/routes.ts';
 import {
   dashboardPath,
@@ -68,15 +67,8 @@ const view =
     .read(Astro.url.searchParams.get('t') ?? '', language)
     .catch(() => ({ kind: 'unavailable' }) as const));
 const row = view.kind === 'authenticated' ? view.row : null;
-const referralEnabled =
-  row !== null &&
-  (await getFlagService()
-    .isEnabled('referral.enabled')
-    .catch(() => false));
 const content =
-  row === null
-    ? null
-    : presentPartnerDashboard(row, referralEnabled, Astro.locals.pageLanguage);
+  row === null ? null : presentPartnerDashboard(row, Astro.locals.pageLanguage);
 // E11.7-11: the asset kit, for a partner whose link credits signups.
 const kit =
   row === null
@@ -85,7 +77,6 @@ const kit =
         Astro.locals.pageLanguage,
         row,
         Astro.url.searchParams.get('t') ?? '',
-        referralEnabled,
         copy,
       );
 const feedback = Astro.url.searchParams.get('settings');
@@ -298,22 +289,11 @@ Astro.response.status =
               </>
             )}
           </section>
-          {content.rewards !== null && (
-            <section class="dashboard__section">
-              <h2>{copy.rewards.heading}</h2>
-              <p>
-                {content.rewards.ladder.line} {content.rewards.welcome}
-              </p>
-              <p>{content.rewards.ladder.held}</p>
-              <p>{content.rewards.wave.line}</p>
-            </section>
-          )}
           <section class="dashboard__section">
             <h2>{copy.terms.heading}</h2>
             <p>
               {copy.terms.commission} {copy.terms.level} {copy.terms.lock}
             </p>
-            <p>{copy.terms.timing}</p>
             <dl class="dashboard__facts">
               <div>
                 <>

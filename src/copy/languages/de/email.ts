@@ -44,13 +44,6 @@ export const emailCopy = {
       'Dein Statuslink, dein Einladungslink und deine aktuellen Angaben.',
     firstLine: 'Dein Platz auf der Valstara-Warteliste ist bestätigt.',
     body: 'Deine aktuellen Angaben stehen unten. Sie können sich ändern, wenn Empfehlungen bestätigt werden.',
-    referredByMember:
-      'Du bist dabei, weil dich ein Freund eingeladen hat. Wenn du das auch tun möchtest, ist hier dein eigener Link.',
-  },
-  milestone: {
-    subject: 'Deine Belohnungen für Empfehlungen bei Valstara',
-    preheader: 'Deine Gutscheine und dein Vorabzugang, Stand heute.',
-    firstLine: 'So stehen deine Belohnungen für Empfehlungen.',
   },
   statusLink: {
     subject: 'Dein Statuslink für die Valstara-Warteliste',

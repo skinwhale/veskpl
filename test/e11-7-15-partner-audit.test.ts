@@ -16,13 +16,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { emailPreviewRenderers } from '../scripts/design/email-previews.ts';
-import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { siteOrigin } from '../src/server/seo.ts';
 import { partnerDigestTemplate } from '../src/server/partner/config.ts';
-import {
-  couponTransitions,
-  prelaunchRewardTransitions,
-} from '../src/server/referral/reward-state.ts';
 
 import {
   copyIssues,
@@ -127,44 +122,6 @@ test('the storage inventory has one entry, and the islands are two', async () =>
   }
 });
 
-test('reward gating over the seeded programme: no coupon settles, only the cheap confirmation reward settles', async () => {
-  // The enumerations the reward-gating suites assert, unchanged.
-  assert.deepEqual(
-    couponTransitions.map(({ from, to }) => `${from}->${to}`),
-    ['none->held', 'held->held', 'held->void', 'void->held'],
-  );
-  assert.deepEqual(
-    prelaunchRewardTransitions
-      .filter((transition) => transition.to === 'settled')
-      .map(({ classification, source }) => `${classification}:${source}`),
-    ['cheap:confirmation'],
-  );
-  // Over the programme's real rows.
-  const coupons = await rows<{ state: string; count: number }>(
-    'SELECT state, count(*)::int AS count FROM referral_coupon GROUP BY state ORDER BY state',
-  );
-  assert.deepEqual(
-    coupons.map((row) => row.state),
-    ['held', 'void'],
-  );
-  const settledEdges = await rows<{ state: string; voided: boolean }>(
-    `SELECT state, voided_at IS NOT NULL AS voided FROM referral_edge
-      WHERE reward_state = 'settled'`,
-  );
-  // The cheap reward settles on a confirmation only.
-  for (const edge of settledEdges) assert.equal(edge.state, 'confirmed');
-  assert.deepEqual(
-    await rows(
-      "SELECT id FROM referral_edge WHERE state <> 'confirmed' AND reward_state = 'settled'",
-    ),
-    [],
-  );
-  const awards = await rows<{ count: number }>(
-    "SELECT count(*)::int AS count FROM milestone_award WHERE state = 'settled'",
-  );
-  assert.equal(awards[0]!.count, 0);
-});
-
 const decode = (value: string) =>
   value
     .replaceAll('&#39;', "'")
@@ -240,45 +197,6 @@ test('every new and changed email renders from the seeded programme through the 
   }
   assert.deepEqual(problems, []);
   assert.ok(rendered.get('welcome')! > 100, 'every welcome of the seed');
-
-  // The welcome of a partner-referred friend states the partner's code and
-  // the friend's fixed discount; no other welcome carries a perk line.
-  const perks = await rows<{
-    subscriber_id: string;
-    code: string;
-    welcome_discount_pct: number;
-  }>(
-    `SELECT e.referred_id AS subscriber_id, c.code, e.welcome_discount_pct
-      FROM referral_edge e JOIN referral_code c
-        ON c.owner_id = e.partner_id AND c.owner_kind = 'partner'
-      WHERE e.partner_id IS NOT NULL AND e.voided_at IS NULL
-        AND e.state = 'confirmed'`,
-  );
-  const perkOf = new Map(perks.map((row) => [row.subscriber_id, row]));
-  let withPerk = 0;
-  for (const { row, message } of messages) {
-    if (row.template !== 'welcome') continue;
-    const perk = perkOf.get(row.subscriber_id);
-    if (perk === undefined) {
-      assert.ok(
-        !message.text.includes(referralLadderCopy.partnerWelcome.named),
-        `${row.id}: no perk line`,
-      );
-      continue;
-    }
-    withPerk += 1;
-    assert.ok(
-      message.text.includes(
-        referralLadderCopy.partnerWelcome.named + perk.code,
-      ),
-      `${row.id}: names ${perk.code}`,
-    );
-    assert.match(
-      message.text,
-      new RegExp(`\\b${perk.welcome_discount_pct}%`, 'u'),
-    );
-  }
-  assert.ok(withPerk >= 40, `${withPerk} partner-referred welcomes`);
 
   // The digest names its founder note and counts only, never a person.
   const digest = messages.find(

@@ -1,5 +1,4 @@
 ---
-import { referralLadderCopy as englishReferralLadderCopy } from '../copy/referral-ladder.ts';
 import { verificationCopy as englishVerificationCopy } from '../copy/verification.ts';
 import { surveyCopy as englishSurveyCopy } from '../copy/survey.ts';
 import { resendVerificationCopy as englishResendVerificationCopy } from '../copy/resend-verification.ts';
@@ -9,7 +8,6 @@ import Container from '../components/container.astro';
 import Field from '../components/field.astro';
 import Icon from '../components/icon.astro';
 import Input from '../components/input.astro';
-import Pill from '../components/pill.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getConfig } from '../server/config.ts';
 import { createPool } from '../server/db/pool.ts';
@@ -20,25 +18,15 @@ import {
   type VerificationCompletion,
 } from '../server/verification/complete.ts';
 import { currentSurveyVersion } from '../server/survey/questions.ts';
-import { presentPartnerWelcomePerk } from '../server/referral/partner-welcome-presentation.ts';
-import { ladderPresentationFor } from '../server/referral/ladder-presentation.ts';
-import { verificationReferralFigures } from '../server/referral/verification-presentation.ts';
-import { earlyAccess as presentEarlyAccess } from '../server/referral/ladder-presentation.ts';
 import { createAnalyticsService } from '../server/analytics/service.ts';
 import {
   hoursToVerifyBucket,
-  referrerTierBucket,
   sourceBucket,
 } from '../server/analytics/funnel.ts';
 import { pageCopy } from '../server/languages/copy.ts';
 import LanguageField from '../components/languages/language-field.astro';
 import { localPageHref } from '../server/languages/routes.ts';
 
-const { referralLadderCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'referral-ladder',
-  { referralLadderCopy: englishReferralLadderCopy },
-);
 const { verificationCopy } = pageCopy(
   Astro.locals.pageLanguage,
   'verification',
@@ -57,7 +45,6 @@ const token = Astro.url.searchParams.get('token') ?? '';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 let completion: VerificationCompletion = {
-  accessWindow: null,
   outcome: 'invalid',
   referralCode: null,
   referralStatus: null,
@@ -83,7 +70,7 @@ if (Astro.request.method === 'POST') {
     completion = await createVerificationCompletionService(database, {
       referralEnabled,
       giveaway: { flags: getFlagService(), currentRules },
-      onCommitted: ({ verified, referrerTier, giveawayMethods }) => {
+      onCommitted: ({ verified, referralConfirmed, giveawayMethods }) => {
         if (verified !== null)
           void analytics
             .track('verified', {
@@ -94,12 +81,8 @@ if (Astro.request.method === 'POST') {
               source_bucket: sourceBucket(verified.utm, verified.hasRef),
             })
             .catch(() => {});
-        if (referrerTier !== null)
-          void analytics
-            .track('referral_confirmed', {
-              referrer_tier_bucket: referrerTierBucket(referrerTier),
-            })
-            .catch(() => {});
+        if (referralConfirmed !== null)
+          void analytics.track('referral_confirmed', {}).catch(() => {});
         for (const method of giveawayMethods)
           void analytics.track('giveaway_entered', { method }).catch(() => {});
       },
@@ -110,34 +93,6 @@ if (Astro.request.method === 'POST') {
 }
 const completed =
   completion.outcome === 'verified' || completion.outcome === 'already';
-const referralFigures =
-  completion.referralStatus === null
-    ? null
-    : verificationReferralFigures(
-        completion.referralStatus,
-        ladderPresentationFor(Astro.locals.pageLanguage),
-      );
-const ladderFigures = referralFigures?.ladder ?? null;
-const welcomePerk = referralEnabled
-  ? presentPartnerWelcomePerk(
-      completion.referralStatus?.partnerWelcomePerk,
-      referralLadderCopy.partnerWelcome,
-    )
-  : null;
-// Wave 1 in words, as /me states it (D-109): in, and why, or the
-// referrals still needed. While referrals are paused the page offers no link
-// and new referrals do not count, so only a member already in wave 1 sees it.
-const earlyAccess =
-  completion.referralStatus === null
-    ? null
-    : presentEarlyAccess(
-        completion.referralStatus,
-        ladderPresentationFor(Astro.locals.pageLanguage),
-      );
-const waveLine =
-  earlyAccess !== null && (referralEnabled || earlyAccess.inWaveOne)
-    ? earlyAccess.line
-    : null;
 const surveyEnabled =
   completed && !completion.surveyCompleted
     ? await getFlagService().isEnabled('survey.enabled')
@@ -146,8 +101,6 @@ const referralUrl =
   referralEnabled && completion.referralStatus !== null
     ? new URL(completion.referralStatus.referralLink)
     : null;
-const showReferral = referralUrl !== null && ladderFigures !== null;
-const meter = ladderFigures?.meter ?? null;
 // The link wraps after the origin and keeps its code in one unit, so it
 // never truncates (the canvas's .linkbox). The parts are the URL's own.
 const referralCode = referralUrl?.searchParams.get('ref') ?? '';
@@ -164,10 +117,6 @@ const referralParts =
           code: referralCode,
         }
       : { base: referralUrl.toString(), query: '', code: '' };
-const meterSegments =
-  meter === null
-    ? []
-    : Array.from({ length: meter.span }, (_, index) => index < meter.progress);
 const statusUrl =
   completion.statusToken === null
     ? null
@@ -226,7 +175,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
           <div
             class:list={[
               'verification-success',
-              showReferral && 'verification-success--referral',
+              referralParts !== null && 'verification-success--referral',
               showSurvey && 'verification-success--survey',
             ]}
           >
@@ -255,28 +204,9 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
                   ? verificationCopy.completeNext
                   : verificationCopy.completeNextNoReferral}
               </p>
-              {welcomePerk !== null && (
-                <p class="verification-hero__perk" data-partner-welcome>
-                  {welcomePerk.lead}
-                  {welcomePerk.code !== null && <span>{welcomePerk.code}</span>}
-                  {welcomePerk.benefits}
-                </p>
-              )}
-              {waveLine !== null ? (
-                <span
-                  class="verification-wave"
-                  data-access-wave
-                  data-enter="shift"
-                  style="--enter-index: 2"
-                >
-                  {waveLine}
-                </span>
-              ) : null}
             </div>
 
-            {showReferral &&
-            referralParts !== null &&
-            ladderFigures !== null ? (
+            {referralParts !== null ? (
               <div class="verification-referral-panel">
                 <Card
                   class="verification-referral"
@@ -362,84 +292,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
                       </template>
                     </div>
                   </div>
-                  <div class="verification-well">
-                    {meter === null ? (
-                      <p class="verification-meter__value" data-meter-text>
-                        {ladderFigures.line}
-                      </p>
-                    ) : (
-                      <div class="verification-meter">
-                        <div class="verification-meter__top">
-                          <label
-                            class="verification-meter__value"
-                            for="referral-progress"
-                            data-meter-text
-                          >
-                            {ladderFigures.line}
-                          </label>
-                        </div>
-                        <progress
-                          class="verification-meter__native"
-                          id="referral-progress"
-                          data-referral-progress
-                          value={meter.progress}
-                          max={meter.span}
-                        />
-                        <span
-                          class="verification-meter__track"
-                          aria-hidden="true"
-                          data-meter-track
-                        >
-                          {meterSegments.map((filled) => (
-                            <i
-                              class:list={[
-                                'verification-meter__segment',
-                                filled && 'is-filled',
-                              ]}
-                            >
-                              {filled ? (
-                                <b class="verification-meter__fill" />
-                              ) : null}
-                            </i>
-                          ))}
-                        </span>
-                      </div>
-                    )}
-                    {meter === null ? null : (
-                      <div class="verification-unlocks">
-                        <p class="verification-label">
-                          {referralLadderCopy.nextAt(meter.target)}
-                        </p>
-                        <ul class="verification-unlocks__list">
-                          {meter.earlyAccessTiming === null ? null : (
-                            <li>
-                              <Pill>
-                                <Icon name="check" size="sm" />
-                                {referralLadderCopy.earlyAccessPill}
-                              </Pill>
-                            </li>
-                          )}
-                          {meter.coupon === null ? null : (
-                            <li>
-                              <Pill variant="coral">
-                                {referralLadderCopy.coupon(
-                                  meter.coupon.number,
-                                  meter.coupon.percent,
-                                )}
-                              </Pill>
-                            </li>
-                          )}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                  <p class="verification-timing">
-                    {referralLadderCopy.earlyAccessOpens}
-                  </p>
-                  <p class="verification-held">
-                    <Icon name="clock" size="sm" />
-                    <span>{ladderFigures.held}</span>
-                  </p>
                 </Card>
               </div>
             ) : null}
@@ -931,13 +783,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     letter-spacing: var(--tracking-tight);
   }
 
-  .verification-label {
-    color: var(--ink-600);
-    font-size: var(--step-0);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-0);
-  }
-
   /* Tiles: 40 (card heads), 56 (the success icon). */
   .verification-tile {
     display: inline-flex;
@@ -1160,9 +1005,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     padding: var(--space-3);
   }
 
-  /* The verified text: the success tile, the heading and its line, any
-     partner perk, then wave 1 in words. It is text on the page ground, not
-     a card. */
+  /* The success tile, heading and confirmation line sit on the page ground. */
   .verification-hero {
     display: flex;
     flex-direction: column;
@@ -1175,34 +1018,12 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     margin-block-end: var(--space-1);
   }
 
-  .verification-hero__line,
-  .verification-hero__perk {
+  .verification-hero__line {
     max-inline-size: calc(var(--space-6) * 12);
     color: var(--ink-600);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
-  }
-
-  .verification-hero__perk span {
-    font-family: var(--font-mono);
-  }
-
-  /* Wave 1 in words (D-109): one line from the ladder presentation, the
-     words /me shows, on the coral tint. It names no other wave. */
-  .verification-wave {
-    display: block;
-    box-sizing: border-box;
-    max-inline-size: 100%;
-    margin-block-start: var(--space-1);
-    padding: var(--space-1-5) var(--space-2);
-    color: var(--ink);
-    font-size: var(--step-1);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-    background-color: var(--coral-tint);
-    border-radius: var(--radius-control);
   }
 
   /* The referral card is the success page's picture: the live card on the
@@ -1307,104 +1128,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
 
   .verification-share:has(.button) {
     margin-block-start: var(--space-1);
-  }
-
-  .verification-well {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin-block-start: var(--space-3);
-    padding: var(--space-2);
-    background-color: var(--well);
-    border-radius: var(--radius-control);
-  }
-
-  .verification-meter,
-  .verification-unlocks {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .verification-meter__top {
-    display: flex;
-    gap: var(--space-2);
-    align-items: baseline;
-    justify-content: flex-end;
-  }
-
-  .verification-meter__value {
-    font-family: var(--font-mono);
-    font-size: var(--step-1);
-    font-weight: var(--weight-semibold);
-    font-variant-numeric: tabular-nums;
-    line-height: var(--leading-1);
-  }
-
-  /* The native meter stays for assistive technology; the drawn track is
-     its picture, one segment per referral the tier needs. */
-  .verification-meter__native {
-    position: absolute;
-    overflow: hidden;
-    inline-size: var(--border-thin);
-    block-size: var(--border-thin);
-    clip-path: inset(50%);
-  }
-
-  .verification-meter__track {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: var(--space-0-5);
-  }
-
-  .verification-meter__segment {
-    display: block;
-    overflow: hidden;
-    block-size: var(--space-1);
-    background-color: var(--wash-strong);
-    border-radius: var(--radius-pill);
-  }
-
-  .verification-meter__fill {
-    display: block;
-    block-size: 100%;
-    background-color: var(--ink);
-    transform-origin: left;
-  }
-
-  .verification-unlocks__list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin: var(--space-0);
-    padding: var(--space-0);
-    list-style: none;
-  }
-
-  /* When early access opens (E11.8-05 decision 6), under the well. */
-  .verification-timing {
-    margin-block-start: var(--space-2);
-    color: var(--ink);
-    font-size: var(--step-1);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-  }
-
-  .verification-held {
-    display: flex;
-    gap: var(--space-1);
-    align-items: flex-start;
-    margin-block-start: var(--space-2);
-    color: var(--ink-600);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-  }
-
-  .verification-held :global(.icon) {
-    margin-block-start: calc(var(--space-0-5) / 2);
   }
 
   /* ---- the survey: chips (multi-select) and segments (single-select) ---- */
@@ -1665,14 +1388,9 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   }
 
   /* ---- motion and finish (E11.5-11q) ----
-     The success entrance runs on data-enter, indices 0 to 3: the success
-     tile, whose check draws in; the heading and its line; the wave line;
-     the referral card, whose meter fills from 0 as it rises. Only the tile
-     fades in. Every piece of text and every control only rises (shift), so
-     it is at full opacity and readable from first paint, and the meter's
-     text is its exact figure throughout. Nothing reveals on scroll (E11.9
-     design rule 5): the survey and the status card are at rest from first
-     paint. */
+     The success tile fades in as its check draws. The heading, confirmation
+     line and referral card rise at full opacity. The survey and status
+     cards are at rest from first paint (E11.9 design rule 5). */
   @media (prefers-reduced-motion: no-preference) {
     :global(.verification-check path) {
       stroke-dasharray: 1;
@@ -1680,14 +1398,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       animation-duration: var(--duration-enter);
       animation-timing-function: var(--ease-enter);
       animation-delay: var(--stagger);
-      animation-fill-mode: backwards;
-    }
-
-    .verification-meter__fill {
-      animation-name: verification-meter-fill;
-      animation-duration: var(--duration-enter);
-      animation-timing-function: var(--ease-enter);
-      animation-delay: calc(var(--stagger) * 3);
       animation-fill-mode: backwards;
     }
 
@@ -1709,12 +1419,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     @keyframes verification-check-draw {
       from {
         stroke-dashoffset: 1;
-      }
-    }
-
-    @keyframes verification-meter-fill {
-      from {
-        transform: scaleX(0);
       }
     }
   }

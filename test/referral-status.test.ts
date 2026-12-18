@@ -68,8 +68,7 @@ async function insertSubscriber(
     text: `
       INSERT INTO subscriber (
         id, email, email_normalised, email_domain, status, referral_code,
-        confirmed_referrals, referral_tier, verified_at
-      ) VALUES ($1, $2, $2, 'example.test', $3, $4, $5, $6, $7)
+        confirmed_referrals, verified_at) VALUES ($1, $2, $2, 'example.test', $3, $4, $5, $6)
     `,
     values: [
       id,
@@ -77,34 +76,29 @@ async function insertSubscriber(
       status,
       status === 'verified' ? referralCode : null,
       status === 'verified' ? 12 : 0,
-      status === 'verified' ? 99 : 0,
       status === 'verified' ? now : null,
     ],
   });
   return id;
 }
 
-test('the shared computation preserves the exact count and both stored windows', () => {
+test('the shared computation preserves the exact count', () => {
   assert.deepEqual(
     computeReferralStatus(12, 'ABCDEF234567', {
-      accessWindow: 'wave-1',
       giveawayEntries: 8,
       ownRank: 4,
-      verificationOrderWindow: 'wave-2',
     }),
     {
-      accessWindow: 'wave-1',
       confirmedReferrals: 12,
       giveawayEntries: 8,
       ownRank: 4,
       referralLink: 'https://valstara.com/?ref=ABCDEF234567',
       subscriberStatus: 'verified',
-      verificationOrderWindow: 'wave-2',
     },
   );
 });
 
-test('status returns the exact stored count and windows, and reads no retired milestone award', async () => {
+test('status returns the exact stored count', async () => {
   const fixture = await createDatabaseFixture();
   try {
     const subscriberId = await insertSubscriber(fixture.database, 'verified');
@@ -121,8 +115,7 @@ test('status returns the exact stored count and windows, and reads no retired mi
     await fixture.database.execute({
       text: `
         UPDATE subscriber
-        SET access_window = 'wave-1', verification_order_window = 'wave-2',
-            verified_at = $2
+        SET verified_at = $2
         WHERE id = $1
       `,
       values: [subscriberId, now],
@@ -158,40 +151,17 @@ test('status returns the exact stored count and windows, and reads no retired mi
       ),
       false,
     );
-    await fixture.database.execute({
-      text: `
-        INSERT INTO milestone_award (
-          id, subscriber_id, tier, reward_kind, state, awarded_at
-        ) VALUES
-          ($1, $2, 1, 'wave_upgrade', 'settled', $3),
-          ($4, $2, 7, 'discount', 'held', $3),
-          ($5, $2, 7, 'entries', 'held', $3),
-          ($6, $2, 9, 'merch', 'void', $3)
-      `,
-      values: [
-        randomUUID(),
-        subscriberId,
-        now,
-        randomUUID(),
-        randomUUID(),
-        randomUUID(),
-      ],
-    });
 
     const status = await createReferralService(
       fixture.applicationDatabase,
     ).status(subscriberId);
 
-    // E11.7-04: the coupon ladder is shown from the count, so the retired
-    // tiers' awards (and the stored referral_tier of 99) reach no surface.
     assert.deepEqual(status, {
-      accessWindow: 'wave-1',
       confirmedReferrals: 12,
       giveawayEntries: 8,
       ownRank: 3,
       referralLink: 'https://valstara.com/?ref=ABCDEF234567',
       subscriberStatus: 'verified',
-      verificationOrderWindow: 'wave-2',
     });
   } finally {
     await fixture.dispose();

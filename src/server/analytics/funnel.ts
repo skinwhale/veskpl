@@ -39,11 +39,3 @@ export function hoursToVerifyBucket(
   if (hours < 72) return '24_to_72';
   return 'over_72';
 }
-
-export function referrerTierBucket(
-  tier: number,
-): EventProps<'referral_confirmed'>['referrer_tier_bucket'] {
-  if (tier < 1) return 'none';
-  if (tier === 1) return 'tier_1';
-  return 'tier_2_or_higher';
-}

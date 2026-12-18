@@ -27,7 +27,6 @@ const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   verification_test: { token_id: 'verify-id' },
   verification_reminder: { token_id: 'verify-id' },
   welcome: { status_token_id: 'status-id' },
-  milestone_reached: { status_token_id: 'status-id', tier: 1 },
   status_link: { token_id: 'status-id' },
   giveaway_entry_receipt: {
     status_token_id: 'status-id',
@@ -63,18 +62,12 @@ export function emailPreviewRenderers(
       data: {
         async referralStatus() {
           return {
-            accessWindow: 'wave-1',
             confirmedReferrals: 4,
             giveawayEntries: 6,
             ownRank: 4,
             referralLink: new URL('/?ref=ABCDEF234567', origin).toString(),
             subscriberStatus: 'verified',
-            verificationOrderWindow: 'wave-2',
           };
-        },
-        // `email.referred_welcome_line` is off by default (E11.8-04).
-        async memberReferral() {
-          return false;
         },
         async receiptEntries() {
           return 6;

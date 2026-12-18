@@ -15,7 +15,6 @@ import * as member_status from './fr/member-status.ts';
 import * as partner_dashboard from './fr/partner-dashboard.ts';
 import * as partners from './fr/partners.ts';
 import * as primitives from './fr/primitives.ts';
-import * as referral_ladder from './fr/referral-ladder.ts';
 import * as resend_verification from './fr/resend-verification.ts';
 import * as security from './fr/security.ts';
 import * as seo from './fr/seo.ts';
@@ -43,7 +42,6 @@ export default {
   'partner-dashboard': partner_dashboard,
   partners,
   primitives,
-  'referral-ladder': referral_ladder,
   'resend-verification': resend_verification,
   security,
   seo,

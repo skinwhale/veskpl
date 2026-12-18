@@ -5,9 +5,7 @@ import { withTransaction } from '../db/transaction.ts';
 import {
   partnerAttributionEnabled,
   partnerAttributionEnabledForWrite,
-  partnerWelcomeDiscount,
-} from '../referral/partner-perks.ts';
-import { recomputeReferralRewards } from '../referral/rewards.ts';
+} from '../referral/partner-attribution-flag.ts';
 
 export const partnerActivationBatchLimit = 100;
 
@@ -16,8 +14,6 @@ export async function activatePartnerCode(
   connection: DatabaseConnection,
   partnerId: string,
   subscriberId: string,
-  now: Date,
-  actor: string,
 ): Promise<boolean> {
   if (!(await partnerAttributionEnabledForWrite(connection))) return false;
   const repository = createPartnerAttributionRepository(connection);
@@ -26,15 +22,13 @@ export async function activatePartnerCode(
   await repository.setCodeActive(partnerId, true);
   if ((await repository.findLivePartner(subscriberId, null))?.id !== partnerId)
     return false;
-  await recomputeReferralRewards(connection, subscriberId, { actor, now });
+  await createReferralRepository(connection).recomputeReferralCounter(
+    subscriberId,
+  );
   return true;
 }
 
-export function createPartnerActivationJob(
-  database: DatabasePool,
-  clock: () => Date,
-) {
-  const actor = 'system:partner-activation';
+export function createPartnerActivationJob(database: DatabasePool) {
   const repository = createPartnerAttributionRepository(database);
 
   return {
@@ -61,8 +55,6 @@ export function createPartnerActivationJob(
               connection,
               partner.partner_id,
               partner.referrer_id,
-              clock(),
-              actor,
             );
           },
         );
@@ -84,28 +76,20 @@ export function createPartnerActivationJob(
           if (!(await partnerAttributionEnabledForWrite(connection)))
             return false;
           const attribution = createPartnerAttributionRepository(connection);
-          const signup = await attribution.findRetroactiveSignup(
+          const eligible = await attribution.lockRetroactiveEdge(
             edge.id,
             edge.partner_id,
           );
-          if (signup === null) return false;
-          const count =
-            signup.signup_confirmed_count ??
-            (await attribution.countAtLegacySignup(edge.id));
-          const discount = partnerWelcomeDiscount(count, signup.partner_type);
+          if (eligible === null) return false;
           if (
             (await attribution.attributeRetroactively(
               edge.id,
               edge.partner_id,
-              discount,
             )) !== 1
           ) {
             throw new Error('The retroactive referral could not be recorded.');
           }
-          await recomputeReferralRewards(connection, edge.referred_id, {
-            actor,
-            now: clock(),
-          });
+          await referrals.recomputeReferralCounter(edge.referred_id);
           return true;
         });
         if (applied) changed += 1;

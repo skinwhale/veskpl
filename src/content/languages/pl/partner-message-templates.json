@@ -4,17 +4,17 @@
     {
       "id": "short-post",
       "title": "Krótki post",
-      "body": "Biorę udział w programie partnerskim Valstara. Valstara sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję, a jej lista oczekujących jest już otwarta. Dołącz przez mój link i potwierdź adres e-mail, aby dostać wcześniejszy dostęp i rabat powitalny na pierwsze zamówienie: {link} (albo wpisz kod {code}). Mogę dostać prowizję od twoich zakupów."
+      "body": "Biorę udział w programie partnerskim Valstara. Valstara sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję, a jej lista oczekujących jest już otwarta. Dołącz przez mój link i potwierdź adres e-mail: {link} (albo wpisz kod {code}). Mogę dostać prowizję od twoich zakupów."
     },
     {
       "id": "direct-message",
       "title": "Wiadomość prywatna",
-      "body": "Cześć, jestem w programie partnerskim Valstara. Valstara sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję. Jeśli dołączysz do listy oczekujących przez mój link i potwierdzisz adres e-mail, dostaniesz wcześniejszy dostęp i rabat powitalny na pierwsze zamówienie: {link}\n\nMożesz też wpisać mój kod, {code}, w formularzu zapisu, w polu „Masz kod polecający?”. Mogę dostać prowizję od twoich zakupów."
+      "body": "Cześć, jestem w programie partnerskim Valstara. Valstara sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję.\n{link}\n\nMożesz też wpisać mój kod, {code}, w formularzu zapisu, w polu „Masz kod polecający?”. Mogę dostać prowizję od twoich zakupów."
     },
     {
       "id": "community-post",
       "title": "Post dla społeczności",
-      "body": "Valstara, która sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję, otworzyła listę oczekujących. Osoby, które dołączą przez mój link partnerski i potwierdzą adres e-mail, dostaną wcześniejszy dostęp i rabat powitalny na pierwsze zamówienie.\n\nLink: {link}\nKod: {code}\n\nInformacja o współpracy: biorę udział w programie partnerskim Valstara i mogę dostać prowizję od zakupów."
+      "body": "Valstara, która sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję, otworzyła listę oczekujących.\n\nLink: {link}\nKod: {code}\n\nInformacja o współpracy: biorę udział w programie partnerskim Valstara i mogę dostać prowizję od zakupów."
     }
   ]
 }

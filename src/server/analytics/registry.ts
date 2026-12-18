@@ -72,9 +72,7 @@ export const eventRegistry = Object.freeze({
   }),
   referral_confirmed: Object.freeze({
     source: 'server' as const,
-    properties: Object.freeze({
-      referrer_tier_bucket: category('none', 'tier_1', 'tier_2_or_higher'),
-    }),
+    properties: Object.freeze({}),
   }),
   survey_completed: Object.freeze({
     source: 'server' as const,
@@ -93,7 +91,6 @@ export const eventRegistry = Object.freeze({
         'verification_test',
         'verification_reminder',
         'welcome',
-        'milestone_reached',
         'status_link',
         'giveaway_entry_receipt',
         'giveaway_winner',

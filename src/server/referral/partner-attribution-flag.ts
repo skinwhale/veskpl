@@ -5,15 +5,6 @@ import {
 } from '../db/campaign-flags.ts';
 import { campaignFlagRegistry } from '../flags/registry.ts';
 
-export function partnerWelcomeDiscount(
-  confirmedCount: number,
-  partnerType: string,
-): 10 | 15 | 20 {
-  if (confirmedCount >= 39) return 20;
-  if (confirmedCount >= 21 || partnerType === 'student_ambassador') return 15;
-  return 10;
-}
-
 /** Read the live override during attribution and activation, without cache lag. */
 export async function partnerAttributionEnabled(
   connection: DatabaseConnection,

@@ -8,19 +8,13 @@
 // written through the domain services the site itself uses, with the same
 // checks, audit records and queued (never dispatched) emails:
 //
-// - members at each stage of the coupon ladder (0, 2, 3, 7, 10, 21 and 39
+// - members with a range of counts (0, 2, 3, 7, 10, 21 and 39
 //   confirmed referrals), with pending referrals, voids and an un-void;
 // - partners of each type and in each lifecycle status, from an unconfirmed
 //   application to an active, a paused, a terminated and a rejected partner;
-// - partner referrals by `/r/{CODE}` link and by typed code, with retroactive
-//   attribution, welcome discounts of 10%, 15% and 20% and the student
-//   ambassador's 15% floor, pending and voided partner referrals, survey
+// - partner referrals by `/r/{CODE}` link and by typed code, with
+//   retroactive attribution, pending and voided partner referrals, survey
 //   answers for the dashboard's category breakdown, and the leaderboard.
-//
-// The first-signup band is narrowed to the first five verified members, so a
-// sample of a few hundred shows members both inside and outside wave 1;
-// production keeps ADR-025's 1,000. The verification-order window is written
-// once at verification, so the narrowing stays consistent afterwards.
 //
 // The clock is the wall clock, strictly increasing, because the database
 // stamps creation times itself (`subscriber.created_at`, `audit_log.at`) and
@@ -51,16 +45,12 @@ import {
 } from '../src/server/partner/fields.ts';
 import { createPartnerLeaderboardJob } from '../src/server/partner/leaderboard.ts';
 import { createPartnerIntakeJob } from '../src/server/partner/intake.ts';
-import { createPartnerFirstSignupJob } from '../src/server/partner/milestone-mail.ts';
+import { createPartnerFirstSignupJob } from '../src/server/partner/notification-mail.ts';
 import { partnerApplicationIpWindowMs } from '../src/server/partner/config.ts';
 import { createPartnerReviewService } from '../src/server/partner/review.ts';
 import { partnerShortLink } from '../src/server/partner/short-link.ts';
 import { createPartnerWelcomeJob } from '../src/server/partner/welcome.ts';
 import { consumeRateLimit } from '../src/server/ratelimit/consume.ts';
-import {
-  accessWindowBands,
-  type AccessWindowBand,
-} from '../src/server/referral/config.ts';
 import { createPartnerCodeRules } from '../src/server/referral/partner-code.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { createReferralVoidService } from '../src/server/referral/void.ts';
@@ -79,8 +69,8 @@ import {
 export const seedActor = 'founder:local-seed';
 /** The address domain of every sample person (RFC 6761's reserved `.test`). */
 export const seedEmailDomain = 'partner-seed.example.test';
-/** The verified members the narrowed first-signup band puts in wave 1. */
-export const seedFirstWaveSize = 5;
+/** The first verified members to seed. */
+const firstSignupSampleSize = 5;
 
 const localHosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
@@ -104,13 +94,6 @@ export function assertLocalSeedTarget(
     );
   }
 }
-
-// The band the seed verifies against: ADR-025's bands, with the first one
-// narrowed so the sample includes members outside wave 1.
-const seedBands: readonly AccessWindowBand[] = Object.freeze([
-  { maximumVerificationOrder: seedFirstWaveSize, window: 'wave-1' },
-  ...accessWindowBands.slice(1),
-]);
 
 const surveyCategories = [
   'ai',
@@ -204,7 +187,6 @@ export async function seedPartnerProgramme(
   });
   const complete = createVerificationCompletionService(database, {
     clock,
-    accessWindowBands: seedBands,
   });
   const survey = createSurveyService(database, { clock, flags });
 
@@ -369,7 +351,6 @@ export async function seedPartnerProgramme(
         partnerApplicationIpWindowMs,
         now,
       ),
-    accessWindowBands: seedBands,
   });
 
   interface Application {
@@ -478,7 +459,7 @@ export async function seedPartnerProgramme(
     return issued.token;
   }
 
-  const activation = createPartnerActivationJob(database, clock);
+  const activation = createPartnerActivationJob(database);
   async function drainActivation() {
     while ((await activation.run(100)) > 0) {
       // Each batch is capped; run until nothing is left.
@@ -486,7 +467,7 @@ export async function seedPartnerProgramme(
   }
 
   // ---------------------------------------------------------------------------
-  // The run. The first five verified members fill the narrowed wave-1 band.
+  // The run.
   const members: SeedManifest['members'][number][] = [];
   const statusPath = (token: string) => `/me?t=${encodeURIComponent(token)}`;
   const recordMember = (key: string, label: string, verified: Verified) =>
@@ -498,32 +479,27 @@ export async function seedPartnerProgramme(
     });
 
   const early = [];
-  for (let index = 0; index < seedFirstWaveSize; index += 1)
+  for (let index = 0; index < firstSignupSampleSize; index += 1)
     early.push(await member('early'));
   recordMember(
     'first-signups-no-referrals',
-    'Wave 1 as one of the first signups, no referrals',
+    'One of the first signups, no referrals',
     early[0]!,
   );
 
   const memberStages: readonly [string, string, number, boolean][] = [
-    ['no-referrals', 'No referrals, not in wave 1', 0, false],
-    ['two-referrals', '2 confirmed referrals: one more to wave 1', 2, false],
-    ['three-referrals', '3 confirmed referrals: coupon 1 at 5%', 3, false],
-    ['seven-referrals', '7 confirmed and 1 pending: coupon 1 at 10%', 7, false],
+    ['no-referrals', 'No referrals', 0, false],
+    ['two-referrals', '2 confirmed referrals', 2, false],
+    ['three-referrals', '3 confirmed referrals', 3, false],
+    ['seven-referrals', '7 confirmed and 1 pending', 7, false],
     [
       'ten-referrals',
       '10 confirmed with marketing consent: auto-invite candidate',
       10,
       true,
     ],
-    [
-      'twenty-one-referrals',
-      '21 confirmed: coupon 1 at 30%, coupon 2 at 5%',
-      21,
-      false,
-    ],
-    ['thirty-nine-referrals', '39 confirmed: three coupons', 39, false],
+    ['twenty-one-referrals', '21 confirmed', 21, false],
+    ['thirty-nine-referrals', '39 confirmed', 39, false],
   ];
   for (const [key, label, count, marketing] of memberStages) {
     const referrer = await member('member', marketing);
@@ -533,16 +509,12 @@ export async function seedPartnerProgramme(
     recordMember(key, label, referrer);
   }
 
-  // Voids: 5 confirmed, 3 voided, so coupon 1 is void and wave 1 is lost.
+  // Voids: 5 confirmed, 3 voided.
   const voided = await member('member');
   const voidedFriends = await friends(voided.code, 5);
   for (const made of voidedFriends.slice(0, 3))
     await voidReferral(made.id, 'Sample void: one household');
-  recordMember(
-    'voided-below-threshold',
-    '5 confirmed, 3 voided: coupon 1 void, below wave 1',
-    voided,
-  );
+  recordMember('voided-below-threshold', '5 confirmed, 3 voided', voided);
   // An un-void restores: 4 confirmed, 2 voided, 1 restored, back to 3.
   const restored = await member('member');
   const restoredFriends = await friends(restored.code, 4);
@@ -555,7 +527,7 @@ export async function seedPartnerProgramme(
   );
   recordMember(
     'unvoided-restored',
-    '4 confirmed, 2 voided, 1 restored: coupon 1 back at 5%',
+    '4 confirmed, 2 voided, 1 restored',
     restored,
   );
 
@@ -568,7 +540,6 @@ export async function seedPartnerProgramme(
 
   // The active creator: a member who referred three friends before applying,
   // so activation attributes those retroactively, then 41 partner friends,
-  // which carries the welcome discount from 10% through 15% to 20%.
   const creator = await member('partner');
   const retroactive = await friends(creator.code, 3);
   const creatorApplication = await apply(

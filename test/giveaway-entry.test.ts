@@ -175,8 +175,8 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
     const referred = await subscriber(f.owner, 'verified');
     const edgeId = randomUUID();
     await f.owner.execute({
-      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state, confirmed_at)
-             VALUES ($1, $2, $3, 'confirmed', 'settled', $4)`,
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
+             VALUES ($1, $2, $3, 'confirmed', $4)`,
       values: [edgeId, referrer, referred, fixedTime],
     });
     const run = async () => {
@@ -236,8 +236,8 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
     const secondReferred = await subscriber(f.owner, 'verified');
     const secondEdgeId = randomUUID();
     await f.owner.execute({
-      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state, confirmed_at)
-             VALUES ($1, $2, $3, 'confirmed', 'settled', $4)`,
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
+             VALUES ($1, $2, $3, 'confirmed', $4)`,
       values: [secondEdgeId, referrer, secondReferred, fixedTime],
     });
     const revisedService = createGiveawayAccrualService(
@@ -419,8 +419,8 @@ test('an unconfirmed or foreign edge cannot earn a referral entry; malformed rul
     const referred = await subscriber(f.owner, 'verified');
     const edgeId = randomUUID();
     await f.owner.execute({
-      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-             VALUES ($1, $2, $3, 'attributed', 'none')`,
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+             VALUES ($1, $2, $3, 'attributed')`,
       values: [edgeId, other, referred],
     });
     const service = createGiveawayAccrualService(
@@ -431,7 +431,7 @@ test('an unconfirmed or foreign edge cannot earn a referral entry; malformed rul
     await service.accrue(referrer, 'referral', edgeId);
     assert.equal((await entries(f.owner, referrer)).length, 0);
     await f.owner.execute({
-      text: `UPDATE referral_edge SET state = 'confirmed', reward_state = 'settled'
+      text: `UPDATE referral_edge SET state = 'confirmed'
              WHERE id = $1`,
       values: [edgeId],
     });
@@ -472,8 +472,8 @@ test('verification transaction credits the verified person and their referrer on
     const tokenId = randomUUID();
     const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET!);
     await f.owner.execute({
-      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-             VALUES ($1, $2, $3, 'attributed', 'none')`,
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+             VALUES ($1, $2, $3, 'attributed')`,
       values: [edgeId, referrer, referred],
     });
     await f.owner.execute({
@@ -540,8 +540,8 @@ test('flag-on reconciliation restores missed entries, audits counts, and reruns 
     const edgeId = randomUUID();
     await f.owner.execute({
       text: `INSERT INTO referral_edge
-               (id, referrer_id, referred_id, state, reward_state, confirmed_at)
-             VALUES ($1, $2, $3, 'confirmed', 'settled', $4)`,
+               (id, referrer_id, referred_id, state, confirmed_at)
+             VALUES ($1, $2, $3, 'confirmed', $4)`,
       values: [edgeId, referrer, referred, fixedTime],
     });
     const flags = createFlagService(f.app, {
@@ -659,8 +659,8 @@ test('reconciliation caps each run and excludes post-close and disqualified peop
     });
     await f.owner.execute({
       text: `INSERT INTO referral_edge
-               (id, referrer_id, referred_id, state, reward_state, confirmed_at)
-             VALUES ($1, $2, $3, 'confirmed', 'settled', $4)`,
+               (id, referrer_id, referred_id, state, confirmed_at)
+             VALUES ($1, $2, $3, 'confirmed', $4)`,
       values: [lateEdgeId, entitled, lateEdgeReferred, entriesClosed],
     });
     await f.owner.execute({
@@ -743,8 +743,8 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
       const tokenId = randomUUID();
       const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET!);
       await f.owner.execute({
-        text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-               VALUES ($1, $2, $3, 'attributed', 'none')`,
+        text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+               VALUES ($1, $2, $3, 'attributed')`,
         values: [edgeId, referrer, id],
       });
       await f.owner.execute({

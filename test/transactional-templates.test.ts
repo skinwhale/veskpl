@@ -6,7 +6,6 @@ import type { QueuedEmailRow } from '../src/server/db/email.ts';
 import { emailCopy } from '../src/copy/email.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
-import { presentPartnerWelcomePerk } from '../src/server/referral/partner-welcome-presentation.ts';
 import type { ReferralStatus } from '../src/server/referral/status.ts';
 import { prepareDispatchMessage } from '../src/server/email/service.ts';
 import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
@@ -16,13 +15,11 @@ const rulesVersion = 'VAL-GW-LAUNCH-20260925-r1';
 const awardId = '11111111-1111-4111-8111-111111111111';
 const deadline = new Date('2027-04-15T09:00:00.000Z');
 const referralStatus: ReferralStatus = {
-  accessWindow: 'wave-1',
   confirmedReferrals: 4,
   giveawayEntries: 6,
   ownRank: 4,
   referralLink: 'https://valstara.com/?ref=ABCDEF234567',
   subscriberStatus: 'verified',
-  verificationOrderWindow: 'wave-2',
 };
 const renderers = createTransactionalRenderers({
   baseUrl,
@@ -31,9 +28,6 @@ const renderers = createTransactionalRenderers({
     async referralStatus() {
       return referralStatus;
     },
-    async memberReferral() {
-      return false;
-    },
     async receiptEntries() {
       return 6;
     },
@@ -41,15 +35,6 @@ const renderers = createTransactionalRenderers({
       return { deadline, rulesVersion };
     },
   },
-});
-
-test('a retained friend entitlement presents the perks without the erased partner code', () => {
-  assert.equal(presentPartnerWelcomePerk(undefined), null);
-  assert.deepEqual(presentPartnerWelcomePerk({ code: null, discount: 20 }), {
-    lead: 'Your partner referral gives you early access and 20% off your first order. Early access opens on 12 September 2027.',
-    code: null,
-    benefits: '',
-  });
 });
 
 const cases = [
@@ -66,11 +51,6 @@ const cases = [
   {
     template: 'welcome',
     payload: { status_token_id: 'status-id' },
-    verified: true,
-  },
-  {
-    template: 'milestone_reached',
-    payload: { status_token_id: 'status-id', tier: 1 },
     verified: true,
   },
   {
@@ -117,7 +97,7 @@ const token = async (id: string): Promise<string> => {
   return value;
 };
 
-test('E8-03 registers seven real transactional renderers with HTML and plain text', () => {
+test('E8-03 registers six real transactional renderers with HTML and plain text', () => {
   assert.deepEqual(
     [...renderers.keys()],
     cases.map(({ template }) => template),
@@ -136,15 +116,7 @@ test('E8-03 required links and plain-text parity hold for each template', async 
       emailCopy.reminder.firstLine,
       emailCopy.reminder.body,
     ],
-    welcome: [
-      emailCopy.welcome.firstLine,
-      emailCopy.welcome.body,
-      presentReferralStatus(referralStatus).ladder.held,
-    ],
-    milestone_reached: [
-      emailCopy.milestone.firstLine,
-      presentReferralStatus(referralStatus).ladder.held,
-    ],
+    welcome: [emailCopy.welcome.firstLine, emailCopy.welcome.body],
     status_link: [emailCopy.statusLink.firstLine, emailCopy.statusLink.body],
     giveaway_entry_receipt: [
       emailCopy.receipt.firstLine,
@@ -213,7 +185,7 @@ test('E8-03 required links and plain-text parity hold for each template', async 
   }
 });
 
-test('E8-03 verification begins with its purpose; E11.7-04 the milestone mail states the ladder and its held condition', async () => {
+test('E8-03 verification begins with its purpose', async () => {
   const verification = await renderers.get('verification_test')!.render({
     email: 'reader@example.test',
     payload: { token_id: 'verify-id' },
@@ -224,40 +196,9 @@ test('E8-03 verification begins with its purpose; E11.7-04 the milestone mail st
     verification.text.split('\n')[0],
     'Verify your Valstara email address.',
   );
-  const milestone = await renderers.get('milestone_reached')!.render({
-    email: 'reader@example.test',
-    payload: { status_token_id: 'status-id', tier: 1 },
-    token,
-    unsubscribePageUrl: `${baseUrl}/unsubscribe?t=unsubscribe-signature`,
-  });
-  assert.equal(milestone.subject, 'Your Valstara referral rewards');
-  assert.ok(
-    milestone.text.includes(
-      'Coupon 1: 5% · 2 more confirmed referrals to 10%.',
-    ),
-  );
-  assert.ok(
-    milestone.text.includes(
-      'Coupons become usable once one of your referred friends places their first order, and last 5 years after launch.',
-    ),
-  );
-  assert.ok(
-    milestone.text.includes(
-      'You have early access for reaching 3 confirmed referrals.',
-    ),
-  );
-  for (const retired of [
-    /tier/iu,
-    /Access-wave upgrade/u,
-    /Launch discount/u,
-    /Settled/u,
-    /within 90 days/u,
-    /Bonus entries/u,
-  ])
-    assert.doesNotMatch(milestone.text, retired);
 });
 
-test('E8-03 welcome and milestone use the same referral presentation as /me', async () => {
+test('E8-03 welcome uses the same referral presentation as /me', async () => {
   const view = presentReferralStatus(referralStatus);
   assert.deepEqual(
     view.fields.map(({ label, value }) => [label, value]),
@@ -268,42 +209,29 @@ test('E8-03 welcome and milestone use the same referral presentation as /me', as
       ],
       [memberStatusCopy.authenticated.confirmedReferrals, '4'],
       [memberStatusCopy.authenticated.rank, '4'],
-      [memberStatusCopy.authenticated.earlyAccess, '12 Sept 2027'],
-      [memberStatusCopy.authenticated.wave, 'wave-1'],
       [memberStatusCopy.authenticated.entries, '6'],
     ],
   );
-  for (const template of ['welcome', 'milestone_reached']) {
+  for (const template of ['welcome']) {
     const message = await renderers.get(template)!.render({
       email: 'reader@example.test',
-      payload: { status_token_id: 'status-id', tier: 1 },
+      payload: { status_token_id: 'status-id' },
       token,
       unsubscribePageUrl: `${baseUrl}/unsubscribe?t=unsubscribe-signature`,
     });
     for (const field of view.fields) {
-      // The early-access line says the access window in words, so the mail
-      // never prints its raw name.
-      if (field.key === 'accessWindow') {
-        assert.ok(!message.text.includes(field.value));
-        continue;
-      }
       assert.ok(message.text.includes(`${field.label}: ${field.value}`));
       assert.ok(
         message.html?.includes(`<li>${field.label}: ${field.value}</li>`),
       );
     }
-    for (const line of [view.ladder.line, view.earlyAccess.line]) {
-      assert.ok(message.text.includes(line), `${template} ${line}`);
-      assert.ok(
-        message.html?.includes(`<li>${line.replaceAll("'", '&#39;')}</li>`),
-        `${template} HTML ${line}`,
-      );
-    }
-    assert.ok(message.text.includes(view.ladder.held));
     assert.ok(message.text.includes(view.referralLink));
   }
   const memberPage = readFileSync('src/pages/me.astro', 'utf8');
-  assert.match(memberPage, /presentReferralStatus\(dashboardStatus, ladder\)/u);
+  assert.match(
+    memberPage,
+    /presentReferralStatus\(\s*dashboardStatus,\s*Astro\.locals\.pageLanguage,?\s*\)/u,
+  );
   assert.match(memberPage, /dashboardView\.fields\.map\(\(field\) =>/u);
   assert.match(memberPage, /<dt>\{field\.label\}<\/dt>/u);
   assert.match(memberPage, /<dd[^>]*>\s*\{field\.value\}\s*<\/dd>/u);
@@ -355,60 +283,4 @@ test('E8-03 rendered subjects and bodies contain no forbidden copy', async () =>
       );
     }
   }
-});
-
-test('E11.8-04 the friend line leads the referral link for a member-referred member, and yields to the partner line', async () => {
-  const render = (status: ReferralStatus, memberReferral: boolean) =>
-    createTransactionalRenderers({
-      baseUrl,
-      sendingDomain: 'send.valstara.com',
-      data: {
-        referralStatus: async () => status,
-        memberReferral: async () => memberReferral,
-        receiptEntries: async () => 6,
-        winnerDetails: async () => ({ deadline, rulesVersion }),
-      },
-    })
-      .get('welcome')!
-      .render({
-        email: 'reader@example.test',
-        payload: { status_token_id: 'status-id' },
-        token,
-        unsubscribePageUrl: `${baseUrl}/unsubscribe?t=unsubscribe-signature`,
-      });
-  const line = emailCopy.welcome.referredByMember;
-  assert.equal(
-    line,
-    "You joined because a friend invited you. If you'd like to do the same, here's your own link.",
-  );
-  const referralLine = `${emailCopy.referral}: ${referralStatus.referralLink}`;
-
-  const friend = await render(referralStatus, true);
-  const lines = friend.text.split('\n\n');
-  assert.equal(lines.filter((entry) => entry === line).length, 1);
-  assert.equal(lines[lines.indexOf(line) + 1], referralLine);
-  assert.ok(
-    friend.html?.includes(
-      `<p>${line.replaceAll("'", '&#39;')}</p></td></tr><tr><td class="v-text v-link"`,
-    ),
-  );
-  assert.ok(
-    friend.html!.indexOf(line.replaceAll("'", '&#39;')) <
-      friend.html!.indexOf(`<a href="${referralStatus.referralLink}">`),
-  );
-
-  const plain = await render(referralStatus, false);
-  assert.equal(friend.text.replace(`${line}\n\n`, ''), plain.text);
-  assert.ok(!plain.text.includes(line));
-
-  // A partner perk wins: the partner line only, never both.
-  const partnerStatus: ReferralStatus = {
-    ...referralStatus,
-    partnerWelcomePerk: { code: 'MAYA', discount: 15 },
-  };
-  const partner = await render(partnerStatus, true);
-  assert.ok(!partner.text.includes(line));
-  assert.ok(!partner.html?.includes(line.replaceAll("'", '&#39;')));
-  assert.ok(partner.text.includes('You joined through MAYA'));
-  assert.deepEqual(partner, await render(partnerStatus, false));
 });

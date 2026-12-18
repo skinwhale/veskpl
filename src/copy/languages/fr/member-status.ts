@@ -18,10 +18,6 @@ export const memberStatusCopy = {
     statusValues: {
       verified: 'Adresse confirmée',
     },
-    wave: 'Votre accès',
-    earlyAccess: 'Accès anticipé',
-    earlyAccessNotYet: 'Pas encore',
-    wavePending: 'Pas encore attribué',
   },
   referral: {
     copied: 'Lien de parrainage copié.',
@@ -31,11 +27,6 @@ export const memberStatusCopy = {
     heading: 'Votre lien de parrainage',
     linkLabel: 'Lien de parrainage',
     share: 'Partager le lien',
-  },
-  rewards: {
-    heading: 'Vos bons de réduction',
-    empty: (threshold: number) =>
-      `Pas encore de bon de réduction. Le premier se débloque à partir de ${threshold} parrainages confirmés.`,
   },
   preferences: {
     heading: 'Préférences',

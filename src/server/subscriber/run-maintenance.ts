@@ -46,7 +46,6 @@ import {
 import { createRateLimitRetentionJob } from '../ratelimit/retention.ts';
 import { createIpPrefixRetentionJob } from '../fraud/retention.ts';
 import { createStrandedReferralReconciliationJob } from '../referral/reconcile-stranded.ts';
-import { referrerTierBucket } from '../analytics/funnel.ts';
 import { createAnalyticsService } from '../analytics/service.ts';
 import { createReferralCounterRepairJob } from '../referral/counter-repair.ts';
 import { createAlertWebhookTransport } from '../verification-rate/p1-webhook.ts';
@@ -58,7 +57,7 @@ import { createPartnerApplicationPurgeJob } from '../partner/retention.ts';
 import {
   createPartnerFirstSignupJob,
   createPartnerInviteJob,
-} from '../partner/milestone-mail.ts';
+} from '../partner/notification-mail.ts';
 import { createPartnerWelcomeJob } from '../partner/welcome.ts';
 import { createPartnerDigestJob } from '../partner/digest.ts';
 import { createFlagService } from '../flags/service.ts';
@@ -200,12 +199,8 @@ const scheduler = createReferralAttributionMaintenanceScheduler(
     reminder: createVerificationReminderJob(database, { clock }),
     strandedReferral: createStrandedReferralReconciliationJob(database, {
       clock,
-      onConfirmed: (tier) => {
-        void analytics
-          .track('referral_confirmed', {
-            referrer_tier_bucket: referrerTierBucket(tier),
-          })
-          .catch(() => {});
+      onConfirmed: () => {
+        void analytics.track('referral_confirmed', {}).catch(() => {});
       },
     }),
     verificationRate: createVerificationRateMonitor(
@@ -224,7 +219,7 @@ const scheduler = createReferralAttributionMaintenanceScheduler(
       () => broadcastFlags.isEnabled('partners.enabled'),
       clock,
     ),
-    partnerActivation: createPartnerActivationJob(database, clock),
+    partnerActivation: createPartnerActivationJob(database),
     partnerWelcome: createPartnerWelcomeJob(database, {
       clock,
       email: createEmailQueue(database, clock),

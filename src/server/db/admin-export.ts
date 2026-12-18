@@ -7,7 +7,6 @@ export interface AdminExportRow {
   readonly id: string;
   readonly email: string;
   readonly email_normalised: string;
-  readonly referral_tier: number;
   readonly referral_code: string | null;
   readonly confirmed_referrals: number;
   readonly category_preference: string[] | null;
@@ -15,7 +14,6 @@ export interface AdminExportRow {
   readonly marketing_consent_at: Date | null;
   readonly marketing_consent_version: string | null;
   readonly marketing_consent_source: string | null;
-  readonly access_window: string | null;
 }
 
 export interface AdminExportSnapshot {
@@ -85,10 +83,10 @@ function exportPage(
 ): Promise<readonly AdminExportRow[]> {
   return connection.list<AdminExportRow>(
     {
-      text: `SELECT s.id, s.email, s.email_normalised, s.referral_tier,
+      text: `SELECT s.id, s.email, s.email_normalised,
           s.referral_code, s.confirmed_referrals, s.category_preference,
           s.source, s.marketing_consent_at, s.marketing_consent_version,
-          s.marketing_consent_source, s.access_window
+          s.marketing_consent_source
         FROM subscriber s
         WHERE s.status = $1
           AND ($2::uuid IS NULL OR s.id > $2::uuid)

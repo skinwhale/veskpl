@@ -138,25 +138,6 @@ const joinLabelIsLong =
   </head>
   <body>
     <a class="skip-link" href="#main">{layoutCopy.skipToContent}</a>
-    {
-      /*
-        A page's announcement above the header (the landing page's
-        early-access line, 2026-12-08): one line on the midnight band that
-        closes every page, with a coral mark before it. From 64rem it is one
-        fixed line over the fixed header; below, it leads the page and scrolls
-        away under the header, which then sticks.
-      */
-      Astro.slots.has('banner') && (
-        <div class="site-banner">
-          <Container class="site-banner__inner">
-            <span class="site-banner__mark" aria-hidden="true" />
-            <p class="site-banner__text">
-              <slot name="banner" />
-            </p>
-          </Container>
-        </div>
-      )
-    }
     <header class="site-header">
       <Container class="wrap site-header__inner">
         <a
@@ -390,7 +371,6 @@ const joinLabelIsLong =
 
   :global(html:has(.site-header)) {
     --site-header-height: var(--header-height);
-    --site-banner-height: calc(var(--space-1) * 0);
     --site-navigation-offset: var(--site-header-height);
     scroll-padding-block-start: var(--site-navigation-offset);
   }
@@ -440,70 +420,6 @@ const joinLabelIsLong =
     align-items: center;
     justify-content: space-between;
     block-size: var(--site-header-height);
-  }
-
-  /* The announcement banner: one centred line, 14/20 500 on-midnight over a
-     hairline, after the brand mark in coral. */
-  .site-banner {
-    position: relative;
-    z-index: calc(var(--layer-skip) - 1);
-    box-sizing: border-box;
-    overflow: clip;
-    color: var(--on-midnight);
-    background-color: var(--midnight);
-    border-block-end: var(--border-thin) solid var(--on-midnight-line);
-  }
-
-  .site-banner :global(.site-banner__inner) {
-    display: flex;
-    gap: var(--space-1);
-    align-items: center;
-    justify-content: center;
-    padding-block: var(--space-1);
-  }
-
-  /* The brand's four-point star (identity §4.2): sharp, its vertical arms
-     1.5 times its horizontal ones. */
-  .site-banner__mark {
-    flex: none;
-    inline-size: var(--space-1);
-    block-size: var(--space-1-5);
-    background-color: var(--coral-lift);
-    clip-path: polygon(
-      50% 0%,
-      64% 36%,
-      100% 50%,
-      64% 64%,
-      50% 100%,
-      36% 64%,
-      0% 50%,
-      36% 36%
-    );
-  }
-
-  .site-banner__text {
-    margin: 0;
-    font-size: var(--step-1);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-1);
-    text-align: center;
-    text-wrap: balance;
-  }
-
-  /* The banner drops in from above the page once, on first paint. */
-  @media (prefers-reduced-motion: no-preference) {
-    .site-banner {
-      animation-name: site-banner-drop;
-      animation-duration: var(--duration-enter);
-      animation-timing-function: var(--ease-enter);
-      animation-fill-mode: backwards;
-    }
-  }
-
-  @keyframes site-banner-drop {
-    from {
-      transform: translateY(-100%);
-    }
   }
 
   .site-name {
@@ -634,9 +550,7 @@ const joinLabelIsLong =
 
     position: fixed;
     inset: auto;
-    inset-block-start: calc(
-      var(--site-header-height) + var(--site-banner-height) - var(--space-1)
-    );
+    inset-block-start: calc(var(--site-header-height) - var(--space-1));
     inset-inline-end: var(--site-language-panel-end);
     box-sizing: border-box;
     inline-size: calc(var(--space-10) * 3);
@@ -818,17 +732,13 @@ const joinLabelIsLong =
 
   .site-menu {
     position: fixed;
-    inset-block-start: calc(
-      var(--site-header-height) + var(--site-banner-height)
-    );
+    inset-block-start: var(--site-header-height);
     inset-block-end: auto;
     inset-inline: 0;
     box-sizing: border-box;
     inline-size: 100%;
     max-inline-size: none;
-    max-block-size: calc(
-      100dvh - var(--site-header-height) - var(--site-banner-height)
-    );
+    max-block-size: calc(100dvh - var(--site-header-height));
     margin: 0;
     padding: var(--space-3);
     color: var(--ink);
@@ -1148,54 +1058,6 @@ const joinLabelIsLong =
     }
   }
 
-  /* With a banner, below 64rem: the banner leads the page and scrolls away,
-     and the header sticks once it reaches the top, so main needs no room for
-     it. An open menu takes the banner's place. */
-  @media (width < 64rem) {
-    :global(html:has(.site-banner)) .site-header {
-      position: sticky;
-    }
-
-    :global(html:has(.site-banner)) .site-main {
-      margin-block-start: calc(
-        var(--site-navigation-offset) - var(--site-header-height)
-      );
-    }
-
-    :global(html:has(.site-menu--mobile:popover-open)) .site-banner {
-      display: none;
-    }
-  }
-
-  /* From 64rem the banner is one fixed line above the fixed header, and the
-     page and the menus start below both. */
-  @media (min-width: 64rem) {
-    :global(html:has(.site-banner)) {
-      --site-banner-height: calc(
-        var(--leading-1) + var(--space-1) * 2 + var(--border-thin)
-      );
-      --site-navigation-offset: calc(
-        var(--site-header-height) + var(--site-banner-height)
-      );
-    }
-
-    .site-banner {
-      position: fixed;
-      inset-block-start: 0;
-      inset-inline: 0;
-      block-size: var(--site-banner-height);
-    }
-
-    .site-banner__text {
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-
-    :global(html:has(.site-banner)) .site-header {
-      inset-block-start: var(--site-banner-height);
-    }
-  }
   /* From 80rem the section links sit in the true centre of the bar
      (2026-12-08): the lockup and the actions take equal outer columns,
      whatever their widths, and the language button shows its name. Between

@@ -10,7 +10,7 @@ import { withTransaction } from '../db/transaction.ts';
 import { createEmailQueue } from '../email/queue.ts';
 import type { QueueEmailInput } from '../email/service.ts';
 import { campaignFlagRegistry, type FlagKey } from '../flags/registry.ts';
-import { partnerAttributionEnabledForWrite } from '../referral/partner-perks.ts';
+import { partnerAttributionEnabledForWrite } from '../referral/partner-attribution-flag.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 import {

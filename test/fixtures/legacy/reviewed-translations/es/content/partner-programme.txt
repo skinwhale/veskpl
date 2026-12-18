@@ -18,10 +18,10 @@
       "heading": "Las condiciones",
       "paragraphs": [
         "Ganas el 10 % del importe del pedido, en todos los productos, por cada pedido que hagan los clientes que invites durante la campaña previa al lanzamiento.",
-        "Cuentan los pedidos desde el acceso anticipado hasta un año después del lanzamiento oficial. A partir de entonces, con estas condiciones, ese cliente deja de estar asociado a ti.",
+        "Cuentan los pedidos hasta un año después del lanzamiento oficial. A partir de entonces, con estas condiciones, ese cliente deja de estar asociado a ti.",
         "Un solo nivel: no hay comisión por captar a otros partners.",
         "Estas condiciones solo se aplican a los partners aceptados durante la campaña previa al lanzamiento. La comisión reservada a los primeros partners dura ese año y no es de por vida. Los clientes que invites después del lanzamiento oficial se rigen por las comisiones posteriores al lanzamiento, que se acuerdan aparte.",
-        "La comisión empieza con los pedidos válidos del acceso anticipado, a partir del 12 de septiembre de 2027. La tienda de Valstara calcula y paga la comisión después del lanzamiento, nunca en este sitio."
+        "La tienda de Valstara calcula y paga la comisión después del lanzamiento, nunca en este sitio."
       ]
     },
     {

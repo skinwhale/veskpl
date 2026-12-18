@@ -1,7 +1,5 @@
 // German copy from docs/translations/de/copy/partner-dashboard.md.
 
-import { referralLadderCopy } from './referral-ladder.ts';
-
 export const partnerDashboardCopy = {
   title: 'Partner-Dashboard',
   count: (count: number) => count.toLocaleString('de-DE'),
@@ -54,20 +52,13 @@ export const partnerDashboardCopy = {
     empty: 'In diesem Stand gibt es keine Ränge von Partnern.',
     unavailable: 'Die Rangliste ist gerade nicht verfügbar.',
   },
-  rewards: {
-    heading: 'Deine Belohnungen für Empfehlungen',
-    welcome: (discount: number) =>
-      `Freunde, die du jetzt einlädst, bekommen ${discount}\u00a0% Rabatt auf ihre erste Bestellung.`,
-  },
   terms: {
     heading: 'Deine Partnerbedingungen',
     commission:
-      'Du erhältst 10 % des Bestellwerts auf alle Produkte von Kunden, die du während der Pre-Launch-Kampagne wirbst. Der Satz gilt für ihre Bestellungen ab dem Vorabzugang bis ein Jahr nach dem offiziellen Start.',
+      'Du erhältst 10 % des Bestellwerts auf alle Produkte von Kunden, die du während der Pre-Launch-Kampagne wirbst. Der Satz gilt für ihre Bestellungen bis ein Jahr nach dem offiziellen Start.',
     level:
       'Die Provision gilt auf einer Ebene, für Kunden, die du direkt wirbst.',
     lock: 'Dein Gründungssatz ist für dieses eine Jahr fest.',
-    timing:
-      'Die Provision beginnt mit berechtigten Bestellungen im Vorabzugang ab dem 12. September 2027.',
     date: 'Vertrag unterschrieben',
     version: 'Vertragsversion',
   },
@@ -107,7 +98,7 @@ export const partnerDashboardCopy = {
     downloadSvg: 'QR-Code als SVG herunterladen',
     flyerHeading: 'Flyer zum Drucken',
     flyerLine:
-      'Ein einseitiger Flyer mit deinem QR-Code, deinem Code und dem Willkommensangebot, für A4- oder US-Letter-Papier.',
+      'Ein einseitiger Flyer mit deinem QR-Code, deinem Code, für A4- oder US-Letter-Papier.',
     flyerAction: 'Deinen Flyer zum Drucken öffnen',
     messagesHeading: 'Nachrichtenvorlagen',
     messagesLine:
@@ -126,8 +117,6 @@ export const partnerDashboardCopy = {
     line: 'Valstara verkauft digitale Waren direkt, abgesichert durch die Dreifach-Garantie.',
     scan: 'Scanne den Code oder besuche',
     code: 'Einladungscode',
-    perk: (percent: number) =>
-      `Trag dich mit diesem Code ein und bestätige deine E-Mail-Adresse, um Vorabzugang und mindestens ${percent}\u00a0% Rabatt auf deine erste Bestellung zu bekommen. ${referralLadderCopy.earlyAccessOpens}`,
     printHeading: 'Diesen Flyer drucken',
     printLine:
       'Drucke diese Seite auf A4- oder US-Letter-Papier. Der Flyer passt auf eine Seite, und sonst wird nichts von dieser Seite gedruckt.',

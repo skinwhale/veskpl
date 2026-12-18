@@ -70,13 +70,13 @@ async function snapshot(owner: DatabasePool, id: string) {
       text: `SELECT status, admission_age_policy, marketing_consent_at,
                     marketing_consent_version, marketing_consent_source,
                     marketing_opt_in_pending, referred_by_id::text,
-                    confirmed_referrals, access_window, referral_code
+                    confirmed_referrals, referral_code
              FROM subscriber WHERE id = $1`,
       values: [id],
     }),
     edges: await owner.list(
       {
-        text: `SELECT id::text, state, reward_state, confirmed_at, voided_at
+        text: `SELECT id::text, state, confirmed_at, voided_at
                FROM referral_edge WHERE referrer_id = $1 OR referred_id = $1
                ORDER BY id`,
         values: [id],
@@ -300,8 +300,8 @@ test('a successful entry credits referrals beyond the batch cap with the opt-in 
                RETURNING id
              ), edges AS (
                INSERT INTO referral_edge (id, referrer_id, referred_id, state,
-                 reward_state, confirmed_at)
-               SELECT gen_random_uuid(), $1, id, 'confirmed', 'none', $3 FROM referred
+                 confirmed_at)
+               SELECT gen_random_uuid(), $1, id, 'confirmed', $3 FROM referred
                RETURNING id
              ) SELECT count(*)::int AS count FROM edges`,
       values: [member, signupTime, verifyTime, referrals],

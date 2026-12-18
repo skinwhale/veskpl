@@ -10,11 +10,10 @@ export function partnerKitForPage(
   context: PageLanguage | undefined,
   row: Parameters<typeof presentPartnerKit>[0],
   bearer: string,
-  referralEnabled: boolean,
   copy: typeof partnerDashboardCopy,
 ) {
   if (context === undefined || context.language === 'en')
-    return presentPartnerKit(row, bearer, referralEnabled);
+    return presentPartnerKit(row, bearer);
   const kit = languageDocument(context, 'partner-kit.json', kitDocument);
   const messages = languageDocument(
     context,
@@ -24,7 +23,6 @@ export function partnerKitForPage(
   return presentPartnerKit(
     row,
     bearer,
-    referralEnabled,
     parsePartnerKit(kit),
     parsePartnerMessageTemplates(messages),
     copy,

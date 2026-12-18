@@ -18,10 +18,10 @@
       "heading": "Die Bedingungen",
       "paragraphs": [
         "Du erhältst 10 % des Bestellwerts, auf alle Produkte, bei jeder Bestellung der Kunden, die du während der Vorstart-Kampagne wirbst.",
-        "Diese Bestellungen zählen vom Vorabzugang bis ein Jahr nach dem offiziellen Start. Danach wird dir ein Kunde unter diesen Bedingungen nicht mehr zugerechnet.",
+        "Diese Bestellungen zählen bis ein Jahr nach dem offiziellen Start. Danach wird dir ein Kunde unter diesen Bedingungen nicht mehr zugerechnet.",
         "Nur eine Ebene: Für das Anwerben anderer Partner gibt es keine Provision.",
         "Diese Bedingungen gelten nur für Partner, die während der Vorstart-Kampagne angenommen werden. Der Gründungssatz gilt dieses eine Jahr, und es gibt keine lebenslange Bindung. Für Kunden, die du nach dem offiziellen Start wirbst, gelten die Sätze nach dem Start, die gesondert vereinbart werden.",
-        "Die Provision beginnt mit berechtigten Bestellungen im Vorabzugang ab dem 12. September 2027. Die Provision wird nach dem Start vom Valstara-Shop berechnet und ausgezahlt, nie auf dieser Website."
+        "Die Provision wird nach dem Start vom Valstara-Shop berechnet und ausgezahlt, nie auf dieser Website."
       ]
     },
     {

@@ -590,11 +590,11 @@ test(
     const pendingId = randomUUID();
     await db.query(
       `INSERT INTO subscriber
-    (id, email, email_normalised, email_domain, status, verified_at, referral_code, access_window)
+    (id, email, email_normalised, email_domain, status, verified_at, referral_code)
     VALUES ($1, 'languageverified@gmail.com', 'languageverified@gmail.com', 'gmail.com', 'verified',
-            '2026-11-01Z', 'LANGUAGE2345', 'wave-1'),
+            '2026-11-01Z', 'LANGUAGE2345'),
            ($2, 'languagepending@gmail.com', 'languagepending@gmail.com', 'gmail.com', 'pending',
-            NULL, NULL, NULL)`,
+            NULL, NULL)`,
       [subscriberId, pendingId],
     );
     const statusId = randomUUID();

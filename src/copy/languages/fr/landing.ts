@@ -2,14 +2,6 @@
 
 import type { RulesRevision } from '../../../server/giveaway/rules.ts';
 
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}\u00a0%`;
-
 export const landingCopy = {
   meta: {
     title: "Rejoignez la liste d'attente Valstara",
@@ -19,10 +11,6 @@ export const landingCopy = {
   hero: {
     headingWithoutOffers: "Des abonnements et des outils d'IA moins chers",
     note: 'Inscription gratuite. Aucune carte bancaire requise.',
-    earlyAccess: (members: string, referrals: number) =>
-      `Accès anticipé pour les ${members} premiers membres, ou pour toute personne qui parraine ${referrals} ${referrals > 1 ? 'amis' : 'ami'}.`,
-    earlyAccessWithoutReferrals: (members: string) =>
-      `Accès anticipé pour les ${members} premiers membres.`,
   },
   form: {
     label: 'Adresse e-mail',
@@ -37,64 +25,19 @@ export const landingCopy = {
     heading: 'Inscrivez-vous en deux étapes.',
     headingLine: 'Partagez ensuite votre lien pour gagner des récompenses.',
     headingLineWithoutReferrals: 'Guettez ensuite notre e-mail.',
-    steps: [
-      'Saisissez votre adresse e-mail',
-      'Confirmez votre adresse e-mail',
-      'Partagez votre lien',
-    ],
+    steps: ['Saisissez votre adresse e-mail', 'Confirmez votre adresse e-mail'],
     joinLine:
       "L'inscription est gratuite. Sans carte bancaire et sans mot de passe.",
     confirmLine: 'Suivez le lien de notre e-mail pour confirmer votre place.',
-    shareLine: (target: number, members: string) =>
-      `Vous n'êtes pas parmi les ${members} premiers\u00a0? Parrainez ${target} ${target > 1 ? 'amis qui confirment' : 'ami qui confirme'} et vous aurez vous aussi l'accès anticipé.`,
-    inboxHeading: 'Surveillez votre boîte de réception',
-    inboxLine: "Nous vous écrivons dès l'ouverture de l'accès anticipé.",
     illustration: {
       join: "S'inscrire",
       confirmSubject: 'Confirmez votre place',
       confirmSender: "Liste d'attente Valstara",
       confirm: 'Confirmer',
-      progress: (count: number, target: number) =>
-        `Amis confirmés\u00a0: ${count} sur ${target}`,
-      earlyAccessSubject: "L'accès anticipé est ouvert",
     },
   },
   rewards: {
     heading: 'Des récompenses pour les membres.',
-    supporting: {
-      referrals: (discount: DiscountRange) =>
-        `Tout le monde profite de ${percentRange(discount)} de réduction sur le prix public. Parrainez des amis pour obtenir encore plus.`,
-      referralsWithoutOffers:
-        "Parrainez des amis pour obtenir l'accès anticipé et des réductions supplémentaires.",
-      giveaway: "L'accès anticipé et un jeu-concours.",
-      access: "L'accès anticipé.",
-    },
-    accessHeading: "Obtenez l'accès anticipé",
-    accessLine:
-      'Il existe deux façons de commander avant le lancement officiel. Une seule suffit.',
-    accessLineAlone: 'Commandez avant le lancement officiel.',
-    firstMembers: (members: string) =>
-      `Faites partie des ${members} premiers membres`,
-    firstMembersLine: 'Inscrivez-vous et confirmez votre adresse e-mail.',
-    or: 'ou',
-    referralAccess: (count: number) =>
-      count === 1 ? 'Parrainez 1 ami' : `Parrainez ${count} amis`,
-    referralAccessLine:
-      "Vos amis s'inscrivent avec votre lien et confirment leur adresse e-mail.",
-    couponHeading: (maximum: number) =>
-      `Jusqu'à ${maximum}\u00a0% de réduction en plus`,
-    couponLine:
-      'Parrainez des amis pour gagner des bons de réduction, en plus de nos prix déjà réduits.',
-    couponEquation: {
-      price: 'Notre prix réduit',
-      coupon: (maximum: number) =>
-        `Bon de réduction, jusqu'à ${maximum}\u00a0% en moins`,
-      total: 'Vous payez encore moins',
-    },
-    couponScale: 'Parrainages confirmés',
-    couponStep: (count: number, percent: string) =>
-      `${percent} dès ${count} parrainages confirmés`,
-    couponAt: (count: number) => `${count} parrainages`,
     prize: (
       rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
     ) =>
@@ -126,22 +69,15 @@ export const landingCopy = {
     emailAction: "Écrire à l'assistance",
     questions: {
       launch: 'Quand Valstara ouvre-t-il\u00a0?',
-      earlyAccess: "Qui obtient l'accès anticipé\u00a0?",
-      coupons: 'Comment fonctionnent les bons de réduction\u00a0?',
       giveaway: 'Comment fonctionne le jeu-concours\u00a0?',
       cost: "Combien coûte l'inscription\u00a0?",
       email: 'Que faites-vous de mon adresse e-mail\u00a0?',
       leave: "Puis-je quitter la liste d'attente\u00a0?",
     },
     answers: {
-      launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
-        `L'accès anticipé ouvre le ${dates.earlyAccess}. Le lancement officiel a lieu le ${dates.publicLaunch}. Rejoignez la liste d'attente et nous vous écrirons à l'ouverture de la boutique.`,
-      earlyAccess: (members: number) =>
-        `Les ${members.toLocaleString('fr-FR')} premiers membres qui s'inscrivent et confirment leur adresse e-mail.`,
-      earlyAccessReferrals: (threshold: number) =>
-        `Vous pouvez aussi l'obtenir en parrainant ${threshold} amis qui confirment. Une seule des deux conditions suffit.`,
-      couponsFirst: (threshold: number, percent: number) =>
-        `${threshold} parrainages confirmés vous donnent le bon de réduction 1\u00a0: ${percent}\u00a0% de réduction en plus.`,
+      // FOUNDER-INPUT P-002
+      launch: (month: string) =>
+        `Le lancement officiel a lieu en ${month}. Rejoignez la liste d'attente et nous vous écrirons à l'ouverture de la boutique.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
         `${entry} Il y a ${prizeCount} lots. Chacun est un ensemble de biens numériques d'une valeur d'environ ${valueEur.toLocaleString('fr-FR')}\u00a0€. Sans obligation d'achat, 18 ans et plus, un lot par personne. Consultez le règlement du jeu-concours.`,
       cost: "Rien. L'inscription à la liste d'attente est gratuite, et vous n'avez pas besoin de carte bancaire.",
@@ -153,7 +89,8 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: "Rejoignez la liste d'attente Valstara",
-    launch: (publicLaunch: string) =>
-      `Nous ouvrons à tous le ${publicLaunch}. Inscrivez-vous et nous vous écrirons.`,
+    // FOUNDER-INPUT P-002
+    launch: (month: string) =>
+      `Nous ouvrons à tous en ${month}. Inscrivez-vous et nous vous écrirons.`,
   },
 } as const;

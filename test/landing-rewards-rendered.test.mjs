@@ -39,7 +39,6 @@ const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const themes = ['light', 'dark'];
 const rulesPath = 'src/content/giveaway-rules/VAL-GW-LAUNCH-20261126-r1.md';
-const configPath = 'src/server/referral/config.ts';
 // E11.9 design rule 2 and E11.9-10 define the live Rewards geometry.
 const geometry = {
   maximumWidth: 1280,
@@ -54,65 +53,63 @@ const referralOff = { key: 'referral.enabled', enabled: false };
 const leaderboardOff = { key: 'leaderboard.public', enabled: false };
 const age13On = { key: 'waitlist.age_13', enabled: true };
 
-const memberLine = 'Refer friends to get early access and extra discounts.';
-
 // Keep the original Switches.dc.html scenarios and check both opt-in settings
 // through the real route. F is a rollback: waitlist.age_13 stays off and the
 // changed current rules still require the box.
 const variants = {
   A: {
+    referral: true,
     flags: [giveawayOn],
-    rows: ['access', 'referral', 'giveaway'],
+    rows: ['giveaway'],
     leaderboard: true,
-    line: memberLine,
   },
   B: {
+    referral: true,
     flags: [],
-    rows: ['access', 'referral'],
+    rows: [],
     leaderboard: true,
-    line: memberLine,
   },
   C: {
+    referral: false,
     flags: [giveawayOn, referralOff],
-    rows: ['access', 'giveaway'],
+    rows: ['giveaway'],
     leaderboard: true,
-    line: 'Early access and a giveaway.',
   },
   D: {
+    referral: true,
     flags: [giveawayOn, leaderboardOff],
-    rows: ['access', 'referral', 'giveaway'],
+    rows: ['giveaway'],
     leaderboard: false,
-    line: memberLine,
   },
   E: {
+    referral: false,
     flags: [referralOff, leaderboardOff],
-    rows: ['access'],
+    rows: [],
     leaderboard: false,
-    line: 'Early access.',
   },
   F: {
+    referral: true,
     flags: [giveawayOn],
-    rows: ['access', 'referral', 'giveaway'],
+    rows: ['giveaway'],
     leaderboard: true,
-    line: memberLine,
   },
   G: {
+    referral: false,
     flags: [referralOff],
-    rows: ['access'],
+    rows: [],
     leaderboard: true,
-    line: 'Early access.',
   },
   H: {
+    referral: true,
     flags: [giveawayOn, age13On],
-    rows: ['access', 'referral', 'giveaway'],
+    rows: ['giveaway'],
     leaderboard: true,
-    line: memberLine,
   },
   I: {
+    referral: false,
     flags: [giveawayOn, age13On, referralOff],
-    rows: ['access', 'giveaway'],
+    rows: ['giveaway'],
     leaderboard: true,
-    line: 'Early access and a giveaway.',
   },
 };
 
@@ -128,10 +125,7 @@ function replaceOnce(source, from, to) {
   return source.replace(from, to);
 }
 
-// A copy of the project built with a changed coupon ladder (unlocks at 4, 25
-// and 46, a 6% step, wave 1 at 4, wave 1 for early access and a 6-year
-// expiry; E11.7-04) and changed published rules (4 prizes at €350), the way
-// a configuration or rules revision changes them.
+// Build a copy with a changed published giveaway rules revision.
 async function buildChangedFixture(rulesArticle) {
   const root = await mkdtemp(join(tmpdir(), 'velskins-rewards-'));
   for (const path of ['src', 'public', 'config']) {
@@ -177,20 +171,6 @@ async function buildChangedFixture(rulesArticle) {
     .replace(/sha256: '[a-f0-9]{64}'/u, `sha256: '${revisedHash}'`);
   await writeFile(join(root, rulesPath), rules);
 
-  let config = await readFile(join(root, configPath), 'utf8');
-  config = replaceOnce(
-    config,
-    'unlocks: Object.freeze([3, 21, 39])',
-    'unlocks: Object.freeze([4, 25, 46])',
-  );
-  config = replaceOnce(config, 'stepPercent: 5,', 'stepPercent: 6,');
-  config = replaceOnce(config, 'expiryYears: 5,', 'expiryYears: 6,');
-  config = replaceOnce(
-    config,
-    'waveOneReferralThreshold = 3;',
-    'waveOneReferralThreshold = 7;',
-  );
-  await writeFile(join(root, configPath), config);
   const agePath = join(root, 'src/server/giveaway/age-policy.ts');
   const settings = await readFile(agePath, 'utf8');
   await writeFile(
@@ -388,7 +368,7 @@ async function openVariant(
   return { context, page };
 }
 
-test('all flag variants show their ordered rows, supporting line and leaderboard link', async () => {
+test('all flag variants show their ordered rows and leaderboard link, and no supporting line', async () => {
   for (const [name, variant] of Object.entries(variants)) {
     const { context, page } = await openVariant(name, { width: 1440 });
     try {
@@ -398,8 +378,8 @@ test('all flag variants show their ordered rows, supporting line and leaderboard
         'Rewards for members.',
       );
       assert.equal(
-        await section.locator('[data-rewards-supporting]').innerText(),
-        variant.line,
+        await section.locator('[data-rewards-supporting]').count(),
+        0,
       );
       const rows = section.locator('[data-reward-row]');
       assert.deepEqual(
@@ -412,27 +392,6 @@ test('all flag variants show their ordered rows, supporting line and leaderboard
         await section.locator('.rewards__picture, .rewards__ways').count(),
         variant.rows.length,
       );
-      const access = rows.filter({
-        has: page.getByRole('heading', { name: 'Get early access' }),
-      });
-      assert.match(
-        await access.innerText(),
-        /Be one of the first 1,000 members/u,
-      );
-      // Either way in is enough: two cards with "or" between them.
-      const referrals = variant.rows.includes('referral');
-      assert.equal(
-        await access.locator('[data-access-way]').count(),
-        referrals ? 2 : 1,
-      );
-      assert.equal(
-        await access.getByText('or', { exact: true }).count(),
-        Number(referrals),
-      );
-      assert.equal(
-        (await access.innerText()).includes('You only need one.'),
-        referrals,
-      );
       assert.equal(
         await section
           .getByRole('link', { name: 'See the leaderboard' })
@@ -443,7 +402,7 @@ test('all flag variants show their ordered rows, supporting line and leaderboard
         await section
           .getByText('A referral counts once your friend confirms their email.')
           .count(),
-        Number(variant.leaderboard || variant.rows.includes('referral')),
+        Number(variant.leaderboard || variant.referral),
       );
       assert.doesNotMatch(
         await section.innerText(),
@@ -513,13 +472,11 @@ test('visible giveaway variants present the active entry policy and the common d
   }
 });
 
-test('the visible pictures reflect the initial and changed ladder and rules fixtures', async () => {
+test('the visible pictures reflect the initial and changed rules fixtures', async () => {
   for (const [name, expected] of [
     [
       'A',
       {
-        referral: 3,
-        period: 5,
         prizes: 5,
         value: 300,
         day: 1,
@@ -528,8 +485,6 @@ test('the visible pictures reflect the initial and changed ladder and rules fixt
     [
       'F',
       {
-        referral: 7,
-        period: 6,
         prizes: 4,
         value: 350,
         day: 2,
@@ -538,37 +493,6 @@ test('the visible pictures reflect the initial and changed ladder and rules fixt
   ]) {
     const { context, page } = await openVariant(name, { width: 1440 });
     try {
-      assert.match(
-        await page.locator('[data-access-way="members"]').innerText(),
-        /Be one of the first 1,000 members/u,
-      );
-      assert.match(
-        await page.locator('[data-access-way="referrals"]').innerText(),
-        new RegExp(`Refer ${expected.referral} friends`, 'u'),
-      );
-      const coupon = page.locator('[data-reward-row="referral"]');
-      assert.equal(
-        await coupon.getByRole('heading').innerText(),
-        'Up to 30% extra off',
-      );
-      assert.match(
-        await coupon.innerText(),
-        /Coupons unlock after your referral places their first order\./u,
-      );
-      // The expiry is in the coupon question.
-      assert.match(
-        await page.locator('#faq').evaluate((faq) => faq.textContent),
-        new RegExp(
-          `first order, for ${expected.period} years after launch`,
-          'u',
-        ),
-      );
-      // The sum, in reading order: our price, less a coupon, is less to pay.
-      assert.deepEqual(await coupon.locator('.rewards__term').allInnerTexts(), [
-        'Our discounted price',
-        'Coupon, up to 30% off',
-        'You pay even less',
-      ]);
       const giveaway = page.locator('[data-reward-row="giveaway"]');
       assert.equal(
         await giveaway.getByRole('heading').innerText(),
@@ -696,7 +620,7 @@ test('every Rewards picture stays visible before and after scrolling with either
                 (element) => globalThis.getComputedStyle(element).opacity,
               ),
             ),
-            ['1', '1', '1'],
+            ['1'],
           );
           assert.equal(
             await region.evaluate(

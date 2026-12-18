@@ -18,10 +18,6 @@ export const memberStatusCopy = {
     statusValues: {
       verified: 'Adres potwierdzony',
     },
-    wave: 'Twój dostęp',
-    earlyAccess: 'Wcześniejszy dostęp',
-    earlyAccessNotYet: 'Jeszcze nie',
-    wavePending: 'Jeszcze nie przydzielono',
   },
   referral: {
     copied: 'Skopiowano link polecający.',
@@ -30,11 +26,6 @@ export const memberStatusCopy = {
     heading: 'Twój link polecający',
     linkLabel: 'Link polecający',
     share: 'Udostępnij link',
-  },
-  rewards: {
-    heading: 'Twoje kupony',
-    empty: (threshold: number) =>
-      `Nie masz jeszcze kuponów. Pierwszy odblokujesz przy ${threshold} potwierdzonych poleceniach.`,
   },
   preferences: {
     heading: 'Preferencje',

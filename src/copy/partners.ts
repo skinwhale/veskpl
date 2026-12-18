@@ -165,7 +165,7 @@ export const partnersCopy = {
       preheader: 'You can apply to promote Valstara with your own code.',
       firstLine: (threshold: number) =>
         `${threshold} people you referred have confirmed their place on the Valstara waitlist.`,
-      body: 'You are invited to apply to the Valstara partner programme. Partners promote Valstara with their own link and code, and can earn a commission once early access opens. The programme page sets out the terms.',
+      body: 'You are invited to apply to the Valstara partner programme. Partners promote Valstara with their own link and code, and can earn a commission. The programme page sets out the terms.',
       review:
         'The application link fills in your email address. The founder reviews every application by hand.',
       action: 'Apply to the partner programme',

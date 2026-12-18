@@ -112,11 +112,10 @@ test('the status page makes expiry and tampering identical, sets no cookie, and 
     `
       INSERT INTO subscriber (
         id, email, email_normalised, email_domain, status, verified_at,
-        referral_code, confirmed_referrals, access_window
-      )
+        referral_code, confirmed_referrals)
       VALUES (
         $1, $2, $2, 'example.test', 'verified', CURRENT_TIMESTAMP,
-        'STATUS234567', 12, 'wave-2'
+        'STATUS234567', 12
       )
     `,
     [subscriberId, 'status-owner@example.test'],
@@ -125,24 +124,13 @@ test('the status page makes expiry and tampering identical, sets no cookie, and 
     `
       INSERT INTO subscriber (
         id, email, email_normalised, email_domain, status, verified_at,
-        referral_code, confirmed_referrals, access_window
-      )
+        referral_code, confirmed_referrals)
       VALUES (
         $1, $2, $2, 'example.test', 'verified', CURRENT_TIMESTAMP,
-        'OTHER2345678', 3, 'wave-3'
+        'OTHER2345678', 3
       )
     `,
     [otherSubscriberId, 'other-status-owner@example.test'],
-  );
-  await fixture.database.query(
-    `
-      INSERT INTO milestone_award (
-        id, subscriber_id, tier, reward_kind, state, awarded_at
-      ) VALUES
-        ($1, $2, 1, 'wave_upgrade', 'settled', CURRENT_TIMESTAMP),
-        ($3, $2, 1, 'discount', 'held', CURRENT_TIMESTAMP)
-    `,
-    [randomUUID(), subscriberId, randomUUID()],
   );
   await seedGiveawayEntryRows(
     {
@@ -241,20 +229,10 @@ test('the status page makes expiry and tampering identical, sets no cookie, and 
       'Verified',
       'Confirmed referrals',
       'Your rank',
-      'wave-2',
       'Giveaway entries',
       'Marketing email',
       'Turn on marketing email',
       'https://valstara.com/?ref=STATUS234567',
-      // E11.7-04: the coupon ladder from the 12 confirmed referrals, each
-      // coupon held until a referred friend's first order.
-      'Your coupons',
-      'Coupon 1',
-      '20%',
-      'Held',
-      'Coupon 1: 20% · 3 more confirmed referrals to 25%.',
-      'Usable once one of your referred friends places their first order.',
-      'Coupons become usable once one of your referred friends places their first order, and last 5 years after launch.',
       'Update your launch preferences',
       'Leave the waitlist and stop all email',
     ]) {
@@ -263,10 +241,6 @@ test('the status page makes expiry and tampering identical, sets no cookie, and 
         `authenticated dashboard is missing ${expected}`,
       );
     }
-    assert.match(
-      authenticatedBody,
-      /You have early access for reaching 3 confirmed referrals\.\s+Early access opens on 12 September 2027\./u,
-    );
     assert.doesNotMatch(
       authenticatedBody,
       /Referral tier|Launch discount|Access-wave upgrade|Settled|90 days/u,

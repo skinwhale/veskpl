@@ -5,19 +5,12 @@ import { pageCopy } from '../languages/copy.ts';
 import { formatLanguageDate } from '../languages/locale.ts';
 import type { PageLanguage } from '../languages/routes.ts';
 import type { PartnerDashboardRow } from '../db/partner-dashboard.ts';
-import {
-  earlyAccess,
-  ladderPresentationFor,
-  ladderProgress,
-} from '../referral/ladder-presentation.ts';
-import { partnerWelcomeDiscount } from '../referral/partner-perks.ts';
 import { siteOrigin } from '../seo.ts';
 
 import type { DashboardRecoveryOutcome } from './dashboard-recovery.ts';
 
 export function presentPartnerDashboard(
   row: PartnerDashboardRow,
-  referralEnabled: boolean,
   context?: PageLanguage,
 ) {
   const copy = pageCopy(context, 'partner-dashboard', {
@@ -25,7 +18,6 @@ export function presentPartnerDashboard(
   }).partnerDashboardCopy;
   const survey = pageCopy(context, 'verification', { verificationCopy })
     .verificationCopy.survey;
-  const ladder = ladderPresentationFor(context);
   const count = (value: number) =>
     context === undefined || context.language === 'en'
       ? copy.count(value)
@@ -47,29 +39,6 @@ export function presentPartnerDashboard(
       label,
       count: count(row.categories[value] ?? 0),
     })),
-    rewards: referralEnabled
-      ? {
-          ladder: ladderProgress(row.confirmed, ladder),
-          wave: earlyAccess(
-            {
-              accessWindow: row.access_window,
-              verificationOrderWindow: row.verification_order_window,
-              confirmedReferrals: row.confirmed,
-              partnerWaveReason: activeLink
-                ? 'active_partner'
-                : row.partner_referral
-                  ? 'partner_referral'
-                  : undefined,
-            },
-            ladder,
-          ),
-          welcome: activeLink
-            ? copy.rewards.welcome(
-                partnerWelcomeDiscount(row.confirmed, row.partner_type),
-              )
-            : null,
-        }
-      : null,
   };
 }
 

@@ -17,10 +17,6 @@ export const memberStatusCopy = {
     statusValues: {
       verified: 'Verified',
     },
-    wave: 'Your access',
-    earlyAccess: 'Early access',
-    earlyAccessNotYet: 'Not yet',
-    wavePending: 'Not assigned yet',
   },
   referral: {
     copied: 'Referral link copied.',
@@ -29,11 +25,6 @@ export const memberStatusCopy = {
     heading: 'Your referral link',
     linkLabel: 'Referral link',
     share: 'Share link',
-  },
-  rewards: {
-    heading: 'Your coupons',
-    empty: (threshold: number) =>
-      `No coupons yet. Your first unlocks at ${threshold} confirmed referrals.`,
   },
   preferences: {
     heading: 'Preferences',

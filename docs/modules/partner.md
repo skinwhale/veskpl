@@ -12,3 +12,5 @@ Partner kinds `creator`, `community`, `vendor`; application intake (fields per P
 2. Non-gambling: the attestation and screening per PL-OQ-17; partners with gambling sponsors are not approved (BG §8).
 3. No discount, tier, ambassador, campus or flyer wording or code.
 4. Application data minimised to the answered fields; every admin action audited.
+
+E2-03 removes the welcome discount from attribution, the dashboard and the existing kit. Partner invite and first-signup mail use `partner/notification-mail.ts` and `db/partner-notification-mail.ts` with the same recipients, schedule and batch cap. Attribution retains its partner ID, method and signup count. E2-04 removes the existing flyer and kit.

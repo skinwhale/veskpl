@@ -10,11 +10,6 @@ import axe from 'axe-core';
 import { Pool } from 'pg';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
-  earlyAccess,
-  ladderPresentationConfiguration,
-} from '../src/server/referral/ladder-presentation.ts';
-import { accessWindowBands } from '../src/server/referral/config.ts';
-import {
   assertEnforcedPages,
   checkPageLayout,
   designThemes,
@@ -144,14 +139,6 @@ async function fixture() {
       skipToken,
       notYetToken,
       subscriberId,
-      // Verified members up to the first-members limit, so the next member
-      // to verify is placed after it by the real verification order.
-      async seedVerifiedMembersUpTo(limit) {
-        await database.query(
-          "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at) SELECT gen_random_uuid(), 'verify-design-seed-' || n || '@example.test', 'verify-design-seed-' || n || '@example.test', 'example.test', 'verified', now() FROM generate_series(1, $1::integer - (SELECT count(*)::integer FROM subscriber WHERE status = 'verified')) n",
-          [limit],
-        );
-      },
       async dispose() {
         await database.end();
         await admin.query(
@@ -237,23 +224,6 @@ async function startBrowser() {
     throw error;
   }
 }
-
-// The member's wave 1 line as /me states it, from their stored state.
-async function earlyAccessLine(database, where, value) {
-  const { rows } = await database.query(
-    `SELECT access_window, verification_order_window, confirmed_referrals FROM subscriber WHERE ${where}=$1`,
-    [value],
-  );
-  return earlyAccess({
-    accessWindow: rows[0].access_window,
-    verificationOrderWindow: rows[0].verification_order_window,
-    confirmedReferrals: rows[0].confirmed_referrals,
-  }).line;
-}
-
-// Text as a reader sees it: Astro escapes the apostrophe in "You're".
-const unescaped = (html) =>
-  html.replaceAll('&#39;', "'").replaceAll('&amp;', '&');
 
 async function axeViolations(page) {
   await page.addScriptTag({ content: axe.source });
@@ -348,36 +318,6 @@ test('verification states, exact figures, native actions and flags render access
     await confirmation.getByText('Your email address is verified.').waitFor();
     const successHtml = await confirmation.content();
     assert.equal(await confirmation.locator('[data-referral-card]').count(), 1);
-    assert.equal(
-      await confirmation
-        .locator('[data-referral-progress]')
-        .getAttribute('value'),
-      '0',
-    );
-    assert.equal(
-      await confirmation
-        .locator('[data-referral-progress]')
-        .getAttribute('max'),
-      '3',
-    );
-    // E11.7-04: the coupon ladder, with its held condition.
-    assert.match(
-      successHtml,
-      /3 more confirmed referrals to Coupon 1 at 5%\./u,
-    );
-    assert.match(successHtml, /Coupon 1: 5%/u);
-    // Named rewrite (founder-authorised 2026-12-01, D-109): wave 1 in words,
-    // the member's own early-access line, and no four-wave badge.
-    assert.ok(
-      unescaped(successHtml).includes(
-        await earlyAccessLine(data.database, 'id', data.subscriberId),
-      ),
-    );
-    assert.doesNotMatch(successHtml, /Access wave/u);
-    assert.match(
-      successHtml,
-      /places their first order, and last 5 years after launch/u,
-    );
     assert.doesNotMatch(successHtml, /Tier \d|launch discount|90 days/u);
     assert.equal(await confirmation.locator('input[value="ai"]').count(), 1);
     assert.equal(
@@ -413,13 +353,9 @@ test('verification states, exact figures, native actions and flags render access
         body: new globalThis.URLSearchParams({ token: data.token }),
       },
     );
-    assert.match(
-      await replay.text(),
-      /3 more confirmed referrals to Coupon 1 at 5%\./u,
-    );
     assert.equal(replay.headers.get('set-cookie'), null);
     await data.database.query(
-      "UPDATE subscriber SET confirmed_referrals=2, access_window='wave-2' WHERE id=$1",
+      'UPDATE subscriber SET confirmed_referrals=2 WHERE id=$1',
       [data.subscriberId],
     );
     const revised = await globalThis.fetch(
@@ -434,13 +370,6 @@ test('verification states, exact figures, native actions and flags render access
       },
     );
     const revisedHtml = await revised.text();
-    assert.match(revisedHtml, /1 more confirmed referral to Coupon 1 at 5%\./u);
-    // Named rewrite (founder-authorised 2026-12-01, D-109).
-    assert.ok(
-      unescaped(revisedHtml).includes(
-        await earlyAccessLine(data.database, 'id', data.subscriberId),
-      ),
-    );
     assert.doesNotMatch(revisedHtml, /Access wave/u);
     for (const marker of ['data-copy-referral', 'data-survey-skip']) {
       const tag = revisedHtml.match(
@@ -618,13 +547,10 @@ test('verification states, exact figures, native actions and flags render access
     const referralOffHtml = await renderOther();
     assert.doesNotMatch(referralOffHtml, /data-referral-card/u);
     assert.doesNotMatch(referralOffHtml, /Share your link/u);
-    assert.match(referralOffHtml, /data-access-wave/u);
     assert.match(referralOffHtml, /<form[^>]*data-survey-form/u);
     // D-109 item 2: while referrals are paused, a member not yet in wave 1
     // gets no wave line and no route to it; the heading, its line and the
     // status link still render.
-    const [firstMembers] = accessWindowBands;
-    await data.seedVerifiedMembersUpTo(firstMembers.maximumVerificationOrder);
     const notYetOffResponse = await globalThis.fetch(
       'http://127.0.0.1:' + app.port + '/verify',
       {
@@ -638,14 +564,6 @@ test('verification states, exact figures, native actions and flags render access
     );
     assert.equal(notYetOffResponse.status, 200);
     const notYetOffHtml = await notYetOffResponse.text();
-    const notYet = await data.database.query(
-      "SELECT verification_order_window, confirmed_referrals FROM subscriber WHERE email_normalised='verify-design-not-yet@example.test'",
-    );
-    assert.equal(notYet.rows[0].verification_order_window, 'wave-2');
-    assert.ok(
-      notYet.rows[0].confirmed_referrals <
-        ladderPresentationConfiguration.waveOneReferrals,
-    );
     assert.doesNotMatch(notYetOffHtml, /data-access-wave/u);
     assert.doesNotMatch(notYetOffHtml, /to get early access/u);
     assert.match(notYetOffHtml, /Your email address is verified\./u);

@@ -20,12 +20,6 @@ interface RetroactiveEdge extends PartnerWork {
   readonly referred_id: string;
 }
 
-export interface PartnerPerks {
-  readonly active_partner: boolean;
-  readonly welcome_discount_pct: number | null;
-  readonly welcome_partner_code: string | null;
-}
-
 const eligiblePartner = `
   p.status = 'active' AND p.personal_data_purged_at IS NULL
   AND s.status = 'verified'
@@ -33,16 +27,6 @@ const eligiblePartner = `
 
 const partnerCode = `
   JOIN referral_code c ON c.owner_kind = 'partner' AND c.owner_id = p.id
-`;
-
-// Fraud review rejects the referrer's edges for credit. The edge's prior
-// confirmation still establishes what the friend earned.
-export const earnedPartnerPerkEdge = `
-  e.welcome_discount_pct IS NOT NULL AND e.voided_at IS NULL
-  AND (e.state = 'confirmed' OR (
-    e.state = 'rejected' AND e.rejected_reason = 'referrer_disqualified'
-    AND e.state_before_rejection = 'confirmed'
-  ))
 `;
 
 const retroactiveEdges = `
@@ -64,31 +48,6 @@ const retroactiveEdges = `
 
 export function createPartnerAttributionRepository(db: DatabaseConnection) {
   return {
-    findPerks(subscriberId: string) {
-      return db.readOne<PartnerPerks>({
-        text: `
-          SELECT EXISTS (
-            SELECT 1 FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
-            ${partnerCode}
-            WHERE p.subscriber_id = $1 AND ${eligiblePartner} AND c.active
-          ) AS active_partner, COALESCE(earned.welcome_discount_pct,
-            retained.welcome_discount_pct) AS welcome_discount_pct,
-            earned.code AS welcome_partner_code
-          FROM (SELECT $1::uuid AS subscriber_id) subject
-          LEFT JOIN LATERAL (
-            SELECT e.welcome_discount_pct, c.code
-            FROM referral_edge e
-            LEFT JOIN referral_code c
-              ON c.owner_kind = 'partner' AND c.owner_id = e.partner_id
-            WHERE e.referred_id = subject.subscriber_id AND ${earnedPartnerPerkEdge}
-          ) earned ON true
-          LEFT JOIN retained_partner_entitlement retained
-            ON retained.subscriber_id = subject.subscriber_id AND retained.wave_one
-        `,
-        values: [subscriberId],
-      });
-    },
-
     findCodeOwner(code: string) {
       return db.readOne<CodeOwner>({
         text: `
@@ -165,13 +124,10 @@ export function createPartnerAttributionRepository(db: DatabaseConnection) {
       );
     },
 
-    findRetroactiveSignup(edgeId: string, partnerId: string) {
-      return db.readOne<{
-        signup_confirmed_count: number | null;
-        partner_type: string;
-      }>({
+    lockRetroactiveEdge(edgeId: string, partnerId: string) {
+      return db.readOne<{ id: string }>({
         text: `
-          SELECT e.signup_confirmed_count, p.partner_type
+          SELECT e.id
           ${retroactiveEdges}
           AND e.id = $1 AND p.id = $2
           FOR UPDATE OF e FOR SHARE OF p
@@ -180,51 +136,13 @@ export function createPartnerAttributionRepository(db: DatabaseConnection) {
       });
     },
 
-    async countAtLegacySignup(edgeId: string) {
-      const row = await db.readOne<{ count: number }>({
-        text: `
-          SELECT count(*)::int AS count
-          FROM referral_edge target
-          JOIN subscriber friend ON friend.id = target.referred_id
-          JOIN referral_edge prior ON prior.referrer_id = target.referrer_id
-          WHERE target.id = $1 AND prior.id <> target.id
-            AND prior.state = 'confirmed' AND prior.confirmed_at < friend.created_at
-            AND (prior.voided_at IS NULL OR prior.voided_at > friend.created_at)
-            AND NOT EXISTS (
-              SELECT 1 FROM audit_log v
-              CROSS JOIN LATERAL (
-                SELECT (v.detail #>> '{after,voided_at}')::timestamptz AS started_at
-              ) interval_start
-              CROSS JOIN LATERAL (
-                SELECT max(GREATEST(u.at, interval_start.started_at)) AS ended_at
-                FROM audit_log u
-                WHERE u.subject_type = 'referral_edge' AND u.subject_id = v.subject_id
-                  AND u.action = 'referral.unvoided'
-                  AND (u.detail #>> '{before,voided_at}')::timestamptz = interval_start.started_at
-              ) interval_end
-              WHERE v.subject_type = 'referral_edge' AND v.subject_id = prior.id::text
-                AND v.action = 'referral.voided'
-                AND interval_start.started_at <= friend.created_at
-                AND (interval_end.ended_at IS NULL OR interval_end.ended_at >= friend.created_at)
-            )
-        `,
-        values: [edgeId],
-      });
-      return row?.count ?? 0;
-    },
-
-    attributeRetroactively(
-      edgeId: string,
-      partnerId: string,
-      discount: number,
-    ) {
+    attributeRetroactively(edgeId: string, partnerId: string) {
       return db.execute({
         text: `
-          UPDATE referral_edge SET partner_id = $2, attribution_method = 'retroactive',
-            welcome_discount_pct = $3
+          UPDATE referral_edge SET partner_id = $2, attribution_method = 'retroactive'
           WHERE id = $1 AND partner_id IS NULL AND state = 'confirmed' AND voided_at IS NULL
         `,
-        values: [edgeId, partnerId, discount],
+        values: [edgeId, partnerId],
       });
     },
   };

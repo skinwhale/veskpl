@@ -12,7 +12,6 @@ import { emailCopy } from '../src/copy/email.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { createPartnerWelcomeRepository } from '../src/server/db/partner-welcome.ts';
-import { createReferralCouponRepository } from '../src/server/db/referral-coupon.ts';
 import {
   createEmailService,
   type EmailProvider,
@@ -29,8 +28,8 @@ import {
 import {
   createPartnerFirstSignupJob,
   createPartnerInviteJob,
-  partnerMilestoneMailBatchLimit,
-} from '../src/server/partner/milestone-mail.ts';
+  partnerNotificationMailBatchLimit,
+} from '../src/server/partner/notification-mail.ts';
 import { createPartnerReviewService } from '../src/server/partner/review.ts';
 import {
   partnerApplicationRenderers,
@@ -53,12 +52,12 @@ const origin = 'https://valstara.com';
 const now = new Date('2026-11-24T10:00:00.000Z');
 const clock = () => now;
 const contract = { date: '2026-11-24', version: 'partner-v1', reference: null };
-const limit = partnerMilestoneMailBatchLimit;
+const limit = partnerNotificationMailBatchLimit;
 
 let fixture: PartnerFixture;
 
 before(async () => {
-  fixture = await createPartnerFixture('partner-milestone-mail');
+  fixture = await createPartnerFixture('partner-notification-mail');
 });
 
 after(async () => {
@@ -161,12 +160,6 @@ async function verify(id: string) {
     text: "UPDATE subscriber SET status='verified', verified_at=$2 WHERE id=$1",
     values: [id, now],
   });
-  assert.equal(
-    await createReferralCouponRepository(
-      fixture.app,
-    ).assignVerificationOrderWindow(id, 'wave-2'),
-    1,
-  );
   await createReferralService(fixture.app).generateCode(id);
 }
 

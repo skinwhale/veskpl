@@ -65,8 +65,6 @@ let browserServer;
 let browser;
 let active;
 let paused;
-let ladder;
-let ambassador;
 
 const decode = (value) =>
   value
@@ -155,19 +153,10 @@ async function seedPartner(
       ],
     );
     await database.query(
-      `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
-        reward_state, created_at, confirmed_at, partner_id,
-        welcome_discount_pct, signup_confirmed_count)
-       VALUES ($1, $2, $3, 'confirmed', 'none', '2026-11-03Z', '2026-11-03Z',
-        $4, $5, $6)`,
-      [
-        randomUUID(),
-        subscriberId,
-        referredId,
-        partnerId,
-        index >= 21 ? 15 : 10,
-        index,
-      ],
+      `INSERT INTO referral_edge (id, referrer_id, referred_id, state, created_at, confirmed_at, partner_id, signup_confirmed_count)
+       VALUES ($1, $2, $3, 'confirmed', '2026-11-03Z', '2026-11-03Z',
+        $4, $5)`,
+      [randomUUID(), subscriberId, referredId, partnerId, index],
     );
   }
   const token = deriveEmailToken(linkId, secret);
@@ -233,11 +222,11 @@ before(async () => {
   );
   active = await seedPartner('FLYER2345', 'active');
   paused = await seedPartner('PAUSED2345', 'paused');
-  ladder = await seedPartner('LADDER2345', 'active', {
+  await seedPartner('LADDER2345', 'active', {
     partnerType: 'standard',
     confirmed: 22,
   });
-  ambassador = await seedPartner('AMBASSADOR2345', 'active', {
+  await seedPartner('AMBASSADOR2345', 'active', {
     partnerType: 'student_ambassador',
   });
   app = await startApp();
@@ -401,7 +390,7 @@ test('the dashboard kit carries the bearer’s own QR code, flyer link and fille
   }
 });
 
-test('the flyer shows the QR code, code, link and welcome perk; invalid, paused and flag-off states show no flyer', async () => {
+test('the flyer shows the QR code, code and link; invalid, paused and flag-off states show no flyer', async () => {
   const path = flyerPath(active.token);
   const response = await get(path);
   assert.equal(response.status, 200);
@@ -412,12 +401,6 @@ test('the flyer shows the QR code, code, link and welcome perk; invalid, paused 
   const text = visibleText(flyer);
   assert.ok(text.includes(siteLink(active.code)));
   assert.ok(text.includes(active.code));
-  // A creator's guaranteed floor: at least 10%.
-  assert.ok(
-    text.includes(
-      'Join with this code and confirm your email to get early access and at least 10% off your first order. Early access opens on 12 September 2027.',
-    ),
-  );
   const svg = /<svg\b[\s\S]*?<\/svg>/u.exec(flyer)?.[0];
   assert.equal(await scan(Buffer.from(svg)), siteLink(active.code));
   assert.doesNotMatch(html, /data-kit-downloads/u);
@@ -453,38 +436,6 @@ test('the flyer shows the QR code, code, link and welcome perk; invalid, paused 
   const pausedDashboard = await (await get(dashboardPath(paused.token))).text();
   assert.match(pausedDashboard, /data-task-state="authenticated"/u);
   assert.doesNotMatch(pausedDashboard, /id="partner-kit"/u);
-});
-
-test('the flyer prints the guaranteed floor of the welcome discount, never the current value; the dashboard keeps the current value', async () => {
-  const flyerText = async (partner) => {
-    const html = await (await get(flyerPath(partner.token))).text();
-    const flyer = /<article[^>]*data-flyer[\s\S]*?<\/article>/u.exec(html)?.[0];
-    assert.ok(flyer, `${partner.code} has a flyer`);
-    return visibleText(flyer);
-  };
-  // A standard partner past 21 confirmed referrals: friends signing up now
-  // get 15%, but the printed flyer states the standard floor (D-069).
-  const ladderFlyer = await flyerText(ladder);
-  assert.ok(ladderFlyer.includes('at least 10% off your first order'));
-  assert.ok(
-    ladderFlyer.includes(
-      'Join with this code and confirm your email to get early access and at least 10% off your first order. Early access opens on 12 September 2027.',
-    ),
-  );
-  assert.doesNotMatch(ladderFlyer, /15%|20%|\b22\b/u);
-  const ladderDashboard = visibleText(
-    await (await get(dashboardPath(ladder.token))).text(),
-  );
-  assert.ok(ladderDashboard.includes(copy.rewards.welcome(15)));
-
-  // A student ambassador's floor is 15%.
-  const ambassadorFlyer = await flyerText(ambassador);
-  assert.ok(ambassadorFlyer.includes('at least 15% off your first order'));
-  assert.ok(
-    ambassadorFlyer.includes(
-      'Join with this code and confirm your email to get early access and at least 15% off your first order. Early access opens on 12 September 2027.',
-    ),
-  );
 });
 
 test('the flyer prints on exactly one page at A4 and US Letter, and its printed QR code scans', async () => {

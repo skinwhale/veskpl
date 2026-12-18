@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import {
   hoursToVerifyBucket,
-  referrerTierBucket,
   sourceBucket,
 } from '../src/server/analytics/funnel.ts';
 
@@ -38,7 +37,7 @@ test('source buckets follow the founder-approved medium table and precedence', (
   );
 });
 
-test('verification time and settled tier use only bounded categories', () => {
+test('verification time uses only bounded categories', () => {
   const start = new Date('2026-10-06T00:00:00.000Z');
   for (const [hours, expected] of [
     [0, 'under_1'],
@@ -51,7 +50,4 @@ test('verification time and settled tier use only bounded categories', () => {
       expected,
     );
   }
-  assert.equal(referrerTierBucket(0), 'none');
-  assert.equal(referrerTierBucket(1), 'tier_1');
-  assert.equal(referrerTierBucket(2), 'tier_2_or_higher');
 });

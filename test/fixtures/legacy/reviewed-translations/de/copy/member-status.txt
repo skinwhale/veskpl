@@ -10,18 +10,12 @@
 | `memberStatusCopy.authenticated.rankUnavailable` | Not currently ranked | Derzeit ohne Rang |
 | `memberStatusCopy.authenticated.status` | Status | Status |
 | `memberStatusCopy.authenticated.statusValues.verified` | Verified | Bestätigt |
-| `memberStatusCopy.authenticated.wave` | Your access | Dein Zugang |
-| `memberStatusCopy.authenticated.earlyAccess` | Early access | Vorabzugang |
-| `memberStatusCopy.authenticated.earlyAccessNotYet` | Not yet | Noch nicht |
-| `memberStatusCopy.authenticated.wavePending` | Not assigned yet | Noch nicht zugeteilt |
 | `memberStatusCopy.referral.copied` | Referral link copied. | Einladungslink kopiert. |
 | `memberStatusCopy.referral.copy` | Copy referral link | Einladungslink kopieren |
 | `memberStatusCopy.referral.copyFailed` | Copy failed. Select and copy the link instead. | Kopieren fehlgeschlagen. Markiere den Link und kopiere ihn selbst. |
 | `memberStatusCopy.referral.heading` | Your referral link | Dein Einladungslink |
 | `memberStatusCopy.referral.linkLabel` | Referral link | Einladungslink |
 | `memberStatusCopy.referral.share` | Share link | Link teilen |
-| `memberStatusCopy.rewards.heading` | Your coupons | Deine Gutscheine |
-| `memberStatusCopy.rewards.empty` | `` (threshold: number) => `No coupons yet. Your first unlocks at ${threshold} confirmed referrals.` `` | `` (threshold: number) => `Noch keine Gutscheine. Deinen ersten bekommst du ab ${threshold} bestätigten Empfehlungen.` `` |
 | `memberStatusCopy.preferences.heading` | Preferences | Einstellungen |
 | `memberStatusCopy.survey.heading` | Update your launch preferences | Deine Wünsche zum Start aktualisieren |
 | `memberStatusCopy.survey.submit` | Save updated preferences | Aktualisierte Wünsche speichern |

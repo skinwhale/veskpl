@@ -54,13 +54,6 @@ export const emailCopy = {
     firstLine:
       'Twoje miejsce na liście oczekujących Valstara jest potwierdzone.',
     body: 'Poniżej znajdziesz swoje aktualne dane. Mogą się zmieniać, gdy polecone osoby będą potwierdzać swoje adresy.',
-    referredByMember:
-      'Jesteś na liście, bo zaprosiła cię znajoma osoba. Jeśli chcesz zrobić to samo, oto twój własny link.',
-  },
-  milestone: {
-    subject: 'Twoje nagrody za polecenia na liście Valstara',
-    preheader: 'Twoje kupony i wcześniejszy dostęp według stanu na dziś.',
-    firstLine: 'Tak wyglądają teraz twoje nagrody za polecenia.',
   },
   statusLink: {
     subject: 'Twój link do statusu na liście oczekujących Valstara',

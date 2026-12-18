@@ -84,9 +84,8 @@ async function insertOpenFlag(
     text: `
       INSERT INTO subscriber (
         id, email, email_normalised, email_domain, status,
-        confirmed_referrals, referral_tier, verified_at
-      )
-      VALUES ($1, $2, $2, 'review.example', 'verified', 3, 1, $3)
+        confirmed_referrals, verified_at)
+      VALUES ($1, $2, $2, 'review.example', 'verified', 3, $3)
     `,
     values: [subscriberId, email, new Date('2026-09-15T10:00:00.000Z')],
   });
@@ -349,8 +348,8 @@ test('E5-05 upholding disqualifies only through review, isolates referred people
     }
     await fixture.database.execute({
       text: `
-        INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-        VALUES ($1, $2, $3, 'confirmed', 'settled')
+        INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+        VALUES ($1, $2, $3, 'confirmed')
       `,
       values: [edgeId, referrer.subscriberId, referredId],
     });
@@ -500,8 +499,8 @@ test('a failed referrer_disqualified alert leaves the audited decision in effect
     });
     await fixture.database.execute({
       text: `
-        INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-        VALUES ($1, $2, $3, 'confirmed', 'settled')
+        INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+        VALUES ($1, $2, $3, 'confirmed')
       `,
       values: [edgeId, referrer.subscriberId, referredId],
     });
@@ -616,8 +615,8 @@ test('E5-05 reversing an upheld review restores the recorded state and audits th
       values: [referredId, referredEmail],
     });
     await fixture.database.execute({
-      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-             VALUES ($1, $2, $3, 'attributed', 'none')`,
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+             VALUES ($1, $2, $3, 'attributed')`,
       values: [edgeId, flag.subscriberId, referredId],
     });
     await fixture.database.execute({
@@ -774,7 +773,6 @@ test('E5-04 fraud response is decision-ready and redacts raw IP addresses and to
           readonly createdAt: string;
           readonly emailDomain: string;
           readonly id: string;
-          readonly referralTier: number;
           readonly status: string;
           readonly verifiedAt: string | null;
         };
@@ -806,7 +804,6 @@ test('E5-04 fraud response is decision-ready and redacts raw IP addresses and to
           confirmedReferrals: 3,
           emailDomain: 'review.example',
           id: flag.subscriberId,
-          referralTier: 1,
           status: 'verified',
           verifiedAt: '2026-09-15T10:00:00.000Z',
         },

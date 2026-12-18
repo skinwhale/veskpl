@@ -8,6 +8,7 @@ export interface VerificationCompletionRepository {
     hasRef: boolean;
   } | null>;
   hasSurveyResponse(subscriberId: string): Promise<boolean>;
+  lockFreshCompletion(): Promise<void>;
   markVerified(subscriberId: string, now: Date): Promise<number>;
   promotePendingMarketingConsent(
     subscriberId: string,
@@ -50,6 +51,11 @@ export function createVerificationCompletionRepository(
           })
         )?.present ?? false
       );
+    },
+    async lockFreshCompletion() {
+      await database.readOne({
+        text: "SELECT pg_advisory_xact_lock(hashtext('velskins:verification-completion'))",
+      });
     },
     async markVerified(subscriberId, now) {
       return database.execute({

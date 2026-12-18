@@ -11,10 +11,6 @@ export const subjectExportTables = {
   subscriber: 'id=$1',
   verification_token: 'subscriber_id=$1',
   referral_edge: 'referrer_id=$1 OR referred_id=$1',
-  milestone_award: 'subscriber_id=$1',
-  // E11.7-03: the member's coupon ladder. Erasure deletes it.
-  referral_coupon: 'subscriber_id=$1',
-  retained_partner_entitlement: 'subscriber_id=$1',
   // E11.7-01: the member's code in the shared registry, and since E11.7-06
   // the partner code registered for any of the member's applications.
   // Erasure retires both rows and clears their owners, so an erased subject
@@ -58,8 +54,6 @@ export const subjectExportTables = {
   audit_log: `subject_id=$1::text OR subject_id IN (
     SELECT id::text FROM verification_token WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM referral_edge WHERE referrer_id=$1::uuid OR referred_id=$1::uuid
-    UNION SELECT id::text FROM milestone_award WHERE subscriber_id=$1::uuid
-    UNION SELECT id::text FROM referral_coupon WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM survey_response WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM partner WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM giveaway_entry WHERE subscriber_id=$1::uuid

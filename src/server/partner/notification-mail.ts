@@ -1,6 +1,6 @@
 import { createCampaignFlagRepository } from '../db/campaign-flags.ts';
 import { createEmailRepository } from '../db/email.ts';
-import { createPartnerMilestoneMailRepository } from '../db/partner-milestone-mail.ts';
+import { createPartnerNotificationMailRepository } from '../db/partner-notification-mail.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import type { QueueEmailInput } from '../email/service.ts';
@@ -8,7 +8,7 @@ import { campaignFlagRegistry } from '../flags/registry.ts';
 import {
   partnerAttributionEnabled,
   partnerAttributionEnabledForWrite,
-} from '../referral/partner-perks.ts';
+} from '../referral/partner-attribution-flag.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 import {
@@ -30,20 +30,20 @@ import {
 // marketing consent and while `email.broadcast` is on, as a Brevo broadcast,
 // so dispatch re-checks verification, consent and suppression, and an
 // unsubscribe from it withdraws marketing consent only. The first-signup
-// email is a transactional milestone update on Resend.
+// email is a transactional notification on Resend.
 
-export const partnerMilestoneMailBatchLimit = 100;
+export const partnerNotificationMailBatchLimit = 100;
 
-interface MilestoneQueue {
+interface NotificationQueue {
   queue(
     input: QueueEmailInput,
     connection: DatabaseConnection,
   ): Promise<boolean>;
 }
 
-interface MilestoneMailDependencies {
+interface NotificationMailDependencies {
   readonly clock: () => Date;
-  readonly email: MilestoneQueue;
+  readonly email: NotificationQueue;
   readonly tokenSecret?: string;
 }
 
@@ -53,9 +53,9 @@ function assertLimit(limit: number) {
   if (
     !Number.isInteger(limit) ||
     limit < 1 ||
-    limit > partnerMilestoneMailBatchLimit
+    limit > partnerNotificationMailBatchLimit
   ) {
-    throw new RangeError('Invalid partner milestone mail batch size.');
+    throw new RangeError('Invalid partner notification mail batch size.');
   }
 }
 
@@ -74,7 +74,7 @@ async function broadcastEnabled(
  */
 async function queueWithStatusLink(
   connection: DatabaseConnection,
-  dependencies: MilestoneMailDependencies,
+  dependencies: NotificationMailDependencies,
   input: Omit<QueueEmailInput, 'payload'>,
 ): Promise<true> {
   const status = await createVerificationService(connection, {
@@ -98,11 +98,11 @@ function ignoreLostRace(error: unknown): false {
 
 export function createPartnerInviteJob(
   database: DatabasePool,
-  dependencies: MilestoneMailDependencies,
+  dependencies: NotificationMailDependencies,
 ) {
   async function invite(subscriberId: string): Promise<boolean> {
     return withTransaction(database, async (connection) => {
-      const repository = createPartnerMilestoneMailRepository(connection);
+      const repository = createPartnerNotificationMailRepository(connection);
       if ((await repository.lockSubscriber(subscriberId)) === null)
         return false;
       if (!(await partnerAttributionEnabledForWrite(connection))) return false;
@@ -137,7 +137,7 @@ export function createPartnerInviteJob(
       // Flag off sends nothing; each send checks again inside its transaction.
       if (!(await partnerAttributionEnabled(database))) return 0;
       if (!(await broadcastEnabled(database))) return 0;
-      const due = await createPartnerMilestoneMailRepository(
+      const due = await createPartnerNotificationMailRepository(
         database,
       ).findInviteDue(partnerInviteThreshold, limit);
       let queued = 0;
@@ -151,14 +151,14 @@ export function createPartnerInviteJob(
 
 export function createPartnerFirstSignupJob(
   database: DatabasePool,
-  dependencies: MilestoneMailDependencies,
+  dependencies: NotificationMailDependencies,
 ) {
   async function notify(
     partnerId: string,
     subscriberId: string,
   ): Promise<boolean> {
     return withTransaction(database, async (connection) => {
-      const repository = createPartnerMilestoneMailRepository(connection);
+      const repository = createPartnerNotificationMailRepository(connection);
       // Subscriber, then the flag row, then partner: the order activation,
       // the welcome and erasure lock in.
       if ((await repository.lockSubscriber(subscriberId)) === null)
@@ -186,9 +186,9 @@ export function createPartnerFirstSignupJob(
       assertLimit(limit);
       if (!(await partnerAttributionEnabled(database))) return 0;
       const due =
-        await createPartnerMilestoneMailRepository(database).findFirstSignupDue(
-          limit,
-        );
+        await createPartnerNotificationMailRepository(
+          database,
+        ).findFirstSignupDue(limit);
       let queued = 0;
       for (const candidate of due) {
         if (await notify(candidate.partner_id, candidate.subscriber_id))

@@ -4,8 +4,6 @@
 | `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods. | Trag dich in die Warteliste von Valstara ein, einem Direktverkäufer digitaler Waren. |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Abos und KI-Tools für weniger Geld |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Kostenlos eintragen. Keine Kreditkarte nötig. |
-| `landingCopy.hero.earlyAccess` | `` (members: string, referrals: number) => `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.` `` | `` (members: string, referrals: number) => `Vorabzugang für die ersten ${members} Mitglieder oder wenn sich ${referrals} ${referrals === 1 ? 'Freund über dich einträgt' : 'Freunde über dich eintragen'}.` `` |
-| `landingCopy.hero.earlyAccessWithoutReferrals` | `` (members: string) => `Early access for the first ${members} members.` `` | `` (members: string) => `Vorabzugang für die ersten ${members} Mitglieder.` `` |
 | `landingCopy.form.label` | Email address | E-Mail-Adresse |
 | `landingCopy.form.placeholder` | you@example.com | du@example.com |
 | `landingCopy.form.submit` | Join the waitlist | Auf die Warteliste |
@@ -16,39 +14,13 @@
 | `landingCopy.how.headingLineWithoutReferrals` | Then watch for our email. | Dann achte auf unsere E-Mail. |
 | `landingCopy.how.steps[0]` | Enter your email address | E-Mail-Adresse eingeben |
 | `landingCopy.how.steps[1]` | Confirm your email | E-Mail-Adresse bestätigen |
-| `landingCopy.how.steps[2]` | Share your link | Link teilen |
 | `landingCopy.how.joinLine` | Joining is free. No credit card and no password. | Die Anmeldung ist kostenlos. Ohne Kreditkarte und ohne Passwort. |
 | `landingCopy.how.confirmLine` | Follow the link in our email to confirm your place. | Klick auf den Link in unserer E-Mail, um deinen Platz zu bestätigen. |
-| `landingCopy.how.shareLine` | `` (target: number, members: string) => `Not in the first ${members}? Refer ${target} ${target === 1 ? 'friend who confirms' : 'friends who confirm'} and you get early access too.` `` | `` (target: number, members: string) => `Nicht unter den ersten ${members}? Lade ${target} ${target === 1 ? 'Freund ein, der bestätigt' : 'Freunde ein, die bestätigen'}, dann bekommst du ebenfalls Vorabzugang.` `` |
-| `landingCopy.how.inboxHeading` | Watch your inbox | Behalte dein Postfach im Blick |
-| `landingCopy.how.inboxLine` | We email you when early access opens. | Wir schreiben dir, sobald der Vorabzugang startet. |
 | `landingCopy.how.illustration.join` | Join | Eintragen |
 | `landingCopy.how.illustration.confirmSubject` | Confirm your place | Bestätige deinen Platz |
 | `landingCopy.how.illustration.confirmSender` | Valstara waitlist | Valstara-Warteliste |
 | `landingCopy.how.illustration.confirm` | Confirm | Bestätigen |
-| `landingCopy.how.illustration.progress` | `` (count: number, target: number) => `${count} of ${target} friends confirmed` `` | `` (count: number, target: number) => `${count} von ${target} Freunden bestätigt` `` |
-| `landingCopy.how.illustration.earlyAccessSubject` | Early access is open | Der Vorabzugang ist geöffnet |
 | `landingCopy.rewards.heading` | Rewards for members. | Belohnungen für Mitglieder. |
-| `landingCopy.rewards.supporting.referrals` | `` (discount: DiscountRange) => `Everyone gets ${percentRange(discount)} off retail prices. Refer friends to get even more.` `` | `` (discount: DiscountRange) => `Alle erhalten ${percentRange(discount)} Rabatt auf den regulären Preis. Lade Freunde ein und erhalte noch mehr.` `` |
-| `landingCopy.rewards.supporting.referralsWithoutOffers` | Refer friends to get early access and extra discounts. | Lade Freunde ein und erhalte Vorabzugang und zusätzliche Rabatte. |
-| `landingCopy.rewards.supporting.giveaway` | Early access and a giveaway. | Vorabzugang und ein Gewinnspiel. |
-| `landingCopy.rewards.supporting.access` | Early access. | Vorabzugang. |
-| `landingCopy.rewards.accessHeading` | Get early access | Vorabzugang erhalten |
-| `landingCopy.rewards.accessLine` | There are two ways to order before the public launch. You only need one. | Es gibt zwei Wege, vor dem offiziellen Start zu bestellen. Einer davon reicht. |
-| `landingCopy.rewards.accessLineAlone` | Order before the public launch. | Bestelle vor dem offiziellen Start. |
-| `landingCopy.rewards.firstMembers` | `` (members: string) => `Be one of the first ${members} members` `` | `` (members: string) => `Gehöre zu den ersten ${members} Mitgliedern` `` |
-| `landingCopy.rewards.firstMembersLine` | Join and confirm your email. | Trag dich ein und bestätige deine E-Mail-Adresse. |
-| `landingCopy.rewards.or` | or | oder |
-| `landingCopy.rewards.referralAccess` | `` (count: number) => count === 1 ? 'Refer 1 friend' : `Refer ${count} friends` `` | `` (count: number) => count === 1 ? '1 Freund einladen' : `${count} Freunde einladen` `` |
-| `landingCopy.rewards.referralAccessLine` | They join with your link and confirm their email. | Sie tragen sich über deinen Link ein und bestätigen ihre E-Mail-Adresse. |
-| `landingCopy.rewards.couponHeading` | `` (maximum: number) => `Up to ${maximum}% extra off` `` | `` (maximum: number) => `Bis zu ${maximum}\u00a0% zusätzlicher Rabatt` `` |
-| `landingCopy.rewards.couponLine` | Refer friends to earn coupons on top of our already discounted prices. | Lade Freunde ein und sichere dir Gutscheine, zusätzlich zu unseren bereits reduzierten Preisen. |
-| `landingCopy.rewards.couponEquation.price` | Our discounted price | Unser reduzierter Preis |
-| `landingCopy.rewards.couponEquation.coupon` | `` (maximum: number) => `Coupon, up to ${maximum}% off` `` | `` (maximum: number) => `Gutschein, bis zu ${maximum}\u00a0% Rabatt` `` |
-| `landingCopy.rewards.couponEquation.total` | You pay even less | Du zahlst noch weniger |
-| `landingCopy.rewards.couponScale` | Confirmed referrals | Bestätigte Empfehlungen |
-| `landingCopy.rewards.couponStep` | `` (count: number, percent: string) => `${percent} at ${count} confirmed referrals` `` | `` (count: number, percent: string) => `${percent} bei ${count} bestätigten Empfehlungen` `` |
-| `landingCopy.rewards.couponAt` | `` (count: number) => `${count} referrals` `` | `` (count: number) => `${count} Empfehlungen` `` |
 | `landingCopy.rewards.prize` | `` (rules: Pick<RulesRevision, 'prizeCount' \| 'prizeApproxRetailValueEur'>) => `${rules.prizeCount} ${rules.prizeCount === 1 ? 'bundle' : 'bundles'} worth about €${rules.prizeApproxRetailValueEur.toLocaleString('en-US')} each` `` | `` (rules: Pick<RulesRevision, 'prizeCount' \| 'prizeApproxRetailValueEur'>) => `${rules.prizeCount} ${rules.prizeCount === 1 ? 'Paket' : 'Pakete'} im Wert von je etwa ${rules.prizeApproxRetailValueEur.toLocaleString('de-DE')}\u00a0€` `` |
 | `landingCopy.rewards.draw` | `` (date: string) => `Draw on ${date}` `` | `` (date: string) => `Auslosung am ${date}` `` |
 | `landingCopy.rewards.legacyEntries` | 1 entry when you verify, 1 more for each friend who verifies. | 1 Los, wenn du bestätigst, und 1 weiteres für jeden Freund, der bestätigt. |
@@ -67,33 +39,14 @@
 | `landingCopy.faq.line` | Can't find your answer? Email us. We read every message. | Keine Antwort gefunden? Schreib uns. Wir lesen jede Nachricht. |
 | `landingCopy.faq.emailAction` | Email support | E-Mail an den Support |
 | `landingCopy.faq.questions.launch` | When does Valstara open? | Wann öffnet Valstara? |
-| `landingCopy.faq.questions.earlyAccess` | Who gets early access? | Wer bekommt Vorabzugang? |
-| `landingCopy.faq.questions.coupons` | How do the coupons work? | Wie funktionieren die Gutscheine? |
 | `landingCopy.faq.questions.giveaway` | How does the giveaway work? | Wie funktioniert das Gewinnspiel? |
 | `landingCopy.faq.questions.cost` | What does it cost to join? | Was kostet die Anmeldung? |
 | `landingCopy.faq.questions.email` | What do you do with my email? | Was macht ihr mit meiner E-Mail-Adresse? |
 | `landingCopy.faq.questions.leave` | Can I leave the waitlist? | Kann ich die Warteliste wieder verlassen? |
-| `landingCopy.faq.answers.launch` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Early access opens on ${dates.earlyAccess}. The public launch is on ${dates.publicLaunch}. Join the waitlist and we'll email you when the store opens.` `` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Der Vorabzugang startet am ${dates.earlyAccess}. Der offizielle Start ist am ${dates.publicLaunch}. Trag dich in die Warteliste ein, dann schreiben wir dir, sobald der Shop öffnet.` `` |
-| `landingCopy.faq.answers.earlyAccess` | `` (members: number) => `The first ${members.toLocaleString('en-US')} members to join and confirm their email.` `` | `` (members: number) => `Die ersten ${members.toLocaleString('de-DE')} Mitglieder, die sich eintragen und ihre E-Mail-Adresse bestätigen.` `` |
-| `landingCopy.faq.answers.earlyAccessReferrals` | `` (threshold: number) => `You can also get in by referring ${threshold} friends who confirm. You only need one of the two.` `` | `` (threshold: number) => `Du kannst auch Vorabzugang erhalten, indem du ${threshold} Freunde einlädst, die bestätigen. Einer der beiden Wege reicht.` `` |
-| `landingCopy.faq.answers.couponsFirst` | `` (threshold: number, percent: number) => `${threshold} confirmed referrals earn Coupon 1: ${percent}% extra off.` `` | `` (threshold: number, percent: number) => `${threshold} bestätigte Empfehlungen bringen dir Gutschein 1: ${percent}\u00a0% zusätzlicher Rabatt.` `` |
+| `landingCopy.faq.answers.launch` | `` (month: string) => `The public launch is in ${month}. Join the waitlist and we'll email you when the store opens.` `` | `` (month: string) => `Der offizielle Start ist im ${month}. Trag dich in die Warteliste ein, dann schreiben wir dir, sobald der Shop öffnet.` `` |
 | `landingCopy.faq.answers.giveaway` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} There are ${prizeCount} prizes, each a bundle of digital goods worth approximately €${valueEur.toLocaleString('en-US')}. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.` `` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} Es gibt ${prizeCount} Gewinne, jeweils ein Paket digitaler Waren im Wert von etwa ${valueEur.toLocaleString('de-DE')}\u00a0€. Kein Kauf erforderlich, ab 18 Jahren, ein Gewinn pro Person. Details stehen in den Teilnahmebedingungen.` `` |
 | `landingCopy.faq.answers.cost` | Nothing. Joining the waitlist is free, and you do not need a credit card. | Nichts. Die Anmeldung zur Warteliste ist kostenlos, und du brauchst keine Kreditkarte. |
 | `landingCopy.faq.answers.email` | We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it. | Wir speichern sie, um deinen Platz auf der Warteliste zu verwalten und dir deinen Bestätigungslink und Neuigkeiten zum Start zu schicken. Unsere E-Mail-Dienstleister verarbeiten sie, um diese Nachrichten zuzustellen. In unserer Datenschutzerklärung steht, wie wir sie nutzen und aufbewahren. |
 | `landingCopy.faq.answers.leave` | Yes. Every email we send carries a one-click unsubscribe. | Ja. Jede E-Mail von uns enthält einen Link, mit dem du dich mit einem Klick abmeldest. |
 | `landingCopy.final.headingWithoutOffers` | Join the Valstara waitlist | Trag dich in die Valstara-Warteliste ein |
-| `landingCopy.final.launch` | `` (publicLaunch: string) => `We open to everyone on ${publicLaunch}. Join and we'll email you.` `` | `` (publicLaunch: string) => `Wir öffnen am ${publicLaunch} für alle. Trag dich ein, dann schreiben wir dir.` `` |
-
-## Helpers the German templates use
-
-These declarations sit at the top of the German module, outside the exported copy, exactly as below.
-
-```ts
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}\u00a0%`;
-```
+| `landingCopy.final.launch` | `` (month: string) => `We open to everyone in ${month}. Join and we'll email you.` `` | `` (month: string) => `Wir öffnen im ${month} für alle. Trag dich ein, dann schreiben wir dir.` `` |

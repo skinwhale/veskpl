@@ -9,7 +9,6 @@ import {
 import type { FlagService } from '../flags/types.ts';
 import type { CurrentGiveawayRules } from '../giveaway/accrue.ts';
 import type { WaitlistAgeSettings } from '../giveaway/age-policy.ts';
-import type { AccessWindowBand } from '../referral/config.ts';
 import { completeVerificationInTransaction } from '../verification/complete.ts';
 import { createVerificationService } from '../verification/service.ts';
 
@@ -40,7 +39,6 @@ export interface PartnerConfirmationDependencies {
     now: Date,
   ) => Promise<number>;
   readonly emailProducers?: TransactionalEmailProducers;
-  readonly accessWindowBands?: readonly AccessWindowBand[];
   readonly giveaway?: {
     flags: Pick<FlagService, 'isEnabled'>;
     currentRules: () => CurrentGiveawayRules;
@@ -144,7 +142,6 @@ export function createPartnerConfirmationService(
             {
               clock,
               producers,
-              accessWindowBands: dependencies.accessWindowBands,
               giveaway: dependencies.giveaway,
             },
           );

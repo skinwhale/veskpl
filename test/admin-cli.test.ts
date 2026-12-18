@@ -142,8 +142,8 @@ async function referral(owner: DatabasePool) {
       values: [id, `${id}@cli.test`, instant],
     });
   await owner.execute({
-    text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state, confirmed_at)
-           VALUES ($1, $2, $3, 'confirmed', 'settled', $4)`,
+    text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
+           VALUES ($1, $2, $3, 'confirmed', $4)`,
     values: [edgeId, referrerId, referredId, instant],
   });
   await owner.execute({

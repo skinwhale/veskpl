@@ -10,15 +10,10 @@ import axe from 'axe-core';
 import { landingCopy } from '../src/copy/landing.ts';
 import { layoutCopy } from '../src/copy/layout.ts';
 import {
-  accessWindowBands,
-  waveOneReferralThreshold,
-} from '../src/server/referral/config.ts';
-import {
-  landingEarlyAccessLine,
   landingFaq,
   landingHeroNote,
   landingLaunchLine,
-} from '../src/server/referral/ladder-presentation.ts';
+} from '../src/server/referral/landing-presentation.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { entranceEnded, scrollSettled } from './helpers/motion.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -39,16 +34,10 @@ const playwrightImage =
 const themes = ['light', 'dark'];
 const tolerance = 1;
 const closingWidths = [1440, 1024, 768, 390, 320];
-const memberLimit = accessWindowBands.find(
-  ({ window }) => window === 'wave-1',
-).maximumVerificationOrder;
 const closeCopy = {
   heading: landingCopy.final.headingWithoutOffers,
   launch: landingLaunchLine(),
-  // S-02 (founder, 2026-12-08): the note says only that joining is free; the
-  // early-access offer is the banner line above the header.
   note: 'Free to join. No credit card needed.',
-  earlyAccess: `Early access for the first ${memberLimit.toLocaleString('en-US')} members, or anyone who gets ${waveOneReferralThreshold} friends to join.`,
   action: 'Join the waitlist',
 };
 
@@ -59,8 +48,6 @@ const frameCopy = {
   faqEmail: ['mailto:support@valstara.com', 'Email support'],
   faqQuestions: [
     'When does Valstara open?',
-    'Who gets early access?',
-    'How do the coupons work?',
     'How does the giveaway work?',
     'What does it cost to join?',
     'What do you do with my email?',
@@ -70,9 +57,8 @@ const frameCopy = {
 
 // This suite's app has no reachable database, so every flag is at its
 // registered default: referral.enabled on and giveaway.open off. The page
-// renders the questions for exactly those states (six).
+// renders the questions for exactly those states (four).
 const renderedFaq = landingFaq({
-  referralEnabled: true,
   giveawayOpen: false,
   rules: null,
   boxPolicy: null,
@@ -902,7 +888,6 @@ test('every closing string matches the approved designs and comes from the copy 
   );
   assert.deepEqual(
     landingFaq({
-      referralEnabled: true,
       giveawayOpen: true,
       // Only the questions are compared; any revision's figures will do.
       rules: { prizeCount: 5, prizeApproxRetailValueEur: 300 },
@@ -916,7 +901,6 @@ test('every closing string matches the approved designs and comes from the copy 
   assert.equal(closeCopy.heading, 'Join the Valstara waitlist');
   assert.equal(landingCopy.form.submit, closeCopy.action);
   assert.equal(landingHeroNote(), closeCopy.note);
-  assert.equal(landingEarlyAccessLine(true), closeCopy.earlyAccess);
 
   // The page renders the approved legacy copy and the configured footer copy.
   const { context, page } = await openLanding({ width: 1440 });

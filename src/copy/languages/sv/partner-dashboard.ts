@@ -1,7 +1,5 @@
 // Swedish copy from docs/translations/sv/copy/partner-dashboard.md.
 
-import { referralLadderCopy } from './referral-ladder.ts';
-
 export const partnerDashboardCopy = {
   title: 'Partnerpanel',
   count: (count: number) => count.toLocaleString('sv-SE'),
@@ -53,19 +51,12 @@ export const partnerDashboardCopy = {
     empty: 'Den här sammanställningen innehåller inga placeringar för partner.',
     unavailable: 'Topplistan är inte tillgänglig just nu.',
   },
-  rewards: {
-    heading: 'Dina belöningar för värvningar',
-    welcome: (discount: number) =>
-      `Vänner som du värvar nu får ${discount}\u00a0% rabatt på sin första beställning.`,
-  },
   terms: {
     heading: 'Dina partnervillkor',
     commission:
-      'Du får 10 % av ordervärdet på alla produkter från kunder som du värvar under kampanjen före lanseringen. Satsen gäller deras beställningar från den tidiga tillgången fram till ett år efter den officiella lanseringen.',
+      'Du får 10 % av ordervärdet på alla produkter från kunder som du värvar under kampanjen före lanseringen. Satsen gäller deras beställningar fram till ett år efter den officiella lanseringen.',
     level: 'Provisionen har en nivå och gäller kunder som du värvar direkt.',
     lock: 'Din sats som tidig partner är låst under det året.',
-    timing:
-      'Provisionen börjar med kvalificerade beställningar under den tidiga tillgången, från och med den 12 september 2027.',
     date: 'Avtal undertecknat',
     version: 'Avtalsversion',
   },
@@ -103,7 +94,7 @@ export const partnerDashboardCopy = {
     downloadSvg: 'Ladda ner QR-koden som SVG',
     flyerHeading: 'Flygblad att skriva ut',
     flyerLine:
-      'Ett flygblad på en sida med din QR-kod, din kod och ditt välkomsterbjudande, för papper i A4 eller US Letter.',
+      'Ett flygblad på en sida med din QR-kod, din kod, för papper i A4 eller US Letter.',
     flyerAction: 'Öppna ditt flygblad för utskrift',
     messagesHeading: 'Meddelandemallar',
     messagesLine:
@@ -122,8 +113,6 @@ export const partnerDashboardCopy = {
     line: 'Valstara säljer digitala varor direkt, med Trippelgarantin i ryggen.',
     scan: 'Skanna koden eller besök',
     code: 'Värvningskod',
-    perk: (percent: number) =>
-      `Anmäl dig med den här koden och bekräfta din e-postadress, så får du tidig tillgång och minst ${percent}\u00a0% rabatt på din första beställning. ${referralLadderCopy.earlyAccessOpens}`,
     printHeading: 'Skriv ut flygbladet',
     printLine:
       'Skriv ut den här sidan på papper i A4 eller US Letter. Flygbladet ryms på en sida, och inget annat på sidan skrivs ut.',

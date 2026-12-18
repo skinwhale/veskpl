@@ -341,11 +341,9 @@ async function referral(
   const voided = state === 'voided';
   const edgeState = voided ? 'confirmed' : state;
   await fixture.owner.execute({
-    text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
-        reward_state, rejected_reason, confirmed_at, voided_at, void_reason,
+    text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, rejected_reason, confirmed_at, voided_at, void_reason,
         voided_by, attribution_method)
       VALUES ($1, $2, $3, $4,
-        CASE WHEN $4 = 'confirmed' THEN 'settled' ELSE 'none' END,
         CASE WHEN $4 = 'rejected' THEN 'self_referral' END,
         CASE WHEN $4 <> 'attributed' THEN now() END,
         CASE WHEN $5::boolean THEN now() END,

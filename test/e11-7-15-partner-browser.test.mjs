@@ -502,6 +502,6 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
   } finally {
     await context.close();
   }
-  assert.ok(messages.size >= 12, `${messages.size} messages`);
+  assert.ok(messages.size >= 11, `${messages.size} messages`);
   assert.deepEqual(found, []);
 });

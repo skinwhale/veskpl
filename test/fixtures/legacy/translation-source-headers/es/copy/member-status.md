@@ -1,1 +1,1 @@
-- Source: `src/copy/member-status.ts` (English blob `7966acf2aad8996f50ea7a6dfc2348b4c21dd11f`)
+- Source: `src/copy/member-status.ts` (English blob `d7876273797dc32fdefc8cd354351b5d6490eeee`)

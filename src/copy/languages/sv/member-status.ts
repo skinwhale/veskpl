@@ -17,10 +17,6 @@ export const memberStatusCopy = {
     statusValues: {
       verified: 'Bekräftad',
     },
-    wave: 'Din tillgång',
-    earlyAccess: 'Tidig tillgång',
-    earlyAccessNotYet: 'Inte än',
-    wavePending: 'Inte tilldelad än',
   },
   referral: {
     copied: 'Värvningslänken är kopierad.',
@@ -30,11 +26,6 @@ export const memberStatusCopy = {
     heading: 'Din värvningslänk',
     linkLabel: 'Värvningslänk',
     share: 'Dela länken',
-  },
-  rewards: {
-    heading: 'Dina kuponger',
-    empty: (threshold: number) =>
-      `Inga kuponger än. Din första låses upp vid ${threshold} bekräftade värvningar.`,
   },
   preferences: {
     heading: 'Inställningar',

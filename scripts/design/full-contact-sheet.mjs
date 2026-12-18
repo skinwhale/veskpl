@@ -133,8 +133,6 @@ export const flagAnalysis = Object.freeze({
     'not read by any page; the founder command and the partner announcement email only (E11.7-16)',
   'email.weekly_note':
     "not read by any page; the maintenance worker's weekly update only (the founder note, E11.8-03)",
-  'email.referred_welcome_line':
-    'not read by any page; the welcome email only (the referral reminder, E11.8-04)',
 });
 
 const on = (value) => (value ? 'on' : 'off');
@@ -1357,27 +1355,26 @@ async function seed(database, fixtureUrl) {
     left: randomUUID(),
     other: randomUUID(),
   };
-  const verified = (id, label, code, referrals, wave, marketing) =>
+  const verified = (id, label, code, referrals, marketing) =>
     database.query(
-      `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals,access_window,marketing_consent_at,marketing_consent_version,marketing_consent_source)
-       VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5,$6,$7,$8,$9)`,
+      `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals,marketing_consent_at,marketing_consent_version,marketing_consent_source)
+       VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5,$6,$7,$8)`,
       [
         id,
         `sheet-member-${label}@example.test`,
         new Date('2026-10-02T10:00:00Z'),
         code,
         referrals,
-        wave,
         marketing ? new Date('2026-10-02T10:05:00Z') : null,
         marketing ? 'v1' : null,
         marketing ? 'member_status' : null,
       ],
     );
-  await verified(ids.main, 'main', 'K7QX2MPR9AZB', 4, 'wave-1', true);
-  await verified(ids.zero, 'zero', 'ZERO23456789', 0, null, true);
-  await verified(ids.fresh, 'fresh', 'FRESH2345678', 0, null, false);
-  await verified(ids.off, 'off', 'OFFX23456789', 4, 'wave-1', false);
-  await verified(ids.other, 'other', 'OTHER2345678', 9, 'wave-1', true);
+  await verified(ids.main, 'main', 'K7QX2MPR9AZB', 4, true);
+  await verified(ids.zero, 'zero', 'ZERO23456789', 0, true);
+  await verified(ids.fresh, 'fresh', 'FRESH2345678', 0, false);
+  await verified(ids.off, 'off', 'OFFX23456789', 4, false);
+  await verified(ids.other, 'other', 'OTHER2345678', 9, true);
   await database.query(
     "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,unsubscribed_at,referral_code) VALUES ($1,$2,$2,'example.test','unsubscribed',$3,$3,'LEFT23456789')",
     [
@@ -1415,7 +1412,7 @@ async function seed(database, fixtureUrl) {
     replaced: randomUUID(),
   };
   await database.query(
-    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,access_window) VALUES ($1,'task-sheet-winner@example.test','task-sheet-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TSWINNER2345','wave-1'),($2,'task-sheet-export@example.test','task-sheet-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TSEXPORT2345','wave-1'),($3,'task-sheet-erase@example.test','task-sheet-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TSERASER2345','wave-1'),($4,'task-sheet-replaced@example.test','task-sheet-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TSREPLACE234','wave-1')",
+    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-sheet-winner@example.test','task-sheet-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TSWINNER2345'),($2,'task-sheet-export@example.test','task-sheet-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TSEXPORT2345'),($3,'task-sheet-erase@example.test','task-sheet-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TSERASER2345'),($4,'task-sheet-replaced@example.test','task-sheet-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TSREPLACE234')",
     [task.winner, task.exporter, task.eraser, task.replaced],
   );
   const unsubscribe = await insertToken(

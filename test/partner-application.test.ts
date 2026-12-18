@@ -241,9 +241,8 @@ async function subscriberRow(fixture: Fixture, email: string) {
     status: string;
     verified_at: Date | null;
     referral_code: string | null;
-    verification_order_window: string | null;
   }>({
-    text: `SELECT id, status, verified_at, referral_code, verification_order_window
+    text: `SELECT id, status, verified_at, referral_code
       FROM subscriber WHERE email_normalised = $1`,
     values: [email],
   });
@@ -726,7 +725,6 @@ test('confirmation creates or links a member: new, existing pending, existing ve
     const verified = await subscriberRow(fixture, 'new@example.test');
     assert.equal(verified?.status, 'verified');
     assert.notEqual(verified?.referral_code, null);
-    assert.equal(verified?.verification_order_window, 'wave-1');
     const [applied] = await partnerRows(fixture, created!.id);
     assert.equal(applied?.status, 'applied');
     assert.notEqual(applied?.applied_at, null);

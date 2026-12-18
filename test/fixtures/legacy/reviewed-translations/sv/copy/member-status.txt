@@ -10,18 +10,12 @@
 | `memberStatusCopy.authenticated.rankUnavailable` | Not currently ranked | Ingen placering just nu |
 | `memberStatusCopy.authenticated.status` | Status | Status |
 | `memberStatusCopy.authenticated.statusValues.verified` | Verified | Bekräftad |
-| `memberStatusCopy.authenticated.wave` | Your access | Din tillgång |
-| `memberStatusCopy.authenticated.earlyAccess` | Early access | Tidig tillgång |
-| `memberStatusCopy.authenticated.earlyAccessNotYet` | Not yet | Inte än |
-| `memberStatusCopy.authenticated.wavePending` | Not assigned yet | Inte tilldelad än |
 | `memberStatusCopy.referral.copied` | Referral link copied. | Värvningslänken är kopierad. |
 | `memberStatusCopy.referral.copy` | Copy referral link | Kopiera värvningslänken |
 | `memberStatusCopy.referral.copyFailed` | Copy failed. Select and copy the link instead. | Det gick inte att kopiera. Markera och kopiera länken själv i stället. |
 | `memberStatusCopy.referral.heading` | Your referral link | Din värvningslänk |
 | `memberStatusCopy.referral.linkLabel` | Referral link | Värvningslänk |
 | `memberStatusCopy.referral.share` | Share link | Dela länken |
-| `memberStatusCopy.rewards.heading` | Your coupons | Dina kuponger |
-| `memberStatusCopy.rewards.empty` | `` (threshold: number) => `No coupons yet. Your first unlocks at ${threshold} confirmed referrals.` `` | `` (threshold: number) => `Inga kuponger än. Din första låses upp vid ${threshold} bekräftade värvningar.` `` |
 | `memberStatusCopy.preferences.heading` | Preferences | Inställningar |
 | `memberStatusCopy.survey.heading` | Update your launch preferences | Uppdatera dina val inför lanseringen |
 | `memberStatusCopy.survey.submit` | Save updated preferences | Spara dina ändrade val |

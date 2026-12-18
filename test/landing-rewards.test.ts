@@ -8,10 +8,6 @@ import {
   referralEarnsEntry,
 } from '../src/server/giveaway/age-policy.ts';
 import { landingGiveaway } from '../src/server/giveaway/landing-presentation.ts';
-import {
-  ladderPresentationConfiguration,
-  landingRewardLadder,
-} from '../src/server/referral/ladder-presentation.ts';
 
 const rules = {
   rulesVersion: 'VAL-GW-LAUNCH-20261126-r1',
@@ -19,68 +15,6 @@ const rules = {
   prizeCount: 5,
   prizeApproxRetailValueEur: 300,
 };
-
-test('the access and coupon rewards read independent configured member, referral and ladder thresholds', () => {
-  const { access, coupon } = landingRewardLadder();
-  assert.deepEqual(access, {
-    members: 'Be one of the first 1,000 members',
-    referrals: 'Refer 3 friends',
-  });
-  assert.equal(coupon.heading, 'Up to 30% extra off');
-  assert.equal(coupon.equation, 'Coupon, up to 30% off');
-  assert.deepEqual(
-    coupon.firstSteps.map(({ count, percent }) => [count, percent]),
-    [
-      [3, '5%'],
-      [6, '10%'],
-      [9, '15%'],
-      [12, '20%'],
-      [15, '25%'],
-      [18, '30%'],
-    ],
-  );
-  assert.deepEqual(coupon.laterCoupons, [
-    { name: 'Coupon 2', count: '21 referrals' },
-    { name: 'Coupon 3', count: '39 referrals' },
-  ]);
-
-  const configuration = {
-    ...ladderPresentationConfiguration,
-    bands: ladderPresentationConfiguration.bands.map((band) =>
-      band.window === 'wave-1'
-        ? { ...band, maximumVerificationOrder: 1_250 }
-        : band,
-    ),
-    waveOneReferrals: 7,
-    ladder: {
-      ...ladderPresentationConfiguration.ladder,
-      unlocks: [4],
-      stepPercent: 6,
-      stepReferrals: 4,
-      maximumPercent: 20,
-      expiryYears: 6,
-    },
-  };
-  const changed = landingRewardLadder(configuration);
-  assert.deepEqual(changed.access, {
-    members: 'Be one of the first 1,250 members',
-    referrals: 'Refer 7 friends',
-  });
-  assert.equal(changed.coupon.heading, 'Up to 20% extra off');
-  assert.equal(changed.coupon.equation, 'Coupon, up to 20% off');
-  assert.deepEqual(changed.coupon.firstSteps, [
-    { count: 4, percent: '6%', fraction: 0.3 },
-    { count: 8, percent: '12%', fraction: 0.6 },
-    { count: 12, percent: '18%', fraction: 0.9 },
-    { count: 16, percent: '20%', fraction: 1 },
-  ]);
-  assert.deepEqual(changed.coupon.laterCoupons, []);
-  assert.match(changed.coupon.condition, /their first order/u);
-  assert.throws(
-    () => landingRewardLadder({ ...configuration, bands: [] }),
-    /wave 1/iu,
-  );
-});
 
 test('the giveaway heading, tiles and draw date follow the active rules', () => {
   const policy = {

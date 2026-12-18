@@ -362,12 +362,12 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
   await f.owner.execute({
     text: `UPDATE subscriber SET category_preference=ARRAY['private-category'], source='private-source',
       utm='{"campaign":"private-campaign"}', referral_code='private-code', giveaway_rules_version='private-rules', referred_by_id=$2,
-      access_window='wave-1', signup_ip_prefix_hash=decode(repeat('ab',32),'hex') WHERE id=$1`,
+      signup_ip_prefix_hash=decode(repeat('ab',32),'hex') WHERE id=$1`,
     values: [p.id, ref.id],
   });
 
   await f.owner.execute({
-    text: `INSERT INTO referral_edge(id,referrer_id,referred_id,state,reward_state,confirmed_at) VALUES($1,$2,$3,'confirmed','settled',$4)`,
+    text: `INSERT INTO referral_edge(id,referrer_id,referred_id,state,confirmed_at) VALUES($1,$2,$3,'confirmed',$4)`,
     values: [randomUUID(), ref.id, p.id, e.time.now],
   });
   await f.owner.execute({
@@ -453,7 +453,6 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
     id: p.id,
     status: 'erased',
     confirmed_referrals: 0,
-    referral_tier: 0,
     marketing_opt_in_pending: false,
   };
   for (const [key, value] of Object.entries(erased!))
@@ -473,7 +472,7 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
   const referred = await person(f.owner);
   const sourceEdge = randomUUID();
   await f.owner.execute({
-    text: `INSERT INTO referral_edge(id,referrer_id,referred_id,state,reward_state,confirmed_at) VALUES($1,$2,$3,'confirmed','settled',$4)`,
+    text: `INSERT INTO referral_edge(id,referrer_id,referred_id,state,confirmed_at) VALUES($1,$2,$3,'confirmed',$4)`,
     values: [sourceEdge, ref.id, referred.id, e.time.now],
   });
   await request(f.app, e.service, ref.id);
@@ -844,7 +843,7 @@ test('export covers each modelled subject table and never includes the other ref
     other = await person(f.owner);
   const unrelated = await person(f.owner);
   await f.owner.execute({
-    text: "INSERT INTO referral_edge(id,referrer_id,referred_id,state,reward_state) VALUES($1,$2,$3,'confirmed','settled')",
+    text: "INSERT INTO referral_edge(id,referrer_id,referred_id,state) VALUES($1,$2,$3,'confirmed')",
     values: [randomUUID(), other.id, p.id],
   });
   await f.owner.execute({

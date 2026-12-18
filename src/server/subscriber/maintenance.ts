@@ -5,7 +5,7 @@ import type { DatabasePool } from '../db/pool.ts';
 import type { FlagService } from '../flags/types.ts';
 import { partnerActivationBatchLimit } from '../partner/activation.ts';
 import { partnerDigestBatchLimit } from '../partner/digest.ts';
-import { partnerMilestoneMailBatchLimit } from '../partner/milestone-mail.ts';
+import { partnerNotificationMailBatchLimit } from '../partner/notification-mail.ts';
 import { partnerWelcomeBatchLimit } from '../partner/welcome.ts';
 import { createReferralAttributionMaintenanceJob } from '../referral/attribution-maintenance.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
@@ -233,14 +233,14 @@ export function createVerificationMaintenanceScheduler(
       await runJob(
         'partner_first_signup',
         jobs.partnerFirstSignup,
-        partnerMilestoneMailBatchLimit,
+        partnerNotificationMailBatchLimit,
       );
     }
     if (jobs.partnerInvite !== undefined) {
       await runJob(
         'partner_invite',
         jobs.partnerInvite,
-        partnerMilestoneMailBatchLimit,
+        partnerNotificationMailBatchLimit,
       );
     }
     if (jobs.partnerLeaderboard !== undefined) {

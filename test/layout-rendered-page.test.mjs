@@ -741,13 +741,10 @@ test('the fixed header follows the redesign grid at every frame width in both th
       const row = await header.locator('.site-header__inner').boundingBox();
       const { left, right } = containerEdges(width);
       const height = width >= 768 ? 80 : 72;
-      // S-02 (founder, 2026-12-08): the landing page's early-access banner
-      // sits above the header.
-      const banner = await page.locator('.site-banner').boundingBox();
-      const bannerHeight = banner?.height ?? 0;
+      assert.equal(await page.locator('.site-banner').count(), 0, label);
       near(row.x, left, label);
       near(row.x + row.width, right, label);
-      near(row.y, bannerHeight, label);
+      near(row.y, 0, label);
       near(row.height, height, label);
       const wordmark = await header.locator('.site-name').boundingBox();
       const join = await header.locator('.site-header__join').boundingBox();
@@ -756,7 +753,7 @@ test('the fixed header follows the redesign grid at every frame width in both th
       near(join.width, headerJoinBox(width)?.width ?? 160, label);
       near(join.height, 44, label);
       for (const control of [wordmark, join]) {
-        near(control.y + control.height / 2, bannerHeight + height / 2, label);
+        near(control.y + control.height / 2, height / 2, label);
       }
       if (width < 1024) {
         const menuButton = await header
@@ -764,11 +761,7 @@ test('the fixed header follows the redesign grid at every frame width in both th
           .boundingBox();
         near(menuButton.width, 44, label);
         near(menuButton.height, 44, label);
-        near(
-          menuButton.y + menuButton.height / 2,
-          bannerHeight + height / 2,
-          label,
-        );
+        near(menuButton.y + menuButton.height / 2, height / 2, label);
       }
       const colour = await tokenStyles(page, {
         backgroundColor: 'var(--paper)',
@@ -785,13 +778,7 @@ test('the fixed header follows the redesign grid at every frame width in both th
       await page.evaluate(() =>
         globalThis.scrollTo({ top: 500, behavior: 'instant' }),
       );
-      // Scrolled, the header stays at the top: below the fixed banner from
-      // 64rem, and at the very top once the in-flow banner has gone.
-      near(
-        (await header.boundingBox()).y,
-        width >= 1024 ? bannerHeight : 0,
-        label,
-      );
+      near((await header.boundingBox()).y, 0, label);
       await context.close();
     }
   }

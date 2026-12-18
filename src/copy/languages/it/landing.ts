@@ -2,14 +2,6 @@
 
 import type { RulesRevision } from '../../../server/giveaway/rules.ts';
 
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}%`;
-
 /** A long date with its article: "il 30 settembre 2026", "l'8 ottobre 2026", "l'11 ottobre 2026". */
 function onDate(date: string): string {
   return `${/^(8|11)\b/.test(date) ? "l'" : 'il '}${date}`;
@@ -24,10 +16,6 @@ export const landingCopy = {
   hero: {
     headingWithoutOffers: 'Abbonamenti e strumenti di IA a prezzi più bassi',
     note: 'Iscrizione gratuita. Non serve la carta di credito.',
-    earlyAccess: (members: string, referrals: number) =>
-      `Accesso anticipato per i primi ${members} membri, o per chi fa iscrivere ${referrals} ${referrals === 1 ? 'persona' : 'amici'}.`,
-    earlyAccessWithoutReferrals: (members: string) =>
-      `Accesso anticipato per i primi ${members} membri.`,
   },
   form: {
     label: 'Indirizzo email',
@@ -42,61 +30,19 @@ export const landingCopy = {
     heading: 'Iscriviti in due passaggi.',
     headingLine: 'Poi condividi il tuo link per ottenere ricompense.',
     headingLineWithoutReferrals: 'Poi aspetta la nostra email.',
-    steps: [
-      'Inserisci il tuo indirizzo email',
-      'Conferma la tua email',
-      'Condividi il tuo link',
-    ],
+    steps: ['Inserisci il tuo indirizzo email', 'Conferma la tua email'],
     joinLine:
       "L'iscrizione è gratuita. Niente carta di credito e niente password.",
     confirmLine: 'Apri il link nella nostra email per confermare il tuo posto.',
-    shareLine: (target: number, members: string) =>
-      `Non sei tra i primi ${members}? Invita ${target} ${target === 1 ? 'persona che conferma' : 'amici che confermano'} e avrai anche tu l'accesso anticipato.`,
-    inboxHeading: "Tieni d'occhio la posta",
-    inboxLine: "Ti scriviamo quando si apre l'accesso anticipato.",
     illustration: {
       join: 'Iscriviti',
       confirmSubject: 'Conferma il tuo posto',
       confirmSender: "Lista d'attesa Valstara",
       confirm: 'Conferma',
-      progress: (count: number, target: number) =>
-        `Amici confermati: ${count} su ${target}`,
-      earlyAccessSubject: "L'accesso anticipato è aperto",
     },
   },
   rewards: {
     heading: 'Ricompense per i membri.',
-    supporting: {
-      referrals: (discount: DiscountRange) =>
-        `Tutti hanno il ${percentRange(discount)} di sconto sul prezzo di listino. Invita amici per ottenere ancora di più.`,
-      referralsWithoutOffers:
-        "Invita amici per avere l'accesso anticipato e sconti extra.",
-      giveaway: 'Accesso anticipato e un giveaway.',
-      access: 'Accesso anticipato.',
-    },
-    accessHeading: "Ottieni l'accesso anticipato",
-    accessLine:
-      'Puoi ordinare prima del lancio ufficiale in due modi. Te ne basta uno.',
-    accessLineAlone: 'Ordina prima del lancio ufficiale.',
-    firstMembers: (members: string) => `Rientra tra i primi ${members} membri`,
-    firstMembersLine: 'Iscriviti e conferma la tua email.',
-    or: 'oppure',
-    referralAccess: (count: number) =>
-      count === 1 ? 'Invita 1 persona' : `Invita ${count} amici`,
-    referralAccessLine:
-      'Si iscrivono con il tuo link e confermano la loro email.',
-    couponHeading: (maximum: number) => `Fino al ${maximum}% di sconto extra`,
-    couponLine:
-      'Invita amici per ottenere coupon che si sommano ai nostri prezzi già scontati.',
-    couponEquation: {
-      price: 'Il nostro prezzo scontato',
-      coupon: (maximum: number) => `Coupon, fino al ${maximum}% di sconto`,
-      total: 'Paghi ancora meno',
-    },
-    couponScale: 'Inviti confermati',
-    couponStep: (count: number, percent: string) =>
-      `${percent} con ${count} inviti confermati`,
-    couponAt: (count: number) => `${count} inviti`,
     prize: (
       rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
     ) =>
@@ -130,22 +76,15 @@ export const landingCopy = {
     emailAction: "Scrivi all'assistenza",
     questions: {
       launch: 'Quando apre Valstara?',
-      earlyAccess: "Chi ottiene l'accesso anticipato?",
-      coupons: 'Come funzionano i coupon?',
       giveaway: 'Come funziona il giveaway?',
       cost: 'Quanto costa iscriversi?',
       email: 'Cosa fate con la mia email?',
       leave: "Posso uscire dalla lista d'attesa?",
     },
     answers: {
-      launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
-        `L'accesso anticipato si apre ${onDate(dates.earlyAccess)}. Il lancio ufficiale è ${onDate(dates.publicLaunch)}. Iscriviti alla lista d'attesa e ti scriveremo quando il negozio apre.`,
-      earlyAccess: (members: number) =>
-        `I primi ${members.toLocaleString('it-IT')} membri che si iscrivono e confermano la loro email.`,
-      earlyAccessReferrals: (threshold: number) =>
-        `Puoi entrare anche invitando ${threshold} amici che confermano. Ti basta una delle due strade.`,
-      couponsFirst: (threshold: number, percent: number) =>
-        `${threshold} inviti confermati ti danno il Coupon 1: ${percent}% di sconto extra.`,
+      // FOUNDER-INPUT P-002
+      launch: (month: string) =>
+        `Il lancio ufficiale è a ${month}. Iscriviti alla lista d'attesa e ti scriveremo quando il negozio apre.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
         `${entry} Ci sono ${prizeCount} premi, ognuno è un pacchetto di beni digitali dal valore di circa ${valueEur.toLocaleString('it-IT')}\u00a0€. Nessun acquisto necessario, dai 18 anni in su, un premio per persona. Leggi il regolamento del giveaway.`,
       cost: "Niente. L'iscrizione alla lista d'attesa è gratuita e non serve la carta di credito.",
@@ -157,7 +96,8 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: "Iscriviti alla lista d'attesa di Valstara",
-    launch: (publicLaunch: string) =>
-      `Apriamo a tutti ${onDate(publicLaunch)}. Iscriviti e ti scriveremo.`,
+    // FOUNDER-INPUT P-002
+    launch: (month: string) =>
+      `Apriamo a tutti a ${month}. Iscriviti e ti scriveremo.`,
   },
 } as const;

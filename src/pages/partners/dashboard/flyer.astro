@@ -9,7 +9,6 @@ import TextLink from '../../../components/text-link.astro';
 import { partnerDashboardCopy as englishPartnerDashboardCopy } from '../../../copy/partner-dashboard.ts';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import TaskCard from '../../../layouts/task-card.astro';
-import { getFlagService } from '../../../server/flags/app-service.ts';
 import {
   dashboardPath,
   dashboardRecoveryPath,
@@ -34,31 +33,17 @@ const view = await partnerDashboard()
   .read(bearer)
   .catch(() => ({ kind: 'unavailable' }) as const);
 const row = view.kind === 'authenticated' ? view.row : null;
-const referralEnabled =
-  row !== null &&
-  (await getFlagService()
-    .isEnabled('referral.enabled')
-    .catch(() => false));
 const kit =
   row === null
     ? null
-    : partnerKitForPage(
-        Astro.locals.pageLanguage,
-        row,
-        bearer,
-        referralEnabled,
-        copy,
-      );
+    : partnerKitForPage(Astro.locals.pageLanguage, row, bearer, copy);
 const dashboard = new URLSearchParams({ t: bearer });
 const line =
   kit !== null
     ? copy.flyer.printLine
     : row !== null
-      ? (presentPartnerDashboard(
-          row,
-          referralEnabled,
-          Astro.locals.pageLanguage,
-        ).linkNotice ?? copy.sharing.inactive)
+      ? (presentPartnerDashboard(row, Astro.locals.pageLanguage).linkNotice ??
+        copy.sharing.inactive)
       : view.kind === 'paused'
         ? copy.paused
         : view.kind === 'unavailable'
@@ -90,7 +75,6 @@ Astro.response.status =
             <p class="flyer__link">{kit.link}</p>
             <p class="flyer__label">{copy.flyer.code}</p>
             <p class="flyer__code">{kit.code}</p>
-            {kit.perk !== null && <p class="flyer__perk">{kit.perk}</p>}
           </article>
           <div class="flyer-screen">
             <PartnerKitDownloads downloads={kit.downloads} headingLevel="h2" />
@@ -172,13 +156,6 @@ Astro.response.status =
     font-size: var(--step-5);
     font-weight: var(--weight-bold);
     line-height: var(--leading-5);
-  }
-
-  .flyer__perk {
-    margin-block-start: var(--space-2);
-    font-size: var(--step-3);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-3);
   }
 
   .flyer-screen {

@@ -37,13 +37,10 @@
 | `partnerDashboardCopy.leaderboard.unranked` | You do not have a rank in this snapshot. | En esta actualización no tienes puesto. |
 | `partnerDashboardCopy.leaderboard.empty` | No partner ranks are available in this snapshot. | En esta actualización no hay posiciones de partners. |
 | `partnerDashboardCopy.leaderboard.unavailable` | The leaderboard is currently unavailable. | Ahora mismo la clasificación no está disponible. |
-| `partnerDashboardCopy.rewards.heading` | Your referral rewards | Las recompensas por tus invitaciones |
-| `partnerDashboardCopy.rewards.welcome` | `` (discount: number) => `Friends you refer now get ${discount}% off their first order.` `` | `` (discount: number) => `Las personas que invites ahora reciben un ${discount}\u00a0% de descuento en su primer pedido.` `` |
 | `partnerDashboardCopy.terms.heading` | Your partner terms | Tus condiciones de partner |
-| `partnerDashboardCopy.terms.commission` | You earn 10% of order value on all products from customers you refer during the pre-launch campaign. The rate applies to their orders from early access until one year after public launch. | Ganas el 10&nbsp;% del valor de los pedidos, en todos los productos, de los clientes que invites durante la campaña previa al lanzamiento. Ese porcentaje se aplica a sus pedidos desde el acceso anticipado hasta un año después del lanzamiento oficial. |
+| `partnerDashboardCopy.terms.commission` | You earn 10% of order value on all products from customers you refer during the pre-launch campaign. The rate applies to their orders until one year after public launch. | Ganas el 10&nbsp;% del valor de los pedidos, en todos los productos, de los clientes que invites durante la campaña previa al lanzamiento. Ese porcentaje se aplica a sus pedidos hasta un año después del lanzamiento oficial. |
 | `partnerDashboardCopy.terms.level` | Commission is one level and applies to customers you refer directly. | La comisión es de un solo nivel y se aplica a los clientes que invitas directamente. |
 | `partnerDashboardCopy.terms.lock` | Your founding rate is locked for that one year. | Tu comisión reservada a los primeros partners queda fijada durante ese año. |
-| `partnerDashboardCopy.terms.timing` | Commission starts with eligible early-access orders from 12 September 2027. | La comisión empieza con los pedidos válidos del acceso anticipado, a partir del 12 de septiembre de 2027. |
 | `partnerDashboardCopy.terms.date` | Contract signed | Contrato firmado el |
 | `partnerDashboardCopy.terms.version` | Contract version | Versión del contrato |
 | `partnerDashboardCopy.settings.heading` | Settings | Ajustes |
@@ -70,7 +67,7 @@
 | `partnerDashboardCopy.kit.downloadPng` | Download the QR code as PNG | Descargar el código QR en PNG |
 | `partnerDashboardCopy.kit.downloadSvg` | Download the QR code as SVG | Descargar el código QR en SVG |
 | `partnerDashboardCopy.kit.flyerHeading` | Print flyer | Folleto para imprimir |
-| `partnerDashboardCopy.kit.flyerLine` | A one-page flyer with your QR code, code and welcome offer, for A4 or US Letter paper. | Un folleto de una página con tu código QR, tu código y la oferta de bienvenida, para papel A4 o US Letter. |
+| `partnerDashboardCopy.kit.flyerLine` | A one-page flyer with your QR code, code, for A4 or US Letter paper. | Un folleto de una página con tu código QR, tu código, para papel A4 o US Letter. |
 | `partnerDashboardCopy.kit.flyerAction` | Open your print flyer | Abrir mi folleto para imprimir |
 | `partnerDashboardCopy.kit.messagesHeading` | Message templates | Mensajes ya escritos |
 | `partnerDashboardCopy.kit.messagesLine` | Copy a message and post it wherever you share. Your link and code are already filled in. | Copia un mensaje y publícalo donde compartas. Tu enlace y tu código ya están puestos. |
@@ -84,7 +81,6 @@
 | `partnerDashboardCopy.flyer.line` | Valstara is a direct seller of digital goods backed by the Triple Guarantee. | Valstara vende bienes digitales directamente, con la Triple garantía. |
 | `partnerDashboardCopy.flyer.scan` | Scan the code or visit | Escanea el código o visita |
 | `partnerDashboardCopy.flyer.code` | Referral code | Código de invitación |
-| `partnerDashboardCopy.flyer.perk` | `` (percent: number) => `Join with this code and confirm your email to get early access and at least ${percent}% off your first order. ${referralLadderCopy.earlyAccessOpens}` `` | `` (percent: number) => `Únete con este código y confirma tu email para conseguir acceso anticipado y al menos un ${percent}\u00a0% de descuento en tu primer pedido. ${referralLadderCopy.earlyAccessOpens}` `` |
 | `partnerDashboardCopy.flyer.printHeading` | Print this flyer | Imprime este folleto |
 | `partnerDashboardCopy.flyer.printLine` | Print this page on A4 or US Letter paper. The flyer fits on one page, and nothing else on this page is printed. | Imprime esta página en papel A4 o US Letter. El folleto cabe en una página, y no se imprime nada más de esta página. |
 | `partnerDashboardCopy.flyer.back` | Back to your dashboard | Volver a tu panel |

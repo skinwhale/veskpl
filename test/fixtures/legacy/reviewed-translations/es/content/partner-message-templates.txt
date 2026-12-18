@@ -7,17 +7,17 @@
     {
       "id": "short-post",
       "title": "Publicación corta",
-      "body": "Soy partner de Valstara. Valstara vende bienes digitales directamente, con la Triple garantía, y su lista de espera ya está abierta. Únete con mi enlace y confirma tu email para tener acceso anticipado y un descuento de bienvenida en tu primer pedido: {link} (o introduce el código {code}). Puedo ganar una comisión por lo que compres."
+      "body": "Soy partner de Valstara. Valstara vende bienes digitales directamente, con la Triple garantía, y su lista de espera ya está abierta. Únete con mi enlace y confirma tu email: {link} (o introduce el código {code}). Puedo ganar una comisión por lo que compres."
     },
     {
       "id": "direct-message",
       "title": "Mensaje directo",
-      "body": "Hola, me he unido al programa de partners de Valstara. Valstara vende bienes digitales directamente, con la Triple garantía. Si te unes a la lista de espera con mi enlace y confirmas tu email, tienes acceso anticipado y un descuento de bienvenida en tu primer pedido: {link}\n\nTambién puedes introducir mi código, {code}, en «¿Tienes un código de invitación?», en el formulario de registro. Puedo ganar una comisión por lo que compres."
+      "body": "Hola, me he unido al programa de partners de Valstara. Valstara vende bienes digitales directamente, con la Triple garantía.\n{link}\n\nTambién puedes introducir mi código, {code}, en «¿Tienes un código de invitación?», en el formulario de registro. Puedo ganar una comisión por lo que compres."
     },
     {
       "id": "community-post",
       "title": "Publicación para una comunidad",
-      "body": "Valstara, que vende bienes digitales directamente con la Triple garantía, ha abierto su lista de espera. Quien se une con mi enlace de partner y confirma su email tiene acceso anticipado y un descuento de bienvenida en su primer pedido.\n\nEnlace: {link}\nCódigo: {code}\n\nAviso: soy partner de Valstara y puedo ganar una comisión por las compras."
+      "body": "Valstara, que vende bienes digitales directamente con la Triple garantía, ha abierto su lista de espera.\n\nEnlace: {link}\nCódigo: {code}\n\nAviso: soy partner de Valstara y puedo ganar una comisión por las compras."
     }
   ]
 }

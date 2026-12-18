@@ -26,10 +26,6 @@
 | `emailCopy.welcome.preheader` | Your status link, referral link and current details. | Il tuo link personale, il tuo link di invito e i tuoi dati aggiornati. |
 | `emailCopy.welcome.firstLine` | Your place on the Valstara waitlist is confirmed. | Il tuo posto nella lista d'attesa di Valstara è confermato. |
 | `emailCopy.welcome.body` | Your current details are below. They may change as referrals verify. | Qui sotto trovi i tuoi dati aggiornati. Possono cambiare quando le persone che hai invitato confermano il loro indirizzo email. |
-| `emailCopy.welcome.referredByMember` | You joined because a friend invited you. If you'd like to do the same, here's your own link. | Sei qui grazie all'invito di una persona amica. Se vuoi fare lo stesso, ecco il tuo link. |
-| `emailCopy.milestone.subject` | Your Valstara referral rewards | I tuoi premi per gli inviti su Valstara |
-| `emailCopy.milestone.preheader` | Your coupons and early access, as they stand today. | I tuoi coupon e il tuo accesso anticipato, come sono oggi. |
-| `emailCopy.milestone.firstLine` | Here is where your referral rewards stand. | Ecco a che punto sono i tuoi premi per gli inviti. |
 | `emailCopy.statusLink.subject` | Your Valstara waitlist status link | Il tuo link personale per la lista d'attesa di Valstara |
 | `emailCopy.statusLink.preheader` | Your private link to view your waitlist status. | Il tuo link privato per vedere il tuo stato nella lista d'attesa. |
 | `emailCopy.statusLink.firstLine` | Here is your private waitlist status link. | Ecco il tuo link privato per vedere il tuo stato nella lista d'attesa. |

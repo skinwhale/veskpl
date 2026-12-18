@@ -1,4 +1,3 @@
-import type { AccessWindow } from '../referral/config.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 interface DashboardOwner {
@@ -32,9 +31,6 @@ export interface PartnerDashboardRow
   readonly contract_signed_at: string;
   readonly contract_version: string;
   readonly nonessential_email_enabled: boolean;
-  readonly access_window: AccessWindow | null;
-  readonly verification_order_window: AccessWindow | null;
-  readonly partner_referral: boolean;
   readonly active_code: boolean;
   readonly confirmed: number;
   readonly pending: number;
@@ -88,18 +84,8 @@ export function createPartnerDashboardRepository(database: DatabaseConnection) {
               p.contract_signed_at::text, p.contract_version,
               p.display_name, p.display_name_disclosure_version,
               p.show_on_leaderboard, p.nonessential_email_enabled,
-              s.access_window, s.verification_order_window,
               (c.active AND s.status = 'verified') AS active_code,
-              t.id AS link_id, t.expires_at,
-              (EXISTS (
-                SELECT 1 FROM referral_edge personal_edge
-                WHERE personal_edge.referred_id = s.id
-                  AND personal_edge.partner_id IS NOT NULL
-                  AND personal_edge.state = 'confirmed' AND personal_edge.voided_at IS NULL
-              ) OR EXISTS (
-                SELECT 1 FROM retained_partner_entitlement r
-                WHERE r.subscriber_id = s.id AND r.wave_one
-              )) AS partner_referral
+              t.id AS link_id, t.expires_at
             ${currentLink}
             JOIN referral_code c ON c.owner_kind = 'partner' AND c.owner_id = p.id
             WHERE ${eligible} AND t.token_hash = $1 AND t.expires_at > $2

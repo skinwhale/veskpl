@@ -84,13 +84,10 @@ async function subscriber(
   const id = randomUUID();
   await owner.execute({
     text: `INSERT INTO subscriber (
-      id, email, email_normalised, email_domain, status,
-      referral_tier, referral_code, confirmed_referrals,
+      id, email, email_normalised, email_domain, status, referral_code, confirmed_referrals,
       category_preference, source, marketing_consent_at,
-      marketing_consent_version, marketing_consent_source,
-      access_window
-    ) VALUES (
-      $1,$2,$2,'example.test',$3,2,$4,4,$5,$6,$7,$8,$9,'wave-2'
+      marketing_consent_version, marketing_consent_source) VALUES (
+      $1,$2,$2,'example.test',$3,$4,4,$5,$6,$7,$8,$9
     )`,
     values: [
       id,
@@ -138,7 +135,7 @@ test('CSV columns match the documented handoff payload and encode nullable, arra
   );
   assert.equal(
     csvHeader(),
-    'email,email_normalised,referral_tier,referral_code,confirmed_referrals,category_preference,source,marketing_consent_at,marketing_consent_version,marketing_consent_source,access_window\r\n',
+    'email,email_normalised,referral_code,confirmed_referrals,category_preference,source,marketing_consent_at,marketing_consent_version,marketing_consent_source\r\n',
   );
   const model = await readFile(
     new URL('../test/fixtures/legacy/admin-csv-columns.txt', import.meta.url),
@@ -162,7 +159,6 @@ test('CSV columns match the documented handoff payload and encode nullable, arra
       id: randomUUID(),
       email: 'case@example.test',
       email_normalised: 'case@example.test',
-      referral_tier: 2,
       referral_code: 'REFCODE',
       confirmed_referrals: 4,
       category_preference: ['skin', 'hair'],
@@ -170,9 +166,8 @@ test('CSV columns match the documented handoff payload and encode nullable, arra
       marketing_consent_at: instant,
       marketing_consent_version: 'v1',
       marketing_consent_source: 'signup',
-      access_window: 'wave-2',
     }),
-    'case@example.test,case@example.test,2,REFCODE,4,"[""skin"",""hair""]","source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup,wave-2\r\n',
+    'case@example.test,case@example.test,REFCODE,4,"[""skin"",""hair""]","source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup\r\n',
   );
 });
 
@@ -260,8 +255,8 @@ test('the authenticated export reconciles the handoff set and records actor and 
       assert.doesNotMatch(csv, new RegExp(`${excluded}@example\\.test`, 'u'));
     }
     assert.doesNotMatch(csvHeader(), /(?:^|,)(?:ip|token|country)(?:,|\r)/iu);
-    assert.match(csv, /2026-10-06T12:00:00\.000Z,v1,signup,wave-2\r\n/u);
-    assert.match(csv, /,,wave-2\r\n/u);
+    assert.match(csv, /2026-10-06T12:00:00\.000Z,v1,signup\r\n/u);
+    assert.match(csv, /,,,\r\n/u);
 
     const audits = await f.owner.list<{
       actor: string;

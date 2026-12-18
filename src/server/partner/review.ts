@@ -18,13 +18,13 @@ import {
   type PartnerStatus,
 } from '../db/partner-review.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
+import { createReferralRepository } from '../db/referral.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createEmailQueue } from '../email/queue.ts';
 import {
   createPartnerCodeRules,
   type PartnerCodeRefusalReason,
 } from '../referral/partner-code.ts';
-import { recomputeReferralRewards } from '../referral/rewards.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 import { activatePartnerCode } from './activation.ts';
@@ -462,22 +462,15 @@ export function createPartnerReviewService(
       }
       if (changesActivation && row.subscriber_id !== null) {
         if (to === 'active') {
-          await activatePartnerCode(
-            connection,
-            row.id,
-            row.subscriber_id,
-            now,
-            actor,
-          );
+          await activatePartnerCode(connection, row.id, row.subscriber_id);
         } else {
           await createPartnerAttributionRepository(connection).setCodeActive(
             row.id,
             false,
           );
-          await recomputeReferralRewards(connection, row.subscriber_id, {
-            actor,
-            now,
-          });
+          await createReferralRepository(connection).recomputeReferralCounter(
+            row.subscriber_id,
+          );
         }
       }
       const changed = await repository.lock(row.id);

@@ -43,7 +43,7 @@ const firstSignupEligible = `p.status IN ('active', 'paused')
     WHERE e.partner_id = p.id AND e.state = 'confirmed'
       AND e.voided_at IS NULL)`;
 
-export function createPartnerMilestoneMailRepository(
+export function createPartnerNotificationMailRepository(
   database: DatabaseConnection,
 ) {
   return {

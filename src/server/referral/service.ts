@@ -24,14 +24,7 @@ import { normaliseReferralCodeForLookup } from './code-registry.ts';
 import {
   partnerAttributionEnabled,
   partnerAttributionEnabledForWrite,
-  partnerWelcomeDiscount,
-} from './partner-perks.ts';
-import { rewardStateAtConfirmation } from './reward-state.ts';
-import {
-  recomputeReferralRewards,
-  referralRewardConfiguration,
-  type ReferralRewardConfiguration,
-} from './rewards.ts';
+} from './partner-attribution-flag.ts';
 import { computeReferralStatus, type ReferralStatus } from './status.ts';
 import {
   createReferralAttributionHealth,
@@ -46,8 +39,6 @@ export interface ReferralServiceDependencies {
   readonly isReferralEnabled?: () => Promise<boolean>;
   readonly clock?: () => Date;
   readonly createCode?: () => string;
-  /** The coupon ladder and wave-1 figures (E11.7-03); configuration. */
-  readonly rewards?: ReferralRewardConfiguration;
 }
 
 export interface ReferralCounterRepairResult {
@@ -69,8 +60,8 @@ export interface ReferralService {
     allowAttribution?: boolean,
     method?: 'link' | 'code',
   ): Promise<AttributeResult>;
-  /** New confirmed edge's settled referrer tier; null on a no-op. */
-  confirm(referredId: string, now: Date): Promise<number | null>;
+  /** 'confirmed' when this call confirmed the edge; null on a no-op. */
+  confirm(referredId: string, now: Date): Promise<'confirmed' | null>;
   generateCode(subscriberId: string): Promise<string>;
   getReferralCode(subscriberId: string): Promise<string | null>;
   lookupCode(code: string): Promise<string | null>;
@@ -80,14 +71,13 @@ export interface ReferralService {
 
 /**
  * Referral operations used by E3-07's verification transaction. Attribution,
- * signed refs and confirmation rewards live here.
+ * signed refs and confirmation live here.
  */
 export function createReferralService(
   database: DatabaseConnection | DatabasePool,
   dependencies: ReferralServiceDependencies = {},
 ): ReferralService {
   const createCode = dependencies.createCode ?? createReferralCode;
-  const rewards = dependencies.rewards ?? referralRewardConfiguration;
   const clock = dependencies.clock ?? (() => new Date());
   const flagService = createFlagServiceWithDependencies(
     createCampaignFlagRepository(database),
@@ -107,8 +97,6 @@ export function createReferralService(
   return createReferralServiceWithRepository(
     createReferralRepository(database),
     createCode,
-    rewards,
-    clock,
     isDatabasePool(database)
       ? (operation) =>
           withTransaction(database, async (connection) => operation(connection))
@@ -143,8 +131,6 @@ export function createReferralCode(): string {
 function createReferralServiceWithRepository(
   repository: ReferralRepository,
   createCode: () => string,
-  rewards: ReferralRewardConfiguration,
-  clock: () => Date,
   runTransaction: ReferralTransaction,
   attributionHealth: () => Promise<ReferralAttributionHealth>,
 ): ReferralService {
@@ -215,12 +201,7 @@ function createReferralServiceWithRepository(
           referrerId,
           referredId,
           count,
-          partner === null
-            ? null
-            : {
-                id: partner.id,
-                discount: partnerWelcomeDiscount(count, partner.partner_type),
-              },
+          partner?.id ?? null,
           method,
         );
         if (inserted === 0) {
@@ -266,30 +247,19 @@ function createReferralServiceWithRepository(
         if (edge === null) return null;
         const confirmed = await transactionalRepository.confirmEdge(
           referredId,
-          rewardStateAtConfirmation('cheap'),
           now,
         );
         if (confirmed !== 1) {
           throw new Error('The referral edge could not be confirmed.');
         }
 
-        // The ladder and wave 1 are derived state, recomputed from the
-        // referrer's confirmed, non-voided edges in this transaction (E11.7-03).
-        await recomputeReferralRewards(connection, edge.referrer_id, {
-          actor: 'system:referral-confirmation',
-          configuration: rewards,
-          now,
-        });
-        if (edge.partner_id !== null) {
-          await recomputeReferralRewards(connection, referredId, {
-            actor: 'system:referral-confirmation',
-            configuration: rewards,
-            now,
-          });
-        }
-        return transactionalRepository.findSettledReferralTier(
+        await transactionalRepository.recomputeReferralCounter(
           edge.referrer_id,
         );
+        if (edge.partner_id !== null) {
+          await transactionalRepository.recomputeReferralCounter(referredId);
+        }
+        return 'confirmed';
       });
     },
 
@@ -362,18 +332,10 @@ function createReferralServiceWithRepository(
             limit,
           );
         let corrected = 0;
-        const now = clock();
         for (const subscriberId of subscriberIds) {
-          const recomputed = await recomputeReferralRewards(
-            connection,
-            subscriberId,
-            {
-              actor: 'system:referral-counter-repair',
-              configuration: rewards,
-              now,
-            },
-          );
-          if (recomputed.changed) {
+          if (
+            await transactionalRepository.recomputeReferralCounter(subscriberId)
+          ) {
             corrected += 1;
           }
         }
@@ -400,36 +362,17 @@ function createReferralServiceWithRepository(
         );
       }
 
-      const [giveawayEntries, ownRank, perks] = await Promise.all([
+      const [giveawayEntries, ownRank] = await Promise.all([
         repository.findGiveawayEntryTotal(subscriberId),
         repository.findOwnReferralRank(subscriberId),
-        runTransaction((connection) =>
-          createPartnerAttributionRepository(connection).findPerks(
-            subscriberId,
-          ),
-        ),
       ]);
 
       return computeReferralStatus(
         subscriber.confirmed_referrals,
         subscriber.referral_code,
         {
-          accessWindow: subscriber.access_window,
           giveawayEntries,
           ownRank,
-          verificationOrderWindow: subscriber.verification_order_window,
-          partnerWaveReason: perks?.active_partner
-            ? 'active_partner'
-            : perks?.welcome_discount_pct != null
-              ? 'partner_referral'
-              : undefined,
-          partnerWelcomePerk:
-            perks?.welcome_discount_pct == null
-              ? undefined
-              : {
-                  code: perks.welcome_partner_code,
-                  discount: perks.welcome_discount_pct,
-                },
         },
       );
     },

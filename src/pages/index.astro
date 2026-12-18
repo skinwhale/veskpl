@@ -4,7 +4,7 @@ import Icon from '../components/icon.astro';
 import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
 import StepsSection from '../components/landing/steps-section.astro';
-import RewardsSection from '../components/landing/rewards-section.astro';
+import GiveawaySection from '../components/landing/giveaway-section.astro';
 import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
 import SignupForm from '../islands/SignupForm.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -21,14 +21,10 @@ import { giveawayBoxPolicy } from '../server/giveaway/age-policy.ts';
 import { landingGiveaway } from '../server/giveaway/landing-presentation.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
 import {
-  ladderPresentationFor,
-  landingEarlyAccessLine,
   landingFaq,
   landingHeroNote,
   landingLaunchLine,
-  landingRewardLadder,
-  landingReferralProgress,
-} from '../server/referral/ladder-presentation.ts';
+} from '../server/referral/landing-presentation.ts';
 import {
   createReferralCaptureService,
   referralPrefill,
@@ -48,10 +44,7 @@ const giveawayEnabled = enabled('giveaway.open');
 const ageThirteen = enabled('waitlist.age_13');
 const leaderboardEnabled = enabled('leaderboard.public');
 const rules = giveawayEnabled ? currentRules() : null;
-const ladder = ladderPresentationFor(Astro.locals.pageLanguage);
-const heroNote = landingHeroNote(ladder);
-const earlyAccessLine = landingEarlyAccessLine(referralEnabled, ladder);
-const rewards = landingRewardLadder(ladder);
+const heroNote = landingHeroNote(Astro.locals.pageLanguage);
 const boxPolicy =
   rules &&
   (await giveawayBoxPolicy({ isEnabled: async (key) => enabled(key) }, rules));
@@ -59,19 +52,13 @@ const giveaway =
   rules &&
   boxPolicy &&
   landingGiveaway(rules, referralEnabled, boxPolicy, Astro.locals.pageLanguage);
-const referralProgress = referralEnabled
-  ? landingReferralProgress(ladder)
-  : null;
-// The questions (E11.9-11): each that states a reward or the giveaway
-// follows its flag, with the figures this page already computes.
 const faqItems = landingFaq(
   {
-    referralEnabled,
     giveawayOpen: giveawayEnabled,
     rules,
     boxPolicy,
   },
-  ladder,
+  Astro.locals.pageLanguage,
 );
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
@@ -104,7 +91,6 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
   title={landingCopy.meta.title}
   description={landingCopy.meta.description}
 >
-  {signupEnabled && <Fragment slot="banner">{earlyAccessLine}</Fragment>}
   <div class="landing">
     <section id="join" class="landing-hero" aria-labelledby="landing-title">
       {
@@ -170,15 +156,9 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       </Container>
     </section>
 
-    <StepsSection {referralProgress} />
+    <StepsSection {referralEnabled} />
 
-    <RewardsSection
-      {rewards}
-      {giveaway}
-      {referralEnabled}
-      {leaderboardEnabled}
-      discount={null}
-    />
+    <GiveawaySection {giveaway} {referralEnabled} {leaderboardEnabled} />
 
     <FaqSection items={faqItems} />
 
@@ -186,7 +166,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       signupEnabled && (
         <CloseSection
           heading={landingCopy.final.headingWithoutOffers}
-          launch={landingLaunchLine(ladder)}
+          launch={landingLaunchLine(Astro.locals.pageLanguage)}
           note={heroNote}
         >
           <SignupForm

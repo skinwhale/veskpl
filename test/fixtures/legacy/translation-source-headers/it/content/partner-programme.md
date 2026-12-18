@@ -1,1 +1,1 @@
-- Source: `src/content/partner-programme.json` (English blob `3ef72b732916bca144b954895618efc1c6b05c86`)
+- Source: `src/content/partner-programme.json` (English blob `c9626ed149b3c09410096a26ecbdc944e9e6d643`)

@@ -1,27 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import {
-  cp,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
 
-import { waveOneReferralThreshold } from '../src/server/referral/config.ts';
-import {
-  ladderPresentationConfiguration,
-  landingReferralProgress,
-} from '../src/server/referral/ladder-presentation.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { checkRegionLayout } from '../scripts/design/layout-checks.mjs';
@@ -288,7 +273,7 @@ test('Steps uses the redesign grid at every ticket width in both themes', async 
       const content = Math.min(width - 48, 1280);
       const cardWidth = desktop ? (content - 48) / 3 : content;
       assert.equal(scrollWidth, viewport, `${where} overflow`);
-      assert.equal(cards.length, 3, where);
+      assert.equal(cards.length, 2, where);
       near(heading.x, (width - content) / 2, where);
       near(heading.y, section.y, where);
       near(list.x, heading.x, where);
@@ -363,7 +348,7 @@ test('Steps uses the brand tokens for its discs, cards and illustrations in both
   }
 });
 
-test('Steps renders the configured threshold and uses the inbox with referrals off', async () => {
+test('Steps renders the join and confirm cards with referrals on and off', async () => {
   const { context, page } = await openLanding({ width: 1440 });
   const steps = page.locator('#how');
   assert.equal(
@@ -377,26 +362,11 @@ test('Steps renders the configured threshold and uses the inbox with referrals o
   assert.deepEqual(await cards.locator('h3').allTextContents(), [
     'Enter your email address',
     'Confirm your email',
-    'Share your link',
   ]);
   assert.deepEqual(await cards.locator('p').allTextContents(), [
     'Joining is free. No credit card and no password.',
     'Follow the link in our email to confirm your place.',
-    `Not in the first 1,000? Refer ${waveOneReferralThreshold} friends who confirm and you get early access too.`,
   ]);
-  const meter = steps.locator('meter');
-  assert.equal(
-    await meter.getAttribute('max'),
-    String(waveOneReferralThreshold),
-  );
-  assert.equal(
-    await meter.getAttribute('value'),
-    String(waveOneReferralThreshold - 1),
-  );
-  assert.equal(
-    await steps.locator('li').last().locator('.steps__subject').textContent(),
-    `${waveOneReferralThreshold - 1} of ${waveOneReferralThreshold} friends confirmed`,
-  );
   await context.close();
 
   const { body } = await renderLanding({
@@ -409,118 +379,14 @@ test('Steps renders the configured threshold and uses the inbox with referrals o
     body,
   )?.[0];
   assert.ok(section, 'Steps renders with referrals off');
-  assert.equal([...section.matchAll(/<li\b/gu)].length, 3);
+  assert.equal([...section.matchAll(/<li\b/gu)].length, 2);
   assert.match(
     section,
     /Follow the link in our email to confirm your place\./u,
   );
-  assert.match(section, /Watch your inbox/u);
-  assert.match(section, /We email you when early access opens\./u);
-  assert.match(section, /Early access is open/u);
   assert.doesNotMatch(section, /<meter\b|friends confirmed|Share your link/u);
   // No looping motion, so no pause control (founder, 2026-12-03).
   assert.doesNotMatch(section, /pause/iu);
-
-  // Build an isolated copy so the route imports the changed configuration.
-  const projectRoot = fileURLToPath(new URL('..', import.meta.url));
-  const root = await mkdtemp(join(tmpdir(), 'velskins-steps-'));
-  try {
-    for (const path of [
-      'src',
-      'public',
-      'config',
-      'astro.config.mjs',
-      'package.json',
-      'tsconfig.json',
-    ]) {
-      await cp(join(projectRoot, path), join(root, path), { recursive: true });
-    }
-    await symlink(
-      join(projectRoot, 'node_modules'),
-      join(root, 'node_modules'),
-    );
-
-    const configPath = join(root, 'src/server/referral/config.ts');
-    const config = await readFile(configPath, 'utf8');
-    const original = `waveOneReferralThreshold = ${waveOneReferralThreshold};`;
-    const fixtureThreshold = waveOneReferralThreshold === 7 ? 8 : 7;
-    const fixtureCount = fixtureThreshold - 1;
-    assert.equal(config.split(original).length, 2);
-    await writeFile(
-      configPath,
-      config.replace(
-        original,
-        `waveOneReferralThreshold = ${fixtureThreshold};`,
-      ),
-    );
-    await execFileAsync(
-      join(projectRoot, 'node_modules/.bin/astro'),
-      ['build'],
-      {
-        cwd: root,
-        env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
-        timeout: 120_000,
-      },
-    );
-
-    const changed = await renderLanding({
-      flags: [{ key: 'referral.enabled', enabled: true }],
-      root,
-    });
-    const changedSteps =
-      /<section\b[^>]*\bid="how"[^>]*>[\s\S]*?<\/section>/u.exec(
-        changed.body,
-      )?.[0];
-    assert.ok(changedSteps, 'Steps renders with the changed configuration');
-    assert.deepEqual(
-      {
-        qualification: /<p\b[^>]*>([^<]*who confirm[^<]*)<\/p>/u
-          .exec(changedSteps)?.[1]
-          ?.trim(),
-        label:
-          /<span class="steps__subject"[^>]*>([^<]*friends confirmed[^<]*)<\/span>/u
-            .exec(changedSteps)?.[1]
-            ?.trim(),
-        maximum: /<meter\b[^>]*\smax="([^"]*)"/u.exec(changedSteps)?.[1],
-        value: /<meter\b[^>]*\svalue="([^"]*)"/u.exec(changedSteps)?.[1],
-      },
-      {
-        qualification: `Not in the first 1,000? Refer ${fixtureThreshold} friends who confirm and you get early access too.`,
-        label: `${fixtureCount} of ${fixtureThreshold} friends confirmed`,
-        maximum: String(fixtureThreshold),
-        value: String(fixtureCount),
-      },
-    );
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test('illustrative progress follows a changed wave 1 threshold in both places', () => {
-  assert.deepEqual(
-    landingReferralProgress({
-      ...ladderPresentationConfiguration,
-      waveOneReferrals: 7,
-    }),
-    {
-      count: 6,
-      target: 7,
-      line: 'Not in the first 1,000? Refer 7 friends who confirm and you get early access too.',
-      label: '6 of 7 friends confirmed',
-    },
-  );
-  assert.deepEqual(
-    landingReferralProgress({
-      ...ladderPresentationConfiguration,
-      waveOneReferrals: 1,
-    }),
-    {
-      count: 0,
-      target: 1,
-      line: 'Not in the first 1,000? Refer 1 friend who confirms and you get early access too.',
-      label: '0 of 1 friends confirmed',
-    },
-  );
 });
 
 // The rest state of the Steps cards.
@@ -581,13 +447,13 @@ async function scrollToTop(page, selector, fraction) {
 const atRestState = (element) =>
   element.opacity === 1 && element.translate === 'none';
 
-test('nothing in "How it works" moves, and the three cards stay at rest as the page scrolls', async () => {
+test('nothing in "How it works" moves, and the two cards stay at rest as the page scrolls', async () => {
   for (const width of [1440, 1024, 1023, 768, 390, 320]) {
     const { context, page } = await openLanding({ width, motion: true });
     for (const fraction of [1.1, 0.98, 0.7, 0.2, 0, -1]) {
       await scrollToTop(page, '#how', fraction);
       const { steps } = await readMotion(page);
-      assert.equal(steps.length, 16);
+      assert.equal(steps.length, 11);
       assert.ok(
         steps.every(
           (step) =>

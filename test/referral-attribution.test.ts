@@ -169,16 +169,14 @@ test('concurrent attribution writes exactly one database-backed edge and stamps 
       fixture.database.execute({
         text: `
           INSERT INTO referral_edge (
-            id, referrer_id, referred_id, state, reward_state
-          ) VALUES ($1, $2, $3, 'attributed', 'none')
+            id, referrer_id, referred_id, state) VALUES ($1, $2, $3, 'attributed')
         `,
         values: [randomUUID(), referrerId, directReferredId],
       }),
       fixture.database.execute({
         text: `
           INSERT INTO referral_edge (
-            id, referrer_id, referred_id, state, reward_state
-          ) VALUES ($1, $2, $3, 'attributed', 'none')
+            id, referrer_id, referred_id, state) VALUES ($1, $2, $3, 'attributed')
         `,
         values: [randomUUID(), referrerId, directReferredId],
       }),

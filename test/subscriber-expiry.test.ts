@@ -4,7 +4,6 @@ import test from 'node:test';
 
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
-import { createReferralRepository } from '../src/server/db/referral.ts';
 import { createSubscriberMaintenanceRepository } from '../src/server/db/subscriber-maintenance.ts';
 import {
   createUnverifiedExpiryJob,
@@ -188,10 +187,6 @@ test('expired rows are excluded at the shared counted-status query layer and fro
     assert.equal(await counted.countCountedSubscribers(), 1);
     assert.equal(await expiry.run(10), 1);
     assert.equal(await counted.countCountedSubscribers(), 1);
-    assert.equal(
-      await createReferralRepository(fixture.database).verificationOrder(),
-      1,
-    );
 
     const reminder = createVerificationReminderJob(
       fixture.applicationDatabase,

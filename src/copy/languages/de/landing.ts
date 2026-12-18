@@ -2,14 +2,6 @@
 
 import type { RulesRevision } from '../../../server/giveaway/rules.ts';
 
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}\u00a0%`;
-
 export const landingCopy = {
   meta: {
     title: 'Trag dich in die Valstara-Warteliste ein',
@@ -19,10 +11,6 @@ export const landingCopy = {
   hero: {
     headingWithoutOffers: 'Abos und KI-Tools für weniger Geld',
     note: 'Kostenlos eintragen. Keine Kreditkarte nötig.',
-    earlyAccess: (members: string, referrals: number) =>
-      `Vorabzugang für die ersten ${members} Mitglieder oder wenn sich ${referrals} ${referrals === 1 ? 'Freund über dich einträgt' : 'Freunde über dich eintragen'}.`,
-    earlyAccessWithoutReferrals: (members: string) =>
-      `Vorabzugang für die ersten ${members} Mitglieder.`,
   },
   form: {
     label: 'E-Mail-Adresse',
@@ -37,64 +25,20 @@ export const landingCopy = {
     heading: 'In zwei Schritten dabei.',
     headingLine: 'Dann teile deinen Link und erhalte Belohnungen.',
     headingLineWithoutReferrals: 'Dann achte auf unsere E-Mail.',
-    steps: [
-      'E-Mail-Adresse eingeben',
-      'E-Mail-Adresse bestätigen',
-      'Link teilen',
-    ],
+    steps: ['E-Mail-Adresse eingeben', 'E-Mail-Adresse bestätigen'],
     joinLine:
       'Die Anmeldung ist kostenlos. Ohne Kreditkarte und ohne Passwort.',
     confirmLine:
       'Klick auf den Link in unserer E-Mail, um deinen Platz zu bestätigen.',
-    shareLine: (target: number, members: string) =>
-      `Nicht unter den ersten ${members}? Lade ${target} ${target === 1 ? 'Freund ein, der bestätigt' : 'Freunde ein, die bestätigen'}, dann bekommst du ebenfalls Vorabzugang.`,
-    inboxHeading: 'Behalte dein Postfach im Blick',
-    inboxLine: 'Wir schreiben dir, sobald der Vorabzugang startet.',
     illustration: {
       join: 'Eintragen',
       confirmSubject: 'Bestätige deinen Platz',
       confirmSender: 'Valstara-Warteliste',
       confirm: 'Bestätigen',
-      progress: (count: number, target: number) =>
-        `${count} von ${target} Freunden bestätigt`,
-      earlyAccessSubject: 'Der Vorabzugang ist geöffnet',
     },
   },
   rewards: {
     heading: 'Belohnungen für Mitglieder.',
-    supporting: {
-      referrals: (discount: DiscountRange) =>
-        `Alle erhalten ${percentRange(discount)} Rabatt auf den regulären Preis. Lade Freunde ein und erhalte noch mehr.`,
-      referralsWithoutOffers:
-        'Lade Freunde ein und erhalte Vorabzugang und zusätzliche Rabatte.',
-      giveaway: 'Vorabzugang und ein Gewinnspiel.',
-      access: 'Vorabzugang.',
-    },
-    accessHeading: 'Vorabzugang erhalten',
-    accessLine:
-      'Es gibt zwei Wege, vor dem offiziellen Start zu bestellen. Einer davon reicht.',
-    accessLineAlone: 'Bestelle vor dem offiziellen Start.',
-    firstMembers: (members: string) =>
-      `Gehöre zu den ersten ${members} Mitgliedern`,
-    firstMembersLine: 'Trag dich ein und bestätige deine E-Mail-Adresse.',
-    or: 'oder',
-    referralAccess: (count: number) =>
-      count === 1 ? '1 Freund einladen' : `${count} Freunde einladen`,
-    referralAccessLine:
-      'Sie tragen sich über deinen Link ein und bestätigen ihre E-Mail-Adresse.',
-    couponHeading: (maximum: number) =>
-      `Bis zu ${maximum}\u00a0% zusätzlicher Rabatt`,
-    couponLine:
-      'Lade Freunde ein und sichere dir Gutscheine, zusätzlich zu unseren bereits reduzierten Preisen.',
-    couponEquation: {
-      price: 'Unser reduzierter Preis',
-      coupon: (maximum: number) => `Gutschein, bis zu ${maximum}\u00a0% Rabatt`,
-      total: 'Du zahlst noch weniger',
-    },
-    couponScale: 'Bestätigte Empfehlungen',
-    couponStep: (count: number, percent: string) =>
-      `${percent} bei ${count} bestätigten Empfehlungen`,
-    couponAt: (count: number) => `${count} Empfehlungen`,
     prize: (
       rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
     ) =>
@@ -126,22 +70,15 @@ export const landingCopy = {
     emailAction: 'E-Mail an den Support',
     questions: {
       launch: 'Wann öffnet Valstara?',
-      earlyAccess: 'Wer bekommt Vorabzugang?',
-      coupons: 'Wie funktionieren die Gutscheine?',
       giveaway: 'Wie funktioniert das Gewinnspiel?',
       cost: 'Was kostet die Anmeldung?',
       email: 'Was macht ihr mit meiner E-Mail-Adresse?',
       leave: 'Kann ich die Warteliste wieder verlassen?',
     },
     answers: {
-      launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
-        `Der Vorabzugang startet am ${dates.earlyAccess}. Der offizielle Start ist am ${dates.publicLaunch}. Trag dich in die Warteliste ein, dann schreiben wir dir, sobald der Shop öffnet.`,
-      earlyAccess: (members: number) =>
-        `Die ersten ${members.toLocaleString('de-DE')} Mitglieder, die sich eintragen und ihre E-Mail-Adresse bestätigen.`,
-      earlyAccessReferrals: (threshold: number) =>
-        `Du kannst auch Vorabzugang erhalten, indem du ${threshold} Freunde einlädst, die bestätigen. Einer der beiden Wege reicht.`,
-      couponsFirst: (threshold: number, percent: number) =>
-        `${threshold} bestätigte Empfehlungen bringen dir Gutschein 1: ${percent}\u00a0% zusätzlicher Rabatt.`,
+      // FOUNDER-INPUT P-002
+      launch: (month: string) =>
+        `Der offizielle Start ist im ${month}. Trag dich in die Warteliste ein, dann schreiben wir dir, sobald der Shop öffnet.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
         `${entry} Es gibt ${prizeCount} Gewinne, jeweils ein Paket digitaler Waren im Wert von etwa ${valueEur.toLocaleString('de-DE')}\u00a0€. Kein Kauf erforderlich, ab 18 Jahren, ein Gewinn pro Person. Details stehen in den Teilnahmebedingungen.`,
       cost: 'Nichts. Die Anmeldung zur Warteliste ist kostenlos, und du brauchst keine Kreditkarte.',
@@ -153,7 +90,8 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: 'Trag dich in die Valstara-Warteliste ein',
-    launch: (publicLaunch: string) =>
-      `Wir öffnen am ${publicLaunch} für alle. Trag dich ein, dann schreiben wir dir.`,
+    // FOUNDER-INPUT P-002
+    launch: (month: string) =>
+      `Wir öffnen im ${month} für alle. Trag dich ein, dann schreiben wir dir.`,
   },
 } as const;

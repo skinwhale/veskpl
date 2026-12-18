@@ -314,6 +314,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0077-partner-form-intake.sql',
       '0078-email-submission-release.sql',
       '0079-drop-subslush-customer.sql',
+      '0080-remove-referral-rewards.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -398,6 +399,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0077-partner-form-intake.sql',
         '0078-email-submission-release.sql',
         '0079-drop-subslush-customer.sql',
+        '0080-remove-referral-rewards.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -433,7 +435,6 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'leaderboard_snapshot',
         'maintenance_heartbeat',
         'migration_ledger',
-        'milestone_award',
         'partner',
         'partner_digest_run',
         'partner_digest_schedule',
@@ -443,9 +444,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'purge_job_run',
         'rate_limit_bucket',
         'referral_code',
-        'referral_coupon',
         'referral_edge',
-        'retained_partner_entitlement',
         'subscriber',
         'suppression',
         'survey_response',
@@ -555,7 +554,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 79);
+        assert.equal(appliedCount, 80);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -638,6 +637,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0077-partner-form-intake.sql',
             '0078-email-submission-release.sql',
             '0079-drop-subslush-customer.sql',
+            '0080-remove-referral-rewards.sql',
           ],
         );
       } finally {
@@ -720,7 +720,6 @@ test('the named database constraints exist in the PostgreSQL catalogue', async (
           [
             'uq_email_send_business_key',
             'uq_giveaway_entry_subscriber_method_source_edge',
-            'uq_milestone_award_subscriber_tier_kind',
             'uq_referral_edge_referred_id',
             'uq_subscriber_email_normalised',
           ],
@@ -740,10 +739,6 @@ test('the named database constraints exist in the PostgreSQL catalogue', async (
           'UNIQUE NULLS NOT DISTINCT (subscriber_id, method, source_edge_id)',
       },
       {
-        conname: 'uq_milestone_award_subscriber_tier_kind',
-        definition: 'UNIQUE (subscriber_id, tier, reward_kind)',
-      },
-      {
         conname: 'uq_referral_edge_referred_id',
         definition: 'UNIQUE (referred_id)',
       },
@@ -761,7 +756,6 @@ test('unique keys reject duplicates at the database level', async () => {
     const referredId = randomUUID();
     const alternateReferrerId = randomUUID();
     const emailSendId = randomUUID();
-    const awardId = randomUUID();
     const entryId = randomUUID();
 
     await insertSubscriber(database, referrerId);
@@ -775,16 +769,16 @@ test('unique keys reject duplicates at the database level', async () => {
 
     await database.execute({
       text: `
-        INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-        VALUES ($1, $2, $3, 'attributed', 'none')
+        INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+        VALUES ($1, $2, $3, 'attributed')
       `,
       values: [randomUUID(), referrerId, referredId],
     });
     await assert.rejects(
       database.execute({
         text: `
-          INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-          VALUES ($1, $2, $3, 'attributed', 'none')
+          INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+          VALUES ($1, $2, $3, 'attributed')
         `,
         values: [randomUUID(), alternateReferrerId, referredId],
       }),
@@ -803,24 +797,6 @@ test('unique keys reject duplicates at the database level', async () => {
         text: `
           INSERT INTO email_send (id, subscriber_id, template, provider, business_key, state)
           VALUES ($1, $2, 'verification', 'resend', 'verify:example', 'sent')
-        `,
-        values: [randomUUID(), referrerId],
-      }),
-      hasPostgresCode('23505'),
-    );
-
-    await database.execute({
-      text: `
-        INSERT INTO milestone_award (id, subscriber_id, tier, reward_kind, state)
-        VALUES ($1, $2, 1, 'entries', 'settled')
-      `,
-      values: [awardId, referrerId],
-    });
-    await assert.rejects(
-      database.execute({
-        text: `
-          INSERT INTO milestone_award (id, subscriber_id, tier, reward_kind, state)
-          VALUES ($1, $2, 1, 'entries', 'settled')
         `,
         values: [randomUUID(), referrerId],
       }),
@@ -973,15 +949,15 @@ test('concurrent database sessions allow exactly one duplicate normalised email 
     await assertExactlyOneWriteSucceeds([
       firstSession.execute({
         text: `
-          INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-          VALUES ($1, $2, $3, 'attributed', 'none')
+          INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+          VALUES ($1, $2, $3, 'attributed')
         `,
         values: [randomUUID(), referrerId, referredId],
       }),
       secondSession.execute({
         text: `
-          INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-          VALUES ($1, $2, $3, 'attributed', 'none')
+          INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+          VALUES ($1, $2, $3, 'attributed')
         `,
         values: [randomUUID(), alternateReferrerId, referredId],
       }),
@@ -997,9 +973,8 @@ test('concurrent database sessions allow exactly one duplicate normalised email 
 test('all unique constraints and the write-once trigger hold across seeded generated rows', async () => {
   await fc.assert(
     fc.asyncProperty(
-      fc.uniqueArray(fc.uuid(), { minLength: 13, maxLength: 13 }),
-      fc.integer({ min: 0, max: 1_000 }),
-      async (ids, tier) => {
+      fc.uniqueArray(fc.uuid(), { minLength: 11, maxLength: 11 }),
+      async (ids) => {
         await withDatabase(async (database) => {
           const [
             subscriberId,
@@ -1011,8 +986,6 @@ test('all unique constraints and the write-once trigger hold across seeded gener
             duplicateEdgeId,
             emailSendId,
             duplicateEmailSendId,
-            awardId,
-            duplicateAwardId,
             entryId,
             duplicateEntryId,
           ] = ids;
@@ -1031,16 +1004,16 @@ test('all unique constraints and the write-once trigger hold across seeded gener
 
           await database.execute({
             text: `
-              INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-              VALUES ($1, $2, $3, 'attributed', 'none')
+              INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+              VALUES ($1, $2, $3, 'attributed')
             `,
             values: [edgeId, referrerId, referredId],
           });
           await assert.rejects(
             database.execute({
               text: `
-                INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-                VALUES ($1, $2, $3, 'attributed', 'none')
+                INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+                VALUES ($1, $2, $3, 'attributed')
               `,
               values: [duplicateEdgeId, alternateReferrerId, referredId],
             }),
@@ -1061,24 +1034,6 @@ test('all unique constraints and the write-once trigger hold across seeded gener
                 VALUES ($1, $2, 'verification', 'resend', $3, 'sent')
               `,
               values: [duplicateEmailSendId, subscriberId, businessKey],
-            }),
-            hasPostgresCode('23505'),
-          );
-
-          await database.execute({
-            text: `
-              INSERT INTO milestone_award (id, subscriber_id, tier, reward_kind, state)
-              VALUES ($1, $2, $3, 'entries', 'settled')
-            `,
-            values: [awardId, subscriberId, tier],
-          });
-          await assert.rejects(
-            database.execute({
-              text: `
-                INSERT INTO milestone_award (id, subscriber_id, tier, reward_kind, state)
-                VALUES ($1, $2, $3, 'entries', 'settled')
-              `,
-              values: [duplicateAwardId, subscriberId, tier],
             }),
             hasPostgresCode('23505'),
           );
