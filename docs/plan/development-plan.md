@@ -500,7 +500,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E2-04 — Remove student ambassadors, the partner flyer and the partner kit
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** removal
 **Milestone:** 2 Remove what Velskins does not use · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
-**Depends on:** E1-02 · **Blocked by:** —
+**Depends on:** E1-02, E2-03 *(decided by the tech lead: settled by E2-03's Scope in, which takes `src/server/referral/partner-perks.ts` and its uses, and by the register order. `partnerWelcomeDiscount` in that file holds the `student_ambassador` 15 % floor, and the flyer prints its result through `src/server/partner/kit-presentation.ts`. E2-03 deletes the function and its calls, so E2-04 starts from the code E2-03 leaves and does not edit `partner-perks.ts`)* · **Blocked by:** —
 **References:** [BP §8.4, §8.5] · [ADR-006](../architecture/adr/006-partner-kinds.md) · CI-061, CI-066, CI-067
 **Goal:** nothing about student ambassadors, campuses, flyers or the partner kit remains.
 **Scope in:** the `student_ambassador` type, university and student-e-mail fields, the 15 % floor, ambassador copy; `src/pages/partners/dashboard/flyer.astro`, `src/server/partner/qr.ts`, `src/components/partner-kit-downloads.astro`, `src/server/partner/kit*.ts`, `src/content/partner-kit.json`, `scripts/ci/partner-kit-check.ts`; the columns by a new migration (existing rows of that type: none exist in a Velskins database; the migration converts any to `standard` and fails if a value is unexpected); tests.
