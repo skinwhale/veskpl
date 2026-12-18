@@ -250,10 +250,7 @@ const referralParts =
                 <p>{memberStatusCopy.authenticated.body}</p>
               </div>
               <dl
-                class:list={[
-                  'member-facts',
-                  facts.length === 6 && 'member-facts--6',
-                ]}
+                class="member-facts"
                 data-enter="shift"
                 style="--enter-index: 1"
               >
@@ -1401,9 +1398,7 @@ const referralParts =
     text-wrap: pretty;
   }
 
-  /* The facts: two columns, three from 48rem, five (six when giveaway
-     entries show) from 64rem, each on the well. */
-
+  /* The facts: two columns, three from 48rem, five from 64rem. */
   .member-facts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1550,12 +1545,6 @@ const referralParts =
 
   .member-share:has(.button) {
     margin-block-start: var(--space-1);
-  }
-
-  .member-well {
-    padding: var(--space-2);
-    background-color: var(--well);
-    border-radius: var(--radius-control);
   }
 
   /* ---- the preferences card ---- */
@@ -2152,19 +2141,8 @@ const referralParts =
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
 
-    /* Keep room for the labels when all six facts are present. */
-    .member-facts--6 {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
     .member-leave {
       margin-block-start: var(--space-6);
-    }
-  }
-
-  @media (min-width: 80rem) {
-    .member-facts--6 {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
   }
 </style>

@@ -21,4 +21,4 @@ Tiers, milestones, coupons, welcome discounts, retained entitlements, reward gat
 
 E2-03 keeps the existing confirmed, non-voided edge predicate for `/me` and admin counts. Confirmation and void/unvoid recalculate the cached count while holding the referrer lock. Fresh verification retains its transaction lock while it confirms referrals and accrues giveaway entries. The bounded repair job derives counts from the same edges. E4-05 adds Steam and e-mail eligibility to this predicate.
 
-A newly confirmed edge produces one `referral_confirmed` event with an empty payload after the transaction commits.
+When the verification page or the stranded-referral reconciliation job confirms an edge, that caller tracks one `referral_confirmed` event with an empty payload after the transaction commits.

@@ -1005,9 +1005,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     padding: var(--space-3);
   }
 
-  /* The verified text: the success tile, the heading and its line, any
-     partner perk, then wave 1 in words. It is text on the page ground, not
-     a card. */
+  /* The success tile, heading and confirmation line sit on the page ground. */
   .verification-hero {
     display: flex;
     flex-direction: column;
@@ -1020,17 +1018,12 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     margin-block-end: var(--space-1);
   }
 
-  .verification-hero__line,
-  .verification-hero__perk {
+  .verification-hero__line {
     max-inline-size: calc(var(--space-6) * 12);
     color: var(--ink-600);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
-  }
-
-  .verification-hero__perk span {
-    font-family: var(--font-mono);
   }
 
   /* The referral card is the success page's picture: the live card on the
@@ -1136,18 +1129,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   .verification-share:has(.button) {
     margin-block-start: var(--space-1);
   }
-
-  .verification-meter,
-
-
-
-
-
-
-
-
-
-
 
   /* ---- the survey: chips (multi-select) and segments (single-select) ---- */
   :global(.verification-survey-card) {
@@ -1407,14 +1388,9 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   }
 
   /* ---- motion and finish (E11.5-11q) ----
-     The success entrance runs on data-enter, indices 0 to 3: the success
-     tile, whose check draws in; the heading and its line; the wave line;
-     the referral card, whose meter fills from 0 as it rises. Only the tile
-     fades in. Every piece of text and every control only rises (shift), so
-     it is at full opacity and readable from first paint, and the meter's
-     text is its exact figure throughout. Nothing reveals on scroll (E11.9
-     design rule 5): the survey and the status card are at rest from first
-     paint. */
+     The success tile fades in as its check draws. The heading, confirmation
+     line and referral card rise at full opacity. The survey and status
+     cards are at rest from first paint (E11.9 design rule 5). */
   @media (prefers-reduced-motion: no-preference) {
     :global(.verification-check path) {
       stroke-dasharray: 1;
@@ -1443,12 +1419,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     @keyframes verification-check-draw {
       from {
         stroke-dashoffset: 1;
-      }
-    }
-
-    @keyframes verification-meter-fill {
-      from {
-        transform: scaleX(0);
       }
     }
   }

@@ -16,7 +16,7 @@ import {
 } from './helpers/partner-review-fixture.ts';
 
 const removedTerms =
-  /(?<!\p{L})(?:early[- ]access|access[- ]windows?|tiers?|milestones?|coupons?|discounts?|vorabzugang|gutscheine?|willkommensrabatt|acceso anticipado|cupon(?:es)?|cupón|descuento de bienvenida|accès anticipé|réduction de bienvenue|accesso anticipato|sconto di benvenuto|wcześniejsz(?:y|ego) dostęp(?:u)?|kupony?|rabat powitalny|tidig(?:a)? tillgång(?:en)?|kuponger?|välkomstrabatt)(?!\p{L})/iu;
+  /(?<!\p{L})(?:early[- ]access|access[- ]windows?|tiers?|milestones?|coupons?|discount(?:s|ed)?|vorabzugang|gutscheine?|willkommensrabatt|acceso anticipado|cupon(?:es)?|cupón|descuento de bienvenida|accès anticipé|réduction de bienvenue|accesso anticipato|sconto di benvenuto|wcześniejsz(?:y|ego) dostęp(?:u)?|kupony?|rabat powitalny|tidig(?:a)? tillgång(?:en)?|kuponger?|välkomstrabatt)(?!\p{L})/iu;
 
 test('copy and page, layout, component and email templates omit the retired terms', async () => {
   for (const root of [

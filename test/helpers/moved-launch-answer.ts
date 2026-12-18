@@ -36,7 +36,7 @@ export function readMovedLaunchAnswer(): string {
         `
       import { landingFaq } from ${JSON.stringify(presentation.href)};
       const faq = landingFaq({ giveawayOpen: false, rules: null, boxPolicy: null });
-      console.log(faq.find(({ question }) => question === 'When does Valstara open?')?.answer);
+      console.log(faq[0].answer);
     `,
       ],
       { cwd: directory, encoding: 'utf8' },
