@@ -274,6 +274,13 @@ test('the dashboard passes axe and the layout checks at 320 and 1440 in both the
       try {
         const page = await context.newPage();
         await page.goto(browserOrigin() + path);
+        assert.equal(
+          await page
+            .locator('#partner-settings input[name="settings_token"]')
+            .count(),
+          1,
+          `authenticated dashboard at ${width}px in ${colorScheme} mode`,
+        );
         await page.addScriptTag({ content: axe.source });
         const violations = await page.evaluate(async () =>
           (

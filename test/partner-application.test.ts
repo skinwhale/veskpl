@@ -1405,6 +1405,12 @@ test('0081 converts the retired partner type and channel and drops the personal 
     recursive: true,
     filter: (path) => path === migrations || basename(path) < '0081-',
   });
+  const through0081 = await mkdtemp(join(tmpdir(), 'velskins-through-0081-'));
+  t.after(() => rm(through0081, { recursive: true, force: true }));
+  await cp(migrations, through0081, {
+    recursive: true,
+    filter: (path) => path === migrations || basename(path) < '0082-',
+  });
 
   const fixture = await createPartnerFixture('before-e2-04', legacy);
   t.after(() => fixture.dispose());
@@ -1437,7 +1443,11 @@ test('0081 converts the retired partner type and channel and drops the personal 
   });
 
   assert.deepEqual(
-    await runMigrations(owner, { applicationRolePassword, release: 'e2-04' }),
+    await runMigrations(owner, {
+      applicationRolePassword,
+      directory: through0081,
+      release: 'e2-04',
+    }),
     ['0081-remove-student-ambassadors.sql'],
   );
   const read = (id: string) =>
