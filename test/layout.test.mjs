@@ -13,31 +13,26 @@ async function copySource() {
   return readFile(copyUrl, 'utf8');
 }
 
-test('the layout ships only the theme toggle island and no other client script', async () => {
+test('the layout mounts no island and ships only its JSON-LD script', async () => {
   const source = await layoutSource();
 
-  // The single island the shell mounts is the theme toggle.
+  // The shell mounts no island.
   const islandImports = [
     ...source.matchAll(/import\s+\w+\s+from\s+'[^']*\/islands\/[^']*'/gu),
   ].map((match) => match[0]);
-  assert.deepEqual(islandImports, [
-    "import ThemeToggle from '../islands/ThemeToggle.astro'",
-  ]);
+  assert.deepEqual(islandImports, []);
 
   // No hydrated framework island is introduced by the shell.
   assert.doesNotMatch(source, /\sclient:[a-z]/u);
 
-  // The only script the shell itself emits is the theme bootstrap, and it is
-  // inlined verbatim — the shell adds no bundled client JavaScript of its own.
+  // The shell inlines its JSON-LD data block.
   const scripts = [...source.matchAll(/<script\b[^>]*>/gu)].map(
     (match) => match[0],
   );
-  assert.equal(scripts.length, 2);
+  assert.equal(scripts.length, 1);
   assert.match(scripts[0], /\bis:inline\b/u);
   assert.match(scripts[0], /type="application\/ld\+json"/u);
   assert.match(scripts[0], /set:html=\{jsonLd\(organisationData\(\)\)\}/u);
-  assert.match(scripts[1], /\bis:inline\b/u);
-  assert.match(scripts[1], /set:html=\{themeBootstrapScript\}/u);
 });
 
 test('the layout selectively preloads only the above-fold Instrument Sans WOFF2', async () => {

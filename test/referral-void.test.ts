@@ -8,7 +8,6 @@ import { createAuditService } from '../src/server/audit/service.ts';
 import { openAdminExportSnapshot } from '../src/server/db/admin-export.ts';
 import { createGiveawayDrawRepository } from '../src/server/db/giveaway-draw.ts';
 import { createGiveawayEntryRepository } from '../src/server/db/giveaway-entry.ts';
-import { openHandoffSnapshot } from '../src/server/db/handoff.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createReferralRepository } from '../src/server/db/referral.ts';
@@ -205,19 +204,6 @@ async function measure(f: Fixture, referrerId: string) {
   const prize = (await ranking.prizeCandidates(1_000)).find(
     (candidate) => candidate.subscriberId === referrerId,
   );
-  const handoff = await openHandoffSnapshot(f.app);
-  let handoffPairs: number;
-  let handoffCount: number;
-  let handoffCustomerCount: number | undefined;
-  try {
-    handoffCount = handoff.referralCount;
-    handoffPairs = (await handoff.referrals(null)).length;
-    handoffCustomerCount = (await handoff.customers(null)).find(
-      (row) => row.id === referrerId,
-    )?.confirmed_referrals;
-  } finally {
-    await handoff.close();
-  }
   const exportSnapshot = await openAdminExportSnapshot(f.app);
   let exportCount: number | undefined;
   try {
@@ -273,9 +259,6 @@ async function measure(f: Fixture, referrerId: string) {
       rank: snapshotEntry.rank,
     },
     prizeEntries: prize?.entries,
-    handoffCount,
-    handoffPairs,
-    handoffCustomerCount,
     exportCount,
     ledger,
     entitlements,
@@ -304,7 +287,6 @@ test('a void removes one referral from every count, and an un-void restores each
       leaderboard: before.leaderboard,
       snapshot: before.snapshot,
       prizeEntries: before.prizeEntries,
-      handoffPairs: before.handoffPairs,
       ladder: before.ladder,
       repairCorrections: before.repairCorrections,
     },
@@ -313,7 +295,6 @@ test('a void removes one referral from every count, and an un-void restores each
       leaderboard: { score: 3, rank: 1 },
       snapshot: { score: 3, rank: 1 },
       prizeEntries: 4,
-      handoffPairs: 5,
       ladder: {
         coupons: [{ number: 1, percent: 5, state: 'held' }],
         window: 'wave-1',
@@ -339,9 +320,6 @@ test('a void removes one referral from every count, and an un-void restores each
     leaderboard: { score: 2, rank: 2 },
     snapshot: { score: 2, rank: 2 },
     prizeEntries: 3,
-    handoffCount: before.handoffCount - 1,
-    handoffPairs: before.handoffPairs - 1,
-    handoffCustomerCount: 2,
     exportCount: 2,
     ledger: before.ledger - 1,
     // Below coupon 1's unlock and wave 1's threshold of 3.

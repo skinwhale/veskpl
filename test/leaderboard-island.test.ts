@@ -75,11 +75,7 @@ test('E6-02 is the third and final island and has no personal-rank path', async 
   const islands = (await readdir(islandDirectory))
     .filter((path) => path.endsWith('.astro'))
     .sort();
-  assert.deepEqual(islands, [
-    'Leaderboard.astro',
-    'SignupForm.astro',
-    'ThemeToggle.astro',
-  ]);
+  assert.deepEqual(islands, ['Leaderboard.astro', 'SignupForm.astro']);
 
   const [component, page] = await Promise.all([
     readFile(

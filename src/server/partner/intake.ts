@@ -5,7 +5,6 @@ import {
   createCampaignFlagRepository,
   lockPartnerActivationFlag,
 } from '../db/campaign-flags.ts';
-import { isHandoffFrozen, lockHandoffFreeze } from '../db/handoff.ts';
 import {
   createPartnerIntakeRepository,
   type PartnerIntakeInput,
@@ -48,9 +47,6 @@ export async function recordPartnerIntake(
 ): Promise<boolean> {
   return withTransaction(database, async (connection) => {
     const repository = createPartnerIntakeRepository(connection);
-    await lockHandoffFreeze(connection, true);
-    if (await isHandoffFrozen(connection))
-      throw new Error('Partner intake is frozen.');
     await repository.lockIntakeAddress(input.email);
     const scope = `partner-form-intake:${input.kind}:${input.email}`;
     const windowThreshold = new Date(
@@ -104,8 +100,6 @@ export function createPartnerIntakeJob(
       for (const candidate of await repository.due(now, limit)) {
         const result = await withTransaction(database, async (connection) => {
           const work = createPartnerIntakeRepository(connection);
-          await lockHandoffFreeze(connection, true);
-          if (await isHandoffFrozen(connection)) return null;
           // Erasure acquires the subscriber before purging intake for its address.
           const subject = await work.lockSubject(candidate.email_normalised);
           const item = await work.claim(candidate.id, dependencies.clock());

@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import type { DatabasePool } from '../../src/server/db/pool.ts';
 
 /** Seed an exact ledger count using the same one-unit row shape as accrual. */
@@ -59,61 +57,4 @@ export async function seedGiveawayEntryRows(
   if (result?.inserted !== count) {
     throw new Error('The entry fixture did not create the requested rows.');
   }
-}
-
-/** An already-published single-slot draw for handoff preflight fixtures. */
-export async function seedPublishedDraw(owner: DatabasePool, personId: string) {
-  const drawId = randomUUID();
-  const entryId = randomUUID();
-  const committedAt = new Date('2027-03-14T00:00:00.000Z');
-  await owner.execute({
-    text: 'INSERT INTO giveaway_draw(id,executed_by) VALUES ($1,$2)',
-    values: [drawId, 'operator'],
-  });
-  await owner.execute({
-    text: `INSERT INTO giveaway_entry
-        (id,subscriber_id,method,entries,rules_version,rules_sha256)
-        VALUES ($1,$2,'base',1,'VAL-GW-LAUNCH-20261009-r1',$3)`,
-    values: [entryId, personId, Buffer.alloc(32)],
-  });
-  await owner.execute({
-    text: `INSERT INTO giveaway_draw_snapshot_row
-        (draw_id,entry_id,subscriber_id,method,rules_version,rules_sha256)
-        VALUES ($1,$2,$3,'base','VAL-GW-LAUNCH-20261009-r1',$4)`,
-    values: [drawId, entryId, personId, Buffer.alloc(32)],
-  });
-  await owner.execute({
-    text: `INSERT INTO giveaway_draw_selection
-        (draw_id,position,subscriber_id,entry_id,is_winner)
-        VALUES ($1,1,$2,$3,true)`,
-    values: [drawId, personId, entryId],
-  });
-  await owner.execute({
-    text: `UPDATE giveaway_draw SET snapshot_committed_at=$2,
-        entry_snapshot_hash=$3,snapshot_count=1,prize_count=1,
-        rules_version='VAL-GW-LAUNCH-20261009-r1',rules_sha256=$3,
-        drand_chain_hash=$3,drand_chain_info='{}'::jsonb,
-        target_round=1,target_round_at=$4 WHERE id=$1`,
-    values: [
-      drawId,
-      committedAt,
-      Buffer.alloc(32),
-      new Date(committedAt.getTime() + 10 * 60_000),
-    ],
-  });
-  await owner.execute({
-    text: `UPDATE giveaway_draw SET state='published',seed=$2,
-        seed_generated_at=$3,beacon_round=1,beacon_randomness=$4,
-        beacon_signature=$4,beacon_relay_used='fixture',
-        beacon_verified_relays='["one","two"]'::jsonb,
-        winners=$5::jsonb,reproduced_at=$3,published_at=$3 WHERE id=$1`,
-    values: [
-      drawId,
-      '0'.repeat(64),
-      new Date(committedAt.getTime() + 20 * 60_000),
-      Buffer.alloc(32),
-      JSON.stringify([personId]),
-    ],
-  });
-  return { drawId, entryId, personId };
 }

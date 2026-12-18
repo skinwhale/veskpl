@@ -16,7 +16,6 @@ export interface AdminExportRow {
   readonly marketing_consent_version: string | null;
   readonly marketing_consent_source: string | null;
   readonly access_window: string | null;
-  readonly subslush_customer: boolean;
 }
 
 export interface AdminExportSnapshot {
@@ -89,7 +88,7 @@ function exportPage(
       text: `SELECT s.id, s.email, s.email_normalised, s.referral_tier,
           s.referral_code, s.confirmed_referrals, s.category_preference,
           s.source, s.marketing_consent_at, s.marketing_consent_version,
-          s.marketing_consent_source, s.access_window, s.subslush_customer
+          s.marketing_consent_source, s.access_window
         FROM subscriber s
         WHERE s.status = $1
           AND ($2::uuid IS NULL OR s.id > $2::uuid)

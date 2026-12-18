@@ -21,7 +21,7 @@ const contents = contentsFromRenderedHtml(renderedHtml);
   toggle.
 */
 }
-<BaseLayout title={title} description={description} themeToggle={false}>
+<BaseLayout title={title} description={description}>
   <DocumentPage kind="legal" summary={summary} contents={contents}>
     <article class="document__prose">
       <slot />

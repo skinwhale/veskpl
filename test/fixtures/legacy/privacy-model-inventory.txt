@@ -20,7 +20,6 @@
 | `confirmed_referrals` |
 | `access_window` |
 | `verification_order_window` |
-| `subslush_customer` |
 | `giveaway_rules_version` |
 | `giveaway_opt_in_at` |
 | `giveaway_opt_in_source` |

@@ -60,14 +60,13 @@ Nous sommes établis à Hong Kong, en dehors de l'Union européenne et du Royaum
 
 ## Inventaire des cookies et du stockage
 
-Ce site utilise deux entrées de stockage dans le navigateur et ne dépose aucun cookie :
+Ce site utilise une entrée de stockage dans le navigateur et ne dépose aucun cookie :
 
 | Nom              | Type                         | Finalité                                                            |
 | ---------------- | ---------------------------- | ------------------------------------------------------------------- |
-| `valstara-theme` | Stockage local               | Retient votre choix de thème clair ou sombre                        |
 | `cf.turnstile.u` | Stockage local de Cloudflare | Aide à sécuriser un formulaire quand son widget Turnstile s'exécute |
 
-Le choix du thème sert au fonctionnement du site et ne vous identifie pas. Cloudflare Turnstile lit et écrit `cf.turnstile.u` uniquement quand le widget d'un formulaire protégé s'exécute ; il sert à protéger contre les abus le formulaire que vous envoyez. Pour cette sécurisation du formulaire, nous nous appuyons sur l'exemption de l'article 5(3) pour le stockage strictement nécessaire. Le site ne dépose aucun cookie de suivi et n'utilise aucun traceur publicitaire. C'est pourquoi le site n'affiche pas de bandeau cookies.
+Cloudflare Turnstile lit et écrit `cf.turnstile.u` uniquement quand le widget d'un formulaire protégé s'exécute ; il sert à protéger contre les abus le formulaire que vous envoyez. Pour cette sécurisation du formulaire, nous nous appuyons sur l'exemption de l'article 5(3) pour le stockage strictement nécessaire. Le site ne dépose aucun cookie de suivi et n'utilise aucun traceur publicitaire. C'est pourquoi le site n'affiche pas de bandeau cookies.
 
 L'[inventaire complet des cookies et du stockage](/privacy/storage) explique pourquoi aucun bandeau n'est nécessaire et quels contrôles garantissent que cela reste vrai.
 

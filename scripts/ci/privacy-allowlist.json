@@ -1,8 +1,4 @@
 {
-  "themePreference": {
-    "pathPattern": "^src/islands/theme-toggle\\.(?:ts|tsx|js|jsx)$",
-    "storageKey": "valstara-theme"
-  },
   "thirdPartyRequests": [
     {
       "host": "challenges.cloudflare.com",

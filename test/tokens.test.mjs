@@ -11,10 +11,6 @@ const typographyPath = new URL(
   '../test/fixtures/legacy/brand-typography.txt',
   import.meta.url,
 );
-const tokenContractPath = new URL(
-  '../test/fixtures/legacy/storefront-stylesheet.txt',
-  import.meta.url,
-);
 
 const expectedRootTokens = {
   '--paper': '#FAFAFA',
@@ -672,14 +668,6 @@ test('the token delta is built as stated, and what is not built stays out', asyn
   for (const [name, value] of root) {
     if (name.startsWith('--radius')) assert.notEqual(value, '6px', name);
   }
-});
-
-test('the port checklist names the storefront target for the verbatim token file', async () => {
-  const contract = await readFile(tokenContractPath, 'utf8');
-  assert.match(
-    contract,
-    /\| `src\/styles\/tokens\.css` \| Storefront global stylesheet, \*\*verbatim\*\*/u,
-  );
 });
 
 test('tokens are a framework-free, light-first portable CSS file', async () => {

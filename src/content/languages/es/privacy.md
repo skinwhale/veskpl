@@ -57,14 +57,13 @@ Tenemos nuestra sede en Hong Kong, fuera de la Unión Europea y del Reino Unido.
 
 ## Lista de cookies y datos guardados en el navegador
 
-Este sitio guarda dos datos en el almacenamiento del navegador y no instala cookies:
+Este sitio guarda un dato en el almacenamiento del navegador y no instala cookies:
 
 | Nombre           | Tipo                               | Para qué sirve                                                        |
 | ---------------- | ---------------------------------- | --------------------------------------------------------------------- |
-| `valstara-theme` | Almacenamiento local               | Recuerda si elegiste el tema claro o el oscuro                        |
 | `cf.turnstile.u` | Almacenamiento local de Cloudflare | Ayuda a proteger un formulario cuando funciona su widget de Turnstile |
 
-La elección de tema es funcional y no te identifica. Cloudflare Turnstile lee y escribe `cf.turnstile.u` solo cuando funciona el widget de un formulario protegido; sirve para proteger de abusos el formulario que envías. Para ese uso de seguridad del formulario nos acogemos a la exención del artículo 5, apartado 3, para lo estrictamente necesario. El sitio no instala cookies de seguimiento ni usa rastreadores publicitarios. Por eso el sitio no tiene banner de cookies.
+Cloudflare Turnstile lee y escribe `cf.turnstile.u` solo cuando funciona el widget de un formulario protegido; sirve para proteger de abusos el formulario que envías. Para ese uso de seguridad del formulario nos acogemos a la exención del artículo 5, apartado 3, para lo estrictamente necesario. El sitio no instala cookies de seguimiento ni usa rastreadores publicitarios. Por eso el sitio no tiene banner de cookies.
 
 La [lista completa de cookies y datos guardados en el navegador](/privacy/storage) explica por qué no hace falta un banner y las comprobaciones que lo mantienen así.
 

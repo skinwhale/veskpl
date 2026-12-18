@@ -1933,9 +1933,7 @@ test('both pages load nothing off-origin beyond the existing Turnstile script, s
       assert.deepEqual(await context.cookies(), []);
       assert.deepEqual(
         await page.evaluate(() => [
-          Object.keys(globalThis.localStorage).filter(
-            (key) => key !== 'valstara-theme',
-          ),
+          Object.keys(globalThis.localStorage),
           Object.keys(globalThis.sessionStorage),
         ]),
         [[], []],

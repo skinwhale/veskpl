@@ -272,54 +272,22 @@ function browserFiles(files) {
   );
 }
 
-function themeStorageUse(file, policy, match) {
-  const pathMatches = new RegExp(policy.themePreference.pathPattern).test(
-    file.path,
-  );
-  const storageKey = escapeRegex(policy.themePreference.storageKey);
-  const keyPattern = new RegExp(
-    `^localStorage\\.(?:getItem|setItem)\\(\\s*['"]${storageKey}['"]`,
-  );
-  const call = file.content.slice(match.index, match.index + 128);
-  return pathMatches && keyPattern.test(call);
-}
-
-async function scanCookieAndStorage(files) {
-  const policy = await readJson('scripts/ci/privacy-allowlist.json');
+function scanCookieAndStorage(files) {
   const issues = [];
   const pattern = /document\.cookie|Set-Cookie|localStorage|sessionStorage/g;
-  let allowedWriteCount = 0;
 
   for (const file of files.filter((candidate) =>
     candidate.path.startsWith('src/'),
   )) {
     for (const match of file.content.matchAll(pattern)) {
-      if (themeStorageUse(file, policy, match)) {
-        if (
-          file.content.slice(match.index).startsWith('localStorage.setItem')
-        ) {
-          allowedWriteCount += 1;
-        }
-      } else {
-        issues.push(
-          issue(
-            'cookie-storage',
-            file.path,
-            `forbidden browser storage API: ${match[0]}`,
-          ),
-        );
-      }
+      issues.push(
+        issue(
+          'cookie-storage',
+          file.path,
+          `forbidden browser storage API: ${match[0]}`,
+        ),
+      );
     }
-  }
-
-  if (allowedWriteCount !== 1) {
-    issues.push(
-      issue(
-        'cookie-storage',
-        'scripts/ci/privacy-allowlist.json',
-        `expected exactly one allowlisted theme storage write; found ${allowedWriteCount}`,
-      ),
-    );
   }
 
   return issues;
