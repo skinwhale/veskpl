@@ -7,7 +7,7 @@ import type { QueueEmailInput } from '../email/service.ts';
 import {
   partnerAttributionEnabled,
   partnerAttributionEnabledForWrite,
-} from '../referral/partner-perks.ts';
+} from '../referral/partner-attribution-flag.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 import { partnerWelcomeBusinessKey, partnerWelcomeTemplate } from './config.ts';

@@ -25,7 +25,6 @@ const preheaders: Readonly<Record<string, string>> = {
   verification_test: emailCopy.verify.preheader,
   verification_reminder: emailCopy.reminder.preheader,
   welcome: emailCopy.welcome.preheader,
-  milestone_reached: emailCopy.milestone.preheader,
   status_link: emailCopy.statusLink.preheader,
   giveaway_entry_receipt: emailCopy.receipt.preheader,
   giveaway_winner: emailCopy.winner.preheader,
@@ -53,7 +52,6 @@ const mainActions: Readonly<Record<string, string>> = {
   verification_test: '/verify',
   verification_reminder: '/verify',
   welcome: '/me',
-  milestone_reached: '/me',
   status_link: '/me',
   giveaway_entry_receipt: rulesPath,
   giveaway_winner: '/giveaway/award',
@@ -351,7 +349,7 @@ test('E11.5-11 every template carries its hidden preheader from the copy layer',
   // E11.7-11 the partner welcome. E11.7-12 adds the first-signup email and
   // the auto-invite. E11.7-15 adds E11.7-13's digest, which the previews
   // had left out.
-  assert.equal(new Set(Object.values(preheaders)).size, 19);
+  assert.equal(new Set(Object.values(preheaders)).size, 18);
 });
 
 test('E11.5-11 the layout is at most 600px wide and its one button is at least 44px tall', () => {

@@ -35,8 +35,7 @@ export function ownData(
     if (result.referrer_id !== id) {
       result.referrer_id = null;
       result.partner_id = null;
-      // The referrer's historical count is their data, even when it fixed
-      // the exporting friend's own discount.
+      // The referrer's historical count is their data.
       result.signup_confirmed_count = null;
     }
     if (result.referred_id !== id) result.referred_id = null;

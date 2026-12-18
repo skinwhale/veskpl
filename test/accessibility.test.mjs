@@ -92,10 +92,9 @@ async function createDatabaseFixture() {
     `
       INSERT INTO subscriber (
         id, email, email_normalised, email_domain, status, verified_at,
-        referral_code, confirmed_referrals, access_window
-      ) VALUES (
+        referral_code, confirmed_referrals) VALUES (
         $1, $2, $2, 'example.test', 'verified', CURRENT_TIMESTAMP,
-        'A11Y23456789', 3, 'wave-1'
+        'A11Y23456789', 3
       )
     `,
     [subscriberId, 'dashboard-accessibility@example.test'],
@@ -111,16 +110,6 @@ async function createDatabaseFixture() {
       subscriberId,
       createHash('sha256').update(authenticatedStatusToken).digest(),
     ],
-  );
-  await database.query(
-    `
-      INSERT INTO milestone_award (
-        id, subscriber_id, tier, reward_kind, state, awarded_at
-      ) VALUES
-        ($1, $2, 1, 'wave_upgrade', 'settled', CURRENT_TIMESTAMP),
-        ($3, $2, 1, 'discount', 'held', CURRENT_TIMESTAMP)
-    `,
-    [randomUUID(), subscriberId, randomUUID()],
   );
   const partnerDashboard = await seedPartnerDashboard(
     database,

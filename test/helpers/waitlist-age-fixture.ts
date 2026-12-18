@@ -169,8 +169,8 @@ export async function insertEdge(
   const id = randomUUID();
   await owner.execute({
     text: `INSERT INTO referral_edge
-             (id, referrer_id, referred_id, state, reward_state, confirmed_at)
-           VALUES ($1, $2, $3, $4, 'none', $5)`,
+             (id, referrer_id, referred_id, state, confirmed_at)
+           VALUES ($1, $2, $3, $4, $5)`,
     values: [
       id,
       referrerId,

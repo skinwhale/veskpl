@@ -9,16 +9,12 @@ import test, { after, before } from 'node:test';
 import axe from 'axe-core';
 import { Pool } from 'pg';
 
-import { landingCopy } from '../src/copy/landing.ts';
 import { leaderboardCopy } from '../src/copy/leaderboard.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
-import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
-import { landingRewardLadder } from '../src/server/referral/ladder-presentation.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
-import { verificationReferralFigures } from '../src/server/referral/verification-presentation.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import {
@@ -97,12 +93,9 @@ async function insertStatusToken(database, subscriberId, expiresAt) {
 }
 
 // The canvas's sample members: the dashboard (four confirmed referrals,
-// five giveaway entries, marketing on), the zero state (no wave, no
-// referrals, no rewards, one entry), the same dashboard with marketing off
-// (frame 03), a member who left, and an expired link. E11.7-04: the canvas's
-// dashboard is in wave 2 with the retired tier's two rewards; under the
-// coupon ladder four confirmed referrals hold coupon 1 at 5% and put a
-// member verified in wave 2 into wave 1.
+// five giveaway entries, marketing on), the zero state (no referrals, one
+// entry), the same dashboard with marketing off (frame 03), a member who
+// left, and an expired link.
 async function createFixture() {
   const name = 'velskins_member_final_' + randomUUID().replaceAll('-', '');
   const adminUrl = new URL(databaseUrl);
@@ -132,35 +125,25 @@ async function createFixture() {
     left: randomUUID(),
     other: randomUUID(),
   };
-  const verified = (id, label, code, referrals, wave, marketing, order) =>
+  const verified = (id, label, code, referrals, marketing) =>
     database.query(
-      `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals,access_window,marketing_consent_at,marketing_consent_version,marketing_consent_source,verification_order_window)
-       VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5,$6,$7,$8,$9,$10)`,
+      `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals,marketing_consent_at,marketing_consent_version,marketing_consent_source)
+       VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5,$6,$7,$8)`,
       [
         id,
         `member-final-${label}@example.test`,
         new Date('2026-10-02T10:00:00Z'),
         code,
         referrals,
-        wave,
         marketing ? new Date('2026-10-02T10:05:00Z') : null,
         marketing ? 'v1' : null,
         marketing ? 'member_status' : null,
-        order,
       ],
     );
-  await verified(ids.main, 'main', 'K7QX2MPR9AZB', 4, 'wave-1', true, 'wave-2');
-  await verified(ids.zero, 'zero', 'ZERO23456789', 0, null, true, null);
-  await verified(ids.off, 'off', 'OFFX23456789', 4, 'wave-1', false, 'wave-2');
-  await verified(
-    ids.other,
-    'other',
-    'OTHER2345678',
-    9,
-    'wave-1',
-    true,
-    'wave-3',
-  );
+  await verified(ids.main, 'main', 'K7QX2MPR9AZB', 4, true);
+  await verified(ids.zero, 'zero', 'ZERO23456789', 0, true);
+  await verified(ids.off, 'off', 'OFFX23456789', 4, false);
+  await verified(ids.other, 'other', 'OTHER2345678', 9, true);
   await database.query(
     "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,unsubscribed_at,referral_code) VALUES ($1,$2,$2,'example.test','unsubscribed',$3,$3,'LEFT23456789')",
     [
@@ -522,9 +505,9 @@ async function recoverySentHtml() {
   return html;
 }
 
-async function measureRedesign(page, { member, earned, state }) {
+async function measureRedesign(page, { member, state }) {
   return page.evaluate(
-    ({ member, earned, state, steps }) => {
+    ({ member, state }) => {
       const { document, getComputedStyle, innerWidth } = globalThis;
       const container = document.querySelector(
         member ? '.member-container' : '.leaderboard-container',
@@ -601,20 +584,17 @@ async function measureRedesign(page, { member, earned, state }) {
           container.querySelector('[data-member-card="' + name + '"]');
         const status = card('status');
         const referral = card('referral');
-        const rewards = card('rewards');
         const preferences = card('preferences');
         const data = card('data-rights');
         const leave = card('leave');
         horizontal(status, 0, width, 'status');
         close(box(status).top, root.top + topGap, 'status top');
         stack(status, referral, 24, 'status to referral');
-        pair(referral, rewards, 'referral and coupons');
         pair(preferences, data, 'preferences and data rights');
         if (split) stack(referral, preferences, 24, 'dashboard rows');
-        else stack(rewards, preferences, 24, 'coupons to preferences');
         horizontal(leave, 0, width, 'leaving');
         check(box(leave).top >= box(data).bottom, 'leaving follows the cards');
-        for (const element of [status, referral, rewards, preferences, data]) {
+        for (const element of [status, referral, preferences, data]) {
           softCard(element, element.dataset.memberCard);
           const rect = box(element);
           for (const part of element.querySelectorAll(
@@ -628,50 +608,6 @@ async function measureRedesign(page, { member, earned, state }) {
             );
           }
         }
-        const facts = status.querySelector('.member-facts');
-        const sentence = status.querySelector('[data-early-access]');
-        stack(facts, sentence, 24, 'facts to early-access sentence');
-        const chart = rewards.querySelector('.member-coupon-steps');
-        const chartStyle = getComputedStyle(chart);
-        const bars = [...chart.querySelectorAll('.member-coupon-step')];
-        check(bars.length === steps.length, 'first coupon chart steps');
-        close(Number.parseFloat(chartStyle.columnGap), 4, 'chart gutter');
-        bars.forEach((bar, index) => {
-          const step = steps[index];
-          if (!step) return;
-          const [, track] = getComputedStyle(
-            bar.parentElement,
-          ).gridTemplateRows.split(' ');
-          const trackHeight = Number.parseFloat(track);
-          close(trackHeight, 40, 'coupon bar track height ' + index);
-          close(
-            box(bar).height,
-            trackHeight * step.fraction,
-            'coupon bar height ' + index,
-          );
-          close(
-            box(bar).bottom,
-            box(bars[0]).bottom,
-            'coupon bar baseline ' + index,
-          );
-          check(
-            bar.classList.contains('is-earned') === step.count <= earned,
-            'coupon bar earned ' + index,
-          );
-          const barStyle = getComputedStyle(bar);
-          const colour = barStyle.getPropertyValue(
-            step.count <= earned ? '--coral' : '--wash-strong',
-          );
-          const paint = document.createElement('span');
-          paint.style.backgroundColor = colour;
-          chart.append(paint);
-          check(
-            barStyle.backgroundColor ===
-              getComputedStyle(paint).backgroundColor,
-            'coupon bar colour ' + index,
-          );
-          paint.remove();
-        });
       } else if (member) {
         const task = container.querySelector('.member-task__card');
         const tile = task.querySelector('.member-task__head .member-tile');
@@ -710,7 +646,7 @@ async function measureRedesign(page, { member, earned, state }) {
       }
       return problems;
     },
-    { member, earned, state, steps: landingRewardLadder().coupon.firstSteps },
+    { member, state },
   );
 }
 
@@ -727,7 +663,6 @@ async function measureStates(boardStates, issues) {
         try {
           for (const problem of await measureRedesign(page, {
             member: board === 'Me',
-            earned: state === 'zero' ? 0 : 4,
             state,
           }))
             issues.push(
@@ -799,10 +734,8 @@ test('/me renders only the bearer’s data, every fact from the shared status co
       const byKey = new Map(view.fields.map((field) => [field.key, field]));
       const keys = [
         'subscriberStatus',
-        'accessWindow',
         'ownRank',
         'confirmedReferrals',
-        'earlyAccess',
         ...(status.giveawayEntries > 0 ? ['giveawayEntries'] : []),
       ];
       // Every fact sits on the status card (E11.5-11r decision 1).
@@ -822,49 +755,6 @@ test('/me renders only the bearer’s data, every fact from the shared status co
       assert.equal(
         await page.locator('[data-member-field]').count(),
         keys.length,
-      );
-      const ladder = verificationReferralFigures(status).ladder;
-      assert.equal(
-        (await page.locator('[data-meter-text]').textContent()).trim(),
-        ladder.line,
-      );
-      assert.equal(
-        await page.locator('.member-meter__segment').count(),
-        ladder.meter.span,
-      );
-      assert.equal(
-        await page.locator('.member-meter__segment.is-filled').count(),
-        ladder.meter.progress,
-      );
-      // E11.7-04: early access, its reason or what earns it, and every
-      // coupon with its first-order condition. E11.8-05 decision 6: the
-      // line is followed by its timing, which is decision 3's sentence.
-      assert.equal(
-        view.earlyAccess.timing,
-        'Early access opens on 12 September 2027.',
-      );
-      assert.equal(
-        (await page.locator('[data-early-access]').textContent()).trim(),
-        `${view.earlyAccess.line} ${view.earlyAccess.timing}`,
-      );
-      assert.deepEqual(
-        await page
-          .locator('[data-coupon]')
-          .evaluateAll((rows) =>
-            rows.map((row) =>
-              [...row.children]
-                .map((part) => part.textContent.trim())
-                .join(' '),
-            ),
-          ),
-        view.coupons.map(
-          ({ label, state, percent, condition }) =>
-            `${label} ${state} ${percent} ${condition}`,
-        ),
-      );
-      assert.equal(
-        (await page.locator('[data-held-condition]').textContent()).trim(),
-        view.ladder.held,
       );
       assert.equal(
         await page
@@ -895,81 +785,7 @@ test('/me renders only the bearer’s data, every fact from the shared status co
     await globalThis.fetch(`${localOrigin}${mePath(fixture.tokens.other)}`)
   ).text();
   assert.doesNotMatch(otherHtml, /data-member-field="giveawayEntries"/u);
-  assert.match(otherHtml, /data-member-field="earlyAccess"/u);
   assert.doesNotMatch(otherHtml, /data-member-field="tier"/u);
-});
-
-test('a held coupon is readable without colour: word, icon and a real outline, in both themes and in forced colours', async () => {
-  const { firstName, firstSteps, laterCoupons } = landingRewardLadder().coupon;
-  for (const theme of designThemes)
-    for (const forced of [false, true]) {
-      const { context, page } = await openPage({
-        path: mePath(fixture.tokens.main),
-        theme,
-        ready: '[data-member-dashboard]',
-      });
-      try {
-        if (forced) await page.emulateMedia({ forcedColors: 'active' });
-        const chart = page.locator('.member-coupon-chart');
-        const steps = chart.locator('[data-coupon-step]');
-        assert.equal(await steps.count(), firstSteps.length, 'labelled steps');
-        for (const label of [firstName, landingCopy.rewards.couponScale]) {
-          assert.ok(await chart.getByText(label, { exact: true }).isVisible());
-        }
-        for (const [index, { count, percent }] of firstSteps.entries()) {
-          const step = steps.nth(index);
-          assert.ok(await step.getByText(percent, { exact: true }).isVisible());
-          assert.ok(
-            await step.getByText(String(count), { exact: true }).isVisible(),
-          );
-          assert.equal(
-            await step.getAttribute('aria-label'),
-            landingCopy.rewards.couponStep(count, percent),
-          );
-        }
-        const unlocks = chart.locator('[data-coupon-unlock]');
-        assert.equal(await unlocks.count(), laterCoupons.length);
-        for (const [index, { name, count }] of laterCoupons.entries()) {
-          const unlock = unlocks.nth(index);
-          assert.ok(await unlock.getByText(name, { exact: true }).isVisible());
-          assert.ok(await unlock.getByText(count, { exact: true }).isVisible());
-        }
-        const shapes = await page
-          .locator('.member-reward__state')
-          .evaluateAll((badges) =>
-            badges.map((badge) => {
-              const style = globalThis.getComputedStyle(badge);
-              const path = badge.querySelector('svg path');
-              return {
-                text: badge.textContent.trim(),
-                hidden: badge.querySelector('svg').getAttribute('aria-hidden'),
-                paint: [path.getAttribute('fill'), path.getAttribute('stroke')],
-                filled: style.backgroundColor !== 'rgba(0, 0, 0, 0)',
-                outline:
-                  style.borderTopStyle !== 'none' &&
-                  Number.parseFloat(style.borderTopWidth) > 0,
-                why: badge
-                  .closest('.member-reward')
-                  .querySelector('.member-reward__why')
-                  .textContent.trim(),
-              };
-            }),
-          );
-        // Four confirmed referrals hold coupon 1, and only coupon 1.
-        assert.equal(shapes.length, 1);
-        for (const shape of shapes) {
-          assert.equal(shape.text, referralLadderCopy.heldState);
-          assert.equal(shape.why, referralLadderCopy.heldShort);
-          assert.equal(shape.hidden, 'true');
-          assert.ok(shape.paint.includes('currentColor'));
-          // Held is an outline, which forced colours keep.
-          assert.equal(shape.outline, true, `${theme} forced ${forced}`);
-          if (!forced) assert.equal(shape.filled, false);
-        }
-      } finally {
-        await context.close();
-      }
-    }
 });
 
 test('the marketing switch is still the Turnstile form on the existing route, and only the current label is in the page', async () => {
@@ -1381,7 +1197,7 @@ test('the leaderboard is still the third island, and a paused poll swaps the who
   }
 });
 
-test('the status card enters within 600ms and the meter shows its exact value from first paint', async () => {
+test('the status card enters within 600ms', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openPage({
       path: mePath(fixture.tokens.main),
@@ -1401,9 +1217,7 @@ test('the status card enters within 600ms and the meter shows its exact value fr
                 ? 'heading'
                 : element.matches('.member-facts')
                   ? 'facts'
-                  : element.matches('[data-access-wave]')
-                    ? 'wave words'
-                    : element.tagName,
+                  : element.tagName,
               element.getAttribute('data-enter'),
               getComputedStyle(element)
                 .getPropertyValue('--enter-index')
@@ -1413,19 +1227,9 @@ test('the status card enters within 600ms and the meter shows its exact value fr
             ];
           },
         );
-        const fills = [...document.querySelectorAll('.member-meter__fill')];
         return {
           entering,
           reveals: document.querySelectorAll('[data-reveal]').length,
-          fill: fills.map((fill) => ({
-            animation: getComputedStyle(fill).animationName,
-            transform: getComputedStyle(fill).transform,
-            width: fill.getBoundingClientRect().width,
-            segmentWidth: fill.parentElement.getBoundingClientRect().width,
-          })),
-          meterText: document
-            .querySelector('[data-meter-text]')
-            .textContent.trim(),
           leave: document
             .querySelector('[data-member-card="leave"]')
             .getAnimations({ subtree: true }).length,
@@ -1436,22 +1240,10 @@ test('the status card enters within 600ms and the meter shows its exact value fr
         [
           ['heading', 'shift', '0', 'motion-enter-shift'],
           ['facts', 'shift', '1', 'motion-enter-shift'],
-          ['wave words', 'shift', '2', 'motion-enter-shift'],
         ],
       );
       assert.ok(motion.entering.every((entry) => entry[4] <= 600));
       assert.equal(motion.reveals, 0);
-      assert.equal(motion.fill.length, 1);
-      for (const fill of motion.fill) {
-        assert.equal(fill.animation, 'none');
-        assert.equal(fill.transform, 'none');
-        assert.ok(fill.width > 0);
-        assert.equal(fill.width, fill.segmentWidth);
-      }
-      assert.equal(
-        motion.meterText,
-        'Coupon 1: 5% · 2 more confirmed referrals to 10%.',
-      );
       assert.equal(motion.leave, 0, 'leaving has no motion');
     } finally {
       await context.close();
@@ -1459,7 +1251,7 @@ test('the status card enters within 600ms and the meter shows its exact value fr
   }
 });
 
-test('the cards and meter are at rest at 70% of the viewport height and at the page end at every design width', async () => {
+test('the cards are at rest at 70% of the viewport height and at the page end at every design width', async () => {
   for (const width of designWidths) {
     const { context, page } = await openPage({
       path: mePath(fixture.tokens.main),
@@ -1484,17 +1276,13 @@ test('the cards and meter are at rest at 70% of the viewport height and at the p
           )
             problems.push(`${element.className} ${where}`);
         };
-        const cards = ['referral', 'rewards', 'preferences', 'data-rights'].map(
-          (name) => {
-            const card = document.querySelector(
-              '[data-member-card="' + name + '"]',
-            );
-            if (card === null) throw new Error('Missing member card: ' + name);
-            return card;
-          },
-        );
-        const fill = document.querySelector('.member-meter__fill');
-        if (fill === null) throw new Error('Missing member meter fill');
+        const cards = ['referral', 'preferences', 'data-rights'].map((name) => {
+          const card = document.querySelector(
+            '[data-member-card="' + name + '"]',
+          );
+          if (card === null) throw new Error('Missing member card: ' + name);
+          return card;
+        });
         for (const element of cards) {
           const top = element.getBoundingClientRect().top + globalThis.scrollY;
           globalThis.scrollTo({
@@ -1504,7 +1292,6 @@ test('the cards and meter are at rest at 70% of the viewport height and at the p
           await frame();
           await frame();
           atRest(element, 'at 70%');
-          atRest(fill, 'at 70%');
         }
         globalThis.scrollTo({
           top: document.documentElement.scrollHeight,
@@ -1513,7 +1300,6 @@ test('the cards and meter are at rest at 70% of the viewport height and at the p
         await frame();
         await frame();
         for (const element of cards) atRest(element, 'at the end');
-        atRest(fill, 'at the end');
         return problems;
       });
       assert.deepEqual(issues, [], `${width}`);

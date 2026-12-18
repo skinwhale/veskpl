@@ -7,8 +7,6 @@ import {
 } from '../src/copy/leaderboard.ts';
 import { marketingOptInCopy } from '../src/copy/marketing.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
-import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
-import { landingLadder } from '../src/server/referral/ladder-presentation.ts';
 import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
 import { computeReferralStatus } from '../src/server/referral/status.ts';
 
@@ -55,16 +53,13 @@ function strings(value: unknown): string[] {
   return [];
 }
 
-test('E11.5-08 the shared presentation keys every field and coupon without changing a value', () => {
+test('E11.5-08 the shared presentation keys every field without changing a value', () => {
   const view = presentReferralStatus(
     computeReferralStatus(25, 'KEYS23456789', {
-      accessWindow: 'wave-1',
       giveawayEntries: 5,
       ownRank: 7,
-      verificationOrderWindow: 'wave-3',
     }),
   );
-  // E11.7-04: early access takes the retired referral tier's place.
   assert.deepEqual(
     view.fields.map(({ key, value }) => [key, value]),
     [
@@ -74,50 +69,9 @@ test('E11.5-08 the shared presentation keys every field and coupon without chang
       ],
       ['confirmedReferrals', '25'],
       ['ownRank', '7'],
-      ['earlyAccess', '12 Sept 2027'],
-      ['accessWindow', 'wave-1'],
       ['giveawayEntries', '5'],
     ],
   );
-  assert.deepEqual(
-    view.coupons.map(({ label, percent, state }) => [label, percent, state]),
-    [
-      ['Coupon 1', '30%', referralLadderCopy.heldState],
-      ['Coupon 2', '10%', referralLadderCopy.heldState],
-    ],
-  );
-  // The founder's form (2026-11-17).
-  assert.equal(
-    view.ladder.line,
-    'Coupon 1: 30% · Coupon 2: 10% · 2 more confirmed referrals to 15%.',
-  );
-  for (const coupon of view.coupons)
-    assert.match(coupon.condition, /first order/u);
-});
-
-test('E11.9-13 Access wave wording follows wave one eligibility and preserves the stored value', () => {
-  for (const [accessWindow, count, expected] of [
-    ['wave-1', 0, 'Early access'],
-    ['wave-2', 0, 'Not yet'],
-    ['wave-3', 0, 'Not yet'],
-    ['wave-4', 0, 'Not yet'],
-    ['wave-2', 3, 'Early access'],
-  ] as const) {
-    const view = presentReferralStatus(
-      computeReferralStatus(count, 'KEYS23456789', {
-        accessWindow,
-        verificationOrderWindow: accessWindow,
-        giveawayEntries: 0,
-        ownRank: null,
-      }),
-    );
-    assert.equal(view.accessWaveText, expected);
-    assert.equal(view.values.accessWindow, accessWindow);
-    assert.equal(
-      view.fields.find(({ key }) => key === 'accessWindow')?.value,
-      accessWindow,
-    );
-  }
 });
 
 test('E11.5-08 leave and marketing copy carries no never-build pattern', () => {
@@ -135,10 +89,6 @@ test('E11.5-08 leave and marketing copy carries no never-build pattern', () => {
       ...strings(memberStatusCopy),
       ...strings(leaderboardCopy),
       ...strings(leaderboardPanelCopy),
-      // The ladder wording /me shows; the landing card's takes lists, so
-      // it is scanned as rendered from the configuration.
-      ...strings({ ...referralLadderCopy, landing: null }),
-      ...strings(landingLadder()),
     ]),
     [],
   );
@@ -168,7 +118,6 @@ test('E11.5-08 member and leaderboard copy stays within the E11.5 copy budget', 
   const headings = [
     memberStatusCopy.authenticated.heading,
     memberStatusCopy.referral.heading,
-    memberStatusCopy.rewards.heading,
     memberStatusCopy.preferences.heading,
     memberStatusCopy.survey.heading,
     memberStatusCopy.marketing.heading,
@@ -186,13 +135,6 @@ test('E11.5-08 member and leaderboard copy stays within the E11.5 copy budget', 
     memberStatusCopy.referral.share,
     memberStatusCopy.referral.copied,
     memberStatusCopy.referral.copyFailed,
-    memberStatusCopy.rewards.empty(3),
-    referralLadderCopy.coupon(1, 30),
-    referralLadderCopy.heldState,
-    referralLadderCopy.heldShort,
-    referralLadderCopy.nextAt(39),
-    referralLadderCopy.earlyAccessPill,
-    memberStatusCopy.authenticated.earlyAccessNotYet,
     memberStatusCopy.survey.submit,
     memberStatusCopy.marketing.turnOn,
     memberStatusCopy.marketing.turnOff,
@@ -204,13 +146,6 @@ test('E11.5-08 member and leaderboard copy stays within the E11.5 copy budget', 
   ];
   const supportingLines = [
     memberStatusCopy.authenticated.body,
-    referralLadderCopy.held(5),
-    // The longest progress line: three coupons and the next step.
-    `${[referralLadderCopy.coupon(1, 30), referralLadderCopy.coupon(2, 30), referralLadderCopy.coupon(3, 25), referralLadderCopy.nextPercent(3, 30)].join(referralLadderCopy.separator)}.`,
-    `${[referralLadderCopy.coupon(1, 30), referralLadderCopy.coupon(2, 30), referralLadderCopy.coupon(3, 30), referralLadderCopy.complete].join(referralLadderCopy.separator)}.`,
-    referralLadderCopy.waveOne.firstMembers('1,000'),
-    referralLadderCopy.waveOne.referrals(3),
-    referralLadderCopy.waveOne.notYet(3),
     memberStatusCopy.marketing.wording,
     memberStatusCopy.leave.body,
     memberStatusCopy.left.body,

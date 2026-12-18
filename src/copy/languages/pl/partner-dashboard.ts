@@ -1,7 +1,5 @@
 // Polish copy from docs/translations/pl/copy/partner-dashboard.md.
 
-import { referralLadderCopy } from './referral-ladder.ts';
-
 export const partnerDashboardCopy = {
   title: 'Panel partnera',
   count: (count: number) => count.toLocaleString('pl-PL'),
@@ -53,20 +51,13 @@ export const partnerDashboardCopy = {
     empty: 'To zestawienie nie zawiera miejsc partnerów.',
     unavailable: 'Ranking jest teraz niedostępny.',
   },
-  rewards: {
-    heading: 'Twoje nagrody za polecenia',
-    welcome: (discount: number) =>
-      `Osoby, które teraz polecisz, dostają ${discount}% rabatu na pierwsze zamówienie.`,
-  },
   terms: {
     heading: 'Twoje warunki partnerskie',
     commission:
-      'Dostajesz 10% wartości zamówień na wszystkie produkty od klientów, których polecasz w czasie kampanii przed startem. Ta stawka obejmuje ich zamówienia od wcześniejszego dostępu do roku po oficjalnym starcie.',
+      'Dostajesz 10% wartości zamówień na wszystkie produkty od klientów, których polecasz w czasie kampanii przed startem. Ta stawka obejmuje ich zamówienia do roku po oficjalnym starcie.',
     level:
       'Prowizja jest jednopoziomowa i dotyczy klientów, których polecasz bezpośrednio.',
     lock: 'Twoja stawka pierwszych partnerów jest stała przez ten jeden rok.',
-    timing:
-      'Prowizja zaczyna się od kwalifikujących się zamówień z wcześniejszego dostępu, od 12 września 2027.',
     date: 'Data podpisania umowy',
     version: 'Wersja umowy',
   },
@@ -104,7 +95,7 @@ export const partnerDashboardCopy = {
     downloadSvg: 'Pobierz kod QR jako SVG',
     flyerHeading: 'Ulotka do druku',
     flyerLine:
-      'Jednostronicowa ulotka z twoim kodem QR, kodem i ofertą powitalną, na papier A4 lub US Letter.',
+      'Jednostronicowa ulotka z twoim kodem QR, kodem, na papier A4 lub US Letter.',
     flyerAction: 'Otwórz ulotkę do druku',
     messagesHeading: 'Szablony wiadomości',
     messagesLine:
@@ -123,8 +114,6 @@ export const partnerDashboardCopy = {
     line: 'Valstara sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję.',
     scan: 'Zeskanuj kod lub wejdź na',
     code: 'Kod polecający',
-    perk: (percent: number) =>
-      `Dołącz z tym kodem i potwierdź adres e-mail, aby dostać wcześniejszy dostęp i co najmniej ${percent}% rabatu na pierwsze zamówienie. ${referralLadderCopy.earlyAccessOpens}`,
     printHeading: 'Wydrukuj tę ulotkę',
     printLine:
       'Wydrukuj tę stronę na papierze A4 lub US Letter. Ulotka mieści się na jednej stronie, a reszta tej strony nie trafia na wydruk.',

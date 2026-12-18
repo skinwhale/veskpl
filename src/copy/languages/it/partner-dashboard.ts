@@ -1,7 +1,5 @@
 // Italian copy from docs/translations/it/copy/partner-dashboard.md.
 
-import { referralLadderCopy } from './referral-ladder.ts';
-
 export const partnerDashboardCopy = {
   title: 'Pannello partner',
   count: (count: number) => count.toLocaleString('it-IT'),
@@ -54,20 +52,13 @@ export const partnerDashboardCopy = {
     empty: 'In questo aggiornamento non ci sono posizioni dei partner.',
     unavailable: 'Al momento la classifica non è disponibile.',
   },
-  rewards: {
-    heading: 'I premi per i tuoi inviti',
-    welcome: (discount: number) =>
-      `Chi inviti ora riceve il ${discount}% di sconto sul primo ordine.`,
-  },
   terms: {
     heading: 'Le tue condizioni da partner',
     commission:
-      "Guadagni il 10% del valore degli ordini su tutti i prodotti acquistati dai clienti che inviti durante la campagna di prelancio. La percentuale vale per i loro ordini dall'accesso anticipato fino a un anno dopo il lancio ufficiale.",
+      'Guadagni il 10% del valore degli ordini su tutti i prodotti acquistati dai clienti che inviti durante la campagna di prelancio. La percentuale vale per i loro ordini fino a un anno dopo il lancio ufficiale.',
     level:
       'La commissione è a un solo livello e vale per i clienti che inviti direttamente.',
     lock: "La percentuale riservata ai primi partner resta bloccata per te per quell'anno.",
-    timing:
-      "La commissione parte con gli ordini idonei dell'accesso anticipato, dal 12 settembre 2027.",
     date: 'Contratto firmato il',
     version: 'Versione del contratto',
   },
@@ -106,7 +97,7 @@ export const partnerDashboardCopy = {
     downloadSvg: 'Scarica il codice QR in SVG',
     flyerHeading: 'Volantino da stampare',
     flyerLine:
-      "Un volantino di una pagina con il tuo codice QR, il tuo codice e l'offerta di benvenuto, per carta A4 o US Letter.",
+      'Un volantino di una pagina con il tuo codice QR, il tuo codice, per carta A4 o US Letter.',
     flyerAction: 'Apri il tuo volantino da stampare',
     messagesHeading: 'Modelli di messaggio',
     messagesLine:
@@ -125,8 +116,6 @@ export const partnerDashboardCopy = {
     line: 'Valstara vende beni digitali direttamente, con la Tripla garanzia.',
     scan: 'Inquadra il codice o visita',
     code: 'Codice di invito',
-    perk: (percent: number) =>
-      `Iscriviti con questo codice e conferma la tua email: avrai l'accesso anticipato e almeno il ${percent}% di sconto sul primo ordine. ${referralLadderCopy.earlyAccessOpens}`,
     printHeading: 'Stampa questo volantino',
     printLine:
       "Stampa questa pagina su carta A4 o US Letter. Il volantino sta in una pagina, e nient'altro di questa pagina viene stampato.",

@@ -18,10 +18,6 @@ export const memberStatusCopy = {
     statusValues: {
       verified: 'Bestätigt',
     },
-    wave: 'Dein Zugang',
-    earlyAccess: 'Vorabzugang',
-    earlyAccessNotYet: 'Noch nicht',
-    wavePending: 'Noch nicht zugeteilt',
   },
   referral: {
     copied: 'Einladungslink kopiert.',
@@ -31,11 +27,6 @@ export const memberStatusCopy = {
     heading: 'Dein Einladungslink',
     linkLabel: 'Einladungslink',
     share: 'Link teilen',
-  },
-  rewards: {
-    heading: 'Deine Gutscheine',
-    empty: (threshold: number) =>
-      `Noch keine Gutscheine. Deinen ersten bekommst du ab ${threshold} bestätigten Empfehlungen.`,
   },
   preferences: {
     heading: 'Einstellungen',

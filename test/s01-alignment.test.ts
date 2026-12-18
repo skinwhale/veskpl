@@ -73,7 +73,6 @@ async function fixture(migrate = true) {
 
 async function subscriberRow(database: DatabasePool, id: string) {
   return database.readOne<{
-    access_window: string | null;
     marketing_consent_at: Date | null;
     marketing_consent_source: string | null;
     marketing_consent_version: string | null;
@@ -82,7 +81,7 @@ async function subscriberRow(database: DatabasePool, id: string) {
     referral_code: string | null;
     status: string;
   }>({
-    text: `SELECT access_window, marketing_consent_at, marketing_consent_source,
+    text: `SELECT marketing_consent_at, marketing_consent_source,
       marketing_consent_version, marketing_opt_in_pending,
       marketing_opt_in_pending_version, referral_code, status
       FROM subscriber WHERE id = $1`,
@@ -95,8 +94,8 @@ async function seedVerified(database: DatabasePool, label: string) {
   const email = `${label}@example.test`;
   await database.execute({
     text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
-      status, verified_at, referral_code, access_window)
-      VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4, 'wave-2')`,
+      status, verified_at, referral_code)
+      VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4)`,
     values: [id, email, signupTime, `CODE${id.slice(0, 8)}`],
   });
   return id;
@@ -285,7 +284,6 @@ test('pending wording version survives a copy change and becomes audited consent
     if (ticked.kind !== 'created' || unticked.kind !== 'created')
       throw new Error('Fixture failed');
     assert.deepEqual(await subscriberRow(f.owner, ticked.subscriber.id), {
-      access_window: null,
       marketing_consent_at: null,
       marketing_consent_source: null,
       marketing_consent_version: null,
@@ -332,7 +330,6 @@ test('pending wording version survives a copy change and becomes audited consent
     assert.equal(untickedRow?.marketing_consent_version, null);
     assert.equal(untickedRow?.marketing_opt_in_pending, false);
     assert.equal(tickedRow?.status, untickedRow?.status);
-    assert.equal(tickedRow?.access_window, untickedRow?.access_window);
     assert.notEqual(tickedRow?.referral_code, null);
     assert.notEqual(untickedRow?.referral_code, null);
     assert.equal(
@@ -389,8 +386,8 @@ test('marketing route grants and withdraws consent without changing waitlist or 
     const id = await seedVerified(f.owner, 'member');
     const otherId = await seedVerified(f.owner, 'other');
     await f.owner.execute({
-      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-        VALUES ($1, $2, $3, 'confirmed', 'settled')`,
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+        VALUES ($1, $2, $3, 'confirmed')`,
       values: [randomUUID(), id, otherId],
     });
     await seedGiveawayEntryRows(f.owner, id, 3, { rulesVersion: 'v1' });
@@ -416,10 +413,9 @@ test('marketing route grants and withdraws consent without changing waitlist or 
     });
     const before = await f.owner.readOne<{
       status: string;
-      access_window: string;
       referral_code: string;
     }>({
-      text: 'SELECT status, access_window, referral_code FROM subscriber WHERE id = $1',
+      text: 'SELECT status, referral_code FROM subscriber WHERE id = $1',
       values: [id],
     });
     const referralEdgesBefore = await f.owner.readOne<{ count: string }>({
@@ -454,10 +450,9 @@ test('marketing route grants and withdraws consent without changing waitlist or 
     );
     const after = await f.owner.readOne<{
       status: string;
-      access_window: string;
       referral_code: string;
     }>({
-      text: 'SELECT status, access_window, referral_code FROM subscriber WHERE id = $1',
+      text: 'SELECT status, referral_code FROM subscriber WHERE id = $1',
       values: [id],
     });
     assert.deepEqual(after, before);

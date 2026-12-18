@@ -216,7 +216,6 @@ test('/partners states the founder’s terms and positioning line, with an apply
     'One level only',
     "covered by Valstara's guarantee",
     'there is no lifetime lock',
-    'Commission starts with eligible early-access orders from 12 September 2027.',
     "more than triple GameSeal's commission rate on subscriptions",
     'double the rate of G2A and Eneba',
   ])
@@ -467,10 +466,10 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
     [referredId, referredEmail, subscriberId],
   );
   await database.query(
-    `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state,
-      created_at, confirmed_at, partner_id, welcome_discount_pct, signup_confirmed_count)
-     VALUES ($1, $2, $3, 'confirmed', 'none', '2026-11-05T10:00:00Z',
-      '2026-11-05T10:01:00Z', $4, 15, 0)`,
+    `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
+      created_at, confirmed_at, partner_id, signup_confirmed_count)
+     VALUES ($1, $2, $3, 'confirmed', '2026-11-05T10:00:00Z',
+      '2026-11-05T10:01:00Z', $4, 0)`,
     [randomUUID(), subscriberId, referredId, original.partnerId],
   );
   await database.query(
@@ -576,10 +575,6 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   assert.equal(valid.headers.get('x-robots-tag'), 'noindex');
   const html = await valid.text();
   assert.match(visibleText(html), /https:\/\/valstara\.com\/r\/DASHBOARD2345/u);
-  assert.match(
-    visibleText(html),
-    /Commission starts with eligible early-access orders from 12 September 2027\./u,
-  );
   assert.match(visibleText(html), /fixture-v1/u);
   assert.match(
     visibleText(html),
@@ -700,10 +695,10 @@ test('the dashboard groups weekly and leaderboard counts of 1,000 or more', asyn
     [subscriberId],
   );
   await database.query(
-    `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state,
-      created_at, confirmed_at, partner_id, welcome_discount_pct, signup_confirmed_count)
-     SELECT gen_random_uuid(), $1, id, 'confirmed', 'none', '2026-11-17T10:00:00Z',
-      '2026-11-17T10:01:00Z', $2, 15, 0
+    `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
+      created_at, confirmed_at, partner_id, signup_confirmed_count)
+     SELECT gen_random_uuid(), $1, id, 'confirmed', '2026-11-17T10:00:00Z',
+      '2026-11-17T10:01:00Z', $2, 0
      FROM subscriber WHERE referred_by_id = $1`,
     [subscriberId, partnerId],
   );

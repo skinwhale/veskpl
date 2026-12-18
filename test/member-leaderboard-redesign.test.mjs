@@ -14,14 +14,12 @@ import {
   leaderboardPanelCopy,
 } from '../src/copy/leaderboard.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
-import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import { createRankingIntegrityService } from '../src/server/referral/ranking.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
-import { verificationReferralFigures } from '../src/server/referral/verification-presentation.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
   checkPageLayout,
@@ -97,17 +95,16 @@ async function fixture() {
       leader: randomUUID(),
       runnerUp: randomUUID(),
     };
-    const verified = (id, email, code, referrals, wave, verifiedAt) =>
+    const verified = (id, email, code, referrals, verifiedAt) =>
       database.query(
-        "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals,access_window) VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5,$6)",
-        [id, email, verifiedAt, code, referrals, wave],
+        "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals) VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5)",
+        [id, email, verifiedAt, code, referrals],
       );
     await verified(
       ids.member,
       'member-design@example.test',
       'MEMBER234567',
       2,
-      'wave-2',
       new Date('2026-10-02T10:00:00Z'),
     );
     await verified(
@@ -115,7 +112,6 @@ async function fixture() {
       'fresh-design@example.test',
       'FRESH2345678',
       0,
-      null,
       new Date('2026-10-02T10:01:00Z'),
     );
     await verified(
@@ -123,7 +119,6 @@ async function fixture() {
       'leader-design@example.test',
       'LEADER234567',
       5,
-      'wave-1',
       new Date('2026-10-02T09:00:00Z'),
     );
     await verified(
@@ -131,7 +126,6 @@ async function fixture() {
       'runner-design@example.test',
       'RUNNER234567',
       2,
-      'wave-3',
       new Date('2026-10-02T11:00:00Z'),
     );
     await database.query(
@@ -422,7 +416,7 @@ test('the member page and the leaderboard render every state from their sources,
       // E11.5-11r named rewrite (founder-authorised 2026-11-11, decision 1):
       // giveaway entries are a fact on the status card, not a card of their
       // own.
-      ['status', 'referral', 'rewards', 'preferences', 'data-rights', 'leave'],
+      ['status', 'referral', 'preferences', 'data-rights', 'leave'],
     );
     const renderedFields = await page
       .locator('[data-member-field]')
@@ -439,53 +433,10 @@ test('the member page and the leaderboard render every state from their sources,
       renderedFields,
       [
         'subscriberStatus',
-        'accessWindow',
         'ownRank',
         'confirmedReferrals',
-        'earlyAccess',
         'giveawayEntries',
       ].map((key) => [key, byKey.get(key).label, byKey.get(key).value]),
-    );
-    assert.equal(
-      (await page.locator('[data-access-wave]').textContent()).trim(),
-      memberView.earlyAccess.inWaveOne
-        ? referralLadderCopy.earlyAccessPill
-        : memberStatusCopy.authenticated.earlyAccessNotYet,
-    );
-    assert.doesNotMatch(
-      await page.locator('[data-member-dashboard]').innerText(),
-      /\bwave\s+[234]\b/iu,
-    );
-    assert.equal(await page.locator('.member-wave__bars').count(), 0);
-    const ladder = verificationReferralFigures(memberStatus).ladder;
-    assert.equal(
-      await page.locator('[data-referral-progress]').getAttribute('value'),
-      String(ladder.meter.progress),
-    );
-    assert.equal(
-      await page.locator('[data-referral-progress]').getAttribute('max'),
-      String(ladder.meter.span),
-    );
-    assert.equal(
-      (
-        await page
-          .locator('label[for="member-referral-progress"]')
-          .textContent()
-      ).trim(),
-      '1 more confirmed referral to Coupon 1 at 5%.',
-    );
-    // E11.7-04: two confirmed referrals hold no coupon and no early access
-    // yet; the page says exactly what earns each.
-    const earlyAccessText = (
-      await page.locator('[data-early-access]').textContent()
-    ).trim();
-    assert.equal(
-      earlyAccessText,
-      `${memberView.earlyAccess.line} ${memberView.earlyAccess.timing}`,
-    );
-    assert.match(
-      earlyAccessText,
-      /1 more confirmed referral to get early access\.\s+Early access opens on 12 September 2027\./u,
     );
     // E11.5-11r named rewrite (founder-authorised 2026-11-11, decision 2):
     // the link is /verify's wrapping box, a paragraph, so it is read from its
@@ -508,18 +459,6 @@ test('the member page and the leaderboard render every state from their sources,
       assert.match(figure.family, /mono/iu, key);
       assert.equal(figure.numeric, 'tabular-nums', key);
     }
-
-    // E11.7-04: no coupon yet, so the rewards card says what unlocks the
-    // first, and still states the held condition (ADR-012).
-    assert.equal(await page.locator('[data-coupon]').count(), 0);
-    assert.equal(
-      (await page.locator('.member-rewards-empty').textContent()).trim(),
-      memberStatusCopy.rewards.empty(3),
-    );
-    assert.equal(
-      (await page.locator('[data-held-condition]').textContent()).trim(),
-      memberView.ladder.held,
-    );
 
     // The marketing switch is still the Turnstile form on its route; leaving
     // is one plain, separated action with no confirmation step.
@@ -596,20 +535,10 @@ test('the member page and the leaderboard render every state from their sources,
     await page.close();
 
     // A member with no entries and no rewards gets no entries card, and their
-    // progress still comes from the ladder.
     // E11.5-11r named rewrite (founder-authorised 2026-11-11, decision 1):
     // the zero-entries rule is asserted on the field, now that entries are a
     // fact rather than a card.
     assert.doesNotMatch(freshHtml, /data-member-field="giveawayEntries"/u);
-    assert.ok(freshHtml.includes(memberStatusCopy.rewards.empty(3)));
-    assert.match(
-      freshHtml,
-      />\s*3 more confirmed referrals to Coupon 1 at 5%\.\s*</u,
-    );
-    assert.match(
-      freshHtml,
-      new RegExp(memberStatusCopy.authenticated.wavePending, 'u'),
-    );
     assert.doesNotMatch(freshHtml, /data-access-wave/u);
 
     const recoveryHtml = await fetchHtml(mePath(data.tokens.expired));

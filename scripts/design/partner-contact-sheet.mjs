@@ -21,7 +21,6 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createPool } from '../../src/server/db/pool.ts';
-import { referralLadderCopy } from '../../src/copy/referral-ladder.ts';
 import { reserveListenPort } from '../../test/helpers/listen-port.mjs';
 import {
   flagPhases,
@@ -99,18 +98,11 @@ function sheetEntry(state, document, origin) {
   };
 }
 
-/**
- * One rendered email per audited template, and for the welcome both the
- * partner-referred friend's (with the perk line) and a member-referred one.
- */
+/** One rendered email per audited template. */
 function chooseEmails(rendered) {
   const chosen = new Map();
   for (const { row, message } of rendered) {
-    let label = row.template;
-    if (row.template === 'welcome')
-      label = message.text.includes(referralLadderCopy.partnerWelcome.named)
-        ? 'welcome-partner-referred'
-        : 'welcome-member';
+    const label = row.template;
     if (!chosen.has(label)) chosen.set(label, message);
   }
   return chosen;

@@ -162,7 +162,7 @@ export const partnersCopy = {
         'Możesz zgłosić się, aby promować sklep Valstara własnym kodem.',
       firstLine: (threshold: number) =>
         `${threshold} – tyle osób z twojego polecenia potwierdziło miejsce na liście oczekujących Valstara.`,
-      body: 'Zapraszamy cię do zgłoszenia się do programu partnerskiego Valstara. Partnerzy promują sklep Valstara własnym linkiem i kodem, a po otwarciu wcześniejszego dostępu mogą zarabiać prowizję. Warunki opisuje strona programu.',
+      body: 'Zapraszamy cię do zgłoszenia się do programu partnerskiego Valstara. Partnerzy promują sklep Valstara własnym linkiem i kodem, a mogą zarabiać prowizję. Warunki opisuje strona programu.',
       review:
         'Link do zgłoszenia wpisuje za ciebie adres e-mail. Założyciel sam rozpatruje każde zgłoszenie.',
       action: 'Zgłoś się do programu partnerskiego',

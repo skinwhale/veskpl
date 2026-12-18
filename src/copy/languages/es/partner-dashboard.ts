@@ -1,7 +1,5 @@
 // Spanish copy from docs/translations/es/copy/partner-dashboard.md.
 
-import { referralLadderCopy } from './referral-ladder.ts';
-
 export const partnerDashboardCopy = {
   title: 'Panel de partner',
   count: (count: number) => count.toLocaleString('es-ES'),
@@ -54,20 +52,13 @@ export const partnerDashboardCopy = {
     empty: 'En esta actualización no hay posiciones de partners.',
     unavailable: 'Ahora mismo la clasificación no está disponible.',
   },
-  rewards: {
-    heading: 'Las recompensas por tus invitaciones',
-    welcome: (discount: number) =>
-      `Las personas que invites ahora reciben un ${discount}\u00a0% de descuento en su primer pedido.`,
-  },
   terms: {
     heading: 'Tus condiciones de partner',
     commission:
-      'Ganas el 10\u00a0% del valor de los pedidos, en todos los productos, de los clientes que invites durante la campaña previa al lanzamiento. Ese porcentaje se aplica a sus pedidos desde el acceso anticipado hasta un año después del lanzamiento oficial.',
+      'Ganas el 10\u00a0% del valor de los pedidos, en todos los productos, de los clientes que invites durante la campaña previa al lanzamiento. Ese porcentaje se aplica a sus pedidos hasta un año después del lanzamiento oficial.',
     level:
       'La comisión es de un solo nivel y se aplica a los clientes que invitas directamente.',
     lock: 'Tu comisión reservada a los primeros partners queda fijada durante ese año.',
-    timing:
-      'La comisión empieza con los pedidos válidos del acceso anticipado, a partir del 12 de septiembre de 2027.',
     date: 'Contrato firmado el',
     version: 'Versión del contrato',
   },
@@ -107,7 +98,7 @@ export const partnerDashboardCopy = {
     downloadSvg: 'Descargar el código QR en SVG',
     flyerHeading: 'Folleto para imprimir',
     flyerLine:
-      'Un folleto de una página con tu código QR, tu código y la oferta de bienvenida, para papel A4 o US Letter.',
+      'Un folleto de una página con tu código QR, tu código, para papel A4 o US Letter.',
     flyerAction: 'Abrir mi folleto para imprimir',
     messagesHeading: 'Mensajes ya escritos',
     messagesLine:
@@ -126,8 +117,6 @@ export const partnerDashboardCopy = {
     line: 'Valstara vende bienes digitales directamente, con la Triple garantía.',
     scan: 'Escanea el código o visita',
     code: 'Código de invitación',
-    perk: (percent: number) =>
-      `Únete con este código y confirma tu email para conseguir acceso anticipado y al menos un ${percent}\u00a0% de descuento en tu primer pedido. ${referralLadderCopy.earlyAccessOpens}`,
     printHeading: 'Imprime este folleto',
     printLine:
       'Imprime esta página en papel A4 o US Letter. El folleto cabe en una página, y no se imprime nada más de esta página.',

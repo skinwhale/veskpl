@@ -1,7 +1,4 @@
 import type { DatabaseConnection } from './pool.ts';
-import type { AccessWindow } from '../referral/config.ts';
-import type { ConfirmationRewardState } from '../referral/reward-state.ts';
-import { countedSubscriberStatus } from './subscriber-maintenance.ts';
 
 export interface ReferralEdgeForConfirmation {
   readonly id: string;
@@ -9,42 +6,24 @@ export interface ReferralEdgeForConfirmation {
   readonly partner_id: string | null;
 }
 
-export interface ReferralStatusAward {
-  readonly reward_kind: 'discount' | 'entries' | 'merch' | 'wave_upgrade';
-  readonly state: 'held' | 'settled';
-  readonly tier: number;
-}
-
 export interface ReferralSubscriber {
-  readonly access_window: AccessWindow | null;
   readonly confirmed_referrals: number;
   readonly referral_code: string | null;
-  readonly referral_tier: number;
   readonly status: string;
-  readonly verification_order_window: AccessWindow | null;
 }
 
 export interface ReferralRepository {
   assignReferralCode(subscriberId: string, code: string): Promise<number>;
   assignReferrer(referredId: string, referrerId: string): Promise<number>;
-  confirmEdge(
-    referredId: string,
-    rewardState: ConfirmationRewardState,
-    now: Date,
-  ): Promise<number>;
+  confirmEdge(referredId: string, now: Date): Promise<number>;
   countConfirmedEdges(referrerId: string): Promise<number>;
   findCode(subscriberId: string): Promise<string | null>;
   findGiveawayEntryTotal(subscriberId: string): Promise<number>;
   findOwnReferralRank(subscriberId: string): Promise<number | null>;
-  findActiveMilestoneAwards(
-    subscriberId: string,
-    limit: number,
-  ): Promise<readonly ReferralStatusAward[]>;
   findEdgeForConfirmation(
     referredId: string,
   ): Promise<ReferralEdgeForConfirmation | null>;
   findSubscriber(subscriberId: string): Promise<ReferralSubscriber | null>;
-  findSettledReferralTier(subscriberId: string): Promise<number>;
   findSubscriberIdsForCounterRepair(limit: number): Promise<readonly string[]>;
   findStrandedVerifiedReferralIds(limit: number): Promise<readonly string[]>;
   insertAttributedEdge(
@@ -52,17 +31,11 @@ export interface ReferralRepository {
     referrerId: string,
     referredId: string,
     signupConfirmedCount: number,
-    partner: { readonly id: string; readonly discount: number } | null,
+    partnerId: string | null,
     method?: 'link' | 'code',
   ): Promise<number>;
-  lockAccessWindowAssignment(): Promise<void>;
   lockSubscriber(subscriberId: string): Promise<ReferralSubscriber | null>;
-  repairReferralCounterAndTier(
-    subscriberId: string,
-    confirmedReferrals: number,
-    tier: number,
-  ): Promise<boolean>;
-  verificationOrder(): Promise<number>;
+  recomputeReferralCounter(subscriberId: string): Promise<boolean>;
 }
 
 export function createReferralRepository(
@@ -93,14 +66,14 @@ export function createReferralRepository(
       });
     },
 
-    async confirmEdge(referredId, rewardState, now) {
+    async confirmEdge(referredId, now) {
       return database.execute({
         text: `
           UPDATE referral_edge
-          SET state = 'confirmed', reward_state = $2, confirmed_at = $3
+          SET state = 'confirmed', confirmed_at = $2
           WHERE referred_id = $1 AND state = 'attributed'
         `,
-        values: [referredId, rewardState, now],
+        values: [referredId, now],
       });
     },
 
@@ -169,27 +142,6 @@ export function createReferralRepository(
       return row?.rank ?? null;
     },
 
-    async findActiveMilestoneAwards(subscriberId, limit) {
-      if (!Number.isInteger(limit) || limit < 1) {
-        throw new RangeError(
-          'A referral-status reward limit must be positive.',
-        );
-      }
-      return database.list<ReferralStatusAward>(
-        {
-          text: `
-            SELECT tier, reward_kind, state
-            FROM milestone_award
-            WHERE subscriber_id = $1
-              AND state IN ('settled', 'held')
-            ORDER BY tier, reward_kind
-          `,
-          values: [subscriberId],
-        },
-        limit,
-      );
-    },
-
     async findEdgeForConfirmation(referredId) {
       return database.readOne<ReferralEdgeForConfirmation>({
         text: `
@@ -207,25 +159,12 @@ export function createReferralRepository(
     async findSubscriber(subscriberId) {
       return database.readOne<ReferralSubscriber>({
         text: `
-          SELECT status, referral_code, confirmed_referrals, referral_tier,
-                 access_window, verification_order_window
+          SELECT status, referral_code, confirmed_referrals
           FROM subscriber
           WHERE id = $1
         `,
         values: [subscriberId],
       });
-    },
-
-    async findSettledReferralTier(subscriberId) {
-      const row = await database.readOne<{ tier: number }>({
-        text: `
-          SELECT COALESCE(MAX(tier), 0)::integer AS tier
-          FROM milestone_award
-          WHERE subscriber_id = $1 AND state = 'settled'
-        `,
-        values: [subscriberId],
-      });
-      return row?.tier ?? 0;
     },
 
     async findSubscriberIdsForCounterRepair(limit) {
@@ -274,16 +213,16 @@ export function createReferralRepository(
       referrerId,
       referredId,
       signupConfirmedCount,
-      partner,
+      partnerId,
       method = 'link',
     ) {
       return database.execute({
         text: `
           INSERT INTO referral_edge (
-            id, referrer_id, referred_id, state, reward_state,
-            signup_confirmed_count, partner_id, welcome_discount_pct, attribution_method
+            id, referrer_id, referred_id, state,
+            signup_confirmed_count, partner_id, attribution_method
           )
-          VALUES ($1, $2, $3, 'attributed', 'none', $4, $5, $6, $7)
+          VALUES ($1, $2, $3, 'attributed', $4, $5, $6)
           ON CONFLICT (referred_id) DO NOTHING
         `,
         values: [
@@ -291,24 +230,16 @@ export function createReferralRepository(
           referrerId,
           referredId,
           signupConfirmedCount,
-          partner?.id ?? null,
-          partner?.discount ?? null,
+          partnerId,
           method,
         ],
-      });
-    },
-
-    async lockAccessWindowAssignment() {
-      await database.readOne({
-        text: "SELECT pg_advisory_xact_lock(hashtext('valstara:access-window-assignment'))",
       });
     },
 
     async lockSubscriber(subscriberId) {
       return database.readOne<ReferralSubscriber>({
         text: `
-          SELECT status, referral_code, confirmed_referrals, referral_tier,
-                 access_window, verification_order_window
+          SELECT status, referral_code, confirmed_referrals
           FROM subscriber
           WHERE id = $1
           FOR UPDATE
@@ -317,29 +248,18 @@ export function createReferralRepository(
       });
     },
 
-    async repairReferralCounterAndTier(subscriberId, confirmedReferrals, tier) {
+    async recomputeReferralCounter(subscriberId) {
+      const confirmedReferrals = await this.countConfirmedEdges(subscriberId);
       const corrected = await database.execute({
         text: `
           UPDATE subscriber
-          SET confirmed_referrals = $2, referral_tier = $3, updated_at = CURRENT_TIMESTAMP
+          SET confirmed_referrals = $2, updated_at = CURRENT_TIMESTAMP
           WHERE id = $1
-            AND (confirmed_referrals, referral_tier) IS DISTINCT FROM ($2, $3)
+            AND confirmed_referrals IS DISTINCT FROM $2
         `,
-        values: [subscriberId, confirmedReferrals, tier],
+        values: [subscriberId, confirmedReferrals],
       });
       return corrected === 1;
-    },
-
-    async verificationOrder() {
-      const row = await database.readOne<{ count: string }>({
-        text: `
-          SELECT COUNT(*)::text AS count
-          FROM subscriber
-          WHERE status = $1
-        `,
-        values: [countedSubscriberStatus],
-      });
-      return Number(row?.count ?? '0');
     },
   };
 }

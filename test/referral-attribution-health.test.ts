@@ -165,8 +165,7 @@ test('real database attribution health counts edge rows, not signup ref hints', 
     }
     for (const referred of [baselineReferred, currentReferred]) {
       await database.execute({
-        text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
-          reward_state) VALUES ($1, $2, $3, 'attributed', 'none')`,
+        text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state) VALUES ($1, $2, $3, 'attributed')`,
         values: [randomUUID(), referrer, referred],
       });
     }
@@ -310,8 +309,7 @@ test('configured attribution maintenance delivers P1 at the drop threshold', asy
       });
     }
     await database.execute({
-      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
-        reward_state) VALUES ($1, $2, $3, 'attributed', 'none')`,
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state) VALUES ($1, $2, $3, 'attributed')`,
       values: [randomUUID(), referrer, baselineReferred],
     });
     for (let index = 0; index < 50; index += 1) {
@@ -327,8 +325,7 @@ test('configured attribution maintenance delivers P1 at the drop threshold', asy
       });
       if (index < 25) {
         await database.execute({
-          text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
-            reward_state) VALUES ($1, $2, $3, 'attributed', 'none')`,
+          text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state) VALUES ($1, $2, $3, 'attributed')`,
           values: [randomUUID(), referrer, referred],
         });
       }

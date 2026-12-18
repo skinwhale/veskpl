@@ -1,1 +1,0 @@
-- Source: `src/copy/email.ts` (English blob `993cdf38d99085b8617c9445491a151641444761`)

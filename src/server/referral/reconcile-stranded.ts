@@ -6,7 +6,7 @@ import { createReferralService } from './service.ts';
 
 export interface StrandedReferralReconciliationDependencies {
   readonly clock?: () => Date;
-  readonly onConfirmed?: (tier: number) => void;
+  readonly onConfirmed?: () => void;
 }
 
 /** Repairs only the legacy shape created by the former flag-off completion bug. */
@@ -22,12 +22,18 @@ export function createStrandedReferralReconciliationJob(
           database,
         ).findStrandedVerifiedReferralIds(limit);
       for (const referredId of referredIds) {
-        const tier = await withTransaction(database, async (connection) => {
-          return createReferralService(connection).confirm(referredId, clock());
-        });
-        if (tier !== null) {
+        const confirmed = await withTransaction(
+          database,
+          async (connection) => {
+            return createReferralService(connection).confirm(
+              referredId,
+              clock(),
+            );
+          },
+        );
+        if (confirmed !== null) {
           try {
-            dependencies.onConfirmed?.(tier);
+            dependencies.onConfirmed?.();
           } catch {
             /* Repair remains committed. */
           }

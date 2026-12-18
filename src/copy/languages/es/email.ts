@@ -44,13 +44,6 @@ export const emailCopy = {
       'Tu enlace personal, tu enlace de invitación y tus datos actuales.',
     firstLine: 'Tu plaza en la lista de espera de Valstara está confirmada.',
     body: 'Abajo tienes tus datos actuales. Pueden cambiar cuando las personas a las que has invitado confirmen su email.',
-    referredByMember:
-      'Te has unido porque te ha invitado una persona amiga. Si quieres hacer lo mismo, aquí tienes tu propio enlace.',
-  },
-  milestone: {
-    subject: 'Tus recompensas de Valstara por invitar',
-    preheader: 'Tus cupones y tu acceso anticipado, tal como están hoy.',
-    firstLine: 'Así van tus recompensas por invitar.',
   },
   statusLink: {
     subject: 'Tu enlace personal para la lista de espera de Valstara',

@@ -1,5 +1,3 @@
-import { referralLadderCopy } from './referral-ladder.ts';
-
 export const partnerDashboardCopy = {
   title: 'Partner dashboard',
   // E11.7-15 (D-074): every count the dashboard shows is grouped as /me
@@ -52,20 +50,13 @@ export const partnerDashboardCopy = {
     empty: 'No partner ranks are available in this snapshot.',
     unavailable: 'The leaderboard is currently unavailable.',
   },
-  rewards: {
-    heading: 'Your referral rewards',
-    welcome: (discount: number) =>
-      `Friends you refer now get ${discount}% off their first order.`,
-  },
   terms: {
     heading: 'Your partner terms',
     commission:
-      'You earn 10% of order value on all products from customers you refer during the pre-launch campaign. The rate applies to their orders from early access until one year after public launch.',
+      'You earn 10% of order value on all products from customers you refer during the pre-launch campaign. The rate applies to their orders until one year after public launch.',
     level:
       'Commission is one level and applies to customers you refer directly.',
     lock: 'Your founding rate is locked for that one year.',
-    timing:
-      'Commission starts with eligible early-access orders from 12 September 2027.',
     date: 'Contract signed',
     version: 'Contract version',
   },
@@ -103,7 +94,7 @@ export const partnerDashboardCopy = {
     downloadSvg: 'Download the QR code as SVG',
     flyerHeading: 'Print flyer',
     flyerLine:
-      'A one-page flyer with your QR code, code and welcome offer, for A4 or US Letter paper.',
+      'A one-page flyer with your QR code, code, for A4 or US Letter paper.',
     flyerAction: 'Open your print flyer',
     messagesHeading: 'Message templates',
     messagesLine:
@@ -119,10 +110,6 @@ export const partnerDashboardCopy = {
     line: 'Valstara is a direct seller of digital goods backed by the Triple Guarantee.',
     scan: 'Scan the code or visit',
     code: 'Referral code',
-    // A printed flyer outlives the ladder stage it was printed at, so it
-    // states the guaranteed floor, never the current value (D-069).
-    perk: (percent: number) =>
-      `Join with this code and confirm your email to get early access and at least ${percent}% off your first order. ${referralLadderCopy.earlyAccessOpens}`,
     printHeading: 'Print this flyer',
     printLine:
       'Print this page on A4 or US Letter paper. The flyer fits on one page, and nothing else on this page is printed.',

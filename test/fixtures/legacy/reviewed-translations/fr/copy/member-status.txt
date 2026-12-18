@@ -10,18 +10,12 @@
 | `memberStatusCopy.authenticated.rankUnavailable` | Not currently ranked | Pas de rang pour le moment |
 | `memberStatusCopy.authenticated.status` | Status | Statut |
 | `memberStatusCopy.authenticated.statusValues.verified` | Verified | Adresse confirmée |
-| `memberStatusCopy.authenticated.wave` | Your access | Votre accès |
-| `memberStatusCopy.authenticated.earlyAccess` | Early access | Accès anticipé |
-| `memberStatusCopy.authenticated.earlyAccessNotYet` | Not yet | Pas encore |
-| `memberStatusCopy.authenticated.wavePending` | Not assigned yet | Pas encore attribué |
 | `memberStatusCopy.referral.copied` | Referral link copied. | Lien de parrainage copié. |
 | `memberStatusCopy.referral.copy` | Copy referral link | Copier le lien de parrainage |
 | `memberStatusCopy.referral.copyFailed` | Copy failed. Select and copy the link instead. | La copie a échoué. Sélectionnez le lien et copiez-le vous-même. |
 | `memberStatusCopy.referral.heading` | Your referral link | Votre lien de parrainage |
 | `memberStatusCopy.referral.linkLabel` | Referral link | Lien de parrainage |
 | `memberStatusCopy.referral.share` | Share link | Partager le lien |
-| `memberStatusCopy.rewards.heading` | Your coupons | Vos bons de réduction |
-| `memberStatusCopy.rewards.empty` | `` (threshold: number) => `No coupons yet. Your first unlocks at ${threshold} confirmed referrals.` `` | `` (threshold: number) => `Pas encore de bon de réduction. Le premier se débloque à partir de ${threshold} parrainages confirmés.` `` |
 | `memberStatusCopy.preferences.heading` | Preferences | Préférences |
 | `memberStatusCopy.survey.heading` | Update your launch preferences | Mettre à jour vos préférences pour le lancement |
 | `memberStatusCopy.survey.submit` | Save updated preferences | Enregistrer les préférences mises à jour |

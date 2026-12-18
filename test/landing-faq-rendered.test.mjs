@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test, { before } from 'node:test';
 
 import { landingCopy } from '../src/copy/landing.ts';
-import { landingFaq } from '../src/server/referral/ladder-presentation.ts';
+import { landingFaq } from '../src/server/referral/landing-presentation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
 
@@ -50,11 +50,11 @@ function faqSection(body) {
 }
 
 const combinations = [
-  { referral: true, giveaway: true, age13: false, count: 7 },
-  { referral: true, giveaway: false, age13: false, count: 6 },
-  { referral: false, giveaway: true, age13: false, count: 6 },
-  { referral: false, giveaway: false, age13: false, count: 5 },
-  { referral: true, giveaway: true, age13: true, count: 7 },
+  { referral: true, giveaway: true, age13: false, count: 5 },
+  { referral: true, giveaway: false, age13: false, count: 4 },
+  { referral: false, giveaway: true, age13: false, count: 5 },
+  { referral: false, giveaway: false, age13: false, count: 4 },
+  { referral: true, giveaway: true, age13: true, count: 5 },
 ];
 
 for (const { referral, giveaway, age13, count } of combinations) {
@@ -68,7 +68,6 @@ for (const { referral, giveaway, age13, count } of combinations) {
     });
     const section = faqSection(body);
     const expected = landingFaq({
-      referralEnabled: referral,
       giveawayOpen: giveaway,
       rules: giveaway ? currentRules : null,
       boxPolicy: giveaway

@@ -7,17 +7,17 @@
     {
       "id": "short-post",
       "title": "Kort inlägg",
-      "body": "Jag är partner till Valstara. Valstara säljer digitala varor direkt, med Trippelgarantin i ryggen, och väntelistan är öppen. Gå med via min länk och bekräfta din e-postadress, så får du tidig tillgång och en välkomstrabatt på din första beställning: {link} (eller ange koden {code}). Jag kan få provision på det du köper."
+      "body": "Jag är partner till Valstara. Valstara säljer digitala varor direkt, med Trippelgarantin i ryggen, och väntelistan är öppen. Gå med via min länk och bekräfta din e-postadress: {link} (eller ange koden {code}). Jag kan få provision på det du köper."
     },
     {
       "id": "direct-message",
       "title": "Direktmeddelande",
-      "body": "Hej, jag har gått med i Valstaras partnerprogram. Valstara säljer digitala varor direkt, med Trippelgarantin i ryggen. Om du går med i väntelistan via min länk och bekräftar din e-postadress får du tidig tillgång och en välkomstrabatt på din första beställning: {link}\n\nDu kan också ange min kod, {code}, under ”Har du en värvningskod?” i anmälningsformuläret. Jag kan få provision på det du köper."
+      "body": "Hej, jag har gått med i Valstaras partnerprogram. Valstara säljer digitala varor direkt, med Trippelgarantin i ryggen.\n{link}\n\nDu kan också ange min kod, {code}, under ”Har du en värvningskod?” i anmälningsformuläret. Jag kan få provision på det du köper."
     },
     {
       "id": "community-post",
       "title": "Inlägg i en community",
-      "body": "Valstara, som säljer digitala varor direkt med Trippelgarantin i ryggen, har öppnat sin väntelista. Den som går med via min partnerlänk och bekräftar sin e-postadress får tidig tillgång och en välkomstrabatt på sin första beställning.\n\nLänk: {link}\nKod: {code}\n\nSamarbete: jag är partner till Valstara och kan få provision på köp."
+      "body": "Valstara, som säljer digitala varor direkt med Trippelgarantin i ryggen, har öppnat sin väntelista.\n\nLänk: {link}\nKod: {code}\n\nSamarbete: jag är partner till Valstara och kan få provision på köp."
     }
   ]
 }

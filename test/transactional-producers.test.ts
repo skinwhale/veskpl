@@ -136,8 +136,8 @@ async function confirmedEdge(database: DatabasePool, referrerId: string) {
   const edgeId = randomUUID();
   await database.execute({
     text: `INSERT INTO referral_edge
-      (id, referrer_id, referred_id, state, reward_state, confirmed_at)
-      VALUES ($1, $2, $3, 'confirmed', 'settled', $4)`,
+      (id, referrer_id, referred_id, state, confirmed_at)
+      VALUES ($1, $2, $3, 'confirmed', $4)`,
     values: [edgeId, referrerId, referredId, now],
   });
   return edgeId;
@@ -151,8 +151,6 @@ test('each producer has one durable row under concurrent duplicate events and re
     const operations = [
       (connection: Parameters<typeof producer.welcome>[0]) =>
         producer.welcome(connection, id),
-      (connection: Parameters<typeof producer.milestone>[0]) =>
-        producer.milestone(connection, id, 1),
       (connection: Parameters<typeof producer.receipt>[0]) =>
         producer.receipt(connection, id, rules.rulesVersion),
     ];
@@ -165,11 +163,7 @@ test('each producer has one durable row under concurrent duplicate events and re
     const rows = await sendRows(f.owner, id);
     assert.deepEqual(
       rows.map((row) => row.business_key),
-      [
-        `giveaway-receipt:${id}:${rules.rulesVersion}`,
-        `milestone:${id}:1`,
-        `welcome:${id}`,
-      ],
+      [`giveaway-receipt:${id}:${rules.rulesVersion}`, `welcome:${id}`],
     );
     assert.deepEqual(
       rows.map((row) => row.payload),
@@ -178,8 +172,7 @@ test('each producer has one durable row under concurrent duplicate events and re
           rules_version: rules.rulesVersion,
           status_token_id: rows[0]?.payload.status_token_id,
         },
-        { tier: 1, status_token_id: rows[1]?.payload.status_token_id },
-        { status_token_id: rows[2]?.payload.status_token_id },
+        { status_token_id: rows[1]?.payload.status_token_id },
       ],
     );
     for (const row of rows) {
@@ -198,7 +191,7 @@ test('each producer has one durable row under concurrent duplicate events and re
         WHERE subscriber_id = $1 AND purpose = 'status'`,
       values: [id],
     });
-    assert.equal(count?.count, '3');
+    assert.equal(count?.count, '2');
     await assert.rejects(
       f.owner.execute({
         text: `INSERT INTO email_send
@@ -273,48 +266,11 @@ test('verification queues welcome once and renders shared status with member das
     const status = await createReferralService(f.app, { clock }).status(id);
     const view = presentReferralStatus(status);
     for (const field of view.fields) {
-      // The early-access line says the access window in words.
-      if (field.key === 'accessWindow') continue;
       assert.ok(
         rendered.message.text.includes(`${field.label}: ${field.value}`),
       );
     }
     assert.ok(rendered.message.text.includes('/me?t='));
-  } finally {
-    await f.close();
-  }
-});
-
-test('the live confirmation path queues no milestone email once the ladder replaces the tiers (E11.7-03)', async () => {
-  const f = await fixture();
-  try {
-    const id = await subscriber(f.owner);
-    await createReferralService(f.app, { clock }).generateCode(id);
-    const referral = createReferralService(f.app, { clock });
-    // Confirm through the live transition past coupon 1's unlock at 3, the
-    // count that used to award tier 1 and queue its milestone email.
-    for (let index = 0; index < 4; index += 1) {
-      const referredId = await subscriber(f.owner);
-      await f.owner.execute({
-        text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, reward_state)
-          VALUES ($1, $2, $3, 'attributed', 'none')`,
-        values: [randomUUID(), id, referredId],
-      });
-      await referral.confirm(referredId, now);
-    }
-    // The tier the email announced no longer exists, so nothing announces it.
-    assert.deepEqual(await sendRows(f.owner, id), []);
-    const coupons = await f.owner.list<{
-      coupon_number: number;
-      state: string;
-    }>(
-      {
-        text: 'SELECT coupon_number, state FROM referral_coupon WHERE subscriber_id = $1',
-        values: [id],
-      },
-      5,
-    );
-    assert.deepEqual(coupons, [{ coupon_number: 1, state: 'held' }]);
   } finally {
     await f.close();
   }
@@ -385,7 +341,7 @@ test('enabling giveaway.open reconciles the first entry and queues its receipt o
   }
 });
 
-test('queue failure rolls back the status token but commits verification, tier and entry events', async () => {
+test('queue failure rolls back the status token but commits verification and entry events', async () => {
   const f = await fixture();
   try {
     const failing = createTransactionalEmailProducers(f.app, clock, {

@@ -161,7 +161,7 @@ export const partnersCopy = {
       preheader: 'Puoi candidarti per promuovere Valstara con il tuo codice.',
       firstLine: (threshold: number) =>
         `${threshold} persone che hai invitato hanno confermato il loro posto nella lista d'attesa di Valstara.`,
-      body: "Ti invitiamo a candidarti al programma partner di Valstara. I partner promuovono Valstara con il proprio link e il proprio codice, e possono guadagnare una commissione quando apre l'accesso anticipato. Le condizioni sono nella pagina del programma.",
+      body: 'Ti invitiamo a candidarti al programma partner di Valstara. I partner promuovono Valstara con il proprio link e il proprio codice, e possono guadagnare una commissione. Le condizioni sono nella pagina del programma.',
       review:
         'Il link per candidarti compila già il tuo indirizzo email. Chi ha fondato Valstara esamina personalmente ogni candidatura.',
       action: 'Candidati al programma partner',

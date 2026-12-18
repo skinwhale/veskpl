@@ -9,13 +9,9 @@ import test, { after, before } from 'node:test';
 import axe from 'axe-core';
 import { Pool } from 'pg';
 
-import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { verificationCopy } from '../src/copy/verification.ts';
 import { surveyCopy } from '../src/copy/survey.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
-import { accessWindowBands } from '../src/server/referral/config.ts';
-import { earlyAccess } from '../src/server/referral/ladder-presentation.ts';
-import { verificationReferralFigures } from '../src/server/referral/verification-presentation.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import {
@@ -102,12 +98,6 @@ async function createFixture() {
     // Verified members up to the first-members limit, so the next member to
     // verify is placed after it by the real verification order (the order
     // window is write-once and assigned by verification itself).
-    async seedVerifiedMembersUpTo(limit) {
-      await database.query(
-        "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at) SELECT gen_random_uuid(), 'verify-final-seed-' || n || '@example.test', 'verify-final-seed-' || n || '@example.test', 'example.test', 'verified', now() FROM generate_series(1, $1::integer - (SELECT count(*)::integer FROM subscriber WHERE status = 'verified')) n",
-        [limit],
-      );
-    },
     async setFlag(key, enabled) {
       await database.query(
         "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ($1,$2,'e11-5-11q-test') ON CONFLICT (key) DO UPDATE SET enabled=EXCLUDED.enabled",
@@ -479,8 +469,6 @@ function measureLayout(page) {
     probe.remove();
     const panel = document.querySelector('.verification-referral-panel');
     const card = panel?.querySelector('[data-referral-card]') ?? null;
-    const wave = document.querySelector('[data-access-wave]');
-    const hero = document.querySelector('.verification-hero');
     const inset = () => {
       const outer = box(panel);
       const inner = box(card);
@@ -506,16 +494,6 @@ function measureLayout(page) {
         align: getComputedStyle(heading).textAlign,
       })),
       inset: card === null ? null : inset(),
-      wave:
-        wave === null
-          ? null
-          : {
-              ...box(wave),
-              tag: wave.tagName.toLowerCase(),
-              children: wave.children.length,
-              inHero: hero?.contains(wave) ?? false,
-              heroRight: hero === null ? null : box(hero).right,
-            },
     };
   });
 }
@@ -628,13 +606,6 @@ function layoutIssues(layout, label) {
     layout.inset.forEach((value, index) =>
       near(value, inset, `referral card inset ${index + 1}`),
     );
-  }
-  if (layout.wave !== null) {
-    if (layout.wave.tag === 'p' || layout.wave.children !== 0)
-      issues.push(`${label} wave line is not one text element`);
-    if (!layout.wave.inHero) issues.push(`${label} wave line outside the text`);
-    if (layout.wave.right > layout.wave.heroRight + tolerance)
-      issues.push(`${label} wave line overflows the text column`);
   }
   return issues;
 }
@@ -774,7 +745,7 @@ test('the survey result: an invalid option sits under its question, a server err
   assert.deepEqual(issues, []);
 });
 
-test('the flag-off matrix: referral off has no referral card or meter, survey off no survey, both off neither, each on the redesign grid', async () => {
+test('the flag-off matrix: referral off has no referral card, survey off no survey, both off neither, each on the redesign grid', async () => {
   const issues = [];
   try {
     for (const [state, referral, survey] of [
@@ -788,17 +759,10 @@ test('the flag-off matrix: referral off has no referral card or meter, survey of
       const html = await successHtml(fixture.subscribers.main.token);
       assert.equal(/data-referral-card/u.test(html), referral, `${state} card`);
       assert.equal(
-        /data-referral-progress/u.test(html),
-        referral,
-        `${state} meter`,
-      );
-      assert.equal(/data-meter-track/u.test(html), referral, `${state} track`);
-      assert.equal(
         /<form[^>]*data-survey-form/u.test(html),
         survey,
         `${state} survey`,
       );
-      assert.match(html, /data-access-wave/u);
       assert.match(html, /\/me\?t=/u);
       assert.equal(
         html.includes(verificationCopy.completeNext),
@@ -830,213 +794,6 @@ test('the flag-off matrix: referral off has no referral card or meter, survey of
     await restartApp();
   }
   assert.deepEqual(issues, []);
-});
-
-// The figures a page shows, read from it.
-function shownFigures(page) {
-  return page.evaluate(() => {
-    const { document } = globalThis;
-    const progress = document.querySelector('[data-referral-progress]');
-    return {
-      meter: document.querySelector('[data-meter-text]').textContent.trim(),
-      value: progress.getAttribute('value'),
-      max: progress.getAttribute('max'),
-      segments: document.querySelectorAll('.verification-meter__segment')
-        .length,
-      filled: document.querySelectorAll(
-        '.verification-meter__segment.is-filled',
-      ).length,
-      wave: document.querySelector('[data-access-wave]').textContent.trim(),
-      // Named rewrite (D-109): no bars render, in or beside the wave line.
-      bars: document.querySelectorAll(
-        '[data-access-wave] *, .verification-wave__bars',
-      ).length,
-      unlocks: document
-        .querySelector('.verification-unlocks .verification-label')
-        .textContent.trim(),
-      pills: [
-        ...document.querySelectorAll('.verification-unlocks__list .pill'),
-      ].map((pill) => pill.textContent.replace(/\s+/gu, ' ').trim()),
-    };
-  });
-}
-
-// What the page must show for a status, from the shared presentation and
-// the configured ladder. A fixture that verifies among the first 1,000 is in
-// wave 1 by verification order, so its next step promises only a coupon; the
-// not-yet member verifies after them (order window 'wave-2'), so its next
-// step also brings early access.
-function expectedFigures(
-  confirmedReferrals,
-  accessWindow,
-  verificationOrderWindow = 'wave-1',
-) {
-  const status = {
-    accessWindow,
-    confirmedReferrals,
-    giveawayEntries: 0,
-    ownRank: null,
-    referralLink: 'https://valstara.com/?ref=X',
-    subscriberStatus: 'verified',
-    verificationOrderWindow,
-  };
-  const figures = verificationReferralFigures(status);
-  const { line, meter } = figures.ladder;
-  return {
-    meter: line,
-    value: String(meter.progress),
-    max: String(meter.span),
-    segments: meter.span,
-    filled: meter.progress,
-    // Named rewrite (founder-authorised 2026-12-01, D-109): wave 1 in words,
-    // the early-access line /me shows, and no bars.
-    wave: earlyAccess(status).line,
-    bars: 0,
-    unlocks: referralLadderCopy.nextAt(meter.target),
-    pills: [
-      ...(meter.earlyAccessTiming === null
-        ? []
-        : [referralLadderCopy.earlyAccessPill]),
-      ...(meter.coupon === null
-        ? []
-        : [
-            referralLadderCopy.coupon(
-              meter.coupon.number,
-              meter.coupon.percent,
-            ),
-          ]),
-    ],
-  };
-}
-
-test('every figure comes from ReferralService.status and the ladder: count, next step, coupon, wave and the meter', async () => {
-  const { subscriberId, token } = fixture.subscribers.figures;
-  await successHtml(token);
-  for (const [confirmed, wave] of [
-    [0, 'wave-1'],
-    [2, 'wave-3'],
-    [3, 'wave-4'],
-    [20, 'wave-2'],
-  ]) {
-    await fixture.database.query(
-      'UPDATE subscriber SET confirmed_referrals=$2, access_window=$3 WHERE id=$1',
-      [subscriberId, confirmed, wave],
-    );
-    const { context, page } = await openVerify({ token });
-    try {
-      assert.deepEqual(
-        await shownFigures(page),
-        expectedFigures(confirmed, wave),
-        `${confirmed} confirmed in ${wave}`,
-      );
-    } finally {
-      await context.close();
-    }
-  }
-  // Named rewrite (D-109): a member who verifies after the first members
-  // (order window 'wave-2') with fewer confirmed referrals than wave 1's
-  // threshold is told what still qualifies them, and the meter's next step
-  // brings early access.
-  const notYet = fixture.subscribers.notYet;
-  const [firstMembers] = accessWindowBands;
-  await fixture.seedVerifiedMembersUpTo(firstMembers.maximumVerificationOrder);
-  await successHtml(notYet.token);
-  const { rows } = await fixture.database.query(
-    'SELECT verification_order_window FROM subscriber WHERE id=$1',
-    [notYet.subscriberId],
-  );
-  assert.equal(rows[0].verification_order_window, 'wave-2');
-  await fixture.database.query(
-    "UPDATE subscriber SET confirmed_referrals=1, access_window='wave-2' WHERE id=$1",
-    [notYet.subscriberId],
-  );
-  const { context, page } = await openVerify({ token: notYet.token });
-  try {
-    const shown = await shownFigures(page);
-    assert.deepEqual(shown, expectedFigures(1, 'wave-2', 'wave-2'));
-    assert.match(shown.wave, /to get early access/u);
-  } finally {
-    await context.close();
-  }
-});
-
-test('the meter text is exact in every captured frame of the entrance, while the meter fills from 0', async () => {
-  const { subscriberId, token } = fixture.subscribers.figures;
-  // Verified first, so the status set below is the one the page renders,
-  // whichever test ran before this one.
-  await successHtml(token);
-  await fixture.database.query(
-    "UPDATE subscriber SET confirmed_referrals=2, access_window='wave-2' WHERE id=$1",
-    [subscriberId],
-  );
-  const expected = expectedFigures(2, 'wave-2');
-  for (const width of [1440, 390]) {
-    const { context, page } = await openVerify({
-      token,
-      width,
-      motion: true,
-      frozen: true,
-    });
-    try {
-      const frames = [];
-      for (const at of [0, 120, 240, 360, 480, 600]) {
-        frames.push(
-          await page.evaluate((time) => {
-            const { document, getComputedStyle } = globalThis;
-            for (const animation of document.getAnimations()) {
-              if (!(animation.timeline instanceof globalThis.DocumentTimeline))
-                continue;
-              animation.pause();
-              animation.currentTime = time;
-            }
-            const fills = [
-              ...document.querySelectorAll('.verification-meter__fill'),
-            ].map(
-              (fill) =>
-                new globalThis.DOMMatrixReadOnly(
-                  getComputedStyle(fill).transform,
-                ).a,
-            );
-            return {
-              time,
-              meter: document
-                .querySelector('[data-meter-text]')
-                .textContent.trim(),
-              value: document
-                .querySelector('[data-referral-progress]')
-                .getAttribute('value'),
-              wave: document
-                .querySelector('[data-access-wave]')
-                .textContent.trim(),
-              fills,
-            };
-          }, at),
-        );
-      }
-      for (const frame of frames) {
-        assert.equal(frame.meter, expected.meter, `meter at ${frame.time}ms`);
-        assert.equal(frame.value, expected.value, `value at ${frame.time}ms`);
-        assert.equal(frame.wave, expected.wave, `wave at ${frame.time}ms`);
-        assert.equal(frame.fills.length, 2);
-      }
-      // The fill grows from nothing to whole, and is whole by the end.
-      assert.ok(
-        frames[0].fills.every((scale) => scale < 0.05),
-        `start ${frames[0].fills}`,
-      );
-      assert.ok(
-        frames.at(-1).fills.every((scale) => scale === 1),
-        `end ${frames.at(-1).fills}`,
-      );
-      const middle = frames[3].fills;
-      assert.ok(
-        middle.every((scale) => scale > 0 && scale < 1),
-        `middle ${middle}`,
-      );
-    } finally {
-      await context.close();
-    }
-  }
 });
 
 test('the share button renders only where navigator.share exists, at any width, and shares the link with nothing off-origin', async () => {
@@ -1621,7 +1378,7 @@ test('chips and segmented options take the canvas states: rest, hover, selected 
   }
 });
 
-test('the success entrance: tile and check, heading and line, wave badge, then the referral card, within 600ms; text and controls at full opacity from first paint', async () => {
+test('the success entrance: tile and check, heading and line, then the referral card, within 600ms; text and controls at full opacity from first paint', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openVerify({
       width,
@@ -1653,11 +1410,9 @@ test('the success entrance: tile and check, heading and line, wave badge, then t
                   ? 'heading'
                   : element.matches('p')
                     ? 'line'
-                    : element.matches('[data-access-wave]')
-                      ? 'badge'
-                      : element.matches('[data-referral-card]')
-                        ? 'referral'
-                        : element.tagName,
+                    : element.matches('[data-referral-card]')
+                      ? 'referral'
+                      : element.tagName,
               kind: element.getAttribute('data-enter'),
               index: getComputedStyle(element)
                 .getPropertyValue('--enter-index')
@@ -1694,7 +1449,7 @@ test('the success entrance: tile and check, heading and line, wave badge, then t
           ].map(opacity),
           text: [
             ...document.querySelectorAll(
-              '.verification-hero h1, .verification-hero p, [data-access-wave], [data-referral-card] h2, [data-meter-text], .verification-linkbox',
+              '.verification-hero h1, .verification-hero p, [data-referral-card] h2, .verification-linkbox',
             ),
           ].map(opacity),
           survey: document
@@ -1717,7 +1472,6 @@ test('the success entrance: tile and check, heading and line, wave badge, then t
           ['tile', '', '0', 'motion-enter'],
           ['heading', 'shift', '1', 'motion-enter-shift'],
           ['line', 'shift', '1', 'motion-enter-shift'],
-          ['badge', 'shift', '2', 'motion-enter-shift'],
           ['referral', 'shift', '3', 'motion-enter-shift'],
         ],
       );
@@ -1741,8 +1495,6 @@ test('the success entrance: tile and check, heading and line, wave badge, then t
       assert.equal(entrance.check.pathLength, '1');
       assert.equal(Number.parseFloat(entrance.check.offset), 1);
       assert.ok(entrance.check.end <= 600);
-      // The meter fills with the referral card, by 580ms.
-      assert.ok(entrance.fillEnds.every((end) => end === 580));
       // Named rewrite (founder-authorised 2026-12-01, D-109): design rule 5
       // removes the scroll reveals, so neither card carries data-reveal and
       // the page renders none.

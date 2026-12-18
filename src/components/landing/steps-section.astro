@@ -2,7 +2,6 @@
 import Container from '../container.astro';
 import Icon from '../icon.astro';
 import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
-import type { landingReferralProgress } from '../../server/referral/ladder-presentation.ts';
 import { pageCopy } from '../../server/languages/copy.ts';
 
 const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
@@ -10,24 +9,20 @@ const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
 });
 
 interface Props {
-  referralProgress: ReturnType<typeof landingReferralProgress> | null;
+  referralEnabled: boolean;
 }
 
-const { referralProgress } = Astro.props;
+const { referralEnabled } = Astro.props;
 const { how } = landingCopy;
-const headingLine =
-  referralProgress === null ? how.headingLineWithoutReferrals : how.headingLine;
+const headingLine = referralEnabled
+  ? how.headingLine
+  : how.headingLineWithoutReferrals;
 const steps = [
   { title: how.steps[0], line: how.joinLine, kind: 'join' },
   {
     title: how.steps[1],
     line: how.confirmLine,
     kind: 'confirm',
-  },
-  {
-    title: referralProgress === null ? how.inboxHeading : how.steps[2],
-    line: referralProgress?.line ?? how.inboxLine,
-    kind: referralProgress === null ? 'inbox' : 'share',
   },
 ];
 ---
@@ -52,17 +47,6 @@ const steps = [
                       <span class="steps__field">{landingCopy.form.label}</span>
                       <span class="steps__action">{how.illustration.join}</span>
                     </div>
-                  ) : kind === 'share' && referralProgress ? (
-                    <>
-                      <span class="steps__subject">
-                        {referralProgress.label}
-                      </span>
-                      <meter
-                        min="0"
-                        value={referralProgress.count}
-                        max={referralProgress.target}
-                      />
-                    </>
                   ) : (
                     <>
                       <div class="steps__mail">
@@ -71,20 +55,16 @@ const steps = [
                         </span>
                         <span>
                           <span class="steps__subject">
-                            {kind === 'confirm'
-                              ? how.illustration.confirmSubject
-                              : how.illustration.earlyAccessSubject}
+                            {how.illustration.confirmSubject}
                           </span>
                           <span class="steps__sender">
                             {how.illustration.confirmSender}
                           </span>
                         </span>
                       </div>
-                      {kind === 'confirm' && (
-                        <span class="steps__action">
-                          {how.illustration.confirm}
-                        </span>
-                      )}
+                      <span class="steps__action">
+                        {how.illustration.confirm}
+                      </span>
                     </>
                   )}
                 </div>

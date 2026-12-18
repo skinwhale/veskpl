@@ -4,8 +4,6 @@
 | `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods. | Gå med i väntelistan för Valstara, som säljer digitala varor direkt. |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Abonnemang och AI-verktyg till lägre pris |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Gratis att gå med. Du behöver inget betalkort. |
-| `landingCopy.hero.earlyAccess` | `` (members: string, referrals: number) => `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.` `` | `` (members: string, referrals: number) => `Tidig tillgång för de första ${members} medlemmarna, eller för alla som får ${referrals} ${referrals === 1 ? 'vän' : 'vänner'} att gå med.` `` |
-| `landingCopy.hero.earlyAccessWithoutReferrals` | `` (members: string) => `Early access for the first ${members} members.` `` | `` (members: string) => `Tidig tillgång för de första ${members} medlemmarna.` `` |
 | `landingCopy.form.label` | Email address | E-postadress |
 | `landingCopy.form.placeholder` | you@example.com | du@example.com |
 | `landingCopy.form.submit` | Join the waitlist | Gå med i väntelistan |
@@ -16,39 +14,13 @@
 | `landingCopy.how.headingLineWithoutReferrals` | Then watch for our email. | Håll sedan utkik efter vårt mejl. |
 | `landingCopy.how.steps[0]` | Enter your email address | Ange din e-postadress |
 | `landingCopy.how.steps[1]` | Confirm your email | Bekräfta din e-postadress |
-| `landingCopy.how.steps[2]` | Share your link | Dela din länk |
 | `landingCopy.how.joinLine` | Joining is free. No credit card and no password. | Det är gratis att gå med. Inget betalkort och inget lösenord. |
 | `landingCopy.how.confirmLine` | Follow the link in our email to confirm your place. | Klicka på länken i vårt mejl för att bekräfta din plats. |
-| `landingCopy.how.shareLine` | `` (target: number, members: string) => `Not in the first ${members}? Refer ${target} ${target === 1 ? 'friend who confirms' : 'friends who confirm'} and you get early access too.` `` | `` (target: number, members: string) => `Inte bland de första ${members}? Värva ${target} ${target === 1 ? 'vän som bekräftar' : 'vänner som bekräftar'} så får du också tidig tillgång.` `` |
-| `landingCopy.how.inboxHeading` | Watch your inbox | Håll koll på inkorgen |
-| `landingCopy.how.inboxLine` | We email you when early access opens. | Vi mejlar dig när den tidiga tillgången öppnar. |
 | `landingCopy.how.illustration.join` | Join | Gå med |
 | `landingCopy.how.illustration.confirmSubject` | Confirm your place | Bekräfta din plats |
 | `landingCopy.how.illustration.confirmSender` | Valstara waitlist | Valstaras väntelista |
 | `landingCopy.how.illustration.confirm` | Confirm | Bekräfta |
-| `landingCopy.how.illustration.progress` | `` (count: number, target: number) => `${count} of ${target} friends confirmed` `` | `` (count: number, target: number) => `${count} av ${target} vänner har bekräftat` `` |
-| `landingCopy.how.illustration.earlyAccessSubject` | Early access is open | Den tidiga tillgången har öppnat |
 | `landingCopy.rewards.heading` | Rewards for members. | Belöningar för medlemmar. |
-| `landingCopy.rewards.supporting.referrals` | `` (discount: DiscountRange) => `Everyone gets ${percentRange(discount)} off retail prices. Refer friends to get even more.` `` | `` (discount: DiscountRange) => `Alla får ${percentRange(discount)} rabatt på ordinarie pris. Värva vänner för att få ännu mer.` `` |
-| `landingCopy.rewards.supporting.referralsWithoutOffers` | Refer friends to get early access and extra discounts. | Värva vänner för att få tidig tillgång och extra rabatter. |
-| `landingCopy.rewards.supporting.giveaway` | Early access and a giveaway. | Tidig tillgång och en utlottning. |
-| `landingCopy.rewards.supporting.access` | Early access. | Tidig tillgång. |
-| `landingCopy.rewards.accessHeading` | Get early access | Få tidig tillgång |
-| `landingCopy.rewards.accessLine` | There are two ways to order before the public launch. You only need one. | Du kan beställa före den officiella lanseringen på två sätt. Det räcker med ett. |
-| `landingCopy.rewards.accessLineAlone` | Order before the public launch. | Beställ före den officiella lanseringen. |
-| `landingCopy.rewards.firstMembers` | `` (members: string) => `Be one of the first ${members} members` `` | `` (members: string) => `Bli en av de första ${members} medlemmarna` `` |
-| `landingCopy.rewards.firstMembersLine` | Join and confirm your email. | Gå med och bekräfta din e-postadress. |
-| `landingCopy.rewards.or` | or | eller |
-| `landingCopy.rewards.referralAccess` | `` (count: number) => count === 1 ? 'Refer 1 friend' : `Refer ${count} friends` `` | `` (count: number) => count === 1 ? 'Värva 1 vän' : `Värva ${count} vänner` `` |
-| `landingCopy.rewards.referralAccessLine` | They join with your link and confirm their email. | De går med via din länk och bekräftar sin e-postadress. |
-| `landingCopy.rewards.couponHeading` | `` (maximum: number) => `Up to ${maximum}% extra off` `` | `` (maximum: number) => `Upp till ${maximum}\u00a0% extra rabatt` `` |
-| `landingCopy.rewards.couponLine` | Refer friends to earn coupons on top of our already discounted prices. | Värva vänner och få kuponger som gäller ovanpå våra redan sänkta priser. |
-| `landingCopy.rewards.couponEquation.price` | Our discounted price | Vårt sänkta pris |
-| `landingCopy.rewards.couponEquation.coupon` | `` (maximum: number) => `Coupon, up to ${maximum}% off` `` | `` (maximum: number) => `Kupong, upp till ${maximum}\u00a0% rabatt` `` |
-| `landingCopy.rewards.couponEquation.total` | You pay even less | Du betalar ännu mindre |
-| `landingCopy.rewards.couponScale` | Confirmed referrals | Bekräftade värvningar |
-| `landingCopy.rewards.couponStep` | `` (count: number, percent: string) => `${percent} at ${count} confirmed referrals` `` | `` (count: number, percent: string) => `${percent} vid ${count} bekräftade värvningar` `` |
-| `landingCopy.rewards.couponAt` | `` (count: number) => `${count} referrals` `` | `` (count: number) => `${count} värvningar` `` |
 | `landingCopy.rewards.prize` | `` (rules: Pick<RulesRevision, 'prizeCount' \| 'prizeApproxRetailValueEur'>) => `${rules.prizeCount} ${rules.prizeCount === 1 ? 'bundle' : 'bundles'} worth about €${rules.prizeApproxRetailValueEur.toLocaleString('en-US')} each` `` | `` (rules: Pick<RulesRevision, 'prizeCount' \| 'prizeApproxRetailValueEur'>) => `${rules.prizeCount} ${rules.prizeCount === 1 ? 'paket värt' : 'paket värda'} cirka ${rules.prizeApproxRetailValueEur.toLocaleString('sv-SE')}\u00a0€ vardera` `` |
 | `landingCopy.rewards.draw` | `` (date: string) => `Draw on ${date}` `` | `` (date: string) => `Dragning den ${date}` `` |
 | `landingCopy.rewards.legacyEntries` | 1 entry when you verify, 1 more for each friend who verifies. | 1 lott när du bekräftar, och 1 till för varje vän som bekräftar. |
@@ -67,33 +39,14 @@
 | `landingCopy.faq.line` | Can't find your answer? Email us. We read every message. | Hittar du inte svaret? Mejla oss. Vi läser varje meddelande. |
 | `landingCopy.faq.emailAction` | Email support | Mejla kundtjänst |
 | `landingCopy.faq.questions.launch` | When does Valstara open? | När öppnar Valstara? |
-| `landingCopy.faq.questions.earlyAccess` | Who gets early access? | Vem får tidig tillgång? |
-| `landingCopy.faq.questions.coupons` | How do the coupons work? | Hur fungerar kupongerna? |
 | `landingCopy.faq.questions.giveaway` | How does the giveaway work? | Hur fungerar utlottningen? |
 | `landingCopy.faq.questions.cost` | What does it cost to join? | Vad kostar det att gå med? |
 | `landingCopy.faq.questions.email` | What do you do with my email? | Vad gör ni med min e-postadress? |
 | `landingCopy.faq.questions.leave` | Can I leave the waitlist? | Kan jag lämna väntelistan? |
-| `landingCopy.faq.answers.launch` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Early access opens on ${dates.earlyAccess}. The public launch is on ${dates.publicLaunch}. Join the waitlist and we'll email you when the store opens.` `` | `` (dates: { earlyAccess: string; publicLaunch: string }) => `Den tidiga tillgången öppnar den ${dates.earlyAccess}. Den officiella lanseringen sker den ${dates.publicLaunch}. Gå med i väntelistan så mejlar vi dig när butiken öppnar.` `` |
-| `landingCopy.faq.answers.earlyAccess` | `` (members: number) => `The first ${members.toLocaleString('en-US')} members to join and confirm their email.` `` | `` (members: number) => `De första ${members.toLocaleString('sv-SE')} medlemmarna som går med och bekräftar sin e-postadress.` `` |
-| `landingCopy.faq.answers.earlyAccessReferrals` | `` (threshold: number) => `You can also get in by referring ${threshold} friends who confirm. You only need one of the two.` `` | `` (threshold: number) => `Du kan också komma in genom att värva ${threshold} vänner som bekräftar. Det räcker med ett av de två sätten.` `` |
-| `landingCopy.faq.answers.couponsFirst` | `` (threshold: number, percent: number) => `${threshold} confirmed referrals earn Coupon 1: ${percent}% extra off.` `` | `` (threshold: number, percent: number) => `${threshold} bekräftade värvningar ger Kupong 1: ${percent}\u00a0% extra rabatt.` `` |
+| `landingCopy.faq.answers.launch` | `` (month: string) => `The public launch is in ${month}. Join the waitlist and we'll email you when the store opens.` `` | `` (month: string) => `Den officiella lanseringen sker i ${month}. Gå med i väntelistan så mejlar vi dig när butiken öppnar.` `` |
 | `landingCopy.faq.answers.giveaway` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} There are ${prizeCount} prizes, each a bundle of digital goods worth approximately €${valueEur.toLocaleString('en-US')}. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.` `` | `` (entry: string, prizeCount: number, valueEur: number) => `${entry} Det finns ${prizeCount} vinster, och varje vinst är ett paket digitala varor värt cirka ${valueEur.toLocaleString('sv-SE')}\u00a0€. Inget köp krävs, du måste vara 18 år eller äldre, och det är en vinst per person. Se reglerna för utlottningen.` `` |
 | `landingCopy.faq.answers.cost` | Nothing. Joining the waitlist is free, and you do not need a credit card. | Ingenting. Det är gratis att gå med i väntelistan, och du behöver inget betalkort. |
 | `landingCopy.faq.answers.email` | We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it. | Vi sparar den för att hantera din plats på väntelistan och skicka din bekräftelselänk och nyheter om lanseringen. Våra e-postleverantörer behandlar den för att leverera de mejlen. Vår integritetspolicy förklarar hur vi använder och sparar den. |
 | `landingCopy.faq.answers.leave` | Yes. Every email we send carries a one-click unsubscribe. | Ja. Varje mejl vi skickar har en länk där du avregistrerar dig med ett klick. |
 | `landingCopy.final.headingWithoutOffers` | Join the Valstara waitlist | Gå med i Valstaras väntelista |
-| `landingCopy.final.launch` | `` (publicLaunch: string) => `We open to everyone on ${publicLaunch}. Join and we'll email you.` `` | `` (publicLaunch: string) => `Vi öppnar för alla den ${publicLaunch}. Gå med så mejlar vi dig.` `` |
-
-## Helpers the Swedish templates use
-
-These declarations sit at the top of the Swedish module, outside the exported copy, exactly as below.
-
-```ts
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}\u00a0%`;
-```
+| `landingCopy.final.launch` | `` (month: string) => `We open to everyone in ${month}. Join and we'll email you.` `` | `` (month: string) => `Vi öppnar för alla i ${month}. Gå med så mejlar vi dig.` `` |

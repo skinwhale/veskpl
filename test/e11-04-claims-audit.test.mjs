@@ -6,7 +6,6 @@ import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DomUtils } from 'htmlparser2';
 import { landingCopy } from '../src/copy/landing.ts';
-import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { giveawayCard, renderLanding } from './helpers/landing-render.mjs';
 import {
@@ -22,7 +21,6 @@ import { fixtureLanguage } from './helpers/language-fixture.mjs';
 import { publishedLanguages } from '../src/server/languages/config.ts';
 import { languagePath } from '../src/server/languages/routes.ts';
 import { formatLanguageDate } from '../src/server/languages/locale.ts';
-import { launchDates } from '../src/server/referral/ladder-presentation.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const currentVersion = 'VAL-GW-LAUNCH-20261126-r1';
@@ -320,154 +318,6 @@ test('landing data claim names email processors without promising exclusive proc
 test('the landing has no final banner', async () => {
   const { body } = await renderLanding();
   assert.doesNotMatch(body, /data-final-banner=|class="[^"]*landing-final__/u);
-});
-
-test('E11.5-12: every rendered reward figure matches the referral configuration and its documented source', async () => {
-  const { accessWindowBands, couponLadder, waveOneReferralThreshold } =
-    await import('../src/server/referral/config.ts');
-  const { landingLadder, ladderProgress } =
-    await import('../src/server/referral/ladder-presentation.ts');
-  const referral = await readFile(
-    join(root, 'test/fixtures/legacy/referral-coupon-ladder.txt'),
-    'utf8',
-  );
-  // The founder's coupon ladder (2026-11-17), as configuration and as the
-  // referral module records it; E11.7-03 retired the tier-1 discount (D-047).
-  assert.deepEqual(couponLadder, {
-    unlocks: [3, 21, 39],
-    stepReferrals: 3,
-    stepPercent: 5,
-    maximumPercent: 30,
-    publicLaunchDate: '2027-12-12',
-    expiryYears: 5,
-  });
-  const [first, second, third] = couponLadder.unlocks;
-  assert.ok(
-    referral.includes(
-      `Coupons unlock at ${first}, ${second} and ${third} confirmed, non-voided referrals, start at ${couponLadder.stepPercent}%, rise ${couponLadder.stepPercent}% every ${couponLadder.stepReferrals} referrals and stop at ${couponLadder.maximumPercent}%`,
-    ),
-    'the referral module states the ladder',
-  );
-  assert.ok(
-    referral.includes(
-      `**Coupon ladder** (\`couponLadder\`): unlocks at \`[${couponLadder.unlocks.join(', ')}]\` (one coupon each), \`stepReferrals = ${couponLadder.stepReferrals}\`, \`stepPercent = ${couponLadder.stepPercent}\`, \`maximumPercent = ${couponLadder.maximumPercent}\`, \`publicLaunchDate = '${couponLadder.publicLaunchDate}'\`, \`expiryYears = ${couponLadder.expiryYears}\``,
-    ),
-    'the referral module records the configured figures',
-  );
-  assert.doesNotMatch(
-    referral,
-    /qualification deadline 90 days after store launch/u,
-  );
-  assert.doesNotMatch(
-    referral,
-    /\(15% \/ 25%\) are \*\*confirmed production values\*\*/u,
-  );
-  // E11.7-04 (D-047): the landing card states the coupon ladder and wave 1
-  // from the same configuration, and nothing states the retired tier.
-  assert.equal(waveOneReferralThreshold, 3);
-
-  const { body } = await renderLanding();
-  // What a reader sees: the page's text, without its styles and scripts,
-  // whose percentages are geometry rather than claims.
-  const visible = body
-    .replace(/<(style|script)\b[\s\S]*?<\/\1>/gu, ' ')
-    .replace(/<[^>]+>/gu, ' ')
-    .replace(/\s+/gu, ' ');
-  // The founder fixed early access on 12 September 2027 (2026-12-12): the
-  // page names that date, as configured, and no other early-access date.
-  const earlyAccessSentence = `Early access opens on ${launchDates().earlyAccess}.`;
-  assert.equal(earlyAccessSentence, 'Early access opens on 12 September 2027.');
-  assert.ok(visible.includes(earlyAccessSentence));
-  assert.doesNotMatch(
-    visible.replaceAll(earlyAccessSentence, ' '),
-    /early access (?:opens |starts )?(?:in|from|on) [^.!?]*20\d\d/iu,
-  );
-  const row = (name) => {
-    const match = new RegExp(
-      `<article\\b[^>]*data-reward-row="${name}"[^>]*>([\\s\\S]*?)</article>`,
-      'u',
-    ).exec(body)?.[1];
-    assert.ok(match, `rendered ${name} row`);
-    return match;
-  };
-  const access = row('access');
-  const waveOne = accessWindowBands.find(({ window }) => window === 'wave-1');
-  assert.equal(waveOne?.maximumVerificationOrder, 1_000);
-  // Either way gets in; no wave is named to a visitor.
-  assert.ok(
-    access.includes(
-      `Be one of the first ${waveOne.maximumVerificationOrder.toLocaleString('en-US')} members`,
-    ),
-  );
-  assert.ok(access.includes(`Refer ${waveOneReferralThreshold} friends`));
-  assert.ok(access.includes('You only need one.'));
-  assert.doesNotMatch(visible, /\bwave[ -]1\b/iu);
-
-  // The card names the most a coupon is worth and its first-order condition;
-  // the question states every step and the expiry.
-  const coupon = row('referral');
-  const ladder = landingLadder();
-  assert.ok(
-    coupon.includes(referralLadderCopy.landing.condition),
-    referralLadderCopy.landing.condition,
-  );
-  assert.ok(coupon.includes(`Up to ${couponLadder.maximumPercent}% extra off`));
-  assert.ok(coupon.includes('already discounted prices'));
-  for (const sentence of [ladder.steps, ladder.moreCoupons, ladder.held])
-    assert.ok(visible.includes(sentence), sentence);
-  assert.ok(
-    visible.includes(
-      `${first} confirmed referrals earn Coupon 1: ${couponLadder.stepPercent}% extra off.`,
-    ),
-  );
-  assert.ok(
-    visible.includes(
-      `${couponLadder.stepPercent}% every ${couponLadder.stepReferrals} more confirmed referrals, up to ${couponLadder.maximumPercent}%`,
-    ),
-  );
-  assert.ok(visible.includes(`at ${second} and ${third}`));
-  assert.ok(
-    visible.includes(
-      `first order, for ${couponLadder.expiryYears} years after launch`,
-    ),
-  );
-  // The retired reward is stated nowhere a reader can see.
-  assert.doesNotMatch(
-    visible,
-    /15% off|launch discount|move up an access wave|Tier \d|within \d+ days after/iu,
-  );
-  // The held condition, wherever a surface states it: the first order and
-  // the configured expiry, never the retired 90-day window.
-  const ladderCopy = await readFile(
-    join(root, 'src/copy/referral-ladder.ts'),
-    'utf8',
-  );
-  assert.match(
-    ladderCopy,
-    /places their first order, and last \$\{expiryYears\} years after launch/u,
-  );
-  assert.match(
-    ladderCopy,
-    /places a first order, for \$\{expiryYears\} years after launch/u,
-  );
-  for (const path of [
-    'src/copy/landing.ts',
-    'src/copy/verification.ts',
-    'src/copy/member-status.ts',
-    'src/copy/email.ts',
-    'src/copy/referral-ladder.ts',
-  ]) {
-    const source = await readFile(join(root, path), 'utf8');
-    assert.doesNotMatch(
-      source,
-      /within \d+ days after (?:store )?launch/u,
-      path,
-    );
-  }
-  assert.match(
-    ladderProgress(first).held,
-    new RegExp(`first order, and last ${couponLadder.expiryYears} years`, 'u'),
-  );
 });
 
 function claimSections(html) {

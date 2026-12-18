@@ -2,14 +2,6 @@
 
 import type { RulesRevision } from '../../../server/giveaway/rules.ts';
 
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}%`;
-
 function plural(n: number, one: string, few: string, many: string): string {
   if (n === 1) return one;
   const lastDigit = n % 10;
@@ -17,6 +9,29 @@ function plural(n: number, one: string, few: string, many: string): string {
   return lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14)
     ? few
     : many;
+}
+
+const locativeMonths: Readonly<Record<string, string>> = {
+  styczeń: 'styczniu',
+  luty: 'lutym',
+  marzec: 'marcu',
+  kwiecień: 'kwietniu',
+  maj: 'maju',
+  czerwiec: 'czerwcu',
+  lipiec: 'lipcu',
+  sierpień: 'sierpniu',
+  wrzesień: 'wrześniu',
+  październik: 'październiku',
+  listopad: 'listopadzie',
+  grudzień: 'grudniu',
+};
+
+function locativeMonth(month: string): string {
+  const [name, year] = month.split(' ');
+  if (name === undefined || !Object.hasOwn(locativeMonths, name)) {
+    throw new RangeError('Unknown Polish launch month.');
+  }
+  return `${locativeMonths[name]} ${year}`;
 }
 
 export const landingCopy = {
@@ -28,10 +43,6 @@ export const landingCopy = {
   hero: {
     headingWithoutOffers: 'Subskrypcje i narzędzia AI w niższych cenach',
     note: 'Zapis jest bezpłatny. Nie potrzebujesz karty płatniczej.',
-    earlyAccess: (members: string, referrals: number) =>
-      `Wcześniejszy dostęp dla pierwszych ${members} zapisanych osób albo dla każdego, kto namówi do zapisu ${referrals} ${plural(referrals, 'osobę', 'osoby', 'osób')}.`,
-    earlyAccessWithoutReferrals: (members: string) =>
-      `Wcześniejszy dostęp dla pierwszych ${members} zapisanych osób.`,
   },
   form: {
     label: 'Adres e-mail',
@@ -46,63 +57,20 @@ export const landingCopy = {
     heading: 'Dołącz w dwóch krokach.',
     headingLine: 'Potem udostępnij swój link i zdobywaj nagrody.',
     headingLineWithoutReferrals: 'Potem wypatruj naszego e-maila.',
-    steps: [
-      'Wpisz adres e-mail',
-      'Potwierdź adres e-mail',
-      'Udostępnij swój link',
-    ],
+    steps: ['Wpisz adres e-mail', 'Potwierdź adres e-mail'],
     joinLine:
       'Zapis jest bezpłatny. Nie potrzebujesz karty płatniczej ani hasła.',
     confirmLine:
       'Kliknij link w naszym e-mailu, aby potwierdzić swoje miejsce.',
-    shareLine: (target: number, members: string) =>
-      `Nie ma cię wśród pierwszych ${members}? Poleć ${target} ${plural(target, 'osobę, która potwierdzi adres', 'osoby, które potwierdzą adres', 'osób, które potwierdzą adres')}, a ty też dostaniesz wcześniejszy dostęp.`,
-    inboxHeading: 'Sprawdzaj skrzynkę',
-    inboxLine: 'Napiszemy do ciebie, gdy ruszy wcześniejszy dostęp.',
     illustration: {
       join: 'Dołącz',
       confirmSubject: 'Potwierdź swoje miejsce',
       confirmSender: 'Lista oczekujących Valstara',
       confirm: 'Potwierdź',
-      progress: (count: number, target: number) =>
-        `Potwierdzone polecenia: ${count} z ${target}`,
-      earlyAccessSubject: 'Wcześniejszy dostęp jest otwarty',
     },
   },
   rewards: {
     heading: 'Nagrody dla osób zapisanych.',
-    supporting: {
-      referrals: (discount: DiscountRange) =>
-        `Każdy kupuje o ${percentRange(discount)} taniej niż po oficjalnych cenach. Polecaj znajomych, a zyskasz jeszcze więcej.`,
-      referralsWithoutOffers:
-        'Polecaj znajomych, aby dostać wcześniejszy dostęp i dodatkowe zniżki.',
-      giveaway: 'Wcześniejszy dostęp i losowanie nagród.',
-      access: 'Wcześniejszy dostęp.',
-    },
-    accessHeading: 'Zdobądź wcześniejszy dostęp',
-    accessLine:
-      'Zamówienie przed oficjalnym startem możesz złożyć na dwa sposoby. Wystarczy jeden.',
-    accessLineAlone: 'Zamawiaj przed oficjalnym startem.',
-    firstMembers: (members: string) =>
-      `Znajdź się wśród pierwszych ${members} zapisanych osób`,
-    firstMembersLine: 'Dołącz i potwierdź adres e-mail.',
-    or: 'albo',
-    referralAccess: (count: number) =>
-      `Poleć ${count} ${plural(count, 'osobę', 'osoby', 'osób')}`,
-    referralAccessLine:
-      'Polecone osoby dołączają przez twój link i potwierdzają swój adres e-mail.',
-    couponHeading: (maximum: number) => `Do ${maximum}% dodatkowej zniżki`,
-    couponLine:
-      'Polecaj znajomych i zdobywaj kupony, które działają na nasze i tak już obniżone ceny.',
-    couponEquation: {
-      price: 'Nasza obniżona cena',
-      coupon: (maximum: number) => `Kupon, do ${maximum}% zniżki`,
-      total: 'Płacisz jeszcze mniej',
-    },
-    couponScale: 'Potwierdzone polecenia',
-    couponStep: (count: number, percent: string) =>
-      `${percent} po ${count} potwierdzonych poleceniach`,
-    couponAt: (count: number) => `Poleceń: ${count}`,
     prize: (
       rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
     ) =>
@@ -134,22 +102,15 @@ export const landingCopy = {
     emailAction: 'Napisz do obsługi klienta',
     questions: {
       launch: 'Kiedy rusza sklep Valstara?',
-      earlyAccess: 'Kto dostanie wcześniejszy dostęp?',
-      coupons: 'Jak działają kupony?',
       giveaway: 'Jak działa losowanie nagród?',
       cost: 'Ile kosztuje zapis?',
       email: 'Co robicie z moim adresem e-mail?',
       leave: 'Czy mogę zrezygnować z listy oczekujących?',
     },
     answers: {
-      launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
-        `Wcześniejszy dostęp ruszy ${dates.earlyAccess}. Oficjalny start nastąpi ${dates.publicLaunch}. Dołącz do listy oczekujących, a napiszemy do ciebie, gdy otworzymy sklep.`,
-      earlyAccess: (members: number) =>
-        `Pierwszych ${members.toLocaleString('pl-PL')} osób, które dołączą i potwierdzą adres e-mail.`,
-      earlyAccessReferrals: (threshold: number) =>
-        `Wcześniejszy dostęp dostaniesz też po ${threshold} potwierdzonych poleceniach. Wystarczy jeden z tych dwóch sposobów.`,
-      couponsFirst: (threshold: number, percent: number) =>
-        `Po ${threshold} potwierdzonych poleceniach dostajesz Kupon 1: ${percent}% dodatkowej zniżki.`,
+      // FOUNDER-INPUT P-002
+      launch: (month: string) =>
+        `Oficjalny start nastąpi w ${locativeMonth(month)}. Dołącz do listy oczekujących, a napiszemy do ciebie, gdy otworzymy sklep.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
         `${entry} Nagród do wygrania: ${prizeCount}. Każda to pakiet dóbr cyfrowych o wartości około ${valueEur.toLocaleString('pl-PL')}\u00a0€. Zakup nie jest wymagany, trzeba mieć ukończone 18 lat, jedna nagroda na osobę. Zobacz regulamin losowania.`,
       cost: 'Nic. Zapis na listę oczekujących jest bezpłatny i nie potrzebujesz karty płatniczej.',
@@ -161,7 +122,8 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: 'Dołącz do listy oczekujących Valstara',
-    launch: (publicLaunch: string) =>
-      `Otwieramy się dla wszystkich ${publicLaunch}. Dołącz, a napiszemy do ciebie.`,
+    // FOUNDER-INPUT P-002
+    launch: (month: string) =>
+      `Otwieramy się dla wszystkich w ${locativeMonth(month)}. Dołącz, a napiszemy do ciebie.`,
   },
 } as const;

@@ -41,20 +41,20 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-023 | `/r/{CODE}` link (`src/pages/r/[code].ts`) | KEEP | Server-side, signed | [main: specs §2.2] | E4-05 |
 | CI-024 | Edge `attributed` → `confirmed` on verification | CHANGE | Confirmed when the friend completes Steam sign-in **and** verified e-mail | [BP §8.4] | E4-05 |
 | CI-025 | Admin void / unvoid of a referral | KEEP | — | [BP §8.4] (anti-abuse) | E8-01 |
-| CI-026 | Milestone ladder and tiers | REMOVE | Velskins has no referral tiers | [BP §8.4] | E2-03 |
-| CI-027 | Referral coupons, coupon ladder, welcome discounts 10/15/20 %, retained partner entitlements | REMOVE | Velskins pays partners commission on the marketplace; no discounts | [BP §5, §8.5] | E2-03 |
-| CI-028 | Reward gating until a first store order (ADR-012 invariant) | REMOVE | No rewards to gate; the invariant "nothing counts unverified" stays | [BP §8.4] | E2-03 |
-| CI-029 | Referral reminder line in the welcome e-mail (`email.referred_welcome_line`) | REMOVE | No source | — | E2-03 |
+| CI-026 | Milestone ladder and tiers | REMOVE | Velskins has no referral tiers. Migration 0080 drops the award table and subscriber tier. | [BP §8.4] | E2-03 |
+| CI-027 | Referral coupons, coupon ladder, welcome discounts 10/15/20 %, retained partner entitlements | REMOVE | Velskins pays partners commission on the marketplace. Migration 0080 drops coupons, discount data and retained entitlements. | [BP §5, §8.5] | E2-03 |
+| CI-028 | Reward gating until a first store order (ADR-012 invariant) | REMOVE | No rewards to gate; the invariant "nothing counts unverified" stays. The order-based reward gating code is removed. | [BP §8.4] | E2-03 |
+| CI-029 | Referral reminder line in the welcome e-mail (`email.referred_welcome_line`) | REMOVE | The welcome reminder and its flag are removed. | — | E2-03 |
 | CI-030 | Referral link on `/me` | CHANGE | Signed-in member page | [mock-up 07] | E5-14 |
 
 ### 1.3 Launch, early access, countdown
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-035 | Early access, access windows by referral count (`src/server/referral/config.ts`, copy) | REMOVE | No early access; one launch | [BP §1, §13] | E2-03 |
-| CI-036 | Two launch dates in copy (early access Sep 2027, launch Dec 2027) | CHANGE | "Launching July 2027". E2-03 owns the two-date lines in `src/copy/landing.ts`; E4-10 removes any second date left elsewhere | [BP §1], [BG §9.2] | E2-03, E4-10 |
+| CI-035 | Early access, access windows by referral count (`src/server/referral/config.ts`, copy) | REMOVE | One launch. Access windows and their presentation are removed. | [BP §1, §13] | E2-03 |
+| CI-036 | Two launch dates in copy (early access Sep 2027, launch Dec 2027) | CHANGE | "Launching July 2027". E2-03 owns the two-date lines in `src/copy/landing.ts`; E4-10 removes any second date left elsewhere. The landing FAQ and closing line read July 2027 from the launch month setting. | [BP §1], [BG §9.2] | E2-03, E4-10 |
 | CI-037 | Countdown | NEW | Days/hours/minutes/seconds to `launch.at`; hidden while empty | [BG §4.2], [mock-up 01], [OQ PL-OQ-03] | E4-10, E5-02 |
-| CI-038 | `couponLadder.publicLaunchDate` | CHANGE | Becomes `launch.at` in the settings registry. E2-03 deletes it with the coupon ladder, and the launch copy reads `launch.month`; the countdown reads `launch.at` (E4-10) | [BP §1] | E1-05, E2-03, E4-10 |
+| CI-038 | `couponLadder.publicLaunchDate` | CHANGE | Becomes `launch.at` in the settings registry. E2-03 deletes it with the coupon ladder, and the launch copy reads `launch.month`; the countdown reads `launch.at` (E4-10). | [BP §1] | E1-05, E2-03, E4-10 |
 
 ### 1.4 Leaderboard and campaigns
 
@@ -119,7 +119,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-077 | Sender domains `send.valstara.com`, `mail.valstara.com`, sender names | REBRAND | Settings `email.transactionalDomain`, `email.broadcastDomain` | [BG §2.5], [OQ PL-OQ-14] | E7-01 |
 | CI-078 | E-mail layout and template copy | REBRAND | BG voice and tokens | [BG §4, §6] | E7-01 |
 | CI-079 | `verification_test`, `verification_reminder`, `welcome` | REBRAND | Welcome carries the referral link and entry count | [BP §8.4] | E7-02 |
-| CI-080 | `milestone_reached` | REMOVE | No tiers | [BP §8.4] | E2-03 |
+| CI-080 | `milestone_reached` | REMOVE | Migration 0080 marks queued messages failed and preserves send history. | [BP §8.4] | E2-03 |
 | CI-081 | Weekly campaign update | CHANGE | Countdown, entries, partner and campaign news; communication increasing toward July | [BP §8.4] | E7-03 |
 | CI-082 | Founder note in the weekly update (`email.weekly_note`) | REBRAND | Flag off by default | [BG §3.1] ("Named founders") | E7-03 |
 | CI-083 | IMAP seed tests | KEEP | Seed mailboxes are founder setup | — | E7-01 |
@@ -218,7 +218,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-160 | Validated environment (`src/server/config.ts`), names `VALSTARA_*` | REBRAND | `VELSKINS_*` | — | E1-01 |
 | CI-161 | Campaign configuration files and constants | CHANGE | The Velskins settings registry | [`config/settings-registry.md`](config/settings-registry.md) | E1-05 |
-| CI-162 | Flag registry (17 flags) | CHANGE | Remove price, offer, language, trust-ledger, survey, age and welcome-line flags; add `comparison.enabled` | [`features/README.md`](features/README.md) | E2-01, E2-02, E2-03, E2-05, E2-06, E2-07, E4-11 |
+| CI-162 | Flag registry (17 flags) | CHANGE | Remove price, offer, language, trust-ledger, survey, age and welcome-line flags; add `comparison.enabled`. E2-03 removes the welcome-line flag. | [`features/README.md`](features/README.md) | E2-01, E2-02, E2-03, E2-05, E2-06, E2-07, E4-11 |
 | CI-163 | `config/utm-convention.json` | KEEP | — | — | E9-01 |
 | CI-164 | `.env.example` | NEW | Placeholders only | Brief rule 7 | E1-01 |
 | CI-165 | `infra/ENV.md` | REBRAND | — | — | E1-01 |
@@ -231,7 +231,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-171 | `verification_token` | KEEP | — | — | E4-02 |
 | CI-172 | `referral_code` | CHANGE | Main format | [main: specs §1] | E4-04 |
 | CI-173 | `referral_edge` | CHANGE | Referred SteamID64 unique | [TD §15] | E4-05 |
-| CI-174 | `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | REMOVE | — | [BP §8.4] | E2-03 |
+| CI-174 | `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | REMOVE | Migration 0080 drops all three tables. | [BP §8.4] | E2-03 |
 | CI-175 | `partner`, `partner_form_intake` | CHANGE | Kinds, Steam link, fields per PL-OQ-17 | [main: specs §1] | E2-04, E4-06 |
 | CI-176 | `partner_leaderboard_snapshot`, `partner_leaderboard_rank`, `leaderboard_snapshot`, `leaderboard_served_snapshot` | CHANGE | One referral leaderboard | [OQ PL-OQ-07] | E4-12 |
 | CI-177 | `survey_response` | REMOVE | — | — | E2-06 |

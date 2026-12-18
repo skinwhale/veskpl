@@ -5,7 +5,6 @@ import TextLink from '../text-link.astro';
 
 import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
 import type { landingGiveaway } from '../../server/giveaway/landing-presentation.ts';
-import type { landingRewardLadder } from '../../server/referral/ladder-presentation.ts';
 import { pageCopy } from '../../server/languages/copy.ts';
 import { localPageHref } from '../../server/languages/routes.ts';
 
@@ -14,90 +13,22 @@ const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
 });
 
 interface Props {
-  rewards: ReturnType<typeof landingRewardLadder>;
   giveaway: ReturnType<typeof landingGiveaway> | null;
   referralEnabled: boolean;
   leaderboardEnabled: boolean;
-  /** The discount range, or null while landing.offers is off. */
-  discount: { readonly minimum: number; readonly maximum: number } | null;
 }
 
-const {
-  rewards: { access, coupon },
-  giveaway,
-  referralEnabled,
-  leaderboardEnabled,
-  discount,
-} = Astro.props;
+const { giveaway, referralEnabled, leaderboardEnabled } = Astro.props;
 const copy = landingCopy.rewards;
-const supporting = referralEnabled
-  ? discount
-    ? copy.supporting.referrals(discount)
-    : copy.supporting.referralsWithoutOffers
-  : giveaway
-    ? copy.supporting.giveaway
-    : copy.supporting.access;
 ---
 
 <section id="rewards" class="rewards" aria-labelledby="rewards-title">
   <Container class="wrap">
     <header class="rewards__heading">
       <h2 id="rewards-title">{copy.heading}</h2>
-      <p data-rewards-supporting>{supporting}</p>
     </header>
 
     <div class="rewards__rows">
-      <article class="rewards__row" data-reward-row="access">
-        <div class="rewards__copy">
-          <h3>{copy.accessHeading}</h3>
-          <p>{referralEnabled ? copy.accessLine : copy.accessLineAlone}</p>
-        </div>
-        <div class="rewards__ways">
-          <div class="rewards__way" data-access-way="members">
-            <Icon name="person" size="md" />
-            <strong>{access.members}</strong>
-            <span>{copy.firstMembersLine}</span>
-          </div>
-          {
-            referralEnabled && (
-              <>
-                <span class="rewards__or">{copy.or}</span>
-                <div class="rewards__way" data-access-way="referrals">
-                  <Icon name="people" size="md" />
-                  <strong>{access.referrals}</strong>
-                  <span>{copy.referralAccessLine}</span>
-                </div>
-              </>
-            )
-          }
-        </div>
-      </article>
-
-      {
-        referralEnabled && (
-          <article
-            class="rewards__row"
-            data-reward-row="referral"
-            data-referral-card
-          >
-            <div class="rewards__copy">
-              <h3>{coupon.heading}</h3>
-              <p>{coupon.line}</p>
-              <p>{coupon.condition}</p>
-            </div>
-            <div class="rewards__picture rewards__sum" aria-hidden="true">
-              <span class="rewards__term">{copy.couponEquation.price}</span>
-              <span class="rewards__minus">−</span>
-              <span class="rewards__term rewards__term--coupon">
-                {coupon.equation}
-              </span>
-              <span class="rewards__minus">=</span>
-              <strong class="rewards__term">{copy.couponEquation.total}</strong>
-            </div>
-          </article>
-        )
-      }
-
       {
         giveaway && (
           <article
@@ -199,11 +130,6 @@ const supporting = referralEnabled
     text-wrap: pretty;
   }
 
-  .rewards__heading p {
-    font-size: var(--step-3);
-    line-height: var(--leading-3);
-  }
-
   .rewards__row {
     display: grid;
     gap: var(--space-2);
@@ -240,75 +166,6 @@ const supporting = referralEnabled
   }
 
   /* The two ways in, side by side with "or" between them. */
-  .rewards__ways {
-    display: grid;
-    gap: var(--space-1);
-    align-items: stretch;
-  }
-
-  .rewards__way {
-    display: grid;
-    gap: var(--space-0-5);
-    align-content: start;
-    min-inline-size: var(--space-0);
-    padding: var(--space-2-5);
-    background: var(--surface);
-    border: var(--border-thin) solid var(--line);
-    border-radius: var(--radius-card);
-    box-shadow: var(--shadow-button);
-  }
-
-  .rewards__way :global(.icon) {
-    margin-block-end: var(--space-0-5);
-    color: var(--coral);
-  }
-
-  .rewards__way strong {
-    font-size: var(--step-2);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-2);
-    text-wrap: balance;
-  }
-
-  .rewards__way span {
-    color: var(--ink-600);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-  }
-
-  .rewards__or {
-    align-self: center;
-    justify-self: center;
-    color: var(--ink);
-    font-size: var(--step-2);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-2);
-  }
-
-  /* The coupon sum: our price, less the coupon. */
-  .rewards__sum {
-    justify-items: center;
-    text-align: center;
-  }
-
-  .rewards__term {
-    box-sizing: border-box;
-    inline-size: 100%;
-    padding: var(--space-1-5);
-    background: var(--surface);
-    border: var(--border-thin) solid var(--line);
-    border-radius: var(--radius-control);
-  }
-
-  .rewards__term--coupon {
-    border: var(--border-check) dashed var(--coral);
-  }
-
-  .rewards__minus {
-    color: var(--ink-600);
-    font-size: var(--step-3);
-    line-height: var(--leading-3);
-  }
 
   .rewards__prize-tiles span {
     padding: var(--space-1);
@@ -359,24 +216,6 @@ const supporting = referralEnabled
   }
 
   @media (min-width: 48rem) {
-    .rewards__ways:has(.rewards__or) {
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      gap: var(--space-2);
-    }
-
-    .rewards__sum {
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(
-          0,
-          1fr
-        );
-      align-items: center;
-    }
-
-    .rewards__term {
-      display: grid;
-      align-content: center;
-      block-size: 100%;
-    }
   }
 
   @media (min-width: 64rem) {

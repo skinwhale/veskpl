@@ -158,7 +158,7 @@ export const partnersCopy = {
       preheader: 'Du kan ansöka om att marknadsföra Valstara med din egen kod.',
       firstLine: (threshold: number) =>
         `${threshold} personer som du har värvat har bekräftat sin plats på Valstaras väntelista.`,
-      body: 'Du är inbjuden att ansöka till Valstaras partnerprogram. Våra partner marknadsför Valstara med sin egen länk och kod och kan tjäna provision när den tidiga tillgången öppnar. Villkoren står på programsidan.',
+      body: 'Du är inbjuden att ansöka till Valstaras partnerprogram. Våra partner marknadsför Valstara med sin egen länk och kod och kan tjäna provision. Villkoren står på programsidan.',
       review:
         'Ansökningslänken fyller i din e-postadress åt dig. Grundaren går igenom varje ansökan personligen.',
       action: 'Ansök till partnerprogrammet',

@@ -7,7 +7,6 @@ import { createPartnerShortLinkRoute } from '../src/pages/r/[code].ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { createPartnerAttributionRepository } from '../src/server/db/partner-attribution.ts';
 import type { DatabaseConnection } from '../src/server/db/pool.ts';
-import { createReferralCouponRepository } from '../src/server/db/referral-coupon.ts';
 import { createReferralRepository } from '../src/server/db/referral.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import { exportSubject } from '../src/server/dsr/export.ts';
@@ -16,8 +15,6 @@ import { createPartnerActivationJob } from '../src/server/partner/activation.ts'
 import { createPartnerReviewService } from '../src/server/partner/review.ts';
 import { partnerShortLink } from '../src/server/partner/short-link.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
-import { earlyAccess } from '../src/server/referral/ladder-presentation.ts';
-import { partnerWelcomeDiscount } from '../src/server/referral/partner-perks.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { createVerificationMaintenanceScheduler } from '../src/server/subscriber/maintenance.ts';
@@ -46,7 +43,6 @@ interface Edge {
   referred_id: string | null;
   attribution_method: string;
   signup_confirmed_count: number | null;
-  welcome_discount_pct: number | null;
 }
 
 async function edge(f: PartnerFixture, friendId: string): Promise<Edge> {
@@ -72,22 +68,11 @@ async function memberCode(f: PartnerFixture, id: string) {
   return result;
 }
 
-async function verified(
-  f: PartnerFixture,
-  id: string,
-  window = 'wave-2' as const,
-) {
+async function verified(f: PartnerFixture, id: string) {
   await f.owner.execute({
     text: "UPDATE subscriber SET status='verified', verified_at=$2 WHERE id=$1",
     values: [id, clock()],
   });
-  assert.equal(
-    await createReferralCouponRepository(f.app).assignVerificationOrderWindow(
-      id,
-      window,
-    ),
-    1,
-  );
   await createReferralService(f.app).generateCode(id);
 }
 
@@ -120,30 +105,13 @@ async function seedCounts(
   confirmedAt = new Date('2026-11-01T00:00:00Z'),
 ) {
   await f.owner.execute({
-    text: `INSERT INTO referral_edge(id,referrer_id,state,reward_state,confirmed_at)
-      SELECT gen_random_uuid(), $1, 'confirmed', 'settled', $2 FROM generate_series(1,$3)`,
+    text: `INSERT INTO referral_edge(id,referrer_id,state,confirmed_at)
+      SELECT gen_random_uuid(), $1, 'confirmed', $2 FROM generate_series(1,$3)`,
     values: [referrerId, confirmedAt, count],
   });
 }
 
-test('welcome discount boundaries and ambassador floor', () => {
-  for (const [count, creator, ambassador] of [
-    [0, 10, 15],
-    [20, 10, 15],
-    [21, 15, 15],
-    [38, 15, 15],
-    [39, 20, 20],
-    [54, 20, 20],
-  ]) {
-    assert.equal(partnerWelcomeDiscount(count!, 'creator'), creator);
-    assert.equal(
-      partnerWelcomeDiscount(count!, 'student_ambassador'),
-      ambassador,
-    );
-  }
-});
-
-test('short links reach signed capture only for live partner codes; pause preserves past perks', async (t) => {
+test('short links reach signed capture only for live partner codes', async (t) => {
   const f = await createPartnerFixture('partner-attribution-short-link');
   t.after(() => f.dispose());
   const referrals = createReferralService(f.app);
@@ -165,10 +133,6 @@ test('short links reach signed capture only for live partner codes; pause preser
   assert.equal(await destination('UNKNOWN1'), '/');
   assert.equal(await destination('https://other.test/'), '/');
   assert.equal(await destination(partner.code), '/');
-  await createReferralCouponRepository(f.app).assignVerificationOrderWindow(
-    partner.subscriberId,
-    'wave-2',
-  );
   await review.contractSigned(partner.id, contract, actor);
   const location = await destination(partner.code.toLowerCase());
   assert.equal(location, '/?ref=' + partner.code);
@@ -179,23 +143,10 @@ test('short links reach signed capture only for live partner codes; pause preser
   const code = capture.verifyRef(signed)?.ref;
   assert.equal(code, partner.code);
   assert.equal(await referrals.lookupCode(partner.code), partner.subscriberId);
-  assert.equal(
-    earlyAccess(await referrals.status(partner.subscriberId)).reason,
-    'active_partner',
-  );
 
-  const pending = await createFriend(f, code!, false);
-  assert.equal((await edge(f, pending)).welcome_discount_pct, 10);
-  const perks = createPartnerAttributionRepository(f.app);
-  assert.equal((await perks.findPerks(pending))?.welcome_discount_pct, null);
   const friend = await createFriend(f, personalCode);
   assert.equal((await edge(f, friend)).partner_id, partner.id);
   assert.equal((await edge(f, friend)).attribution_method, 'link');
-  assert.equal((await referrals.status(friend)).accessWindow, 'wave-1');
-  assert.equal(
-    earlyAccess(await referrals.status(friend)).reason,
-    'partner_referral',
-  );
   await setFlag(f, false);
   assert.equal(await destination(partner.code), '/');
   assert.equal(await referrals.lookupCode(partner.code), null);
@@ -212,23 +163,14 @@ test('short links reach signed capture only for live partner codes; pause preser
   );
   const memberFallback = await createFriend(f, personalCode, false);
   assert.equal((await edge(f, memberFallback)).partner_id, null);
-  assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, 10);
 
   await review.pause(partner.id, actor);
-  assert.equal(
-    (await referrals.status(partner.subscriberId)).accessWindow,
-    'wave-2',
-  );
   await setFlag(f, true);
   assert.equal(await destination(partner.code), '/');
   assert.equal(await referrals.lookupCode(partner.code), null);
   const plain = await createFriend(f, personalCode);
   assert.equal((await edge(f, plain)).partner_id, null);
-  assert.equal((await edge(f, plain)).welcome_discount_pct, null);
   assert.equal((await edge(f, plain)).signup_confirmed_count, 1);
-  assert.equal((await referrals.status(plain)).accessWindow, 'wave-2');
-  assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, 10);
-  assert.equal((await referrals.status(friend)).accessWindow, 'wave-1');
 
   await review.terminate(partner.id, actor);
   assert.equal(await destination(partner.code), '/');
@@ -237,7 +179,7 @@ test('short links reach signed capture only for live partner codes; pause preser
   assert.equal((await edge(f, friend)).partner_id, partner.id);
 });
 
-test('a fixed discount survives later counts and partner type; a void removes only its edge-derived perks', async (t) => {
+test('a referral preserves its signup count after assignment', async (t) => {
   const f = await createPartnerFixture('partner-attribution-fixed');
   t.after(() => f.dispose());
   const partner = await startPartner(f);
@@ -245,21 +187,6 @@ test('a fixed discount survives later counts and partner type; a void removes on
   await review.contractSigned(partner.id, contract, actor);
   await seedCounts(f, partner.subscriberId, 20);
   const friend = await createFriend(f, partner.code);
-  assert.equal((await edge(f, friend)).welcome_discount_pct, 10);
-  const nextFriend = await createFriend(f, partner.code, false);
-  assert.equal((await edge(f, nextFriend)).welcome_discount_pct, 15);
-  await seedCounts(f, partner.subscriberId, 18);
-  const lastFriend = await createFriend(f, partner.code, false);
-  assert.equal((await edge(f, lastFriend)).welcome_discount_pct, 20);
-  await review.setType(partner.id, 'student_ambassador', 'Test College', actor);
-  assert.equal((await edge(f, friend)).welcome_discount_pct, 10);
-  await assert.rejects(
-    f.app.execute({
-      text: 'UPDATE referral_edge SET welcome_discount_pct=15 WHERE referred_id=$1',
-      values: [friend],
-    }),
-    /fixed after assignment/u,
-  );
   await assert.rejects(
     f.owner.execute({
       text: 'UPDATE referral_edge SET signup_confirmed_count=21 WHERE referred_id=$1',
@@ -267,28 +194,6 @@ test('a fixed discount survives later counts and partner type; a void removes on
     }),
     /immutable/u,
   );
-  await assert.rejects(
-    f.app.execute({
-      text: `INSERT INTO referral_edge(id,referrer_id,state,reward_state,welcome_discount_pct)
-      VALUES(gen_random_uuid(),$1,'confirmed','settled',10)`,
-      values: [partner.subscriberId],
-    }),
-    { constraint: 'referral_edge_partner_discount_pair' },
-  );
-
-  const voids = createReferralVoidService(f.app, clock);
-  const referrals = createReferralService(f.app);
-  const perks = createPartnerAttributionRepository(f.app);
-  await voids.voidReferral(friend, 'Test void', actor);
-  assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, null);
-  assert.equal((await referrals.status(friend)).accessWindow, 'wave-2');
-  await voids.unvoidReferral(friend, 'Test undo', actor);
-  assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, 10);
-  assert.equal((await referrals.status(friend)).accessWindow, 'wave-1');
-  await seedCounts(f, friend, 3);
-  await voids.voidReferral(friend, 'Repeat void', actor);
-  assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, null);
-  assert.equal((await referrals.status(friend)).accessWindow, 'wave-1');
 });
 
 test('flag-off lifecycle commands are audited and only current, bounded catch-up effects apply', async (t) => {
@@ -296,7 +201,7 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
   t.after(() => f.dispose());
   await setFlag(f, false);
   const review = createPartnerReviewService(f.app, clock);
-  const job = createPartnerActivationJob(f.app, clock);
+  const job = createPartnerActivationJob(f.app);
   const referrals = createReferralService(f.app);
   const partner = await startPartner(f);
   const paused = await insertPartner(f, { status: 'paused' });
@@ -304,12 +209,6 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
   const terminated = await insertPartner(f, { status: 'paused' });
   const erased = await insertPartner(f, { status: 'paused' });
   const personalCode = await memberCode(f, partner.subscriberId);
-  for (const subject of [partner, paused, staysPaused, terminated, erased]) {
-    await createReferralCouponRepository(f.app).assignVerificationOrderWindow(
-      subject.subscriberId,
-      'wave-2',
-    );
-  }
   const friend = await createFriend(f, personalCode);
   // This friend signed up before approval, captured zero even while disabled.
   assert.equal((await edge(f, friend)).signup_confirmed_count, 0);
@@ -365,10 +264,6 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
   await referrals.confirm(late.id, clock());
   assert.equal((await edge(f, late.id)).partner_id, null);
   assert.equal(await job.run(100), 0);
-  assert.equal(
-    (await referrals.status(partner.subscriberId)).accessWindow,
-    'wave-2',
-  );
   assert.equal((await edge(f, friend)).partner_id, null);
 
   await seedCounts(f, partner.subscriberId, 39, new Date('2026-10-01'));
@@ -404,10 +299,6 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
       (await partnerShortLink(f.app, subject.code!)).headers.get('location'),
       '/?ref=' + subject.code,
     );
-    assert.equal(
-      (await referrals.status(subject.subscriberId)).accessWindow,
-      'wave-1',
-    );
   }
   for (const subject of [staysPaused, terminated, erased]) {
     assert.equal(
@@ -418,17 +309,11 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
   const after = await edge(f, friend);
   assert.equal(after.attribution_method, 'retroactive');
   assert.equal(after.partner_id, partner.id);
-  assert.equal(
-    after.welcome_discount_pct,
-    10,
-    'zero snapshot beats the much higher historic count',
-  );
-  assert.equal((await referrals.status(friend)).accessWindow, 'wave-1');
   assert.equal((await edge(f, late.id)).partner_id, null);
   await assert.rejects(job.run(101), RangeError);
 });
 
-test('legacy catch-up uses strict confirmation times and inclusive recorded void intervals', async (t) => {
+test('legacy catch-up links confirmed edges and is idempotent', async (t) => {
   const f = await createPartnerFixture('partner-attribution-legacy-history');
   t.after(() => f.dispose());
   const partner = await startPartner(f);
@@ -437,8 +322,8 @@ test('legacy catch-up uses strict confirmation times and inclusive recorded void
   const special = randomUUID();
   const at = (time: string) => new Date(historyDay + 'T' + time + 'Z');
   await f.owner.execute({
-    text: `INSERT INTO referral_edge(id,referrer_id,state,reward_state,confirmed_at,voided_at,void_reason,voided_by)
-      VALUES($1,$2,'confirmed','settled',$3,$4,'Open test void',$5)`,
+    text: `INSERT INTO referral_edge(id,referrer_id,state,confirmed_at,voided_at,void_reason,voided_by)
+      VALUES($1,$2,'confirmed',$3,$4,'Open test void',$5)`,
     values: [
       special,
       partner.subscriberId,
@@ -474,39 +359,34 @@ test('legacy catch-up uses strict confirmation times and inclusive recorded void
   await record('unvoided', '12:00:00', '11:59:00');
   await record('voided', '13:00:00', '13:00:00');
   const expected = [
-    ['09:00:00', 10],
-    ['09:00:01', 15],
-    ['10:00:00', 10],
-    ['10:30:00', 10],
-    ['11:00:00', 10],
-    ['11:00:01', 15],
-    ['12:00:00', 10],
-    ['12:00:01', 15],
-    ['13:00:00', 10],
-    ['14:00:00', 10],
+    '09:00:00',
+    '09:00:01',
+    '10:00:00',
+    '10:30:00',
+    '11:00:00',
+    '11:00:01',
+    '12:00:00',
+    '12:00:01',
+    '13:00:00',
+    '14:00:00',
   ] as const;
-  const targets: { id: string; discount: number }[] = [];
-  for (const [time, discount] of expected) {
+  const targets: { id: string }[] = [];
+  for (const time of expected) {
     const friend = await insertMember(f, { at: at(time) });
-    await createReferralCouponRepository(f.app).assignVerificationOrderWindow(
-      friend.id,
-      'wave-2',
-    );
     await f.owner.execute({
-      text: `INSERT INTO referral_edge(id,referrer_id,referred_id,state,reward_state,confirmed_at)
-        VALUES(gen_random_uuid(),$1,$2,'confirmed','settled',$3)`,
+      text: `INSERT INTO referral_edge(id,referrer_id,referred_id,state,confirmed_at)
+        VALUES(gen_random_uuid(),$1,$2,'confirmed',$3)`,
       values: [partner.subscriberId, friend.id, new Date('2026-11-11')],
     });
-    targets.push({ id: friend.id, discount });
+    targets.push({ id: friend.id });
   }
   await review.contractSigned(partner.id, contract, actor);
-  const job = createPartnerActivationJob(f.app, clock);
+  const job = createPartnerActivationJob(f.app);
   assert.equal(await job.run(3), 3);
   assert.equal(await job.run(100), targets.length - 3);
   const snapshot = await Promise.all(
-    targets.map(async ({ id, discount }) => {
+    targets.map(async ({ id }) => {
       const actual = await edge(f, id);
-      assert.equal(actual.welcome_discount_pct, discount);
       assert.equal(actual.attribution_method, 'retroactive');
       assert.equal(actual.signup_confirmed_count, null);
       return actual;
@@ -583,7 +463,6 @@ test('a real concurrent confirmation and signup snapshot agree on both sides of 
     }
     const actual = await edge(f, target.id);
     assert.equal(actual.signup_confirmed_count, expected);
-    assert.equal(actual.welcome_discount_pct, expected >= 21 ? 15 : 10);
     await createReferralVoidService(f.app, clock).voidReferral(
       counted,
       'Reset count',
@@ -595,7 +474,7 @@ test('a real concurrent confirmation and signup snapshot agree on both sides of 
   await serialOrder(false, 20);
 });
 
-test('partner erasure preserves only a surviving verified friend’s earned entitlement and replay is safe', async (t) => {
+test('partner erasure clears linked edges and replay is safe', async (t) => {
   const f = await createPartnerFixture('partner-attribution-erasure');
   t.after(() => f.dispose());
   const partner = await startPartner(f);
@@ -607,8 +486,6 @@ test('partner erasure preserves only a surviving verified friend’s earned enti
   const friend = await createFriend(f, partner.code);
   const voided = await createFriend(f, partner.code);
   const pending = await createFriend(f, partner.code, false);
-  const referrals = createReferralService(f.app);
-  const perks = createPartnerAttributionRepository(f.app);
   await createReferralVoidService(f.app, clock).voidReferral(
     voided,
     'Not eligible',
@@ -626,7 +503,6 @@ test('partner erasure preserves only a surviving verified friend’s earned enti
     .find((row) => row.table === 'referral_edge').data;
   assert.equal(linked.partner_id, null);
   assert.equal(linked.signup_confirmed_count, null);
-  assert.equal(linked.welcome_discount_pct, 10);
 
   const deletions: string[] = [];
   const dsr = partnerErasure(f, async (email) => {
@@ -641,56 +517,29 @@ test('partner erasure preserves only a surviving verified friend’s earned enti
   for (const row of edges) {
     assert.deepEqual(
       await f.app.readOne({
-        text: 'SELECT referrer_id,referred_id,partner_id,welcome_discount_pct FROM referral_edge WHERE id=$1',
+        text: 'SELECT referrer_id,referred_id,partner_id FROM referral_edge WHERE id=$1',
         values: [row.id],
       }),
       {
         referrer_id: null,
         referred_id: null,
         partner_id: null,
-        welcome_discount_pct: null,
       },
     );
   }
-  await referrals.recomputeCounters(100);
-  assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, 10);
-  assert.equal((await referrals.status(friend)).accessWindow, 'wave-1');
-  assert.equal((await perks.findPerks(voided))?.welcome_discount_pct, null);
-  assert.equal((await referrals.status(voided)).accessWindow, 'wave-2');
-  assert.equal((await perks.findPerks(pending))?.welcome_discount_pct, null);
   const exported = (await Array.fromAsync(exportSubject(f.app, friend))).join(
     '',
   );
   assert.equal(exported.includes(partner.id), false);
   assert.equal(exported.includes(partner.code), false);
   assert.equal(exported.includes(edges[0]!.id), false);
-  const entitlement = exported
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
-    .filter((row) => row.table === 'retained_partner_entitlement');
-  assert.deepEqual(entitlement, [
-    {
-      table: 'retained_partner_entitlement',
-      data: { subscriber_id: friend, wave_one: true, welcome_discount_pct: 10 },
-    },
-  ]);
   await (
     await dsr.signedConfirmation(friend)
   )();
   await dsr.fulfil();
-  assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, null);
-  assert.equal(
-    await f.app
-      .readOne({
-        text: 'SELECT count(*)::int AS count FROM retained_partner_entitlement',
-      })
-      .then((row) => row?.count),
-    0,
-  );
 });
 
-test('a disqualified partner’s verified friend keeps earned perks through recomputation and erasure', async (t) => {
+test('a disqualified partner loses its confirmed referrals and its eligibility, and erasure clears the linked edge', async (t) => {
   const f = await createPartnerFixture('partner-attribution-disqualification');
   t.after(() => f.dispose());
   const partner = await startPartner(f);
@@ -701,8 +550,7 @@ test('a disqualified partner’s verified friend keeps earned perks through reco
   );
   const friend = await createFriend(f, partner.code);
   const voided = await createFriend(f, partner.code);
-  const pending = await createFriend(f, partner.code, false);
-  const referrals = createReferralService(f.app);
+  await createFriend(f, partner.code, false);
   const perks = createPartnerAttributionRepository(f.app);
   await createReferralVoidService(f.app, clock).voidReferral(
     voided,
@@ -729,20 +577,7 @@ test('a disqualified partner’s verified friend keeps earned perks through reco
     ),
     0,
   );
-  assert.equal(
-    (await perks.findPerks(partner.subscriberId))?.active_partner,
-    false,
-  );
-
-  async function assertFriendPerks() {
-    await referrals.recomputeCounters(100);
-    assert.equal((await perks.findPerks(friend))?.welcome_discount_pct, 10);
-    assert.equal((await referrals.status(friend)).accessWindow, 'wave-1');
-    assert.equal((await perks.findPerks(voided))?.welcome_discount_pct, null);
-    assert.equal((await referrals.status(voided)).accessWindow, 'wave-2');
-    assert.equal((await perks.findPerks(pending))?.welcome_discount_pct, null);
-  }
-  await assertFriendPerks();
+  assert.equal(await perks.findLivePartner(partner.subscriberId, null), null);
 
   const dsr = partnerErasure(f, async () => {});
   await (
@@ -751,15 +586,13 @@ test('a disqualified partner’s verified friend keeps earned perks through reco
   await dsr.fulfil();
   assert.deepEqual(
     await f.app.readOne({
-      text: 'SELECT referrer_id,referred_id,partner_id,welcome_discount_pct FROM referral_edge WHERE id=$1',
+      text: 'SELECT referrer_id,referred_id,partner_id FROM referral_edge WHERE id=$1',
       values: [linked.id],
     }),
     {
       referrer_id: null,
       referred_id: null,
       partner_id: null,
-      welcome_discount_pct: null,
     },
   );
-  await assertFriendPerks();
 });

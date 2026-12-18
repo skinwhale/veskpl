@@ -7,15 +7,11 @@ import { landingCopy } from '../src/copy/landing.ts';
 import { landingGiveaway } from '../src/server/giveaway/landing-presentation.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { signupCopy, signupFormCopy } from '../src/copy/signup.ts';
-import { couponLadder } from '../src/server/referral/config.ts';
 import {
-  ladderPresentationConfiguration,
   landingFaq,
-  landingEarlyAccessLine,
   landingHeroNote,
   landingLaunchLine,
-  landingRewardLadder,
-} from '../src/server/referral/ladder-presentation.ts';
+} from '../src/server/referral/landing-presentation.ts';
 
 const words = (value: string): number => value.trim().split(/\s+/u).length;
 
@@ -40,7 +36,6 @@ function landingRulesFigures(): {
 }
 
 const rewards = landingCopy.rewards;
-const rewardLadder = landingRewardLadder();
 const giveawayRules = {
   ...landingRulesFigures(),
   rulesVersion: 'VAL-GW-LAUNCH-20261126-r1',
@@ -56,17 +51,6 @@ const rewardEntryLines = [
   rewards.friendOptInOptional,
 ];
 const rewardLines = {
-  'landingRewardLadder().access.members': rewardLadder.access.members,
-  'landingRewardLadder().access.referrals': rewardLadder.access.referrals,
-  'landingRewardLadder().coupon.line': rewardLadder.coupon.line,
-  'landingRewardLadder().coupon.equation': rewardLadder.coupon.equation,
-  'landingRewardLadder().coupon.condition': rewardLadder.coupon.condition,
-  'Rewards access': rewards.accessLine,
-  'Rewards access alone': rewards.accessLineAlone,
-  'Rewards first members': rewards.firstMembersLine,
-  'Rewards referral access': rewards.referralAccessLine,
-  'Rewards price term': rewards.couponEquation.price,
-  'Rewards total term': rewards.couponEquation.total,
   ...Object.fromEntries(
     rewardEntryLines.map((line, index) => [`giveaway entry ${index}`, line]),
   ),
@@ -77,27 +61,13 @@ const rewardLines = {
 };
 
 // The landing card, step and badge text, by key, under the 15-word card
-// budget, with the founder's third step as the only exception
-// (2026-12-04).
-const shareLineKey = 'landingCopy.how.shareLine()';
+// budget.
 function landingCards(): ReadonlyArray<readonly [key: string, text: string]> {
   return [
     ...landingCopy.how.steps.map(
       (step, index) => [`landingCopy.how.steps[${index}]`, step] as const,
     ),
-    [shareLineKey, landingCopy.how.shareLine(3, '1,000')],
     ...Object.entries(rewardLines),
-    ['Rewards coupon scale', rewards.couponScale],
-    ...rewardLadder.coupon.firstSteps.map(
-      ({ count, percent }) =>
-        [
-          `Rewards coupon step ${count}`,
-          rewards.couponStep(count, percent),
-        ] as const,
-    ),
-    ...rewardLadder.coupon.laterCoupons.map(
-      ({ name, count }) => [name, `${name} ${count}`] as const,
-    ),
     ['Rewards draw date', rewards.draw('1 September 2027')],
   ];
 }
@@ -111,18 +81,8 @@ function landingCardsOverBudget(exceptions: readonly string[]): string[] {
 function landingLinesOverBudget(exceptions: readonly string[]): string[] {
   const lines = {
     'landingHeroNote()': landingHeroNote(),
-    'landingEarlyAccessLine()': landingEarlyAccessLine(true),
-    'landingEarlyAccessLine() without referrals': landingEarlyAccessLine(false),
     'landingCopy.paused.body': landingCopy.paused.body,
     ...rewardLines,
-    ...Object.fromEntries(
-      Object.entries(rewards.supporting)
-        .filter(([key]) => key !== 'referrals')
-        .map(([key, line]) => [
-          `Rewards supporting line ${key}`,
-          line as string,
-        ]),
-    ),
     'landingLaunchLine()': landingLaunchLine(),
     'landingCopy.faq.line': landingCopy.faq.line,
     'landingCopy.faq.emailAction': landingCopy.faq.emailAction,
@@ -138,8 +98,6 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
     landingCopy.paused.heading,
     landingCopy.how.heading,
     landingCopy.rewards.heading,
-    landingCopy.rewards.accessHeading,
-    rewardLadder.coupon.heading,
     rewards.prize(giveawayRules),
     landingCopy.faq.heading,
     landingCopy.final.headingWithoutOffers,
@@ -148,11 +106,9 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
 
   assert.deepEqual(landingLinesOverBudget([]), []);
 
-  assert.deepEqual(landingCardsOverBudget([shareLineKey]), []);
-  assert.deepEqual(landingCardsOverBudget([]), [shareLineKey]);
-  // All seven questions, with every flag on.
+  assert.deepEqual(landingCardsOverBudget([]), []);
+  // All five questions, with the giveaway open.
   const faq = landingFaq({
-    referralEnabled: true,
     giveawayOpen: true,
     rules: landingRulesFigures(),
     boxPolicy: {
@@ -160,7 +116,7 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
       referralEntryWithoutGiveawayBox: false,
     },
   });
-  assert.equal(faq.length, 7);
+  assert.equal(faq.length, 5);
   for (const item of faq) {
     assert.ok(words(item.question) <= 7, item.question);
     assert.ok(words(item.answer) <= 45, item.answer);
@@ -217,30 +173,7 @@ test('the signup copy-budget exception is narrow: without it the success body fa
   assert.deepEqual(signupStateOverBudget([]), ['signupFormCopy.successStep']);
 });
 
-test('referral and prize copy derives its figures from injected source values', () => {
-  assert.equal(rewardLadder.coupon.firstSteps[0]?.count, 3);
-  assert.equal(rewardLadder.coupon.firstSteps[0]?.percent, '5%');
-  const changed = landingRewardLadder({
-    ...ladderPresentationConfiguration,
-    ladder: {
-      ...couponLadder,
-      unlocks: [4, 25, 46],
-      stepPercent: 6,
-      stepReferrals: 4,
-      maximumPercent: 24,
-      expiryYears: 6,
-    },
-    waveOneReferrals: 7,
-  });
-  assert.equal(changed.access.referrals, 'Refer 7 friends');
-  assert.equal(changed.coupon.firstSteps[0]?.count, 4);
-  assert.equal(changed.coupon.firstSteps[0]?.percent, '6%');
-  assert.equal(changed.coupon.heading, 'Up to 24% extra off');
-  assert.deepEqual(
-    changed.coupon.laterCoupons.map(({ count }) => count),
-    ['25 referrals', '46 referrals'],
-  );
-  assert.match(changed.coupon.condition, /their first order/u);
+test('prize copy derives its figures from injected source values', () => {
   const policy = {
     boxRequiredForEveryone: false,
     referralEntryWithoutGiveawayBox: false,

@@ -58,6 +58,7 @@ function assertUnexpected(operation: string): never {
 
 export async function createPartnerFixture(
   release: string,
+  directory?: string,
 ): Promise<PartnerFixture> {
   const name = `velskins_e1176_${randomUUID().replaceAll('-', '')}`;
   const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
@@ -69,7 +70,11 @@ export async function createPartnerFixture(
   const admin = createPool(adminUrl.toString());
   await admin.execute({ text: `CREATE DATABASE "${name}"` });
   const owner = createPool(ownerUrl.toString());
-  await runMigrations(owner, { applicationRolePassword, release });
+  await runMigrations(owner, {
+    applicationRolePassword,
+    release,
+    ...(directory === undefined ? {} : { directory }),
+  });
   const app = createPool(appUrl.toString());
   return {
     owner,
@@ -257,10 +262,8 @@ export async function insertReferral(
         ? new Date(createdAt.getTime() + 60_000)
         : null;
   await fixture.owner.execute({
-    text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
-        reward_state, created_at, confirmed_at, voided_at, void_reason, voided_by)
+    text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, created_at, confirmed_at, voided_at, void_reason, voided_by)
       VALUES ($1, $2, $3, $4,
-        CASE WHEN $4 = 'confirmed' THEN 'settled' ELSE 'none' END,
         $5, $6,
         CASE WHEN $7::boolean THEN $5::timestamptz END,
         CASE WHEN $7::boolean THEN 'Test void' END,

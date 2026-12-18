@@ -1,5 +1,0 @@
-// removed by E2-07
-
-| Subject | `emailCopy.milestone.subject` | Your Valstara referral rewards | Deine Belohnungen für Empfehlungen bei Valstara |
-| Preheader | `emailCopy.milestone.preheader` | Your coupons and early access, as they stand today. | Deine Gutscheine und dein Vorabzugang, Stand heute. |
-| Body | `emailCopy.milestone.firstLine` | Here is where your referral rewards stand. | So stehen deine Belohnungen für Empfehlungen. |

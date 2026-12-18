@@ -1,1 +1,1 @@
-- Source: `src/content/partner-message-templates.json` (English blob `09752cd6ad054a33f55943c4c4abda5e5d48961c`)
+- Source: `src/content/partner-message-templates.json` (English blob `22c07936bb98240d6522034b0c15429382b267c3`)

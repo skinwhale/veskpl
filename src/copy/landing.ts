@@ -1,32 +1,15 @@
 import type { RulesRevision } from '../server/giveaway/rules.ts';
 
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-// "40–80%". The word joiner keeps the range on one line.
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}%`;
-
 export const landingCopy = {
   meta: {
     title: 'Join the Valstara waitlist',
     description:
       'Join the waitlist for Valstara, a direct seller of digital goods.',
   },
-  // The centred hero (founder, 2026-12-03). The member limit comes from the
-  // referral configuration through ladder-presentation.ts.
   hero: {
     headingWithoutOffers: 'Subscriptions and AI tools for less',
     // The line above both signup forms (2026-12-08): joining is free.
     note: 'Free to join. No credit card needed.',
-    // The early-access line, in the landing page's banner above the header
-    // (2026-12-08). While referral.enabled is off, the shorter line.
-    earlyAccess: (members: string, referrals: number) =>
-      `Early access for the first ${members} members, or anyone who gets ${referrals} ${referrals === 1 ? 'friend' : 'friends'} to join.`,
-    earlyAccessWithoutReferrals: (members: string) =>
-      `Early access for the first ${members} members.`,
   },
   form: {
     label: 'Email address',
@@ -42,60 +25,18 @@ export const landingCopy = {
     headingLine: 'Then share your link to earn rewards.',
     // While referral.enabled is off.
     headingLineWithoutReferrals: 'Then watch for our email.',
-    steps: [
-      'Enter your email address',
-      'Confirm your email',
-      'Share your link',
-    ],
+    steps: ['Enter your email address', 'Confirm your email'],
     joinLine: 'Joining is free. No credit card and no password.',
     confirmLine: 'Follow the link in our email to confirm your place.',
-    shareLine: (target: number, members: string) =>
-      `Not in the first ${members}? Refer ${target} ${target === 1 ? 'friend who confirms' : 'friends who confirm'} and you get early access too.`,
-    inboxHeading: 'Watch your inbox',
-    inboxLine: 'We email you when early access opens.',
     illustration: {
       join: 'Join',
       confirmSubject: 'Confirm your place',
       confirmSender: 'Valstara waitlist',
       confirm: 'Confirm',
-      progress: (count: number, target: number) =>
-        `${count} of ${target} friends confirmed`,
-      earlyAccessSubject: 'Early access is open',
     },
   },
   rewards: {
     heading: 'Rewards for members.',
-    supporting: {
-      referrals: (discount: DiscountRange) =>
-        `Everyone gets ${percentRange(discount)} off retail prices. Refer friends to get even more.`,
-      referralsWithoutOffers:
-        'Refer friends to get early access and extra discounts.',
-      giveaway: 'Early access and a giveaway.',
-      access: 'Early access.',
-    },
-    accessHeading: 'Get early access',
-    accessLine:
-      'There are two ways to order before the public launch. You only need one.',
-    accessLineAlone: 'Order before the public launch.',
-    firstMembers: (members: string) => `Be one of the first ${members} members`,
-    firstMembersLine: 'Join and confirm your email.',
-    or: 'or',
-    referralAccess: (count: number) =>
-      count === 1 ? 'Refer 1 friend' : `Refer ${count} friends`,
-    referralAccessLine: 'They join with your link and confirm their email.',
-    couponHeading: (maximum: number) => `Up to ${maximum}% extra off`,
-    couponLine:
-      'Refer friends to earn coupons on top of our already discounted prices.',
-    couponEquation: {
-      price: 'Our discounted price',
-      coupon: (maximum: number) => `Coupon, up to ${maximum}% off`,
-      total: 'You pay even less',
-    },
-    // The member page's coupon chart.
-    couponScale: 'Confirmed referrals',
-    couponStep: (count: number, percent: string) =>
-      `${percent} at ${count} confirmed referrals`,
-    couponAt: (count: number) => `${count} referrals`,
     prize: (
       rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
     ) =>
@@ -126,28 +67,15 @@ export const landingCopy = {
     emailAction: 'Email support',
     questions: {
       launch: 'When does Valstara open?',
-      earlyAccess: 'Who gets early access?',
-      coupons: 'How do the coupons work?',
       giveaway: 'How does the giveaway work?',
       cost: 'What does it cost to join?',
       email: 'What do you do with my email?',
       leave: 'Can I leave the waitlist?',
     },
     answers: {
-      // The public-launch date comes from the configuration, through
-      // landingFaq() in ladder-presentation.ts (D-090 Q1 A). No early-access
-      // date is named.
-      launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
-        `Early access opens on ${dates.earlyAccess}. The public launch is on ${dates.publicLaunch}. Join the waitlist and we'll email you when the store opens.`,
-      // The wave-1 member limit and, while referral.enabled is on, the
-      // referral threshold, from configuration.
-      earlyAccess: (members: number) =>
-        `The first ${members.toLocaleString('en-US')} members to join and confirm their email.`,
-      earlyAccessReferrals: (threshold: number) =>
-        `You can also get in by referring ${threshold} friends who confirm. You only need one of the two.`,
-      // The first unlock; the ladder's own sentences follow it.
-      couponsFirst: (threshold: number, percent: number) =>
-        `${threshold} confirmed referrals earn Coupon 1: ${percent}% extra off.`,
+      // FOUNDER-INPUT P-002
+      launch: (month: string) =>
+        `The public launch is in ${month}. Join the waitlist and we'll email you when the store opens.`,
       // The current rules revision's figures (ADR-026).
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
         `${entry} There are ${prizeCount} prizes, each a bundle of digital goods worth approximately €${valueEur.toLocaleString('en-US')}. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.`,
@@ -161,7 +89,8 @@ export const landingCopy = {
   // the launch configuration.
   final: {
     headingWithoutOffers: 'Join the Valstara waitlist',
-    launch: (publicLaunch: string) =>
-      `We open to everyone on ${publicLaunch}. Join and we'll email you.`,
+    // FOUNDER-INPUT P-002
+    launch: (month: string) =>
+      `We open to everyone in ${month}. Join and we'll email you.`,
   },
 } as const;

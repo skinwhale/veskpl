@@ -163,7 +163,7 @@ export const partnersCopy = {
         'Vous pouvez postuler pour faire connaître Valstara avec votre propre code.',
       firstLine: (threshold: number) =>
         `${threshold} personnes que vous avez parrainées ont confirmé leur place sur la liste d'attente de Valstara.`,
-      body: "Nous vous invitons à postuler au programme partenaires de Valstara. Les partenaires font connaître Valstara avec leur propre lien et leur propre code, et peuvent toucher une commission dès l'ouverture de l'accès anticipé. La page du programme en présente les conditions.",
+      body: 'Nous vous invitons à postuler au programme partenaires de Valstara. Les partenaires font connaître Valstara avec leur propre lien et leur propre code, et peuvent toucher une commission. La page du programme en présente les conditions.',
       review:
         'Le lien de candidature préremplit votre adresse e-mail. Le fondateur examine lui-même chaque candidature.',
       action: 'Postuler au programme partenaires',

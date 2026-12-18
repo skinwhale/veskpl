@@ -2,7 +2,7 @@ import { DatabaseUnavailableError } from '../db/errors.ts';
 import { createPartnerAttributionRepository } from '../db/partner-attribution.ts';
 import type { DatabaseConnection } from '../db/pool.ts';
 import { normaliseReferralCodeForLookup } from '../referral/code-registry.ts';
-import { partnerAttributionEnabled } from '../referral/partner-perks.ts';
+import { partnerAttributionEnabled } from '../referral/partner-attribution-flag.ts';
 
 export async function partnerShortLink(
   database: DatabaseConnection,

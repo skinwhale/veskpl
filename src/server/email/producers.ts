@@ -10,11 +10,6 @@ export interface TransactionalEmailProducers {
     connection: DatabaseConnection,
     subscriberId: string,
   ): Promise<boolean>;
-  milestone(
-    connection: DatabaseConnection,
-    subscriberId: string,
-    tier: number,
-  ): Promise<boolean>;
   receipt(
     connection: DatabaseConnection,
     subscriberId: string,
@@ -59,14 +54,6 @@ export function createTransactionalEmailProducers(
   return {
     welcome: (connection, subscriberId) =>
       queue(connection, subscriberId, 'welcome', `welcome:${subscriberId}`),
-    milestone: (connection, subscriberId, tier) =>
-      queue(
-        connection,
-        subscriberId,
-        'milestone_reached',
-        `milestone:${subscriberId}:${tier}`,
-        { tier },
-      ),
     receipt: (connection, subscriberId, rulesVersion) =>
       queue(
         connection,

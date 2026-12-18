@@ -17,10 +17,6 @@ export const memberStatusCopy = {
     statusValues: {
       verified: 'Email confirmado',
     },
-    wave: 'Tu acceso',
-    earlyAccess: 'Acceso anticipado',
-    earlyAccessNotYet: 'Todavía no',
-    wavePending: 'Pendiente de asignar',
   },
   referral: {
     copied: 'Enlace de invitación copiado.',
@@ -29,11 +25,6 @@ export const memberStatusCopy = {
     heading: 'Tu enlace de invitación',
     linkLabel: 'Enlace de invitación',
     share: 'Compartir el enlace',
-  },
-  rewards: {
-    heading: 'Tus cupones',
-    empty: (threshold: number) =>
-      `Aún no tienes cupones. El primero se desbloquea con ${threshold} invitaciones confirmadas.`,
   },
   preferences: {
     heading: 'Preferencias',

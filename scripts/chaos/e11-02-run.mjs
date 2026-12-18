@@ -512,7 +512,7 @@ try {
       );
     }
     await sql(
-      `INSERT INTO referral_edge(id,referrer_id,referred_id,state,reward_state,confirmed_at) VALUES($1,$2,$3,'confirmed','settled',$4)`,
+      `INSERT INTO referral_edge(id,referrer_id,referred_id,state,confirmed_at) VALUES($1,$2,$3,'confirmed',$4)`,
       [randomUUID(), referrer, referred, new Date()],
     );
     await sql('UPDATE subscriber SET confirmed_referrals=9 WHERE id=$1', [
@@ -652,12 +652,11 @@ try {
     }
     async function verificationEffects() {
       const rows = await sql(
-        `SELECT s.status, s.verified_at, s.updated_at, s.access_window,
+        `SELECT s.status, s.verified_at, s.updated_at,
                 s.referral_code, t.consumed_at,
                 (SELECT COUNT(*)::integer FROM email_send e WHERE e.subscriber_id=s.id) AS email_sends,
                 (SELECT COUNT(*)::integer FROM giveaway_entry g WHERE g.subscriber_id=s.id) AS giveaway_entries,
                 (SELECT COUNT(*)::integer FROM referral_edge r WHERE r.referred_id=s.id) AS referral_edges,
-                (SELECT COUNT(*)::integer FROM milestone_award m WHERE m.subscriber_id=s.id) AS milestone_awards,
                 (SELECT COUNT(*)::integer FROM audit_log a WHERE a.subject_id=s.id::text) AS audit_rows
          FROM subscriber s JOIN verification_token t ON t.subscriber_id=s.id
          WHERE s.email_normalised=$1 AND t.id=$2`,

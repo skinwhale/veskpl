@@ -122,7 +122,7 @@ async function fixture() {
     const eraserId = randomUUID();
     const replacedId = randomUUID();
     await database.query(
-      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,access_window) VALUES ($1,'task-final-winner@example.test','task-final-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TFWINNER2345','wave-1'),($2,'task-final-export@example.test','task-final-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TFEXPORT2345','wave-1'),($3,'task-final-erase@example.test','task-final-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TFERASER2345','wave-1'),($4,'task-final-replaced@example.test','task-final-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TFREPLACE234','wave-1')",
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-final-winner@example.test','task-final-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TFWINNER2345'),($2,'task-final-export@example.test','task-final-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TFEXPORT2345'),($3,'task-final-erase@example.test','task-final-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TFERASER2345'),($4,'task-final-replaced@example.test','task-final-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TFREPLACE234')",
       [winnerId, exporterId, eraserId, replacedId],
     );
     const unsubscribeId = randomUUID();

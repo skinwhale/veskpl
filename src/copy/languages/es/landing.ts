@@ -2,16 +2,6 @@
 
 import type { RulesRevision } from '../../../server/giveaway/rules.ts';
 
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-// "40–80 %". The word joiner keeps the range on one line, and the no-break
-// space keeps the percent sign with its number.
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}\u00a0%`;
-
 export const landingCopy = {
   meta: {
     title: 'Únete a la lista de espera de Valstara',
@@ -21,10 +11,6 @@ export const landingCopy = {
   hero: {
     headingWithoutOffers: 'Suscripciones y herramientas de IA a mejor precio',
     note: 'Unirte es gratis. No necesitas tarjeta de crédito.',
-    earlyAccess: (members: string, referrals: number) =>
-      `Acceso anticipado para los primeros ${members} miembros o para quien consiga ${referrals} ${referrals === 1 ? 'registro' : 'registros'} con su enlace.`,
-    earlyAccessWithoutReferrals: (members: string) =>
-      `Acceso anticipado para los primeros ${members} miembros.`,
   },
   form: {
     label: 'Dirección de email',
@@ -39,62 +25,18 @@ export const landingCopy = {
     heading: 'Únete en dos pasos.',
     headingLine: 'Después, comparte tu enlace para ganar recompensas.',
     headingLineWithoutReferrals: 'Después, espera nuestro email.',
-    steps: [
-      'Escribe tu dirección de email',
-      'Confirma tu email',
-      'Comparte tu enlace',
-    ],
+    steps: ['Escribe tu dirección de email', 'Confirma tu email'],
     joinLine: 'Unirte es gratis. Sin tarjeta de crédito y sin contraseña.',
     confirmLine: 'Abre el enlace de nuestro email para confirmar tu plaza.',
-    shareLine: (target: number, members: string) =>
-      `¿No estás entre los primeros ${members}? Invita a ${target} ${target === 1 ? 'persona que confirme su email' : 'amigos que confirmen su email'} y también tendrás acceso anticipado.`,
-    inboxHeading: 'Revisa tu bandeja de entrada',
-    inboxLine: 'Te escribimos cuando se abra el acceso anticipado.',
     illustration: {
       join: 'Unirme',
       confirmSubject: 'Confirma tu plaza',
       confirmSender: 'Lista de espera de Valstara',
       confirm: 'Confirmar',
-      progress: (count: number, target: number) =>
-        `${count} de ${target} amigos han confirmado`,
-      earlyAccessSubject: 'Ya está abierto el acceso anticipado',
     },
   },
   rewards: {
     heading: 'Recompensas para miembros.',
-    supporting: {
-      referrals: (discount: DiscountRange) =>
-        `Todos los miembros tienen un ${percentRange(discount)} de descuento sobre el precio oficial. Invita a tus amigos y consigue aún más.`,
-      referralsWithoutOffers:
-        'Invita a tus amigos para conseguir acceso anticipado y descuentos extra.',
-      giveaway: 'Acceso anticipado y un sorteo.',
-      access: 'Acceso anticipado.',
-    },
-    accessHeading: 'Consigue acceso anticipado',
-    accessLine:
-      'Hay dos formas de comprar antes del lanzamiento oficial. Te basta con una.',
-    accessLineAlone: 'Compra antes del lanzamiento oficial.',
-    firstMembers: (members: string) =>
-      `Entra entre los primeros ${members} miembros`,
-    firstMembersLine: 'Únete y confirma tu email.',
-    or: 'o',
-    referralAccess: (count: number) =>
-      count === 1 ? 'Invita a 1 persona' : `Invita a ${count} amigos`,
-    referralAccessLine: 'Se unen con tu enlace y confirman su email.',
-    couponHeading: (maximum: number) =>
-      `Hasta un ${maximum}\u00a0% de descuento extra`,
-    couponLine:
-      'Invita a tus amigos y gana cupones que se suman a nuestros precios ya rebajados.',
-    couponEquation: {
-      price: 'Nuestro precio rebajado',
-      coupon: (maximum: number) =>
-        `Cupón de hasta un ${maximum}\u00a0% de descuento`,
-      total: 'Pagas todavía menos',
-    },
-    couponScale: 'Invitaciones confirmadas',
-    couponStep: (count: number, percent: string) =>
-      `${percent} con ${count} invitaciones confirmadas`,
-    couponAt: (count: number) => `${count} invitaciones`,
     prize: (
       rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
     ) =>
@@ -128,22 +70,15 @@ export const landingCopy = {
     emailAction: 'Escribir a atención al cliente',
     questions: {
       launch: '¿Cuándo abre Valstara?',
-      earlyAccess: '¿Quién tiene acceso anticipado?',
-      coupons: '¿Cómo funcionan los cupones?',
       giveaway: '¿Cómo funciona el sorteo?',
       cost: '¿Cuánto cuesta unirse?',
       email: '¿Qué hacéis con mi email?',
       leave: '¿Puedo salir de la lista de espera?',
     },
     answers: {
-      launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
-        `El acceso anticipado se abre el ${dates.earlyAccess}. El lanzamiento oficial es el ${dates.publicLaunch}. Únete a la lista de espera y te escribiremos cuando abra la tienda.`,
-      earlyAccess: (members: number) =>
-        `Los primeros ${members.toLocaleString('es-ES')} miembros que se unan y confirmen su email.`,
-      earlyAccessReferrals: (threshold: number) =>
-        `También puedes entrar si invitas a ${threshold} amigos que confirmen su email. Te basta con una de las dos formas.`,
-      couponsFirst: (threshold: number, percent: number) =>
-        `Con ${threshold} invitaciones confirmadas consigues el Cupón 1: un ${percent}\u00a0% de descuento extra.`,
+      // FOUNDER-INPUT P-002
+      launch: (month: string) =>
+        `El lanzamiento oficial es en ${month}. Únete a la lista de espera y te escribiremos cuando abra la tienda.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
         `${entry} Hay ${prizeCount} premios, cada uno un lote de bienes digitales valorado en unos ${valueEur.toLocaleString('es-ES')}\u00a0€. Sin obligación de compra, solo para personas de 18 años o más y un premio por persona. Consulta las bases del sorteo.`,
       cost: 'Nada. Unirte a la lista de espera es gratis y no necesitas tarjeta de crédito.',
@@ -155,7 +90,8 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: 'Únete a la lista de espera de Valstara',
-    launch: (publicLaunch: string) =>
-      `Abrimos para todo el mundo el ${publicLaunch}. Únete y te avisaremos por email.`,
+    // FOUNDER-INPUT P-002
+    launch: (month: string) =>
+      `Abrimos para todo el mundo en ${month}. Únete y te avisaremos por email.`,
   },
 } as const;

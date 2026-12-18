@@ -40,7 +40,7 @@ test('the dashboard groups every count it presents', () => {
     voided: 12,
     categories: { ai: 2_500, software: 3 },
   } as unknown as PartnerDashboardRow;
-  const presentation = presentPartnerDashboard(row, false);
+  const presentation = presentPartnerDashboard(row);
   assert.deepEqual(
     presentation.counts.map(({ count }) => count),
     ['1,830', '1,001', '12'],

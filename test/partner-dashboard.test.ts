@@ -17,7 +17,6 @@ import {
 } from '../src/server/partner/dashboard-recovery.ts';
 import { createPartnerIntakeJob } from '../src/server/partner/intake.ts';
 import { createPartnerLeaderboardJob } from '../src/server/partner/leaderboard.ts';
-import { presentPartnerDashboard } from '../src/server/partner/dashboard-presentation.ts';
 import { createPartnerApplicationPurgeJob } from '../src/server/partner/retention.ts';
 import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
 import {
@@ -634,13 +633,6 @@ test('counts and current survey categories include only the owner’s eligible e
   assert.deepEqual(row.categories, { ai: 1, software: 1 });
   assert.equal(row.code, partner.code);
   assert.doesNotMatch(JSON.stringify(row), /@example\.test|apparel/u);
-  const presentation = presentPartnerDashboard(row, true);
-  assert.match(presentation.rewards?.welcome ?? '', /15%/u);
-  assert.match(
-    presentation.rewards?.ladder.line ?? '',
-    /1 more confirmed referral/u,
-  );
-  assert.equal(presentPartnerDashboard(row, false).rewards, null);
 });
 
 test('saved settings enter subject export and erasure clears settings and both token purposes', async () => {

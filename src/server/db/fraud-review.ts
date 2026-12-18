@@ -12,7 +12,6 @@ export interface OpenFraudFlagRow {
   readonly kind: string;
   readonly priority: number;
   readonly raised_at: Date;
-  readonly referral_tier: number;
   readonly status: string;
   readonly subscriber_created_at: Date;
   readonly subscriber_id: string;
@@ -81,7 +80,6 @@ export function createFraudReviewRepository(
               s.status,
               s.email_domain,
               s.confirmed_referrals,
-              s.referral_tier,
               s.verified_at,
               s.created_at AS subscriber_created_at
             FROM fraud_flag f

@@ -18,14 +18,8 @@ import {
   assertLocalSeedTarget,
   seedActor,
   seedEmailDomain,
-  seedFirstWaveSize,
   type SeedManifest,
 } from '../scripts/seed-partner-programme.ts';
-import {
-  computeCouponLadder,
-  waveOneReferralThreshold,
-} from '../src/server/referral/config.ts';
-import { partnerWelcomeDiscount } from '../src/server/referral/partner-perks.ts';
 import { partnerStatuses } from '../src/server/partner/review.ts';
 import { partnerTypes } from '../src/server/partner/config.ts';
 import { hashEmailToken } from '../src/server/verification/token-derivation.ts';
@@ -189,48 +183,7 @@ test('the seed writes member and partner referrals by link and code, pending, vo
   for (const row of audit) assert.equal(row.actor, seedActor);
 });
 
-test('every welcome discount follows the founder rule from its signup count, and only partner edges carry one', async () => {
-  const edges = await rows<{
-    partner_type: string | null;
-    welcome_discount_pct: number | null;
-    signup_confirmed_count: number | null;
-    voided: boolean;
-  }>(
-    `SELECT p.partner_type, e.welcome_discount_pct, e.signup_confirmed_count,
-        e.voided_at IS NOT NULL AS voided
-      FROM referral_edge e LEFT JOIN partner p ON p.id = e.partner_id`,
-  );
-  const discounts = new Set<number>();
-  for (const edge of edges) {
-    if (edge.partner_type === null) {
-      assert.equal(edge.welcome_discount_pct, null, 'a member edge');
-      continue;
-    }
-    if (edge.voided) continue;
-    assert.notEqual(edge.welcome_discount_pct, null);
-    assert.notEqual(edge.signup_confirmed_count, null);
-    assert.equal(
-      edge.welcome_discount_pct,
-      partnerWelcomeDiscount(edge.signup_confirmed_count!, edge.partner_type),
-      `${edge.partner_type} at ${edge.signup_confirmed_count}`,
-    );
-    discounts.add(edge.welcome_discount_pct!);
-    if (edge.partner_type === 'student_ambassador')
-      assert.ok(edge.welcome_discount_pct! >= 15, 'the ambassador floor');
-  }
-  assert.deepEqual([...discounts].sort(), [10, 15, 20]);
-  // The ambassador floor is shown where it matters: below 21 referrals.
-  assert.ok(
-    edges.some(
-      (edge) =>
-        edge.partner_type === 'student_ambassador' &&
-        edge.signup_confirmed_count! < 21 &&
-        edge.welcome_discount_pct === 15,
-    ),
-  );
-});
-
-test('every member holds exactly the ladder of their confirmed, non-voided count, and never a settled coupon', async () => {
+test('every member’s confirmed referral count matches their confirmed, non-voided edges', async () => {
   const members = await rows<{
     id: string;
     confirmed_referrals: number;
@@ -242,109 +195,9 @@ test('every member holds exactly the ladder of their confirmed, non-voided count
             AND e.voided_at IS NULL) AS counted
       FROM subscriber s`,
   );
-  const coupons = await rows<{
-    subscriber_id: string;
-    coupon_number: number;
-    percent: number | null;
-    state: string;
-  }>(
-    'SELECT subscriber_id, coupon_number, percent, state FROM referral_coupon ORDER BY coupon_number',
-  );
-  const stages = new Set<number>();
   for (const member of members) {
     assert.equal(member.confirmed_referrals, member.counted, member.id);
-    const held = coupons
-      .filter((row) => row.subscriber_id === member.id && row.state === 'held')
-      .map((row) => ({ number: row.coupon_number, percent: row.percent }));
-    assert.deepEqual(
-      held,
-      computeCouponLadder(member.counted).map((coupon) => ({
-        number: coupon.number,
-        percent: coupon.percent,
-      })),
-      member.id,
-    );
-    stages.add(held.length);
   }
-  assert.deepEqual([...stages].sort(), [0, 1, 2, 3]);
-  // A void that dropped a member below the first unlock left coupon 1 void.
-  assert.ok(coupons.some((row) => row.state === 'void'));
-  assert.deepEqual([...new Set(coupons.map((row) => row.state))].sort(), [
-    'held',
-    'void',
-  ]);
-  // The ladder's figures the sample shows: 5, 10, 15 and 30 for coupon 1.
-  for (const percent of [5, 10, 15, 30])
-    assert.ok(
-      coupons.some((row) => row.coupon_number === 1 && row.percent === percent),
-      `coupon 1 at ${percent}%`,
-    );
-});
-
-test('wave 1 is held for each of its reasons, and members outside it remain', async () => {
-  const members = await rows<{
-    access_window: string | null;
-    verification_order_window: string | null;
-    confirmed_referrals: number;
-    live_partner: boolean;
-    partner_friend: boolean;
-  }>(
-    `SELECT s.access_window, s.verification_order_window, s.confirmed_referrals,
-        EXISTS (SELECT 1 FROM partner p WHERE p.subscriber_id = s.id
-          AND p.status = 'active') AS live_partner,
-        EXISTS (SELECT 1 FROM referral_edge e WHERE e.referred_id = s.id
-          AND e.partner_id IS NOT NULL AND e.voided_at IS NULL
-          AND e.state = 'confirmed') AS partner_friend
-      FROM subscriber s WHERE s.status = 'verified'`,
-  );
-  const wave = (row: (typeof members)[number]) => row.access_window;
-  const byOrder = members.filter(
-    (row) => row.verification_order_window === 'wave-1',
-  );
-  assert.equal(byOrder.length, seedFirstWaveSize);
-  for (const row of byOrder) assert.equal(wave(row), 'wave-1');
-  assert.ok(
-    members.some(
-      (row) =>
-        row.verification_order_window !== 'wave-1' &&
-        !row.live_partner &&
-        row.confirmed_referrals >= waveOneReferralThreshold &&
-        wave(row) === 'wave-1',
-    ),
-    'wave 1 by referrals',
-  );
-  assert.ok(
-    members.some(
-      (row) =>
-        row.live_partner &&
-        row.confirmed_referrals < waveOneReferralThreshold &&
-        wave(row) === 'wave-1',
-    ),
-    'wave 1 as an active partner',
-  );
-  assert.ok(
-    members.some(
-      (row) =>
-        row.partner_friend &&
-        row.confirmed_referrals === 0 &&
-        row.verification_order_window !== 'wave-1' &&
-        wave(row) === 'wave-1',
-    ),
-    'wave 1 through a partner',
-  );
-  assert.ok(
-    members.some((row) => wave(row) !== 'wave-1'),
-    'members outside wave 1',
-  );
-  // Nobody below the threshold and without another reason is in wave 1.
-  for (const row of members)
-    if (
-      row.verification_order_window !== 'wave-1' &&
-      row.confirmed_referrals < waveOneReferralThreshold &&
-      !row.live_partner &&
-      !row.partner_friend
-    )
-      assert.notEqual(wave(row), 'wave-1');
 });
 
 test('the seed queues the programme emails, the leaderboard snapshot and the survey answers', async () => {

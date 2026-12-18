@@ -75,7 +75,7 @@ test('every QR code decodes to exactly the partner /r/{CODE} URL', async () => {
     assert.equal(await decode(dataUri(downloads.svg, 'image/svg+xml')), link);
 
     // The dashboard's kit carries the same codes for this partner only.
-    const kit = presentPartnerKit({ ...activeRow, code }, 'bearer', true);
+    const kit = presentPartnerKit({ ...activeRow, code }, 'bearer');
     assert.ok(kit);
     assert.equal(kit.link, link);
     assert.equal(await decode(dataUri(kit.qrPng, 'image/png')), link);
@@ -122,11 +122,7 @@ test('templates are filled with the partner own code and link, exactly once each
     assert.equal(filled.split(partner.code).length - 1, 2, template.id);
     assert.doesNotMatch(filled, /[{}]/u, `${template.id} is fully filled`);
   }
-  const kit = presentPartnerKit(
-    { ...activeRow, code: partner.code },
-    'bearer',
-    false,
-  );
+  const kit = presentPartnerKit({ ...activeRow, code: partner.code }, 'bearer');
   assert.deepEqual(
     kit?.messages.map(({ body }) => body),
     partnerMessageTemplates.map((template) =>
@@ -211,7 +207,7 @@ test('the kit ships empty, and an empty kit renders no downloads', async () => {
   assert.equal(presentKitDownloads(), null);
   assert.equal(presentKitDownloads(kitWith([])), null);
   assert.equal(
-    presentPartnerKit({ ...activeRow, code: 'ABCD' }, 'b', true)?.downloads,
+    presentPartnerKit({ ...activeRow, code: 'ABCD' }, 'b')?.downloads,
     null,
   );
   assert.deepEqual(await validatePartnerKitFolder(partnerKit, folder({})), []);
@@ -313,37 +309,15 @@ test('a video is a plain https link with nothing to embed', () => {
   );
 });
 
-test('only a partner whose link credits signups gets a kit; the perk follows the flag', () => {
+test('only a partner whose link credits signups gets a kit', () => {
   for (const row of [
     { ...activeRow, status: 'paused' as const },
     { ...activeRow, active_code: false },
   ]) {
-    assert.equal(presentPartnerKit({ ...row, code: 'ABCD' }, 'b', true), null);
+    assert.equal(presentPartnerKit({ ...row, code: 'ABCD' }, 'b'), null);
   }
-  const kit = presentPartnerKit(
-    { ...activeRow, code: 'ABCD' },
-    'bearer value',
-    true,
-  );
+  const kit = presentPartnerKit({ ...activeRow, code: 'ABCD' }, 'bearer value');
   assert.equal(kit?.flyerHref, '/partners/dashboard/flyer?t=bearer+value');
-  // 22 confirmed referrals unlock 15% for friends signing up now, but the
-  // flyer prints the creator's floor, 10% (D-069).
-  assert.equal(
-    kit?.perk,
-    'Join with this code and confirm your email to get early access and at least 10% off your first order. Early access opens on 12 September 2027.',
-  );
-  assert.equal(
-    presentPartnerKit(
-      { ...activeRow, code: 'ABCD', partner_type: 'student_ambassador' },
-      'b',
-      true,
-    )?.perk,
-    'Join with this code and confirm your email to get early access and at least 15% off your first order. Early access opens on 12 September 2027.',
-  );
-  assert.equal(
-    presentPartnerKit({ ...activeRow, code: 'ABCD' }, 'b', false)?.perk,
-    null,
-  );
 });
 
 test('the build-time check runs before every build and fails the build on a bad kit folder', async () => {

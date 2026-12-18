@@ -63,7 +63,6 @@ async function insertVerifiedSubscriber(
   database: DatabasePool,
   values: {
     readonly confirmedReferrals?: number;
-    readonly referralTier?: number;
   } = {},
 ): Promise<string> {
   const id = randomUUID();
@@ -71,15 +70,13 @@ async function insertVerifiedSubscriber(
     text: `
       INSERT INTO subscriber (
         id, email, email_normalised, email_domain, status, referral_code,
-        confirmed_referrals, referral_tier, verified_at
-      ) VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4, $5, $6)
+        confirmed_referrals, verified_at) VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4, $5)
     `,
     values: [
       id,
       `${id}@example.test`,
       `REF${id.replaceAll('-', '').slice(0, 9).toUpperCase()}`,
       values.confirmedReferrals ?? 0,
-      values.referralTier ?? 0,
       now,
     ],
   });
@@ -88,13 +85,12 @@ async function insertVerifiedSubscriber(
 
 async function seedReferralGraph(
   database: DatabasePool,
-  countsAndTiers: readonly { readonly count: number; readonly tier: number }[],
+  referralCounts: readonly { readonly count: number }[],
 ): Promise<readonly string[]> {
   const referrers: string[] = [];
-  for (const { count, tier } of countsAndTiers) {
+  for (const { count } of referralCounts) {
     const referrerId = await insertVerifiedSubscriber(database, {
       confirmedReferrals: 997,
-      referralTier: 997,
     });
     referrers.push(referrerId);
     for (let index = 0; index < count; index += 1) {
@@ -102,38 +98,25 @@ async function seedReferralGraph(
       await database.execute({
         text: `
           INSERT INTO referral_edge (
-            id, referrer_id, referred_id, state, reward_state, confirmed_at
-          ) VALUES ($1, $2, $3, 'confirmed', 'settled', $4)
+            id, referrer_id, referred_id, state, confirmed_at) VALUES ($1, $2, $3, 'confirmed', $4)
         `,
         values: [randomUUID(), referrerId, referredId, now],
-      });
-    }
-    if (tier > 0) {
-      await database.execute({
-        text: `
-          INSERT INTO milestone_award (
-            id, subscriber_id, tier, reward_kind, state, awarded_at
-          ) VALUES ($1, $2, $3, 'wave_upgrade', 'settled', $4)
-        `,
-        values: [randomUUID(), referrerId, tier, now],
       });
     }
   }
   return referrers;
 }
 
-async function counterAndTier(
+async function readCounter(
   database: DatabasePool,
   subscriberId: string,
 ): Promise<{
   readonly confirmed_referrals: number;
-  readonly referral_tier: number;
 }> {
   const row = await database.readOne<{
     confirmed_referrals: number;
-    referral_tier: number;
   }>({
-    text: 'SELECT confirmed_referrals, referral_tier FROM subscriber WHERE id = $1',
+    text: 'SELECT confirmed_referrals FROM subscriber WHERE id = $1',
     values: [subscriberId],
   });
   if (row === null) {
@@ -150,7 +133,6 @@ test('a seeded referral-graph property repairs derived counters once and is idem
         fc.array(
           fc.record({
             count: fc.integer({ min: 0, max: 6 }),
-            tier: fc.integer({ min: 0, max: 4 }),
           }),
           { minLength: 1, maxLength: 5 },
         ),
@@ -171,13 +153,9 @@ test('a seeded referral-graph property repairs derived counters once and is idem
           assert.equal(first.checked >= graph.length, true);
           assert.equal(first.corrected, graph.length);
           for (const [index, referrerId] of referrers.entries()) {
-            assert.deepEqual(
-              await counterAndTier(fixture.database, referrerId),
-              {
-                confirmed_referrals: graph[index]?.count,
-                referral_tier: graph[index]?.tier,
-              },
-            );
+            assert.deepEqual(await readCounter(fixture.database, referrerId), {
+              confirmed_referrals: graph[index]?.count,
+            });
           }
           assert.equal(alerts.length, 1);
           assert.equal(
@@ -201,7 +179,7 @@ test('a corrupted counter is restored, its correction count is audited, and a P2
   const fixture = await createDatabaseFixture();
   try {
     const [referrerId] = await seedReferralGraph(fixture.database, [
-      { count: 2, tier: 1 },
+      { count: 2 },
     ]);
     assert.notEqual(referrerId, undefined);
     const alerts: unknown[] = [];
@@ -216,9 +194,8 @@ test('a corrupted counter is restored, its correction count is audited, and a P2
     ).run(10);
 
     assert.deepEqual(result, { checked: 3, corrected: 1 });
-    assert.deepEqual(await counterAndTier(fixture.database, referrerId), {
+    assert.deepEqual(await readCounter(fixture.database, referrerId), {
       confirmed_referrals: 2,
-      referral_tier: 1,
     });
     assert.deepEqual(alerts, [
       {
@@ -249,10 +226,7 @@ test('a corrupted counter is restored, its correction count is audited, and a P2
 test('counter repair honours its batch cap', async () => {
   const fixture = await createDatabaseFixture();
   try {
-    await seedReferralGraph(fixture.database, [
-      { count: 0, tier: 0 },
-      { count: 0, tier: 0 },
-    ]);
+    await seedReferralGraph(fixture.database, [{ count: 0 }, { count: 0 }]);
     const repair = createReferralCounterRepairJob(fixture.applicationDatabase, {
       alert: async () => undefined,
     });

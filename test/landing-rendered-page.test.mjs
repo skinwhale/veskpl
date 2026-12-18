@@ -24,7 +24,7 @@ import {
   landingFaq,
   landingHeroNote,
   landingLaunchLine,
-} from '../src/server/referral/ladder-presentation.ts';
+} from '../src/server/referral/landing-presentation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { giveawayCard, renderLanding } from './helpers/landing-render.mjs';
 
@@ -71,16 +71,14 @@ test('with signup.enabled on, the landing page renders the signup form and every
   // it are compared without their links.
   const withoutLinks = body.replaceAll(/<\/?a\b[^>]*>/gu, '');
   // The note stands above both forms, and the launch date beside the second.
-  assert.equal(body.split(landingHeroNote(true)).length - 1, 2);
+  assert.equal(body.split(landingHeroNote()).length - 1, 2);
   assert.ok(rendersCopy(body, landingLaunchLine()));
   assert.ok(rendersCopy(body, landingCopy.form.submit));
   assert.ok(rendersCopy(body, landingCopy.how.heading));
   assert.ok(rendersCopy(body, landingCopy.rewards.heading));
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
-  // for the flag states rendered (referral.enabled on and giveaway.open off,
-  // their registered defaults).
+  // for the rendered flag state (giveaway.open off, its registered default).
   for (const item of landingFaq({
-    referralEnabled: true,
     giveawayOpen: false,
     rules: null,
     boxPolicy: null,
@@ -130,8 +128,6 @@ function rewardRow(body, kind) {
 test('the four read-only flags remove only their own landing surfaces', async () => {
   const giveawayOn = { key: 'giveaway.open', enabled: true };
   const allOn = await renderLanding({ flags: [giveawayOn] });
-  assert.match(rewardRow(allOn.body, 'access'), /data-access-way="referrals"/u);
-  assert.match(rewardRow(allOn.body, 'referral'), /Coupon, up to 30% off/u);
   assert.match(
     rewardRow(allOn.body, 'giveaway'),
     /5 bundles worth about €300 each/u,
@@ -141,45 +137,28 @@ test('the four read-only flags remove only their own landing surfaces', async ()
     /No purchase necessary · 18 and over/u,
   );
   assert.match(allOn.body, /href="\/leaderboard"/u);
-  assert.match(
-    allOn.body,
-    /Refer friends to get early access and extra discounts\./u,
-  );
 
   const referralOff = await renderLanding({
     flags: [giveawayOn, { key: 'referral.enabled', enabled: false }],
   });
   assert.doesNotMatch(referralOff.body, /data-reward-row="referral"/u);
-  assert.doesNotMatch(
-    rewardRow(referralOff.body, 'access'),
-    /data-access-way="referrals"|[Rr]efer/u,
-  );
   assert.match(giveawayCard(referralOff.body), /1 entry when you verify\./u);
   assert.doesNotMatch(giveawayCard(referralOff.body), /each friend/u);
-  assert.ok(rendersCopy(referralOff.body, 'Early access and a giveaway.'));
   assert.match(referralOff.body, /href="\/leaderboard"/u);
 
   const giveawayOff = await renderLanding();
   assert.doesNotMatch(giveawayOff.body, /data-reward-row="giveaway"/u);
   assert.ok(!giveawayOff.body.includes(landingCopy.rewards.freeEntry));
-  assert.match(
-    rewardRow(giveawayOff.body, 'referral'),
-    /Coupon, up to 30% off/u,
-  );
 
   const leaderboardOff = await renderLanding({
     flags: [giveawayOn, { key: 'leaderboard.public', enabled: false }],
   });
   assert.doesNotMatch(leaderboardOff.body, /href="\/leaderboard"/u);
-  assert.match(
-    rewardRow(leaderboardOff.body, 'referral'),
-    /Coupon, up to 30% off/u,
-  );
   assert.match(giveawayCard(leaderboardOff.body), /Read the giveaway rules/u);
 });
 
 test(
-  'the rendered reward rows follow changed ladder and current-rules fixtures',
+  'the rendered giveaway row follows the changed current-rules fixture',
   { timeout: 150_000 },
   async () => {
     const flags = [{ key: 'giveaway.open', enabled: true }];
@@ -191,11 +170,6 @@ test(
       giveawayCard(baseline.body),
       /5 bundles worth about €300 each/u,
     );
-    assert.match(
-      rewardRow(baseline.body, 'access'),
-      /Be one of the first 1,000 members[\s\S]*Refer 3 friends/u,
-    );
-    assert.match(rewardRow(baseline.body, 'referral'), /Up to 30% extra off/u);
     assert.doesNotMatch(
       baseline.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, ''),
       />[^<]*\bwave[ -]?1\b/iu,
@@ -205,9 +179,6 @@ test(
       5,
     );
     assert.match(giveawayCard(baseline.body), /Draw on 1 September 2027/u);
-    assert.ok(
-      baseline.body.includes('Early access opens on 12 September 2027.'),
-    );
     assert.doesNotMatch(baseline.body, /move up an access wave|15% off/u);
 
     const article =
@@ -258,31 +229,6 @@ test(
         .replace(/sha256: '[a-f0-9]{64}'/u, `sha256: '${revisedHash}'`);
       assert.notEqual(revisedRules, rules);
       await writeFile(rulesPath, revisedRules);
-      const configPath = join(root, 'src/server/referral/config.ts');
-      // E11.7-04: the ladder's first unlock, its step, the wave-1 threshold
-      // are configuration.
-      const config = await readFile(configPath, 'utf8');
-      let changedConfig = config;
-      for (const [from, to] of [
-        [
-          'unlocks: Object.freeze([3, 21, 39])',
-          'unlocks: Object.freeze([4, 21, 39])',
-        ],
-        ['maximumPercent: 30,', 'maximumPercent: 25,'],
-        ['waveOneReferralThreshold = 3;', 'waveOneReferralThreshold = 7;'],
-        [
-          'maximumVerificationOrder: 1_000,',
-          'maximumVerificationOrder: 1_250,',
-        ],
-      ]) {
-        assert.equal(
-          changedConfig.split(from).length,
-          2,
-          `exactly one "${from}"`,
-        );
-        changedConfig = changedConfig.replace(from, to);
-      }
-      await writeFile(configPath, changedConfig);
       await executeFile(
         join(projectRoot, 'node_modules/.bin/astro'),
         ['build'],
@@ -308,23 +254,6 @@ test(
       assert.match(
         giveawayCard(changed.body),
         /No purchase necessary · 18 and over/u,
-      );
-      assert.match(
-        rewardRow(changed.body, 'access'),
-        /Be one of the first 1,250 members[\s\S]*Refer 7 friends/u,
-      );
-      assert.match(
-        rewardRow(changed.body, 'referral'),
-        /Up to 25% extra off[\s\S]*Coupon, up to 25% off/u,
-      );
-      // The coupon question carries the ladder's own figures.
-      assert.match(changed.body, /4 confirmed referrals earn Coupon 1/u);
-      assert.ok(
-        changed.body.includes('Early access opens on 12 September 2027.'),
-      );
-      assert.doesNotMatch(
-        rewardRow(changed.body, 'referral'),
-        /Up to 30%|move up an access wave|15% off/u,
       );
     } finally {
       await rm(root, { recursive: true, force: true });

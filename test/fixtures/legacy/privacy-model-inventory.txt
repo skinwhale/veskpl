@@ -16,10 +16,7 @@
 | `utm` |
 | `referral_code` |
 | `referred_by_id` |
-| `referral_tier` |
 | `confirmed_referrals` |
-| `access_window` |
-| `verification_order_window` |
 | `giveaway_rules_version` |
 | `giveaway_opt_in_at` |
 | `giveaway_opt_in_source` |
@@ -43,12 +40,6 @@
 ## `referral_code`
 
 ## `partner`
-
-## `milestone_award`
-
-## `referral_coupon`
-
-## `retained_partner_entitlement`
 
 ## `survey_response`
 

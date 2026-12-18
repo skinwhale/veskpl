@@ -13,7 +13,6 @@ import {
   referralCaptureTtlMs,
 } from '../src/server/referral/capture.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
-import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { startAppServer } from './helpers/listen-port.mjs';
@@ -26,10 +25,8 @@ import {
 const clock = () => new Date('2090-11-23T10:00:00Z');
 const referralSecret = 'typed-referral-test-secret';
 const actor = 'founder:typed-referral-test';
-const expectedLine =
-  'You joined through MAYA: early access and 15% off your first order. Early access opens on 12 September 2027.';
 
-test('signup resolves signed and typed codes, preserves a single immutable edge, and confirms only the fixed partner perks', async (t) => {
+test('signup resolves signed and typed codes, preserves a single immutable edge', async (t) => {
   const fixture = await createPartnerFixture('typed-referral-signup');
   const resources: { app?: Awaited<ReturnType<typeof startAppServer>> } = {};
   t.after(async () => {
@@ -144,9 +141,8 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
       referrer_id: string;
       attribution_method: string;
       partner_id: string | null;
-      welcome_discount_pct: number | null;
     }>({
-      text: `SELECT state, referrer_id, attribution_method, partner_id, welcome_discount_pct
+      text: `SELECT state, referrer_id, attribution_method, partner_id
              FROM referral_edge WHERE referred_id = $1`,
       values: [subscriber.id],
     });
@@ -195,7 +191,6 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
     referrer_id: partner.subscriberId,
     attribution_method: 'code',
     partner_id: partner.id,
-    welcome_discount_pct: 15,
   });
   const counts = await fixture.owner.readOne({
     text: `SELECT (SELECT count(*)::int FROM referral_edge WHERE referred_id = $1) AS edges,
@@ -234,7 +229,6 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
     referrer_id: plainMember.id,
     attribution_method: 'code',
     partner_id: null,
-    welcome_discount_pct: null,
   });
 
   for (const [label, fields, responseBody] of [
@@ -284,7 +278,6 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
   const untouched = await state('untouched');
   assert.equal(untouched.subscriber.referred_by_id, partner.subscriberId);
   assert.equal(untouched.edge?.attribution_method, 'link');
-  assert.equal(untouched.edge?.welcome_discount_pct, 15);
   assert.deepEqual(
     await submit('standalone', {
       referral_prefill: '',
@@ -299,17 +292,10 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
   assert.equal((await state('disabled')).edge, null);
   await flags.set('referral.enabled', true, actor);
 
-  // Raise the partner's current count to the 20% band after signup. The
-  // confirmation must read the stored 15%, even after the count changes.
-  await fixture.owner.execute({
-    text: `INSERT INTO referral_edge (id, referrer_id, state, reward_state, confirmed_at)
-      SELECT gen_random_uuid(), $1, 'confirmed', 'settled', $2 FROM generate_series(1, 39)`,
-    values: [partner.subscriberId, clock()],
-  });
   await ensureAppBuild();
   const startVerification = () =>
     startAppServer({
-      label: 'Partner perk verification',
+      label: 'Partner referral verification',
       readyPath: '/verify',
       env: () => ({
         DATABASE_URL: fixture.appDatabaseUrl,
@@ -344,7 +330,6 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
     const html = await response.text();
-    assert.match(html, /data-access-wave/u);
     return html;
   }
 
@@ -374,26 +359,18 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
     return { ...rendered, html: rendered.html };
   }
 
-  const perkText = (html: string) =>
-    html
-      .match(/<p[^>]*data-partner-welcome[^>]*>(.*?)<\/p>/su)?.[1]
-      ?.replace(/<[^>]+>/gu, '')
-      .replace(/\s+/gu, ' ')
-      .trim();
   const friendId = friend.subscriber.id;
-  assert.equal(perkText(await verify(friendId)), expectedLine);
-  assert.equal(perkText(await verify(friendId)), expectedLine, 'replay');
+  await verify(friendId);
+  await verify(friendId);
   assert.equal((await state('typed-partner')).edge?.state, 'confirmed');
-  const mail = await welcome(friendId);
-  assert.ok(mail.html.includes(expectedLine));
-  assert.ok(mail.text.includes(expectedLine));
+  await welcome(friendId);
 
   for (const id of [
     plain.subscriber.id,
     (await state('unknown')).subscriber.id,
     (await state('inactive')).subscriber.id,
   ]) {
-    assert.equal(perkText(await verify(id)), undefined);
+    await verify(id);
     const other = await welcome(id);
     assert.doesNotMatch(other.text, /You joined through|off your first order/u);
     assert.doesNotMatch(other.html, /You joined through|off your first order/u);
@@ -407,17 +384,4 @@ test('signup resolves signed and typed codes, preserves a single immutable edge,
     unavailable,
     'the note is identical for an already verified address',
   );
-
-  const voids = createReferralVoidService(fixture.app, clock);
-  await voids.voidReferral(friendId, 'Reconcile test referral', actor);
-  assert.equal(perkText(await verify(friendId)), undefined);
-  assert.doesNotMatch((await welcome(friendId)).text, /You joined through/u);
-  await voids.unvoidReferral(friendId, 'Restore test referral', actor);
-  assert.equal(perkText(await verify(friendId)), expectedLine);
-
-  await flags.set('referral.enabled', false, actor);
-  assert.doesNotMatch((await welcome(friendId)).text, /You joined through/u);
-  await resources.app.stop();
-  resources.app = await startVerification();
-  assert.equal(perkText(await verify(friendId)), undefined);
 });

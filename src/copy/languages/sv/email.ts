@@ -42,13 +42,6 @@ export const emailCopy = {
     preheader: 'Din statuslänk, din värvningslänk och dina aktuella uppgifter.',
     firstLine: 'Din plats på Valstaras väntelista är bekräftad.',
     body: 'Här nedan ser du dina aktuella uppgifter. De kan ändras när vänner du har värvat bekräftar sina e-postadresser.',
-    referredByMember:
-      'Du gick med för att en vän bjöd in dig. Om du vill göra detsamma har du din egen länk här.',
-  },
-  milestone: {
-    subject: 'Dina värvningsbelöningar hos Valstara',
-    preheader: 'Dina kuponger och din tidiga tillgång, som de ser ut i dag.',
-    firstLine: 'Så här ser dina värvningsbelöningar ut just nu.',
   },
   statusLink: {
     subject: 'Din statuslänk för Valstaras väntelista',

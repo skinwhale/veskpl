@@ -203,11 +203,11 @@ async function seedEmailLinkedPages(database) {
   await database.query(
     `INSERT INTO subscriber
       (id, email, email_normalised, email_domain, status, verified_at,
-       referral_code, access_window)
+       referral_code)
      VALUES ($1, 'privacy-owner@example.test', 'privacy-owner@example.test',
-       'example.test', 'verified', $3, 'PRIVACY23456', 'wave-1'),
+       'example.test', 'verified', $3, 'PRIVACY23456'),
        ($2, 'privacy-pending@example.test', 'privacy-pending@example.test',
-       'example.test', 'pending', NULL, NULL, NULL)`,
+       'example.test', 'pending', NULL, NULL)`,
     [verifiedId, pendingId, new Date('2026-10-01T00:00:00.000Z')],
   );
   const tokens = {};

@@ -26,10 +26,6 @@
 | `emailCopy.welcome.preheader` | Your status link, referral link and current details. | Din statuslänk, din värvningslänk och dina aktuella uppgifter. |
 | `emailCopy.welcome.firstLine` | Your place on the Valstara waitlist is confirmed. | Din plats på Valstaras väntelista är bekräftad. |
 | `emailCopy.welcome.body` | Your current details are below. They may change as referrals verify. | Här nedan ser du dina aktuella uppgifter. De kan ändras när vänner du har värvat bekräftar sina e-postadresser. |
-| `emailCopy.welcome.referredByMember` | You joined because a friend invited you. If you'd like to do the same, here's your own link. | Du gick med för att en vän bjöd in dig. Om du vill göra detsamma har du din egen länk här. |
-| `emailCopy.milestone.subject` | Your Valstara referral rewards | Dina värvningsbelöningar hos Valstara |
-| `emailCopy.milestone.preheader` | Your coupons and early access, as they stand today. | Dina kuponger och din tidiga tillgång, som de ser ut i dag. |
-| `emailCopy.milestone.firstLine` | Here is where your referral rewards stand. | Så här ser dina värvningsbelöningar ut just nu. |
 | `emailCopy.statusLink.subject` | Your Valstara waitlist status link | Din statuslänk för Valstaras väntelista |
 | `emailCopy.statusLink.preheader` | Your private link to view your waitlist status. | Din privata länk där du ser din status på väntelistan. |
 | `emailCopy.statusLink.firstLine` | Here is your private waitlist status link. | Här är din privata statuslänk för väntelistan. |

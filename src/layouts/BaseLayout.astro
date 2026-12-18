@@ -139,13 +139,6 @@ const joinLabelIsLong =
   <body>
     <a class="skip-link" href="#main">{layoutCopy.skipToContent}</a>
     {
-      /*
-        A page's announcement above the header (the landing page's
-        early-access line, 2026-12-08): one line on the midnight band that
-        closes every page, with a coral mark before it. From 64rem it is one
-        fixed line over the fixed header; below, it leads the page and scrolls
-        away under the header, which then sticks.
-      */
       Astro.slots.has('banner') && (
         <div class="site-banner">
           <Container class="site-banner__inner">

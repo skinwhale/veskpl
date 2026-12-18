@@ -19,8 +19,8 @@ src/
     session/        member sessions and CSRF (E4-01)                 — new
     subscriber/     membership, e-mail step, reminders, expiry, DSR hooks
     verification/   e-mail verification tokens
-    referral/       codes, capture, attribution, counts
-    partner/        partner kinds, application, review, dashboard, digest
+    referral/       codes, capture, attribution, confirmed edge counts
+    partner/        partner kinds, application, review, dashboard, notification mail, digest
     giveaway/       Giveaway 1 entries, rules, draw, award
     leaderboard/    snapshots and the public leaderboard
     comparison/     the comparison engine (E4-11)                    — new

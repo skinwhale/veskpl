@@ -2,14 +2,6 @@
 
 import type { RulesRevision } from '../../../server/giveaway/rules.ts';
 
-interface DiscountRange {
-  readonly minimum: number;
-  readonly maximum: number;
-}
-
-const percentRange = ({ minimum, maximum }: DiscountRange) =>
-  `${minimum}–\u2060${maximum}\u00a0%`;
-
 export const landingCopy = {
   meta: {
     title: 'Gå med i Valstaras väntelista',
@@ -19,10 +11,6 @@ export const landingCopy = {
   hero: {
     headingWithoutOffers: 'Abonnemang och AI-verktyg till lägre pris',
     note: 'Gratis att gå med. Du behöver inget betalkort.',
-    earlyAccess: (members: string, referrals: number) =>
-      `Tidig tillgång för de första ${members} medlemmarna, eller för alla som får ${referrals} ${referrals === 1 ? 'vän' : 'vänner'} att gå med.`,
-    earlyAccessWithoutReferrals: (members: string) =>
-      `Tidig tillgång för de första ${members} medlemmarna.`,
   },
   form: {
     label: 'E-postadress',
@@ -37,62 +25,18 @@ export const landingCopy = {
     heading: 'Gå med i två steg.',
     headingLine: 'Dela sedan din länk och få belöningar.',
     headingLineWithoutReferrals: 'Håll sedan utkik efter vårt mejl.',
-    steps: [
-      'Ange din e-postadress',
-      'Bekräfta din e-postadress',
-      'Dela din länk',
-    ],
+    steps: ['Ange din e-postadress', 'Bekräfta din e-postadress'],
     joinLine: 'Det är gratis att gå med. Inget betalkort och inget lösenord.',
     confirmLine: 'Klicka på länken i vårt mejl för att bekräfta din plats.',
-    shareLine: (target: number, members: string) =>
-      `Inte bland de första ${members}? Värva ${target} ${target === 1 ? 'vän som bekräftar' : 'vänner som bekräftar'} så får du också tidig tillgång.`,
-    inboxHeading: 'Håll koll på inkorgen',
-    inboxLine: 'Vi mejlar dig när den tidiga tillgången öppnar.',
     illustration: {
       join: 'Gå med',
       confirmSubject: 'Bekräfta din plats',
       confirmSender: 'Valstaras väntelista',
       confirm: 'Bekräfta',
-      progress: (count: number, target: number) =>
-        `${count} av ${target} vänner har bekräftat`,
-      earlyAccessSubject: 'Den tidiga tillgången har öppnat',
     },
   },
   rewards: {
     heading: 'Belöningar för medlemmar.',
-    supporting: {
-      referrals: (discount: DiscountRange) =>
-        `Alla får ${percentRange(discount)} rabatt på ordinarie pris. Värva vänner för att få ännu mer.`,
-      referralsWithoutOffers:
-        'Värva vänner för att få tidig tillgång och extra rabatter.',
-      giveaway: 'Tidig tillgång och en utlottning.',
-      access: 'Tidig tillgång.',
-    },
-    accessHeading: 'Få tidig tillgång',
-    accessLine:
-      'Du kan beställa före den officiella lanseringen på två sätt. Det räcker med ett.',
-    accessLineAlone: 'Beställ före den officiella lanseringen.',
-    firstMembers: (members: string) =>
-      `Bli en av de första ${members} medlemmarna`,
-    firstMembersLine: 'Gå med och bekräfta din e-postadress.',
-    or: 'eller',
-    referralAccess: (count: number) =>
-      count === 1 ? 'Värva 1 vän' : `Värva ${count} vänner`,
-    referralAccessLine:
-      'De går med via din länk och bekräftar sin e-postadress.',
-    couponHeading: (maximum: number) =>
-      `Upp till ${maximum}\u00a0% extra rabatt`,
-    couponLine:
-      'Värva vänner och få kuponger som gäller ovanpå våra redan sänkta priser.',
-    couponEquation: {
-      price: 'Vårt sänkta pris',
-      coupon: (maximum: number) => `Kupong, upp till ${maximum}\u00a0% rabatt`,
-      total: 'Du betalar ännu mindre',
-    },
-    couponScale: 'Bekräftade värvningar',
-    couponStep: (count: number, percent: string) =>
-      `${percent} vid ${count} bekräftade värvningar`,
-    couponAt: (count: number) => `${count} värvningar`,
     prize: (
       rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
     ) =>
@@ -124,22 +68,15 @@ export const landingCopy = {
     emailAction: 'Mejla kundtjänst',
     questions: {
       launch: 'När öppnar Valstara?',
-      earlyAccess: 'Vem får tidig tillgång?',
-      coupons: 'Hur fungerar kupongerna?',
       giveaway: 'Hur fungerar utlottningen?',
       cost: 'Vad kostar det att gå med?',
       email: 'Vad gör ni med min e-postadress?',
       leave: 'Kan jag lämna väntelistan?',
     },
     answers: {
-      launch: (dates: { earlyAccess: string; publicLaunch: string }) =>
-        `Den tidiga tillgången öppnar den ${dates.earlyAccess}. Den officiella lanseringen sker den ${dates.publicLaunch}. Gå med i väntelistan så mejlar vi dig när butiken öppnar.`,
-      earlyAccess: (members: number) =>
-        `De första ${members.toLocaleString('sv-SE')} medlemmarna som går med och bekräftar sin e-postadress.`,
-      earlyAccessReferrals: (threshold: number) =>
-        `Du kan också komma in genom att värva ${threshold} vänner som bekräftar. Det räcker med ett av de två sätten.`,
-      couponsFirst: (threshold: number, percent: number) =>
-        `${threshold} bekräftade värvningar ger Kupong 1: ${percent}\u00a0% extra rabatt.`,
+      // FOUNDER-INPUT P-002
+      launch: (month: string) =>
+        `Den officiella lanseringen sker i ${month}. Gå med i väntelistan så mejlar vi dig när butiken öppnar.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
         `${entry} Det finns ${prizeCount} vinster, och varje vinst är ett paket digitala varor värt cirka ${valueEur.toLocaleString('sv-SE')}\u00a0€. Inget köp krävs, du måste vara 18 år eller äldre, och det är en vinst per person. Se reglerna för utlottningen.`,
       cost: 'Ingenting. Det är gratis att gå med i väntelistan, och du behöver inget betalkort.',
@@ -151,7 +88,8 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: 'Gå med i Valstaras väntelista',
-    launch: (publicLaunch: string) =>
-      `Vi öppnar för alla den ${publicLaunch}. Gå med så mejlar vi dig.`,
+    // FOUNDER-INPUT P-002
+    launch: (month: string) =>
+      `Vi öppnar för alla i ${month}. Gå med så mejlar vi dig.`,
   },
 } as const;

@@ -265,7 +265,7 @@ test('flag off sends nothing; a partner whose code is not live yet waits', async
   assert.equal((await welcomes(partner.id)).length, 1);
   assert.equal((await welcomes(pending.id)).length, 0, 'code not live yet');
 
-  await createPartnerActivationJob(fixture.app, clock).run(100);
+  await createPartnerActivationJob(fixture.app).run(100);
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
   assert.equal((await welcomes(pending.id)).length, 1);
 });
@@ -353,7 +353,7 @@ test('a later activation and a reactivation each get the welcome once; issuing i
   });
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 0);
   await review.reactivate(paused.id, actor);
-  await createPartnerActivationJob(fixture.app, clock).run(100);
+  await createPartnerActivationJob(fixture.app).run(100);
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
   await queuedWelcome(paused);
 });

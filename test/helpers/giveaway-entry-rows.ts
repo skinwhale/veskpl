@@ -30,8 +30,8 @@ export async function seedGiveawayEntryRows(
              FROM referred RETURNING subscriber_id
            ), edges AS (
              INSERT INTO referral_edge
-               (id, referrer_id, referred_id, state, reward_state)
-             SELECT gen_random_uuid(), $1::uuid, subscriber_id, 'confirmed', 'settled'
+               (id, referrer_id, referred_id, state)
+             SELECT gen_random_uuid(), $1::uuid, subscriber_id, 'confirmed'
              FROM flagged RETURNING id
            ), inserted AS (
            INSERT INTO giveaway_entry

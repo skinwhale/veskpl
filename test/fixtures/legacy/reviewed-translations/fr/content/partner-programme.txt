@@ -18,10 +18,10 @@
       "heading": "Les conditions",
       "paragraphs": [
         "Vous recevez 10 % de la valeur de la commande, sur tous les produits, pour chaque commande passée par les clients que vous parrainez pendant la campagne de prélancement.",
-        "Ces commandes comptent de l'accès anticipé jusqu'à un an après le lancement officiel. Passé ce délai, un client ne vous est plus attribué selon ces conditions.",
+        "Ces commandes comptent jusqu'à un an après le lancement officiel. Passé ce délai, un client ne vous est plus attribué selon ces conditions.",
         "Un seul niveau : le recrutement d'autres partenaires ne donne droit à aucune commission.",
         "Ces conditions s'appliquent uniquement aux partenaires acceptés pendant la campagne de prélancement. Le taux fondateur vaut pour cette période d'un an, et il n'est pas garanti à vie. Les clients que vous parrainez après le lancement officiel relèvent des taux d'après-lancement, convenus séparément.",
-        "La commission commence avec les commandes éligibles de l'accès anticipé, à partir du 12 septembre 2027. La boutique Valstara calcule et verse la commission après le lancement, jamais sur ce site."
+        "La boutique Valstara calcule et verse la commission après le lancement, jamais sur ce site."
       ]
     },
     {

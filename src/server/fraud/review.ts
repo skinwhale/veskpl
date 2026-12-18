@@ -28,7 +28,6 @@ export interface OpenFraudFlag {
     readonly createdAt: Date;
     readonly emailDomain: string;
     readonly id: string;
-    readonly referralTier: number;
     readonly status: string;
     readonly verifiedAt: Date | null;
   };
@@ -90,7 +89,6 @@ export function createFraudReviewService(
           createdAt: row.subscriber_created_at,
           emailDomain: row.email_domain,
           id: row.subscriber_id,
-          referralTier: row.referral_tier,
           status: row.status,
           verifiedAt: row.verified_at,
         },

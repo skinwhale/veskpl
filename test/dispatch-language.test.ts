@@ -21,7 +21,6 @@ import { layoutCopy } from '../src/copy/layout.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { partnerDashboardCopy } from '../src/copy/partner-dashboard.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
-import { referralLadderCopy } from '../src/copy/referral-ladder.ts';
 import { verificationCopy } from '../src/copy/verification.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
@@ -168,7 +167,6 @@ const copy = {
       verify: fixtureText(emailCopy.verify),
       reminder: fixtureText(emailCopy.reminder),
       welcome: fixtureText(emailCopy.welcome),
-      milestone: fixtureText(emailCopy.milestone),
       statusLink: fixtureText(emailCopy.statusLink),
       receipt: fixtureText(emailCopy.receipt),
       winner: fixtureText(emailCopy.winner),
@@ -217,7 +215,6 @@ const copy = {
       },
     },
   },
-  'referral-ladder': { referralLadderCopy },
   landing: { landingCopy },
   layout: { layoutCopy },
   verification: { verificationCopy },
@@ -284,7 +281,7 @@ test('every queued template renders its fixture copy, page links and footer in b
       message.html?.includes('>Sprachprobe Legal line</div>'),
       `${template} HTML footer legal line`,
     );
-    if (template === 'welcome' || template === 'milestone_reached')
+    if (template === 'welcome')
       assert.match(message.text, /Sprachprobe Referrals: 4/u);
     if (template === 'partner_welcome')
       assert.ok(message.text.includes(`${baseUrl}/r/DASHBOARD2345`));

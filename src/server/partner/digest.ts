@@ -15,7 +15,7 @@ import type { QueueEmailInput } from '../email/service.ts';
 import { weeklyWindow } from '../email/weekly-campaign.ts';
 import { campaignFlagRegistry, type FlagKey } from '../flags/registry.ts';
 import type { FlagService } from '../flags/types.ts';
-import { partnerAttributionEnabledForWrite } from '../referral/partner-perks.ts';
+import { partnerAttributionEnabledForWrite } from '../referral/partner-attribution-flag.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
 import { createVerificationService } from '../verification/service.ts';
 

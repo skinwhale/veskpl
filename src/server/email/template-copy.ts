@@ -34,8 +34,6 @@ export const emailTemplates = {
   verification_reminder: (language?: PageLanguage) =>
     emailLayoutCopy(language).reminder,
   welcome: (language?: PageLanguage) => emailLayoutCopy(language).welcome,
-  milestone_reached: (language?: PageLanguage) =>
-    emailLayoutCopy(language).milestone,
   status_link: (language?: PageLanguage) =>
     emailLayoutCopy(language).statusLink,
   giveaway_entry_receipt: (language?: PageLanguage) =>

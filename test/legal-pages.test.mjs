@@ -31,10 +31,7 @@ const subscriberPolicyCategory = {
   admission_age_policy: 'Age policy in effect',
   referral_code: 'Referral code',
   referred_by_id: 'Referral code',
-  referral_tier: 'Referral code',
   confirmed_referrals: 'Referral code',
-  access_window: 'Waitlist status',
-  verification_order_window: 'Waitlist status',
   giveaway_rules_version: 'Giveaway entries',
   giveaway_opt_in_at: 'Giveaway entries',
   giveaway_opt_in_source: 'Giveaway entries',
@@ -75,7 +72,6 @@ const relatedPolicyFields = {
       'referrer_id',
       'referred_id',
       'state',
-      'reward_state',
       'rejected_reason',
       'state_before_rejection',
       'confirmed_at',
@@ -87,7 +83,6 @@ const relatedPolicyFields = {
       'partner_id',
       'attribution_method',
       'signup_confirmed_count',
-      'welcome_discount_pct',
     ],
   },
   referral_code: {
@@ -134,36 +129,6 @@ const relatedPolicyFields = {
       'display_name_disclosure_version',
       'show_on_leaderboard',
       'nonessential_email_enabled',
-    ],
-  },
-  milestone_award: {
-    'Referral code': [
-      'id',
-      'subscriber_id',
-      'tier',
-      'reward_kind',
-      'state',
-      'awarded_at',
-      'void_reason',
-    ],
-  },
-  referral_coupon: {
-    'Referral code': [
-      'id',
-      'subscriber_id',
-      'coupon_number',
-      'percent',
-      'state',
-      'expiry_basis',
-      'created_at',
-      'updated_at',
-    ],
-  },
-  retained_partner_entitlement: {
-    'Earned partner referral benefits kept': [
-      'subscriber_id',
-      'welcome_discount_pct',
-      'wave_one',
     ],
   },
   survey_response: {
