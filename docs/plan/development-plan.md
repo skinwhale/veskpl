@@ -568,7 +568,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E2-06 — Remove the survey
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** `survey.enabled` (removed) · **Area:** removal
 **Milestone:** 2 Remove what Velskins does not use · **Lane:** A · **Status:** todo · **Effort:** S · **Review:** standard
-**Depends on:** E1-02, E2-08 *(decided by the tech lead: settled by item 1 below)* · **Blocked by:** —
+**Depends on:** E1-02, E2-08 *(decided by the tech lead: settled by item 1 below)*, E2-04 *(decided by the tech lead: settled by §5 ("tickets that change the same files never run together"), the register order, E2-03 item 11 and E2-08 item 20. E2-04 and E2-06 each add a new migration, and a new migration changes the three pinned migration lists and the applied count in `test/db.test.ts`, so the two tickets cannot run side by side. E2-06 starts from the code E2-04 leaves. Its new migration takes the next free number after the last migration on `origin/main` when E2-06 merges: `0082-…` once E2-04 has merged `0081-…`, and renumbered if `main` gains another migration first. How E2-06 changes `test/db.test.ts`, including `survey_response` in its expected table list, is settled on this entry before E2-06 is built)* · **Blocked by:** —
 **References:** CI-055, CI-177
 **Goal:** the post-verification survey is gone.
 **Scope in:** `src/pages/api/survey.ts`, `src/server/survey/`, `src/server/db/survey-response.ts`, `src/copy/survey.ts`, the table (new migration), the flag, tests.
