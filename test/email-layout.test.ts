@@ -81,8 +81,6 @@ const firstPartyPaths = new Set([
   '/partners',
   '/partners/apply',
   '/partners/dashboard',
-  // E11.7-11: the welcome's second link, the print flyer.
-  '/partners/dashboard/flyer',
   rulesPath,
 ]);
 

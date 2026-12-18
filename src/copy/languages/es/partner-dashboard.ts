@@ -89,57 +89,22 @@ export const partnerDashboardCopy = {
     unavailable:
       'Ahora mismo no podemos recibir peticiones de enlace. Inténtalo de nuevo dentro de unos minutos.',
   },
-  kit: {
-    heading: 'Tu kit de materiales',
-    line: 'Comparte tu enlace con un código QR, un folleto impreso o un mensaje ya escrito. Todos llevan tu propio enlace y tu propio código.',
-    qrHeading: 'Código QR',
-    qrLabel: (link: string) => `Código QR de ${link}`,
-    downloadPng: 'Descargar el código QR en PNG',
-    downloadSvg: 'Descargar el código QR en SVG',
-    flyerHeading: 'Folleto para imprimir',
-    flyerLine:
-      'Un folleto de una página con tu código QR, tu código, para papel A4 o US Letter.',
-    flyerAction: 'Abrir mi folleto para imprimir',
-    messagesHeading: 'Mensajes ya escritos',
-    messagesLine:
-      'Copia un mensaje y publícalo donde compartas. Tu enlace y tu código ya están puestos.',
-    downloadsHeading: 'Archivos y vídeos',
-    fileKind: {
-      image: 'Imagen',
-      pdf: 'PDF',
-    },
-    video: 'Vídeo',
-  },
-  flyer: {
-    title: 'Folleto de partner',
-    description: 'Imprime tu folleto de partner de Valstara.',
-    heading: 'Únete a la lista de espera de Valstara',
-    line: 'Valstara vende bienes digitales directamente, con la Triple garantía.',
-    scan: 'Escanea el código o visita',
-    code: 'Código de invitación',
-    printHeading: 'Imprime este folleto',
-    printLine:
-      'Imprime esta página en papel A4 o US Letter. El folleto cabe en una página, y no se imprime nada más de esta página.',
-    back: 'Volver a tu panel',
-  },
   welcome: {
     subject: 'Tu colaboración como partner de Valstara está activa',
-    preheader: 'Tu panel, tu enlace, tu código y tu kit de materiales.',
+    preheader: 'Tu panel, tu enlace, tu código.',
     firstLine:
       'Tu colaboración como partner de Valstara está activa, y tu enlace y tu código ya cuentan los nuevos registros a tu favor.',
     dashboard:
-      'Tu panel privado muestra tus registros confirmados, tu kit de materiales y tus ajustes. Este enlace es válido durante 30 días, y puedes pedir uno nuevo desde el panel cuando quieras.',
+      'Tu panel privado muestra tus registros confirmados y tus ajustes. Este enlace es válido durante 30 días, y puedes pedir uno nuevo desde el panel cuando quieras.',
     checklist: 'Tres pasos para empezar:',
     steps: [
       '1. Consigue tu código: lo tienes abajo y en tu panel.',
-      '2. Compártelo una vez: publica un mensaje de tu kit de materiales o imprime tu folleto.',
+      '2. Compártelo una vez.',
       '3. Mira tu primer registro confirmado: aparece en tu panel cuando la persona a la que has invitado confirme su email.',
     ],
-    kitFiles: 'En tu panel también tienes archivos y vídeos para compartir.',
     code: (code: string) => `Código: ${code}`,
     link: (link: string) => `Enlace: ${link}`,
     action: 'Abrir mi panel de partner',
-    flyer: 'Abrir mi folleto para imprimir',
   },
   mail: {
     subject: 'Tu nuevo enlace al panel de partner de Valstara',

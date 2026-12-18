@@ -123,7 +123,6 @@ export interface SeedManifest {
     readonly status: string;
     readonly code: string | null;
     readonly dashboardPath: string | null;
-    readonly flyerPath: string | null;
     readonly shortLinkPath: string | null;
   }[];
   readonly friends: readonly (SeedLink & { readonly key: string })[];
@@ -355,7 +354,7 @@ export async function seedPartnerProgramme(
 
   interface Application {
     readonly fullName: string;
-    readonly type: 'standard' | 'student_ambassador' | 'creator';
+    readonly type: 'standard' | 'creator';
     readonly code: string;
   }
 
@@ -382,8 +381,6 @@ export async function seedPartnerProgramme(
       requestedCode,
       ageConfirmed: true,
       programmeTermsAgreed: true,
-      university:
-        application.type === 'student_ambassador' ? 'Sample University' : '',
     });
     if (!parsed.ok)
       throw new Error(
@@ -604,23 +601,24 @@ export async function seedPartnerProgramme(
     },
   );
 
-  // The active student ambassador: the 15% floor below 21 referrals.
-  const ambassadorApplication = await apply(
-    { fullName: 'Kai Sample', type: 'student_ambassador', code: 'KAICAMPUS' },
+  const secondStandardApplication = await apply(
+    { fullName: 'Kai Sample', type: 'standard', code: 'KAIPLAYS' },
     address('partner'),
     true,
   );
-  const ambassadorCode = await activate(ambassadorApplication.partnerId);
-  const ambassadorFriends = await friends(ambassadorCode, 4, true);
+  const secondStandardCode = await activate(
+    secondStandardApplication.partnerId,
+  );
+  const secondStandardFriends = await friends(secondStandardCode, 4, true);
   await voidReferral(
-    ambassadorFriends[3]!.id,
+    secondStandardFriends[3]!.id,
     'Sample void: own second address',
   );
-  live.push({ key: 'active-ambassador', ...ambassadorApplication });
+  live.push({ key: 'active-standard-second', ...secondStandardApplication });
   friendLinks.push({
-    key: 'ambassador-friend-15',
-    label: 'Joined through a student ambassador: the 15% floor',
-    path: statusPath(ambassadorFriends[0]!.verified!.statusToken),
+    key: 'standard-friend',
+    label: 'Joined through a standard partner',
+    path: statusPath(secondStandardFriends[0]!.verified!.statusToken),
   });
 
   // The active standard partner.
@@ -672,7 +670,7 @@ export async function seedPartnerProgramme(
   );
   await review.approve(approved.partnerId, null, seedActor);
   const contractSent = await apply(
-    { fullName: 'Noah Sample', type: 'student_ambassador', code: 'NOAHCAMPUS' },
+    { fullName: 'Noah Sample', type: 'standard', code: 'NOAHPLAYS' },
     address('partner'),
     true,
   );
@@ -756,8 +754,8 @@ export async function seedPartnerProgramme(
     show: true,
     optionalEmail: true,
   });
-  await saveSettings(bearers.get('active-ambassador')!, {
-    displayName: 'Kai Campus',
+  await saveSettings(bearers.get('active-standard-second')!, {
+    displayName: 'Kai Sample',
     show: false,
     optionalEmail: true,
   });
@@ -769,7 +767,7 @@ export async function seedPartnerProgramme(
 
   const codes = new Map<string, string>([
     ['active-creator', creatorCode],
-    ['active-ambassador', ambassadorCode],
+    ['active-standard-second', secondStandardCode],
     ['active-standard', standardCode],
     ['paused-creator', pausedCode],
     ['terminated-standard', terminatedCode],
@@ -782,9 +780,9 @@ export async function seedPartnerProgramme(
       'active',
     ],
     [
-      'active-ambassador',
-      'Active student ambassador at the 15% floor',
-      'student_ambassador',
+      'active-standard-second',
+      'Second active standard partner',
+      'standard',
       'active',
     ],
     ['active-standard', 'Active standard partner', 'standard', 'active'],
@@ -806,18 +804,12 @@ export async function seedPartnerProgramme(
       status,
       code,
       dashboardPath: `/partners/dashboard?t=${bearer}`,
-      flyerPath: `/partners/dashboard/flyer?t=${bearer}`,
       shortLinkPath: `/r/${code}`,
     });
   }
   for (const [key, label, type, status] of [
     ['approved-standard', 'Approved, code inactive', 'standard', 'approved'],
-    [
-      'contract-sent-ambassador',
-      'Contract sent',
-      'student_ambassador',
-      'contract_sent',
-    ],
+    ['contract-sent-standard', 'Contract sent', 'standard', 'contract_sent'],
     ['applied-creator', 'Applied, waiting for review', 'creator', 'applied'],
     ['rejected-creator', 'Rejected, with the email', 'creator', 'rejected'],
     [
@@ -834,7 +826,6 @@ export async function seedPartnerProgramme(
       status,
       code: null,
       dashboardPath: null,
-      flyerPath: null,
       shortLinkPath: null,
     });
   // Keep the waiting partners' ids referenced, so a refactor that drops one

@@ -19,7 +19,6 @@
 | `partnersCopy.apply.fields.partnerType` | Partner type | Typ partnera |
 | `partnersCopy.apply.fields.typePrompt` | Choose a type | Wybierz typ |
 | `partnersCopy.apply.fields.types.standard` | Standard | Standardowy |
-| `partnersCopy.apply.fields.types.student_ambassador` | Student ambassador | Ambasador studencki |
 | `partnersCopy.apply.fields.types.creator` | Creator | Twórca treści |
 | `partnersCopy.apply.fields.channels` | Main promotion channels | Główne kanały promocji |
 | `partnersCopy.apply.fields.channelOptions.tiktok` | TikTok | TikTok |
@@ -29,7 +28,6 @@
 | `partnersCopy.apply.fields.channelOptions.discord` | Discord | Discord |
 | `partnersCopy.apply.fields.channelOptions.telegram_whatsapp` | Telegram or WhatsApp groups | Grupy Telegram lub WhatsApp |
 | `partnersCopy.apply.fields.channelOptions.newsletter_blog` | Newsletter or blog | Newsletter lub blog |
-| `partnersCopy.apply.fields.channelOptions.campus_offline` | Campus or offline | Uczelnia lub poza internetem |
 | `partnersCopy.apply.fields.channelOptions.other` | Other | Inne |
 | `partnersCopy.apply.fields.handles` | Handles or links | Nazwy profili lub linki |
 | `partnersCopy.apply.fields.handlesDescription` | At least one. Separate several with commas or spaces. | Co najmniej jedna pozycja. Kilka pozycji oddziel przecinkami lub spacjami. |
@@ -44,10 +42,6 @@
 | `partnersCopy.apply.fields.promotionPlanDescription` | Up to 500 characters. | Maksymalnie 500 znaków. |
 | `partnersCopy.apply.fields.requestedCode` | Preferred code | Preferowany kod |
 | `partnersCopy.apply.fields.requestedCodeDescription` | 4 to 16 letters and numbers. The founder may change it at approval. | Od 4 do 16 liter i cyfr. Założyciel może go zmienić przy akceptacji zgłoszenia. |
-| `partnersCopy.apply.fields.university` | University or college | Uczelnia lub szkoła |
-| `partnersCopy.apply.fields.universityDescription` | Required for student ambassadors. | Wymagane dla ambasadorów studenckich. |
-| `partnersCopy.apply.fields.studentEmail` | Student email | Studencki adres e-mail |
-| `partnersCopy.apply.fields.studentEmailDescription` | Optional, for student ambassadors. | Opcjonalnie, dla ambasadorów studenckich. |
 | `partnersCopy.apply.fields.companyName` | Company name | Nazwa firmy |
 | `partnersCopy.apply.fields.companyNameDescription` | Optional, if you are applying as a business. | Opcjonalnie, jeśli zgłaszasz się jako firma. |
 | `partnersCopy.apply.fields.age` | I am 18 or older. | Mam ukończone 18 lat. |

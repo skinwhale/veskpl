@@ -29,10 +29,7 @@ export const adminCopy = {
     signedBeforeSent: 'Un contrato no puede firmarse antes de haberse enviado.',
     status:
       'Un estado es uno de estos: applied, approved, contract_sent, active, paused, terminated o rejected.',
-    type: 'Un tipo es uno de estos: standard, student_ambassador o creator.',
-    university:
-      'Un student ambassador necesita una universidad: una línea de 1 a 200 caracteres, sin direcciones de email ni IP.',
-    universityNotAllowed: 'Solo un student ambassador lleva universidad.',
+    type: 'Un tipo es uno de estos: standard o creator.',
     notes:
       'Las notas tienen de 1 a 2000 caracteres, sin direcciones de email ni IP.',
   },

@@ -35,7 +35,6 @@ import {
   partnerRejectedTemplate,
 } from './review-email.ts';
 import {
-  partnerApplicationLimits,
   partnerContractVersionPattern,
   partnerReviewLimits,
   partnerStaleAfterMs,
@@ -105,8 +104,6 @@ export type PartnerInputProblem =
   | 'signedBeforeSent'
   | 'status'
   | 'type'
-  | 'university'
-  | 'universityNotAllowed'
   | 'notes';
 
 /** The request itself is malformed. */
@@ -218,7 +215,6 @@ export interface PartnerReviewService {
   setType(
     id: string,
     partnerType: unknown,
-    university: unknown,
     actor: string,
   ): Promise<PartnerCommandResult>;
   note(id: string, text: unknown, actor: string): Promise<PartnerCommandResult>;
@@ -345,7 +341,6 @@ function auditState(row: PartnerReviewRow): AuditDetail {
   return {
     ...reviewState(row),
     contract_reference: textDigest(row.contract_reference),
-    university: textDigest(row.university),
     notes: textDigest(row.notes),
   };
 }
@@ -778,7 +773,7 @@ export function createPartnerReviewService(
       return transition(id, actor, ['paused'], 'active', 'partner.reactivated');
     },
 
-    async setType(id, rawType, rawUniversity, rawActor) {
+    async setType(id, rawType, rawActor) {
       assertPartnerId(id);
       const actor = assertHumanActor(rawActor);
       if (
@@ -788,21 +783,10 @@ export function createPartnerReviewService(
         throw new PartnerReviewInputError('type');
       }
       const partnerType = rawType as PartnerType;
-      let university: string | null = null;
-      if (partnerType === 'student_ambassador') {
-        // D-052 Q4c: a student ambassador names a university or college.
-        university = oneLine(
-          rawUniversity,
-          partnerApplicationLimits.university,
-          'university',
-        );
-      } else if (rawUniversity !== undefined && rawUniversity !== null) {
-        throw new PartnerReviewInputError('universityNotAllowed');
-      }
       return withTransaction(database, async (connection) => {
         const repository = createPartnerReviewRepository(connection);
         const row = await lockForCommand(connection, id);
-        if ((await repository.setType(row.id, partnerType, university)) !== 1) {
+        if ((await repository.setType(row.id, partnerType)) !== 1) {
           throw new Error('The partner type could not be recorded.');
         }
         const changed = await repository.lock(row.id);

@@ -50,7 +50,7 @@ async function withFixture(
 
 async function partnerRow(fixture: PartnerFixture, id: string) {
   const row = await fixture.owner.readOne<Record<string, unknown>>({
-    text: `SELECT status, status_changed_at, partner_type, university, notes,
+    text: `SELECT status, status_changed_at, partner_type, notes,
         contract_sent_at, to_char(contract_signed_at, 'YYYY-MM-DD') AS contract_signed_at,
         contract_version, contract_reference
       FROM partner WHERE id = $1`,
@@ -395,12 +395,7 @@ test('the audit records: every command writes the actor and the before and after
     );
     await service.pause(partner.id, actor);
     await service.reactivate(partner.id, actor);
-    await service.setType(
-      partner.id,
-      'student_ambassador',
-      'Lund University',
-      actor,
-    );
+    await service.setType(partner.id, 'standard', actor);
     await service.note(
       partner.id,
       'Strong TikTok reach.\nCall in January.',
@@ -467,7 +462,7 @@ test('the audit records: every command writes the actor and the before and after
       signedAfter.contract_reference,
       textDigest('signfree-REF9'),
     );
-    // The type change: the types, and only a digest of the university.
+    // The type change records the previous and new types.
     const typed = byAction('partner.type_changed');
     assert.equal(
       (typed.before as Record<string, unknown>).partner_type,
@@ -475,11 +470,7 @@ test('the audit records: every command writes the actor and the before and after
     );
     assert.equal(
       (typed.after as Record<string, unknown>).partner_type,
-      'student_ambassador',
-    );
-    assert.deepEqual(
-      (typed.after as Record<string, unknown>).university,
-      textDigest('Lund University'),
+      'standard',
     );
     // The note: length and SHA-256 of the before and after, never the text.
     const note = byAction('partner.note_replaced');
@@ -495,12 +486,7 @@ test('the audit records: every command writes the actor and the before and after
       },
     });
     const serialised = JSON.stringify(rows);
-    for (const text of [
-      'Strong TikTok',
-      'Lund University',
-      'signfree-REF9',
-      partner.email,
-    ]) {
+    for (const text of ['Strong TikTok', 'signfree-REF9', partner.email]) {
       assert.equal(serialised.includes(text), false, text);
     }
     // The read audit carries the partner's id and nothing else.
@@ -621,41 +607,26 @@ test('each command applies only from its documented source statuses', async () =
   });
 });
 
-test('set-type: a student ambassador needs a university; other types take none and keep the stored fields', async () => {
+test('set-type rejects an invalid type and records a standard partner', async () => {
   await withFixture(async (fixture) => {
     const service = createPartnerReviewService(fixture.app, clock);
     const partner = await insertPartner(fixture, { status: 'active' });
-    for (const [type, university, problem] of [
-      ['student_ambassador', undefined, 'university'],
-      ['student_ambassador', '   ', 'university'],
-      ['student_ambassador', 'x'.repeat(201), 'university'],
-      ['standard', 'Lund University', 'universityNotAllowed'],
-      ['ambassador', undefined, 'type'],
-    ] as const) {
+    for (const [type, problem] of [['ambassador', 'type']] as const) {
       await assert.rejects(
-        service.setType(partner.id, type, university, actor),
+        service.setType(partner.id, type, actor),
         (error: unknown) =>
           error instanceof PartnerReviewInputError && error.problem === problem,
-        `${type} ${String(university)}`,
+        type,
       );
     }
-    await service.setType(
-      partner.id,
-      'student_ambassador',
-      ' Lund University ',
-      actor,
+    await service.setType(partner.id, 'standard', actor);
+    assert.equal(
+      (await partnerRow(fixture, partner.id)).partner_type,
+      'standard',
     );
-    assert.deepEqual(
-      [
-        (await partnerRow(fixture, partner.id)).partner_type,
-        (await partnerRow(fixture, partner.id)).university,
-      ],
-      ['student_ambassador', 'Lund University'],
-    );
-    await service.setType(partner.id, 'standard', undefined, actor);
+    await service.setType(partner.id, 'standard', actor);
     const row = await partnerRow(fixture, partner.id);
     assert.equal(row.partner_type, 'standard');
-    assert.equal(row.university, 'Lund University');
   });
 });
 
@@ -787,7 +758,7 @@ test('list filters by status, type and --since on applied_at, and pages at most 
     });
     const late = await insertPartner(fixture, {
       status: 'approved',
-      partnerType: 'student_ambassador',
+      partnerType: 'standard',
       at: new Date('2026-11-01T09:00:00.000Z'),
       appliedAt: new Date('2026-11-10T00:00:00.000Z'),
     });
@@ -802,7 +773,7 @@ test('list filters by status, type and --since on applied_at, and pages at most 
       byStatus.partners.map((row) => row.id),
       [early.id],
     );
-    const byType = await service.list({ type: 'student_ambassador' }, actor);
+    const byType = await service.list({ type: 'standard' }, actor);
     assert.deepEqual(
       byType.partners.map((row) => row.id),
       [late.id],

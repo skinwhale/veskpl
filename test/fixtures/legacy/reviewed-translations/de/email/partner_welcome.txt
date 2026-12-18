@@ -1,15 +1,13 @@
 // removed by E2-07
 
 | Subject | `partnerDashboardCopy.welcome.subject` | Your Valstara partnership is active | Deine Partnerschaft mit Valstara ist aktiv |
-| Preheader | `partnerDashboardCopy.welcome.preheader` | Your dashboard, link, code and asset kit. | Dein Dashboard, dein Link, dein Code und dein Material-Set. |
+| Preheader | `partnerDashboardCopy.welcome.preheader` | Your dashboard, link, code. | Dein Dashboard, dein Link, dein Code. |
 | Body | `partnerDashboardCopy.welcome.firstLine` | Your Valstara partnership is active, and your link and code now credit new signups. | Deine Partnerschaft mit Valstara ist aktiv, und dein Link und Code schreiben dir ab jetzt neue Anmeldungen gut. |
-| Body | `partnerDashboardCopy.welcome.dashboard` | Your private dashboard shows your confirmed signups, your asset kit and your settings. This link is valid for 30 days, and you can request a new one from the dashboard at any time. | Dein privates Dashboard zeigt deine bestätigten Anmeldungen, dein Material-Set und deine Einstellungen. Dieser Link ist 30 Tage gültig, und du kannst im Dashboard jederzeit einen neuen anfordern. |
+| Body | `partnerDashboardCopy.welcome.dashboard` | Your private dashboard shows your confirmed signups and your settings. This link is valid for 30 days, and you can request a new one from the dashboard at any time. | Dein privates Dashboard zeigt deine bestätigten Anmeldungen und deine Einstellungen. Dieser Link ist 30 Tage gültig, und du kannst im Dashboard jederzeit einen neuen anfordern. |
 | Body | `partnerDashboardCopy.welcome.checklist` | Three steps to get started: | In drei Schritten loslegen: |
 | Body | `partnerDashboardCopy.welcome.steps[0]` | 1. Get your code: it is below and on your dashboard. | 1. Hol dir deinen Code: Er steht unten und in deinem Dashboard. |
-| Body | `partnerDashboardCopy.welcome.steps[1]` | 2. Share it once: post a message from your asset kit, or print your flyer. | 2. Teile ihn einmal: Poste eine Nachricht aus deinem Material-Set oder drucke deinen Flyer. |
+| Body | `partnerDashboardCopy.welcome.steps[1]` | 2. Share it once. | 2. Teile ihn einmal. |
 | Body | `partnerDashboardCopy.welcome.steps[2]` | 3. See your first confirmed signup: it shows on your dashboard once your friend confirms their email. | 3. Sieh deine erste bestätigte Anmeldung: Sie erscheint in deinem Dashboard, sobald dein Freund seine E-Mail-Adresse bestätigt. |
-| Body | `partnerDashboardCopy.welcome.kitFiles` | Your dashboard also has files and videos to share. | In deinem Dashboard findest du auch Dateien und Videos zum Teilen. |
 | Body | `partnerDashboardCopy.welcome.code` | `` (code: string) => `Code: ${code}` `` | `` (code: string) => `Code: ${code}` `` |
 | Body | `partnerDashboardCopy.welcome.link` | `` (link: string) => `Link: ${link}` `` | `` (link: string) => `Link: ${link}` `` |
 | Body | `partnerDashboardCopy.welcome.action` | Open your partner dashboard | Dein Partner-Dashboard öffnen |
-| Body | `partnerDashboardCopy.welcome.flyer` | Open your print flyer | Deinen Flyer zum Drucken öffnen |

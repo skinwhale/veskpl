@@ -26,11 +26,7 @@ export const adminCopy = {
     signedBeforeSent: 'Umowy nie można podpisać przed jej wysłaniem.',
     status:
       'Status musi mieć jedną z wartości: applied, approved, contract_sent, active, paused, terminated albo rejected.',
-    type: 'Typ musi mieć jedną z wartości: standard, student_ambassador albo creator.',
-    university:
-      'Ambasador studencki musi mieć podaną uczelnię: jeden wiersz od 1 do 200 znaków, bez adresu e-mail i adresu IP.',
-    universityNotAllowed:
-      'Uczelnię podaje się tylko dla ambasadora studenckiego.',
+    type: 'Typ musi mieć jedną z wartości: standard albo creator.',
     notes: 'Notatki mają od 1 do 2000 znaków, bez adresu e-mail i adresu IP.',
   },
   partnerListInvalid:

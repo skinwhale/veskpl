@@ -28,11 +28,7 @@ export const adminCopy = {
       "Un contrat ne peut pas être signé avant d'avoir été envoyé.",
     status:
       'Le statut doit être applied, approved, contract_sent, active, paused, terminated ou rejected.',
-    type: 'Le type doit être standard, student_ambassador ou creator.',
-    university:
-      'Un ambassadeur étudiant doit avoir une université\u00a0: une ligne de 1 à 200 caractères, sans adresse e-mail ni adresse IP.',
-    universityNotAllowed:
-      'Seul un ambassadeur étudiant peut avoir une université.',
+    type: 'Le type doit être standard ou creator.',
     notes:
       'Les notes comptent de 1 à 2000 caractères, sans adresse e-mail ni adresse IP.',
   },

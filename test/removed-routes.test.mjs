@@ -72,3 +72,18 @@ test('the removed trust pages, sitemap and admin endpoint return 404, and a regi
   });
   assert.equal(adminHealth.status, 200);
 });
+
+test('the former partner flyer returns 404', async (t) => {
+  const app = await startPriceAuditServer({
+    label: 'Removed partner route',
+    flags: { 'partners.enabled': true, 'site.languages': true },
+  });
+  t.after(app.dispose);
+  const paths = ['/partners/dashboard/flyer', '/de/partners/dashboard/flyer'];
+  const responses = await fetchRoutes(app.port, [
+    '/partners/dashboard',
+    ...paths,
+  ]);
+  assert.equal(responses.get('/partners/dashboard').status, 200);
+  for (const path of paths) assert.equal(responses.get(path).status, 404, path);
+});

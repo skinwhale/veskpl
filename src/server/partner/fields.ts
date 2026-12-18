@@ -1,5 +1,4 @@
 import countryDocument from '../../content/partner-countries.json' with { type: 'json' };
-import { normaliseEmail } from '../subscriber/normalise-email.ts';
 
 import {
   partnerApplicationLimits as limits,
@@ -29,8 +28,6 @@ export const partnerApplicationFieldNames = [
   'requested_code',
   'age_confirmed',
   'programme_terms_agreed',
-  'university',
-  'student_email',
   'company_name',
 ] as const;
 export type PartnerApplicationField =
@@ -82,8 +79,6 @@ export interface PartnerApplicationValues {
   readonly requestedCode: string;
   readonly ageConfirmed: boolean;
   readonly programmeTermsAgreed: boolean;
-  readonly university: string;
-  readonly studentEmail: string;
   readonly companyName: string;
 }
 
@@ -100,8 +95,6 @@ export const emptyPartnerApplicationValues: PartnerApplicationValues =
     requestedCode: '',
     ageConfirmed: false,
     programmeTermsAgreed: false,
-    university: '',
-    studentEmail: '',
     companyName: '',
   });
 
@@ -116,8 +109,6 @@ export interface PartnerApplicationFields {
   readonly audienceSize: PartnerAudienceSize;
   readonly promotionPlan: string;
   readonly requestedCode: string;
-  readonly university: string | null;
-  readonly studentEmail: string | null;
   readonly companyName: string | null;
 }
 
@@ -156,8 +147,6 @@ export function readPartnerApplicationValues(
     requestedCode: text(form, 'requested_code'),
     ageConfirmed: form.get('age_confirmed') === 'yes',
     programmeTermsAgreed: form.get('programme_terms_agreed') === 'yes',
-    university: text(form, 'university'),
-    studentEmail: text(form, 'student_email'),
     companyName: text(form, 'company_name'),
   };
 }
@@ -179,8 +168,7 @@ function oneOf<Value extends string>(
 
 /**
  * Validates every field except the code's registry rules, which the submit
- * service runs next (E11.7-01). A student ambassador needs a university or
- * college; a student email and a company name stay optional.
+ * service runs next (E11.7-01). The company name stays optional.
  */
 export function parsePartnerApplication(
   values: PartnerApplicationValues,
@@ -246,22 +234,6 @@ export function parsePartnerApplication(
   if (!values.ageConfirmed) errors.age_confirmed = 'required';
   if (!values.programmeTermsAgreed) errors.programme_terms_agreed = 'required';
 
-  const university = optional(
-    'university',
-    values.university,
-    limits.university,
-  );
-  if (values.partnerType === 'student_ambassador' && university === null) {
-    errors.university = 'required';
-  }
-  const studentEmailRaw = optional(
-    'student_email',
-    values.studentEmail,
-    limits.email,
-  );
-  if (studentEmailRaw !== null && normaliseEmail(studentEmailRaw) === null) {
-    errors.student_email = 'invalid';
-  }
   const companyName = optional(
     'company_name',
     values.companyName,
@@ -281,12 +253,6 @@ export function parsePartnerApplication(
       audienceSize: values.audienceSize as PartnerAudienceSize,
       promotionPlan,
       requestedCode: values.requestedCode.trim(),
-      // A student email and a university are asked of student ambassadors
-      // only, so neither is kept for any other type.
-      university:
-        values.partnerType === 'student_ambassador' ? university : null,
-      studentEmail:
-        values.partnerType === 'student_ambassador' ? studentEmailRaw : null,
       companyName,
     },
   };

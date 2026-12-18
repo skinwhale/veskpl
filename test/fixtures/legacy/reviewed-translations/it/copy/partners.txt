@@ -19,7 +19,6 @@
 | `partnersCopy.apply.fields.partnerType` | Partner type | Tipo di partner |
 | `partnersCopy.apply.fields.typePrompt` | Choose a type | Scegli un tipo |
 | `partnersCopy.apply.fields.types.standard` | Standard | Standard |
-| `partnersCopy.apply.fields.types.student_ambassador` | Student ambassador | Ambassador universitario |
 | `partnersCopy.apply.fields.types.creator` | Creator | Creator |
 | `partnersCopy.apply.fields.channels` | Main promotion channels | Canali principali di promozione |
 | `partnersCopy.apply.fields.channelOptions.tiktok` | TikTok | TikTok |
@@ -29,7 +28,6 @@
 | `partnersCopy.apply.fields.channelOptions.discord` | Discord | Discord |
 | `partnersCopy.apply.fields.channelOptions.telegram_whatsapp` | Telegram or WhatsApp groups | Gruppi Telegram o WhatsApp |
 | `partnersCopy.apply.fields.channelOptions.newsletter_blog` | Newsletter or blog | Newsletter o blog |
-| `partnersCopy.apply.fields.channelOptions.campus_offline` | Campus or offline | Università o di persona |
 | `partnersCopy.apply.fields.channelOptions.other` | Other | Altro |
 | `partnersCopy.apply.fields.handles` | Handles or links | Profili o link |
 | `partnersCopy.apply.fields.handlesDescription` | At least one. Separate several with commas or spaces. | Almeno uno. Se sono più di uno, separali con virgole o spazi. |
@@ -44,10 +42,6 @@
 | `partnersCopy.apply.fields.promotionPlanDescription` | Up to 500 characters. | Massimo 500 caratteri. |
 | `partnersCopy.apply.fields.requestedCode` | Preferred code | Codice preferito |
 | `partnersCopy.apply.fields.requestedCodeDescription` | 4 to 16 letters and numbers. The founder may change it at approval. | Da 4 a 16 lettere e numeri. Chi ha fondato Valstara può cambiarlo quando approva la candidatura. |
-| `partnersCopy.apply.fields.university` | University or college | Università o istituto |
-| `partnersCopy.apply.fields.universityDescription` | Required for student ambassadors. | Obbligatorio per gli ambassador universitari. |
-| `partnersCopy.apply.fields.studentEmail` | Student email | Email universitaria |
-| `partnersCopy.apply.fields.studentEmailDescription` | Optional, for student ambassadors. | Facoltativa, per gli ambassador universitari. |
 | `partnersCopy.apply.fields.companyName` | Company name | Nome dell'azienda |
 | `partnersCopy.apply.fields.companyNameDescription` | Optional, if you are applying as a business. | Facoltativo, se ti candidi come azienda. |
 | `partnersCopy.apply.fields.age` | I am 18 or older. | Ho almeno 18 anni. |

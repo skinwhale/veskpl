@@ -89,58 +89,22 @@ export const partnerDashboardCopy = {
     unavailable:
       'Wir können gerade keine Link-Anfragen annehmen. Bitte versuch es in ein paar Minuten noch einmal.',
   },
-  kit: {
-    heading: 'Dein Material-Set',
-    line: 'Teile deinen Link mit einem QR-Code, einem gedruckten Flyer oder einer fertigen Nachricht. Jedes davon enthält deinen eigenen Link und Code.',
-    qrHeading: 'QR-Code',
-    qrLabel: (link: string) => `QR-Code für ${link}`,
-    downloadPng: 'QR-Code als PNG herunterladen',
-    downloadSvg: 'QR-Code als SVG herunterladen',
-    flyerHeading: 'Flyer zum Drucken',
-    flyerLine:
-      'Ein einseitiger Flyer mit deinem QR-Code, deinem Code, für A4- oder US-Letter-Papier.',
-    flyerAction: 'Deinen Flyer zum Drucken öffnen',
-    messagesHeading: 'Nachrichtenvorlagen',
-    messagesLine:
-      'Kopiere eine Nachricht und poste sie, wo immer du teilst. Dein Link und Code sind schon eingetragen.',
-    downloadsHeading: 'Dateien und Videos',
-    fileKind: {
-      image: 'Bild',
-      pdf: 'PDF',
-    },
-    video: 'Video',
-  },
-  flyer: {
-    title: 'Partner-Flyer',
-    description: 'Drucke deinen Partner-Flyer von Valstara.',
-    heading: 'Trag dich in die Warteliste von Valstara ein',
-    line: 'Valstara verkauft digitale Waren direkt, abgesichert durch die Dreifach-Garantie.',
-    scan: 'Scanne den Code oder besuche',
-    code: 'Einladungscode',
-    printHeading: 'Diesen Flyer drucken',
-    printLine:
-      'Drucke diese Seite auf A4- oder US-Letter-Papier. Der Flyer passt auf eine Seite, und sonst wird nichts von dieser Seite gedruckt.',
-    back: 'Zurück zu deinem Dashboard',
-  },
   welcome: {
     subject: 'Deine Partnerschaft mit Valstara ist aktiv',
-    preheader: 'Dein Dashboard, dein Link, dein Code und dein Material-Set.',
+    preheader: 'Dein Dashboard, dein Link, dein Code.',
     firstLine:
       'Deine Partnerschaft mit Valstara ist aktiv, und dein Link und Code schreiben dir ab jetzt neue Anmeldungen gut.',
     dashboard:
-      'Dein privates Dashboard zeigt deine bestätigten Anmeldungen, dein Material-Set und deine Einstellungen. Dieser Link ist 30 Tage gültig, und du kannst im Dashboard jederzeit einen neuen anfordern.',
+      'Dein privates Dashboard zeigt deine bestätigten Anmeldungen und deine Einstellungen. Dieser Link ist 30 Tage gültig, und du kannst im Dashboard jederzeit einen neuen anfordern.',
     checklist: 'In drei Schritten loslegen:',
     steps: [
       '1. Hol dir deinen Code: Er steht unten und in deinem Dashboard.',
-      '2. Teile ihn einmal: Poste eine Nachricht aus deinem Material-Set oder drucke deinen Flyer.',
+      '2. Teile ihn einmal.',
       '3. Sieh deine erste bestätigte Anmeldung: Sie erscheint in deinem Dashboard, sobald dein Freund seine E-Mail-Adresse bestätigt.',
     ],
-    kitFiles:
-      'In deinem Dashboard findest du auch Dateien und Videos zum Teilen.',
     code: (code: string) => `Code: ${code}`,
     link: (link: string) => `Link: ${link}`,
     action: 'Dein Partner-Dashboard öffnen',
-    flyer: 'Deinen Flyer zum Drucken öffnen',
   },
   mail: {
     subject: 'Dein neuer Link zum Partner-Dashboard von Valstara',

@@ -88,57 +88,22 @@ export const partnerDashboardCopy = {
     unavailable:
       'Al momento non possiamo ricevere richieste di link. Riprova tra qualche minuto.',
   },
-  kit: {
-    heading: 'Il tuo kit di materiali',
-    line: 'Condividi il tuo link con un codice QR, un volantino stampato o un messaggio pronto. Ognuno contiene il tuo link e il tuo codice.',
-    qrHeading: 'Codice QR',
-    qrLabel: (link: string) => `Codice QR per ${link}`,
-    downloadPng: 'Scarica il codice QR in PNG',
-    downloadSvg: 'Scarica il codice QR in SVG',
-    flyerHeading: 'Volantino da stampare',
-    flyerLine:
-      'Un volantino di una pagina con il tuo codice QR, il tuo codice, per carta A4 o US Letter.',
-    flyerAction: 'Apri il tuo volantino da stampare',
-    messagesHeading: 'Modelli di messaggio',
-    messagesLine:
-      'Copia un messaggio e pubblicalo dove condividi. Il tuo link e il tuo codice sono già inseriti.',
-    downloadsHeading: 'File e video',
-    fileKind: {
-      image: 'Immagine',
-      pdf: 'PDF',
-    },
-    video: 'Video',
-  },
-  flyer: {
-    title: 'Volantino partner',
-    description: 'Stampa il tuo volantino partner Valstara.',
-    heading: "Iscriviti alla lista d'attesa di Valstara",
-    line: 'Valstara vende beni digitali direttamente, con la Tripla garanzia.',
-    scan: 'Inquadra il codice o visita',
-    code: 'Codice di invito',
-    printHeading: 'Stampa questo volantino',
-    printLine:
-      "Stampa questa pagina su carta A4 o US Letter. Il volantino sta in una pagina, e nient'altro di questa pagina viene stampato.",
-    back: 'Torna al tuo pannello',
-  },
   welcome: {
     subject: 'La tua partnership con Valstara è attiva',
-    preheader: 'Il tuo pannello, il link, il codice e il kit di materiali.',
+    preheader: 'Il tuo pannello, il link, il codice.',
     firstLine:
       'La tua partnership con Valstara è attiva, e ora il tuo link e il tuo codice ti accreditano le nuove iscrizioni.',
     dashboard:
-      'Il tuo pannello privato mostra le iscrizioni confermate, il kit di materiali e le impostazioni. Questo link vale 30 giorni, e puoi chiederne uno nuovo dal pannello in qualsiasi momento.',
+      'Il tuo pannello privato mostra le iscrizioni confermate e le impostazioni. Questo link vale 30 giorni, e puoi chiederne uno nuovo dal pannello in qualsiasi momento.',
     checklist: 'Tre passi per iniziare:',
     steps: [
       '1. Prendi il tuo codice: lo trovi qui sotto e nel tuo pannello.',
-      '2. Condividilo una volta: pubblica un messaggio dal kit di materiali o stampa il tuo volantino.',
+      '2. Condividilo una volta.',
       '3. Guarda la tua prima iscrizione confermata: compare nel pannello quando la persona che hai invitato conferma la sua email.',
     ],
-    kitFiles: 'Nel tuo pannello trovi anche file e video da condividere.',
     code: (code: string) => `Codice: ${code}`,
     link: (link: string) => `Link: ${link}`,
     action: 'Apri il tuo pannello partner',
-    flyer: 'Apri il tuo volantino da stampare',
   },
   mail: {
     subject: 'Il tuo nuovo link al pannello partner Valstara',

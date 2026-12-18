@@ -19,9 +19,7 @@
 | `adminCopy.partnerInput.signedInFuture` | A contract cannot be signed in the future. | Ett avtal kan inte vara undertecknat i framtiden. |
 | `adminCopy.partnerInput.signedBeforeSent` | A contract cannot be signed before it was sent. | Ett avtal kan inte undertecknas innan det har skickats. |
 | `adminCopy.partnerInput.status` | A status is one of applied, approved, contract\_sent, active, paused, terminated or rejected. | En status är en av applied, approved, contract\_sent, active, paused, terminated eller rejected. |
-| `adminCopy.partnerInput.type` | A type is one of standard, student\_ambassador or creator. | En typ är en av standard, student\_ambassador eller creator. |
-| `adminCopy.partnerInput.university` | A student ambassador needs a university: one line of 1 to 200 characters, with no email or IP address. | En studentambassadör behöver ett universitet: en rad på 1 till 200 tecken, utan e-postadress eller IP-adress. |
-| `adminCopy.partnerInput.universityNotAllowed` | Only a student ambassador takes a university. | Bara en studentambassadör kan ha ett universitet. |
+| `adminCopy.partnerInput.type` | A type is one of standard or creator. | En typ är en av standard eller creator. |
 | `adminCopy.partnerInput.notes` | Notes are 1 to 2,000 characters, with no email or IP address. | Anteckningar är 1 till 2&nbsp;000 tecken, utan e-postadress eller IP-adress. |
 | `adminCopy.partnerListInvalid` | Filter by status, type, since (YYYY-MM-DD), stale=true or after, each at most once. | Filtrera på status, type, since (YYYY-MM-DD), stale=true eller after, var och en högst en gång. |
 | `adminCopy.partnerBodyInvalid` | The request body does not match this partner command. | Innehållet i begäran passar inte den här partneråtgärden. |

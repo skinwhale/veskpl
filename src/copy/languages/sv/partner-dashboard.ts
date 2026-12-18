@@ -85,57 +85,22 @@ export const partnerDashboardCopy = {
     unavailable:
       'Vi kan inte ta emot förfrågningar om nya länkar just nu. Försök igen om några minuter.',
   },
-  kit: {
-    heading: 'Ditt materialpaket',
-    line: 'Dela din länk med en QR-kod, ett utskrivet flygblad eller ett färdigt meddelande. Alla innehåller din egen länk och kod.',
-    qrHeading: 'QR-kod',
-    qrLabel: (link: string) => `QR-kod för ${link}`,
-    downloadPng: 'Ladda ner QR-koden som PNG',
-    downloadSvg: 'Ladda ner QR-koden som SVG',
-    flyerHeading: 'Flygblad att skriva ut',
-    flyerLine:
-      'Ett flygblad på en sida med din QR-kod, din kod, för papper i A4 eller US Letter.',
-    flyerAction: 'Öppna ditt flygblad för utskrift',
-    messagesHeading: 'Meddelandemallar',
-    messagesLine:
-      'Kopiera ett meddelande och publicera det där du delar. Din länk och kod är redan ifyllda.',
-    downloadsHeading: 'Filer och videor',
-    fileKind: {
-      image: 'Bild',
-      pdf: 'PDF',
-    },
-    video: 'Video',
-  },
-  flyer: {
-    title: 'Partnerflygblad',
-    description: 'Skriv ut ditt partnerflygblad från Valstara.',
-    heading: 'Gå med i Valstaras väntelista',
-    line: 'Valstara säljer digitala varor direkt, med Trippelgarantin i ryggen.',
-    scan: 'Skanna koden eller besök',
-    code: 'Värvningskod',
-    printHeading: 'Skriv ut flygbladet',
-    printLine:
-      'Skriv ut den här sidan på papper i A4 eller US Letter. Flygbladet ryms på en sida, och inget annat på sidan skrivs ut.',
-    back: 'Tillbaka till partnerpanelen',
-  },
   welcome: {
     subject: 'Ditt partnerskap med Valstara är aktivt',
-    preheader: 'Din partnerpanel, länk, kod och ditt materialpaket.',
+    preheader: 'Din partnerpanel, länk, kod.',
     firstLine:
       'Ditt partnerskap med Valstara är aktivt, och nu räknas nya anmälningar via din länk och kod till dig.',
     dashboard:
-      'Din privata partnerpanel visar dina bekräftade anmälningar, ditt materialpaket och dina inställningar. Den här länken gäller i 30 dagar, och du kan när som helst be om en ny från partnerpanelen.',
+      'Din privata partnerpanel visar dina bekräftade anmälningar och dina inställningar. Den här länken gäller i 30 dagar, och du kan när som helst be om en ny från partnerpanelen.',
     checklist: 'Tre steg för att komma i gång:',
     steps: [
       '1. Hämta din kod: den står nedan och i din partnerpanel.',
-      '2. Dela den en gång: publicera ett meddelande från ditt materialpaket eller skriv ut ditt flygblad.',
+      '2. Dela den en gång.',
       '3. Se din första bekräftade anmälan: den syns i din partnerpanel när din vän har bekräftat sin e-postadress.',
     ],
-    kitFiles: 'I din partnerpanel finns också filer och videor att dela.',
     code: (code: string) => `Kod: ${code}`,
     link: (link: string) => `Länk: ${link}`,
     action: 'Öppna din partnerpanel',
-    flyer: 'Öppna ditt flygblad för utskrift',
   },
   mail: {
     subject: 'Din nya länk till Valstaras partnerpanel',

@@ -373,21 +373,16 @@ const partnerCommands: Readonly<Record<string, AdminCommand>> = {
   'partners terminate': partnerStatusCommand('terminate'),
   'partners reactivate': partnerStatusCommand('reactivate'),
   'partners set-type': {
-    usage:
-      'partners set-type <partner-id> <standard|student_ambassador|creator> [--university "<name>"]',
+    usage: 'partners set-type <partner-id> <standard|creator>',
     build(args) {
-      const { positional, values } = readOptions(args, ['--university']);
+      const { positional } = readOptions(args, []);
       if (positional.length !== 2 || positional[1] === undefined) {
         throw usageError('Name the partner and its new type.');
       }
-      const university = values['--university'];
       return {
         method: 'POST',
         path: `/api/admin/partners/${onePartnerId(positional.slice(0, 1))}/type`,
-        body:
-          university === undefined
-            ? { type: positional[1] }
-            : { type: positional[1], university },
+        body: { type: positional[1] },
       };
     },
     describe(body) {

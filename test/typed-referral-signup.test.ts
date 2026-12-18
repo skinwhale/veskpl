@@ -45,7 +45,7 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   const partner = await insertPartner(fixture, {
     status: 'active',
     code: 'MAYA',
-    partnerType: 'student_ambassador',
+    partnerType: 'standard',
   });
   await createPartnerAttributionRepository(fixture.app).setCodeActive(
     partner.id,

@@ -5,11 +5,7 @@
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 /** The partner types (brief §1). The type only affects the welcome perk and reporting. */
-export const partnerTypes = [
-  'standard',
-  'student_ambassador',
-  'creator',
-] as const;
+export const partnerTypes = ['standard', 'creator'] as const;
 export type PartnerType = (typeof partnerTypes)[number];
 
 /** Main promotion channels, a multi-select (brief §3.2). */
@@ -21,7 +17,6 @@ export const partnerChannels = [
   'discord',
   'telegram_whatsapp',
   'newsletter_blog',
-  'campus_offline',
   'other',
 ] as const;
 export type PartnerChannel = (typeof partnerChannels)[number];
@@ -44,7 +39,6 @@ export const partnerApplicationLimits = Object.freeze({
   // At least one handle or URL, and a bounded list.
   handles: 10,
   handleLength: 200,
-  university: 200,
   companyName: 200,
 });
 
@@ -89,7 +83,6 @@ export const dashboardRecoveryPath =
   '/partners/apply?operation=dashboard-recovery';
 export const partnerDashboardRecoveryTemplate = 'partner_dashboard_link';
 // E11.7-11 (D-057): the partner welcome, one per partner, ever.
-export const flyerPath = '/partners/dashboard/flyer';
 export const partnerWelcomeTemplate = 'partner_welcome';
 export function partnerWelcomeBusinessKey(partnerId: string): string {
   return `partner-welcome:${partnerId}`;

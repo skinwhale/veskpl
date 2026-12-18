@@ -264,12 +264,7 @@ test(
         maps.get('/robots.txt').body.includes(`Disallow: ${foreign(path)}\n`),
       );
     }
-    const privatePaths = [
-      '/me',
-      '/verify',
-      '/partners/dashboard',
-      '/partners/dashboard/flyer',
-    ];
+    const privatePaths = ['/me', '/verify', '/partners/dashboard'];
     const paths = [...indexable, ...privatePaths];
     const served = await fetchRoutes(
       port,

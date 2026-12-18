@@ -909,7 +909,7 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
 
 // E11.9-15: the partner pages' redesign geometry (design rules 2 and 4), at
 // rest. /partners takes the redesign's document layout (E11.9-14); the
-// application, recovery, dashboard and flyer take the redesign's task card
+// application, recovery and dashboard take the redesign's task card
 // (E11.9-17). The long application form and the dashboard pin their
 // picture's tile: from 1024px it sits 80px below the top of the panel, which
 // stays as tall as the card, and stays 80px below the header on scroll.
@@ -959,7 +959,6 @@ function measurePartnerPage(slotSelector) {
         .querySelector('[data-document-design]')
         ?.getAttribute('data-document-design') ?? null,
     card: box(card),
-    line: box(card?.querySelector('.task-card__line')),
     slot: box(slot),
     picture: box(picture),
     picturePosition:
@@ -1105,8 +1104,7 @@ function assertPartnerGeometry(m, entry, width, label) {
     near(m.picture.height, 160, `${label} picture height`);
   }
   if (entry.slot !== undefined) {
-    const above = entry.after === 'line' ? m.line : m.heading;
-    near(m.slot.top - above.bottom, 24, `${label} content 24px below`);
+    near(m.slot.top - m.heading.bottom, 24, `${label} content 24px below`);
   }
 }
 
@@ -1144,13 +1142,6 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
       slot: '.dashboard',
     },
     { path: '/partners/dashboard?t=invalid', kind: 'task', state: 'invalid' },
-    {
-      path: `/partners/dashboard/flyer?t=${token}`,
-      kind: 'task',
-      state: 'authenticated',
-      slot: '.flyer',
-      after: 'line',
-    },
   ];
   const remote = await startBrowserServer(
     'velskins-partner-geometry-' + process.pid,
@@ -1203,18 +1194,6 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
               pinned.pictureTop < pinned.headerBottom &&
                 pinned.tileBottom <= pinned.pictureBottom + 1,
               `${label} tile stays inside its panel`,
-            );
-          }
-          if (entry.slot === '.flyer') {
-            await page.emulateMedia({ media: 'print' });
-            assert.equal(
-              await page
-                .locator('.task-picture')
-                .evaluate(
-                  (picture) => globalThis.getComputedStyle(picture).display,
-                ),
-              'none',
-              `${label} task picture is hidden in print`,
             );
           }
         } finally {

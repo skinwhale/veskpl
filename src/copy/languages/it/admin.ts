@@ -30,11 +30,7 @@ export const adminCopy = {
       'Un contratto non può essere firmato prima di essere stato inviato.',
     status:
       'Uno stato è uno tra applied, approved, contract_sent, active, paused, terminated o rejected.',
-    type: 'Un tipo è uno tra standard, student_ambassador o creator.',
-    university:
-      "Uno student ambassador deve indicare un'università: una riga da 1 a 200 caratteri, senza indirizzi email o IP.",
-    universityNotAllowed:
-      "Solo uno student ambassador può indicare un'università.",
+    type: 'Un tipo è uno tra standard o creator.',
     notes: 'Le note hanno da 1 a 2.000 caratteri, senza indirizzi email o IP.',
   },
   partnerListInvalid:

@@ -5,7 +5,7 @@ import { createPartnerCommandHandler } from '../../../../../server/partner/revie
 import { getPartnerReviewService } from '../../../../../server/partner/review-runtime.ts';
 import type { PartnerReviewService } from '../../../../../server/partner/review.ts';
 
-// E11.7-06: set-type <id> <type> [--university]: changes the partner type (D-052 Q4c). Audited with the authenticated actor and the before and
+// E11.7-06: set-type <id> <type>: changes the partner type (D-052 Q4c). Audited with the authenticated actor and the before and
 // after values (docs/api/README.md#admin-routes).
 export function createSetTypePartnerRoute(
   service: PartnerReviewService,

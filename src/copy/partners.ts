@@ -31,7 +31,6 @@ export const partnersCopy = {
       typePrompt: 'Choose a type',
       types: {
         standard: 'Standard',
-        student_ambassador: 'Student ambassador',
         creator: 'Creator',
       },
       channels: 'Main promotion channels',
@@ -43,7 +42,6 @@ export const partnersCopy = {
         discord: 'Discord',
         telegram_whatsapp: 'Telegram or WhatsApp groups',
         newsletter_blog: 'Newsletter or blog',
-        campus_offline: 'Campus or offline',
         other: 'Other',
       },
       handles: 'Handles or links',
@@ -63,10 +61,6 @@ export const partnersCopy = {
       requestedCode: 'Preferred code',
       requestedCodeDescription:
         '4 to 16 letters and numbers. The founder may change it at approval.',
-      university: 'University or college',
-      universityDescription: 'Required for student ambassadors.',
-      studentEmail: 'Student email',
-      studentEmailDescription: 'Optional, for student ambassadors.',
       companyName: 'Company name',
       companyNameDescription: 'Optional, if you are applying as a business.',
       age: 'I am 18 or older.',

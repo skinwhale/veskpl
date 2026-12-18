@@ -585,7 +585,7 @@ test('counts and current survey categories include only the owner’s eligible e
   const state = scenario();
   const partner = await insertPartner(fixture, {
     status: 'active',
-    partnerType: 'student_ambassador',
+    partnerType: 'standard',
   });
   const other = await insertPartner(fixture, { status: 'active' });
   const v2 = await insertReferral(fixture, partner.subscriberId);

@@ -12,6 +12,14 @@ import {
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createPartnerFixture,
+  insertPartner,
+} from './helpers/partner-review-fixture.ts';
 
 import { eventRegistry } from '../src/server/analytics/registry.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
@@ -512,42 +520,11 @@ test('the field schema is exactly the brief’s fields, with no address, phone, 
   }
 });
 
-test('a student ambassador needs a university; a business name and a student email stay optional', async () => {
+test('a business name stays optional', async () => {
   const parse = (overrides: Record<string, string | null>) =>
     parsePartnerApplication(
       readPartnerApplicationValues(applicationForm(overrides)),
     );
-  const ambassador = parse({ partner_type: 'student_ambassador' });
-  assert.equal(ambassador.ok, false);
-  assert.deepEqual(ambassador.ok ? {} : ambassador.errors, {
-    university: 'required',
-  });
-  const withUniversity = parse({
-    partner_type: 'student_ambassador',
-    university: 'Lund University',
-    student_email: 'maya@student.example.test',
-  });
-  assert.ok(withUniversity.ok);
-  assert.equal(withUniversity.fields.university, 'Lund University');
-  assert.equal(withUniversity.fields.studentEmail, 'maya@student.example.test');
-  assert.equal(
-    parse({
-      partner_type: 'student_ambassador',
-      university: 'Lund University',
-      student_email: 'not-an-email',
-    }).ok,
-    false,
-  );
-  // Another type keeps no university or student email.
-  const standard = parse({
-    partner_type: 'standard',
-    university: 'Lund University',
-    student_email: 'maya@student.example.test',
-  });
-  assert.ok(standard.ok);
-  assert.equal(standard.fields.university, null);
-  assert.equal(standard.fields.studentEmail, null);
-  // A business name is optional either way.
   const noCompany = parse({ partner_type: 'standard', company_name: null });
   assert.ok(noCompany.ok);
   assert.equal(noCompany.fields.companyName, null);
@@ -594,7 +571,7 @@ test('a student ambassador needs a university; a business name and a student ema
   );
   assert.deepEqual(channels.ok ? {} : channels.errors, { channels: 'invalid' });
 
-  // The database holds the same rule.
+  // The database rejects the retired type.
   const fixture = await createFixture();
   try {
     const subscriberId = await insertSubscriber(
@@ -962,9 +939,7 @@ test('the DSR export carries the member’s applications, and erasure clears eve
     await realHandler(fixture)(
       applicationForm({
         email_address: 'dsr@example.test',
-        partner_type: 'student_ambassador',
-        university: 'Lund University',
-        student_email: 'dsr-student@example.test',
+        partner_type: 'standard',
         company_name: 'DSR Media',
       }),
       '192.0.2.50',
@@ -1024,7 +999,6 @@ test('the DSR export carries the member’s applications, and erasure clears eve
       columns.map((column) => column.column_name),
     );
     assert.equal(rows[0]!.data.full_name, 'Maya Example');
-    assert.equal(rows[0]!.data.student_email, 'dsr-student@example.test');
 
     const erasure = createErasureService(fixture.app, {
       clock: () => submittedAt,
@@ -1058,18 +1032,12 @@ test('the DSR export carries the member’s applications, and erasure clears eve
       'audience_size',
       'promotion_plan',
       'requested_code',
-      'university',
-      'student_email',
       'company_name',
       'age_confirmed',
       'programme_terms_agreed',
     ])
       assert.equal(erased[column], null, column);
     assert.notEqual(erased.personal_data_purged_at, null);
-    assert.equal(
-      JSON.stringify(erased).includes('dsr-student@example.test'),
-      false,
-    );
     const after: string[] = [];
     for await (const line of exportSubject(fixture.app, subject.id))
       after.push(line);
@@ -1425,4 +1393,105 @@ test('a second application confirmed after the first answers confirmed, on first
   } finally {
     await fixture.dispose();
   }
+});
+
+test('0081 converts the retired partner type and channel and drops the personal fields', async (t) => {
+  const migrations = fileURLToPath(
+    new URL('../src/server/db/migrations/', import.meta.url),
+  );
+  const legacy = await mkdtemp(join(tmpdir(), 'velskins-before-0081-'));
+  t.after(() => rm(legacy, { recursive: true, force: true }));
+  await cp(migrations, legacy, {
+    recursive: true,
+    filter: (path) => path === migrations || basename(path) < '0081-',
+  });
+
+  const fixture = await createPartnerFixture('before-e2-04', legacy);
+  t.after(() => fixture.dispose());
+  const { owner } = fixture;
+  const mixed = await insertPartner(fixture);
+  const campusOnly = await insertPartner(fixture, { status: 'active' });
+  const purged = await insertPartner(fixture, { status: 'unconfirmed' });
+
+  await owner.execute({
+    text: `UPDATE partner
+      SET partner_type = 'student_ambassador', university = 'Example College',
+          student_email = 'course@example.test', channels = $2
+      WHERE id = $1`,
+    values: [
+      mixed.id,
+      ['tiktok', 'campus_offline', 'youtube', 'campus_offline'],
+    ],
+  });
+  await owner.execute({
+    text: 'UPDATE partner SET channels = $2 WHERE id = $1',
+    values: [campusOnly.id, ['campus_offline']],
+  });
+  await owner.execute({
+    text: `UPDATE partner SET subscriber_id = NULL, full_name = NULL,
+      country_of_residence = NULL, channels = NULL, handles = NULL,
+      audience_size = NULL, promotion_plan = NULL, requested_code = NULL,
+      age_confirmed = NULL, programme_terms_agreed = NULL,
+      personal_data_purged_at = $2 WHERE id = $1`,
+    values: [purged.id, submittedAt],
+  });
+
+  assert.deepEqual(
+    await runMigrations(owner, { applicationRolePassword, release: 'e2-04' }),
+    ['0081-remove-student-ambassadors.sql'],
+  );
+  const read = (id: string) =>
+    owner.readOne({
+      text: 'SELECT partner_type, channels FROM partner WHERE id = $1',
+      values: [id],
+    });
+  assert.deepEqual(await read(mixed.id), {
+    partner_type: 'standard',
+    channels: ['tiktok', 'youtube'],
+  });
+  assert.deepEqual(await read(campusOnly.id), {
+    partner_type: 'creator',
+    channels: ['other'],
+  });
+  assert.deepEqual(await read(purged.id), {
+    partner_type: 'creator',
+    channels: null,
+  });
+
+  for (const [column, values, constraint] of [
+    [
+      'partner_type',
+      ['student_ambassador', 'unexpected'],
+      'partner_type_value',
+    ],
+    ['channels', [['campus_offline'], ['unexpected']], 'partner_channels'],
+  ] as const) {
+    for (const value of values) {
+      await assert.rejects(
+        owner.execute({
+          text: `UPDATE partner SET ${column} = $2 WHERE id = $1`,
+          values: [mixed.id, value],
+        }),
+        { code: '23514', constraint },
+      );
+    }
+  }
+  await assert.rejects(
+    owner.execute({
+      text: "UPDATE partner SET notes = 'Must stay erased' WHERE id = $1",
+      values: [purged.id],
+    }),
+    { code: '23514', constraint: 'partner_purged_fields' },
+  );
+  assert.deepEqual(
+    await owner.list(
+      {
+        text: `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'partner'
+          AND column_name IN ('university', 'student_email')`,
+      },
+      2,
+    ),
+    [],
+  );
 });

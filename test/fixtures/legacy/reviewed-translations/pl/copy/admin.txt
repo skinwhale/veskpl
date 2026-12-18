@@ -19,9 +19,7 @@
 | `adminCopy.partnerInput.signedInFuture` | A contract cannot be signed in the future. | Data podpisania umowy nie może być datą przyszłą. |
 | `adminCopy.partnerInput.signedBeforeSent` | A contract cannot be signed before it was sent. | Umowy nie można podpisać przed jej wysłaniem. |
 | `adminCopy.partnerInput.status` | A status is one of applied, approved, contract\_sent, active, paused, terminated or rejected. | Status musi mieć jedną z wartości: applied, approved, contract\_sent, active, paused, terminated albo rejected. |
-| `adminCopy.partnerInput.type` | A type is one of standard, student\_ambassador or creator. | Typ musi mieć jedną z wartości: standard, student\_ambassador albo creator. |
-| `adminCopy.partnerInput.university` | A student ambassador needs a university: one line of 1 to 200 characters, with no email or IP address. | Ambasador studencki musi mieć podaną uczelnię: jeden wiersz od 1 do 200 znaków, bez adresu e-mail i adresu IP. |
-| `adminCopy.partnerInput.universityNotAllowed` | Only a student ambassador takes a university. | Uczelnię podaje się tylko dla ambasadora studenckiego. |
+| `adminCopy.partnerInput.type` | A type is one of standard or creator. | Typ musi mieć jedną z wartości: standard albo creator. |
 | `adminCopy.partnerInput.notes` | Notes are 1 to 2,000 characters, with no email or IP address. | Notatki mają od 1 do 2000 znaków, bez adresu e-mail i adresu IP. |
 | `adminCopy.partnerListInvalid` | Filter by status, type, since (YYYY-MM-DD), stale=true or after, each at most once. | Filtruj według status, type, since (YYYY-MM-DD), stale=true albo after, każdego najwyżej raz. |
 | `adminCopy.partnerBodyInvalid` | The request body does not match this partner command. | Treść żądania nie pasuje do tej operacji dla partnerów. |

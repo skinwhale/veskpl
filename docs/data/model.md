@@ -26,7 +26,7 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 | `referral_code` | Check constraint for the contract format; rewrite of non-conforming codes | E4-04 |
 | `referral_edge` | Referred identity is the member with `steam_id64`; unique on the referred member; `attributed_at` = first Steam sign-in; `confirmed_at` when verified; self-referral check by SteamID64 | E4-05 |
 | `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | Dropped | E2-03 |
-| `partner` | Kind enum `creator \| community \| vendor`; add `steam_id64 text` per PL-OQ-17; drop student fields | E2-04, E4-06 |
+| `partner` | Migration `0081-remove-student-ambassadors.sql` retains types `standard` and `creator`. E4-06 applies `creator \| community \| vendor` and adds `steam_id64 text` per PL-OQ-17 | E2-04, E4-06 |
 | `partner_form_intake` | Fields per PL-OQ-17 | E4-06 |
 | `partner_leaderboard_snapshot`, `partner_leaderboard_rank`, `leaderboard_snapshot`, `leaderboard_served_snapshot` | One leaderboard per PL-OQ-07; public name per OQ-19 | E4-12 |
 | `giveaway_entry` | Kinds `join`, `referral`, `x_share`, `discord_join`; unique per (member, kind, source) | E4-07, E4-08 |
@@ -42,6 +42,10 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 Migration `0080-remove-referral-rewards.sql` also drops `referral_edge.reward_state` and `referral_edge.welcome_discount_pct`, and `subscriber.referral_tier`, `subscriber.access_window` and `subscriber.verification_order_window`. It retains all attribution rows, replaces the discount-pair check with a partner-edge endpoint check, preserves the write-once attribution trigger, and rebuilds the subscriber erasure guard and function for the remaining fields.
 
 Existing `milestone_reached` mail history stays in `email_send`. Queued rows become failed with `legacy_unrecoverable` before submission and `provider_outcome_uncertain` when a submission marker exists.
+
+### Partner application removal
+
+Migration `0081-remove-student-ambassadors.sql` converts the retired type to `standard`, drops `university` and `student_email`, and restores the personal-data purge check for the remaining columns. It removes `campus_offline` from stored channels, uses `other` when that was the only channel and keeps NULL for purged rows. The type and channel checks reject unexpected values.
 
 ## Retention
 
