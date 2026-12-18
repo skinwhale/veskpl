@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { primitivesCopy } from '../src/copy/primitives.ts';
-import { themeToggleCopy } from '../src/copy/theme-toggle.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import {
   containerOwnerArguments,
@@ -1987,80 +1986,10 @@ test('the FAQ item is an unboxed native disclosure with dividers, a 72px summary
   }
 });
 
-test('the theme toggle is a 44px tonal icon button offering the other theme, and the stars render at 12 × 18 and 16 × 24', async () => {
+test('the stars render at 12 × 18 and 16 × 24', async () => {
   for (const colorScheme of themes) {
     const { context, page } = await sheetPage({ colorScheme });
     try {
-      const button = 'valstara-theme-toggle button';
-      await page.waitForFunction(
-        (selector) =>
-          globalThis.document.querySelector(selector)?.disabled === false,
-        button,
-      );
-      const toggle = await box(page, button);
-      near(toggle.width, 44, 'toggle width');
-      near(toggle.height, 44, 'toggle height');
-      assert.deepEqual(
-        await computed(page, button, [
-          'borderTopWidth',
-          'boxShadow',
-          'borderTopLeftRadius',
-          'backgroundColor',
-        ]),
-        {
-          borderTopWidth: '0px',
-          boxShadow: await resolvedToken(page, 'boxShadow', '--shadow-button'),
-          borderTopLeftRadius: '8px',
-          backgroundColor: await resolvedToken(
-            page,
-            'backgroundColor',
-            '--button-tone',
-          ),
-        },
-      );
-      const visibleIcon = await page
-        .locator(`${button} svg`)
-        .evaluateAll((icons) =>
-          icons
-            .filter((icon) => icon.getClientRects().length > 0)
-            .map((icon) => ({
-              name: [...icon.classList].find((name) =>
-                /^icon--(?:moon|sun)$/u.test(name),
-              ),
-              width: icon.getBoundingClientRect().width,
-            })),
-        );
-      assert.deepEqual(visibleIcon, [
-        {
-          name: colorScheme === 'dark' ? 'icon--sun' : 'icon--moon',
-          width: 20,
-        },
-      ]);
-      assert.equal(
-        await page
-          .getByRole('button', {
-            name:
-              colorScheme === 'dark'
-                ? themeToggleCopy.useLight
-                : themeToggleCopy.useDark,
-          })
-          .count(),
-        1,
-      );
-      await keyboardFocus(page, button);
-      assert.deepEqual(
-        await computed(page, button, [
-          'outlineWidth',
-          'outlineOffset',
-          'outlineColor',
-        ]),
-        {
-          outlineWidth: '2px',
-          outlineOffset: '2px',
-          outlineColor: await resolvedToken(page, 'color', '--coral'),
-        },
-      );
-
       for (const [selector, width, height, token] of [
         ['#star-sm svg', 12, 18, '--coral'],
         ['#star-md svg', 16, 24, '--coral-lift'],
@@ -2567,54 +2496,6 @@ test('a notice keeps a visible edge in forced-colours mode, where box shadows ar
   }
 });
 
-test('the theme toggle lifts its shadow on hover, presses flat, and rests on a quiet fill before hydration', async () => {
-  const button = 'valstara-theme-toggle button';
-  for (const colorScheme of themes) {
-    const { context, page } = await finalPage({ colorScheme, path: '/sheet' });
-    try {
-      await page.waitForFunction(
-        () =>
-          globalThis.document.querySelector('valstara-theme-toggle button')
-            ?.disabled === false,
-      );
-      await page.locator(button).hover();
-      assert.equal(
-        (await computed(page, button, ['boxShadow'])).boxShadow,
-        await resolvedToken(page, 'boxShadow', '--shadow-1'),
-        `${colorScheme} hover`,
-      );
-      await page.mouse.down();
-      assert.equal(
-        (await computed(page, button, ['boxShadow'])).boxShadow,
-        'none',
-        `${colorScheme} pressed`,
-      );
-      await page.mouse.move(0, 0);
-      await page.mouse.up();
-    } finally {
-      await context.close();
-    }
-    // Without JavaScript the toggle stays as served: disabled.
-    const { context: served, page: servedPage } = await finalPage({
-      colorScheme,
-      path: '/sheet',
-      javaScriptEnabled: false,
-    });
-    try {
-      assert.deepEqual(
-        await computed(servedPage, button, ['boxShadow', 'color']),
-        {
-          boxShadow: 'none',
-          color: await resolvedToken(servedPage, 'color', '--ink-600'),
-        },
-        `${colorScheme} disabled`,
-      );
-    } finally {
-      await served.close();
-    }
-  }
-});
-
 test('the FAQ chevron sits on its 32px disc, and the answer keeps its right gutter from 48rem', async () => {
   for (const colorScheme of themes) {
     for (const [width, gutter] of [
@@ -2692,11 +2573,6 @@ test('each primitive transitions exactly the canvas motion table, and a press mo
     reducedMotion: 'no-preference',
   });
   try {
-    await page.waitForFunction(
-      () =>
-        globalThis.document.querySelector('valstara-theme-toggle button')
-          ?.disabled === false,
-    );
     const table = (duration) => (properties) => ({
       transitionProperty: properties,
       transitionDuration: duration,
@@ -2711,7 +2587,6 @@ test('each primitive transitions exactly the canvas motion table, and a press mo
         '#sheet-on-midnight',
         fast('background-color, box-shadow, color, transform'),
       ],
-      ['valstara-theme-toggle button', fast('box-shadow, transform')],
       ['#text-link', fast('text-decoration-color')],
       ['#sheet-email', fast('background-color, border-color, box-shadow')],
       [
@@ -2725,12 +2600,7 @@ test('each primitive transitions exactly the canvas motion table, and a press mo
       assert.deepEqual(await transitionOf(page, selector), expected, selector);
     }
 
-    for (const selector of [
-      '#primary',
-      '#secondary',
-      '#sheet-on-midnight',
-      'valstara-theme-toggle button',
-    ]) {
+    for (const selector of ['#primary', '#secondary', '#sheet-on-midnight']) {
       await page.locator(selector).hover();
       await page.mouse.down();
       await settled(page);
@@ -2931,16 +2801,10 @@ test('the FAQ answer opens and closes smoothly on the native details, where the 
 test('under reduced motion every primitive is at rest: no transition, no animation, and no state moves', async () => {
   const { context, page } = await finalPage({ path: '/sheet' });
   try {
-    await page.waitForFunction(
-      () =>
-        globalThis.document.querySelector('valstara-theme-toggle button')
-          ?.disabled === false,
-    );
     for (const selector of [
       '#primary',
       '#secondary',
       '#sheet-on-midnight',
-      'valstara-theme-toggle button',
       '#text-link',
       '#sheet-email',
       '.checkbox:has(#sheet-check) .checkbox__box',
@@ -2955,7 +2819,7 @@ test('under reduced motion every primitive is at rest: no transition, no animati
       );
     }
     // Pressing and hovering change colour and shadow only.
-    for (const selector of ['#primary', 'valstara-theme-toggle button']) {
+    for (const selector of ['#primary']) {
       await page.locator(selector).hover();
       await page.mouse.down();
       assert.equal(

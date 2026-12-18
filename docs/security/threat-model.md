@@ -21,7 +21,7 @@ Members' SteamID64s, Steam personas, verified e-mail addresses and consent recor
 | Admin compromise | Credential + TOTP; audited writes; no tokens in responses | E8-01 |
 | Draw manipulation | Seed round committed in advance, snapshot hash, reproducible draw, top-twenty human review | E4-09 |
 | Export leak | Files 0600 outside the web root, never committed, hand-over channel per founder; only contract fields | E6-02, E6-03 |
-| Third-party tracking | Privacy gate: one cookie, no storage, no third-party request except Turnstile; avatars proxied | E4-01, E4-03, E10-02 |
+| Third-party tracking | Privacy gate: one cookie, zero first-party browser-storage keys, Turnstile on protected forms only, and proxied avatars | E2-08, E4-01, E4-03, E10-02 |
 | Secrets in the repository | `.env.example` placeholders only; secret scanning in CI (copied gate) | E1-01, E1-03 |
 
 ## 3. Redaction

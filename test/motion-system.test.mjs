@@ -9,7 +9,6 @@ import test, { after, before } from 'node:test';
 import { designWidths, openRoute } from '../scripts/design/layout-checks.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
-import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
 import {
   focusMotionIssues,
   motionUnderReducedMotion,
@@ -1067,108 +1066,6 @@ test('opening the built 500 page leaves the Turnstile block active on the next p
       request.failure()?.errorText,
       'net::ERR_BLOCKED_BY_CLIENT.Inspector',
     );
-  } finally {
-    await context.close();
-  }
-});
-
-test('the theme toggle cross-fades only where view transitions exist and motion is allowed', async () => {
-  for (const [label, reducedMotion, supported, crossFades] of [
-    ['motion allowed', 'no-preference', true, 1],
-    ['reduced motion', 'reduce', true, 0],
-    ['no view transitions', 'no-preference', false, 0],
-  ]) {
-    const context = await browser.newContext({
-      colorScheme: 'light',
-      reducedMotion,
-    });
-    await context.addInitScript((keep) => {
-      globalThis.__crossFades = 0;
-      const original = globalThis.Document.prototype.startViewTransition;
-      if (!keep) {
-        delete globalThis.Document.prototype.startViewTransition;
-        return;
-      }
-      globalThis.Document.prototype.startViewTransition = function (update) {
-        globalThis.__crossFades += 1;
-        return original.call(this, update);
-      };
-    }, supported);
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    try {
-      await stubTurnstileScript(page);
-      await page.goto(browserOrigin, { waitUntil: 'load' });
-      await page.getByRole('button', { name: 'Use dark theme' }).click();
-      await page.waitForFunction(
-        () => globalThis.document.documentElement.dataset.theme === 'dark',
-      );
-      assert.deepEqual(
-        await page.evaluate(() => ({
-          crossFades: globalThis.__crossFades,
-          stored: globalThis.localStorage.getItem('valstara-theme'),
-          pressed: globalThis.document
-            .querySelector('valstara-theme-toggle button')
-            .getAttribute('aria-pressed'),
-        })),
-        { crossFades, stored: 'dark', pressed: 'true' },
-        label,
-      );
-      assert.deepEqual(errors, [], label);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-test('rapid theme toggling raises no page error, and the last toggle wins', async () => {
-  const context = await browser.newContext({
-    colorScheme: 'light',
-    reducedMotion: 'no-preference',
-  });
-  await context.addInitScript(() => {
-    globalThis.__transitions = [];
-    const original = globalThis.Document.prototype.startViewTransition;
-    globalThis.Document.prototype.startViewTransition = function (update) {
-      const transition = original.call(this, update);
-      globalThis.__transitions.push(transition);
-      return transition;
-    };
-  });
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  try {
-    await stubTurnstileScript(page);
-    await page.goto(browserOrigin, { waitUntil: 'load' });
-    await page.waitForSelector('valstara-theme-toggle button:not([disabled])');
-    // Three clicks in one task: each new transition skips the one before it.
-    const count = await page.evaluate(async () => {
-      const button = globalThis.document.querySelector(
-        'valstara-theme-toggle button',
-      );
-      button.click();
-      button.click();
-      button.click();
-      await Promise.allSettled(
-        globalThis.__transitions.map((transition) => transition.finished),
-      );
-      return globalThis.__transitions.length;
-    });
-    assert.equal(count, 3, 'three transitions started');
-    await frames(page);
-    assert.deepEqual(
-      await page.evaluate(() => ({
-        theme: globalThis.document.documentElement.dataset.theme,
-        stored: globalThis.localStorage.getItem('valstara-theme'),
-        pressed: globalThis.document
-          .querySelector('valstara-theme-toggle button')
-          .getAttribute('aria-pressed'),
-      })),
-      { theme: 'dark', stored: 'dark', pressed: 'true' },
-    );
-    assert.deepEqual(errors, []);
   } finally {
     await context.close();
   }

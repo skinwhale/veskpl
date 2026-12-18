@@ -25,7 +25,6 @@ const {
 const policy = {
   turnstileHost: 'challenges.cloudflare.com',
   turnstileKey: 'cf.turnstile.u',
-  themeKey: 'valstara-theme',
 };
 const cleanPage = {
   requests: ['https://velskins.test/', 'https://velskins.test/_astro/a.css'],
@@ -288,7 +287,7 @@ test('Turnstile is allowed only on a page with a protected form, and any other h
   );
 });
 
-test('any cookie, Set-Cookie or storage key beyond the theme key is a finding', () => {
+test('any cookie, Set-Cookie or site storage access is a finding', () => {
   assert.deepEqual(
     pageFindings(
       {
@@ -313,6 +312,7 @@ test('any cookie, Set-Cookie or storage key beyond the theme key is a finding', 
     [
       'Set-Cookie __cf_bm',
       'cookie cf_clearance on .velskins.test',
+      'storage getItem valstara-theme on https://velskins.test',
       'storage setItem visitor on https://velskins.test',
     ],
   );
@@ -366,7 +366,6 @@ test("Turnstile's challenge path passes on a form page when it leaves nothing bu
         area: 'local',
         key: 'cf.turnstile.u',
       },
-      { origin: 'https://velskins.test', area: 'local', key: 'valstara-theme' },
     ],
   };
   assert.deepEqual(pageFindings(challenge, policy), []);
@@ -377,6 +376,11 @@ test("Turnstile's challenge path passes on a form page when it leaves nothing bu
         persisted: [
           ...challenge.persisted,
           {
+            origin: 'https://velskins.test',
+            area: 'local',
+            key: 'valstara-theme',
+          },
+          {
             origin: 'https://challenges.cloudflare.com',
             area: 'local',
             key: '0.3756',
@@ -385,7 +389,10 @@ test("Turnstile's challenge path passes on a form page when it leaves nothing bu
       },
       policy,
     ),
-    ['left stored local 0.3756 on https://challenges.cloudflare.com'],
+    [
+      'left stored local valstara-theme on https://velskins.test',
+      'left stored local 0.3756 on https://challenges.cloudflare.com',
+    ],
   );
   assert.deepEqual(
     pageFindings(
@@ -399,7 +406,7 @@ test("Turnstile's challenge path passes on a form page when it leaves nothing bu
   );
 });
 
-test('a look-alike host is not Turnstile, and the site may leave only its theme key', () => {
+test('a look-alike host and any stored site key are findings', () => {
   assert.deepEqual(
     pageFindings(
       {

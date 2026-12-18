@@ -15,11 +15,7 @@ const programme = languageDocument(
 // the trust pages it ships no client JavaScript beyond the page-view emitter.
 ---
 
-<BaseLayout
-  title={programme.title}
-  description={programme.description}
-  themeToggle={false}
->
+<BaseLayout title={programme.title} description={programme.description}>
   <DocumentPage kind="partners" summary={programme.description}>
     <article class="document__prose">
       <h1>{programme.heading}</h1>

@@ -12,7 +12,6 @@ export const adminExportColumns = [
   'marketing_consent_version',
   'marketing_consent_source',
   'access_window',
-  'subslush_customer',
 ] as const;
 
 function field(value: string | number | boolean | null): string {
@@ -40,7 +39,6 @@ export function csvRow(row: AdminExportRow): string {
     row.marketing_consent_version,
     row.marketing_consent_source,
     row.access_window,
-    row.subslush_customer,
   ]
     .map(field)
     .join(',')}\r\n`;

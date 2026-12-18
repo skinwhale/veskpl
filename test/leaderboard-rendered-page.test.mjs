@@ -324,7 +324,7 @@ test('the built route contains the third island and no fourth', async () => {
   const pageView = scripts.filter((script) =>
     script.attributes.includes('src="/page-view.js"'),
   );
-  assert.equal(theme.length, 2);
+  assert.equal(theme.length, 0, 'no theme script ships');
   assert.equal(leaderboard.length, 1);
   assert.equal(structuredData.length, 1);
   assert.equal(pageView.length, 1);

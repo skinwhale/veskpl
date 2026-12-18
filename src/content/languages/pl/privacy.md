@@ -57,14 +57,13 @@ Mamy siedzibę w Hongkongu, poza Unią Europejską i Wielką Brytanią. Cloudfla
 
 ## Wykaz plików cookie i danych w przeglądarce
 
-Ta strona zapisuje w przeglądarce dwa wpisy i nie ustawia żadnych plików cookie:
+Ta strona zapisuje w przeglądarce jeden wpis i nie ustawia żadnych plików cookie:
 
 | Nazwa            | Rodzaj                    | Cel                                                             |
 | ---------------- | ------------------------- | --------------------------------------------------------------- |
-| `valstara-theme` | Pamięć lokalna            | Zapamiętuje wybór jasnego lub ciemnego motywu                   |
 | `cf.turnstile.u` | Pamięć lokalna Cloudflare | Pomaga zabezpieczyć formularz, gdy działa jego widżet Turnstile |
 
-Wybór motywu ma charakter funkcjonalny i nie pozwala cię zidentyfikować. Cloudflare Turnstile odczytuje i zapisuje `cf.turnstile.u` tylko wtedy, gdy działa widżet chronionego formularza; służy on do ochrony wysyłanego przez ciebie formularza przed nadużyciami. Przy tym zabezpieczeniu formularza opieramy się na wyjątku z art. 5 ust. 3 dla danych bezwzględnie niezbędnych. Strona nie ustawia śledzących plików cookie i nie używa narzędzi śledzących do celów reklamowych. Dlatego strona nie ma banera cookie.
+Cloudflare Turnstile odczytuje i zapisuje `cf.turnstile.u` tylko wtedy, gdy działa widżet chronionego formularza; służy on do ochrony wysyłanego przez ciebie formularza przed nadużyciami. Przy tym zabezpieczeniu formularza opieramy się na wyjątku z art. 5 ust. 3 dla danych bezwzględnie niezbędnych. Strona nie ustawia śledzących plików cookie i nie używa narzędzi śledzących do celów reklamowych. Dlatego strona nie ma banera cookie.
 
 Pełny [wykaz plików cookie i danych w przeglądarce](/privacy/storage) wyjaśnia, dlaczego strona nie potrzebuje banera, i opisuje kontrole, które pilnują, żeby tak zostało.
 

@@ -78,6 +78,8 @@ Recorded at the copy (2026-12-15, `../00-valstara-prelaunch-review.md` §2): lin
 
 ### E1-02 documentation inputs
 
+E2-08 retired the storefront checklist, route disposition, stylesheet transfer and legacy attribution export checks with their fixtures (CI-210).
+
 The test inputs below record copied behaviour from `7b80e2a`. The named owner removes each fixture when it changes or removes that behaviour. E10-05 requires the fixture directory to be empty or absent.
 
 | Previous input | Test or script | Replacement and owner |
@@ -89,15 +91,12 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/translations/<language>/{copy,content,email}/` | `installed-language-copy.test.mjs` | The corresponding directories under `reviewed-translations/`, E2-07 (E1-02 items 7–9, CI-121) |
 | `docs/translations/<language>/forbidden.md` | `copy-layer.test.mjs`, `installed-language-copy.test.mjs` | `reviewed-translations/<language>/forbidden.txt`, E2-07 (CI-121, reviewed language policy) |
 | `docs/translations/<language>/` English source headers | `language-check.ts`, `language-layer.test.mjs` | `translation-source-headers/`, E2-07 (E1-02 item 10), with the owner recorded in the tree's README |
-| `docs/brand/tokens.md` storefront reconciliation and `docs/ops/launch-cutover.md` route disposition | `e11-07-port-checklist.test.ts` | `storefront-content-checklist.txt` and `storefront-route-dispositions.txt`, E2-08 (E1-02 items 3–4) |
-| `docs/brand/tokens.md` storefront stylesheet transfer | `tokens.test.mjs` | `storefront-stylesheet.txt`, E2-08 (store hand-off removal, CI-210) |
 | `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `brand-typography.txt`, E3-02 (CI-131) |
 | `docs/brand/copy-rules.md` English never-use table | `copy-layer.test.mjs` | `forbidden-english-copy.txt`, E3-04 (CI-215, forbidden-copy policy replacement) |
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
 | `docs/api/README.md` signup error codes and `docs/data/model.md` DSR export inventory | `signup-route.test.ts`, `dsr.test.ts` | `signup-error-codes.txt` and `subject-export-inventory.txt`, E4-02 (session-authenticated e-mail step and DSR extension) |
 | `docs/prerequisites/p4-rules-page-draft.md`, `docs/ops/launch-cutover.md` rules revisions and `docs/architecture/adr/026-global-giveaway-hong-kong-law.md` prize limits | `giveaway-rules.test.ts`, `e11-07-port-checklist.test.ts`, `e11-04-claims-audit.test.mjs` | `giveaway-approved-rules.txt`, `giveaway-cutover-versions.txt`, `giveaway-prize-limits.txt`, E4-07 (copies of the rules content and claims it replaces) |
 | `docs/data/model.md` subscriber fields and privacy inventory | `legal-pages.test.mjs` | `privacy-model-inventory.txt`, E5-16 (CI-112, removal of the copied privacy text) |
-| `docs/data/attribution-export.md`, `docs/ops/launch-cutover.md` attribution hand-over | `attribution-export.test.ts` | `attribution-export-schema.txt` and `attribution-export-handover.txt`, E2-08 (removal of the Valstara attribution export, E2-08 item 4; E6-02 writes the replacement) |
 | `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | `admin-csv-columns.txt`, E8-01 (CI-096) |
 | `docs/design/redesign-2026-11/` snapshot | `redesign-snapshot.test.mjs` | Named test rewrite. D-010 and CI-222 retire the snapshot checksum test. The shipping-source guard remains. |
 | `docs/ops/runbook.md` production flag command | `production-image-entry-closure.test.mjs` | [Production flag command line](../../infra/ENV.md#production-flag-command-line), E1-02 item 5. E10-06 also adds the new runbook to the test's inputs. |
@@ -111,7 +110,7 @@ The inventory found these additional references in tests and scripts:
 
 - `docs/brand/page-design.md`, `docs/brand/identity-guidelines.md` and `docs/design/final-ui` still appear in comments explaining the prior design. The selector test also uses `docs/brand/page-design.md` as a synthetic changed path.
 - `docs/features/price-index.md`, `docs/features/price-index-source-findings.md`, `docs/testing/e11-5-design-qa.md`, `docs/testing/e11-6-price-pages-audit.md`, `docs/testing/e11-7-partner-programme-audit.md` and `docs/testing/e12-05-cloudflare.md` are citations in comments describing test provenance.
-- `docs/data/attribution-export.md` appears in a test name and a script comment. `docs/ops/runbook.md` appears in a template-proof script comment.
+- `docs/ops/runbook.md` appears in a template-proof script comment.
 - `docs/testing/e11-02-results.json` is an output written by the chaos script. `docs/ci-secret-fixture.md` is planted by the security test in a disposable repository. The selector also plants `docs/brand/tokens.md` in its own disposable repository.
 
 ### E1-02 verification on the renamed stack

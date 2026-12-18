@@ -15,7 +15,6 @@ test('the leaderboard island script is always inlined, whatever its size', () =>
 test('every other asset keeps the default inline rule', () => {
   for (const fileName of [
     '_astro/SignupForm.astro_astro_type_script_index_0_lang.B7GqgJA8.js',
-    '_astro/ThemeToggle.astro_astro_type_script_index_0_lang.DckaWssZ.js',
     '_astro/Leaderboard.astro_astro_type_script_index_0_lang.yq1NshMU.js.map',
     '_astro/Leaderboard.yq1NshMU.css',
     '_astro/NotLeaderboard.astro_astro_type_script_index_0_lang.yq1NshMU.js',

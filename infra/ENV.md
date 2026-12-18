@@ -200,7 +200,6 @@ provider credential.
 | `GITHUB_OUTPUT`                   | Names GitHub Actions' command file for publishing step outputs                                                                                                                   | Main-image workflow                                                                         | GitHub Actions-provided file path; neither live nor sandbox   |
 | `GITHUB_REPOSITORY_OWNER`         | Owner used to publish `ghcr.io/<owner>/velskins-prelaunch`                                                                                                                       | Main-image workflow                                                                         | Supplied by GitHub Actions                                    |
 | `GITHUB_TOKEN`                    | Job-scoped token used to publish and retain container images                                                                                                                     | Main-image workflow                                                                         | Supplied by GitHub Actions                                    |
-| `HANDOFF_REHEARSAL_ADMIN_URL`     | Owner URL for creating the two disposable handoff rehearsal databases                                                                                                            | E11-06 import rehearsal                                                                     | Local or CI owner credential; never a production commerce URL |
 | `LD_LIBRARY_PATH`                 | Adds locally unpacked shared libraries to Chromium’s search path when required.                                                                                                  | Taste Skill Chromium wrapper                                                                | Inherited from the host with local library paths prepended    |
 | `LISTEN_PORT_FIXTURE_CRASH`       | Makes the listen-port stand-in server exit before it listens                                                                                                                     | Listen-port helper tests                                                                    | Internal test switch; set to `1` only by that test            |
 | `LISTEN_PORT_FIXTURE_SILENT`      | Suppresses the listen-port stand-in server's listening line                                                                                                                      | Listen-port helper tests                                                                    | Internal test switch; set to `1` only by that test            |
@@ -641,21 +640,6 @@ sudo systemctl enable --now velskins-oom-watch.timer
 ```
 
 Its first run only records where to start.
-
-## E11-06 handoff rehearsal
-
-`scripts/export-handoff.ts` reads the existing `DATABASE_URL` for the waitlist
-database. It requires command arguments for the operator actor and a new output
-path. Coupon expiry comes from the configured public-launch date
-(`couponLadder.publicLaunchDate` in `src/server/referral/config.ts`), not from an
-argument or variable. Keep the resulting NDJSON outside public paths; the
-exporter creates it with mode `0600`.
-
-`HANDOFF_REHEARSAL_ADMIN_URL` is an owner connection URL to a PostgreSQL
-administration database. `scripts/import-rehearsal.ts` uses it to create and
-destroy two uniquely named scratch databases. It must never point at a
-production commerce database. No value is committed. The only retained
-rehearsal artifact is aggregate evidence without customer data.
 
 ## E11-01 disposable load exercise
 

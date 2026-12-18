@@ -35,7 +35,6 @@ const subscriberPolicyCategory = {
   confirmed_referrals: 'Referral code',
   access_window: 'Waitlist status',
   verification_order_window: 'Waitlist status',
-  subslush_customer: 'Waitlist status',
   giveaway_rules_version: 'Giveaway entries',
   giveaway_opt_in_at: 'Giveaway entries',
   giveaway_opt_in_source: 'Giveaway entries',
@@ -431,30 +430,27 @@ test('the modelled personal-data fields reconcile to policy rows with purpose, b
   });
 });
 
-test('the privacy notice publishes the theme and Turnstile storage entries', async () => {
+test('the privacy notice publishes the Turnstile storage entries', async () => {
   const policy = await read('src/content/privacy.md');
   const allowlist = JSON.parse(await read('scripts/ci/privacy-allowlist.json'));
   const section = policy.split('## Cookie and storage inventory\n', 2)[1];
   assert.ok(section, 'inventory heading is missing');
   const entries = tableRows(section).slice(1);
-  assert.equal(entries.length, 2, 'the inventory must have two entries');
+  assert.equal(entries.length, 1, 'the inventory must have one entry');
   assert.deepEqual(
     Object.keys(allowlist).filter((key) =>
       /storage|themePreference/iu.test(key),
     ),
-    ['themePreference'],
+    [],
   );
-  assert.equal(entries[0][0], `\`${allowlist.themePreference.storageKey}\``);
-  assert.match(entries[0][1], /local storage/iu);
-  assert.ok(entries[0][2]);
   const processorStorage = allowlist.thirdPartyRequests.find(
     (entry) => entry.host === 'challenges.cloudflare.com',
   )?.disclosureContract.processorStorage;
-  assert.equal(entries[1][0], `\`${processorStorage?.key}\``);
+  assert.equal(entries[0][0], `\`${processorStorage?.key}\``);
   assert.equal(processorStorage?.origin, 'https://challenges.cloudflare.com');
   assert.equal(processorStorage?.scope, 'active-protected-form');
-  assert.match(entries[1][1], /Cloudflare local storage/iu);
-  assert.match(entries[1][2], /secure a form/iu);
+  assert.match(entries[0][1], /Cloudflare local storage/iu);
+  assert.match(entries[0][2], /secure a form/iu);
 });
 
 test('the policy states the separate marketing choice and winner-only location collection', async () => {

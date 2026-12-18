@@ -201,16 +201,15 @@ test('the shell exposes one main landmark and a skip link as the first focusable
   await context.close();
 });
 
-test('the landing page ships only the theme toggle and signup form islands', async () => {
+test('the landing page ships only the signup form island', async () => {
   const context = await browser.newContext();
   const page = await context.newPage();
   await stubTurnstileScript(page);
   await page.goto(browserOrigin);
 
-  // The shell itself adds only the theme toggle; the landing page adds the one
-  // signup form island (E3-05), the first-party page-view emitter (E10-01)
-  // and Cloudflare's Turnstile loader. Every script must fit an approved
-  // source — a stray script or a third island fails.
+  // The landing page adds the signup form island (E3-05), the first-party
+  // page-view emitter (E10-01) and Cloudflare's Turnstile loader. Every script
+  // must fit an approved source.
   const scripts = await page.locator('script').evaluateAll((elements) =>
     elements.map((element) => ({
       content: element.textContent ?? '',
@@ -232,7 +231,7 @@ test('the landing page ships only the theme toggle and signup form islands', asy
     (script) => script.type === 'application/ld+json',
   );
 
-  assert.equal(theme.length, 2, 'the toggle bootstrap and island scripts ship');
+  assert.equal(theme.length, 0, 'no theme script ships');
   assert.equal(signupIsland.length, 1, 'exactly one signup form island ships');
   assert.equal(turnstileLoader.length, 1, 'the Turnstile loader ships once');
   assert.equal(
@@ -358,12 +357,6 @@ test('the header shows the correct controls and section links at each breakpoint
           where,
         );
         if (width >= 1024) {
-          await header
-            .getByRole('button', {
-              name:
-                colorScheme === 'dark' ? 'Use light theme' : 'Use dark theme',
-            })
-            .waitFor();
           assert.equal(
             await header
               .getByRole('button', { name: 'Menu', exact: true })
@@ -411,19 +404,7 @@ test('the small-width menu uses plain rows and adds no script', async () => {
   await page.goto(browserOrigin);
   const header = page.getByRole('banner');
 
-  // The only script inside the header belongs to the theme toggle island.
-  const headerScripts = await header.locator('script').evaluateAll((scripts) =>
-    scripts.map((script) => ({
-      inToggle: script.closest('valstara-theme-toggle') !== null,
-      toggleCode: (script.getAttribute('src') ?? script.textContent).includes(
-        'valstara-theme-toggle',
-      ),
-    })),
-  );
-  assert.ok(headerScripts.length <= 1, JSON.stringify(headerScripts));
-  for (const script of headerScripts) {
-    assert.ok(script.inToggle || script.toggleCode, JSON.stringify(script));
-  }
+  assert.equal(await header.locator('script').count(), 0);
 
   const menu = header.locator('#site-mobile-menu');
   assert.equal(await menu.isVisible(), false);
@@ -570,7 +551,7 @@ test('landing section clicks preserve the referral query, signed field and typed
   }
 });
 
-test('resizing an open compact menu keeps the theme toggle inside the desktop header', async () => {
+test('resizing an open compact menu to desktop width hides it behind the desktop navigation', async () => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     colorScheme: 'light',
@@ -582,11 +563,6 @@ test('resizing an open compact menu keeps the theme toggle inside the desktop he
     await page.goto(browserOrigin);
     const header = page.getByRole('banner');
     const menu = header.locator('#site-mobile-menu');
-    const theme = header.locator('valstara-theme-toggle button');
-    await page.waitForFunction(
-      () =>
-        globalThis.customElements.get('valstara-theme-toggle') !== undefined,
-    );
     await header
       .getByRole('button', { name: 'Menu', exact: true })
       .press('Enter');
@@ -600,8 +576,8 @@ test('resizing an open compact menu keeps the theme toggle inside the desktop he
     await page.waitForFunction(
       () => {
         const header = globalThis.document.querySelector('.site-header');
-        const theme = header.querySelector('valstara-theme-toggle button');
-        const box = theme.getBoundingClientRect();
+        const nav = header.querySelector('.site-nav');
+        const box = nav.getBoundingClientRect();
         return (
           box.height > 0 &&
           box.top >= header.getBoundingClientRect().top &&
@@ -611,12 +587,7 @@ test('resizing an open compact menu keeps the theme toggle inside the desktop he
       null,
       { timeout: 3000 },
     );
-    assert.equal(
-      await menu.evaluate((element) => element.matches(':popover-open')),
-      false,
-    );
-    await theme.press('Space');
-    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    assert.equal(await menu.isVisible(), false);
   } finally {
     await context.close();
   }
@@ -659,14 +630,13 @@ test('the shell passes axe in both themes, with the mobile menu open at small wi
   }
 });
 
-test('legal pages render the same shell without the toggle or any script', async () => {
+test('legal pages render the same shell without any script', async () => {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
   });
   const page = await context.newPage();
   await page.goto(`${browserOrigin}/privacy`);
   assert.equal(await page.getByRole('main').count(), 1);
-  assert.equal(await page.locator('valstara-theme-toggle').count(), 0);
   const footerHrefs = await page
     .getByRole('contentinfo')
     .locator('a')
@@ -781,21 +751,24 @@ test('the fixed header follows the redesign grid at every frame width in both th
       near(row.height, height, label);
       const wordmark = await header.locator('.site-name').boundingBox();
       const join = await header.locator('.site-header__join').boundingBox();
-      const toggle = await header
-        .locator(
-          width >= 1024
-            ? 'valstara-theme-toggle button'
-            : '.site-menu-toggle--mobile',
-        )
-        .boundingBox();
       near(wordmark.x, left, label);
       near(join.x + join.width, right, label);
-      near(toggle.width, 44, label);
-      near(toggle.height, 44, label);
       near(join.width, headerJoinBox(width)?.width ?? 160, label);
       near(join.height, 44, label);
-      for (const control of [wordmark, join, toggle]) {
+      for (const control of [wordmark, join]) {
         near(control.y + control.height / 2, bannerHeight + height / 2, label);
+      }
+      if (width < 1024) {
+        const menuButton = await header
+          .locator('.site-menu-toggle--mobile')
+          .boundingBox();
+        near(menuButton.width, 44, label);
+        near(menuButton.height, 44, label);
+        near(
+          menuButton.y + menuButton.height / 2,
+          bannerHeight + height / 2,
+          label,
+        );
       }
       const colour = await tokenStyles(page, {
         backgroundColor: 'var(--paper)',
@@ -1312,11 +1285,8 @@ test('footer links take the coral-lift focus outline and the on-midnight text', 
   }
 });
 
-test('the theme toggle and the secondary Join take the button transitions', async () => {
-  for (const [path, selector] of [
-    ['/', 'valstara-theme-toggle button'],
-    ['/verify', '.site-header__join'],
-  ]) {
+test('the secondary Join takes the button transitions', async () => {
+  for (const [path, selector] of [['/verify', '.site-header__join']]) {
     const { context, page } = await openSettled(
       1440,
       'light',
@@ -1327,11 +1297,6 @@ test('the theme toggle and the secondary Join take the button transitions', asyn
       boxShadow: 'var(--shadow-1)',
     });
     const control = page.locator(selector);
-    await page.waitForFunction(
-      () =>
-        globalThis.document.querySelector('valstara-theme-toggle button')
-          ?.disabled === false,
-    );
     const rest = await control.evaluate(shellLinkState);
     assert.match(rest.property, /box-shadow/u, selector);
     assert.match(rest.property, /transform/u, selector);

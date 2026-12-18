@@ -57,14 +57,13 @@ We are based in Hong Kong, outside the European Union and the United Kingdom. Cl
 
 ## Cookie and storage inventory
 
-This site has two browser-storage entries and sets no cookies:
+This site has one browser-storage entry and sets no cookies:
 
 | Name             | Kind                     | Purpose                                            |
 | ---------------- | ------------------------ | -------------------------------------------------- |
-| `valstara-theme` | Local storage            | Remembers your light or dark theme choice          |
 | `cf.turnstile.u` | Cloudflare local storage | Helps secure a form when its Turnstile widget runs |
 
-The theme choice is functional and does not identify you. Cloudflare Turnstile reads and writes `cf.turnstile.u` only when a protected form's widget runs; it is used to protect the form you submit from abuse. We rely on the Article 5(3) strictly-necessary exemption for that form-security use. The site sets no tracking cookie and uses no advertising tracker. This is why the site has no cookie banner.
+Cloudflare Turnstile reads and writes `cf.turnstile.u` only when a protected form's widget runs; it is used to protect the form you submit from abuse. We rely on the Article 5(3) strictly-necessary exemption for that form-security use. The site sets no tracking cookie and uses no advertising tracker. This is why the site has no cookie banner.
 
 The [full cookie and storage inventory](/privacy/storage) explains the no-banner basis and the checks that keep it true.
 

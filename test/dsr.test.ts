@@ -362,7 +362,7 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
   await f.owner.execute({
     text: `UPDATE subscriber SET category_preference=ARRAY['private-category'], source='private-source',
       utm='{"campaign":"private-campaign"}', referral_code='private-code', giveaway_rules_version='private-rules', referred_by_id=$2,
-      access_window='wave-1', subslush_customer=true, signup_ip_prefix_hash=decode(repeat('ab',32),'hex') WHERE id=$1`,
+      access_window='wave-1', signup_ip_prefix_hash=decode(repeat('ab',32),'hex') WHERE id=$1`,
     values: [p.id, ref.id],
   });
 
@@ -454,7 +454,6 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
     status: 'erased',
     confirmed_referrals: 0,
     referral_tier: 0,
-    subslush_customer: false,
     marketing_opt_in_pending: false,
   };
   for (const [key, value] of Object.entries(erased!))

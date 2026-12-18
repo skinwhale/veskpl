@@ -633,26 +633,7 @@ async function crawl(
             body: node.textContent,
           })),
         );
-      assert.equal(
-        scripts.length,
-        2,
-        `${path} must ship only the theme shell scripts`,
-      );
-      assert.ok(
-        scripts.some(
-          ({ src, body }) => src === null && body.includes('valstara-theme'),
-        ),
-        path,
-      );
-      assert.ok(
-        scripts.some(
-          ({ src, body }) =>
-            src === null &&
-            body.includes('customElements.define') &&
-            body.includes('valstara-theme-toggle'),
-        ),
-        path,
-      );
+      assert.equal(scripts.length, 0, `${path} must ship no executable script`);
       const authenticated = query.has('t') && query.get('t') !== 'invalid';
       if (pathname === '/partners/dashboard') {
         assert.equal(
@@ -807,31 +788,21 @@ async function crawl(
       storageAccess.filter(
         (entry) =>
           entry.method.startsWith('cookie.') ||
-          (!(
-            entry.key === 'valstara-theme' &&
-            entry.origin === pageUrl.origin &&
-            entry.area === 'local'
-          ) &&
-            !(
-              protectedFormCount > 0 &&
-              entry.origin === `https://${turnstileHost}` &&
-              entry.area === 'local' &&
-              entry.key === turnstileStorageKey
-            )),
+          !(
+            protectedFormCount > 0 &&
+            entry.origin === `https://${turnstileHost}` &&
+            entry.area === 'local' &&
+            entry.key === turnstileStorageKey
+          ),
       ),
       [],
       `${path} accessed unlisted browser storage or cookies`,
     );
     if (protectedFormCount === 0) {
       assert.deepEqual(
-        storageAccess.filter(
-          (entry) =>
-            entry.key !== 'valstara-theme' ||
-            entry.origin !== pageUrl.origin ||
-            entry.area !== 'local',
-        ),
+        storageAccess,
         [],
-        `${path} without a protected form accessed storage beyond the theme preference`,
+        `${path} without a protected form accessed browser storage`,
       );
     }
     if (auditLanguage && language !== null) {
@@ -990,7 +961,7 @@ test(
 );
 
 test(
-  'E11.7-15 crawls every partner programme state of the seeded programme: no cookie, no storage beyond the theme and Turnstile, no third party beyond Turnstile',
+  'E11.7-15 crawls every partner programme state of the seeded programme: no cookie, no storage beyond Turnstile, no third party beyond Turnstile',
   { timeout: 900_000 },
   async () => {
     // The programme the local seed writes (scripts/seed-partner-programme.ts),

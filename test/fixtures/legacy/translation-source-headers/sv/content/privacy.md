@@ -1,1 +1,1 @@
-- Source: `src/content/privacy.md` (English blob `0601505a6f1b8082d5e29f6d963d618e2a12cfbe`)
+- Source: `src/content/privacy.md` (English blob `18380e593199674e1e48541ddc73a29bbc79be6d`)
