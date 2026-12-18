@@ -55,6 +55,7 @@ const tableRoutes = ['/privacy', '/privacy/storage'];
 // The privacy notice and terms are re-recorded on 2026-12-12 (founder
 // decision): both lose their draft notices, and the privacy notice gains its
 // recipients, international transfers, rights and complaint sections.
+// E2-08 re-records the privacy notice and the storage page: the theme-preference entry goes (ADR-010) and the count becomes singular (stand-in P-001).
 const recordedContent = new Map([
   [
     'src/content/.gitkeep',
@@ -78,11 +79,11 @@ const recordedContent = new Map([
   ],
   [
     'src/content/privacy-storage.md',
-    'a26ef1a04019797cd796d871207d713ddd54ebb3160bcc790924acfafe047ab4',
+    'afa639c69519a2ca5b062e0999e3a10e60bc21a59d21233f7fd8ed456b859734',
   ],
   [
     'src/content/privacy.md',
-    '86a46352595bf1bc95a31247180cbdfdcc882615b41620dd5ec287e41107b740',
+    'bda5e4c95b2d85338e077efcf7aac466d4931c5aeda93d9a0bf74a95a9e2d23f',
   ],
   [
     'src/content/terms.md',

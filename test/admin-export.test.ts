@@ -260,8 +260,8 @@ test('the authenticated export reconciles the handoff set and records actor and 
       assert.doesNotMatch(csv, new RegExp(`${excluded}@example\\.test`, 'u'));
     }
     assert.doesNotMatch(csvHeader(), /(?:^|,)(?:ip|token|country)(?:,|\r)/iu);
-    assert.match(csv, /2026-10-06T12:00:00\.000Z,v1,signup,wave-2,true/u);
-    assert.match(csv, /,,wave-2,true/u);
+    assert.match(csv, /2026-10-06T12:00:00\.000Z,v1,signup,wave-2\r\n/u);
+    assert.match(csv, /,,wave-2\r\n/u);
 
     const audits = await f.owner.list<{
       actor: string;
