@@ -79,6 +79,7 @@ Recorded at the copy (2026-12-15, `../00-valstara-prelaunch-review.md` §2): lin
 ### E1-02 documentation inputs
 
 E2-08 retired the storefront checklist, route disposition, stylesheet transfer and legacy attribution export checks with their fixtures (CI-210).
+E2-03 retired the storefront access-window and referral coupon-ladder checks with their fixtures (CI-035 and CI-027).
 
 The test inputs below record copied behaviour from `7b80e2a`. The named owner removes each fixture when it changes or removes that behaviour. E10-05 requires the fixture directory to be empty or absent.
 
@@ -86,8 +87,6 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 |---|---|---|
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
 | `docs/translations/<language>/markets.md` | `installed-language-copy.test.mjs` | `reviewed-translations/<language>/markets.txt`, E2-01 (CI-118, price market configuration and copy) |
-| `docs/data/model.md` launch-day handoff groups | `access-window.test.ts` | `storefront-access-windows.txt`, E2-03 (early access) |
-| `docs/modules/referral.md` coupon ladder | `e11-04-claims-audit.test.mjs` | `referral-coupon-ladder.txt`, E2-03 (reward ladder) |
 | `docs/translations/<language>/{copy,content,email}/` | `installed-language-copy.test.mjs` | The corresponding directories under `reviewed-translations/`, E2-07 (E1-02 items 7–9, CI-121) |
 | `docs/translations/<language>/forbidden.md` | `copy-layer.test.mjs`, `installed-language-copy.test.mjs` | `reviewed-translations/<language>/forbidden.txt`, E2-07 (CI-121, reviewed language policy) |
 | `docs/translations/<language>/` English source headers | `language-check.ts`, `language-layer.test.mjs` | `translation-source-headers/`, E2-07 (E1-02 item 10), with the owner recorded in the tree's README |

@@ -37,6 +37,12 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 | `fraud_flag` | Signals keyed by SteamID64 per OQ-33 | E8-02 |
 | DSR structures | Include `member_session` and Steam columns | E4-01, E4-02 |
 
+### Referral reward removal
+
+Migration `0080-remove-referral-rewards.sql` also drops `referral_edge.reward_state` and `referral_edge.welcome_discount_pct`, and `subscriber.referral_tier`, `subscriber.access_window` and `subscriber.verification_order_window`. It retains all attribution rows, replaces the discount-pair check with a partner-edge endpoint check, preserves the write-once attribution trigger, and rebuilds the subscriber erasure guard and function for the remaining fields.
+
+Existing `milestone_reached` mail history stays in `email_send`. Queued rows become failed with `legacy_unrecoverable` before submission and `provider_outcome_uncertain` when a submission marker exists.
+
 ## Retention
 
 | Data | Kept until | Ticket |
@@ -50,9 +56,3 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 ## IP handling
 
 Unchanged from the copy: a full IP address is never stored, logged or returned; prefixes are truncated and hashed with the server-side pepper.
-
-### Referral reward removal
-
-Migration `0080-remove-referral-rewards.sql` also drops `referral_edge.reward_state` and `referral_edge.welcome_discount_pct`, and `subscriber.referral_tier`, `subscriber.access_window` and `subscriber.verification_order_window`. It retains all attribution rows, replaces the discount-pair check with a partner-edge endpoint check, preserves the write-once attribution trigger, and rebuilds the subscriber erasure guard and function for the remaining fields.
-
-Existing `milestone_reached` mail history stays in `email_send`. Queued rows become failed with `legacy_unrecoverable` before submission and `provider_outcome_uncertain` when a submission marker exists.
