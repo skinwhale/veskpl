@@ -5,7 +5,6 @@ export const adminExportColumns = [
   'email_normalised',
   'referral_code',
   'confirmed_referrals',
-  'category_preference',
   'source',
   'marketing_consent_at',
   'marketing_consent_version',
@@ -28,9 +27,6 @@ export function csvRow(row: AdminExportRow): string {
     row.email_normalised,
     row.referral_code,
     row.confirmed_referrals,
-    row.category_preference === null
-      ? null
-      : JSON.stringify(row.category_preference),
     row.source,
     row.marketing_consent_at?.toISOString() ?? null,
     row.marketing_consent_version,

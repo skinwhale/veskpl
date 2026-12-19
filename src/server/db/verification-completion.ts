@@ -38,20 +38,6 @@ export function createVerificationCompletionRepository(
             hasRef: row.signup_had_ref,
           };
     },
-    async hasSurveyResponse(subscriberId) {
-      return (
-        (
-          await database.readOne<{ present: boolean }>({
-            text: `
-            SELECT EXISTS (
-              SELECT 1 FROM survey_response WHERE subscriber_id = $1
-            ) AS present
-          `,
-            values: [subscriberId],
-          })
-        )?.present ?? false
-      );
-    },
     async lockFreshCompletion() {
       await database.readOne({
         text: "SELECT pg_advisory_xact_lock(hashtext('velskins:verification-completion'))",

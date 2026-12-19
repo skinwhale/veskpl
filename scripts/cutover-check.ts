@@ -165,7 +165,6 @@ export async function checkCutover(
     '/verify',
     '/api/signup',
     '/api/resend-verification',
-    '/api/survey',
     '/api/leaderboard',
     '/api/me/leave',
     '/api/me/marketing',

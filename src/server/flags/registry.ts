@@ -3,7 +3,6 @@ export const campaignFlagRegistry = Object.freeze({
   'referral.enabled': true,
   'leaderboard.public': true,
   'giveaway.open': false,
-  'survey.enabled': true,
   'member.dashboard': true,
   'email.broadcast': false,
   // The partner programme incident lever. Off pauses applications and

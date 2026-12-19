@@ -360,7 +360,7 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
     /erasure ledger requires an erased subscriber/,
   );
   await f.owner.execute({
-    text: `UPDATE subscriber SET category_preference=ARRAY['private-category'], source='private-source',
+    text: `UPDATE subscriber SET source='private-source',
       utm='{"campaign":"private-campaign"}', referral_code='private-code', giveaway_rules_version='private-rules', referred_by_id=$2,
       signup_ip_prefix_hash=decode(repeat('ab',32),'hex') WHERE id=$1`,
     values: [p.id, ref.id],

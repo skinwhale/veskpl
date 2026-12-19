@@ -4,7 +4,6 @@
 `verification_token`
 `referral_edge`
 `referral_code`
-`survey_response`
 `partner`
 `partner_form_intake`
 `partner_leaderboard_rank`

@@ -5,7 +5,7 @@
 | `email` (raw) |
 | `email_normalised` |
 | `referral_code`, `confirmed_referrals` |
-| `category_preference`, `source` |
+| `source` |
 | `marketing_consent_at`, `marketing_consent_version`, `marketing_consent_source` |
 
 **E10-04 admin CSV encoding.**

@@ -24,7 +24,6 @@ const subscriberPolicyCategory = {
   email_normalised: 'Email address',
   email_domain: 'Email address',
   status: 'Waitlist status',
-  category_preference: 'Optional category preference',
   source: 'Acquisition source',
   utm: 'Acquisition source',
   signup_had_ref: 'Acquisition source',
@@ -127,16 +126,6 @@ const relatedPolicyFields = {
       'display_name_disclosure_version',
       'show_on_leaderboard',
       'nonessential_email_enabled',
-    ],
-  },
-  survey_response: {
-    'Optional category preference': [
-      'id',
-      'subscriber_id',
-      'answers',
-      'version',
-      'created_at',
-      'first_answered_at',
     ],
   },
   giveaway_entry: {

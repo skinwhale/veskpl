@@ -90,7 +90,6 @@ test('the required audit action registry is complete', () => {
     'referral.counters_repaired',
     'referral.voided',
     'referral.unvoided',
-    'survey.response_replaced',
     'flag.changed',
     'flag.enable_refused',
     'export.run',

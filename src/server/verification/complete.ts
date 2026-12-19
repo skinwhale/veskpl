@@ -25,7 +25,6 @@ export interface VerificationCompletion {
   readonly referralCode: string | null;
   readonly referralStatus: ReferralStatus | null;
   readonly statusToken: string | null;
-  readonly surveyCompleted: boolean;
 }
 
 export interface VerificationCompletionDependencies {
@@ -176,7 +175,6 @@ export function createVerificationCompletionService(
         referralCode: null,
         referralStatus: null,
         statusToken: null,
-        surveyCompleted: false,
       };
     }
 
@@ -197,7 +195,6 @@ export function createVerificationCompletionService(
           referralCode: null,
           referralStatus: null,
           statusToken: null,
-          surveyCompleted: false,
         };
       }
       if (consumed.subscriberId === null) {
@@ -234,7 +231,6 @@ export function createVerificationCompletionService(
         referralCode: referralEnabled ? subscriber.referral_code : null,
         referralStatus: await referral.status(subscriberId),
         statusToken: status.token,
-        surveyCompleted: await completion.hasSurveyResponse(subscriberId),
       };
     });
     if (
