@@ -39,7 +39,7 @@ const commandKeys: Record<
   pause: { required: [], optional: [] },
   terminate: { required: [], optional: [] },
   reactivate: { required: [], optional: [] },
-  type: { required: ['type'], optional: ['university'] },
+  type: { required: ['type'], optional: [] },
   note: { required: ['text'], optional: [] },
 };
 
@@ -147,8 +147,6 @@ function presentShow(result: PartnerShowResult): Record<string, unknown> {
       requested_code: partner.requested_code,
       code: partner.code,
       code_active: partner.code_active,
-      university: partner.university,
-      student_email: partner.student_email,
       company_name: partner.company_name,
       contract_sent_at: iso(partner.contract_sent_at),
       contract_signed_at: partner.contract_signed_at,
@@ -306,7 +304,7 @@ export function createPartnerCommandHandler(
           result = await service.reactivate(id, actor);
           break;
         case 'type':
-          result = await service.setType(id, body.type, body.university, actor);
+          result = await service.setType(id, body.type, actor);
           break;
         case 'note':
           result = await service.note(id, body.text, actor);

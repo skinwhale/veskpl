@@ -107,8 +107,6 @@ const relatedPolicyFields = {
       'audience_size',
       'promotion_plan',
       'requested_code',
-      'university',
-      'student_email',
       'company_name',
       'age_confirmed',
       'programme_terms_agreed',

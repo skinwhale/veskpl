@@ -153,7 +153,6 @@ export async function insertPartner(
     readonly requestedCode?: string;
     readonly code?: string | null;
     readonly partnerType?: string;
-    readonly university?: string | null;
     readonly fullName?: string;
     readonly email?: string;
     readonly marketing?: boolean;
@@ -179,25 +178,19 @@ export async function insertPartner(
   );
   const signed = ['active', 'paused', 'terminated'].includes(status);
   const partnerType = options.partnerType ?? 'creator';
-  const university =
-    options.university !== undefined
-      ? options.university
-      : partnerType === 'student_ambassador'
-        ? 'University of Example'
-        : null;
   await fixture.owner.execute({
     text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
         submitted_at, applied_at, full_name, country_of_residence,
         partner_type, channels, handles, audience_size, promotion_plan,
-        requested_code, university, age_confirmed, programme_terms_agreed,
+        requested_code, age_confirmed, programme_terms_agreed,
         contract_sent_at, contract_signed_at, contract_version)
       VALUES ($1, $2, $3, $4, $4,
         CASE WHEN $3 = 'unconfirmed' THEN NULL ELSE $5::timestamptz END,
         $6, 'SE', $7, ARRAY['tiktok'], ARRAY['@handle'], '1k_10k',
-        'Short videos.', $8, $9, true, true,
-        CASE WHEN $10::boolean THEN $4::timestamptz END,
-        CASE WHEN $11::boolean THEN ($4 AT TIME ZONE 'UTC')::date END,
-        CASE WHEN $11::boolean THEN 'v1' END)`,
+        'Short videos.', $8, true, true,
+        CASE WHEN $9::boolean THEN $4::timestamptz END,
+        CASE WHEN $10::boolean THEN ($4 AT TIME ZONE 'UTC')::date END,
+        CASE WHEN $10::boolean THEN 'v1' END)`,
     values: [
       id,
       member.id,
@@ -207,7 +200,6 @@ export async function insertPartner(
       options.fullName ?? `Partner ${suffix}`,
       partnerType,
       requestedCode,
-      university,
       sent,
       signed,
     ],

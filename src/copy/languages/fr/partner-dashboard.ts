@@ -90,59 +90,22 @@ export const partnerDashboardCopy = {
     unavailable:
       'Nous ne pouvons pas traiter les demandes de lien pour le moment. Veuillez réessayer dans quelques minutes.',
   },
-  kit: {
-    heading: 'Votre kit de partage',
-    line: 'Partagez votre lien avec un QR code, un flyer imprimé ou un message tout prêt. Chacun contient votre propre lien et votre code.',
-    qrHeading: 'QR code',
-    qrLabel: (link: string) => `QR code pour ${link}`,
-    downloadPng: 'Télécharger le QR code en PNG',
-    downloadSvg: 'Télécharger le QR code en SVG',
-    flyerHeading: 'Flyer à imprimer',
-    flyerLine:
-      "Un flyer d'une page avec votre QR code, votre code, au format A4 ou US Letter.",
-    flyerAction: 'Ouvrir votre flyer à imprimer',
-    messagesHeading: 'Modèles de messages',
-    messagesLine:
-      'Copiez un message et publiez-le partout où vous partagez. Votre lien et votre code y sont déjà insérés.',
-    downloadsHeading: 'Fichiers et vidéos',
-    fileKind: {
-      image: 'Image',
-      pdf: 'PDF',
-    },
-    video: 'Vidéo',
-  },
-  flyer: {
-    title: 'Flyer partenaire',
-    description: 'Imprimez votre flyer partenaire Valstara.',
-    heading: "Rejoignez la liste d'attente Valstara",
-    line: 'Valstara vend directement des biens numériques, couverts par la Triple garantie.',
-    scan: 'Scannez le code ou rendez-vous sur',
-    code: 'Code de parrainage',
-    printHeading: 'Imprimer ce flyer',
-    printLine:
-      "Imprimez cette page sur du papier A4 ou US Letter. Le flyer tient sur une page, et rien d'autre de cette page n'est imprimé.",
-    back: 'Retour à votre tableau de bord',
-  },
   welcome: {
     subject: 'Votre partenariat Valstara est actif',
-    preheader:
-      'Votre tableau de bord, votre lien, votre code et votre kit de partage.',
+    preheader: 'Votre tableau de bord, votre lien, votre code.',
     firstLine:
       'Votre partenariat Valstara est actif. Votre lien et votre code vous attribuent désormais les nouvelles inscriptions.',
     dashboard:
-      'Votre tableau de bord privé affiche vos inscriptions confirmées, votre kit de partage et vos paramètres. Ce lien est valable 30 jours, et vous pouvez à tout moment en demander un nouveau depuis le tableau de bord.',
+      'Votre tableau de bord privé affiche vos inscriptions confirmées et vos paramètres. Ce lien est valable 30 jours, et vous pouvez à tout moment en demander un nouveau depuis le tableau de bord.',
     checklist: 'Trois étapes pour commencer\u00a0:',
     steps: [
       '1. Récupérez votre code\u00a0: il figure ci-dessous et sur votre tableau de bord.',
-      '2. Partagez-le une fois\u00a0: publiez un message de votre kit de partage ou imprimez votre flyer.',
+      '2. Partagez-le une fois.',
       '3. Voyez votre première inscription confirmée\u00a0: elle apparaît sur votre tableau de bord dès que la personne que vous avez parrainée confirme son adresse e-mail.',
     ],
-    kitFiles:
-      'Votre tableau de bord propose aussi des fichiers et des vidéos à partager.',
     code: (code: string) => `Code\u00a0: ${code}`,
     link: (link: string) => `Lien\u00a0: ${link}`,
     action: 'Ouvrir votre tableau de bord partenaire',
-    flyer: 'Ouvrir votre flyer à imprimer',
   },
   mail: {
     subject: 'Votre nouveau lien vers le tableau de bord partenaire Valstara',

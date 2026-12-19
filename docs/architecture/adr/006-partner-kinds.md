@@ -6,7 +6,7 @@
 
 **Decision.** Partner kinds `creator`, `community`, `vendor`. Regular members who refer are exported as kind `user` (PL-OQ-09 d). No student ambassadors, campuses, flyers, partner kit, discounts or tiers. Commission is stated from `partners.commissionBps`; nothing is paid by this site.
 
-**Consequences.** E2-04 removes the ambassador parts; E4-06 implements the kinds.
+**Consequences.** E2-04 converts existing `student_ambassador` rows to `standard` and retains `standard` and `creator` in the database and application until E4-06 implements the target kinds.
 
 **Sources.** BP §8.4, §8.5 · BG §5.1, §8 · main spec §1, §2.1.
 **Open parts.** Application fields, Steam sign-in for applicants, screening: PL-OQ-17.

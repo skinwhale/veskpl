@@ -26,10 +26,7 @@ export const adminCopy = {
     signedBeforeSent: 'A contract cannot be signed before it was sent.',
     status:
       'A status is one of applied, approved, contract_sent, active, paused, terminated or rejected.',
-    type: 'A type is one of standard, student_ambassador or creator.',
-    university:
-      'A student ambassador needs a university: one line of 1 to 200 characters, with no email or IP address.',
-    universityNotAllowed: 'Only a student ambassador takes a university.',
+    type: 'A type is one of standard or creator.',
     notes: 'Notes are 1 to 2,000 characters, with no email or IP address.',
   },
   partnerListInvalid:

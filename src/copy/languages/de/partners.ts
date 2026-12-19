@@ -31,7 +31,6 @@ export const partnersCopy = {
       typePrompt: 'Typ auswählen',
       types: {
         standard: 'Standard',
-        student_ambassador: 'Studentischer Botschafter',
         creator: 'Creator',
       },
       channels: 'Wichtigste Kanäle für deine Empfehlungen',
@@ -43,7 +42,6 @@ export const partnersCopy = {
         discord: 'Discord',
         telegram_whatsapp: 'Telegram- oder WhatsApp-Gruppen',
         newsletter_blog: 'Newsletter oder Blog',
-        campus_offline: 'Campus oder offline',
         other: 'Sonstiges',
       },
       handles: 'Profilnamen oder Links',
@@ -63,10 +61,6 @@ export const partnersCopy = {
       requestedCode: 'Wunschcode',
       requestedCodeDescription:
         '4 bis 16 Buchstaben und Ziffern. Der Gründer kann ihn bei der Freigabe ändern.',
-      university: 'Universität oder Hochschule',
-      universityDescription: 'Pflichtfeld für studentische Botschafter.',
-      studentEmail: 'Studentische E-Mail-Adresse',
-      studentEmailDescription: 'Optional, für studentische Botschafter.',
       companyName: 'Firmenname',
       companyNameDescription:
         'Optional, wenn du dich als Unternehmen bewirbst.',

@@ -1,1 +1,0 @@
-- Source: `src/content/partner-kit.json` (English blob `2d6565e352f859a10ea3d1c8e16107ddef0f4f2a`)

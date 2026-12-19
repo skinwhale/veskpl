@@ -31,7 +31,6 @@ export const partnersCopy = {
       typePrompt: 'Välj en typ',
       types: {
         standard: 'Standard',
-        student_ambassador: 'Studentambassadör',
         creator: 'Innehållsskapare',
       },
       channels: 'Viktigaste kanaler för marknadsföring',
@@ -43,7 +42,6 @@ export const partnersCopy = {
         discord: 'Discord',
         telegram_whatsapp: 'Grupper på Telegram eller WhatsApp',
         newsletter_blog: 'Nyhetsbrev eller blogg',
-        campus_offline: 'Campus eller offline',
         other: 'Annat',
       },
       handles: 'Användarnamn eller länkar',
@@ -63,10 +61,6 @@ export const partnersCopy = {
       requestedCode: 'Önskad kod',
       requestedCodeDescription:
         '4 till 16 bokstäver och siffror. Grundaren kan ändra koden när ansökan godkänns.',
-      university: 'Universitet eller högskola',
-      universityDescription: 'Krävs för studentambassadörer.',
-      studentEmail: 'E-postadress från lärosätet',
-      studentEmailDescription: 'Valfritt, för studentambassadörer.',
       companyName: 'Företagsnamn',
       companyNameDescription: 'Valfritt, om du ansöker som företag.',
       age: 'Jag är 18 år eller äldre.',

@@ -33,7 +33,6 @@ export interface PartnerReviewRow {
   readonly status_changed_at: Date;
   readonly partner_type: string;
   readonly requested_code: string | null;
-  readonly university: string | null;
   readonly contract_sent_at: Date | null;
   /** `YYYY-MM-DD`, read as text so no time zone can shift it. */
   readonly contract_signed_at: string | null;
@@ -78,7 +77,6 @@ export interface PartnerDetailRow extends PartnerReviewRow {
   readonly handles: string[] | null;
   readonly audience_size: string | null;
   readonly promotion_plan: string | null;
-  readonly student_email: string | null;
   readonly company_name: string | null;
 }
 
@@ -118,11 +116,7 @@ export interface PartnerReviewRepository {
     now: Date,
     contract?: { readonly sentAt: Date } | PartnerContractSigning,
   ): Promise<number>;
-  setType(
-    id: string,
-    partnerType: string,
-    university: string | null,
-  ): Promise<number>;
+  setType(id: string, partnerType: string): Promise<number>;
   replaceNotes(id: string, notes: string): Promise<number>;
   list(
     filter: PartnerListFilter,
@@ -138,7 +132,7 @@ export interface PartnerReviewRepository {
 
 const reviewColumns = `
   p.id, p.subscriber_id, p.status, p.status_changed_at, p.partner_type,
-  p.requested_code, p.university, p.contract_sent_at,
+  p.requested_code, p.contract_sent_at,
   to_char(p.contract_signed_at, 'YYYY-MM-DD') AS contract_signed_at,
   p.contract_version, p.contract_reference, p.notes,
   p.personal_data_purged_at, c.code, c.active AS code_active`;
@@ -225,15 +219,15 @@ export function createPartnerReviewRepository(
       });
     },
 
-    setType(id, partnerType, university) {
+    setType(id, partnerType) {
       return database.execute({
         text: `
           UPDATE partner
-          SET partner_type = $2, university = COALESCE($3::text, university)
+          SET partner_type = $2
           WHERE id = $1 AND status <> 'unconfirmed'
             AND personal_data_purged_at IS NULL
         `,
-        values: [id, partnerType, university],
+        values: [id, partnerType],
       });
     },
 
@@ -289,7 +283,7 @@ export function createPartnerReviewRepository(
         text: `
           SELECT ${reviewColumns}, s.email, p.submitted_at, p.applied_at,
             p.full_name, p.country_of_residence, p.channels, p.handles,
-            p.audience_size, p.promotion_plan, p.student_email, p.company_name
+            p.audience_size, p.promotion_plan, p.company_name
           FROM partner p
           LEFT JOIN subscriber s ON s.id = p.subscriber_id
           ${partnerCodeJoin}

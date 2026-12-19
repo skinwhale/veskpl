@@ -106,7 +106,7 @@ test("the export's columns: one row per contracted partner, in the founder's ord
       fullName: 'Maya "MJ" Example, Jr',
       email: 'Maya.Partner@Example.test',
       marketing: true,
-      partnerType: 'student_ambassador',
+      partnerType: 'standard',
       code: 'MAYAJ',
     });
     const paused = await insertPartner(fixture, { status: 'paused' });
@@ -125,7 +125,7 @@ test("the export's columns: one row per contracted partner, in the founder's ord
       text: `UPDATE partner SET subscriber_id = NULL, confirmation_token_id = NULL,
           full_name = NULL, country_of_residence = NULL, channels = NULL,
           handles = NULL, audience_size = NULL, promotion_plan = NULL,
-          requested_code = NULL, university = NULL, student_email = NULL,
+          requested_code = NULL,
           company_name = NULL, age_confirmed = NULL,
           programme_terms_agreed = NULL, personal_data_purged_at = now()
         WHERE id = $1`,
@@ -202,7 +202,7 @@ test("the export's columns: one row per contracted partner, in the founder's ord
       active.id,
       'Maya "MJ" Example, Jr',
       'active',
-      'student_ambassador',
+      'standard',
       'MAYAJ',
       '2026-11-02',
       'v1',

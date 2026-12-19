@@ -10,13 +10,11 @@ import {
 import {
   dashboardPath,
   dashboardRecoveryPath,
-  flyerPath,
   partnerDashboardRecoveryTemplate,
   partnerFirstSignupTemplate,
   partnerInviteThreshold,
   partnerWelcomeTemplate,
 } from './config.ts';
-import { hasKitDownloads, partnerKit, type PartnerKit } from './kit.ts';
 import {
   partnerApprovedTemplate,
   partnerRejectedTemplate,
@@ -29,12 +27,11 @@ import {
  * "rejected" only when `reject --template` asks for it (D-052 Q2). None
  * carries an application field; each links the member's own status page.
  * E11.7-11 (D-057): the partner welcome, with a fresh private dashboard link,
- * the code and `/r/{CODE}` link, the print flyer and the three-step checklist.
+ * the code, `/r/{CODE}` link and three-step checklist.
  */
 export interface PartnerRendererDependencies {
   /** The partner code of a welcome's dashboard link, read at dispatch. */
   readonly welcomeCode?: (tokenId: string) => Promise<string | null>;
-  readonly kit?: PartnerKit;
 }
 
 export function partnerApplicationRenderers(
@@ -42,7 +39,6 @@ export function partnerApplicationRenderers(
   sendingDomain: string,
   dependencies: PartnerRendererDependencies = {},
 ): ReadonlyMap<string, TemplateRenderer> {
-  const kit = dependencies.kit ?? partnerKit;
   const welcomeCode = dependencies.welcomeCode ?? (async () => null);
   const origin = new URL(baseUrl).origin;
   const from = `${emailCopy.senderName} <hello@${sendingDomain}>`;
@@ -196,8 +192,6 @@ export function partnerApplicationRenderers(
       }
       const dashboard = new URL(dashboardPath, origin);
       dashboard.searchParams.set('t', bearer);
-      const flyer = new URL(flyerPath, origin);
-      flyer.searchParams.set('t', bearer);
       const link = new URL(`/r/${code}`, origin).toString();
       const copy = emailTemplates.partner_welcome(language);
       return renderEmailDocument({
@@ -213,13 +207,9 @@ export function partnerApplicationRenderers(
             copy.dashboard,
             copy.checklist,
             ...copy.steps,
-            ...(hasKitDownloads(kit) ? [copy.kitFiles] : []),
           ],
           facts: [copy.code(code), copy.link(link)],
-          links: [
-            { label: copy.action, url: dashboard.toString() },
-            { label: copy.flyer, url: flyer.toString() },
-          ],
+          links: [{ label: copy.action, url: dashboard.toString() }],
         },
       });
     },

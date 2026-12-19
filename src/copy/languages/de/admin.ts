@@ -30,11 +30,7 @@ export const adminCopy = {
       'Ein Vertrag kann nicht unterschrieben werden, bevor er verschickt wurde.',
     status:
       'Ein Status ist einer von applied, approved, contract_sent, active, paused, terminated oder rejected.',
-    type: 'Ein Typ ist einer von standard, student_ambassador oder creator.',
-    university:
-      'Ein studentischer Botschafter braucht eine Universität: eine Zeile mit 1 bis 200 Zeichen, ohne E-Mail- oder IP-Adresse.',
-    universityNotAllowed:
-      'Nur ein studentischer Botschafter hat eine Universität.',
+    type: 'Ein Typ ist einer von standard oder creator.',
     notes: 'Notizen haben 1 bis 2.000 Zeichen, ohne E-Mail- oder IP-Adresse.',
   },
   partnerListInvalid:

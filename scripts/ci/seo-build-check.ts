@@ -82,8 +82,6 @@ const pageBindings: Record<string, string> = {
   '/partners': 'programme',
   '/partners/apply': 'pageCopy',
   '/partners/dashboard': 'copy',
-  // E11.7-11: the print flyer, behind the same private link.
-  '/partners/dashboard/flyer': 'copy.flyer',
   '/privacy': 'legalPageCopy.privacy',
   '/privacy/storage': 'legalPageCopy.storage',
   '/terms': 'legalPageCopy.terms',
@@ -206,11 +204,6 @@ export async function collectSeoPages(
       '/partners/dashboard',
       pageCopy(context, 'partner-dashboard', { partnerDashboardCopy })
         .partnerDashboardCopy,
-    ),
-    page(
-      '/partners/dashboard/flyer',
-      pageCopy(context, 'partner-dashboard', { partnerDashboardCopy })
-        .partnerDashboardCopy.flyer,
     ),
     page('/404', errorPagesCopy.notFound.meta),
     page('/500', errorPagesCopy.serverError.meta),

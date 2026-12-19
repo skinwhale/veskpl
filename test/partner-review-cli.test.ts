@@ -349,17 +349,9 @@ test('the command line takes a partner from review to termination, and streams t
     `Partner ${partner.id}: paused -> active.`,
     'Code: MAYA2026 (live).',
   ]);
-  assert.deepEqual(
-    await run(
-      'partners',
-      'set-type',
-      partner.id,
-      'student_ambassador',
-      '--university',
-      'Lund University',
-    ),
-    [`Partner ${partner.id} is now student_ambassador.`],
-  );
+  assert.deepEqual(await run('partners', 'set-type', partner.id, 'standard'), [
+    `Partner ${partner.id} is now standard.`,
+  ]);
   assert.deepEqual(
     await run('partners', 'note', partner.id, '--text', 'Met at the fair.'),
     [`Notes replaced for partner ${partner.id}.`],
@@ -393,7 +385,7 @@ test('the command line takes a partner from review to termination, and streams t
   );
   assert.equal(
     lines[1],
-    `maya.cli@example.test,maya.cli@example.test,${partner.id},Maya Example,active,student_ambassador,MAYA2026,2026-11-22,v1,0,0,false`,
+    `maya.cli@example.test,maya.cli@example.test,${partner.id},Maya Example,active,standard,MAYA2026,2026-11-22,v1,0,0,false`,
   );
   assert.equal(lines[2], '');
 

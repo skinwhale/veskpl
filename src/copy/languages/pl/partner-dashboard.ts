@@ -86,57 +86,22 @@ export const partnerDashboardCopy = {
     unavailable:
       'Nie możemy teraz przyjmować próśb o link. Spróbuj ponownie za kilka minut.',
   },
-  kit: {
-    heading: 'Twój zestaw materiałów',
-    line: 'Udostępniaj swój link kodem QR, wydrukowaną ulotką albo gotową wiadomością. Każdy z tych materiałów zawiera twój własny link i kod.',
-    qrHeading: 'Kod QR',
-    qrLabel: (link: string) => `Kod QR dla ${link}`,
-    downloadPng: 'Pobierz kod QR jako PNG',
-    downloadSvg: 'Pobierz kod QR jako SVG',
-    flyerHeading: 'Ulotka do druku',
-    flyerLine:
-      'Jednostronicowa ulotka z twoim kodem QR, kodem, na papier A4 lub US Letter.',
-    flyerAction: 'Otwórz ulotkę do druku',
-    messagesHeading: 'Szablony wiadomości',
-    messagesLine:
-      'Skopiuj wiadomość i opublikuj ją tam, gdzie polecasz. Twój link i kod są już wpisane.',
-    downloadsHeading: 'Pliki i filmy',
-    fileKind: {
-      image: 'Obraz',
-      pdf: 'PDF',
-    },
-    video: 'Film',
-  },
-  flyer: {
-    title: 'Ulotka partnera',
-    description: 'Wydrukuj swoją ulotkę partnera Valstara.',
-    heading: 'Dołącz do listy oczekujących Valstara',
-    line: 'Valstara sprzedaje dobra cyfrowe bezpośrednio i daje na nie Potrójną gwarancję.',
-    scan: 'Zeskanuj kod lub wejdź na',
-    code: 'Kod polecający',
-    printHeading: 'Wydrukuj tę ulotkę',
-    printLine:
-      'Wydrukuj tę stronę na papierze A4 lub US Letter. Ulotka mieści się na jednej stronie, a reszta tej strony nie trafia na wydruk.',
-    back: 'Wróć do panelu',
-  },
   welcome: {
     subject: 'Twoje partnerstwo w programie Valstara jest aktywne',
-    preheader: 'Twój panel, link, kod i zestaw materiałów.',
+    preheader: 'Twój panel, link, kod.',
     firstLine:
       'Twoje partnerstwo w programie Valstara jest aktywne, a twój link i kod przypisują ci już nowe zapisy.',
     dashboard:
-      'Twój prywatny panel pokazuje potwierdzone zapisy, zestaw materiałów i ustawienia. Ten link jest ważny przez 30 dni, a o nowy możesz w każdej chwili poprosić w panelu.',
+      'Twój prywatny panel pokazuje potwierdzone zapisy i ustawienia. Ten link jest ważny przez 30 dni, a o nowy możesz w każdej chwili poprosić w panelu.',
     checklist: 'Trzy kroki na start:',
     steps: [
       '1. Odbierz kod: znajdziesz go poniżej i w panelu.',
-      '2. Udostępnij go raz: opublikuj wiadomość z zestawu materiałów albo wydrukuj ulotkę.',
+      '2. Udostępnij go raz.',
       '3. Zobacz pierwszy potwierdzony zapis: pojawi się w panelu, gdy polecona osoba potwierdzi swój adres e-mail.',
     ],
-    kitFiles: 'W panelu znajdziesz też pliki i filmy do udostępniania.',
     code: (code: string) => `Kod: ${code}`,
     link: (link: string) => `Link: ${link}`,
     action: 'Otwórz panel partnera',
-    flyer: 'Otwórz ulotkę do druku',
   },
   mail: {
     subject: 'Twój nowy link do panelu partnera Valstara',

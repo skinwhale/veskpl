@@ -60,43 +60,17 @@
 | `partnerDashboardCopy.recovery.invalid` | Enter a valid email address. | Gib eine gültige E-Mail-Adresse ein. |
 | `partnerDashboardCopy.recovery.limited` | Too many requests. Please try again in a few minutes. | Zu viele Anfragen. Bitte versuch es in ein paar Minuten noch einmal. |
 | `partnerDashboardCopy.recovery.unavailable` | We can’t take link requests right now. Please try again in a few minutes. | Wir können gerade keine Link-Anfragen annehmen. Bitte versuch es in ein paar Minuten noch einmal. |
-| `partnerDashboardCopy.kit.heading` | Your asset kit | Dein Material-Set |
-| `partnerDashboardCopy.kit.line` | Share your link with a QR code, a printed flyer or a ready-made message. Each one carries your own link and code. | Teile deinen Link mit einem QR-Code, einem gedruckten Flyer oder einer fertigen Nachricht. Jedes davon enthält deinen eigenen Link und Code. |
-| `partnerDashboardCopy.kit.qrHeading` | QR code | QR-Code |
-| `partnerDashboardCopy.kit.qrLabel` | `` (link: string) => `QR code for ${link}` `` | `` (link: string) => `QR-Code für ${link}` `` |
-| `partnerDashboardCopy.kit.downloadPng` | Download the QR code as PNG | QR-Code als PNG herunterladen |
-| `partnerDashboardCopy.kit.downloadSvg` | Download the QR code as SVG | QR-Code als SVG herunterladen |
-| `partnerDashboardCopy.kit.flyerHeading` | Print flyer | Flyer zum Drucken |
-| `partnerDashboardCopy.kit.flyerLine` | A one-page flyer with your QR code, code, for A4 or US Letter paper. | Ein einseitiger Flyer mit deinem QR-Code, deinem Code, für A4- oder US-Letter-Papier. |
-| `partnerDashboardCopy.kit.flyerAction` | Open your print flyer | Deinen Flyer zum Drucken öffnen |
-| `partnerDashboardCopy.kit.messagesHeading` | Message templates | Nachrichtenvorlagen |
-| `partnerDashboardCopy.kit.messagesLine` | Copy a message and post it wherever you share. Your link and code are already filled in. | Kopiere eine Nachricht und poste sie, wo immer du teilst. Dein Link und Code sind schon eingetragen. |
-| `partnerDashboardCopy.kit.downloadsHeading` | Files and videos | Dateien und Videos |
-| `partnerDashboardCopy.kit.fileKind.image` | Image | Bild |
-| `partnerDashboardCopy.kit.fileKind.pdf` | PDF | PDF |
-| `partnerDashboardCopy.kit.video` | Video | Video |
-| `partnerDashboardCopy.flyer.title` | Partner flyer | Partner-Flyer |
-| `partnerDashboardCopy.flyer.description` | Print your Valstara partner flyer. | Drucke deinen Partner-Flyer von Valstara. |
-| `partnerDashboardCopy.flyer.heading` | Join the Valstara waitlist | Trag dich in die Warteliste von Valstara ein |
-| `partnerDashboardCopy.flyer.line` | Valstara is a direct seller of digital goods backed by the Triple Guarantee. | Valstara verkauft digitale Waren direkt, abgesichert durch die Dreifach-Garantie. |
-| `partnerDashboardCopy.flyer.scan` | Scan the code or visit | Scanne den Code oder besuche |
-| `partnerDashboardCopy.flyer.code` | Referral code | Einladungscode |
-| `partnerDashboardCopy.flyer.printHeading` | Print this flyer | Diesen Flyer drucken |
-| `partnerDashboardCopy.flyer.printLine` | Print this page on A4 or US Letter paper. The flyer fits on one page, and nothing else on this page is printed. | Drucke diese Seite auf A4- oder US-Letter-Papier. Der Flyer passt auf eine Seite, und sonst wird nichts von dieser Seite gedruckt. |
-| `partnerDashboardCopy.flyer.back` | Back to your dashboard | Zurück zu deinem Dashboard |
 | `partnerDashboardCopy.welcome.subject` | Your Valstara partnership is active | Deine Partnerschaft mit Valstara ist aktiv |
-| `partnerDashboardCopy.welcome.preheader` | Your dashboard, link, code and asset kit. | Dein Dashboard, dein Link, dein Code und dein Material-Set. |
+| `partnerDashboardCopy.welcome.preheader` | Your dashboard, link, code. | Dein Dashboard, dein Link, dein Code. |
 | `partnerDashboardCopy.welcome.firstLine` | Your Valstara partnership is active, and your link and code now credit new signups. | Deine Partnerschaft mit Valstara ist aktiv, und dein Link und Code schreiben dir ab jetzt neue Anmeldungen gut. |
-| `partnerDashboardCopy.welcome.dashboard` | Your private dashboard shows your confirmed signups, your asset kit and your settings. This link is valid for 30 days, and you can request a new one from the dashboard at any time. | Dein privates Dashboard zeigt deine bestätigten Anmeldungen, dein Material-Set und deine Einstellungen. Dieser Link ist 30 Tage gültig, und du kannst im Dashboard jederzeit einen neuen anfordern. |
+| `partnerDashboardCopy.welcome.dashboard` | Your private dashboard shows your confirmed signups and your settings. This link is valid for 30 days, and you can request a new one from the dashboard at any time. | Dein privates Dashboard zeigt deine bestätigten Anmeldungen und deine Einstellungen. Dieser Link ist 30 Tage gültig, und du kannst im Dashboard jederzeit einen neuen anfordern. |
 | `partnerDashboardCopy.welcome.checklist` | Three steps to get started: | In drei Schritten loslegen: |
 | `partnerDashboardCopy.welcome.steps[0]` | 1. Get your code: it is below and on your dashboard. | 1. Hol dir deinen Code: Er steht unten und in deinem Dashboard. |
-| `partnerDashboardCopy.welcome.steps[1]` | 2. Share it once: post a message from your asset kit, or print your flyer. | 2. Teile ihn einmal: Poste eine Nachricht aus deinem Material-Set oder drucke deinen Flyer. |
+| `partnerDashboardCopy.welcome.steps[1]` | 2. Share it once. | 2. Teile ihn einmal. |
 | `partnerDashboardCopy.welcome.steps[2]` | 3. See your first confirmed signup: it shows on your dashboard once your friend confirms their email. | 3. Sieh deine erste bestätigte Anmeldung: Sie erscheint in deinem Dashboard, sobald dein Freund seine E-Mail-Adresse bestätigt. |
-| `partnerDashboardCopy.welcome.kitFiles` | Your dashboard also has files and videos to share. | In deinem Dashboard findest du auch Dateien und Videos zum Teilen. |
 | `partnerDashboardCopy.welcome.code` | `` (code: string) => `Code: ${code}` `` | `` (code: string) => `Code: ${code}` `` |
 | `partnerDashboardCopy.welcome.link` | `` (link: string) => `Link: ${link}` `` | `` (link: string) => `Link: ${link}` `` |
 | `partnerDashboardCopy.welcome.action` | Open your partner dashboard | Dein Partner-Dashboard öffnen |
-| `partnerDashboardCopy.welcome.flyer` | Open your print flyer | Deinen Flyer zum Drucken öffnen |
 | `partnerDashboardCopy.mail.subject` | Your new Valstara partner dashboard link | Dein neuer Link zum Partner-Dashboard von Valstara |
 | `partnerDashboardCopy.mail.preheader` | Open your private partner dashboard. | Öffne dein privates Partner-Dashboard. |
 | `partnerDashboardCopy.mail.body` | This private link is valid for 30 days. It replaces your previous dashboard link. | Dieser private Link ist 30 Tage gültig. Er ersetzt deinen bisherigen Dashboard-Link. |

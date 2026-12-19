@@ -346,52 +346,6 @@ const outcome = Astro.request.method === 'POST';
               </Select>
             </Field>
             <Field
-              controlId="partner-university"
-              label={fields.university}
-              description={fields.universityDescription}
-              descriptionId="partner-university-description"
-              error={errors.university}
-              errorId={errorId('university')}
-            >
-              <Input
-                id="partner-university"
-                name="university"
-                autocomplete="organization"
-                maxlength="200"
-                value={values.university}
-                invalid={errors.university !== undefined}
-                aria-describedby={[
-                  'partner-university-description',
-                  errorId('university'),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </Field>
-            <Field
-              controlId="partner-student-email"
-              label={fields.studentEmail}
-              description={fields.studentEmailDescription}
-              descriptionId="partner-student-address-description"
-              error={errors.student_email}
-              errorId={errorId('student_email')}
-            >
-              <Input
-                id="partner-student-email"
-                name="student_email"
-                type="email"
-                maxlength="254"
-                value={values.studentEmail}
-                invalid={errors.student_email !== undefined}
-                aria-describedby={[
-                  'partner-student-address-description',
-                  errorId('student_email'),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </Field>
-            <Field
               controlId="partner-company"
               label={fields.companyName}
               description={fields.companyNameDescription}

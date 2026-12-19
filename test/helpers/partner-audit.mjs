@@ -35,7 +35,6 @@ export const partnerProgrammeRoutes = Object.freeze([
   '/partners',
   '/partners/apply',
   '/partners/dashboard',
-  '/partners/dashboard/flyer',
   '/r/[code]',
 ]);
 /** The existing pages E11.7 changed (the ladder, the perks, the policy). */
@@ -261,8 +260,8 @@ async function settingsFields(local, dashboardPath) {
  * route it audits; `post` makes the state the page a form POST answers
  * with; `flags` is the flag phase it belongs to (flag-on states first);
  * `status` is its status when not 2xx; `protectedForms` is how many
- * Turnstile-protected forms it renders; `partnerKit: false` marks a
- * dashboard that shows no asset kit (a paused partner's).
+ * Turnstile-protected forms it renders; `paused: true` marks a
+ * paused dashboard.
  */
 export function partnerAuditStates(manifest) {
   const partner = (key) => {
@@ -330,7 +329,7 @@ export function partnerAuditStates(manifest) {
   ];
   for (const key of [
     'active-creator',
-    'active-ambassador',
+    'active-standard-second',
     'active-standard',
     'paused-creator',
     'terminated-standard',
@@ -339,8 +338,7 @@ export function partnerAuditStates(manifest) {
       state: `partners-dashboard-${key}`,
       path: partner(key).dashboardPath,
       covers: '/partners/dashboard',
-      // The asset kit shows only while the partner's link credits signups.
-      ...(key === 'paused-creator' ? { partnerKit: false } : {}),
+      ...(key === 'paused-creator' ? { paused: true } : {}),
     });
   states.push(
     {
@@ -359,18 +357,7 @@ export function partnerAuditStates(manifest) {
       },
     },
   );
-  for (const key of ['active-creator', 'active-ambassador'])
-    states.push({
-      state: `partners-flyer-${key}`,
-      path: partner(key).flyerPath,
-      covers: '/partners/dashboard/flyer',
-    });
   states.push(
-    {
-      state: 'partners-flyer-invalid',
-      path: '/partners/dashboard/flyer?t=invalid',
-      covers: '/partners/dashboard/flyer',
-    },
     {
       // `/r/{CODE}` answers 302 to the landing page with the code captured.
       state: 'r-code-active-creator',

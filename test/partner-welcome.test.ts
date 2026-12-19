@@ -22,7 +22,6 @@ import {
   partnerWelcomeTemplate,
 } from '../src/server/partner/config.ts';
 import { createPartnerDashboardService } from '../src/server/partner/dashboard.ts';
-import { parsePartnerKit, partnerKit } from '../src/server/partner/kit.ts';
 import { createPartnerReviewService } from '../src/server/partner/review.ts';
 import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
 import {
@@ -155,7 +154,7 @@ function dashboardService() {
   });
 }
 
-test('the welcome holds the dashboard and flyer links, the code, the /r/ link and the checklist, and no kit-files line while the kit is empty', async () => {
+test('the welcome holds the dashboard link, the code, the /r/ link and the checklist', async () => {
   await setFlag(true);
   const partner = await activePartner();
   assert.equal((await welcomeJob().run(partnerWelcomeBatchLimit)) >= 1, true);
@@ -192,8 +191,6 @@ test('the welcome holds the dashboard and flyer links, the code, the /r/ link an
     assert.ok(message.text.includes(line), `text holds: ${line}`);
   }
   assert.equal(copy.steps.length, 3);
-  assert.ok(!message.text.includes(copy.kitFiles), 'no kit-files line');
-  assert.ok(!message.html?.includes(copy.kitFiles), 'no kit-files line');
 
   const hrefs = [
     ...(message.html ?? '').matchAll(/<a\b[^>]*\bhref="([^"]*)"/gu),
@@ -201,30 +198,18 @@ test('the welcome holds the dashboard and flyer links, the code, the /r/ link an
   const dashboard = hrefs.find((href) =>
     href.startsWith(`${origin}/partners/dashboard?t=`),
   );
-  const flyer = hrefs.find((href) =>
-    href.startsWith(`${origin}/partners/dashboard/flyer?t=`),
-  );
   assert.ok(dashboard, 'the dashboard link is the main action');
   assert.equal(hrefs.indexOf(dashboard), 0, 'the dashboard link is the button');
-  assert.ok(flyer, 'the flyer link is present');
   const bearer = new URL(dashboard).searchParams.get('t')!;
-  assert.equal(new URL(flyer).searchParams.get('t'), bearer);
   // The emailed link opens this partner's own dashboard.
   const view = await dashboardService().read(bearer);
   assert.equal(view.kind, 'authenticated');
   assert.equal(view.kind === 'authenticated' ? view.row.id : null, partner.id);
 });
 
-test('a listed kit file adds the kit-files line', async () => {
-  const kit = parsePartnerKit({
-    _comment: 'planted',
-    files: [],
-    videos: [{ title: 'How to share', url: 'https://videos.example/share' }],
-  });
-  assert.equal(partnerKit.files.length + partnerKit.videos.length, 0);
+test('the welcome renders a live code and rejects missing or malformed codes', async () => {
   const renderers = (code: string | null) =>
     partnerApplicationRenderers(origin, 'send.valstara.com', {
-      kit,
       welcomeCode: async (tokenId) => (tokenId === 'token-id' ? code : null),
     }).get(partnerWelcomeTemplate)!;
   const render = (code: string | null) =>
@@ -235,7 +220,6 @@ test('a listed kit file adds the kit-files line', async () => {
       unsubscribePageUrl: `${origin}/unsubscribe?t=u`,
     });
   const message = await render('PLANTED1');
-  assert.ok(message.text.includes(copy.kitFiles));
   assert.ok(message.text.includes(copy.code('PLANTED1')));
   // A link whose partner has no live code, or a malformed one, never
   // renders a mail with a broken link.
@@ -254,7 +238,7 @@ test('flag off sends nothing; a partner whose code is not live yet waits', async
   assert.equal(await currentLinkId(partner.id), null);
 
   // Signed while the flag is off: active, but the code activation is
-  // deferred, so the dashboard's link and the flyer would not credit anyone.
+  // deferred, so the dashboard's link would not credit anyone.
   const pending = await insertPartner(fixture, { status: 'applied' });
   const review = createPartnerReviewService(fixture.app, clock);
   await review.approve(pending.id, null, actor);

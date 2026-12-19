@@ -352,9 +352,6 @@ async function crawl(
   {
     serverError = false,
     notFound = notFoundPaths.has(path),
-    // E11.7-15: the asset kit shows only while the partner is active
-    // (E11.7-11); a paused partner's authenticated dashboard has none.
-    partnerKit = true,
     auditLanguage = false,
   } = {},
 ) {
@@ -615,10 +612,7 @@ async function crawl(
       await page.evaluate(storageMutation);
     }
     const query = pageUrl.searchParams;
-    if (
-      pathname === '/partners/dashboard' ||
-      pathname === '/partners/dashboard/flyer'
-    ) {
+    if (pathname === '/partners/dashboard') {
       const headers = await response.allHeaders();
       assert.equal(headers['referrer-policy'], 'no-referrer', path);
       assert.equal(headers['cache-control'], 'private, no-store', path);
@@ -635,41 +629,18 @@ async function crawl(
         );
       assert.equal(scripts.length, 0, `${path} must ship no executable script`);
       const authenticated = query.has('t') && query.get('t') !== 'invalid';
-      if (pathname === '/partners/dashboard') {
-        assert.equal(
-          await page.locator('input[name="settings_token"]').count(),
-          authenticated ? 1 : 0,
-        );
-        assert.equal(
-          await page
-            .locator(
-              `a[href="${languagePath(language?.language ?? 'en', '/partners/apply?operation=dashboard-recovery')}"]`,
-            )
-            .count(),
-          1,
-        );
-        // E11.7-11: the asset kit renders for the authenticated partner
-        // whose link credits signups.
-        assert.equal(
-          await page.locator('#partner-kit').count(),
-          authenticated && partnerKit ? 1 : 0,
-        );
-      } else {
-        assert.equal(
-          await page.locator('[data-flyer]').count(),
-          authenticated ? 1 : 0,
-        );
-        assert.equal(
-          await page
-            .locator(
-              `a[href="${languagePath(language?.language ?? 'en', '/partners/apply?operation=dashboard-recovery')}"]`,
-            )
-            .count(),
-          authenticated ? 0 : 1,
-        );
-      }
-      // P10 ships empty: no downloads section on either page.
-      assert.equal(await page.locator('[data-kit-downloads]').count(), 0);
+      assert.equal(
+        await page.locator('input[name="settings_token"]').count(),
+        authenticated ? 1 : 0,
+      );
+      assert.equal(
+        await page
+          .locator(
+            `a[href="${languagePath(language?.language ?? 'en', '/partners/apply?operation=dashboard-recovery')}"]`,
+          )
+          .count(),
+        1,
+      );
     }
     if (
       pathname === '/partners/apply' &&
@@ -906,9 +877,6 @@ test(
           '/partners/apply?operation=dashboard-recovery',
           '/partners/dashboard?t=invalid',
           `/partners/dashboard?t=${encodeURIComponent(tokens.dashboard)}`,
-          // E11.7-11: the print flyer, behind the same private link.
-          '/partners/dashboard/flyer?t=invalid',
-          `/partners/dashboard/flyer?t=${encodeURIComponent(tokens.dashboard)}`,
         ];
         assert.ok(inventory.routes.includes('/404'));
         assert.ok(inventory.routes.includes('/500'));
@@ -968,7 +936,7 @@ test(
     // crawled as the repository's build serves it: every new route and every
     // changed surface in each GET state test/helpers/partner-audit.mjs lists
     // (a POST's page is the browser audit's), each member's and friend's
-    // /me, the verification links, every partner's dashboard and flyer. The
+    // /me, the verification links, every partner's dashboard. The
     // same crawl as every route above.
     await ensureAppBuild();
     const remote = await startBrowser();
@@ -1003,24 +971,23 @@ test(
             assert.equal(response.headers.get('cache-control'), 'no-store');
             assert.equal(response.headers.get('set-cookie'), null);
           }
-          // Each path once, with whether its dashboard shows the asset kit.
-          const partnerKit = new Map([
+          // Each path once, with whether its dashboard is paused.
+          const paused = new Map([
             ...states.map((state) => [
               state.redirectsTo ?? state.path,
-              state.partnerKit ?? true,
+              state.paused ?? false,
             ]),
-            ...manifest.verifyReplays.map((entry) => [entry.path, true]),
+            ...manifest.verifyReplays.map((entry) => [entry.path, false]),
           ]);
-          const paths = [...partnerKit.keys()];
+          const paths = [...paused.keys()];
           assert.ok(paths.length >= 30, `${paths.length} partner paths`);
           assert.ok(
-            [...partnerKit.values()].includes(false),
+            [...paused.values()].includes(true),
             'a paused dashboard is crawled',
           );
           const observed = await inPool(paths, 4, (path) =>
             crawl(remote.browser, origin, path, undefined, {
               notFound: false,
-              partnerKit: partnerKit.get(path),
             }),
           );
           assert.equal(observed.length, paths.length);
@@ -1106,10 +1073,6 @@ describe('E11.10-04 crawls each page kind in the fixture and published languages
             [
               '/partners/dashboard',
               `/partners/dashboard?t=${tokens.dashboard}`,
-            ],
-            [
-              '/partners/dashboard/flyer',
-              `/partners/dashboard/flyer?t=${tokens.dashboard}`,
             ],
           ]);
           shared.databaseUrl = databaseUrl;

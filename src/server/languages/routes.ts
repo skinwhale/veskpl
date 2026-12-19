@@ -12,7 +12,6 @@ const permanentPages = new Set([
   '/partners',
   '/partners/apply',
   '/partners/dashboard',
-  '/partners/dashboard/flyer',
   '/privacy',
   '/privacy/storage',
   '/terms',
@@ -75,7 +74,6 @@ export function languageMenuHref(
             '/unsubscribe',
             '/giveaway/award',
             '/partners/dashboard',
-            '/partners/dashboard/flyer',
           ].includes(path)
         ? 't'
         : null;

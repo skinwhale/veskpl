@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -50,10 +50,7 @@ test('copy and page, layout, component and email templates omit the retired term
     'languages/pl/',
     'languages/sv/',
   ]) {
-    for (const name of [
-      'partner-message-templates.json',
-      'partner-programme.json',
-    ]) {
+    for (const name of ['partner-programme.json']) {
       const path = `src/content/${prefix}${name}`;
       assert.doesNotMatch(await readFile(path, 'utf8'), removedTerms, path);
     }
@@ -68,7 +65,13 @@ test('0080 removes the reward schema, preserves edge protections and retires que
   t.after(() => rm(legacy, { recursive: true, force: true }));
   await cp(migrations, legacy, {
     recursive: true,
-    filter: (path) => !path.endsWith('0080-remove-referral-rewards.sql'),
+    filter: (path) => path === migrations || basename(path) < '0080-',
+  });
+  const through0080 = await mkdtemp(join(tmpdir(), 'velskins-before-0081-'));
+  t.after(() => rm(through0080, { recursive: true, force: true }));
+  await cp(migrations, through0080, {
+    recursive: true,
+    filter: (path) => path === migrations || basename(path) < '0081-',
   });
   const fixture = await createPartnerFixture('before-e2-03', legacy);
   t.after(() => fixture.dispose());
@@ -138,7 +141,11 @@ test('0080 removes the reward schema, preserves edge protections and retires que
   const prior = await readMail();
 
   assert.deepEqual(
-    await runMigrations(owner, { applicationRolePassword, release: 'e2-03' }),
+    await runMigrations(owner, {
+      applicationRolePassword,
+      directory: through0080,
+      release: 'e2-03',
+    }),
     ['0080-remove-referral-rewards.sql'],
   );
   const removed = await owner.readOne({

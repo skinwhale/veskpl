@@ -31,7 +31,6 @@ export const partnersCopy = {
       typePrompt: 'Elige un tipo',
       types: {
         standard: 'Estándar',
-        student_ambassador: 'Ambassador estudiantil',
         creator: 'Creator',
       },
       channels: 'Canales principales de promoción',
@@ -43,7 +42,6 @@ export const partnersCopy = {
         discord: 'Discord',
         telegram_whatsapp: 'Grupos de Telegram o WhatsApp',
         newsletter_blog: 'Newsletter o blog',
-        campus_offline: 'Campus o en persona',
         other: 'Otro',
       },
       handles: 'Perfiles o enlaces',
@@ -63,10 +61,6 @@ export const partnersCopy = {
       requestedCode: 'Código que prefieres',
       requestedCodeDescription:
         'De 4 a 16 letras y números. Quien fundó Valstara puede cambiarlo al aprobar tu solicitud.',
-      university: 'Universidad o centro de estudios',
-      universityDescription: 'Obligatorio para ambassadors estudiantiles.',
-      studentEmail: 'Email de estudiante',
-      studentEmailDescription: 'Opcional, para ambassadors estudiantiles.',
       companyName: 'Nombre de la empresa',
       companyNameDescription: 'Opcional, si lo solicitas como empresa.',
       age: 'Tengo 18 años o más.',

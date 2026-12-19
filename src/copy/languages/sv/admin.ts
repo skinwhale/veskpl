@@ -27,10 +27,7 @@ export const adminCopy = {
     signedBeforeSent: 'Ett avtal kan inte undertecknas innan det har skickats.',
     status:
       'En status är en av applied, approved, contract_sent, active, paused, terminated eller rejected.',
-    type: 'En typ är en av standard, student_ambassador eller creator.',
-    university:
-      'En studentambassadör behöver ett universitet: en rad på 1 till 200 tecken, utan e-postadress eller IP-adress.',
-    universityNotAllowed: 'Bara en studentambassadör kan ha ett universitet.',
+    type: 'En typ är en av standard eller creator.',
     notes:
       'Anteckningar är 1 till 2 000 tecken, utan e-postadress eller IP-adress.',
   },

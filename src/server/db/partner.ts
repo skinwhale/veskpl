@@ -17,8 +17,6 @@ export interface PartnerApplicationInsert {
   readonly audienceSize: string;
   readonly promotionPlan: string;
   readonly requestedCode: string;
-  readonly university: string | null;
-  readonly studentEmail: string | null;
   readonly companyName: string | null;
 }
 
@@ -61,12 +59,12 @@ export function createPartnerRepository(
             id, subscriber_id, status, status_changed_at, submitted_at,
             created_subscriber, confirmation_token_id, full_name,
             country_of_residence, partner_type, channels, handles,
-            audience_size, promotion_plan, requested_code, university,
-            student_email, company_name, age_confirmed, programme_terms_agreed
+            audience_size, promotion_plan, requested_code,
+            company_name, age_confirmed, programme_terms_agreed
           )
           VALUES (
             $1, $2, 'unconfirmed', $3, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-            $12, $13, $14, $15, $16, true, true
+            $12, $13, $14, true, true
           )
         `,
         values: [
@@ -83,8 +81,6 @@ export function createPartnerRepository(
           input.audienceSize,
           input.promotionPlan,
           input.requestedCode,
-          input.university,
-          input.studentEmail,
           input.companyName,
         ],
       });
@@ -183,8 +179,6 @@ export const purgedPersonalFields = `
   audience_size = NULL,
   promotion_plan = NULL,
   requested_code = NULL,
-  university = NULL,
-  student_email = NULL,
   company_name = NULL,
   age_confirmed = NULL,
   programme_terms_agreed = NULL,

@@ -186,8 +186,6 @@ export function createPartnerApplicationProcessor(
       audienceSize: fields.audienceSize,
       promotionPlan: fields.promotionPlan,
       requestedCode: fields.requestedCode,
-      university: fields.university,
-      studentEmail: fields.studentEmail,
       companyName: fields.companyName,
     });
     // Suppression is re-checked again at dispatch (hard rule 5).

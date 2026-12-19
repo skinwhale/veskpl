@@ -30,7 +30,6 @@ export const partnersCopy = {
       typePrompt: 'Wybierz typ',
       types: {
         standard: 'Standardowy',
-        student_ambassador: 'Ambasador studencki',
         creator: 'Twórca treści',
       },
       channels: 'Główne kanały promocji',
@@ -42,7 +41,6 @@ export const partnersCopy = {
         discord: 'Discord',
         telegram_whatsapp: 'Grupy Telegram lub WhatsApp',
         newsletter_blog: 'Newsletter lub blog',
-        campus_offline: 'Uczelnia lub poza internetem',
         other: 'Inne',
       },
       handles: 'Nazwy profili lub linki',
@@ -62,10 +60,6 @@ export const partnersCopy = {
       requestedCode: 'Preferowany kod',
       requestedCodeDescription:
         'Od 4 do 16 liter i cyfr. Założyciel może go zmienić przy akceptacji zgłoszenia.',
-      university: 'Uczelnia lub szkoła',
-      universityDescription: 'Wymagane dla ambasadorów studenckich.',
-      studentEmail: 'Studencki adres e-mail',
-      studentEmailDescription: 'Opcjonalnie, dla ambasadorów studenckich.',
       companyName: 'Nazwa firmy',
       companyNameDescription: 'Opcjonalnie, jeśli zgłaszasz się jako firma.',
       age: 'Mam ukończone 18 lat.',
