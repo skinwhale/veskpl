@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { realpath } from 'node:fs/promises';
+import { isAbsolute, relative, sep } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 
@@ -135,24 +137,39 @@ test('every workspace bind mount of the local stack names a path the repository 
     ['rev-parse', '--show-toplevel'],
     { cwd: root },
   );
-  const repository = `${top.trim()}/`;
+  const repository = top.trim();
+  const checkout = await realpath(repository);
   const sources = new Set(
     Object.values(services).flatMap((service) =>
       (service.volumes ?? [])
         .filter(
-          ({ type, source }) =>
-            type === 'bind' && source.startsWith(repository),
+          ({ type, target }) =>
+            type === 'bind' &&
+            (target === '/workspace' || target.startsWith('/workspace/')),
         )
-        .map(({ source }) => source.slice(repository.length)),
+        .map(({ source }) => source),
     ),
   );
-  assert.ok(sources.size > 0, 'the stack binds repository paths');
+  assert.ok(sources.size > 0, 'the stack binds paths into /workspace');
   for (const source of sources) {
+    const path = relative(repository, source) || '.';
+    assert.ok(
+      isAbsolute(source) &&
+        !isAbsolute(path) &&
+        path !== '..' &&
+        !path.startsWith(`..${sep}`),
+      `${source} is outside the checkout`,
+    );
     const { stdout: tracked } = await execFileAsync(
       'git',
-      ['ls-files', '--', source],
+      ['--literal-pathspecs', 'ls-files', '--', path],
       { cwd: root },
     );
-    assert.notEqual(tracked.trim(), '', `${source} is not tracked`);
+    assert.notEqual(tracked.trim(), '', `${path} is not tracked`);
+    const resolved = await realpath(source);
+    assert.ok(
+      resolved === checkout || resolved.startsWith(`${checkout}${sep}`),
+      `${source} resolves outside the checkout`,
+    );
   }
 });

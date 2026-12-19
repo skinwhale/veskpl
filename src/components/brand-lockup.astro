@@ -88,7 +88,8 @@ const { name } = Astro.props;
     fill: currentColor;
   }
 
-  /* Keep the visually hidden accessible name anchored to the inline end. */
+  /* Visually hidden, anchored to the right edge as the theme toggle's label
+     is, so the hidden name never reads as clipped text. */
   .brand-lockup__name {
     position: absolute;
     inset-block-start: var(--space-0);

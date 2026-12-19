@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { clearTimeout, setTimeout } from 'node:timers';
 
+import { productionTestEnvironment } from '../infra/compose/production-test-environment.mjs';
 import { productionResendSendingDomain } from '../src/server/config.ts';
 import {
   containerOwnerArguments,
@@ -353,8 +354,18 @@ test(
     const unhealthyImage = `${repository}:${unhealthyRelease}`;
     const invalidSettingsImage = `${repository}:${invalidSettingsRelease}`;
     const siteHost = 'velskins.com';
+    const {
+      BREVO_WEBHOOK_TOKEN,
+      IP_PREFIX_PEPPER,
+      RESEND_WEBHOOK_SECRET,
+      TURNSTILE_SECRET_KEY,
+    } = productionTestEnvironment();
     const environment = {
       ...process.env,
+      BREVO_WEBHOOK_TOKEN,
+      IP_PREFIX_PEPPER,
+      RESEND_WEBHOOK_SECRET,
+      TURNSTILE_SECRET_KEY,
       ADMIN_CREDENTIAL: 'production-drill-admin-credential-32-chars',
       ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
       // E12-04: an unresolvable R2 endpoint; archive-push fails closed.
@@ -394,6 +405,7 @@ test(
     };
 
     try {
+      await compose(project, environment, ['config', '--quiet']);
       await runChecked('openssl', [
         'req',
         '-x509',
