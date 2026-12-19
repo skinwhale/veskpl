@@ -112,7 +112,7 @@ async function boundEmail(
     provider,
     subscriberId,
     businessKey,
-    payload: { tier: 1 },
+    payload: { period: '2026-W40' },
   });
   const row = await db.readOne<{ id: string; unsubscribe_token_id: string }>({
     text: 'SELECT id, unsubscribe_token_id FROM email_send WHERE business_key = $1',

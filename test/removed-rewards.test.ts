@@ -232,4 +232,49 @@ test('0080 removes the reward schema, preserves edge protections and retires que
       });
     }
   }
+
+  await t.test(
+    'retired mail payloads survive migration and state updates but reject new writes of tier',
+    async () => {
+      const retained = await app.readOne<{ payload_bytes: Buffer }>({
+        text: `SELECT pg_catalog.jsonb_send(payload) AS payload_bytes
+             FROM email_send WHERE business_key = 'sent'`,
+      });
+      assert.ok(retained);
+      await runMigrations(owner, {
+        applicationRolePassword,
+        release: 'gate-1',
+      });
+
+      const retiredTierError =
+        /email_send payload cannot write the retired tier key/u;
+      await assert.rejects(
+        app.execute({
+          text: `INSERT INTO email_send (id, subscriber_id, template, provider, business_key, state, payload)
+               VALUES ($1, $2, 'verification', 'resend', 'new-mail', 'sent', '{"tier":1}'::jsonb)`,
+          values: [randomUUID(), subscriberId],
+        }),
+        retiredTierError,
+      );
+      assert.equal(
+        await app.execute({
+          text: `UPDATE email_send SET state = 'delivered' WHERE business_key = 'sent'`,
+        }),
+        1,
+      );
+      assert.deepEqual(
+        await app.readOne({
+          text: `SELECT state, pg_catalog.jsonb_send(payload) AS payload_bytes
+               FROM email_send WHERE business_key = 'sent'`,
+        }),
+        { state: 'delivered', ...retained },
+      );
+      await assert.rejects(
+        owner.execute({
+          text: `UPDATE email_send SET payload = '{"tier":2}'::jsonb WHERE business_key = 'sent'`,
+        }),
+        retiredTierError,
+      );
+    },
+  );
 });

@@ -18,6 +18,8 @@ Status: authoritative for the target. Tickets E7-01 … E7-05, E4-07, E4-09.
 
 Removed: `status_link` (E4-01), `milestone_reached` (E2-03), Subslush announcement (E2-08).
 
+The `email_send` outbox stores reference-only payloads. New rows and changed payloads must omit the retired `tier` key. Historical sends that carry it keep their payload and can still receive state, error and timestamp updates.
+
 ## Invariants (kept)
 
 One e-mail per business key; suppression re-checked at dispatch; no tracking pixels; no remote images; unsubscribe header; sender names and domains from settings (`email.*`); provider adapters only through `src/server/email/providers/` (PL-OQ-16).
