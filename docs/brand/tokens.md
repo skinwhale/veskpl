@@ -32,4 +32,4 @@ Dark only (ADR-010). No theme toggle, no storage write.
 
 ## What is gone
 
-Every Valstara colour (`#0d0d1f #0f0f1a #101014 #171733 #2e7d57 #55555e #a0a0a8 #b7791f #c0392b #e5e5e5 #e8654a #f0f0ee #fafafa #fdeee9 #ff8a66 #ffffff` as brand values), Instrument Sans and JetBrains Mono as brand fonts, and the light theme. The legacy-brand scan (E10-05) enforces it.
+Every Valstara colour (`#0d0d1f #0f0f1a #101014 #171733 #2e7d57 #55555e #a0a0a8 #b7791f #c0392b #e5e5e5 #e8654a #f0f0ee #fafafa #fdeee9 #ff8a66 #ffffff` as brand values), Instrument Sans and JetBrains Mono as brand fonts, and the light theme. Their variable names go too, with no alias: E3-01 renames every reference to the Valstara colour names (`--paper`, `--coral`, `--midnight` …) and E3-02 every reference to `--font-sans`, and the token test fails on a reference to a custom property that `src/` does not declare. The legacy-brand scan (E10-05) enforces it.

@@ -760,12 +760,14 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** `src/styles/tokens.css` holds exactly the Velskins tokens; the dark theme is the only theme.
 **Scope in:** colour, rarity, radius, spacing, shadow and motion tokens; contrast-pair table as a test; the literal-value check kept.
-**Scope out:** fonts (E3-02); components (E3-05 and E5).
-**Files:** `src/styles/tokens.css`, `src/styles/motion.css`, `scripts/ci/literal-values.mjs` (allowlist), `test/tokens.test.mjs`.
+**Scope out:** fonts (E3-02); the design of components (E3-05 and E5): E3-01 only renames their colour references (Build).
+**Files:** `src/styles/tokens.css`, `src/styles/motion.css`, `scripts/ci/literal-values.mjs` (allowlist), `test/tokens.test.mjs`; every file under `src/` that reads a colour name E3-01 removes (on 2026-12-19: `src/layouts/{BaseLayout,document-page,leaderboard-paused,task-card,task-notice}.astro`, `src/components/{accordion,brand-lockup,button,card,checkbox,field,icon-tile,input,pill,section,select,text-link}.astro`, `src/components/landing/{close,faq,giveaway,steps}-section.astro`, `src/islands/{Leaderboard,SignupForm}.astro`, `src/pages/{index,me,verify}.astro`, `src/pages/partners/{apply,dashboard}.astro`).
 **Build:** values exactly as BG §6.2 and the main tokens file; variable names as the main tokens file (`--ink-900` …).
+- **The old colour names are removed with no alias, and every reference to them in `src/` is renamed in this ticket** *(decided by the tech lead: settled by this ticket's Goal and Build, "exactly the Velskins tokens" with the main tokens file's names, the Epic E3 exit criteria, and `AGENTS.md` §2 rule 5 and §3 rule 20)*. The removed names are the Valstara palette and functional names (`--paper`, `--surface`, `--ink`, `--ink-300`, `--line`, `--coral`, `--coral-lift`, `--coral-tint`, `--midnight`, `--midnight-deep`, `--on-midnight`, `--error`, `--warning`, `--success`) and the role and alpha tokens built on them. Each reference takes the Velskins token whose role matches the element's use, by the Role column of the main tokens file and the use rules in [`../brand/tokens.md`](../brand/tokens.md): page background `--ink-900`, card `--ink-800`, raised surface `--ink-700`, divider `--ink-600`, primary text `--bone-50`, secondary text `--ash-300`, muted text and input borders `--ash-500`, primary button `--crimson-600`, links and focus rings `--crimson-rose-400`, error `--rose-400`, pending `--amber-400`, verified `--teal-400`. A use those rules do not name takes a neutral Ink, Bone or Ash token, never Crimson, Teal, Amber or Rose. `--ink-600` keeps its name with a new role: a use as secondary text (the Valstara `#55555e`) moves to `--ash-300` or `--ash-500`. The new token test fails on any reference left behind, so an alias would hide no gap (Acceptance criteria).
 **Security:** —
 **Acceptance criteria:**
 - Every token in [`../brand/tokens.md`](../brand/tokens.md) exists with its exact hex; no Valstara hex (`../00-valstara-prelaunch-review.md` §5) remains anywhere in `src/`.
+- No removed colour name is declared or read anywhere in `src/`, and `test/tokens.test.mjs` fails when any `var(--…)` in `src/` names a custom property declared nowhere in `src/` *(decided by the tech lead: settled by `AGENTS.md` §6, a test that would still pass if the feature broke is a defect)*.
 - Each allowed text pair meets its contrast ratio; a disallowed pair used in a component fails the test.
 - The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
 **Tests:** `test/tokens.test.mjs` (rewritten).
@@ -781,8 +783,9 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the three brand fonts, self-hosted, replace Instrument Sans and JetBrains Mono.
 **Scope in:** WOFF2 subsets (Latin and Latin Extended), `@font-face` with `font-display: swap`, metric-matched fallbacks, `--font-display`, `--font-body`, `--font-mono`, tabular figures; licence files (SIL OFL 1.1).
 **Scope out:** —
-**Files:** `public/fonts/*`, `src/styles/tokens.css`, `src/layouts/BaseLayout.astro` (preload), `public/fonts/LICENSES.md`.
+**Files:** `public/fonts/*`, `src/styles/tokens.css`, `src/layouts/BaseLayout.astro` (preload), `public/fonts/LICENSES.md`; every file under `src/` that reads `--font-sans` (on 2026-12-19: `src/layouts/{BaseLayout,document-page,leaderboard-paused}.astro`, `src/components/{accordion,button,card,checkbox,field,input,pill,section,select}.astro`, `src/components/landing/{close,faq,giveaway,steps}-section.astro`, `src/islands/{Leaderboard,SignupForm}.astro`, `src/pages/partners/dashboard.astro`).
 **Build:** as above; no font is requested from a third party.
+- **`--font-sans` is removed with no alias, and every reference to it in `src/` is renamed in this ticket:** to `--font-display` where it sets a heading, to `--font-body` everywhere else. E3-01's undeclared-token check in `test/tokens.test.mjs` fails on any reference left behind *(decided by the tech lead: settled by this ticket's Scope in, design spec §3.2 "Headings Schibsted Grotesk … body IBM Plex Sans", and `AGENTS.md` §2 rule 5)*.
 **Security:** —
 **Acceptance criteria:**
 - Only the three families are loaded; no request leaves the origin for a font (privacy gate).
@@ -968,9 +971,11 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Scope out:** the public section and pages' design (E5-10, E5-15); digest and announcement e-mails (E7-05); the export (E6-02).
 **Files:** `src/server/partner/*.ts`, `src/server/db/partner*.ts`, `src/pages/partners/apply.astro`, `src/pages/partners/dashboard.astro`, `src/pages/api/admin/partners/**`, `src/copy/partners.ts`, `src/copy/partner-dashboard.ts`, `src/content/partner-countries.json` (per the answer), `scripts/seed-partner-programme.ts`, migration.
 **Build:** per the answer (Founder decisions block).
+- **The rewritten application flow keeps E9-01's `partner_applied` event.** Once E9-01 has registered it, each application the server records fires it exactly once, with only the properties the event registry declares, and a refused submission fires none *(decided by the tech lead: settled by E9-01's acceptance criterion "Each event fires once per action" and `AGENTS.md` §3 rule 9)*.
 **Security:** application data minimised to the answer's fields; dashboard by session; retention of rejected applications per the existing purge.
 **Acceptance criteria:**
 - Per the answer; no discount, tier or ambassador wording; commission stated from the setting.
+- Where `partner_applied` is registered, a recorded application fires it once and a refused submission fires none (a partner test asserts both).
 **Tests:** partner tests rewritten for the new kinds; named when the answer is recorded.
 **Docs:** [`../modules/partner.md`](../modules/partner.md), [`../data/model.md`](../data/model.md), [`../api/README.md`](../api/README.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
@@ -985,9 +990,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Scope out:** X and Discord entries (E4-08); the draw (E4-09); the section design (E5-07).
 **Files:** `src/server/giveaway/accrue.ts`, `eligibility.ts`, `member-entry.ts`, `rules.ts`, `rules-catalog.ts`, `src/content/giveaway-rules/` (Valstara files removed), `src/server/db/giveaway-entry.ts`, migration, `src/copy/giveaway-rules.ts`.
 **Build:** per ADR-008 and the answers.
+- **The rewritten entry flow keeps the `giveaway_entered` event** that the current flow fires and E9-01 registers: each entry credited fires it exactly once with its `method` (`base` or `referral`) and no other property, and an accrual that credits nothing fires none *(decided by the tech lead: settled by E9-01's acceptance criterion "Each event fires once per action" and `AGENTS.md` §3 rule 9)*.
 **Security:** accrual idempotent per (member, kind, source); no double credit under concurrency.
 **Acceptance criteria:**
-- Entries per kind and cap as above (table test); no entry for an unverified member or one with `steam_limited = true`, and entries for `steam_limited = null`; a concurrent double accrual credits once.
+- Entries per kind and cap as above (table test); no entry for an unverified member or one with `steam_limited = true`, and entries for `steam_limited = null`; a concurrent double accrual credits once and fires `giveaway_entered` once.
 **Tests:** `test/giveaway-accrual.test.ts` (rewritten) · seeded property test: for any referral graph, entries never exceed the cap (fixed seed, 1,000 runs).
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
@@ -1618,6 +1624,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Scope out:** —
 **Files:** `src/server/analytics/registry.ts`, `funnel.ts`, `service.ts`, `src/layouts/page-view-emitter.astro`.
 **Build:** no event property carries personal data (I15).
+- `giveaway_entered` and `partner_applied` fire from the current giveaway entry and partner application flows; E4-07 and E4-06 keep them firing once per action when they rewrite those flows *(decided by the tech lead: settled by this ticket's acceptance criterion)*.
 **Security:** —
 **Acceptance criteria:**
 - Each event fires once per action; the registry test rejects a personal-data property.
