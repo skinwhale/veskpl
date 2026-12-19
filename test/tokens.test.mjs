@@ -1029,6 +1029,62 @@ function componentColourRules(source) {
   );
 }
 
+function rulesByViewport(rules) {
+  const widthQueries = new Map();
+  for (const condition of new Set(rules.flatMap((rule) => rule.conditions))) {
+    if (!/^@media\b.*\bwidth\b/su.test(condition)) continue;
+    const query =
+      /^@media\s+\(\s*(?:(min-width|max-width|width)\s*:|width\s*(<=|>=|<|>|=))\s*(\d+(?:\.\d+)?)(px|rem|em)\s*\)$/u.exec(
+        condition,
+      );
+    assert.ok(
+      query,
+      `Unsupported width media query in colour rule: ${condition}`,
+    );
+    const [, feature, operator, length, unit] = query;
+    const breakpoint = Number(length) * (unit === 'px' ? 1 : 16);
+    const comparison =
+      operator ?? { 'min-width': '>=', 'max-width': '<=', width: '=' }[feature];
+    const matches = {
+      '<': (width) => width < breakpoint,
+      '<=': (width) => width <= breakpoint,
+      '>': (width) => width > breakpoint,
+      '>=': (width) => width >= breakpoint,
+      '=': (width) => width === breakpoint,
+    }[comparison];
+    widthQueries.set(condition, { breakpoint, matches });
+  }
+  if (widthQueries.size === 0) return [{ rules, width: null }];
+
+  // Query results are constant between adjacent breakpoints. Check those
+  // intervals and the endpoints, where inclusive and strict ranges differ.
+  const boundaries = [
+    ...new Set([
+      0,
+      ...[...widthQueries.values()].map(({ breakpoint }) => breakpoint),
+    ]),
+  ].sort((left, right) => left - right);
+  const widths = boundaries.flatMap((width, index) => [
+    width,
+    (width + (boundaries[index + 1] ?? width + 2)) / 2,
+  ]);
+  return widths.map((width) => ({
+    width,
+    rules: rules
+      .filter((rule) =>
+        rule.conditions.every(
+          (condition) => widthQueries.get(condition)?.matches(width) ?? true,
+        ),
+      )
+      .map((rule) => ({
+        ...rule,
+        conditions: rule.conditions.filter(
+          (condition) => !widthQueries.has(condition),
+        ),
+      })),
+  }));
+}
+
 // A foreground-only state and a background-only state can coexist (for
 // example hover and focus-visible). Test their intersection as well as each
 // rule's own state. Different component variants are sampled separately.
@@ -1114,23 +1170,30 @@ test('component colour declarations use allowed text pairs', async () => {
   })) {
     if (!entry.name.endsWith('.astro')) continue;
     const source = await readFile(`${entry.parentPath}/${entry.name}`, 'utf8');
-    const rules = componentColourRules(source);
-    for (const state of componentStates(rules)) {
-      const [foreground, background] = stateColours(rules, state);
-      const text = token(foreground);
-      if (!text) continue;
-      const fill = token(background);
-      const grounds =
-        fill && resolvedColour(root, fill)[3] === 1
-          ? [null]
-          : ['--ink-900', '--ink-800'];
-      for (const ground of grounds) {
-        try {
-          checkPair(root, text, fill ?? ground, ground, 4.5);
-        } catch (cause) {
-          throw new Error(`${entry.name} ${state.selector}: ${cause.message}`, {
-            cause,
-          });
+    for (const { rules, width } of rulesByViewport(
+      componentColourRules(source),
+    )) {
+      for (const state of componentStates(rules)) {
+        const [foreground, background] = stateColours(rules, state);
+        const text = token(foreground);
+        if (!text) continue;
+        const fill = token(background);
+        const grounds =
+          fill && resolvedColour(root, fill)[3] === 1
+            ? [null]
+            : ['--ink-900', '--ink-800'];
+        for (const ground of grounds) {
+          try {
+            checkPair(root, text, fill ?? ground, ground, 4.5);
+          } catch (cause) {
+            const viewport = width === null ? '' : ` at ${width}px`;
+            throw new Error(
+              `${entry.name} ${state.selector}${viewport}: ${cause.message}`,
+              {
+                cause,
+              },
+            );
+          }
         }
       }
     }
