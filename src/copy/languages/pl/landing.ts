@@ -108,7 +108,6 @@ export const landingCopy = {
       leave: 'Czy mogę zrezygnować z listy oczekujących?',
     },
     answers: {
-      // FOUNDER-INPUT P-002
       launch: (month: string) =>
         `Oficjalny start nastąpi w ${locativeMonth(month)}. Dołącz do listy oczekujących, a napiszemy do ciebie, gdy otworzymy sklep.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
@@ -122,7 +121,6 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: 'Dołącz do listy oczekujących Valstara',
-    // FOUNDER-INPUT P-002
     launch: (month: string) =>
       `Otwieramy się dla wszystkich w ${locativeMonth(month)}. Dołącz, a napiszemy do ciebie.`,
   },

@@ -75,7 +75,6 @@ export const landingCopy = {
       leave: "Puis-je quitter la liste d'attente\u00a0?",
     },
     answers: {
-      // FOUNDER-INPUT P-002
       launch: (month: string) =>
         `Le lancement officiel a lieu en ${month}. Rejoignez la liste d'attente et nous vous écrirons à l'ouverture de la boutique.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
@@ -89,7 +88,6 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: "Rejoignez la liste d'attente Valstara",
-    // FOUNDER-INPUT P-002
     launch: (month: string) =>
       `Nous ouvrons à tous en ${month}. Inscrivez-vous et nous vous écrirons.`,
   },

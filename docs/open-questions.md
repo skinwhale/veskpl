@@ -228,5 +228,5 @@ Each registered stand-in (`AGENTS.md` §4, "Registered stand-ins"), added by the
 
 | P | What the founder supplies or decides | Where the stand-in is | Open question | Ticket |
 |---|---|---|---|---|
-| P-001 | Confirm “one browser-storage entry” or supply wording for English and the six translations until the legal pages are replaced. | `src/content/privacy.md:60`, `src/content/privacy-storage.md:7`, their counterparts under `src/content/languages/` and the matching reviewed-translation fixtures. Re-record both privacy content hashes in `test/document-pages-rendered.test.mjs` when the wording is replaced. `FOUNDER-INPUT P-001` is recorded here because the language figures check reads digits in Markdown comments. | PL-OQ-14 | E2-08 |
-| P-002 | Confirm or supply the English and six translated FAQ launch answers and closing lines. They now name only the launch month (July 2027). | `src/copy/landing.ts`, `src/copy/languages/{de,es,fr,it,pl,sv}/landing.ts` and the `landingCopy.faq.answers.launch` and `landingCopy.final.launch` rows of their reviewed-translation fixtures. | PL-OQ-04 | E2-03 |
+
+No stand-in is open. The founder confirmed P-001 (the privacy notices say "one browser-storage entry", PL-OQ-14) and P-002 (the FAQ launch answer and closing line change only the word before the launch month, PL-OQ-04) as built, option A, on 2026-12-19; both open questions stay open. P-003 was withdrawn by E2-06, whose migration `0082-remove-survey.sql` drops `subscriber.category_preference`.
