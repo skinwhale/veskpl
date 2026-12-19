@@ -318,6 +318,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0081-remove-student-ambassadors.sql',
       '0082-remove-survey.sql',
       '0083-reject-retired-mail-tier.sql',
+      '0084-referral-code-format.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -406,6 +407,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0081-remove-student-ambassadors.sql',
         '0082-remove-survey.sql',
         '0083-reject-retired-mail-tier.sql',
+        '0084-referral-code-format.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -559,7 +561,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 83);
+        assert.equal(appliedCount, 84);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -646,6 +648,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0081-remove-student-ambassadors.sql',
             '0082-remove-survey.sql',
             '0083-reject-retired-mail-tier.sql',
+            '0084-referral-code-format.sql',
           ],
         );
       } finally {

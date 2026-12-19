@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import crypto, { randomUUID } from 'node:crypto';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import fc from 'fast-check';
 
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
@@ -20,13 +26,25 @@ const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const generatedSampleSize = 20_000;
 const codePattern = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$/u;
+const contractPattern = /^[A-HJ-NP-Z2-9]{6,16}$/u;
+const formatMigration = '0084-referral-code-format.sql';
 
 interface DatabaseFixture {
   readonly database: DatabasePool;
   dispose(): Promise<void>;
 }
 
-async function createDatabaseFixture(): Promise<DatabaseFixture> {
+interface RegisteredCode {
+  readonly active: boolean;
+  readonly code: string;
+  readonly created_at: Date;
+  readonly owner_id: string | null;
+  readonly owner_kind: string;
+}
+
+async function createDatabaseFixture(
+  beforeFormat?: (database: DatabasePool) => Promise<void>,
+): Promise<DatabaseFixture> {
   const databaseName = `velskins_e401_${randomUUID().replaceAll('-', '')}`;
   const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
   const databaseUrl = new URL(adminUrl);
@@ -35,6 +53,28 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
 
   await admin.execute({ text: `CREATE DATABASE "${databaseName}"` });
   const database = createPool(databaseUrl.toString());
+  if (beforeFormat !== undefined) {
+    const directory = await mkdtemp(join(tmpdir(), 'velskins-e404-'));
+    try {
+      await cp(
+        fileURLToPath(new URL('../src/server/db/migrations/', import.meta.url)),
+        directory,
+        {
+          filter: (source) =>
+            !source.endsWith('.sql') || basename(source) < formatMigration,
+          recursive: true,
+        },
+      );
+      await runMigrations(database, {
+        applicationRolePassword,
+        directory,
+        release: 'before-e4-04-test',
+      });
+      await beforeFormat(database);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  }
   await runMigrations(database, {
     applicationRolePassword,
     release: 'e4-01-test',
@@ -243,6 +283,151 @@ test('allocation is verified-only and concurrent calls return one persisted code
     assert.equal(
       await createReferralService(fixture.database).getReferralCode(verifiedId),
       first,
+    );
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('generated codes match the main platform contract for 10,000 seeded byte streams', () => {
+  const originalRandomBytes = crypto.randomBytes;
+  let nextByte: () => number;
+  crypto.randomBytes = ((size: number) =>
+    Buffer.from(
+      Array.from({ length: size }, () => nextByte()),
+    )) as typeof crypto.randomBytes;
+  syncBuiltinESMExports();
+  try {
+    fc.assert(
+      fc.property(fc.gen(), (generate) => {
+        nextByte = () => generate(fc.integer, { min: 0, max: 255 });
+        const code = createReferralCode();
+        assert.match(code, contractPattern);
+        assert.match(code, codePattern);
+      }),
+      { numRuns: 10_000, seed: 404 },
+    );
+  } finally {
+    crypto.randomBytes = originalRandomBytes;
+    syncBuiltinESMExports();
+  }
+});
+
+test('the registry enforces the format and member generation works with referrals off', async () => {
+  const fixture = await createDatabaseFixture();
+  try {
+    const { database } = fixture;
+    await database.execute({
+      text: `INSERT INTO campaign_flag (key, enabled, updated_by)
+             VALUES ('referral.enabled', false, 'e4-04-test')`,
+    });
+    const memberId = await insertSubscriber(database, 'verified');
+    const service = createReferralService(database);
+    const generated = await service.generateCode(memberId);
+    assert.match(generated, contractPattern);
+    assert.match(generated, codePattern);
+    assert.equal(await service.getReferralCode(memberId), generated);
+
+    for (const ownerKind of ['member', 'partner']) {
+      for (const code of ['ABCDE', 'ABCDO2', 'ABCDEFGHJKLMNPQRS']) {
+        await assert.rejects(
+          database.execute({
+            text: `INSERT INTO referral_code (code, owner_kind, owner_id)
+                   VALUES ($1, $2, $3)`,
+            values: [code, ownerKind, randomUUID()],
+          }),
+          { code: '23514', constraint: 'referral_code_format' },
+        );
+      }
+    }
+    assert.deepEqual(
+      await database.readOne({
+        text: `SELECT convalidated FROM pg_constraint
+               WHERE conname = 'referral_code_format' AND conrelid = 'referral_code'::regclass`,
+      }),
+      { convalidated: true },
+    );
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('the forward migration gives legacy codes new values and preserves mirrors, owners and edges', async () => {
+  const partnerId = randomUUID();
+  const edgeId = randomUUID();
+  const readRegistry = (database: DatabasePool) =>
+    database.list<RegisteredCode>(
+      {
+        text: `SELECT code, owner_kind, owner_id, active, created_at
+               FROM referral_code ORDER BY owner_kind, active DESC, owner_id`,
+      },
+      10,
+    );
+  const readEdge = (database: DatabasePool) =>
+    database.readOne({
+      text: 'SELECT * FROM referral_edge WHERE id = $1',
+      values: [edgeId],
+    });
+  const before: {
+    memberId?: string;
+    registry?: readonly RegisteredCode[];
+    edge?: Awaited<ReturnType<typeof readEdge>>;
+  } = {};
+  const fixture = await createDatabaseFixture(async (database) => {
+    const memberId = await insertSubscriber(database, 'verified');
+    const friendId = await insertSubscriber(database, 'pending');
+    await database.execute({
+      text: "UPDATE subscriber SET referral_code = 'old01' WHERE id = $1",
+      values: [memberId],
+    });
+    await database.execute({
+      text: `INSERT INTO referral_code (code, owner_kind, owner_id, active)
+             VALUES ('RETIRED01', 'member', NULL, false),
+                    ('PARTNER01', 'partner', $1, false),
+                    ('REMANENT23', 'partner', $2, false)`,
+      values: [partnerId, randomUUID()],
+    });
+    await database.execute({
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+             VALUES ($1, $2, $3, 'attributed')`,
+      values: [edgeId, memberId, friendId],
+    });
+    before.memberId = memberId;
+    before.registry = await readRegistry(database);
+    before.edge = await readEdge(database);
+  });
+  try {
+    const { database } = fixture;
+    assert.ok(before.registry);
+    assert.ok(before.edge);
+    assert.ok(before.memberId);
+    const updated = await readRegistry(database);
+    assert.equal(updated.length, before.registry.length);
+    assert.equal(new Set(updated.map((row) => row.code)).size, updated.length);
+    for (const [i, row] of updated.entries()) {
+      const previousRow: RegisteredCode = before.registry[i]!;
+      const { code: previous, ...identity } = previousRow;
+      const { code, ...actualIdentity } = row;
+      assert.deepEqual(actualIdentity, identity);
+      if (previous === 'REMANENT23') {
+        assert.equal(code, previous);
+      } else {
+        assert.notEqual(code, previous);
+        assert.match(code, codePattern);
+      }
+    }
+    const service = createReferralService(database);
+    const member = updated.find((row) => row.owner_id === before.memberId);
+    assert.ok(member);
+    assert.equal(await service.getReferralCode(before.memberId), member.code);
+    assert.equal(await service.lookupCode('old01'), null);
+    assert.deepEqual(await readEdge(database), before.edge);
+    await assert.rejects(
+      database.execute({
+        text: "UPDATE referral_code SET code = 'CHANGED23' WHERE code = $1",
+        values: [member.code],
+      }),
+      /immutable/u,
     );
   } finally {
     await fixture.dispose();

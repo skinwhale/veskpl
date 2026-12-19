@@ -107,7 +107,7 @@ test("the export's columns: one row per contracted partner, in the founder's ord
       email: 'Maya.Partner@Example.test',
       marketing: true,
       partnerType: 'standard',
-      code: 'MAYAJ',
+      code: 'MAYAJK',
     });
     const paused = await insertPartner(fixture, { status: 'paused' });
     const terminated = await insertPartner(fixture, { status: 'terminated' });
@@ -203,7 +203,7 @@ test("the export's columns: one row per contracted partner, in the founder's ord
       'Maya "MJ" Example, Jr',
       'active',
       'standard',
-      'MAYAJ',
+      'MAYAJK',
       '2026-11-02',
       'v1',
       '2',
@@ -262,7 +262,7 @@ test("the export's paging: it streams pages of at most 500 rows from one snapsho
           status, created_at, verified_at, referral_code)
         SELECT gen_random_uuid(), 'page' || n || '@example.test',
           'page' || n || '@example.test', 'example.test', 'verified',
-          $1, $1, 'G' || lpad(n::text, 11, '0')
+          $1, $1, 'G' || translate(lpad(n::text, 11, '0'), '0123456789', 'ABCDEFGHJK')
         FROM generate_series(1, $2::int) AS n`,
       values: [at, total],
     });
@@ -274,7 +274,7 @@ test("the export's paging: it streams pages of at most 500 rows from one snapsho
           contract_sent_at, contract_signed_at, contract_version)
         SELECT gen_random_uuid(), id, 'active', $1, $1, $1, 'Paged partner',
           'SE', 'standard', ARRAY['other'], ARRAY['@x'], 'under_1k', 'Plan',
-          'PAGE', true, true, $1, '2026-11-01', 'v1'
+          'PAGE23', true, true, $1, '2026-11-01', 'v1'
         FROM subscriber WHERE email LIKE 'page%@example.test'`,
       values: [at],
     });

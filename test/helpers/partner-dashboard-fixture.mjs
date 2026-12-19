@@ -10,7 +10,7 @@ export async function seedPartnerDashboard(
   database,
   subscriberId,
   secret,
-  code = 'DASHBOARD2345',
+  code = 'DASHBARDX2345',
 ) {
   const partnerId = randomUUID();
   const linkId = randomUUID();

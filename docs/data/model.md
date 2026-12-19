@@ -23,7 +23,7 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 | `member_session` (new) | `id`, `token_hash bytea unique`, `steam_id64 text`, `created_at`, `last_seen_at`, `expires_at`, `rotated_from`; index on `steam_id64`; purge sweep | E4-01 |
 | `openid_nonce` (new) | `nonce text primary key`, `seen_at`, `expires_at`; purge sweep | E4-01 |
 | `verification_token` | Unchanged | — |
-| `referral_code` | Check constraint for the contract format; rewrite of non-conforming codes | E4-04 |
+| `referral_code` | Migration `0084-referral-code-format.sql` rewrites out-of-format registry codes and their `subscriber.referral_code` mirrors. The validated `referral_code_format` check enforces `^[A-HJ-NP-Z2-9]{6,16}$` for all registry rows. Registry ownership, status, creation times and referral edges are preserved. `partner.requested_code` remains application history | E4-04 |
 | `referral_edge` | Referred identity is the member with `steam_id64`; unique on the referred member; `attributed_at` = first Steam sign-in; `confirmed_at` when verified; self-referral check by SteamID64 | E4-05 |
 | `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | Dropped | E2-03 |
 | `partner` | Migration `0081-remove-student-ambassadors.sql` retains types `standard` and `creator`. E4-06 applies `creator \| community \| vendor` and adds `steam_id64 text` per PL-OQ-17 | E2-04, E4-06 |

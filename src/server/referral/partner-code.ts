@@ -10,7 +10,7 @@ import {
 } from '../db/referral-code.ts';
 import { referralCodeAlphabet } from './config.ts';
 
-export const partnerCodeMinimumLength = 4;
+export const partnerCodeMinimumLength = 6;
 export const partnerCodeMaximumLength = 16;
 export const partnerCodeMaximumAlternatives = 3;
 
@@ -46,13 +46,12 @@ export interface PartnerCodeRulesDependencies {
   readonly randomCandidate?: () => string;
 }
 
-const partnerCodePattern = /^[A-Z0-9]{4,16}$/u;
-const blocklistTerm = z.string().regex(/^[A-Z0-9]+$/u);
+const partnerCodePattern = /^[A-HJ-NP-Z2-9]{6,16}$/u;
+// FOUNDER-INPUT P-006: confirm which additional terms to block before go-live.
+const blocklistTerm = z.string().regex(/^[A-HJ-NP-Z2-9]+$/u);
 const blocklistCategory = z
   .object({
-    // A contained term needs two characters to mean anything. A provider
-    // name longer than a code is still listed, so the list stays reconciled
-    // with the showcase, and its shorter brand root is listed beside it.
+    // A contained term needs at least two characters.
     contains: z.array(blocklistTerm.min(2)),
     // An exact term outside the code length could never match a code.
     exact: z.array(
@@ -92,14 +91,13 @@ export const partnerCodeBlocklist =
 
 /**
  * The stored form of a requested partner code: surrounding spaces ignored,
- * 4-16 of A-Z and 0-9 in any case, upper-cased. Null when the format fails.
+ * 6-16 characters from A-H, J-N, P-Z and 2-9. Null when the format fails.
  */
 export function normalisePartnerCode(requested: string): string | null {
-  const trimmed = requested.trim();
-  if (!/^[A-Za-z0-9]{4,16}$/u.test(trimmed)) {
-    return null;
-  }
-  return trimmed.toUpperCase();
+  const code = requested
+    .trim()
+    .replace(/[a-z]/gu, (letter) => letter.toUpperCase());
+  return partnerCodePattern.test(code) ? code : null;
 }
 
 /** The blocklist category refusing an upper-case code, or null. */
@@ -218,7 +216,7 @@ function refusal(
 }
 
 /**
- * The bases alternatives are built from: the request's letters and digits,
+ * The bases alternatives are built from: the request's allowed letters and digits,
  * upper-cased, and the same with every contained blocklist term removed.
  */
 function alternativeStems(
@@ -226,7 +224,7 @@ function alternativeStems(
   blocklist: PartnerCodeBlocklist,
 ): readonly string[] {
   const base = requested
-    .replace(/[^A-Za-z0-9]/gu, '')
+    .replace(/[^A-HJ-NP-Z2-9]/gi, '')
     .toUpperCase()
     .slice(0, partnerCodeMaximumLength);
   let cleaned = base;

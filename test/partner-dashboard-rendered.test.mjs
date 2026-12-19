@@ -104,7 +104,11 @@ async function seedPartner(
       [
         referredId,
         referred,
-        `F${String(index).padStart(2, '0')}${code}`.slice(0, 12),
+        `F${String(index)
+          .padStart(2, '0')
+          .replace(/\d/gu, (digit) =>
+            'ABCDEFGHJK'.charAt(Number(digit)),
+          )}${code}`.slice(0, 12),
         subscriberId,
       ],
     );
@@ -355,7 +359,7 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
       isBroadcastEnabled: async () => false,
       operatorTask: async () => assert.fail('unexpected failed email'),
     });
-    const welcomed = await seedPartner('WELCOME2345', 'active');
+    const welcomed = await seedPartner('WELCAME2345', 'active');
     assert.equal(
       await createPartnerWelcomeJob(pool, {
         clock,

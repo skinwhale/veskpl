@@ -15,6 +15,12 @@ Referral codes (generation, chosen codes, blocklist), capture from `/r/{CODE}` a
 5. Counts are derived from edges, never incremented in two places.
 6. No cookie and no client-side code takes part in attribution.
 
+## Code format
+
+Member generation uses Node's cryptographic random source and creates 12-character codes. Partner applications and approvals accept 6 to 16 characters from A-H, J-N, P-Z and 2-9, ignore surrounding spaces and store upper-case codes. The partner rules check the format, the blocklist and availability in that order. Alternatives pass all three checks. The format applies with `referral.enabled` on or off.
+
+Migration `0084-referral-code-format.sql` replaces each issued code outside the format with a unique, randomly generated 12-character code and updates the member mirror. It preserves registry owners, active states, creation times and attribution edges. Replaced links stop resolving. Requested partner codes remain application history and must pass the current rules at approval.
+
 ## Removed
 
 Tiers, milestones, coupons, welcome discounts, retained entitlements, reward gating, access windows (E2-03).
