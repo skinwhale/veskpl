@@ -117,7 +117,8 @@ Three items with 1.5 px line icons: "We never ask for your Steam API key" · "Ve
 | E-mail sent | "Check your inbox. We sent a link to {masked e-mail}. It expires in {hours} hours." + resend (rate-limited) |
 | Verified | "You are on the list." + entry count + referral link with copy button |
 | Error (sign-in failed, OpenID invalid, Turnstile failed, rate-limited, e-mail rejected) | One sentence each from `join.error.*`; no detail on why an e-mail is rejected (no enumeration) |
-| Steam account limited (E4-03, OQ-21) | "Giveaway entries need a non-limited Steam account." The member can still join. |
+| Steam profile not set up (E4-03 decision 1) | The account has no Steam Community profile yet: set one up on Steam and sign in again. Nothing is created. |
+| Steam account limited (E4-03 decision 2) | Steam lists the account as limited (new, or under $5.00 USD spent in the Steam store), with a link to Steam's page on lifting the limit; the member can still join but will not be eligible for giveaways; a mistake can be reported to `contact.email`. Two actions: continue without giveaway eligibility, or cancel the request to join. |
 
 Step numbers: Ink-700 badge with Bone number (PL-OQ-12 h). Copy keys `landing.joining.*`, `join.*`.
 

@@ -89,7 +89,7 @@ Status: authoritative. E1-05 implemented this registry in `config/campaign.json`
 | `email.fromName` | string | `Velskins` | Default (configurable) | BG §2.4 |
 | `email.transactionalDomain` | host | empty | Open (PL-OQ-14); recommended `send.velskins.com` | — |
 | `email.broadcastDomain` | host | empty | Open (PL-OQ-14); recommended `mail.velskins.com` | — |
-| `contact.email` | e-mail | empty | Open (PL-OQ-18) | BG §11.3 |
+| `contact.email` | e-mail | `support@velskins.com` | Founder 2026-12-19 (PL-OQ-18, in part); set in `config/campaign.json` by E4-03 | BG §11.3 |
 | `social.x`, `social.discord`, `social.youtube`, `social.tiktok`, `social.instagram`, `social.reddit` | URL | empty | Open (PL-OQ-18) | BG §2.5, §7.1 |
 | `trustpilot.url` | URL | empty | Open (OQ-47) | BP §8.8 |
 | `hero.imagePath` | path | empty | Open (PL-OQ-19) | — |

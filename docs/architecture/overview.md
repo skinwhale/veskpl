@@ -28,7 +28,7 @@ One server-rendered Astro 7 site on the Node adapter (standalone), TypeScript st
 | Service | Use | Through | Status |
 |---|---|---|---|
 | Steam OpenID | Sign-in (user-started redirect) | `src/server/steam/openid.ts` | Decided (TD §17) |
-| Steam Web API | Persona, avatar, limited-account check, with Velskins' own key | `src/server/steam/profile.ts` | Blocked on OQ-21 |
+| Steam Web API | Persona, avatar, limited-account check, with Velskins' own key | `src/server/steam/profile.ts` | E4-03 (OQ-21 answered) |
 | Cloudflare | Proxy, Turnstile | `src/server/turnstile/` | Kept; account per PL-OQ-14 |
 | Resend, Brevo | Transactional and broadcast e-mail | `src/server/email/providers/` | Kept; accounts per PL-OQ-16 |
 | drand | Public randomness for the audited draw | `src/server/giveaway/beacon.ts` | Kept |

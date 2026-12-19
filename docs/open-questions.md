@@ -31,7 +31,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 | PL-OQ-15 | What happens to the pre-launch site, its data and the Giveaway 1 draw at launch | Gap | Yes | E6-03, E10-06 | 2027-01-12 |
 | PL-OQ-16 | E-mail providers and their paid tiers for Velskins | Gap (paid service) | No | — (E7-01 keeps the adapters; sending stays off) | Before `email.broadcast` |
 | PL-OQ-17 | Partner application: who may apply, the fields, Steam sign-in, screening | BP gap | Yes | E4-06 (and through it E5-10, E5-15, E6-02, E7-05) | 2027-01-05 |
-| PL-OQ-18 | Social handles and the contact address | BG §11.3 founder input | No | — (settings, hidden until set) | Before go-live |
+| PL-OQ-18 | Social handles (the contact address is answered) | BG §11.3 founder input | No | — (settings, hidden until set) | Before go-live |
 | PL-OQ-19 | Item images (hero, Giveaway 1, Giveaway 2, competition prizes) | Founder input | No | — (sections render without images) | Before go-live |
 | PL-OQ-20 | Register status `blocked` and the orchestrator's parser | Brief ↔ orchestrator | No (workaround in place) | — | See `velskins-orchestrator/docs/open-questions.md` OQ-O1 |
 
@@ -52,7 +52,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 | OQ-18 | Giveaway 1 activity check | The marketplace's "active after launch" data for the draw | **E4-09, E8-03 blocked** |
 | OQ-19 | Leaderboard identity | Public name on the pre-launch leaderboard and `displayName` in the export | **E4-12, E5-09, E6-02 blocked** |
 | OQ-20 | Giveaway 2 draw procedure | Giveaway 2 rules text announced pre-launch | E4-12 (text only) |
-| OQ-21 | Steam profile data | Persona name, avatar and the limited-account check with Velskins' own key | **E4-03 blocked, and E4-07 through it** |
+| OQ-21 | Steam profile data | **Answered 2026-12-19: yes, as recommended** (recorded in the main repository). Persona, avatar and the limited-account check with Velskins' own key; the joining rules are E4-03's founder decisions, the evidence is VF-02 | E4-03 (unblocked), E4-07 (now blocked only by PL-OQ-13) |
 | OQ-24 | Vendor API and multi-market tools | The vendor card's compatibility claim (MastersPanel, SkinDeck, CS2Dock) | **E5-10 blocked** |
 | OQ-33 | Device identification | BP §8.4 "accounts linked by IP or device are flagged" | **E8-02 blocked** |
 | OQ-41 | Number font | IBM Plex Mono until decided (non-blocking) | E3-02 |
@@ -100,6 +100,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 **Source:** BP §8.4 (~$1,500 skin, funded by Velskins, "drawn a few weeks after launch", entries, "rules disqualify fake accounts", activity and linked-account checks, 37-day hold, identity verification for winners); BG §4.5 ("Drawn on [date] in an audited draw; the winner is verified and announced in Discord"; "non-limited Steam account").
 **Questions:** (a) the prize item (name, wear) and its stated value; (b) the exact draw date and time; (c) the draw procedure: reuse the copied drand-based audited draw (seed round published in advance, snapshot hash, reproducible), or another; (d) eligibility: non-limited Steam account, countries excluded, age (PL-OQ-13); (e) which entries count at the draw (activity check per OQ-18 for referred entries); (f) winner checks: identity verification (OQ-03), 37-day hold, fulfilment (OQ-42); (g) the rules text (founder/legal input).
 **Recommendation:** (c) reuse the copied drand procedure (it already meets "audited draw" and reproducibility); (d) non-limited account required at entry time and re-checked at the draw; (e) per OQ-18's recommendation; the rest are founder inputs.
+**Answered in part (founder, 2026-12-19, with main OQ-21):** (d) a Steam account that is limited when it joins is never eligible, and the result is not re-checked later. A member whose Steam check could not run at joining is eligible. (f) The winner review checks such a winner's data and logs, and a winner found to have abused this is replaced by a new draw (E4-03 decisions 3 and 4). What a VAC, game, trade or community ban means for eligibility is still open under (d): E4-03 records the ban flags without using them.
 **Blocks:** E4-09.
 
 ### PL-OQ-07 — The pre-launch leaderboard and the "pre-launch referral competition"
@@ -186,6 +187,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 ### PL-OQ-18 — Social handles and contact address
 **Source:** BG §2.5, §11.3 (claim @velskins or @velskinscom by hand); mock-up 12 footer icons (X, YouTube, TikTok, Instagram, Discord, Reddit); BG §7.1 (no Facebook).
 **Recommendation:** settings `social.*` and `contact.email`, each hidden until set.
+**Answered in part (founder, 2026-12-19):** the contact address is `support@velskins.com` (`contact.email`; E4-03 sets it). The social handles are still open.
 **Non-blocking.**
 
 ### PL-OQ-19 — Item images

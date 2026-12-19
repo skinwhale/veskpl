@@ -887,18 +887,29 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E4-03 — Steam persona, avatar and the non-limited account check
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `steam.profile` (new, default off) · **Area:** identity
-**Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-01 · **Blocked by:** OQ-21
-**References:** [BG §7.4] · main OQ-21 · `docs/verification/VF-02-steam-profile-and-limited-accounts.md` · CI-011, CI-194
-**Goal:** the site shows the member's Steam persona and avatar and knows whether the account is limited, using Velskins' own key only.
-**Scope in:** `SteamProfileProvider` in `src/server/steam/`; fetch at sign-in and at most once per `steam.profileRefreshHours`; persona, avatar URL (proxied and cached on the origin, never hot-linked from a page view), limited flag; storage on `subscriber`.
-**Scope out:** using the limited flag for entries (E4-07).
-**Files:** `src/server/steam/profile.ts`, `src/server/db/subscriber.ts`, migration, `src/pages/images/avatar/[id].ts` (new), `src/layouts/BaseLayout.astro` (signed-in header).
-**Build:** per the answer to OQ-21.
-**Security:** key from the environment, never logged; responses validated with Zod; failures fail open for display and closed for eligibility.
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E4-01, E4-02 · **Blocked by:** —
+**References:** [BG §7.4] · main OQ-21 (answered 2026-12-19) · [`../verification/VF-02-steam-profile-and-limited-accounts.md`](../verification/VF-02-steam-profile-and-limited-accounts.md) · CI-011, CI-194
+**Goal:** the site shows the member's Steam persona and avatar, refuses to join a Steam account that has no community profile, and fixes Giveaway eligibility at joining from the limited-account check, using Velskins' own key only.
+**Scope in:** `SteamProfileProvider` in `src/server/steam/`: persona, avatar URL and `profilestate` from `ISteamUser/GetPlayerSummaries/v2`, ban flags from `ISteamUser/GetPlayerBans/v1`, the limited flag from the community XML page (VF-02); fetch at sign-in and at most once per `steam.profileRefreshHours`; avatar proxied and cached on the origin, never hot-linked from a page view; the joining gate between Steam sign-in (E4-01) and the e-mail step (E4-02), with its copy; storage on `subscriber`; `contact.email` set to `support@velskins.com` in `config/campaign.json`.
+**Scope out:** using the eligibility for entries (E4-07); the ban flags' effect (PL-OQ-06 (d)); the winner review (E4-09).
+**Files:** `src/server/steam/profile.ts`, `src/server/db/subscriber.ts`, migration, `src/pages/images/avatar/[id].ts` (new), `src/layouts/BaseLayout.astro` (signed-in header), `src/islands/JoinBlock.astro`, `src/islands/join-block.ts`, `src/copy/join.ts`, `config/campaign.json`.
+**Build:** per the founder decisions below and VF-02's "What E4-03 should do".
+**Security:** key from the environment, never logged; every response validated with Zod (JSON) or parsed strictly (XML); the XML request always carries a unique parameter (VF-02 finding 10); a Steam failure never blocks sign-in or joining (decision 4).
 **Acceptance criteria:**
-- Per the answer; a Steam outage never blocks sign-in.
-**Tests:** `test/steam-profile.test.ts` (new).
+- No `profilestate` in `GetPlayerSummaries` → joining stops with the "no profile" message; no `subscriber` row exists afterwards.
+- `isLimitedAccount` 1 → the limited-account step; "continue" creates the member with `steam_limited = true` and `steam_limited_ack_at` set; "cancel" leaves no `subscriber` row and signs the visitor out.
+- `isLimitedAccount` 0 → the member joins with `steam_limited = false` and sees no extra step; a private profile is treated exactly like a public one.
+- Each failure of either check (HTTP error, timeout, unparsable answer, missing field, XML page gone) → the member joins with no extra step and no message, with `steam_limited = null` (one test each).
+- `steam_limited` never changes after joining: a later refresh with a different answer leaves it unchanged.
+- The ban flags are stored and change nothing.
+**Tests:** `test/steam-profile.test.ts` (new) · `test/join-steam-gate.test.ts` (new).
+**Founder decisions (2026-12-19, answering main OQ-21; VF-02 is the evidence):**
+1. **A Steam account without a community profile cannot join.** `GetPlayerSummaries` returns no `profilestate` (VF-02 finding 4). The join block says the account has no Steam Community profile yet, asks the visitor to set one up on Steam and sign in again, and creates nothing. Private profiles are accepted.
+2. **A limited account may join, after confirming, but is not eligible for giveaways.** When the XML page says `isLimitedAccount` 1, the join block shows one step before the e-mail step. It says that Steam lists the account as limited, which means a new account or one that has not spent $5.00 USD in the Steam store. It links to Steam's page `https://help.steampowered.com/faqs/view/71D3-35C2-AD96-AA3A` for how to lift the limit. It says the member can still join with this account but will not be eligible for giveaways, and that anyone who thinks this is a mistake can e-mail `contact.email` (`support@velskins.com`). It offers two actions: continue, which confirms they understand they will not be eligible, or cancel the request to join. The copy follows `docs/brand/copy-rules.md` and never calls a limited account "unverified": the limit is about spending, not verification.
+3. **Eligibility is decided once, at joining.** `subscriber.steam_limited` holds the joining result and is never refreshed. A member who later spends $5 stays ineligible. Persona, avatar and ban flags still refresh per `steam.profileRefreshHours`.
+4. **When Steam cannot be checked, the member joins silently and is eligible.** If either check fails at joining, whether through an outage, a timeout, an unreadable answer or Steam removing the XML page, the member joins with no message and `steam_limited = null`, which counts as eligible. The founder's rule is that the winner review checks such members' data and logs, and a winner found to have abused this is replaced by a new draw (E4-09, PL-OQ-06 (f)).
+5. **Bans are recorded, not used.** The `GetPlayerBans` flags are stored in `subscriber.steam_bans` and change nothing until PL-OQ-06 (d) decides what a ban means.
 **Docs:** [`../modules/identity.md`](../modules/identity.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -959,16 +970,16 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-07 — Giveaway 1 entries: joining, referred friends and the cap
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05, E4-03 · **Blocked by:** PL-OQ-13; OQ-21 (via E4-03)
+**Depends on:** E4-05, E4-03 · **Blocked by:** PL-OQ-13
 **References:** [BP §8.4] · [BG §4.5, §7.4] · [ADR-008](../architecture/adr/008-giveaway-1-entries.md) · CI-045, CI-046, CI-048, CI-052, CI-087, CI-114, CI-178
 **Goal:** verified members with non-limited Steam accounts accrue Giveaway 1 entries exactly as BP §8.4 says.
-**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility per PL-OQ-13 and the limited flag; entry receipt e-mail content.
+**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility per PL-OQ-13 and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); entry receipt e-mail content.
 **Scope out:** X and Discord entries (E4-08); the draw (E4-09); the section design (E5-07).
 **Files:** `src/server/giveaway/accrue.ts`, `eligibility.ts`, `member-entry.ts`, `rules.ts`, `rules-catalog.ts`, `src/content/giveaway-rules/` (Valstara files removed), `src/server/db/giveaway-entry.ts`, migration, `src/copy/giveaway-rules.ts`.
 **Build:** per ADR-008 and the answers.
 **Security:** accrual idempotent per (member, kind, source); no double credit under concurrency.
 **Acceptance criteria:**
-- Entries per kind and cap as above (table test); no entry for an unverified or limited account; a concurrent double accrual credits once.
+- Entries per kind and cap as above (table test); no entry for an unverified member or one with `steam_limited = true`, and entries for `steam_limited = null`; a concurrent double accrual credits once.
 **Tests:** `test/giveaway-accrual.test.ts` (rewritten) · seeded property test: for any referral graph, entries never exceed the cap (fixed seed, 1,000 runs).
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
