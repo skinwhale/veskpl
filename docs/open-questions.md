@@ -230,7 +230,6 @@ Each registered stand-in (`AGENTS.md` §4, "Registered stand-ins"), added by the
 
 | P | What the founder supplies or decides | Where the stand-in is | Open question | Ticket |
 |---|---|---|---|---|
-
 | P-006 | Confirm any additional brand, reserved or profanity terms or lookalikes to block. Terms use A-H, J-N, P-Z and 2-9. Exact terms have 6 to 16 characters. | `config/partner-code-blocklist.json` keys `brand`, `reserved` and `profanity`, and the schema in `src/server/referral/partner-code.ts` | — | E4-04 |
 | P-007 | Confirm or supply the partner code hint, form format error and admin refusal in English, de, es, fr, it, pl and sv. | `src/copy/{partners,admin}.ts`, `src/copy/languages/{de,es,fr,it,pl,sv}/{partners,admin}.ts` and their reviewed translation rows and source-header records | PL-OQ-04 | E4-04 |
 
