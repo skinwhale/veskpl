@@ -329,7 +329,14 @@ test('the registry enforces the format and member generation works with referral
     assert.equal(await service.getReferralCode(memberId), generated);
 
     for (const ownerKind of ['member', 'partner']) {
-      for (const code of ['ABCDE', 'ABCDO2', 'ABCDEFGHJKLMNPQRS']) {
+      for (const code of [
+        'ABCDE',
+        'ABCDI2',
+        'ABCDO2',
+        'ABCD02',
+        'ABCD12',
+        'ABCDEFGHJKLMNPQRS',
+      ]) {
         await assert.rejects(
           database.execute({
             text: `INSERT INTO referral_code (code, owner_kind, owner_id)
@@ -337,6 +344,7 @@ test('the registry enforces the format and member generation works with referral
             values: [code, ownerKind, randomUUID()],
           }),
           { code: '23514', constraint: 'referral_code_format' },
+          `expected the format constraint to reject ${ownerKind} code ${code}`,
         );
       }
     }
