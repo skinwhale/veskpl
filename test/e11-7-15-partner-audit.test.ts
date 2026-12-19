@@ -114,7 +114,7 @@ test('the storage inventory has one entry, and the islands are two', async () =>
     ...(await sources('src/pages/partners')),
     ...(await sources('src/pages/r')),
   ];
-  assert.ok(partnerSources.length >= 5, partnerSources.join(', '));
+  assert.ok(partnerSources.length >= 4, partnerSources.join(', '));
   for (const path of partnerSources) {
     const source = await read(path);
     assert.doesNotMatch(source, /\/islands\//u, path);

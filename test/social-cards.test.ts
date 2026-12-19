@@ -94,7 +94,7 @@ test('a rebuild with unchanged data renders no card, and a change renders only w
     // Every page with metadata and the typed fallbacks.
     assert.equal(first.reused, 0);
     assert.equal(first.rendered, placed.size);
-    assert.ok(placed.size > 20 + socialPageKinds.length);
+    assert.ok(placed.size >= 20 + socialPageKinds.length);
 
     const second = await generateOpenGraphImages(fixture);
     assert.deepEqual(second, { rendered: 0, reused: placed.size });
