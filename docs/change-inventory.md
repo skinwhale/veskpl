@@ -84,7 +84,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-055 | Survey (two questions after verification, `survey.enabled`, `survey_response`) | REMOVE | No source | — | E2-06 |
+| CI-055 | Survey (two questions after verification, `survey.enabled`, `survey_response`, the `subscriber.category_preference` copy of its answer and that column in the admin CSV) | REMOVE | No source | — | E2-06 |
 | CI-056 | `/me` reached by a signed status link | CHANGE | Reached by Steam sign-in | [TD §17], [mock-up 06, 07] | E5-14 |
 | CI-057 | `/api/me/leave`, `/api/me/marketing`, `/api/me/giveaway` | CHANGE | Session-authenticated, CSRF-protected | [TD §17] | E4-01, E5-14 |
 | CI-058 | `status_link` e-mail | REMOVE | Members sign in with Steam | [TD §17] | E4-01, E7-02 |
