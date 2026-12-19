@@ -57,6 +57,14 @@ Design spec §3.4 specifies opacity and transform at 150–250 ms.
 | `--duration-drift` (5 s before multipliers) | `src/pages/index.astro` (E5-02) |
 | `[data-reveal]` and its scroll-driven timing | `src/styles/motion.css` (no owner yet, for the tech lead) |
 | Smooth scrolling | `src/styles/motion.css` (no owner yet, for the tech lead) |
+| Colour, border and shadow transitions in form controls, links, buttons, cards and accordion summaries | `src/components/{accordion,button,card,checkbox,input,select,text-link}.astro` (E3-05) |
+| Accordion panel transitions on `block-size` and `content-visibility` | `src/components/accordion.astro` (E3-05) |
+| Colour and shadow transitions on the resend control | `src/islands/SignupForm.astro` (E4-02) |
+| Colour and shadow transitions in the header, language menu and footer | `src/layouts/BaseLayout.astro` (E5-01) |
+| Colour, background and underline transitions in document links | `src/layouts/document-page.astro` (E5-16) |
+| Colour, border and shadow transitions on task cards | `src/layouts/task-card.astro` (no owner yet, for the tech lead) |
+| Colour and shadow transitions on the member page | `src/pages/me.astro` (E5-14) |
+| Verification check drawing with `stroke-dashoffset` at 400 ms plus its stagger | `src/pages/verify.astro` (E5-16) |
 
 ## What is gone
 
