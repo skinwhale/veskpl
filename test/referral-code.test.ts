@@ -11,6 +11,8 @@ import fc from 'fast-check';
 
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import { createReferralCodeRepository } from '../src/server/db/referral-code.ts';
+import { createReferralRepository } from '../src/server/db/referral.ts';
 import {
   referralCodeAlphabet,
   referralCodeLength,
@@ -44,6 +46,7 @@ interface RegisteredCode {
 
 async function createDatabaseFixture(
   beforeFormat?: (database: DatabasePool) => Promise<void>,
+  queryTimeouts?: Parameters<typeof createPool>[1],
 ): Promise<DatabaseFixture> {
   const databaseName = `velskins_e401_${randomUUID().replaceAll('-', '')}`;
   const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
@@ -52,35 +55,8 @@ async function createDatabaseFixture(
   const admin = createPool(adminUrl.toString());
 
   await admin.execute({ text: `CREATE DATABASE "${databaseName}"` });
-  const database = createPool(databaseUrl.toString());
-  if (beforeFormat !== undefined) {
-    const directory = await mkdtemp(join(tmpdir(), 'velskins-e404-'));
-    try {
-      await cp(
-        fileURLToPath(new URL('../src/server/db/migrations/', import.meta.url)),
-        directory,
-        {
-          filter: (source) =>
-            !source.endsWith('.sql') || basename(source) < formatMigration,
-          recursive: true,
-        },
-      );
-      await runMigrations(database, {
-        applicationRolePassword,
-        directory,
-        release: 'before-e4-04-test',
-      });
-      await beforeFormat(database);
-    } finally {
-      await rm(directory, { force: true, recursive: true });
-    }
-  }
-  await runMigrations(database, {
-    applicationRolePassword,
-    release: 'e4-01-test',
-  });
-
-  return {
+  const database = createPool(databaseUrl.toString(), queryTimeouts);
+  const fixture: DatabaseFixture = {
     database,
     async dispose() {
       await database.close();
@@ -95,6 +71,40 @@ async function createDatabaseFixture(
       await admin.close();
     },
   };
+  try {
+    if (beforeFormat !== undefined) {
+      const directory = await mkdtemp(join(tmpdir(), 'velskins-e404-'));
+      try {
+        await cp(
+          fileURLToPath(
+            new URL('../src/server/db/migrations/', import.meta.url),
+          ),
+          directory,
+          {
+            filter: (source) =>
+              !source.endsWith('.sql') || basename(source) < formatMigration,
+            recursive: true,
+          },
+        );
+        await runMigrations(database, {
+          applicationRolePassword,
+          directory,
+          release: 'before-e4-04-test',
+        });
+        await beforeFormat(database);
+      } finally {
+        await rm(directory, { force: true, recursive: true });
+      }
+    }
+    await runMigrations(database, {
+      applicationRolePassword,
+      release: 'e4-01-test',
+    });
+    return fixture;
+  } catch (error) {
+    await fixture.dispose();
+    throw error;
+  }
 }
 
 async function insertSubscriber(
@@ -441,3 +451,107 @@ test('the forward migration gives legacy codes new values and preserves mirrors,
     await fixture.dispose();
   }
 });
+
+for (const firstTable of ['referral_code', 'subscriber'] as const) {
+  test(
+    `the migration fails without waiting for an attribution write that starts with ${firstTable}`,
+    { timeout: 30_000 },
+    async (t) => {
+      const edgeId = randomUUID();
+      const fixture = await createDatabaseFixture(
+        async (database) => {
+          const referrerId = await insertSubscriber(database, 'verified');
+          const referredId = await insertSubscriber(database, 'pending');
+          const code = 'ABCDEFGHJKMN';
+          const writer = await database.connect();
+          const referrals = createReferralRepository(writer);
+          try {
+            await writer.execute({ text: 'BEGIN' });
+            if (firstTable === 'referral_code') {
+              assert.equal(
+                await createReferralCodeRepository(writer).claimMemberCode(
+                  code,
+                  referrerId,
+                ),
+                true,
+              );
+            } else {
+              assert.equal(
+                await referrals.assignReferrer(referredId, referrerId),
+                1,
+              );
+            }
+
+            // Keep the first write open while the runner uses another connection.
+            await assert.rejects(
+              runMigrations(database, {
+                applicationRolePassword,
+                release: 'e4-04-concurrent-test',
+              }),
+              { code: '55P03' },
+            );
+
+            if (firstTable === 'referral_code') {
+              assert.equal(
+                await referrals.assignReferrer(referredId, referrerId),
+                1,
+              );
+            }
+            // For subscriber-first, this update writes the registry through the trigger.
+            assert.equal(
+              await referrals.assignReferralCode(referrerId, code),
+              1,
+            );
+            assert.equal(
+              await referrals.insertAttributedEdge(
+                edgeId,
+                referrerId,
+                referredId,
+                0,
+                null,
+              ),
+              1,
+            );
+            await writer.execute({ text: 'COMMIT' });
+            assert.equal(
+              await writer.readOne({
+                text: 'SELECT filename FROM migration_ledger WHERE filename = $1',
+                values: [formatMigration],
+              }),
+              null,
+            );
+          } catch (error) {
+            await writer.execute({ text: 'ROLLBACK' });
+            throw error;
+          } finally {
+            writer.release();
+          }
+        },
+        // A waiting migration must fail the test with 57014, even if it never deadlocks.
+        { statement_timeout: 5_000, query_timeout: 10_000 },
+      );
+      t.after(() => fixture.dispose());
+
+      // The fixture reruns the migration after the competing transaction commits.
+      assert.deepEqual(
+        await fixture.database.readOne({
+          text: `SELECT ledger.filename, c.convalidated
+                 FROM migration_ledger ledger
+                 CROSS JOIN pg_constraint c
+                 WHERE ledger.filename = $1
+                   AND c.conname = 'referral_code_format'
+                   AND c.conrelid = 'referral_code'::regclass`,
+          values: [formatMigration],
+        }),
+        { filename: formatMigration, convalidated: true },
+      );
+      assert.deepEqual(
+        await fixture.database.readOne({
+          text: 'SELECT state FROM referral_edge WHERE id = $1',
+          values: [edgeId],
+        }),
+        { state: 'attributed' },
+      );
+    },
+  );
+}

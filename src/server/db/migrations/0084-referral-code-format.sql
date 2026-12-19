@@ -1,6 +1,7 @@
 -- The runner wraps the rewrite and the validated constraint in one transaction.
 -- Lock both write paths before changing either side of the member mirror.
-LOCK TABLE subscriber IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE referral_code IN ACCESS EXCLUSIVE MODE NOWAIT;
+LOCK TABLE subscriber IN SHARE ROW EXCLUSIVE MODE NOWAIT;
 ALTER TABLE referral_code DISABLE TRIGGER referral_code_identity;
 
 DO $$
