@@ -151,7 +151,7 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
   };
 }
 
-test('the code registry declares exactly the thirteen documented keys and defaults', async () => {
+test('the code registry declares exactly the twelve documented keys and defaults', async () => {
   const featureIndex = await readFile(
     new URL('../docs/features/code-registry.md', import.meta.url),
     'utf8',
@@ -161,7 +161,7 @@ test('the code registry declares exactly the thirteen documented keys and defaul
     ([, key, state]) => [key, state === 'on'] as const,
   );
 
-  assert.equal(campaignFlagKeys.length, 13);
+  assert.equal(campaignFlagKeys.length, 12);
   assert.equal(
     Object.values(campaignFlagRegistry).every(
       (value) => typeof value === 'boolean',

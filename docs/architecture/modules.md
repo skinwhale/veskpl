@@ -38,7 +38,7 @@ scripts/            CLI tools and CI checks
 test/               node:test suites
 ```
 
-Removed by E2 (and never re-added): `packages/price-index/`, `src/server/prices/`, `src/server/trust-ledger/`, `src/server/survey/`, `src/server/languages/` (per PL-OQ-04), `src/server/e1-11/` slice leftovers if unused, the theme toggle island, and the price and trust layouts. E2-02 moves the three legal routes to `src/layouts/legal-page.astro`.
+Removed by E2 (and never re-added): `packages/price-index/`, `src/server/prices/`, `src/server/trust-ledger/`, `src/server/survey/`, `src/server/languages/` (per PL-OQ-04), `src/server/e1-11/` slice leftovers if unused, the theme toggle island, and the price and trust layouts. E2-02 moves the three legal routes to `src/layouts/legal-page.astro`. E2-06 removes the survey route, flag and all live consumers of survey answers.
 
 At boot, `src/server/config.ts` calls `getCampaignSettings()` from `src/server/settings/index.ts`. The settings module reads `config/campaign.json` from the application root, validates the entire file, and caches the typed settings for the process. See the [settings registry](../config/settings-registry.md).
 

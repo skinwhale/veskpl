@@ -7,7 +7,6 @@ export interface VerificationCompletionRepository {
     utm: UtmParameters | null;
     hasRef: boolean;
   } | null>;
-  hasSurveyResponse(subscriberId: string): Promise<boolean>;
   lockFreshCompletion(): Promise<void>;
   markVerified(subscriberId: string, now: Date): Promise<number>;
   promotePendingMarketingConsent(
@@ -37,20 +36,6 @@ export function createVerificationCompletionRepository(
             utm: row.utm,
             hasRef: row.signup_had_ref,
           };
-    },
-    async hasSurveyResponse(subscriberId) {
-      return (
-        (
-          await database.readOne<{ present: boolean }>({
-            text: `
-            SELECT EXISTS (
-              SELECT 1 FROM survey_response WHERE subscriber_id = $1
-            ) AS present
-          `,
-            values: [subscriberId],
-          })
-        )?.present ?? false
-      );
     },
     async lockFreshCompletion() {
       await database.readOne({

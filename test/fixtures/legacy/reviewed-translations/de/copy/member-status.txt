@@ -17,8 +17,6 @@
 | `memberStatusCopy.referral.linkLabel` | Referral link | Einladungslink |
 | `memberStatusCopy.referral.share` | Share link | Link teilen |
 | `memberStatusCopy.preferences.heading` | Preferences | Einstellungen |
-| `memberStatusCopy.survey.heading` | Update your launch preferences | Deine Wünsche zum Start aktualisieren |
-| `memberStatusCopy.survey.submit` | Save updated preferences | Aktualisierte Wünsche speichern |
 | `memberStatusCopy.marketing.heading` | Marketing email | Werbe-E-Mails |
 | `memberStatusCopy.marketing.enabled` | On | An |
 | `memberStatusCopy.marketing.disabled` | Off | Aus |

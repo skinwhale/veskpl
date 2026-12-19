@@ -508,10 +508,6 @@ test('the member page and the leaderboard render every state from their sources,
       true,
     );
     assert.doesNotMatch(memberHtml, /\bconfirm\(|beforeunload/u);
-    assert.equal(
-      await page.locator('details.member-survey').getAttribute('open'),
-      null,
-    );
     assert.deepEqual(
       await page
         .locator('[data-member-card="data-rights"] a')
@@ -652,26 +648,6 @@ test('the member page and the leaderboard render every state from their sources,
                 [],
                 label + ' at ' + width + 'px in ' + theme,
               );
-              if (label === 'member') {
-                await statePage
-                  .locator('details.member-survey summary')
-                  .click();
-                // E11.5-11j named rewrite: the answer opens smoothly, so the
-                // check waits for the disclosure's animations to end.
-                await statePage.waitForFunction(
-                  () =>
-                    globalThis.document
-                      .querySelector('details.member-survey')
-                      .getAnimations({ subtree: true }).length === 0,
-                  undefined,
-                  { timeout: 2000 },
-                );
-                assert.deepEqual(
-                  await checkPageLayout(statePage),
-                  [],
-                  label + ' survey open at ' + width + 'px in ' + theme,
-                );
-              }
               if (width === 390 || width === 1440) {
                 assert.deepEqual(
                   await axeViolations(statePage),
@@ -694,13 +670,6 @@ test('the member page and the leaderboard render every state from their sources,
       output: '.design-contact-sheets/e11-5-08',
       entries: [
         { route: mePath(data.tokens.member), state: 'me-dashboard' },
-        {
-          route: mePath(data.tokens.member),
-          state: 'me-dashboard-survey-open',
-          actions: [
-            { action: 'click', selector: 'details.member-survey summary' },
-          ],
-        },
         { route: mePath(data.tokens.fresh), state: 'me-new-member' },
         { route: mePath(data.tokens.expired), state: 'me-recovery' },
         { route: mePath(data.tokens.left), state: 'me-left' },
@@ -715,7 +684,7 @@ test('the member page and the leaderboard render every state from their sources,
     });
     assert.equal(
       captures.length,
-      designWidths.length * designThemes.length * 6,
+      designWidths.length * designThemes.length * 5,
     );
     assert.deepEqual(
       captures

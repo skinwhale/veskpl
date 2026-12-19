@@ -22,30 +22,3 @@
 | `verificationCopy.resend.submit` | Request a new link | Poproś o nowy link |
 | `verificationCopy.status.label` | Your waitlist status | Twój status na liście oczekujących |
 | `verificationCopy.status.link` | View your status | Zobacz swój status |
-| `verificationCopy.survey.categoryLabel` | What digital goods interest you? | Jakie dobra cyfrowe cię interesują? |
-| `verificationCopy.survey.categoryOptions[0].label` | AI tools | Narzędzia AI |
-| `verificationCopy.survey.categoryOptions[0].value` | ai | ai |
-| `verificationCopy.survey.categoryOptions[1].label` | Streaming and subscriptions | Streaming i subskrypcje |
-| `verificationCopy.survey.categoryOptions[1].value` | subscriptions | subscriptions |
-| `verificationCopy.survey.categoryOptions[2].label` | Software | Oprogramowanie |
-| `verificationCopy.survey.categoryOptions[2].value` | software | software |
-| `verificationCopy.survey.categoryOptions[3].label` | Gift cards | Karty podarunkowe |
-| `verificationCopy.survey.categoryOptions[3].value` | gift\_cards | gift\_cards |
-| `verificationCopy.survey.categoryOptions[4].label` | Game keys | Klucze do gier |
-| `verificationCopy.survey.categoryOptions[4].value` | game\_keys | game\_keys |
-| `verificationCopy.survey.categoryOptions[5].label` | Game top-ups | Doładowania w grach |
-| `verificationCopy.survey.categoryOptions[5].value` | game\_top\_ups | game\_top\_ups |
-| `verificationCopy.survey.categoryOptions[6].label` | In-game currency | Waluta w grach |
-| `verificationCopy.survey.categoryOptions[6].value` | in\_game\_currency | in\_game\_currency |
-| `verificationCopy.survey.frequencyLabel` | How often do you buy digital goods? | Jak często kupujesz dobra cyfrowe? |
-| `verificationCopy.survey.frequencyOptions[0].label` | Weekly | Co tydzień |
-| `verificationCopy.survey.frequencyOptions[0].value` | weekly | weekly |
-| `verificationCopy.survey.frequencyOptions[1].label` | Monthly | Co miesiąc |
-| `verificationCopy.survey.frequencyOptions[1].value` | monthly | monthly |
-| `verificationCopy.survey.frequencyOptions[2].label` | A few times a year | Kilka razy w roku |
-| `verificationCopy.survey.frequencyOptions[2].value` | a few times a year | a few times a year |
-| `verificationCopy.survey.frequencyOptions[3].label` | Rarely | Rzadko |
-| `verificationCopy.survey.frequencyOptions[3].value` | rarely | rarely |
-| `verificationCopy.survey.heading` | Help us prepare for launch | Pomóż nam przygotować start |
-| `verificationCopy.survey.submit` | Save preferences | Zapisz preferencje |
-| `verificationCopy.survey.skip` | Skip | Pomiń |

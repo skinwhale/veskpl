@@ -87,3 +87,13 @@ test('the former partner flyer returns 404', async (t) => {
   assert.equal(responses.get('/partners/dashboard').status, 200);
   for (const path of paths) assert.equal(responses.get(path).status, 404, path);
 });
+
+test('the former survey endpoint rejects POST with 404', async (t) => {
+  const app = await startPriceAuditServer({ label: 'Removed survey route' });
+  t.after(app.dispose);
+  const response = await globalThis.fetch(
+    `http://127.0.0.1:${app.port}/api/survey`,
+    { method: 'POST' },
+  );
+  assert.equal(response.status, 404);
+});

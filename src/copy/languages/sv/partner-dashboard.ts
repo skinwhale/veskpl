@@ -35,9 +35,6 @@ export const partnerDashboardCopy = {
     week: 'Veckans början (UTC)',
     signups: 'Anmälningar',
     noWeeks: 'Du har inga bekräftade anmälningar än.',
-    survey: 'Enkätkategorier bland bekräftade värvningar',
-    category: 'Kategori',
-    responses: 'Svar',
   },
   leaderboard: {
     heading: 'Partnertopplista',

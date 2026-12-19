@@ -31,10 +31,6 @@ export const memberStatusCopy = {
   preferences: {
     heading: 'Préférences',
   },
-  survey: {
-    heading: 'Mettre à jour vos préférences pour le lancement',
-    submit: 'Enregistrer les préférences mises à jour',
-  },
   marketing: {
     heading: 'E-mails promotionnels',
     enabled: 'Activés',

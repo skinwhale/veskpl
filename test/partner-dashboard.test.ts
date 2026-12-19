@@ -581,42 +581,24 @@ test('unavailable Turnstile applies a strict bucket and flags eligible recovery;
   );
 });
 
-test('counts and current survey categories include only the owner’s eligible edges', async () => {
+test('counts include only the owner’s eligible edges', async () => {
   const state = scenario();
   const partner = await insertPartner(fixture, {
     status: 'active',
     partnerType: 'standard',
   });
   const other = await insertPartner(fixture, { status: 'active' });
-  const v2 = await insertReferral(fixture, partner.subscriberId);
-  const v1 = await insertReferral(fixture, partner.subscriberId, {
+  await insertReferral(fixture, partner.subscriberId);
+  await insertReferral(fixture, partner.subscriberId, {
     createdAt: new Date('2026-11-11T01:02:03Z'),
   });
-  const pending = await insertReferral(fixture, partner.subscriberId, {
+  await insertReferral(fixture, partner.subscriberId, {
     state: 'attributed',
   });
-  const voided = await insertReferral(fixture, partner.subscriberId, {
+  await insertReferral(fixture, partner.subscriberId, {
     voided: true,
   });
-  const stranger = await insertReferral(fixture, other.subscriberId);
-  for (const [friend, version, categories] of [
-    [v2, '2026-10-19', ['ai', 'software']],
-    [v1, '2026-09-08', ['apparel']],
-    [pending, '2026-10-19', ['subscriptions']],
-    [voided, '2026-10-19', ['gift_cards']],
-    [stranger, '2026-10-19', ['game_keys']],
-  ] as const) {
-    await fixture.owner.execute({
-      text: 'INSERT INTO survey_response (id, subscriber_id, version, answers, first_answered_at) VALUES ($1, $2, $3, $4, $5)',
-      values: [
-        randomUUID(),
-        friend.referredId,
-        version,
-        { category_preference: categories },
-        initialTime,
-      ],
-    });
-  }
+  await insertReferral(fixture, other.subscriberId);
   await fixture.app.readOne({
     text: 'SELECT set_partner_code_active($1, true)',
     values: [partner.id],
@@ -630,9 +612,8 @@ test('counts and current survey categories include only the owner’s eligible e
     { week: '2026-11-09', count: 1 },
     { week: '2026-11-02', count: 1 },
   ]);
-  assert.deepEqual(row.categories, { ai: 1, software: 1 });
   assert.equal(row.code, partner.code);
-  assert.doesNotMatch(JSON.stringify(row), /@example\.test|apparel/u);
+  assert.doesNotMatch(JSON.stringify(row), /@example\.test/u);
 });
 
 test('saved settings enter subject export and erasure clears settings and both token purposes', async () => {

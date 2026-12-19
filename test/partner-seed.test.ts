@@ -200,7 +200,7 @@ test('every member’s confirmed referral count matches their confirmed, non-voi
   }
 });
 
-test('the seed queues the programme emails, the leaderboard snapshot and the survey answers', async () => {
+test('the seed queues the programme emails and the leaderboard snapshot', async () => {
   const templates = await rows<{ template: string; state: string }>(
     'SELECT DISTINCT template, state FROM email_send',
   );
@@ -223,10 +223,6 @@ test('the seed queues the programme emails, the leaderboard snapshot and the sur
     'SELECT as_of FROM partner_leaderboard_snapshot',
   );
   assert.ok(snapshot.length === 1 && snapshot[0]!.as_of !== null);
-  const survey = await rows<{ count: number }>(
-    'SELECT count(*)::int AS count FROM survey_response',
-  );
-  assert.ok(survey[0]!.count > 50);
 });
 
 test('every printed link opens its own sample state', async () => {

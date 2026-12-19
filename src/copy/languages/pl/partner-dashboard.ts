@@ -35,9 +35,6 @@ export const partnerDashboardCopy = {
     week: 'Początek tygodnia (UTC)',
     signups: 'Zapisy',
     noWeeks: 'Nie masz jeszcze potwierdzonych zapisów.',
-    survey: 'Kategorie z ankiety wśród potwierdzonych poleceń',
-    category: 'Kategoria',
-    responses: 'Odpowiedzi',
   },
   leaderboard: {
     heading: 'Ranking partnerów',

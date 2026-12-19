@@ -32,10 +32,7 @@ const labelsOf = (kind) =>
   manifest.filter((entry) => entry.kind === kind).map((entry) => entry.label);
 
 test('clipboard failure captures deny a write even where the browser permits it', async () => {
-  for (const label of [
-    'verify-success-copy-failed-survey-skipped',
-    'me-copy-failed',
-  ]) {
+  for (const label of ['verify-success-copy-failed', 'me-copy-failed']) {
     const entry = manifest.find((candidate) => candidate.label === label);
     assert.ok(entry, label);
     const navigator = { clipboard: { writeText: async () => undefined } };
@@ -235,14 +232,9 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
   assert.deepEqual(labelsOf('verify'), [
     'verify-confirm',
     'verify-success',
-    'verify-success-link-copied-survey-saved',
-    'verify-success-copy-failed-survey-skipped',
-    'verify-success-survey-answers-selected',
-    'verify-success-survey-invalid-option',
-    'verify-success-survey-server-error',
+    'verify-success-link-copied',
+    'verify-success-copy-failed',
     'verify-success-referral-off',
-    'verify-success-survey-off',
-    'verify-success-referral-and-survey-off',
     'verify-invalid',
     'verify-invalid-new-link-sent',
     'verify-invalid-new-link-check-failed',
@@ -253,11 +245,10 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'me-dashboard',
     'me-zero',
     'me-no-giveaway-entries',
-    'me-preferences-saved-survey-open',
+    'me-preferences-saved',
     'me-marketing-error',
     'me-copy-failed',
     'me-share-available',
-    'me-survey-off',
     'me-recovery',
     'me-recovery-javascript-disabled',
     'me-recovery-sent',
@@ -334,7 +325,6 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     manifest.map((entry) => [entry.label, entry.flags ?? {}]),
   );
   assert.equal(flagged['me-dashboard-unavailable']['member.dashboard'], false);
-  assert.equal(flagged['me-survey-off']['survey.enabled'], false);
   assert.equal(
     flagged['leaderboard-paused-flag-off']['leaderboard.public'],
     false,

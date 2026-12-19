@@ -17,8 +17,6 @@
 | `memberStatusCopy.referral.linkLabel` | Referral link | Värvningslänk |
 | `memberStatusCopy.referral.share` | Share link | Dela länken |
 | `memberStatusCopy.preferences.heading` | Preferences | Inställningar |
-| `memberStatusCopy.survey.heading` | Update your launch preferences | Uppdatera dina val inför lanseringen |
-| `memberStatusCopy.survey.submit` | Save updated preferences | Spara dina ändrade val |
 | `memberStatusCopy.marketing.heading` | Marketing email | Marknadsföringsmejl |
 | `memberStatusCopy.marketing.enabled` | On | På |
 | `memberStatusCopy.marketing.disabled` | Off | Av |

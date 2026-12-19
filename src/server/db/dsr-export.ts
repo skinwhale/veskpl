@@ -17,7 +17,6 @@ export const subjectExportTables = {
   // has nothing here.
   referral_code: `(owner_kind='member' AND owner_id=$1) OR (owner_kind='partner'
     AND owner_id IN (SELECT id FROM partner WHERE subscriber_id=$1::uuid))`,
-  survey_response: 'subscriber_id=$1',
   // E11.7-05: the member's partner applications, with the founder's notes
   // and the contract record since E11.7-06. Erasure clears every personal
   // field and the member link, so an erased subject has none here.
@@ -54,7 +53,6 @@ export const subjectExportTables = {
   audit_log: `subject_id=$1::text OR subject_id IN (
     SELECT id::text FROM verification_token WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM referral_edge WHERE referrer_id=$1::uuid OR referred_id=$1::uuid
-    UNION SELECT id::text FROM survey_response WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM partner WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM giveaway_entry WHERE subscriber_id=$1::uuid
     UNION SELECT id::text FROM giveaway_draw WHERE id IN

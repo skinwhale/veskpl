@@ -28,7 +28,6 @@ import { Pool } from 'pg';
 import { memberStatusCopy } from '../../src/copy/member-status.ts';
 import { resendVerificationCopy } from '../../src/copy/resend-verification.ts';
 import { signupCopy, signupFormCopy } from '../../src/copy/signup.ts';
-import { surveyCopy } from '../../src/copy/survey.ts';
 import { verificationCopy } from '../../src/copy/verification.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { createPool } from '../../src/server/db/pool.ts';
@@ -121,7 +120,6 @@ export const flagAnalysis = Object.freeze({
     'landing variant: the joining age, 16+ marketing wording and the separate 18+ giveaway box; also /me and /partners/apply',
   'site.languages':
     'read by the shared layout; the language menu is covered on the published-language fixture by test/language-layer.test.mjs',
-  'survey.enabled': 'not read by the landing; /verify and /me (the survey)',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
   'email.broadcast': 'not read by any page; server-side email jobs only',
@@ -229,16 +227,6 @@ const resendAccepted = json(200, {
   status: 'pending',
   message: resendVerificationCopy.accepted,
 });
-const surveyAnswer = {
-  saved: json(200, { message: surveyCopy.saved, status: 'saved' }),
-  skipped: json(200, { message: surveyCopy.skipped, status: 'skipped' }),
-  invalid: json(400, {
-    error: { code: 'invalid_input', message: surveyCopy.invalidInput },
-  }),
-  unavailable: json(503, {
-    error: { code: 'unavailable', message: surveyCopy.unavailable },
-  }),
-};
 // The canvas's sample leaderboard (Leaderboard.dc.html renderVals).
 const sampleHandles = [
   'k7Qx2LmP9aZb',
@@ -626,56 +614,24 @@ function verifyEntries() {
         `/verify?token=${encodeURIComponent(context.tokens.verify)}`,
     },
     success('verify-success', { record: true }),
-    success('verify-success-link-copied-survey-saved', {
+    success('verify-success-link-copied', {
       init: [acceptingClipboard],
-      answers: { '/api/survey': surveyAnswer.saved },
       run: async (page) => {
         await page.locator('[data-copy-referral]').click();
         await page
           .locator('[data-copy-referral][data-copy-state="copied"]')
           .waitFor();
-        await page.locator('input[value="ai"]').check();
-        await page.locator('[data-survey-form] button[type="submit"]').click();
-        await page.getByText(surveyCopy.saved).waitFor();
       },
     }),
-    success('verify-success-copy-failed-survey-skipped', {
+    success('verify-success-copy-failed', {
       init: [rejectingClipboard],
-      answers: { '/api/survey': surveyAnswer.skipped },
       run: async (page) => {
         await page.locator('[data-copy-referral]').click();
         await page.getByText(verificationCopy.referral.copyFailed).waitFor();
-        await page.locator('[data-survey-skip]').click();
-        await page.getByText(surveyCopy.skipped).waitFor();
       },
     }),
-    ...[
-      ['verify-success-survey-answers-selected', null],
-      ['verify-success-survey-invalid-option', surveyAnswer.invalid],
-      ['verify-success-survey-server-error', surveyAnswer.unavailable],
-    ].map(([label, answer]) =>
-      success(label, {
-        answers: answer === null ? {} : { '/api/survey': answer },
-        run: async (page) => {
-          for (const value of ['ai', 'software', 'game_keys'])
-            await page.locator(`input[value="${value}"]`).check();
-          await page.locator('input[value="monthly"]').check();
-          if (answer === null) return;
-          await page
-            .locator('[data-survey-form] button[type="submit"]')
-            .click();
-          await page.getByText(answer.body.error.message).waitFor();
-        },
-      }),
-    ),
     success('verify-success-referral-off', {
       flags: { 'referral.enabled': false },
-    }),
-    success('verify-success-survey-off', {
-      flags: { 'survey.enabled': false },
-    }),
-    success('verify-success-referral-and-survey-off', {
-      flags: { 'referral.enabled': false, 'survey.enabled': false },
     }),
     invalid('verify-invalid'),
     invalid('verify-invalid-new-link-sent', {
@@ -716,19 +672,6 @@ function verifyEntries() {
   ];
 }
 
-// The canvas's sample survey answers (Me.dc.html renderVals), as the member
-// suite sets them on the states the board draws with them.
-async function sampleAnswers(page) {
-  await page.evaluate(() => {
-    for (const value of ['ai', 'software', 'game_keys', 'monthly']) {
-      const input = globalThis.document.querySelector(
-        `[data-survey-form] input[value="${value}"]`,
-      );
-      if (input !== null) input.checked = true;
-    }
-  });
-}
-
 function memberEntries() {
   const me = (label, token, extra = {}) => ({
     label,
@@ -739,7 +682,6 @@ function memberEntries() {
   });
   const dashboard = async (page) => {
     await waitFor('[data-member-dashboard]')(page);
-    await sampleAnswers(page);
   };
   return [
     me('me-dashboard', 'main', {
@@ -753,14 +695,12 @@ function memberEntries() {
       run: waitFor('[data-member-dashboard]'),
     }),
     {
-      ...me('me-preferences-saved-survey-open', 'off', {
+      ...me('me-preferences-saved', 'off', {
         init: [shareBelow1024],
       }),
       path: (context) => `${mePath(context.tokens.off)}#marketing-saved`,
       run: async (page) => {
         await waitFor('[data-marketing-result][data-result="success"]')(page);
-        await page.locator('details.member-survey summary').click();
-        await sampleAnswers(page);
       },
     },
     me('me-marketing-error', 'main', {
@@ -791,11 +731,6 @@ function memberEntries() {
     me('me-share-available', 'main', {
       init: [shareEverywhere],
       run: waitFor('.member-native-share'),
-    }),
-    me('me-survey-off', 'main', {
-      flags: { 'survey.enabled': false },
-      init: [shareBelow1024],
-      run: waitFor('[data-member-dashboard]'),
     }),
     me('me-recovery', 'expired', { run: waitFor('.member-task__card') }),
     me('me-recovery-javascript-disabled', 'expired', {

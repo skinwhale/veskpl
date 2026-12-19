@@ -72,9 +72,8 @@ COPY --chown=node:node --from=build /app/src/content/giveaway-rules ./src/conten
 COPY --chown=node:node --from=build /app/src/content/giveaway-award-catalog.json ./src/content/giveaway-award-catalog.json
 COPY --chown=node:node --from=build /app/src/content/partner-countries.json ./src/content/partner-countries.json
 # E11.7-13: the partner digest, rendered by the maintenance worker, reads the
-# founder's note and the survey version its category counts use.
+# founder's note.
 COPY --chown=node:node --from=build /app/src/content/partner-digest-note.json ./src/content/partner-digest-note.json
-COPY --chown=node:node --from=build /app/src/server/survey/questions.ts ./src/server/survey/questions.ts
 # E11.7-16: the founder command (the app) and the renderer (the maintenance
 # worker) read the partner announcements validated at build.
 COPY --chown=node:node --from=build /app/src/content/partner-announcements ./src/content/partner-announcements

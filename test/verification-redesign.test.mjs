@@ -88,27 +88,6 @@ async function fixture() {
         createHash('sha256').update(otherToken).digest(),
       ],
     );
-    // E11.5-11q (founder-authorised 2026-11-10): the survey turns into its
-    // result for good once saved or skipped, so the skip runs on this third
-    // subscriber's own success page.
-    const skipSubscriberId = randomUUID();
-    const skipTokenId = randomUUID();
-    const skipToken = deriveEmailToken(
-      skipTokenId,
-      process.env.EMAIL_TOKEN_SECRET,
-    );
-    await database.query(
-      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status) VALUES ($1,$2,$2,'example.test','pending')",
-      [skipSubscriberId, 'verify-design-skip@example.test'],
-    );
-    await database.query(
-      "INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at) VALUES ($1,$2,$3,'verify','2099-01-01T00:00:00Z')",
-      [
-        skipTokenId,
-        skipSubscriberId,
-        createHash('sha256').update(skipToken).digest(),
-      ],
-    );
     // D-109 (founder decisions 2026-12-01): a member who verifies after the
     // first members, so not yet in wave 1. The order window is write-once and
     // assigned by verification itself, so the test seeds the members ahead of
@@ -136,7 +115,6 @@ async function fixture() {
       database,
       token,
       otherToken,
-      skipToken,
       notYetToken,
       subscriberId,
       async dispose() {
@@ -318,28 +296,7 @@ test('verification states, exact figures, native actions and flags render access
     const successHtml = await confirmation.content();
     assert.equal(await confirmation.locator('[data-referral-card]').count(), 1);
     assert.doesNotMatch(successHtml, /Tier \d|launch discount|90 days/u);
-    assert.equal(await confirmation.locator('input[value="ai"]').count(), 1);
-    assert.equal(
-      await confirmation.locator('input[value="apparel"]').count(),
-      0,
-    );
     const successUrl = confirmation.url();
-    const surveyButtons = await confirmation
-      .locator('[data-survey-form] button')
-      .evaluateAll((buttons) =>
-        buttons.map((button) => {
-          const style = globalThis.getComputedStyle(button);
-          return [
-            style.backgroundColor,
-            style.borderColor,
-            style.color,
-            style.fontSize,
-            style.fontWeight,
-            style.boxShadow,
-          ];
-        }),
-      );
-    assert.deepEqual(surveyButtons[0], surveyButtons[1]);
 
     const replay = await globalThis.fetch(
       'http://127.0.0.1:' + app.port + '/verify',
@@ -370,7 +327,7 @@ test('verification states, exact figures, native actions and flags render access
     );
     const revisedHtml = await revised.text();
     assert.doesNotMatch(revisedHtml, /Access wave/u);
-    for (const marker of ['data-copy-referral', 'data-survey-skip']) {
+    for (const marker of ['data-copy-referral']) {
       const tag = revisedHtml.match(
         new RegExp('<button[^>]*' + marker + '[^>]*>', 'u'),
       )?.[0];
@@ -487,42 +444,9 @@ test('verification states, exact figures, native actions and flags render access
       designWidths.length * designThemes.length * 3,
     );
     assert.ok(captures.every((capture) => capture.layoutIssues.length === 0));
-    await confirmation.locator('input[value="ai"]').check();
-    await confirmation.locator('input[value="weekly"]').check();
-    await confirmation
-      .locator('[data-survey-form] button[type="submit"]')
-      .click();
-    await confirmation.getByText('Your preferences are saved.').waitFor();
     assert.equal(confirmation.url(), successUrl);
     assert.ok(requests.every((host) => host === new URL(origin).host));
     await confirmation.close();
-    // Named rewrite (founder-authorised 2026-11-10): the skip runs on its own
-    // subscriber's success page, because a saved survey does not come back.
-    const skipping = await remote.browser.newPage();
-    const skipRequests = [];
-    skipping.on('request', (request) =>
-      skipRequests.push(new URL(request.url()).host),
-    );
-    await skipping.goto(
-      origin + '/verify?token=' + encodeURIComponent(data.skipToken),
-    );
-    await skipping.locator('.verification-confirm button').click();
-    await skipping.getByText('Your email address is verified.').waitFor();
-    const skipUrl = skipping.url();
-    await skipping.locator('input[value="ai"]').check();
-    await skipping.locator('[data-survey-skip]').click();
-    await skipping.getByText("Skipped. We won't ask again.").waitFor();
-    assert.equal(skipping.url(), skipUrl);
-    assert.ok(skipRequests.every((host) => host === new URL(origin).host));
-    await skipping.close();
-    const saved = await data.database.query(
-      "SELECT answers FROM survey_response WHERE subscriber_id=(SELECT id FROM subscriber WHERE email_normalised='verify-design@example.test')",
-    );
-    assert.deepEqual(saved.rows[0].answers, {
-      category_preference: ['ai'],
-      shopping_frequency: 'weekly',
-    });
-
     async function renderOther() {
       const response = await globalThis.fetch(
         'http://127.0.0.1:' + app.port + '/verify',
@@ -546,7 +470,6 @@ test('verification states, exact figures, native actions and flags render access
     const referralOffHtml = await renderOther();
     assert.doesNotMatch(referralOffHtml, /data-referral-card/u);
     assert.doesNotMatch(referralOffHtml, /Share your link/u);
-    assert.match(referralOffHtml, /<form[^>]*data-survey-form/u);
     // D-109 item 2: while referrals are paused, a member not yet in wave 1
     // gets no wave line and no route to it; the heading, its line and the
     // status link still render.
@@ -570,26 +493,21 @@ test('verification states, exact figures, native actions and flags render access
     assert.match(notYetOffHtml, /\/me\?t=/u);
 
     await data.database.query(
-      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('survey.enabled',false,'e11-5-07-test')",
-    );
-    await data.database.query(
       "UPDATE campaign_flag SET enabled=true WHERE key='referral.enabled'",
     );
     await app.stop();
     app = await startVerificationApp();
-    const surveyOffHtml = await renderOther();
-    assert.match(surveyOffHtml, /data-referral-card/u);
-    assert.doesNotMatch(surveyOffHtml, /<form[^>]*data-survey-form/u);
+    const referralOnHtml = await renderOther();
+    assert.match(referralOnHtml, /data-referral-card/u);
 
     await data.database.query(
       "UPDATE campaign_flag SET enabled=false WHERE key='referral.enabled'",
     );
     await app.stop();
     app = await startVerificationApp();
-    const bothOffHtml = await renderOther();
-    assert.doesNotMatch(bothOffHtml, /data-referral-card/u);
-    assert.doesNotMatch(bothOffHtml, /data-referral-progress/u);
-    assert.doesNotMatch(bothOffHtml, /<form[^>]*data-survey-form/u);
+    const referralOffAgainHtml = await renderOther();
+    assert.doesNotMatch(referralOffAgainHtml, /data-referral-card/u);
+    assert.doesNotMatch(referralOffAgainHtml, /data-referral-progress/u);
   } finally {
     await remote?.browser.close();
     await executeFile('docker', ['rm', '--force', browserContainer]).catch(

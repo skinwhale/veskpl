@@ -1,16 +1,13 @@
 import { emailCopy } from '../../copy/email.ts';
-import { verificationCopy } from '../../copy/verification.ts';
 import { formatSnapshotTimestamp } from '../../islands/leaderboard.ts';
 import { createPartnerDigestRepository } from '../db/partner-digest.ts';
 import { createPartnerLeaderboardRepository } from '../db/partner-leaderboard.ts';
 import type { DatabaseConnection } from '../db/pool.ts';
 import { emailLayoutCopy, emailTemplates } from '../email/template-copy.ts';
-import { pageCopy } from '../languages/copy.ts';
 import { formatLanguageDate } from '../languages/locale.ts';
 import type { PageLanguage } from '../languages/routes.ts';
 import type { TemplateRenderer } from '../email/service.ts';
 import { renderEmailDocument } from '../email/template-layout.ts';
-import { currentSurveyVersion } from '../survey/questions.ts';
 
 import { dashboardRecoveryPath } from './config.ts';
 import {
@@ -36,7 +33,6 @@ export interface PartnerDigestData {
     | { readonly kind: 'ranked'; readonly rank: number; readonly asOf: string }
     | { readonly kind: 'unranked'; readonly asOf: string }
     | { readonly kind: 'unavailable' };
-  readonly categories: Readonly<Record<string, number>>;
   readonly waitlistVerifiedInPeriod: number;
   readonly waitlistVerifiedTotal: number;
 }
@@ -65,10 +61,8 @@ export function partnerDigestData(connection: DatabaseConnection) {
     readonly start: Date;
     readonly end: Date;
   }): Promise<PartnerDigestData | null> => {
-    const counts = await createPartnerDigestRepository(connection).counts({
-      ...input,
-      surveyVersion: currentSurveyVersion,
-    });
+    const counts =
+      await createPartnerDigestRepository(connection).counts(input);
     if (counts === null) return null;
     const ranking = await createPartnerLeaderboardRepository(connection)
       .readOwnRank(counts.partner_id)
@@ -86,7 +80,6 @@ export function partnerDigestData(connection: DatabaseConnection) {
                 rank: ranking.rank,
                 asOf: ranking.as_of.toISOString(),
               },
-      categories: counts.categories,
       waitlistVerifiedInPeriod: counts.waitlist_verified_in_period,
       waitlistVerifiedTotal: counts.waitlist_verified_total,
     };
@@ -169,8 +162,6 @@ export function partnerDigestRenderer(
       status.searchParams.set('t', await token(statusTokenId));
       const copy = emailTemplates.partner_digest(language);
       const name = periodName(copy, range.label);
-      const survey = pageCopy(language, 'verification', { verificationCopy })
-        .verificationCopy.survey;
       return renderEmailDocument({
         from,
         to: email,
@@ -190,10 +181,6 @@ export function partnerDigestRenderer(
             copy.confirmedInPeriod(name, data.confirmedInPeriod),
             copy.confirmedTotal(data.confirmedTotal),
             rankLine(copy, data.rank, language),
-            copy.categories,
-            ...survey.categoryOptions.map(({ label, value }) =>
-              copy.category(label, data.categories[value] ?? 0),
-            ),
             copy.waitlistInPeriod(name, data.waitlistVerifiedInPeriod),
             copy.waitlistTotal(data.waitlistVerifiedTotal),
           ],

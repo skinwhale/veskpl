@@ -152,25 +152,6 @@ Astro.response.status =
                 </tbody>
               </table>
             )}
-            <table>
-              <caption>{copy.stats.survey}</caption>
-              <thead>
-                <tr>
-                  <>
-                    <th scope="col">{copy.stats.category}</th>
-                    <th scope="col">{copy.stats.responses}</th>
-                  </>
-                </tr>
-              </thead>
-              <tbody>
-                {content.categories.map(({ label, count }) => (
-                  <tr>
-                    <th scope="row">{label}</th>
-                    <td>{count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </section>
           <section
             class="dashboard__section"

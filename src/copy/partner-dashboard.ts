@@ -34,9 +34,6 @@ export const partnerDashboardCopy = {
     week: 'Week starting (UTC)',
     signups: 'Signups',
     noWeeks: 'You have no confirmed signups yet.',
-    survey: 'Survey categories among confirmed referrals',
-    category: 'Category',
-    responses: 'Responses',
   },
   leaderboard: {
     heading: 'Partner leaderboard',

@@ -208,10 +208,6 @@ export const partnersCopy = {
         `Vous n'avez pas de rang au classement des partenaires (situation au ${asOf}).`,
       rankUnavailable:
         'Le classement des partenaires est indisponible pour le moment.',
-      categories:
-        'Catégories du questionnaire parmi vos inscriptions confirmées\u00a0:',
-      category: (label: string, count: number) =>
-        `${label}\u00a0: ${count.toLocaleString('fr-FR')}`,
       waitlistInPeriod: (period: string, count: number) =>
         `Personnes ayant confirmé leur place sur la liste d'attente (${period})\u00a0: ${count.toLocaleString('fr-FR')}`,
       waitlistTotal: (count: number) =>

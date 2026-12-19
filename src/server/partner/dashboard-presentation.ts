@@ -1,5 +1,4 @@
 import { partnerDashboardCopy } from '../../copy/partner-dashboard.ts';
-import { verificationCopy } from '../../copy/verification.ts';
 import { formatSnapshotTimestamp } from '../../islands/leaderboard.ts';
 import { pageCopy } from '../languages/copy.ts';
 import { formatLanguageDate } from '../languages/locale.ts';
@@ -16,8 +15,6 @@ export function presentPartnerDashboard(
   const copy = pageCopy(context, 'partner-dashboard', {
     partnerDashboardCopy,
   }).partnerDashboardCopy;
-  const survey = pageCopy(context, 'verification', { verificationCopy })
-    .verificationCopy.survey;
   const count = (value: number) =>
     context === undefined || context.language === 'en'
       ? copy.count(value)
@@ -35,10 +32,6 @@ export function presentPartnerDashboard(
       { label: copy.stats.pending, count: count(row.pending) },
       { label: copy.stats.voided, count: count(row.voided) },
     ],
-    categories: survey.categoryOptions.map(({ label, value }) => ({
-      label,
-      count: count(row.categories[value] ?? 0),
-    })),
   };
 }
 

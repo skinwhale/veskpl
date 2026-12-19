@@ -13,8 +13,7 @@
 // - partners of each type and in each lifecycle status, from an unconfirmed
 //   application to an active, a paused, a terminated and a rejected partner;
 // - partner referrals by `/r/{CODE}` link and by typed code, with
-//   retroactive attribution, pending and voided partner referrals, survey
-//   answers for the dashboard's category breakdown, and the leaderboard.
+//   retroactive attribution, pending and voided partner referrals, and the leaderboard.
 //
 // The clock is the wall clock, strictly increasing, because the database
 // stamps creation times itself (`subscriber.created_at`, `audit_log.at`) and
@@ -56,8 +55,6 @@ import { createReferralService } from '../src/server/referral/service.ts';
 import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { normaliseEmail } from '../src/server/subscriber/normalise-email.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
-import { currentSurveyVersion } from '../src/server/survey/questions.ts';
-import { createSurveyService } from '../src/server/survey/service.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import {
@@ -94,16 +91,6 @@ export function assertLocalSeedTarget(
     );
   }
 }
-
-const surveyCategories = [
-  'ai',
-  'subscriptions',
-  'software',
-  'gift_cards',
-  'game_keys',
-  'game_top_ups',
-  'in_game_currency',
-] as const;
 
 export interface SeedLink {
   readonly label: string;
@@ -187,7 +174,6 @@ export async function seedPartnerProgramme(
   const complete = createVerificationCompletionService(database, {
     clock,
   });
-  const survey = createSurveyService(database, { clock, flags });
 
   let sequence = 0;
   const address = (role: string) => {
@@ -254,7 +240,6 @@ export async function seedPartnerProgramme(
   const member = async (role: string, marketing = false) =>
     verify(await signUp(role, null, marketing));
 
-  let surveyIndex = 0;
   /**
    * A friend who signs up through `code` and, unless pending, verifies. A
    * partner's link is `/r/{CODE}`, followed as a visitor follows it: an
@@ -285,20 +270,6 @@ export async function seedPartnerProgramme(
     );
     if (settings.pending === true) return { id: pending.id, verified: null };
     const verified = await verify(pending);
-    surveyIndex += 1;
-    const outcome = await survey({
-      token: verified.statusToken,
-      ipPrefixHash: prefix(),
-      version: currentSurveyVersion,
-      answers: {
-        category_preference: [
-          surveyCategories[surveyIndex % surveyCategories.length]!,
-        ],
-        shopping_frequency: 'monthly',
-      },
-    });
-    if (outcome !== 'saved')
-      throw new Error(`A sample survey answer ended ${outcome}.`);
     return { id: verified.id, verified };
   }
 

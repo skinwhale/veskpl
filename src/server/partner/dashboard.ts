@@ -9,7 +9,6 @@ import {
 import type { DatabasePool } from '../db/pool.ts';
 import { createRateLimitBucketRepository } from '../db/rate-limit-bucket.ts';
 import { withTransaction } from '../db/transaction.ts';
-import { currentSurveyVersion } from '../survey/questions.ts';
 import {
   deriveEmailToken,
   hashEmailToken,
@@ -185,7 +184,6 @@ export function createPartnerDashboardService(
       const row = await createPartnerDashboardRepository(database).read(
         hashEmailToken(bearer),
         clock(),
-        currentSurveyVersion,
       );
       if (
         row === null ||

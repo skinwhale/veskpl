@@ -11,7 +11,6 @@
 | `signup_had_ref` |
 | `admission_age_policy` |
 | `status` |
-| `category_preference` |
 | `source` |
 | `utm` |
 | `referral_code` |
@@ -40,8 +39,6 @@
 ## `referral_code`
 
 ## `partner`
-
-## `survey_response`
 
 ## `giveaway_entry`
 

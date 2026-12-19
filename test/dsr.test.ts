@@ -360,7 +360,7 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
     /erasure ledger requires an erased subscriber/,
   );
   await f.owner.execute({
-    text: `UPDATE subscriber SET category_preference=ARRAY['private-category'], source='private-source',
+    text: `UPDATE subscriber SET source='private-source',
       utm='{"campaign":"private-campaign"}', referral_code='private-code', giveaway_rules_version='private-rules', referred_by_id=$2,
       signup_ip_prefix_hash=decode(repeat('ab',32),'hex') WHERE id=$1`,
     values: [p.id, ref.id],
@@ -377,10 +377,6 @@ test('fulfilment removes personal fields and suppression, preserves confirmed re
   await f.owner.execute({
     text: `INSERT INTO suppression(email_normalised,reason,source) VALUES($1,'manual','test')`,
     values: [p.email],
-  });
-  await f.owner.execute({
-    text: `INSERT INTO survey_response(id,subscriber_id,version,answers) VALUES($1,$2,'v1',$3::jsonb)`,
-    values: [randomUUID(), p.id, JSON.stringify({ personal: p.email })],
   });
   await request(f.app, e.service, p.id);
   assert.equal(await e.service.run(), 1);
@@ -846,18 +842,6 @@ test('export covers each modelled subject table and never includes the other ref
     text: "INSERT INTO referral_edge(id,referrer_id,referred_id,state) VALUES($1,$2,$3,'confirmed')",
     values: [randomUUID(), other.id, p.id],
   });
-  await f.owner.execute({
-    text: `INSERT INTO survey_response(id,subscriber_id,version,answers)
-      VALUES($1,$2,'subject-v1',$3::jsonb),($4,$5,'other-v1',$6::jsonb)`,
-    values: [
-      randomUUID(),
-      p.id,
-      JSON.stringify({ preference: 'subject-choice' }),
-      randomUUID(),
-      other.id,
-      JSON.stringify({ preference: 'other-choice' }),
-    ],
-  });
   const ownHandle = createHash('sha256')
     .update(p.id)
     .digest('base64url')
@@ -917,12 +901,6 @@ test('export covers each modelled subject table and never includes the other ref
   assert.equal(parts.join('').includes(other.email), false);
   assert.equal(parts.join('').includes(otherHandle), false);
   const exportedRows = parts.map((part) => JSON.parse(part));
-  assert.deepEqual(
-    exportedRows
-      .filter((row) => row.table === 'survey_response')
-      .map((row) => ({ version: row.data.version, answers: row.data.answers })),
-    [{ version: 'subject-v1', answers: { preference: 'subject-choice' } }],
-  );
   const relatedFlag = exportedRows.find(
     (row) => row.table === 'fraud_flag' && row.data.id === relatedFlagId,
   );

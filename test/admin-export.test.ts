@@ -78,23 +78,21 @@ async function subscriber(
   options?: {
     readonly consent?: boolean;
     readonly source?: string;
-    readonly category?: readonly string[];
   },
 ): Promise<string> {
   const id = randomUUID();
   await owner.execute({
     text: `INSERT INTO subscriber (
       id, email, email_normalised, email_domain, status, referral_code, confirmed_referrals,
-      category_preference, source, marketing_consent_at,
+      source, marketing_consent_at,
       marketing_consent_version, marketing_consent_source) VALUES (
-      $1,$2,$2,'example.test',$3,$4,4,$5,$6,$7,$8,$9
+      $1,$2,$2,'example.test',$3,$4,4,$5,$6,$7,$8
     )`,
     values: [
       id,
       email,
       status,
       status === 'verified' ? `REF${id.slice(0, 8)}` : null,
-      options?.category ?? ['skin', 'hair'],
       options?.source ?? 'referral',
       options?.consent ? instant : null,
       options?.consent ? 'v1' : null,
@@ -126,7 +124,7 @@ async function throughAuthentication(
   );
 }
 
-test('CSV columns match the documented handoff payload and encode nullable, array and quoted fields', async () => {
+test('CSV columns match the documented handoff payload and encode nullable and quoted fields', async () => {
   assert.deepEqual(
     adminRouteRegistry.find(
       (route) => route.pathname === '/api/admin/export.csv',
@@ -135,7 +133,7 @@ test('CSV columns match the documented handoff payload and encode nullable, arra
   );
   assert.equal(
     csvHeader(),
-    'email,email_normalised,referral_code,confirmed_referrals,category_preference,source,marketing_consent_at,marketing_consent_version,marketing_consent_source\r\n',
+    'email,email_normalised,referral_code,confirmed_referrals,source,marketing_consent_at,marketing_consent_version,marketing_consent_source\r\n',
   );
   const model = await readFile(
     new URL('../test/fixtures/legacy/admin-csv-columns.txt', import.meta.url),
@@ -161,13 +159,12 @@ test('CSV columns match the documented handoff payload and encode nullable, arra
       email_normalised: 'case@example.test',
       referral_code: 'REFCODE',
       confirmed_referrals: 4,
-      category_preference: ['skin', 'hair'],
       source: 'source,"quoted"',
       marketing_consent_at: instant,
       marketing_consent_version: 'v1',
       marketing_consent_source: 'signup',
     }),
-    'case@example.test,case@example.test,REFCODE,4,"[""skin"",""hair""]","source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup\r\n',
+    'case@example.test,case@example.test,REFCODE,4,"source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup\r\n',
   );
 });
 

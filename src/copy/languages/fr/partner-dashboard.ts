@@ -36,9 +36,6 @@ export const partnerDashboardCopy = {
     week: 'Début de semaine (UTC)',
     signups: 'Inscriptions',
     noWeeks: "Vous n'avez encore aucune inscription confirmée.",
-    survey: 'Catégories du questionnaire parmi les parrainages confirmés',
-    category: 'Catégorie',
-    responses: 'Réponses',
   },
   leaderboard: {
     heading: 'Classement des partenaires',

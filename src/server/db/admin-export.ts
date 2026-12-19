@@ -9,7 +9,6 @@ export interface AdminExportRow {
   readonly email_normalised: string;
   readonly referral_code: string | null;
   readonly confirmed_referrals: number;
-  readonly category_preference: string[] | null;
   readonly source: string | null;
   readonly marketing_consent_at: Date | null;
   readonly marketing_consent_version: string | null;
@@ -84,7 +83,7 @@ function exportPage(
   return connection.list<AdminExportRow>(
     {
       text: `SELECT s.id, s.email, s.email_normalised,
-          s.referral_code, s.confirmed_referrals, s.category_preference,
+          s.referral_code, s.confirmed_referrals,
           s.source, s.marketing_consent_at, s.marketing_consent_version,
           s.marketing_consent_source
         FROM subscriber s

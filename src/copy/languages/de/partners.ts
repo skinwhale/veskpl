@@ -209,9 +209,6 @@ export const partnersCopy = {
       unranked: (asOf: string) =>
         `Du hast keinen Rang in der Partner-Rangliste (Stand: ${asOf}).`,
       rankUnavailable: 'Die Partner-Rangliste ist gerade nicht verfügbar.',
-      categories: 'Umfragekategorien unter deinen bestätigten Anmeldungen:',
-      category: (label: string, count: number) =>
-        `${label}: ${count.toLocaleString('de-DE')}`,
       waitlistInPeriod: (period: string, count: number) =>
         `Personen, die ihren Platz auf der Warteliste bestätigt haben (${period}): ${count.toLocaleString('de-DE')}`,
       waitlistTotal: (count: number) =>

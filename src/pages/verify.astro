@@ -1,6 +1,5 @@
 ---
 import { verificationCopy as englishVerificationCopy } from '../copy/verification.ts';
-import { surveyCopy as englishSurveyCopy } from '../copy/survey.ts';
 import { resendVerificationCopy as englishResendVerificationCopy } from '../copy/resend-verification.ts';
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
@@ -17,7 +16,6 @@ import {
   createVerificationCompletionService,
   type VerificationCompletion,
 } from '../server/verification/complete.ts';
-import { currentSurveyVersion } from '../server/survey/questions.ts';
 import { createAnalyticsService } from '../server/analytics/service.ts';
 import {
   hoursToVerifyBucket,
@@ -32,9 +30,6 @@ const { verificationCopy } = pageCopy(
   'verification',
   { verificationCopy: englishVerificationCopy },
 );
-const { surveyCopy } = pageCopy(Astro.locals.pageLanguage, 'survey', {
-  surveyCopy: englishSurveyCopy,
-});
 const { resendVerificationCopy } = pageCopy(
   Astro.locals.pageLanguage,
   'resend-verification',
@@ -49,7 +44,6 @@ let completion: VerificationCompletion = {
   referralCode: null,
   referralStatus: null,
   statusToken: null,
-  surveyCompleted: false,
 };
 let submitted = false;
 let referralEnabled = false;
@@ -93,10 +87,6 @@ if (Astro.request.method === 'POST') {
 }
 const completed =
   completion.outcome === 'verified' || completion.outcome === 'already';
-const surveyEnabled =
-  completed && !completion.surveyCompleted
-    ? await getFlagService().isEnabled('survey.enabled')
-    : false;
 const referralUrl =
   referralEnabled && completion.referralStatus !== null
     ? new URL(completion.referralStatus.referralLink)
@@ -127,7 +117,6 @@ const statusUrl =
         ),
         Astro.url,
       );
-const showSurvey = surveyEnabled && statusUrl !== null;
 const showConfirmation = !submitted && token !== '';
 const turnstileSiteKey = getConfig().turnstileSiteKey;
 ---
@@ -176,7 +165,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
             class:list={[
               'verification-success',
               referralParts !== null && 'verification-success--referral',
-              showSurvey && 'verification-success--survey',
             ]}
           >
             <div class="verification-hero">
@@ -294,127 +282,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
                   </div>
                 </Card>
               </div>
-            ) : null}
-
-            {showSurvey ? (
-              <Card
-                class="verification-survey-card"
-                aria-labelledby="verification-survey-title"
-              >
-                <h2
-                  class="verification-card-title"
-                  id="verification-survey-title"
-                >
-                  {verificationCopy.survey.heading}
-                </h2>
-                <form
-                  action="/api/survey"
-                  class="verification-survey"
-                  data-survey-form
-                  data-unavailable-message={surveyCopy.unavailable}
-                  method="post"
-                >
-                  <LanguageField />
-                  <input
-                    name="token"
-                    type="hidden"
-                    value={completion.statusToken}
-                  />
-                  <input
-                    name="version"
-                    type="hidden"
-                    value={currentSurveyVersion}
-                  />
-                  <div class="verification-survey__fields" data-survey-fields>
-                    <fieldset class="verification-question">
-                      <legend>{verificationCopy.survey.categoryLabel}</legend>
-                      <div class="verification-chips">
-                        {verificationCopy.survey.categoryOptions.map(
-                          (option) => (
-                            <label class="verification-choice">
-                              <input
-                                name="category_preference"
-                                type="checkbox"
-                                value={option.value}
-                              />
-                              <span class="verification-chip">
-                                <Icon
-                                  name="check"
-                                  size="sm"
-                                  class="verification-option__check"
-                                />
-                                <span>{option.label}</span>
-                              </span>
-                            </label>
-                          ),
-                        )}
-                      </div>
-                    </fieldset>
-                    <fieldset class="verification-question">
-                      <legend>{verificationCopy.survey.frequencyLabel}</legend>
-                      <div class="verification-segments">
-                        {verificationCopy.survey.frequencyOptions.map(
-                          (option) => (
-                            <label class="verification-choice">
-                              <input
-                                name="shopping_frequency"
-                                type="radio"
-                                value={option.value}
-                              />
-                              <span class="verification-segment">
-                                <Icon
-                                  name="check"
-                                  size="sm"
-                                  class="verification-option__check"
-                                />
-                                <span>{option.label}</span>
-                              </span>
-                            </label>
-                          ),
-                        )}
-                      </div>
-                    </fieldset>
-                  </div>
-                  <div
-                    class="verification-survey-result"
-                    data-survey-result
-                    tabindex="-1"
-                  >
-                    <Icon
-                      name="check-circle"
-                      size="base"
-                      class="verification-survey-result__icon verification-survey-result__icon--saved"
-                    />
-                    <Icon
-                      name="check"
-                      size="base"
-                      class="verification-survey-result__icon verification-survey-result__icon--skipped"
-                    />
-                    <Icon
-                      name="alert-circle"
-                      size="base"
-                      class="verification-survey-result__icon verification-survey-result__icon--error"
-                    />
-                    <p aria-live="polite" data-survey-status />
-                  </div>
-                  <div class="verification-survey-actions" data-survey-fields>
-                    <Button
-                      class="verification-keep"
-                      type="submit"
-                      variant="secondary"
-                    >
-                      {verificationCopy.survey.submit}
-                    </Button>
-                    <Button
-                      class="verification-keep"
-                      variant="secondary"
-                      data-survey-skip
-                    >
-                      {verificationCopy.survey.skip}
-                    </Button>
-                  </div>
-                </form>
-              </Card>
             ) : null}
 
             {statusUrl !== null ? (
@@ -644,92 +511,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       });
     }
   }
-
-  const surveyForm = document.querySelector('[data-survey-form]');
-  if (surveyForm instanceof HTMLFormElement) {
-    // Saving or skipping fades the questions out over their transition, then
-    // the result takes their place (founder decision 2026-11-10).
-    const leaveQuestions = () => {
-      if (typeof getComputedStyle !== 'function') return Promise.resolve();
-      const fields = [...surveyForm.querySelectorAll('[data-survey-fields]')];
-      const longest = Math.max(
-        0,
-        ...fields.flatMap((field) =>
-          getComputedStyle(field).transitionProperty === 'none'
-            ? []
-            : getComputedStyle(field)
-                .transitionDuration.split(',')
-                .map(
-                  (value) =>
-                    Number.parseFloat(value) *
-                    (/(?<!m)s$/u.test(value.trim()) ? 1000 : 1),
-                ),
-        ),
-      );
-      if (!(longest > 0)) return Promise.resolve();
-      surveyForm.dataset.surveyState = 'leaving';
-      return new Promise((resolve) => {
-        fields[0]?.addEventListener('transitionend', () => resolve(), {
-          once: true,
-        });
-        globalThis.setTimeout(resolve, longest * 2);
-      });
-    };
-    const skip = surveyForm.querySelector('[data-survey-skip]');
-    if (skip instanceof HTMLButtonElement) {
-      skip.addEventListener('click', () => {
-        for (const input of surveyForm.querySelectorAll(
-          'input[type="checkbox"], input[type="radio"]',
-        )) {
-          if (input instanceof HTMLInputElement) input.checked = false;
-        }
-        surveyForm.requestSubmit();
-      });
-    }
-    surveyForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const submit = surveyForm.querySelector('[type="submit"]');
-      const status = surveyForm.querySelector('[data-survey-status]');
-      if (
-        !(submit instanceof HTMLButtonElement) ||
-        !(status instanceof HTMLElement)
-      )
-        return;
-
-      submit.disabled = true;
-      if (skip instanceof HTMLButtonElement) skip.disabled = true;
-      surveyForm.dataset.surveyState = '';
-      status.textContent = '';
-      let state = 'error';
-      let message = surveyForm.dataset.unavailableMessage ?? '';
-      try {
-        const response = await fetch(surveyForm.action, {
-          body: new FormData(surveyForm),
-          method: 'POST',
-        });
-        const payload = await response.json();
-        if (response.ok) {
-          state = payload.status === 'skipped' ? 'skipped' : 'saved';
-          message = payload.message;
-        } else {
-          state = payload.error?.code === 'invalid_input' ? 'invalid' : 'error';
-          message = payload.error?.message ?? message;
-        }
-      } catch {
-        // The unavailable message stands.
-      }
-      if (state === 'saved' || state === 'skipped') await leaveQuestions();
-      surveyForm.dataset.surveyState = state;
-      status.textContent = message;
-      submit.disabled = false;
-      if (skip instanceof HTMLButtonElement) skip.disabled = false;
-      if (state === 'saved' || state === 'skipped') {
-        const result = surveyForm.querySelector('[data-survey-result]');
-        if (result instanceof HTMLElement)
-          result.focus?.({ preventScroll: true });
-      }
-    });
-  }
 </script>
 
 <style>
@@ -739,7 +520,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     it is the 12-column split: the text in columns 1–6 and its picture from
     column 7, top-aligned. The confirm and invalid states are a task card
     beside a drawn panel; the success state is the verified text beside the
-    referral card on its panel, then the survey and the status card. Below
+    referral card on its panel, then the status card. Below
     64rem everything stacks, the text first.
   */
   /* The page sets its own rhythm: it takes back the shell's main padding,
@@ -811,7 +592,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   /* Notices (E11.5-11j): 16px padding, radius 8, a 12px gap between the
      20px icon and the 14/20 500 text. */
   .verification-notice,
-  .verification-survey-result,
   .verification-copy-result {
     display: flex;
     gap: var(--space-1-5);
@@ -821,8 +601,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     line-height: var(--leading-1);
   }
 
-  .verification-notice,
-  .verification-survey-result {
+  .verification-notice {
     padding: var(--space-2);
     color: var(--ink);
     background-color: var(--surface);
@@ -831,7 +610,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   }
 
   .verification-notice :global(.icon),
-  .verification-survey-result :global(.icon),
   .verification-copy-result :global(.icon) {
     color: var(--ink-600);
   }
@@ -842,8 +620,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   }
 
   @media (forced-colors: active) {
-    .verification-notice,
-    .verification-survey-result {
+    .verification-notice {
       outline: var(--border-thin) solid currentColor;
       outline-offset: calc(var(--border-thin) * -1);
     }
@@ -855,14 +632,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     [data-resend-result='success'],
     [data-resend-result='error']
   ),
-  .verification-copy-result:not([data-copy-result='failed']),
-  .verification-survey:not(
-      [data-survey-state='saved'],
-      [data-survey-state='skipped'],
-      [data-survey-state='error'],
-      [data-survey-state='invalid']
-    )
-    .verification-survey-result {
+  .verification-copy-result:not([data-copy-result='failed']) {
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -872,8 +642,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   /* The clipped regions are boxed inside their card or form, so a message
      never overflows the 1px box the layout checks would read as clipped. */
   .verification-task :global(.verification-task__card),
-  .verification-success :global([data-referral-card]),
-  .verification-survey {
+  .verification-success :global([data-referral-card]) {
     position: relative;
   }
 
@@ -1130,252 +899,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     margin-block-start: var(--space-1);
   }
 
-  /* ---- the survey: chips (multi-select) and segments (single-select) ---- */
-  :global(.verification-survey-card) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .verification-survey {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .verification-survey__fields {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .verification-survey__fields,
-  .verification-survey-actions {
-    transition-property: opacity;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
-  }
-
-  .verification-survey[data-survey-state='leaving'] [data-survey-fields] {
-    opacity: 0;
-  }
-
-  .verification-survey[data-survey-state='saved'] [data-survey-fields],
-  .verification-survey[data-survey-state='skipped'] [data-survey-fields] {
-    display: none;
-  }
-
-  .verification-question {
-    min-inline-size: 0;
-    margin: var(--space-0);
-    margin-block-start: var(--space-3);
-    padding: var(--space-0);
-    border: 0;
-  }
-
-  .verification-question legend {
-    padding: var(--space-0);
-    font-size: var(--step-1);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-1);
-  }
-
-  .verification-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin-block-start: var(--space-1-5);
-  }
-
-  /* Each option is a label holding the native input, transparent over the
-     shape it draws (its next sibling), so the target is the drawn shape,
-     keyboard focus lands on a real control, and the focus ring is on the
-     shape (E11.5-11i's focus walk reads it there). */
-  .verification-choice {
-    position: relative;
-    display: inline-grid;
-    cursor: pointer;
-  }
-
-  .verification-choice input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    margin: var(--space-0);
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .verification-chip,
-  .verification-segment {
-    display: inline-flex;
-    gap: var(--space-0-75);
-    align-items: center;
-    font-size: var(--step-1);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-1);
-    transition-property: background-color, box-shadow, color;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
-  }
-
-  .verification-chip :global(.verification-option__check),
-  .verification-segment :global(.verification-option__check) {
-    display: none;
-  }
-
-  input:checked + .verification-chip :global(.verification-option__check),
-  input:checked + .verification-segment :global(.verification-option__check) {
-    display: block;
-  }
-
-  .verification-chip :global(.verification-option__check path),
-  .verification-segment :global(.verification-option__check path) {
-    stroke-width: var(--stroke-heavy);
-  }
-
-  /* One line at every width the canvas draws; below 390px a long label
-     wraps inside its chip or segment rather than overflowing it. */
-  .verification-chip {
-    min-block-size: var(--tap-min);
-    padding-inline: var(--space-2);
-    color: var(--ink);
-    background-color: var(--surface);
-    border-radius: var(--radius-pill);
-    box-shadow: var(--inset-line), var(--edge);
-  }
-
-  .verification-choice:hover > .verification-chip {
-    box-shadow: var(--inset-strong), var(--edge);
-  }
-
-  input:checked + .verification-chip {
-    padding-inline-start: var(--space-1-5);
-    color: var(--paper);
-    font-weight: var(--weight-semibold);
-    background-color: var(--ink);
-    box-shadow: none;
-  }
-
-  input:focus-visible + .verification-chip {
-    outline: var(--focus-width) solid var(--coral);
-    outline-offset: var(--focus-offset);
-  }
-
-  .verification-segments {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-0-5);
-    margin-block-start: var(--space-1-5);
-    padding: var(--space-0-5);
-    background-color: var(--wash);
-    border-radius: var(--radius-card);
-  }
-
-  .verification-segments .verification-choice {
-    display: grid;
-  }
-
-  .verification-segment {
-    justify-content: center;
-    min-block-size: var(--tap-min);
-    text-align: center;
-    padding-inline: var(--space-1-5);
-    color: var(--ink-600);
-    border-radius: var(--radius-control);
-  }
-
-  .verification-choice:hover > .verification-segment {
-    color: var(--ink);
-  }
-
-  input:checked + .verification-segment {
-    color: var(--ink);
-    font-weight: var(--weight-semibold);
-    background-color: var(--surface);
-    box-shadow: var(--shadow-1), var(--edge);
-  }
-
-  input:focus-visible + .verification-segment {
-    outline: var(--focus-width) solid var(--coral);
-    outline-offset: var(--space-0);
-  }
-
-  @media (forced-colors: active) {
-    input:checked + .verification-chip,
-    input:checked + .verification-segment {
-      outline: var(--border-strong) solid Highlight;
-    }
-  }
-
-  /* The result: the saved line, the skipped line, an error notice above the
-     actions, or an invalid-option message under its question. */
-  .verification-survey-result {
-    margin-block-start: var(--space-3);
-  }
-
-  .verification-survey-result:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
-    outline-offset: var(--focus-offset);
-  }
-
-  .verification-survey-result :global(.verification-survey-result__icon) {
-    display: none;
-  }
-
-  .verification-survey[data-survey-state='saved']
-    :global(.verification-survey-result__icon--saved),
-  .verification-survey[data-survey-state='skipped']
-    :global(.verification-survey-result__icon--skipped),
-  .verification-survey[data-survey-state='error']
-    :global(.verification-survey-result__icon--error),
-  .verification-survey[data-survey-state='invalid']
-    :global(.verification-survey-result__icon--error) {
-    display: block;
-  }
-
-  .verification-survey[data-survey-state='saved']
-    :global(.verification-survey-result__icon--saved) {
-    color: var(--success-icon);
-  }
-
-  .verification-survey[data-survey-state='skipped']
-    .verification-survey-result {
-    background-color: var(--wash);
-    box-shadow: none;
-  }
-
-  .verification-survey[data-survey-state='error'] .verification-survey-result {
-    box-shadow: var(--inset-error);
-  }
-
-  .verification-survey[data-survey-state='error']
-    :global(.verification-survey-result__icon--error),
-  .verification-survey[data-survey-state='invalid']
-    :global(.verification-survey-result__icon--error) {
-    color: var(--error);
-  }
-
-  .verification-survey[data-survey-state='invalid']
-    .verification-survey-result {
-    gap: var(--space-1);
-    margin-block-start: var(--space-1);
-    padding: var(--space-0);
-    color: var(--error-text);
-    font-weight: var(--weight-semibold);
-    background-color: transparent;
-    box-shadow: none;
-  }
-
-  .verification-survey-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-1);
-    margin-block-start: var(--space-4);
-  }
-
-  .verification-survey-actions :global(.button) {
-    inline-size: 100%;
-  }
-
   /* ---- the status card ---- */
   :global(.verification-status) {
     display: flex;
@@ -1389,8 +912,8 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
 
   /* ---- motion and finish (E11.5-11q) ----
      The success tile fades in as its check draws. The heading, confirmation
-     line and referral card rise at full opacity. The survey and status
-     cards are at rest from first paint (E11.9 design rule 5). */
+     line and referral card rise at full opacity. The status
+     card is at rest from first paint (E11.9 design rule 5). */
   @media (prefers-reduced-motion: no-preference) {
     :global(.verification-check path) {
       stroke-dasharray: 1;
@@ -1401,21 +924,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       animation-fill-mode: backwards;
     }
 
-    .verification-survey-result {
-      transition-property: opacity;
-      transition-duration: var(--duration-base);
-      transition-timing-function: var(--ease-out);
-    }
-
-    @starting-style {
-      .verification-survey[data-survey-state='saved']
-        .verification-survey-result,
-      .verification-survey[data-survey-state='skipped']
-        .verification-survey-result {
-        opacity: 0;
-      }
-    }
-
     @keyframes verification-check-draw {
       from {
         stroke-dashoffset: 1;
@@ -1424,11 +932,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .verification-copy__face,
-    .verification-chip,
-    .verification-segment,
-    .verification-survey__fields,
-    .verification-survey-actions {
+    .verification-copy__face {
       transition-property: none;
     }
   }
@@ -1476,35 +980,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       inline-size: auto;
     }
 
-    .verification-segments {
-      display: inline-grid;
-      grid-template-columns: repeat(4, auto);
-    }
-
-    .verification-chip {
-      min-block-size: var(--tile-size);
-    }
-
-    .verification-chip,
-    .verification-segment {
-      white-space: nowrap;
-    }
-
-    .verification-segment {
-      min-block-size: calc(var(--space-4) + var(--space-0-5));
-      padding-inline: var(--space-2);
-    }
-
-    .verification-survey-actions {
-      display: flex;
-      flex-wrap: wrap;
-    }
-
-    .verification-survey-actions :global(.button) {
-      inline-size: auto;
-      min-inline-size: calc(var(--space-10) * 2);
-    }
-
     :global(.verification-status) {
       flex-direction: row;
       align-items: center;
@@ -1550,12 +1025,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       min-block-size: 100%;
     }
 
-    /* Two split rows. The first is the verified text beside its picture,
-       the referral card on its panel; the second is the survey beside the
-       status card, under the taller of the two above. With referrals paused
-       the survey is the picture and the status card follows the text; with
-       the survey off or answered the status card follows the text; with
-       neither, the status card stands beside the text. */
     .verification-success {
       row-gap: var(--space-3);
       align-items: start;
@@ -1572,33 +1041,9 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
 
     .verification-success > .verification-referral-panel,
     .verification-success:not(.verification-success--referral)
-      > :global(.verification-survey-card),
-    .verification-success:not(.verification-success--referral):not(
-        .verification-success--survey
-      )
       > :global(.verification-status) {
       grid-column: 7 / span 6;
       grid-row: 1;
-    }
-
-    /* The second row is one height: the status card takes the survey's,
-       with its button at the foot. */
-    .verification-success--referral.verification-success--survey
-      > :global(.verification-status) {
-      grid-column: 7 / span 6;
-      align-self: stretch;
-      justify-content: space-between;
-    }
-
-    /* The half column is narrowest at 1024px: the segments take two rows,
-       and a long label wraps rather than overflowing. */
-    .verification-segments {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .verification-segment {
-      white-space: normal;
     }
 
     :global(.verification-status) {
@@ -1607,20 +1052,10 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     }
   }
 
-  /* From 80rem the half column holds the four segments in one row, and the
-     referral panel takes its full 48px inset. */
+  /* From 80rem the referral panel takes its full inset. */
   @media (min-width: 80rem) {
     .verification-referral-panel {
       padding: var(--space-6);
-    }
-
-    .verification-segments {
-      display: inline-grid;
-      grid-template-columns: repeat(4, auto);
-    }
-
-    .verification-segment {
-      white-space: nowrap;
     }
   }
 </style>
