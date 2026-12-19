@@ -62,11 +62,15 @@ async function assertPortTargets(directory) {
 }
 
 async function withFixture(run) {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-content-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-content-'));
   try {
     await mkdir(join(root, 'src', 'content'), { recursive: true });
     await mkdir(join(root, 'src', 'pages'), { recursive: true });
     await mkdir(join(root, 'config'));
+    await cp(
+      join(projectRoot, 'config', 'campaign.json'),
+      join(root, 'config', 'campaign.json'),
+    );
     await writeFile(join(root, 'config', 'languages.json'), '[]\n');
     await mkdir(join(root, 'src', 'server', 'giveaway'), {
       recursive: true,
