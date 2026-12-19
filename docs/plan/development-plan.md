@@ -891,9 +891,9 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Depends on:** E4-01, E4-02 · **Blocked by:** —
 **References:** [BG §7.4] · main OQ-21 (answered 2026-12-19) · [`../verification/VF-02-steam-profile-and-limited-accounts.md`](../verification/VF-02-steam-profile-and-limited-accounts.md) · CI-011, CI-194
 **Goal:** the site shows the member's Steam persona and avatar, refuses to join a Steam account that has no community profile, and fixes Giveaway eligibility at joining from the limited-account check, using Velskins' own key only.
-**Scope in:** `SteamProfileProvider` in `src/server/steam/`: persona, avatar URL and `profilestate` from `ISteamUser/GetPlayerSummaries/v2`, ban flags from `ISteamUser/GetPlayerBans/v1`, the limited flag from the community XML page (VF-02); fetch at sign-in and at most once per `steam.profileRefreshHours`; avatar proxied and cached on the origin, never hot-linked from a page view; the joining gate between Steam sign-in (E4-01) and the e-mail step (E4-02), with its copy; storage on `subscriber`; `contact.email` set to `support@velskins.com` in `config/campaign.json`.
+**Scope in:** `SteamProfileProvider` in `src/server/steam/`: persona, avatar URL and `profilestate` from `ISteamUser/GetPlayerSummaries/v2`, ban flags from `ISteamUser/GetPlayerBans/v1`, the limited flag from the community XML page (VF-02); fetch at sign-in and at most once per `steam.profileRefreshHours`; avatar proxied and cached on the origin, never hot-linked from a page view; persona and avatar in the signed-in header and on `/me` (design spec §4.1, §5), in place of the "Signed in" that E5-01 and E5-14 show until this ticket is done. E4-03 runs after GATE-4 (register order), so it adds them to the header, `/me` and the join block as E5-01, E5-14 and E4-02 left them, with the existing tokens, primitives and copy layer, and restyles nothing *(decided by the tech lead: settled by this entry's Goal, design spec §4.1 and §5, E5-14's Scope in and the register order)*; the joining gate between Steam sign-in (E4-01) and the e-mail step (E4-02), with its copy; storage on `subscriber`; `contact.email` set to `support@velskins.com` in `config/campaign.json`.
 **Scope out:** using the eligibility for entries (E4-07); the ban flags' effect (PL-OQ-06 (d)); the winner review (E4-09).
-**Files:** `src/server/steam/profile.ts`, `src/server/db/subscriber.ts`, migration, `src/pages/images/avatar/[id].ts` (new), `src/layouts/BaseLayout.astro` (signed-in header), `src/islands/JoinBlock.astro`, `src/islands/join-block.ts`, `src/copy/join.ts`, `config/campaign.json`.
+**Files:** `src/server/steam/profile.ts`, `src/server/db/subscriber.ts`, migration, `src/pages/images/avatar/[id].ts` (new), `src/layouts/BaseLayout.astro` (signed-in header), `src/pages/me.astro` (persona and avatar), `src/islands/JoinBlock.astro`, `src/islands/join-block.ts`, `src/copy/join.ts`, `config/campaign.json`.
 **Build:** per the founder decisions below and VF-02's "What E4-03 should do".
 **Security:** key from the environment, never logged; every response validated with Zod (JSON) or parsed strictly (XML); the XML request always carries a unique parameter (VF-02 finding 10); a Steam failure never blocks sign-in or joining (decision 4).
 **Acceptance criteria:**
@@ -1334,7 +1334,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §5 · CI-030, CI-056, CI-057, CI-059
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the signed-in member's page.
-**Scope in:** persona (when E4-03 is done; otherwise "Signed in"), e-mail status and resend, referral link and completed referrals, marketing toggle, leave the waitlist with confirmation, DSR links, sign-out. The entries checklist is added by E5-07.
+**Scope in:** "Signed in" where the persona goes; E4-03, which runs after this ticket, puts the persona and avatar there *(decided by the tech lead: settled by the register order and E4-03's Scope in)*; e-mail status and resend, referral link and completed referrals, marketing toggle, leave the waitlist with confirmation, DSR links, sign-out. The entries checklist is added by E5-07.
 **Scope out:** entries (E5-07).
 **Files:** `src/pages/me.astro`, `src/copy/member-status.ts`, `src/server/referral/status-presentation.ts`.
 **Build:** per the design spec.
@@ -1696,10 +1696,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E10-04 — Load and capacity check
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** — · **Area:** operations
 **Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** E4-02, E5-02 · **Blocked by:** —
+**Depends on:** E4-02, E4-03, E5-02 *(decided by the tech lead: settled by E4-03's Scope in, which adds Steam Web API and community XML calls to sign-in, and this entry's Security line, which never lets the load run reach Steam)* · **Blocked by:** —
 **References:** CI-201, CI-216
 **Goal:** know the sign-in and e-mail-step capacity of the production-shaped stack.
-**Scope in:** the copied load scripts renamed and pointed at the Steam flow with a stubbed OpenID provider; waiting room kept; results recorded.
+**Scope in:** the copied load scripts renamed and pointed at the Steam flow with a stubbed OpenID provider and a stubbed Steam profile provider (E4-03); waiting room kept; results recorded.
 **Scope out:** choosing hardware.
 **Files:** `scripts/load/*`, `scripts/chaos/*`, `docs/testing/E10-04-load.md` (new).
 **Build:** —

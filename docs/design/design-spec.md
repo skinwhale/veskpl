@@ -81,7 +81,7 @@ Sections in this order. Each subsection gives: mock-up screen, ticket, purpose, 
 ### 4.1 Header and navigation — mock-up 01 (top), ticket E5-01
 
 - **Content:** wordmark (PL-OQ-11) with descriptor "CS2 P2P marketplace"; links: How it works (`#how-joining`), Giveaway (`#giveaway`), Referrals (`#referrals`), Partners (`/partners`), Fees (`#comparison`), FAQ (`#faq`); secondary button "Sign in with Steam" (signed out) or the member's Steam persona and avatar with a link to `/me` (signed in, E4-01/E4-03); primary button "Join the waitlist" (scrolls to the join block); under the buttons the required line "Verify the exact URL: velskins.com" with a lock icon (BG §2.5).
-- **Data:** persona and avatar from the member session (E4-03); hidden until OQ-21 is answered (the button reads "Signed in" then).
+- **Data:** persona and avatar from the member session, added by E4-03 after E5-01; until then the button reads "Signed in".
 - **Responsive:** below `lg` the links collapse into a menu button (`aria-expanded`, focus trapped while open, Escape closes). Header is sticky, Ink-900 at 92 % with a 1 px Ink-600 bottom line.
 - **Copy keys:** `layout.nav.*`, `layout.header.verifyUrl`, `layout.header.signIn`, `layout.header.join`.
 
@@ -228,7 +228,7 @@ All use the shell (§4.1, §4.14). Tickets E5-14, E5-15, E5-16.
 
 | Route | Purpose | Content and states | Ticket |
 |---|---|---|---|
-| `/me` | Member page (session) | Persona, avatar, e-mail status, entries checklist (§4.7), referral link (§4.8), marketing opt-in toggle, leave the waitlist (confirm step), DSR links. Signed out → Steam sign-in. | E5-14 |
+| `/me` | Member page (session) | Persona, avatar, e-mail status, entries checklist (§4.7), referral link (§4.8), marketing opt-in toggle, leave the waitlist (confirm step), DSR links. Signed out → Steam sign-in. | E5-14 (persona and avatar: E4-03) |
 | `/auth/steam/start`, `/auth/steam/callback` | OpenID round trip (no page body; errors redirect to `/?join=error-…`) | — | E4-01 |
 | `/verify` | E-mail verification (inert GET, POST confirms) | Pending, success, expired, already verified, invalid | E5-16 (copy), E4-02 |
 | `/unsubscribe` | One-click unsubscribe | Confirm, done, invalid | E5-16 |
