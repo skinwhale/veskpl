@@ -30,7 +30,7 @@
 | 8 | E2-02 | Remove the Trust Ledger and the trust pages | Epic E2 — Remove what Velskins does not use | done | auto |
 | 9 | E2-08 | Remove the theme toggle, the Subslush legacy and the store hand-off export | Epic E2 — Remove what Velskins does not use | done | auto |
 | 10 | E2-03 | Remove early access, the reward ladder, coupons and discounts | Epic E2 — Remove what Velskins does not use | done | auto |
-| 11 | E2-04 | Remove student ambassadors, the partner flyer and the partner kit | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 11 | E2-04 | Remove student ambassadors, the partner flyer and the partner kit | Epic E2 — Remove what Velskins does not use | done | auto |
 | 12 | E2-06 | Remove the survey | Epic E2 — Remove what Velskins does not use | todo | auto |
 | 13 | GATE-1 | QA gate 1 — E1 + E2 | E1 + E2 | todo | auto |
 | 14 | E3-01 | Crimson Ledger design tokens | Epic E3 — Brand foundation | todo | auto |
