@@ -25,7 +25,6 @@ export interface PartnerDigestCounts {
   readonly partner_id: string;
   readonly confirmed_total: number;
   readonly confirmed_in_period: number;
-  readonly categories: Readonly<Record<string, number>>;
   readonly waitlist_verified_in_period: number;
   readonly waitlist_verified_total: number;
 }
@@ -203,14 +202,12 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
     /**
      * The renderer's counts for the closed period [start, end), resolved from
      * the digest's status token. The partner's signups are their confirmed,
-     * non-voided referrals, as the dashboard counts them; the categories are
-     * the dashboard's survey counts; the waitlist counts verified people only.
+     * non-voided referrals, as the dashboard counts them. The waitlist counts verified people only.
      */
     counts(input: {
       readonly statusTokenId: string;
       readonly start: Date;
       readonly end: Date;
-      readonly surveyVersion: string;
     }): Promise<PartnerDigestCounts | null> {
       return db.readOne<PartnerDigestCounts>({
         text: `
@@ -221,24 +218,14 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
             JOIN partner p ON p.subscriber_id = s.id
             WHERE t.id = $1 AND t.purpose = 'status' AND ${partnerOptionalMailAudience}
           ), confirmed AS (
-            SELECT e.referred_id, e.confirmed_at
+            SELECT e.confirmed_at
             FROM referral_edge e JOIN owner o ON o.subscriber_id = e.referrer_id
             WHERE e.state = 'confirmed' AND e.voided_at IS NULL
-          ), categories AS (
-            SELECT category, count(DISTINCT c.referred_id)::int AS count
-            FROM confirmed c JOIN survey_response r ON r.subscriber_id = c.referred_id
-            CROSS JOIN LATERAL jsonb_array_elements_text(
-              CASE WHEN jsonb_typeof(r.answers->'category_preference') = 'array'
-                THEN r.answers->'category_preference' ELSE '[]' END
-            ) a(category)
-            WHERE r.version = $4
-            GROUP BY category
           )
           SELECT o.id AS partner_id,
             (SELECT count(*)::int FROM confirmed) AS confirmed_total,
             (SELECT count(*)::int FROM confirmed
               WHERE confirmed_at >= $2 AND confirmed_at < $3) AS confirmed_in_period,
-            COALESCE((SELECT jsonb_object_agg(category, count) FROM categories), '{}') AS categories,
             (SELECT count(*)::int FROM subscriber w
               WHERE w.status = 'verified' AND w.verified_at >= $2 AND w.verified_at < $3)
               AS waitlist_verified_in_period,
@@ -250,7 +237,6 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
           input.statusTokenId,
           input.start,
           input.end,
-          input.surveyVersion,
         ],
       });
     },

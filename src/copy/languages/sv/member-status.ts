@@ -30,10 +30,6 @@ export const memberStatusCopy = {
   preferences: {
     heading: 'Inställningar',
   },
-  survey: {
-    heading: 'Uppdatera dina val inför lanseringen',
-    submit: 'Spara dina ändrade val',
-  },
   marketing: {
     heading: 'Marknadsföringsmejl',
     enabled: 'På',

@@ -1,8 +1,5 @@
 ---
 import { memberStatusCopy as englishMemberStatusCopy } from '../copy/member-status.ts';
-import { surveyCopy as englishSurveyCopy } from '../copy/survey.ts';
-import { verificationCopy as englishVerificationCopy } from '../copy/verification.ts';
-import Accordion from '../components/accordion.astro';
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
 import Checkbox from '../components/checkbox.astro';
@@ -28,7 +25,6 @@ import {
 } from '../server/subscriber/marketing.ts';
 import type { ReferralStatus } from '../server/referral/status.ts';
 import { hashedIpPrefix } from '../server/ratelimit/ip-prefix.ts';
-import { currentSurveyVersion } from '../server/survey/questions.ts';
 import { verifyTurnstileToken } from '../server/turnstile/verify.ts';
 import {
   createStatusLinkRecoveryBoundary,
@@ -44,14 +40,6 @@ const { memberStatusCopy } = pageCopy(
   'member-status',
   { memberStatusCopy: englishMemberStatusCopy },
 );
-const { surveyCopy } = pageCopy(Astro.locals.pageLanguage, 'survey', {
-  surveyCopy: englishSurveyCopy,
-});
-const { verificationCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'verification',
-  { verificationCopy: englishVerificationCopy },
-);
 const { dsrCopy } = pageCopy(Astro.locals.pageLanguage, 'dsr', {
   dsrCopy: englishDsrCopy,
 });
@@ -64,7 +52,6 @@ let authentication: StatusLinkAuthentication = { kind: 'rejected' };
 let dashboardStatus: ReferralStatus | null = null;
 let replacementRequested = false;
 let challengeFailed = false;
-let surveyEnabled = false;
 let marketingEnabled = false;
 let marketingGrant: MarketingGrantRequirement = 'none';
 let giveawayView: GiveawayMemberEntryView = {
@@ -128,13 +115,11 @@ if (Astro.request.method === 'POST') {
         const marketing = createMarketingService(database, { flags });
         [
           dashboardStatus,
-          surveyEnabled,
           marketingEnabled,
           marketingGrant,
           giveawayView,
         ] = await Promise.all([
           createReferralService(database).status(authentication.subscriberId),
-          flags.isEnabled('survey.enabled'),
           marketing.preference(authentication.subscriberId),
           marketing.grantRequirement(authentication.subscriberId),
           // E11.8-06: the member's real giveaway status and the /me box.
@@ -567,105 +552,6 @@ const referralParts =
                 />
               </form>
 
-              {surveyEnabled ? (
-                <div class="member-pref member-pref--survey">
-                  <Accordion
-                    class="member-survey"
-                    summary={memberStatusCopy.survey.heading}
-                  >
-                    <form
-                      action="/api/survey"
-                      class="member-survey-form"
-                      data-survey-form
-                      data-unavailable-message={surveyCopy.unavailable}
-                      method="post"
-                    >
-                      <LanguageField />
-                      <input name="token" type="hidden" value={token} />
-                      <input
-                        name="version"
-                        type="hidden"
-                        value={currentSurveyVersion}
-                      />
-                      <fieldset class="member-question">
-                        <legend>{verificationCopy.survey.categoryLabel}</legend>
-                        <div class="member-chips">
-                          {verificationCopy.survey.categoryOptions.map(
-                            (option) => (
-                              <label class="member-choice">
-                                <input
-                                  name="category_preference"
-                                  type="checkbox"
-                                  value={option.value}
-                                />
-                                <span class="member-chip">
-                                  <Icon
-                                    name="check"
-                                    size="sm"
-                                    class="member-option__check"
-                                  />
-                                  <span>{option.label}</span>
-                                </span>
-                              </label>
-                            ),
-                          )}
-                        </div>
-                      </fieldset>
-                      <fieldset class="member-question">
-                        <legend>
-                          {verificationCopy.survey.frequencyLabel}
-                        </legend>
-                        <div class="member-segments">
-                          {verificationCopy.survey.frequencyOptions.map(
-                            (option) => (
-                              <label class="member-choice">
-                                <input
-                                  name="shopping_frequency"
-                                  type="radio"
-                                  value={option.value}
-                                />
-                                <span class="member-segment">
-                                  <Icon
-                                    name="check"
-                                    size="sm"
-                                    class="member-option__check"
-                                  />
-                                  <span>{option.label}</span>
-                                </span>
-                              </label>
-                            ),
-                          )}
-                        </div>
-                      </fieldset>
-                      <div
-                        class="member-notice member-result member-survey__result"
-                        data-survey-result
-                      >
-                        <Icon
-                          name="check-circle"
-                          size="base"
-                          class="member-result__icon member-result__icon--success"
-                        />
-                        <Icon
-                          name="alert-circle"
-                          size="base"
-                          class="member-result__icon member-result__icon--error"
-                        />
-                        <p aria-live="polite" data-survey-status />
-                      </div>
-                      <div class="member-survey__actions">
-                        <Button
-                          class="member-keep"
-                          type="submit"
-                          variant="secondary"
-                        >
-                          {memberStatusCopy.survey.submit}
-                        </Button>
-                      </div>
-                    </form>
-                  </Accordion>
-                </div>
-              ) : null}
               <script
                 is:inline
                 src="https://challenges.cloudflare.com/turnstile/v0/api.js"
@@ -914,42 +800,6 @@ const referralParts =
       });
       shareHost.append(share);
     }
-  }
-
-  const surveyForm = document.querySelector('[data-survey-form]');
-  if (surveyForm instanceof HTMLFormElement) {
-    surveyForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const submit = surveyForm.querySelector('[type="submit"]');
-      const result = surveyForm.querySelector('[data-survey-result]');
-      const status = surveyForm.querySelector('[data-survey-status]');
-      if (
-        !(submit instanceof HTMLButtonElement) ||
-        !(result instanceof HTMLElement) ||
-        !(status instanceof HTMLElement)
-      )
-        return;
-
-      submit.disabled = true;
-      result.dataset.result = '';
-      let tone = 'error';
-      try {
-        const response = await fetch(surveyForm.action, {
-          body: new FormData(surveyForm),
-          method: 'POST',
-        });
-        const payload = await response.json();
-        if (response.ok) tone = 'success';
-        status.textContent = response.ok
-          ? payload.message
-          : (payload.error?.message ?? surveyForm.dataset.unavailableMessage);
-      } catch {
-        status.textContent = surveyForm.dataset.unavailableMessage ?? '';
-      } finally {
-        result.dataset.result = tone;
-        submit.disabled = false;
-      }
-    });
   }
 
   // The marketing switch posts the existing route with the same fields and
@@ -1770,183 +1620,6 @@ const referralParts =
     opacity: 1;
   }
 
-  /* The survey re-answer: the canvas's disclosure, a 44px summary in the
-     16/24 600 body face, over the chips and segments of /verify. */
-  .member-pref--survey :global(.accordion__summary) {
-    min-block-size: var(--tap-min);
-    padding-block: var(--space-0);
-  }
-
-  .member-pref--survey :global(.accordion__content) {
-    max-inline-size: none;
-    padding-block-end: var(--space-0);
-    padding-inline-end: var(--space-0);
-    color: var(--ink);
-    font-size: var(--step-2);
-    line-height: var(--leading-2);
-  }
-
-  .member-survey-form {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .member-question {
-    min-inline-size: 0;
-    margin: var(--space-0);
-    margin-block-start: var(--space-3);
-    padding: var(--space-0);
-    border: 0;
-  }
-
-  .member-question:first-of-type {
-    margin-block-start: var(--space-1);
-  }
-
-  .member-question legend {
-    padding: var(--space-0);
-    font-size: var(--step-1);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-1);
-  }
-
-  .member-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin-block-start: var(--space-1-5);
-  }
-
-  /* Each option is a label holding the native input, transparent over the
-     shape it draws (its next sibling), so the target is the drawn shape,
-     keyboard focus lands on a real control, and the focus ring is on the
-     shape. */
-  .member-choice {
-    position: relative;
-    display: inline-grid;
-    cursor: pointer;
-  }
-
-  .member-choice input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    margin: var(--space-0);
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  .member-chip,
-  .member-segment {
-    display: inline-flex;
-    gap: var(--space-0-75);
-    align-items: center;
-    font-size: var(--step-1);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-1);
-    transition-property: background-color, box-shadow, color;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
-  }
-
-  .member-chip :global(.member-option__check),
-  .member-segment :global(.member-option__check) {
-    display: none;
-  }
-
-  input:checked + .member-chip :global(.member-option__check),
-  input:checked + .member-segment :global(.member-option__check) {
-    display: block;
-  }
-
-  .member-chip :global(.member-option__check path),
-  .member-segment :global(.member-option__check path) {
-    stroke-width: var(--stroke-heavy);
-  }
-
-  .member-chip {
-    min-block-size: var(--tap-min);
-    padding-inline: var(--space-2);
-    color: var(--ink);
-    background-color: var(--surface);
-    border-radius: var(--radius-pill);
-    box-shadow: var(--inset-line), var(--edge);
-  }
-
-  .member-choice:hover > .member-chip {
-    box-shadow: var(--inset-strong), var(--edge);
-  }
-
-  input:checked + .member-chip {
-    padding-inline-start: var(--space-1-5);
-    color: var(--paper);
-    font-weight: var(--weight-semibold);
-    background-color: var(--ink);
-    box-shadow: none;
-  }
-
-  input:focus-visible + .member-chip {
-    outline: var(--focus-width) solid var(--coral);
-    outline-offset: var(--focus-offset);
-  }
-
-  .member-segments {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-0-5);
-    margin-block-start: var(--space-1-5);
-    padding: var(--space-0-5);
-    background-color: var(--wash);
-    border-radius: var(--radius-card);
-  }
-
-  .member-segments .member-choice {
-    display: grid;
-  }
-
-  .member-segment {
-    justify-content: center;
-    min-block-size: var(--tap-min);
-    padding-inline: var(--space-2);
-    color: var(--ink-600);
-    text-align: center;
-    border-radius: var(--radius-control);
-  }
-
-  .member-choice:hover > .member-segment {
-    color: var(--ink);
-  }
-
-  input:checked + .member-segment {
-    padding-inline-start: var(--space-1-5);
-    color: var(--ink);
-    font-weight: var(--weight-semibold);
-    background-color: var(--surface);
-    box-shadow: var(--shadow-1), var(--edge);
-  }
-
-  input:focus-visible + .member-segment {
-    outline: var(--focus-width) solid var(--coral);
-    outline-offset: var(--space-0);
-  }
-
-  @media (forced-colors: active) {
-    input:checked + .member-chip,
-    input:checked + .member-segment {
-      outline: var(--border-strong) solid Highlight;
-    }
-  }
-
-  .member-survey__result[data-result] {
-    margin-block-start: var(--space-3);
-  }
-
-  .member-survey__actions {
-    display: flex;
-    margin-block-start: var(--space-4);
-  }
-
   /* ---- the data card ---- */
   .member-data-links {
     display: flex;
@@ -2034,8 +1707,6 @@ const referralParts =
     .member-switch__track,
     .member-switch__knob,
     .member-switch__word,
-    .member-chip,
-    .member-segment,
     .member-data-links a :global(.member-arrow) {
       transition-property: none;
     }
@@ -2076,20 +1747,6 @@ const referralParts =
 
     .member-ref-row :global(.button) {
       inline-size: auto;
-    }
-
-    .member-segments {
-      display: inline-grid;
-      grid-template-columns: repeat(4, auto);
-    }
-
-    .member-chip {
-      min-block-size: var(--tile-size);
-      white-space: nowrap;
-    }
-
-    .member-segment {
-      min-block-size: calc(var(--space-4) + var(--space-0-5));
     }
 
     .member-leave {

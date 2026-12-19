@@ -24,9 +24,6 @@
 | `partnerDashboardCopy.stats.week` | Week starting (UTC) | Semana que empieza el (UTC) |
 | `partnerDashboardCopy.stats.signups` | Signups | Registros |
 | `partnerDashboardCopy.stats.noWeeks` | You have no confirmed signups yet. | Aún no tienes registros confirmados. |
-| `partnerDashboardCopy.stats.survey` | Survey categories among confirmed referrals | Categorías de la encuesta entre las invitaciones confirmadas |
-| `partnerDashboardCopy.stats.category` | Category | Categoría |
-| `partnerDashboardCopy.stats.responses` | Responses | Respuestas |
 | `partnerDashboardCopy.leaderboard.heading` | Partner leaderboard | Clasificación de partners |
 | `partnerDashboardCopy.leaderboard.rank` | Rank | Puesto |
 | `partnerDashboardCopy.leaderboard.partner` | Partner | Partner |

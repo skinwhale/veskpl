@@ -468,7 +468,6 @@ const sourceReportColumns = [
   ['signups', 'signups'],
   ['verified_signups', 'verified'],
   ['confirmed_referrals', 'confirmed referrals'],
-  ['first_survey_completions', 'first surveys'],
 ] as const;
 
 function sourceReportLines(body: Record<string, unknown>): {

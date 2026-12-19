@@ -31,10 +31,6 @@ export const memberStatusCopy = {
   preferences: {
     heading: 'Einstellungen',
   },
-  survey: {
-    heading: 'Deine Wünsche zum Start aktualisieren',
-    submit: 'Aktualisierte Wünsche speichern',
-  },
   marketing: {
     heading: 'Werbe-E-Mails',
     enabled: 'An',

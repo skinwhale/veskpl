@@ -13,8 +13,7 @@ import { sourceReportLabels, type UtmConvention } from './convention-rules.ts';
 // GET /api/admin/reports/sources and `npm run report:sources`. For the
 // signups created in a range of UTC calendar days it counts, per normalised
 // utm_source, utm_medium and utm_campaign, the signups, the verified signups,
-// the confirmed referrals those subscribers went on to make and their first
-// survey completions; signups without UTM values are split into those that
+// the confirmed referrals those subscribers went on to make; signups without UTM values are split into those that
 // carried a valid signed ref and those that did not. Counts and labels only:
 // a value off the convention is `other`, and no visitor-supplied text, email,
 // code or id reaches the result. Every run is audited with the actor, the
@@ -106,7 +105,6 @@ const zero: SourceReportCounts = Object.freeze({
   signups: 0,
   verifiedSignups: 0,
   confirmedReferrals: 0,
-  firstSurveyCompletions: 0,
 });
 
 function counts(group: SourceReportCounts): SourceReportCounts {
@@ -114,7 +112,6 @@ function counts(group: SourceReportCounts): SourceReportCounts {
     signups: group.signups,
     verifiedSignups: group.verifiedSignups,
     confirmedReferrals: group.confirmedReferrals,
-    firstSurveyCompletions: group.firstSurveyCompletions,
   };
 }
 
@@ -126,8 +123,6 @@ function add(
     signups: left.signups + right.signups,
     verifiedSignups: left.verifiedSignups + right.verifiedSignups,
     confirmedReferrals: left.confirmedReferrals + right.confirmedReferrals,
-    firstSurveyCompletions:
-      left.firstSurveyCompletions + right.firstSurveyCompletions,
   };
 }
 

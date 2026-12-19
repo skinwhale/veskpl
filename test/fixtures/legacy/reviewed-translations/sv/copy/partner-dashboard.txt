@@ -24,9 +24,6 @@
 | `partnerDashboardCopy.stats.week` | Week starting (UTC) | Veckans början (UTC) |
 | `partnerDashboardCopy.stats.signups` | Signups | Anmälningar |
 | `partnerDashboardCopy.stats.noWeeks` | You have no confirmed signups yet. | Du har inga bekräftade anmälningar än. |
-| `partnerDashboardCopy.stats.survey` | Survey categories among confirmed referrals | Enkätkategorier bland bekräftade värvningar |
-| `partnerDashboardCopy.stats.category` | Category | Kategori |
-| `partnerDashboardCopy.stats.responses` | Responses | Svar |
 | `partnerDashboardCopy.leaderboard.heading` | Partner leaderboard | Partnertopplista |
 | `partnerDashboardCopy.leaderboard.rank` | Rank | Placering |
 | `partnerDashboardCopy.leaderboard.partner` | Partner | Partner |

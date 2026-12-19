@@ -36,9 +36,6 @@ export const partnerDashboardCopy = {
     week: 'Inizio settimana (UTC)',
     signups: 'Iscrizioni',
     noWeeks: 'Non hai ancora iscrizioni confermate.',
-    survey: 'Categorie del sondaggio tra gli inviti confermati',
-    category: 'Categoria',
-    responses: 'Risposte',
   },
   leaderboard: {
     heading: 'Classifica dei partner',

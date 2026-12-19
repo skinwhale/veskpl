@@ -99,7 +99,6 @@ export function emailPreviewRenderers(
             confirmedInPeriod: 7,
             confirmedTotal: 24,
             rank: { kind: 'ranked', rank: 3, asOf: '2026-11-01T09:00:00.000Z' },
-            categories: { ai: 6, subscriptions: 9, software: 3, game_keys: 6 },
             waitlistVerifiedInPeriod: 412,
             waitlistVerifiedTotal: 1_830,
           };

@@ -19,7 +19,6 @@ import * as resend_verification from './es/resend-verification.ts';
 import * as security from './es/security.ts';
 import * as seo from './es/seo.ts';
 import * as signup from './es/signup.ts';
-import * as survey from './es/survey.ts';
 import * as unsubscribe from './es/unsubscribe.ts';
 import * as verification from './es/verification.ts';
 import * as webhooks from './es/webhooks.ts';
@@ -46,7 +45,6 @@ export default {
   security,
   seo,
   signup,
-  survey,
   unsubscribe,
   verification,
   webhooks,

@@ -46,7 +46,6 @@ function countsBody(counts: SourceReportCounts) {
     signups: counts.signups,
     verified_signups: counts.verifiedSignups,
     confirmed_referrals: counts.confirmedReferrals,
-    first_survey_completions: counts.firstSurveyCompletions,
   };
 }
 

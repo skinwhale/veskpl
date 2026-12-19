@@ -7,7 +7,6 @@ export interface VerificationCompletionRepository {
     utm: UtmParameters | null;
     hasRef: boolean;
   } | null>;
-  hasSurveyResponse(subscriberId: string): Promise<boolean>;
   lockFreshCompletion(): Promise<void>;
   markVerified(subscriberId: string, now: Date): Promise<number>;
   promotePendingMarketingConsent(

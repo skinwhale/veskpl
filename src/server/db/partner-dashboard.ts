@@ -36,7 +36,6 @@ export interface PartnerDashboardRow
   readonly pending: number;
   readonly voided: number;
   readonly weeks: readonly { week: string; count: number }[];
-  readonly categories: Readonly<Record<string, number>>;
 }
 
 const eligible = `p.status IN ('active', 'paused')
@@ -76,7 +75,7 @@ export function createPartnerDashboardRepository(database: DatabaseConnection) {
       });
     },
 
-    read(tokenHash: Buffer, now: Date, surveyVersion: string) {
+    read(tokenHash: Buffer, now: Date) {
       return database.readOne<PartnerDashboardRow>({
         text: `
           WITH owner AS (
@@ -99,25 +98,15 @@ export function createPartnerDashboardRepository(database: DatabaseConnection) {
             SELECT date_trunc('week', created_at AT TIME ZONE 'UTC')::date::text AS week,
               count(*)::int AS count
             FROM confirmed GROUP BY week
-          ), categories AS (
-            SELECT category, count(DISTINCT c.referred_id)::int AS count
-            FROM confirmed c JOIN survey_response r ON r.subscriber_id = c.referred_id
-            CROSS JOIN LATERAL jsonb_array_elements_text(
-              CASE WHEN jsonb_typeof(r.answers->'category_preference') = 'array'
-                THEN r.answers->'category_preference' ELSE '[]' END
-            ) a(category)
-            WHERE r.version = $3
-            GROUP BY category
           )
           SELECT o.*, (SELECT count(*)::int FROM confirmed) AS confirmed,
             (SELECT count(*)::int FROM owned e JOIN subscriber f ON f.id = e.referred_id
               WHERE e.state = 'attributed' AND e.voided_at IS NULL AND f.status = 'pending') AS pending,
             (SELECT count(*)::int FROM owned WHERE voided_at IS NOT NULL) AS voided,
-            COALESCE((SELECT jsonb_agg(weeks ORDER BY week DESC) FROM weeks), '[]') AS weeks,
-            COALESCE((SELECT jsonb_object_agg(category, count) FROM categories), '{}') AS categories
+            COALESCE((SELECT jsonb_agg(weeks ORDER BY week DESC) FROM weeks), '[]') AS weeks
           FROM owner o
         `,
-        values: [tokenHash, now, surveyVersion],
+        values: [tokenHash, now],
       });
     },
 

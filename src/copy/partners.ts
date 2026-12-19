@@ -212,9 +212,6 @@ export const partnersCopy = {
       unranked: (asOf: string) =>
         `You do not have a rank in the partner leaderboard (as of ${asOf}).`,
       rankUnavailable: 'The partner leaderboard is currently unavailable.',
-      categories: 'Survey categories among your confirmed signups:',
-      category: (label: string, count: number) =>
-        `${label}: ${count.toLocaleString('en-US')}`,
       waitlistInPeriod: (period: string, count: number) =>
         `People who confirmed their place on the waitlist in ${period}: ${count.toLocaleString('en-US')}`,
       waitlistTotal: (count: number) =>

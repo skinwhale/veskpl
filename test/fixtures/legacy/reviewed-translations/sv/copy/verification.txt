@@ -22,30 +22,3 @@
 | `verificationCopy.resend.submit` | Request a new link | Be om en ny länk |
 | `verificationCopy.status.label` | Your waitlist status | Din status på väntelistan |
 | `verificationCopy.status.link` | View your status | Visa din status |
-| `verificationCopy.survey.categoryLabel` | What digital goods interest you? | Vilka digitala varor är du intresserad av? |
-| `verificationCopy.survey.categoryOptions[0].label` | AI tools | AI-verktyg |
-| `verificationCopy.survey.categoryOptions[0].value` | ai | ai |
-| `verificationCopy.survey.categoryOptions[1].label` | Streaming and subscriptions | Streaming och abonnemang |
-| `verificationCopy.survey.categoryOptions[1].value` | subscriptions | subscriptions |
-| `verificationCopy.survey.categoryOptions[2].label` | Software | Programvara |
-| `verificationCopy.survey.categoryOptions[2].value` | software | software |
-| `verificationCopy.survey.categoryOptions[3].label` | Gift cards | Presentkort |
-| `verificationCopy.survey.categoryOptions[3].value` | gift\_cards | gift\_cards |
-| `verificationCopy.survey.categoryOptions[4].label` | Game keys | Spelnycklar |
-| `verificationCopy.survey.categoryOptions[4].value` | game\_keys | game\_keys |
-| `verificationCopy.survey.categoryOptions[5].label` | Game top-ups | Påfyllning i spel |
-| `verificationCopy.survey.categoryOptions[5].value` | game\_top\_ups | game\_top\_ups |
-| `verificationCopy.survey.categoryOptions[6].label` | In-game currency | Spelvaluta |
-| `verificationCopy.survey.categoryOptions[6].value` | in\_game\_currency | in\_game\_currency |
-| `verificationCopy.survey.frequencyLabel` | How often do you buy digital goods? | Hur ofta köper du digitala varor? |
-| `verificationCopy.survey.frequencyOptions[0].label` | Weekly | Varje vecka |
-| `verificationCopy.survey.frequencyOptions[0].value` | weekly | weekly |
-| `verificationCopy.survey.frequencyOptions[1].label` | Monthly | Varje månad |
-| `verificationCopy.survey.frequencyOptions[1].value` | monthly | monthly |
-| `verificationCopy.survey.frequencyOptions[2].label` | A few times a year | Några gånger om året |
-| `verificationCopy.survey.frequencyOptions[2].value` | a few times a year | a few times a year |
-| `verificationCopy.survey.frequencyOptions[3].label` | Rarely | Sällan |
-| `verificationCopy.survey.frequencyOptions[3].value` | rarely | rarely |
-| `verificationCopy.survey.heading` | Help us prepare for launch | Hjälp oss att förbereda lanseringen |
-| `verificationCopy.survey.submit` | Save preferences | Spara dina val |
-| `verificationCopy.survey.skip` | Skip | Hoppa över |

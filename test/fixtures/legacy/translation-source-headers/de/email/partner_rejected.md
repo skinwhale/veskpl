@@ -1,1 +1,1 @@
-- Source: `src/copy/partners.ts` (English blob `b2482766e667ff1cceff868bb6e676baa3c61136`)
+- Source: `src/copy/partners.ts` (English blob `547bb8c5c91af55e5892e0e356a1b314a60ab36c`)

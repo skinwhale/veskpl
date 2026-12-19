@@ -26,8 +26,6 @@ export interface SourceReportCounts {
   readonly verifiedSignups: number;
   /** Confirmed, non-voided referral edges those subscribers made. */
   readonly confirmedReferrals: number;
-  /** Those subscribers who have answered the survey at least once. */
-  readonly firstSurveyCompletions: number;
 }
 
 export interface SourceReportGroup extends SourceReportCounts {
@@ -48,7 +46,6 @@ interface GroupRow {
   readonly signups: number;
   readonly verified_signups: number;
   readonly confirmed_referrals: number;
-  readonly first_survey_completions: number;
 }
 
 export interface SourceReportQuery {
@@ -125,9 +122,7 @@ export function createSourceReportRepository(
               count(*)::integer AS signups,
               count(*) FILTER (WHERE c.status = $8)::integer
                 AS verified_signups,
-              COALESCE(sum(r.confirmed), 0)::integer AS confirmed_referrals,
-              count(*) FILTER (WHERE sr.first_answered_at IS NOT NULL)::integer
-                AS first_survey_completions
+              COALESCE(sum(r.confirmed), 0)::integer AS confirmed_referrals
             FROM classified c
             LEFT JOIN LATERAL (
               SELECT count(*) AS confirmed
@@ -136,7 +131,6 @@ export function createSourceReportRepository(
                 AND e.state = 'confirmed'
                 AND e.voided_at IS NULL
             ) r ON true
-            LEFT JOIN survey_response sr ON sr.subscriber_id = c.id
             GROUP BY c.without_utm, c.signed_ref, c.source, c.medium, c.campaign
             ORDER BY c.without_utm, signups DESC,
               c.source COLLATE "C", c.medium COLLATE "C",
@@ -165,7 +159,6 @@ export function createSourceReportRepository(
         signups: row.signups,
         verifiedSignups: row.verified_signups,
         confirmedReferrals: row.confirmed_referrals,
-        firstSurveyCompletions: row.first_survey_completions,
       }));
     },
   };
