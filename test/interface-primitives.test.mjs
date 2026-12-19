@@ -1343,7 +1343,7 @@ test('the on-midnight button and the text links match the sheet, on paper and on
           'paddingBottom',
         ]);
         assert.deepEqual(link, {
-          color: await resolvedToken(page, 'color', '--bone-50'),
+          color: coralLift,
           fontWeight: '500',
           textDecorationLine: 'underline',
           textDecorationColor: await resolvedToken(page, 'color', '--ash-300'),
@@ -1363,7 +1363,7 @@ test('the on-midnight button and the text links match the sheet, on paper and on
           'textDecorationColor',
         ]);
         assert.deepEqual(midnightLink, {
-          color: await resolvedToken(page, 'color', '--bone-50'),
+          color: coralLift,
           textDecorationColor: coralLift,
         });
         await keyboardFocus(page, '#text-link');
@@ -2268,8 +2268,8 @@ test('text links underline in the text colour on hover, and an arrow link is a 6
     const { context, page } = await finalPage({ colorScheme });
     try {
       for (const [selector, rest, hover] of [
-        ['#arrow-link', '--ash-300', '--bone-50'],
-        ['#arrow-link-midnight', '--crimson-rose-400', '--bone-50'],
+        ['#arrow-link', '--ash-300', '--crimson-rose-400'],
+        ['#arrow-link-midnight', '--crimson-rose-400', '--crimson-rose-400'],
       ]) {
         const style = await computed(page, selector, [
           'display',

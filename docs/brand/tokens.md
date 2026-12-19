@@ -8,7 +8,8 @@ The seventeen colour tokens, their roles and "never" rules are exactly those in 
 
 **Use rules on this site** (BG §6.1, design spec §2):
 
-- Background Ink-900; cards Ink-800; raised surfaces Ink-700; dividers Ink-600.
+- Background Ink-900; cards Ink-800; raised surfaces Ink-700; dividers Ink-600. Resting input and select borders use Ash-500.
+- Links and focus rings on dark surfaces use Crimson-Rose-400. Ambient gradients and decorative check icons use neutral Ink or Ash tokens.
 - Crimson only for the logo, primary buttons, and the key brand moments the design spec names (the Giveaway 1 card top edge, the closing panel edges).
 - Teal only for "verified" or "money arrived" states. Not for estimates, not for "1.8%", not for attribution chips (PL-OQ-12 b).
 - Amber for pending states with an icon; Rose for errors with an icon and text.

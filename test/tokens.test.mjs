@@ -980,47 +980,234 @@ test('src declares every referenced property and uses no removed colours', async
   }
 });
 
+// Resolve the colour cascade for the simple selectors used by components.
+// Keep ancestor/sibling context, but let an unqualified rule match any state
+// of the same subject. BEM modifiers are applied alongside their base class.
+function componentColourRules(source) {
+  return cssDeclarations(astroStyles(source).join('\n')).flatMap(
+    ({ property, value, preludes }) => {
+      if (!['color', 'background', 'background-color'].includes(property))
+        return [];
+      const selectorList = preludes.at(-1);
+      if (!selectorList || selectorList.startsWith('@')) return [];
+      return selectorList.split(/,(?![^()]*\))/u).map((selector) => {
+        selector = selector.trim().replaceAll(/:global\(([^()]*)\)/gu, '$1');
+        const subject = /(?:\[[^\]]*\]|:[\w-]+\([^()]*\)|[^\s>+~])+$/u.exec(
+          selector,
+        )[0];
+        const context = selector.slice(0, -subject.length);
+        const parts =
+          subject.match(
+            /\[[^\]]*\]|:{1,2}[\w-]+(?:\([^()]*\))?|[.#]?[\w-]+/gu,
+          ) ?? [];
+        const pseudo = parts.find((part) => part.startsWith('::'));
+        const subjectClass = parts.find((part) => part.startsWith('.'));
+        const specificityParts =
+          selector
+            .replaceAll(/:not\(([^()]*)\)/gu, '$1')
+            .match(/\[[^\]]*\]|:{1,2}[\w-]+|[.#]?[\w-]+/gu) ?? [];
+        const specificity = [
+          specificityParts.filter((part) => part.startsWith('#')).length,
+          specificityParts.filter(
+            (part) => '.:['.includes(part[0]) && !part.startsWith('::'),
+          ).length,
+          specificityParts.filter((part) => /^(?:\w|::)/u.test(part)).length,
+        ];
+        return {
+          selector,
+          context,
+          parts,
+          pseudo,
+          subjectClass,
+          specificity,
+          conditions: preludes.slice(0, -1),
+          property: property === 'color' ? 'foreground' : 'background',
+          value,
+        };
+      });
+    },
+  );
+}
+
+// A foreground-only state and a background-only state can coexist (for
+// example hover and focus-visible). Test their intersection as well as each
+// rule's own state. Different component variants are sampled separately.
+function componentStates(rules) {
+  const states = [...rules];
+  for (const foreground of rules.filter(
+    (rule) => rule.property === 'foreground',
+  )) {
+    for (const background of rules.filter(
+      (rule) => rule.property === 'background',
+    )) {
+      if (
+        !foreground.subjectClass ||
+        foreground.subjectClass !== background.subjectClass ||
+        foreground.context !== background.context ||
+        foreground.conditions.join('\n') !== background.conditions.join('\n')
+      )
+        continue;
+      const parts = [...new Set([...foreground.parts, ...background.parts])];
+      if (
+        parts.length === foreground.parts.length ||
+        parts.length === background.parts.length
+      )
+        continue;
+      if (
+        parts.some(
+          (part) =>
+            part.startsWith(':not(') && parts.includes(part.slice(5, -1)),
+        )
+      )
+        continue;
+      states.push({
+        ...foreground,
+        parts,
+        selector: `${foreground.selector} with ${background.selector}`,
+      });
+    }
+  }
+  return states;
+}
+
+function stateColours(rules, state) {
+  const parts = new Set(state.parts);
+  for (const part of state.parts) {
+    if (part.startsWith('.') && part.includes('--'))
+      parts.add(part.split('--')[0]);
+  }
+  const matching = rules.filter(
+    (rule) =>
+      (!rule.context || rule.context === state.context) &&
+      rule.parts.every((part) =>
+        part.startsWith(':not(')
+          ? !parts.has(part.slice(5, -1))
+          : parts.has(part),
+      ) &&
+      rule.conditions.every((condition) =>
+        state.conditions.includes(condition),
+      ),
+  );
+  matching.sort((left, right) => {
+    for (const [index, specificity] of left.specificity.entries()) {
+      const difference = specificity - right.specificity[index];
+      if (difference) return difference;
+    }
+    return 0;
+  });
+  const foreground = matching.findLast(
+    (rule) => rule.property === 'foreground' && rule.pseudo === state.pseudo,
+  )?.value;
+  const background = matching.findLast(
+    (rule) => rule.property === 'background' && !rule.pseudo,
+  )?.value;
+  return [foreground, background];
+}
+
 test('component colour declarations use allowed text pairs', async () => {
   const root = blockOf(await readFile(tokenPath, 'utf8'), rootPattern);
   const components = new URL('components/', sourceDirectory);
+  const token = (value) => /^var\((--[\w-]+)\)$/u.exec(value ?? '')?.[1];
   for (const entry of await readdir(components, {
     recursive: true,
     withFileTypes: true,
   })) {
     if (!entry.name.endsWith('.astro')) continue;
     const source = await readFile(`${entry.parentPath}/${entry.name}`, 'utf8');
-    for (const style of astroStyles(source)) {
-      const rules = Map.groupBy(cssDeclarations(style), ({ preludes }) =>
-        preludes.join('\n'),
-      );
-      for (const [selector, rule] of rules) {
-        const foreground = rule.findLast(
-          ({ property }) => property === 'color',
-        )?.value;
-        const background = rule.findLast(
-          ({ property }) =>
-            property === 'background' || property === 'background-color',
-        )?.value;
-        const token = (value) => /^var\((--[\w-]+)\)$/u.exec(value ?? '')?.[1];
-        const text = token(foreground);
-        const fill = token(background);
-        if (!text || !fill) continue;
-        const grounds =
-          resolvedColour(root, fill)[3] === 1
-            ? [null]
-            : ['--ink-900', '--ink-800'];
-        for (const ground of grounds) {
-          try {
-            checkPair(root, text, fill, ground, 4.5);
-          } catch (cause) {
-            throw new Error(`${entry.name} ${selector}: ${cause.message}`, {
-              cause,
-            });
-          }
+    const rules = componentColourRules(source);
+    for (const state of componentStates(rules)) {
+      const [foreground, background] = stateColours(rules, state);
+      const text = token(foreground);
+      if (!text) continue;
+      const fill = token(background);
+      const grounds =
+        fill && resolvedColour(root, fill)[3] === 1
+          ? [null]
+          : ['--ink-900', '--ink-800'];
+      for (const ground of grounds) {
+        try {
+          checkPair(root, text, fill ?? ground, ground, 4.5);
+        } catch (cause) {
+          throw new Error(`${entry.name} ${state.selector}: ${cause.message}`, {
+            cause,
+          });
         }
       }
     }
   }
+});
+
+test('select, links and landing decorations use their assigned colour roles', async () => {
+  const declarationsIn = async (file, selector, property) => {
+    const source = await readFile(new URL(file, sourceDirectory), 'utf8');
+    return cssDeclarations(astroStyles(source).join('\n')).findLast(
+      (declaration) =>
+        declaration.preludes.at(-1) === selector &&
+        declaration.property === property,
+    )?.value;
+  };
+  const expectations = [
+    [
+      'components/select.astro',
+      '.select',
+      'border',
+      'thin solid var(--ash-500)',
+    ],
+    [
+      'components/text-link.astro',
+      '.text-link',
+      'color',
+      'var(--crimson-rose-400)',
+    ],
+    [
+      'components/text-link.astro',
+      '.text-link--on-midnight',
+      'color',
+      'var(--crimson-rose-400)',
+    ],
+    [
+      'layouts/document-page.astro',
+      '.rules-archived-notice a:focus-visible',
+      'outline',
+      'var(--focus-width) solid var(--crimson-rose-400)',
+    ],
+    [
+      'pages/index.astro',
+      '.landing-hero__note :global(.icon)',
+      'color',
+      'var(--ash-300)',
+    ],
+    [
+      'components/landing/close-section.astro',
+      '.close__note :global(.icon)',
+      'color',
+      'var(--ash-300)',
+    ],
+    ...[
+      ['one', '--ash-500', 26],
+      ['two', '--ink-900', 14],
+      ['three', '--ash-500', 12],
+      ['four', '--ash-500', 20],
+    ].map(([light, token, alpha]) => [
+      'pages/index.astro',
+      `.landing-hero__light--${light}`,
+      'background-image',
+      `radial-gradient( closest-side, color-mix(in srgb, var(${token}) ${alpha}%, transparent), transparent )`,
+    ]),
+  ];
+  const actual = await Promise.all(
+    expectations.map(async ([file, selector, property]) => [
+      `${file} ${selector} ${property}`,
+      cssValue((await declarationsIn(file, selector, property)) ?? ''),
+    ]),
+  );
+  const expected = expectations.map(([file, selector, property, value]) => [
+    `${file} ${selector} ${property}`,
+    cssValue(value),
+  ]);
+  assert.deepEqual(actual, expected);
+  const root = blockOf(await readFile(tokenPath, 'utf8'), rootPattern);
+  checkPair(root, '--ash-500', '--ink-800', null, 3);
 });
 
 test('the redesign types, backgrounds, elevation and loop have the recorded base and dark values', async () => {

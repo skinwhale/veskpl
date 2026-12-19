@@ -7,7 +7,7 @@ type Props = HTMLAttributes<'a'> & {
   href: string;
   // A standalone link ends in the decorative arrow, which moves on hover.
   arrow?: boolean;
-  // On a midnight band the text is on-midnight with a coral-lift underline.
+  // On a dark band the underline shares the link text colour.
   variant?: 'default' | 'on-midnight';
 };
 
@@ -36,10 +36,10 @@ const {
 >
 
 <style>
-  /* Underline text links at rest and darken the line on hover. */
+  /* Underline text links at rest and use the text colour on hover. */
   .text-link {
     padding-block: var(--space-1-5);
-    color: var(--bone-50);
+    color: var(--crimson-rose-400);
     font-weight: var(--weight-medium);
     text-decoration-line: underline;
     text-decoration-color: var(--ash-300);
@@ -52,16 +52,16 @@ const {
   }
 
   .text-link:hover {
-    text-decoration-color: var(--bone-50);
+    text-decoration-color: currentColor;
   }
 
   .text-link--on-midnight {
-    color: var(--bone-50);
+    color: var(--crimson-rose-400);
     text-decoration-color: var(--crimson-rose-400);
   }
 
   .text-link--on-midnight:hover {
-    text-decoration-color: var(--bone-50);
+    text-decoration-color: currentColor;
   }
 
   .text-link--arrow {
