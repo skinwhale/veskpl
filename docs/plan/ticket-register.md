@@ -23,7 +23,7 @@
 | 1 | E1-01 | Rename the project, package, environment and local stack | Epic E1 — Baseline and tooling | done | auto |
 | 2 | E1-02 | Make the full suite green without the Valstara documents | Epic E1 — Baseline and tooling | done | auto |
 | 3 | E1-03 | Rename CI workflows, the image and the deployment scripts | Epic E1 — Baseline and tooling | done | auto |
-| 4 | E1-04 | Verify first: Steam OpenID, profile data and limited accounts | Epic E1 — Baseline and tooling | todo | manual |
+| 4 | E1-04 | Verify first: Steam OpenID, profile data and limited accounts | Epic E1 — Baseline and tooling | done | manual |
 | 5 | E1-05 | The settings registry in validated configuration | Epic E1 — Baseline and tooling | done | auto |
 | 6 | E1-06 | The Taste Skill tooling for Velskins | Epic E1 — Baseline and tooling | done | auto |
 | 7 | E2-01 | Remove the price index, price pages and provider showcase | Epic E2 — Remove what Velskins does not use | done | auto |
