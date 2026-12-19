@@ -147,14 +147,14 @@ const wireframeTokens = {
   '--bone-50-alpha-14': 'rgba(243, 238, 231, 0.14)',
 
   // E11.5-11j, rule-7 rewrite: the canvas draws the disabled edge in
-  // --on-midnight-line (.12), where the wireframes had .2.
+  // --bone-50-alpha-12 (.12), where the wireframes had .2.
 
   '--inset-bone': 'inset 0 0 0 1px var(--bone-50-alpha-45)',
   '--inset-bone-disabled': 'inset 0 0 0 1px var(--bone-50-alpha-12)',
   '--shadow-chip':
     '0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.16)',
   // E11.5-11c (founder-authorised 2026-10-27): the banner chip and white
-  // banner text stay #FFFFFF, and the chip name #101014, in both themes.
+  // banner text stay #F3EEE7, and the chip name #121012, in both themes.
 
   '--banner-tone-dark': 'rgba(243, 238, 231, 0.13)',
   '--banner-tone-light': 'rgba(243, 238, 231, 0.16)',
