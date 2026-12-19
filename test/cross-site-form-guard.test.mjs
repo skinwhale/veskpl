@@ -3,7 +3,9 @@ import { Buffer } from 'node:buffer';
 import { request } from 'node:http';
 import test, { after, before } from 'node:test';
 
+import campaign from '../config/campaign.json' with { type: 'json' };
 import { securityCopy } from '../src/copy/security.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 
@@ -13,6 +15,7 @@ import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 // lets through reaches the route and is rejected there with 400
 // challenge_failed before any database or provider work; a request the guard
 // stops never reaches the route and gets 403 with the cross-site copy.
+const canonicalHost = campaign.site.canonicalHost;
 let app;
 
 before(async () => {
@@ -36,7 +39,7 @@ before(async () => {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: 'send.valstara.com',
+      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'cross-site-guard-turnstile-secret',
     }),
   });
@@ -102,20 +105,20 @@ test('a same-host Origin with a different scheme gets 403', async () => {
   assertBlocked(await postForm({ Origin: `https://127.0.0.1:${app.port}` }));
 });
 
-test('behind Caddy, Origin https://valstara.com passes for Host valstara.com over X-Forwarded-Proto https', async () => {
+test('behind Caddy, the canonical HTTPS Origin passes for the canonical Host over X-Forwarded-Proto https', async () => {
   assertPassedGuard(
     await postForm({
-      Host: 'valstara.com',
+      Host: canonicalHost,
       'X-Forwarded-Proto': 'https',
-      Origin: 'https://valstara.com',
+      Origin: `https://${canonicalHost}`,
     }),
   );
 });
 
-test('behind Caddy, a foreign Origin gets 403 for Host valstara.com', async () => {
+test('behind Caddy, a foreign Origin gets 403 for the canonical Host', async () => {
   assertBlocked(
     await postForm({
-      Host: 'valstara.com',
+      Host: canonicalHost,
       'X-Forwarded-Proto': 'https',
       Origin: 'https://attacker.example',
     }),
