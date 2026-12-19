@@ -63,7 +63,7 @@
 | 41 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | todo | manual |
 | 42 | E2-07 | Apply the language decision to the language layer | Epic E2 — Remove what Velskins does not use | todo | manual |
 | 43 | E3-03 | Logo mark, favicon and touch icon | Epic E3 — Brand foundation | todo | manual |
-| 44 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | todo | manual |
+| 44 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | todo | auto |
 | 45 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | todo | manual |
 | 46 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | todo | manual |
 | 47 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | todo | manual |
@@ -102,9 +102,8 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 | E2-05 | PL-OQ-13 | Open question | PL-OQ-13 is answered |
 | E2-07 | PL-OQ-04 | Open question | PL-OQ-04 is answered |
 | E3-03 | PL-OQ-11 | Open question | PL-OQ-11 is answered and the logo files are supplied |
-| E4-03 | OQ-21 | Main-platform question | OQ-21 is answered |
 | E4-06 | PL-OQ-17 | Open question | PL-OQ-17 is answered |
-| E4-07 | PL-OQ-13; E4-03 (OQ-21) | Open question; dependency | PL-OQ-13 is answered and E4-03 is done |
+| E4-07 | PL-OQ-13; E4-03 | Open question; dependency | PL-OQ-13 is answered and E4-03 is done |
 | E4-08 | PL-OQ-05; E4-07 | Open question; dependency | PL-OQ-05 is answered and E4-07 is done |
 | E4-09 | PL-OQ-06, OQ-18; E4-07 | Open questions; dependency | both are answered and E4-07 is done |
 | E4-12 | PL-OQ-07, PL-OQ-08, OQ-15, OQ-19 | Open questions | all four are answered |
@@ -132,11 +131,11 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 | E1 Baseline and tooling | 6 | 0 | 1 (E1-04) |
 | E2 Remove | 8 | 2 | 0 |
 | E3 Brand foundation | 5 | 1 | 0 |
-| E4 Content and flows | 12 | 6 | 0 |
+| E4 Content and flows | 12 | 5 | 0 |
 | E5 Front-end redesign | 16 | 10 | 0 |
 | E6 Export contract | 3 | 2 | 1 (E6-03) |
 | E7 E-mails | 5 | 1 | 0 |
 | E8 Admin | 3 | 2 | 0 |
 | E9 Analytics and SEO | 2 | 0 | 0 |
 | E10 Hardening and go-live | 7 | 1 | 2 (E10-06, E10-07) |
-| **Total** | **67** (+ 5 gates) | **25** | **4** |
+| **Total** | **67** (+ 5 gates) | **24** | **4** |

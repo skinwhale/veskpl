@@ -4,11 +4,11 @@ Status: authoritative for the target; open parts in ADR-008. Tickets E2-05, E4-0
 
 ## Responsibilities
 
-Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 — values from settings), eligibility (verified member, non-limited Steam account, age per PL-OQ-13), rules versions and hashes, the audited draw (drand beacon, snapshot hash, reproducible), top-twenty review, winner verification and the 37-day hold, the award flow, the draw proof.
+Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 — values from settings), eligibility (verified member, Steam account not limited when it joined (E4-03; `steam_limited` `false` or `null`), age per PL-OQ-13), rules versions and hashes, the audited draw (drand beacon, snapshot hash, reproducible), top-twenty review, winner verification and the 37-day hold, the award flow, the draw proof.
 
 ## Invariants
 
-1. No entry for an unverified member or a limited account; no double credit under concurrency (unique per member, kind, source).
+1. No entry for an unverified member or one with `steam_limited = true`; no double credit under concurrency (unique per member, kind, source).
 2. Every entry stamps the rules version and hash in force.
 3. Entry never depends on marketing consent.
 4. A draw is published only when it reproduces from its seed and snapshot hash.

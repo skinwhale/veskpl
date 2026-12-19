@@ -15,7 +15,7 @@ Members' SteamID64s, Steam personas, verified e-mail addresses and consent recor
 | CSRF on member writes | Per-session CSRF token checked on every session-authenticated write | E4-01 |
 | Open redirect via `return_to` or `next` | Fixed return URL; internal-path allowlist for post-sign-in redirects | E4-01 |
 | Phishing and lookalike domains | Required phrases ("Verify the exact URL: velskins.com", "We will never ask for your Steam API key."); the site never asks for a Steam API key or trade link | E3-04, E5 |
-| Bot sign-ups and entry farming | Turnstile on the e-mail step and applications; non-limited Steam account for entries; per-identity and per-prefix rate limits; fraud flags; activity check before the draw (OQ-18) | E4-02, E4-07, E8-02 |
+| Bot sign-ups and entry farming | Turnstile on the e-mail step and applications; non-limited Steam account for entries, decided at joining (a member whose Steam check could not run is eligible and is checked in the winner review, E4-03 decision 4); per-identity and per-prefix rate limits; fraud flags; activity check before the draw (OQ-18) | E4-02, E4-07, E8-02 |
 | Referral self-dealing | One edge per referred SteamID64, first touch, immutable; self-referral by SteamID64 rejected; linked-identity flags (OQ-33); humans decide | E4-05, E8-02 |
 | Enumeration of members or e-mails | Identical responses for every address; no counts or positions in public responses | E4-02 |
 | Admin compromise | Credential + TOTP; audited writes; no tokens in responses | E8-01 |

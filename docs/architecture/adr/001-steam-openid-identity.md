@@ -9,4 +9,4 @@
 **Consequences.** A new `steam` provider module; `subscriber.steam_id64` unique; every "verified" predicate requires both; the copied e-mail-first signup becomes the e-mail step. The exact parameters are recorded by Verify-first VF-01 (E1-04) before E4-01.
 
 **Sources.** BP §8.4 · TD §15, §17 · main spec §2.1.
-**Open parts.** Profile data and the limited-account check: OQ-21 (E4-03).
+**Open parts.** None. Profile data and the limited-account check were settled when main OQ-21 was answered on 2026-12-19 (E4-03 founder decisions; evidence VF-01, VF-02).
