@@ -24,11 +24,39 @@ The seventeen colour tokens, their roles and "never" rules are exactly those in 
 
 ## Contrast pairs allowed for text
 
-As the main tokens file (BG §6.3). The axe and token tests fail on any other pairing below AA.
+These are the passing pairs in BG §6.3. Each pair must reach 4.5:1 for text.
+
+| Text | Background |
+| --- | --- |
+| Bone-50 | Ink-900, Ink-800, Ink-700 |
+| Ash-300 | Ink-900, Ink-800, Ink-700 |
+| Ash-500 | Ink-900, Ink-800 |
+| Bone-50 (button labels) | Crimson-600, Crimson-800 |
+| Crimson-Rose-400 | Ink-900, Ink-800, Ink-700 |
+| Teal-400 | Ink-900, Ink-800 |
+| Ink-900 | Teal-400 |
+| Amber-400 | Ink-900, Ink-800 |
+| Rose-400 | Ink-900, Ink-800 |
+| Steel-300 | Ink-900 |
+| Ink-900, Crimson-600, Paper-Ink-600, Teal-700 | Paper-50 |
+
+Translucent text and fills use the text token and the opaque surface for the pair lookup. Their rendered composite must also reach 4.5:1.
 
 ## Theme
 
 Dark only (ADR-010). No theme toggle, no storage write.
+
+## Motion inherited until its redesign
+
+Design spec §3.4 specifies opacity and transform at 150–250 ms.
+
+| Inherited motion | Consuming files and ownership |
+| --- | --- |
+| `--duration-enter` (400 ms) and the `[data-enter]` rule, including `--stagger` (60 ms) | `src/styles/motion.css` (no owner yet, for the tech lead), `src/pages/index.astro` (E5-02), `src/islands/SignupForm.astro` (E4-02), `src/layouts/document-page.astro` and `src/pages/verify.astro` (E5-16), `src/layouts/task-card.astro` (no owner yet, for the tech lead), `src/pages/me.astro` (E5-14) |
+| `--duration-spin` (800 ms) | `src/components/button.astro` (E3-05), `src/islands/Leaderboard.astro` (E5-09) |
+| `--duration-drift` (5 s before multipliers) | `src/pages/index.astro` (E5-02) |
+| `[data-reveal]` and its scroll-driven timing | `src/styles/motion.css` (no owner yet, for the tech lead) |
+| Smooth scrolling | `src/styles/motion.css` (no owner yet, for the tech lead) |
 
 ## What is gone
 

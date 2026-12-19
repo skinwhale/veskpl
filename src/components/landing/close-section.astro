@@ -37,10 +37,10 @@ const { heading, launch, note } = Astro.props;
 
     margin-block-start: var(--section-gap);
     padding-block-start: var(--section-gap);
-    color: var(--ink);
+    color: var(--bone-50);
     font-family: var(--font-sans);
     text-align: center;
-    border-block-start: var(--border-thin) solid var(--line);
+    border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
   .close :global(.close__inner) {
@@ -63,7 +63,7 @@ const { heading, launch, note } = Astro.props;
   .close .close__launch,
   .close .close__note {
     margin: var(--space-0);
-    color: var(--ink-600);
+    color: var(--ash-300);
     text-wrap: balance;
   }
 
@@ -91,7 +91,7 @@ const { heading, launch, note } = Astro.props;
 
   .close__note :global(.icon) {
     flex: none;
-    color: var(--success-icon);
+    color: var(--teal-400);
   }
 
   .close :global(valstara-signup-form) {

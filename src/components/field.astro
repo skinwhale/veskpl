@@ -62,7 +62,7 @@ if (error !== undefined && errorId === undefined) {
   .field {
     display: grid;
     gap: var(--space-1);
-    color: var(--ink);
+    color: var(--bone-50);
     font-family: var(--font-sans);
   }
 
@@ -84,7 +84,7 @@ if (error !== undefined && errorId === undefined) {
   }
 
   .field__description {
-    color: var(--ink-600);
+    color: var(--ash-500);
   }
 
   .field__error-row {
@@ -94,12 +94,12 @@ if (error !== undefined && errorId === undefined) {
   }
 
   .field__error-row :global(.field__error-icon) {
-    color: var(--error);
+    color: var(--rose-400);
   }
 
-  /* Dark error text is ink: --error on midnight surface is 3.2:1. */
+  /* The error message uses Bone-50 alongside its Rose-400 icon. */
   .field__error {
-    color: var(--error-text);
+    color: var(--bone-50);
     font-weight: var(--weight-semibold);
   }
 

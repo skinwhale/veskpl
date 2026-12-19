@@ -1,32 +1,18 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { astroStyles, cssDeclarations } from '../scripts/ci/literal-values.mjs';
 
 const tokenPath = new URL('../src/styles/tokens.css', import.meta.url);
-const brandGuidelinesPath = new URL(
-  '../test/fixtures/legacy/palette.txt',
-  import.meta.url,
-);
+const brandTokensPath = new URL('../docs/brand/tokens.md', import.meta.url);
+const sourceDirectory = new URL('../src/', import.meta.url);
+const rootPattern = /^:root\s*\{(?<block>[\s\S]*?)\}/mu;
 const typographyPath = new URL(
   '../test/fixtures/legacy/brand-typography.txt',
   import.meta.url,
 );
 
 const expectedRootTokens = {
-  '--paper': '#FAFAFA',
-  '--surface': '#FFFFFF',
-  '--ink': '#101014',
-  '--ink-600': '#55555E',
-  '--ink-300': '#A0A0A8',
-  '--line': '#E5E5E5',
-  '--coral': '#E8654A',
-  '--coral-lift': '#FF8A66',
-  '--coral-tint': '#FDEEE9',
-  '--midnight': '#171733',
-  '--midnight-deep': '#0D0D1F',
-  '--error': '#C0392B',
-  '--warning': '#B7791F',
-  '--success': '#2E7D57',
   '--font-sans':
     "'Instrument Sans', 'Instrument Sans Fallback', system-ui, sans-serif",
   '--font-mono':
@@ -63,8 +49,8 @@ const redesignSharedTokens = {
     'clamp(2.25rem, 2.25rem + (100vw - 24.375rem) * 16 / 1050, 3.25rem)',
   '--tracking-display': '-0.025em',
   '--section-min': 'var(--section-min-at-width)',
-  '--button-tone': 'color-mix(in srgb, var(--ink) 8%, transparent)',
-  '--button-tone-hover': 'color-mix(in srgb, var(--ink) 14%, transparent)',
+  '--button-tone': 'color-mix(in srgb, var(--bone-50) 8%, transparent)',
+  '--button-tone-hover': 'color-mix(in srgb, var(--bone-50) 14%, transparent)',
 };
 
 const redesignLightTokens = {
@@ -72,9 +58,9 @@ const redesignLightTokens = {
   '--section-min-at-width': '0px',
   '--redesign-container-max': '80rem',
   '--panel-ground':
-    'linear-gradient(to bottom, var(--coral-tint), var(--paper))',
+    'linear-gradient(to bottom, var(--ink-800), var(--ink-900))',
   '--shadow-mock':
-    '0 4px 10px rgba(16, 16, 20, 0.08), 0 16px 32px rgba(16, 16, 20, 0.14)',
+    '0 4px 10px rgba(0, 0, 0, 0.25), 0 16px 32px rgba(0, 0, 0, 0.46)',
 };
 
 // E11.9-03 (D-106 Q5 B, founder-authorised 2026-12-01): the landing hero
@@ -87,49 +73,45 @@ const heroFrameTokens = {};
 // because the wireframes give no dark overlay shadow.
 const expectedDarkTokens = {
   ...redesignSharedTokens,
-  '--panel-ground': 'linear-gradient(to bottom, var(--surface), var(--paper))',
+  '--panel-ground':
+    'linear-gradient(to bottom, var(--ink-800), var(--ink-900))',
   '--shadow-mock':
     '0 4px 10px rgba(0, 0, 0, 0.25), 0 16px 32px rgba(0, 0, 0, 0.46)',
-  '--paper': '#0F0F1A',
-  '--surface': '#171733',
-  '--ink': '#F0F0EE',
-  '--ink-600': '#A0A0A8',
-  '--coral': '#FF8A66',
-  '--on-midnight': '#F0F0EE',
-  '--line': 'rgba(240,240,238,.14)',
-  '--coral-tint': 'rgba(255,138,102,.16)',
-  '--error-text': 'var(--ink)',
+
+  '--ink-600': '#3a3438',
+
   // E11.5-11j: the token delta's dark values, and the dark success icon.
-  '--success-icon': 'var(--ink)',
+
   // E11.5-11m: the recessed fill for the echoed address.
-  '--well': 'var(--midnight-deep)',
-  '--on-midnight-600': 'rgba(240,240,238,.74)',
-  '--wash': 'rgba(240,240,238,.06)',
-  '--wash-strong': 'rgba(240,240,238,.10)',
-  '--success-tint': 'rgba(46,125,87,.28)',
-  '--error-tint': 'rgba(192,57,43,.24)',
-  '--overlay-hover': 'inset 0 0 0 100px rgba(16,16,20,.10)',
-  '--shadow-1': '0 1px 2px rgba(0,0,0,.4), 0 8px 20px rgba(0,0,0,.35)',
-  '--shadow-2': '0 2px 6px rgba(0,0,0,.45), 0 20px 48px rgba(0,0,0,.55)',
+
+  '--bone-50-alpha-74': 'rgba(243, 238, 231, 0.74)',
+  '--bone-50-alpha-06': 'rgba(243, 238, 231, 0.06)',
+  '--bone-50-alpha-10': 'rgba(243, 238, 231, 0.1)',
+  '--teal-400-alpha-28': 'rgba(47, 191, 165, 0.28)',
+  '--rose-400-alpha-24': 'rgba(240, 100, 110, 0.24)',
+  '--overlay-hover': 'inset 0 0 0 100px rgba(18, 16, 18, 0.1)',
+  '--shadow-1': '0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35)',
+  '--shadow-2':
+    '0 2px 6px rgba(0, 0, 0, 0.45), 0 20px 48px rgba(0, 0, 0, 0.55)',
   '--shadow-3': '0 4px 8px rgb(0 0 0 / 0.40), 0 16px 40px rgb(0 0 0 / 0.50)',
-  '--edge': '0 0 0 1px rgba(240,240,238,.1)',
-  '--banner-edge': 'inset 0 0 0 1px rgba(240,240,238,.1)',
-  '--banner-edge-hero': 'inset 0 0 0 1px rgba(240,240,238,.12)',
-  '--banner-edge-hover': 'inset 0 0 0 1px rgba(240,240,238,.14)',
+  '--edge': '0 0 0 1px rgba(243, 238, 231, 0.1)',
+  '--banner-edge': 'inset 0 0 0 1px rgba(243, 238, 231, 0.1)',
+  '--banner-edge-hero': 'inset 0 0 0 1px rgba(243, 238, 231, 0.12)',
+  '--banner-edge-hover': 'inset 0 0 0 1px rgba(243, 238, 231, 0.14)',
   '--shadow-chip-dark':
-    '0 0 0 1px rgba(240,240,238,.18), 0 6px 14px rgba(0,0,0,.3)',
-  '--shadow-band': '0 0 0 1px rgba(240,240,238,.1), 0 24px 64px rgba(0,0,0,.6)',
+    '0 0 0 1px rgba(243, 238, 231, 0.18), 0 6px 14px rgba(0, 0, 0, 0.3)',
+  '--shadow-band':
+    '0 0 0 1px rgba(243, 238, 231, 0.1), 0 24px 64px rgba(0, 0, 0, 0.6)',
 };
 
 // E11.5-01 values, with the light elevations replaced by the E11.5-11a
 // wireframe values (founder-authorised 2026-10-26), written as the ticket
 // states them.
 const foundationTokens = {
-  '--on-midnight': '#fafafa',
-  '--shadow-1': '0 1px 2px rgba(16,16,20,.05), 0 6px 16px rgba(16,16,20,.06)',
-  '--shadow-2': '0 2px 6px rgba(16,16,20,.07), 0 18px 44px rgba(16,16,20,.14)',
-  '--shadow-3':
-    '0 10px 28px rgba(16,16,20,.16), 0 36px 80px rgba(16,16,20,.22)',
+  '--shadow-1': '0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35)',
+  '--shadow-2':
+    '0 2px 6px rgba(0, 0, 0, 0.45), 0 20px 48px rgba(0, 0, 0, 0.55)',
+  '--shadow-3': '0 4px 8px rgb(0 0 0 / 0.40), 0 16px 40px rgb(0 0 0 / 0.50)',
   '--container-max': '75rem',
   '--gutter': 'var(--space-2)',
   '--gutter-wide': 'var(--space-4)',
@@ -154,32 +136,29 @@ const foundationTokens = {
 // values on bare :root. Roles and component values are as the ticket states
 // them; sizes are the sheet's pixel values in rem (16px root).
 const wireframeTokens = {
-  '--edge': '0 0 0 0 transparent',
-  '--field': 'var(--ink-600)',
-  '--on-coral': '#101014',
-  '--error-text': 'var(--error)',
+  '--edge': '0 0 0 1px rgba(243, 238, 231, 0.1)',
+
   '--radius-check': '4px',
-  '--shadow-button': '0 1px 2px rgba(16,16,20,.14)',
-  '--overlay-hover': 'inset 0 0 0 100px rgba(16,16,20,.08)',
-  '--overlay-active': 'inset 0 0 0 100px rgba(16,16,20,.12)',
-  '--on-midnight-border': 'rgba(250,250,250,.45)',
-  '--on-midnight-hover': 'rgba(250,250,250,.08)',
-  '--on-midnight-active': 'rgba(250,250,250,.14)',
-  '--on-midnight-disabled': 'rgba(250,250,250,.45)',
+  '--shadow-button': '0 1px 2px rgba(18, 16, 18, 0.14)',
+  '--overlay-hover': 'inset 0 0 0 100px rgba(18, 16, 18, 0.1)',
+  '--overlay-active': 'inset 0 0 0 100px rgba(18, 16, 18, 0.12)',
+  '--bone-50-alpha-45': 'rgba(243, 238, 231, 0.45)',
+  '--bone-50-alpha-08': 'rgba(243, 238, 231, 0.08)',
+  '--bone-50-alpha-14': 'rgba(243, 238, 231, 0.14)',
+
   // E11.5-11j, rule-7 rewrite: the canvas draws the disabled edge in
   // --on-midnight-line (.12), where the wireframes had .2.
-  '--on-midnight-disabled-border': 'var(--on-midnight-line)',
-  '--inset-on-midnight': 'inset 0 0 0 1px var(--on-midnight-border)',
-  '--inset-on-midnight-disabled':
-    'inset 0 0 0 1px var(--on-midnight-disabled-border)',
-  '--shadow-chip': '0 1px 2px rgba(0,0,0,.2), 0 6px 14px rgba(0,0,0,.16)',
+
+  '--inset-bone': 'inset 0 0 0 1px var(--bone-50-alpha-45)',
+  '--inset-bone-disabled': 'inset 0 0 0 1px var(--bone-50-alpha-12)',
+  '--shadow-chip':
+    '0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.16)',
   // E11.5-11c (founder-authorised 2026-10-27): the banner chip and white
   // banner text stay #FFFFFF, and the chip name #101014, in both themes.
-  '--banner-white': '#ffffff',
-  '--banner-ink': '#101014',
-  '--banner-tone-dark': 'rgba(255,255,255,.13)',
-  '--banner-tone-light': 'rgba(255,255,255,.16)',
-  '--banner-tone-ink': 'rgba(16,16,20,.10)',
+
+  '--banner-tone-dark': 'rgba(243, 238, 231, 0.13)',
+  '--banner-tone-light': 'rgba(243, 238, 231, 0.16)',
+  '--banner-tone-ink': 'rgba(18, 16, 18, 0.1)',
   // E11.5-11c (founder-authorised 2026-10-27): the wireframe's .t1 to .t3
   // tonal-shape offsets, one token per side each shape sets.
   '--banner-shape-t1-top': '-80%',
@@ -210,14 +189,16 @@ const wireframeTokens = {
   '--banner-ring-t5-top': '-100%',
   '--banner-ring-t6-left': '34%',
   '--banner-ring-t6-top': '-40%',
-  '--ring-badge': '0 0 0 3px var(--surface)',
+  '--ring-badge': '0 0 0 3px var(--ink-800)',
   '--connector-dash': '6px 6px',
-  '--shadow-chip-dark': '0 1px 2px rgba(0,0,0,.2), 0 6px 14px rgba(0,0,0,.16)',
-  '--banner-edge': '0 0 0 0 transparent',
-  '--banner-edge-hero': '0 0 0 0 transparent',
-  '--banner-edge-hover': '0 0 0 0 transparent',
+  '--shadow-chip-dark':
+    '0 0 0 1px rgba(243, 238, 231, 0.18), 0 6px 14px rgba(0, 0, 0, 0.3)',
+  '--banner-edge': 'inset 0 0 0 1px rgba(243, 238, 231, 0.1)',
+  '--banner-edge-hero': 'inset 0 0 0 1px rgba(243, 238, 231, 0.12)',
+  '--banner-edge-hover': 'inset 0 0 0 1px rgba(243, 238, 231, 0.14)',
   // E11.5-11j, rule-7 rewrite: the token delta's light value.
-  '--shadow-band': 'none',
+  '--shadow-band':
+    '0 0 0 1px rgba(243, 238, 231, 0.1), 0 24px 64px rgba(0, 0, 0, 0.6)',
   '--grid-columns': '4',
   '--grid-columns-wide': '12',
   '--grid-gap': 'var(--space-2)',
@@ -237,9 +218,9 @@ const wireframeTokens = {
   '--focus-offset': '2px',
   '--underline-thickness': '2px',
   '--underline-offset': '3px',
-  '--ring-focus': '0 0 0 2px var(--surface), 0 0 0 4px var(--coral)',
-  '--inset-line': 'inset 0 0 0 1px var(--line)',
-  '--inset-strong': 'inset 0 0 0 1px var(--ink-300)',
+  '--ring-focus': '0 0 0 2px var(--ink-800), 0 0 0 4px var(--crimson-rose-400)',
+  '--inset-line': 'inset 0 0 0 1px var(--ink-600)',
+  '--inset-strong': 'inset 0 0 0 1px var(--ash-500)',
   '--icon-base': '1.25rem',
   '--star-sm': '0.75rem',
   '--star-md': '1rem',
@@ -301,19 +282,18 @@ const motionTokens = {
 // E11.5-11j: the token delta in ChangeLog.dc.html, light values on bare :root
 // as it states them, and the three values its primitives need beyond it.
 const finalDesignTokens = {
-  '--on-midnight-600': 'rgba(250,250,250,.74)',
-  '--on-midnight-line': 'rgba(250,250,250,.12)',
-  '--wash': 'rgba(16,16,20,.05)',
-  '--wash-strong': 'rgba(16,16,20,.09)',
-  '--success-tint': 'rgba(46,125,87,.12)',
-  '--error-tint': 'rgba(192,57,43,.10)',
-  '--banner-ring-dark': 'rgba(255,255,255,.20)',
-  '--banner-ring-ink': 'rgba(16,16,20,.14)',
-  '--banner-sheen': 'rgba(255,255,255,.14)',
-  '--success-icon': 'var(--success)',
-  '--well': 'var(--paper)',
-  '--ring-focus-error': '0 0 0 2px var(--surface), 0 0 0 4px var(--error)',
-  '--inset-error': 'inset 0 0 0 1.5px var(--error)',
+  '--bone-50-alpha-74': 'rgba(243, 238, 231, 0.74)',
+  '--bone-50-alpha-12': 'rgba(243, 238, 231, 0.12)',
+  '--bone-50-alpha-06': 'rgba(243, 238, 231, 0.06)',
+  '--bone-50-alpha-10': 'rgba(243, 238, 231, 0.1)',
+  '--teal-400-alpha-28': 'rgba(47, 191, 165, 0.28)',
+  '--rose-400-alpha-24': 'rgba(240, 100, 110, 0.24)',
+  '--banner-ring-dark': 'rgba(243, 238, 231, 0.2)',
+  '--banner-ring-ink': 'rgba(18, 16, 18, 0.14)',
+  '--banner-sheen': 'rgba(243, 238, 231, 0.14)',
+
+  '--ring-focus-error': '0 0 0 2px var(--ink-800), 0 0 0 4px var(--rose-400)',
+  '--inset-error': 'inset 0 0 0 1.5px var(--rose-400)',
   '--radius-link': '2px',
   // E11.5-11q: the access-wave badge's bars and the selected link field's
   // 1.5px ink rule (Verify.dc.html, valstara.css .badge-wave__bars and
@@ -321,9 +301,9 @@ const finalDesignTokens = {
   '--wave-bar-width': '3px',
   '--wave-bar-gap': '2px',
   '--wave-bar-radius': '1px',
-  '--inset-selected': 'inset 0 0 0 1.5px var(--ink)',
+  '--inset-selected': 'inset 0 0 0 1.5px var(--bone-50)',
   // E11.5-11r: the marketing switch's resting ring (valstara.css .switch).
-  '--inset-field': 'inset 0 0 0 1.5px var(--field)',
+  '--inset-field': 'inset 0 0 0 1.5px var(--ash-500)',
   '--stroke-heavy': '2.25',
   // E11.5-11s: the full-bleed paint of the document band and the archived
   // rules notice (Doc.dc.html .doc-band, .archived).
@@ -368,26 +348,44 @@ function contrastRatio(foreground, background) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-function lockedColour(brandGuidelines, name) {
-  const markdownCode = String.fromCharCode(96);
-  const tokenTable = brandGuidelines.slice(
-    brandGuidelines.indexOf('## 5. Colour — LOCKED'),
-    brandGuidelines.indexOf('### 5.1 The coral rule'),
+const rarityTokens = {
+  '--rarity-consumer': '#b0c3d9',
+  '--rarity-industrial': '#5e98d9',
+  '--rarity-milspec': '#4b69ff',
+  '--rarity-restricted': '#8847ff',
+  '--rarity-classified': '#d32ce6',
+  '--rarity-covert': '#eb4b4b',
+  '--rarity-contraband': '#e4ae39',
+  '--rarity-stattrak': '#cf6a32',
+  '--rarity-souvenir': '#ffd700',
+  '--rarity-star': '#8650ac',
+};
+
+async function paletteTokens() {
+  const markdown = await readFile(brandTokensPath, 'utf8');
+  const colours = markdown.split('## Colours')[1].split('## Rarity')[0];
+  const matches = [...colours.matchAll(/`(--[\w-]+)` (#[\da-f]{6})\b/giu)];
+  const entries = Object.fromEntries(
+    matches.map(([, name, hex]) => [name, hex]),
   );
-  const match = tokenTable.match(
-    new RegExp(
-      `\\| ${markdownCode}${name}${markdownCode} \\| ${markdownCode}(?<value>#[0-9A-F]{6})${markdownCode}`,
-      'u',
-    ),
+  assert.equal(Object.keys(entries).length, 17, 'brand colours');
+  return { ...entries, ...rarityTokens };
+}
+
+function assertDeclaredOnce(source, name) {
+  assert.equal(
+    [...source.matchAll(/(?<![\w.-])(--[\w-]+)\s*:/gu)].filter(
+      ([, token]) => token === name,
+    ).length,
+    1,
+    `${name} is declared exactly once`,
   );
-  assert.ok(match, `locked colour source is missing ${name}`);
-  return match.groups.value;
 }
 
 test('tokens exactly transcribe the locked colour and typography sources', async () => {
-  const [source, brandGuidelines, typography] = await Promise.all([
+  const [source, palette, typography] = await Promise.all([
     readFile(tokenPath, 'utf8'),
-    readFile(brandGuidelinesPath, 'utf8'),
+    paletteTokens(),
     readFile(typographyPath, 'utf8'),
   ]);
   const root = declarations(
@@ -407,40 +405,8 @@ test('tokens exactly transcribe the locked colour and typography sources', async
     assert.equal(cssValue(root.get(name)), cssValue(value), name);
   }
 
-  for (const name of [
-    'paper',
-    'surface',
-    'ink',
-    'ink-600',
-    'ink-300',
-    'line',
-    'coral',
-    'coral-lift',
-    'coral-tint',
-    'midnight',
-    'midnight-deep',
-  ]) {
-    assert.equal(
-      root.get(`--${name}`)?.toUpperCase(),
-      lockedColour(brandGuidelines, name),
-      name,
-    );
-  }
-
-  for (const [name, value] of [
-    ['error', '#C0392B'],
-    ['warning', '#B7791F'],
-    ['success', '#2E7D57'],
-  ]) {
-    const markdownCode = String.fromCharCode(96);
-    assert.match(
-      brandGuidelines,
-      new RegExp(
-        `${markdownCode}${name}${markdownCode} ${markdownCode}${value}${markdownCode}`,
-        'u',
-      ),
-    );
-    assert.equal(root.get(`--${name}`)?.toUpperCase(), value, name);
+  for (const [name, hex] of Object.entries(palette)) {
+    assert.equal(root.get(name)?.toUpperCase(), hex.toUpperCase(), name);
   }
   assert.match(typography, /Instrument Sans/u);
   assert.match(typography, /JetBrains Mono/u);
@@ -463,41 +429,20 @@ test('tokens exactly transcribe the locked colour and typography sources', async
 });
 
 test('every colour value reuses the locked §5 palette and only the authorised type sizes are present', async () => {
-  const [source, guidelines] = await Promise.all([
+  const [source, entries] = await Promise.all([
     readFile(tokenPath, 'utf8'),
-    readFile(brandGuidelinesPath, 'utf8'),
+    paletteTokens(),
   ]);
-  const lockedNames = [
-    'paper',
-    'surface',
-    'ink',
-    'ink-600',
-    'ink-300',
-    'line',
-    'coral',
-    'coral-lift',
-    'coral-tint',
-    'midnight',
-    'midnight-deep',
-  ];
   const palette = new Set(
-    lockedNames.map((name) => lockedColour(guidelines, name).toLowerCase()),
+    Object.values(entries).map((hex) => hex.toLowerCase()),
   );
-  for (const value of ['#0F0F1A', '#F0F0EE', '#C0392B', '#B7791F', '#2E7D57']) {
-    assert.match(guidelines, new RegExp(value, 'iu'));
-    palette.add(value.toLowerCase());
-  }
-  const root = declarations(
-    source.match(/:root\s*\{(?<block>[\s\S]*?)\}/u).groups.block,
-  );
-  const dark = declarations(
-    source.match(/:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u)
-      .groups.block,
-  );
+  const root = blockOf(source, rootPattern);
   assert.deepEqual(
     [...root.keys()].sort(),
     [
+      ...Object.keys(entries),
       ...Object.keys(expectedRootTokens),
+      '--bone-50-alpha-16',
       ...Object.keys(foundationTokens),
       ...Object.keys(wireframeTokens),
       ...Object.keys(motionTokens),
@@ -510,11 +455,6 @@ test('every colour value reuses the locked §5 palette and only the authorised t
     'bare :root declares exactly the authorised tokens, regardless of colour syntax or size name',
   );
   assert.deepEqual(
-    [...dark.keys()].sort(),
-    Object.keys(expectedDarkTokens).sort(),
-    'dark mode introduces no colour or type-size token',
-  );
-  assert.deepEqual(
     new Set(
       [...source.matchAll(/(?<name>--[\w-]+)\s*:/gu)].map(
         (match) => match.groups.name,
@@ -525,18 +465,10 @@ test('every colour value reuses the locked §5 palette and only the authorised t
   );
   assert.equal(
     [...source.matchAll(/--[\w-]+\s*:/gu)].length,
-    root.size + dark.size + 1,
+    root.size + 1,
     'only the section viewport token is additionally declared at the large breakpoint',
   );
-  const expectedColourNames = new Set([
-    ...Object.entries(expectedRootTokens)
-      .filter(([, value]) => value.startsWith('#'))
-      .map(([name]) => name),
-    '--on-midnight',
-    '--on-coral',
-    '--banner-white',
-    '--banner-ink',
-  ]);
+  const expectedColourNames = new Set(Object.keys(entries));
   assert.deepEqual(
     new Set(
       [...root]
@@ -545,7 +477,7 @@ test('every colour value reuses the locked §5 palette and only the authorised t
     ),
     expectedColourNames,
   );
-  for (const [name, value] of [...root, ...dark]) {
+  for (const [name, value] of root) {
     if (/^#[0-9a-f]{6}$/iu.test(value)) {
       assert.ok(
         palette.has(value.toLowerCase()),
@@ -553,8 +485,6 @@ test('every colour value reuses the locked §5 palette and only the authorised t
       );
     }
   }
-  assert.equal(root.get('--on-midnight'), root.get('--paper'));
-  assert.equal(dark.get('--on-midnight'), dark.get('--ink'));
   assert.deepEqual(
     [...root.keys()]
       .filter((name) => /^--(?:step|leading)-/u.test(name))
@@ -570,10 +500,6 @@ test('the motion tokens are theme-independent, never overshoot and keep an entra
   const root = declarations(
     source.match(/:root\s*\{(?<block>[\s\S]*?)\}/u).groups.block,
   );
-  const dark = declarations(
-    source.match(/:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u)
-      .groups.block,
-  );
   for (const name of [
     '--duration-fast',
     '--duration-base',
@@ -581,7 +507,7 @@ test('the motion tokens are theme-independent, never overshoot and keep an entra
     ...Object.keys(motionTokens),
   ]) {
     assert.ok(root.has(name), `${name} is on bare :root`);
-    assert.equal(dark.has(name), false, `${name} has no dark redefinition`);
+    assertDeclaredOnce(source, name);
   }
   // No bounce or overshoot: neither control point's y-value is above 1, or
   // below 0.
@@ -606,61 +532,36 @@ test('the token delta is built as stated, and what is not built stays out', asyn
   const root = declarations(
     source.match(/:root\s*\{(?<block>[\s\S]*?)\}/u).groups.block,
   );
-  const dark = declarations(
-    source.match(/:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u)
-      .groups.block,
-  );
-  // [token, light, dark]. A null dark value is the delta's "same": the token
-  // inherits its light value and has no dark redefinition.
-  const delta = [
-    ['--on-midnight-600', 'rgba(250,250,250,.74)', 'rgba(240,240,238,.74)'],
-    ['--on-midnight-line', 'rgba(250,250,250,.12)', null],
-    ['--on-midnight-border', 'rgba(250,250,250,.45)', null],
-    ['--on-midnight-hover', 'rgba(250,250,250,.08)', null],
-    ['--on-midnight-active', 'rgba(250,250,250,.14)', null],
-    ['--on-midnight-disabled', 'rgba(250,250,250,.45)', null],
-    ['--wash', 'rgba(16,16,20,.05)', 'rgba(240,240,238,.06)'],
-    ['--wash-strong', 'rgba(16,16,20,.09)', 'rgba(240,240,238,.10)'],
-    ['--success-tint', 'rgba(46,125,87,.12)', 'rgba(46,125,87,.28)'],
-    ['--error-tint', 'rgba(192,57,43,.10)', 'rgba(192,57,43,.24)'],
-    ['--banner-ring-dark', 'rgba(255,255,255,.20)', null],
-    ['--banner-ring-ink', 'rgba(16,16,20,.14)', null],
-    ['--banner-sheen', 'rgba(255,255,255,.14)', null],
-    [
-      '--shadow-band',
-      'none',
-      '0 0 0 1px rgba(240,240,238,.1), 0 24px 64px rgba(0,0,0,.6)',
-    ],
-    [
-      '--shadow-chip',
-      '0 1px 2px rgba(0,0,0,.2), 0 6px 14px rgba(0,0,0,.16)',
-      null,
-    ],
-    [
-      '--shadow-chip-dark',
-      '0 1px 2px rgba(0,0,0,.2), 0 6px 14px rgba(0,0,0,.16)',
-      '0 0 0 1px rgba(240,240,238,.18), 0 6px 14px rgba(0,0,0,.3)',
-    ],
-    ['--shadow-button', '0 1px 2px rgba(16,16,20,.14)', null],
-    [
-      '--overlay-hover',
-      'inset 0 0 0 100px rgba(16,16,20,.08)',
-      'inset 0 0 0 100px rgba(16,16,20,.10)',
-    ],
-    ['--overlay-active', 'inset 0 0 0 100px rgba(16,16,20,.12)', null],
-    ['--ease-out', 'cubic-bezier(.16,1,.3,1)', null],
-  ];
-  for (const [name, light, darkValue] of delta) {
-    assert.equal(cssValue(root.get(name)), cssValue(light), `${name} light`);
-    if (darkValue === null) {
-      assert.equal(dark.has(name), false, `${name} has no dark redefinition`);
-    } else {
-      assert.equal(cssValue(dark.get(name)), cssValue(darkValue), `${name}`);
-    }
+  const delta = {
+    '--bone-50-alpha-74': 'rgba(243, 238, 231, 0.74)',
+    '--bone-50-alpha-12': 'rgba(243, 238, 231, 0.12)',
+    '--bone-50-alpha-45': 'rgba(243, 238, 231, 0.45)',
+    '--bone-50-alpha-08': 'rgba(243, 238, 231, 0.08)',
+    '--bone-50-alpha-14': 'rgba(243, 238, 231, 0.14)',
+    '--bone-50-alpha-06': 'rgba(243, 238, 231, 0.06)',
+    '--bone-50-alpha-10': 'rgba(243, 238, 231, 0.1)',
+    '--teal-400-alpha-28': 'rgba(47, 191, 165, 0.28)',
+    '--rose-400-alpha-24': 'rgba(240, 100, 110, 0.24)',
+    '--banner-ring-dark': 'rgba(243, 238, 231, 0.2)',
+    '--banner-ring-ink': 'rgba(18, 16, 18, 0.14)',
+    '--banner-sheen': 'rgba(243, 238, 231, 0.14)',
+    '--shadow-band':
+      '0 0 0 1px rgba(243, 238, 231, 0.1), 0 24px 64px rgba(0, 0, 0, 0.6)',
+    '--shadow-chip':
+      '0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.16)',
+    '--shadow-chip-dark':
+      '0 0 0 1px rgba(243, 238, 231, 0.18), 0 6px 14px rgba(0, 0, 0, 0.3)',
+    '--shadow-button': '0 1px 2px rgba(18, 16, 18, 0.14)',
+    '--overlay-hover': 'inset 0 0 0 100px rgba(18, 16, 18, 0.1)',
+    '--overlay-active': 'inset 0 0 0 100px rgba(18, 16, 18, 0.12)',
+    '--ease-out': 'cubic-bezier(0.16, 1, 0.3, 1)',
+  };
+  for (const [name, value] of Object.entries(delta)) {
+    assert.equal(cssValue(root.get(name)), cssValue(value), name);
+    assertDeclaredOnce(source, name);
   }
-  // The delta's reserved dark overlay, which section 4 gives no value for.
   assert.equal(
-    cssValue(dark.get('--shadow-3')),
+    cssValue(root.get('--shadow-3')),
     cssValue('0 4px 8px rgb(0 0 0 / 0.40), 0 16px 40px rgb(0 0 0 / 0.50)'),
   );
   // Not built: the image placeholder (rule 3) and the frames-only 6px radius.
@@ -670,110 +571,64 @@ test('the token delta is built as stated, and what is not built stays out', asyn
   }
 });
 
-test('tokens are a framework-free, light-first portable CSS file', async () => {
+test('tokens are a framework-free, single-block portable CSS file', async () => {
   const source = await readFile(tokenPath, 'utf8');
   const rootMatch = source.match(/:root\s*\{(?<block>[\s\S]*?)\}/u);
-  const explicitDarkMatch = source.match(
-    /:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u,
-  );
-
   assert.ok(rootMatch);
   // Founder, 2026-12-03: the device's dark setting does not decide.
   assert.doesNotMatch(source, /prefers-color-scheme/u);
-  assert.ok(explicitDarkMatch);
+  assert.doesNotMatch(source, /\[data-theme/u);
   assert.doesNotMatch(source, /@(?:import|use|tailwind|layer)\b/u);
   assert.doesNotMatch(source, /(?:theme\(|var\(--tw-|styled\.)/u);
 
   const root = declarations(rootMatch.groups.block);
-  const explicitDark = declarations(explicitDarkMatch.groups.block);
-
   for (const [name, value] of Object.entries(expectedDarkTokens)) {
-    assert.ok(explicitDark.has(name), `${name} is in the dark block`);
-    assert.equal(cssValue(explicitDark.get(name)), cssValue(value), name);
-  }
-  assert.deepEqual(
-    [...explicitDark.keys()].sort(),
-    Object.keys(expectedDarkTokens).sort(),
-  );
-
-  for (const name of explicitDark.keys()) {
-    assert.ok(root.has(name), `${name} must have a light base definition`);
+    assert.ok(root.has(name), `${name} is on bare :root`);
+    assert.equal(cssValue(root.get(name)), cssValue(value), name);
   }
 });
 
-test('declared body-text pairings meet WCAG AA in both themes', async () => {
-  const source = await readFile(tokenPath, 'utf8');
-  const root = Object.fromEntries(
-    [
-      ...declarations(
-        source.match(/:root\s*\{(?<block>[\s\S]*?)\}/u).groups.block,
-      ),
-    ].filter(([, value]) => value.startsWith('#')),
-  );
-  const explicitDarkMatch = source.match(
-    /:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u,
-  );
-  assert.ok(explicitDarkMatch);
-  const dark = Object.fromEntries(
-    [...declarations(explicitDarkMatch.groups.block)].filter(([, value]) =>
-      value.startsWith('#'),
-    ),
-  );
-  const themes = [
-    {
-      name: 'light',
-      tokens: root,
-      pairings: [
-        ['--ink', '--paper'],
-        ['--ink', '--surface'],
-        ['--ink-600', '--paper'],
-        ['--paper', '--midnight'],
-        ['--paper', '--midnight-deep'],
-        ['--error', '--paper'],
-      ],
-    },
-    {
-      name: 'dark',
-      tokens: { ...root, ...dark },
-      pairings: [
-        ['--ink', '--paper'],
-        ['--ink', '--surface'],
-        // Muted text must clear AA in dark too. --ink-600 gains a dark override
-        // (#A0A0A8, the light --ink-300 value — founder-authorised 2026-09-05)
-        // because at its light value it fails on the dark grounds. --ink-300 is
-        // tertiary/placeholder text and is checked for parity.
-        ['--ink-600', '--paper'],
-        ['--ink-600', '--surface'],
-        ['--ink-300', '--paper'],
-        ['--ink-300', '--surface'],
-      ],
-    },
-  ];
+const allowedPairs = new Map([
+  [
+    '--bone-50',
+    ['--ink-900', '--ink-800', '--ink-700', '--crimson-600', '--crimson-800'],
+  ],
+  ['--ash-300', ['--ink-900', '--ink-800', '--ink-700']],
+  ['--ash-500', ['--ink-900', '--ink-800']],
+  ['--crimson-rose-400', ['--ink-900', '--ink-800', '--ink-700']],
+  ['--teal-400', ['--ink-900', '--ink-800']],
+  ['--ink-900', ['--teal-400', '--paper-50']],
+  ['--amber-400', ['--ink-900', '--ink-800']],
+  ['--rose-400', ['--ink-900', '--ink-800']],
+  ['--steel-300', ['--ink-900']],
+  ['--crimson-600', ['--paper-50']],
+  ['--paper-ink-600', ['--paper-50']],
+  ['--teal-700', ['--paper-50']],
+]);
 
-  for (const theme of themes) {
-    for (const [foreground, background] of theme.pairings) {
+function isAllowedPair(foreground, background) {
+  return allowedPairs.get(foreground)?.includes(background) ?? false;
+}
+
+test('declared body-text pairings meet WCAG AA', async () => {
+  const source = await readFile(tokenPath, 'utf8');
+  const root = blockOf(source, rootPattern);
+  for (const [foreground, backgrounds] of allowedPairs) {
+    for (const background of backgrounds) {
       assert.ok(
-        contrastRatio(theme.tokens[foreground], theme.tokens[background]) >=
-          4.5,
-        `${theme.name} ${foreground} on ${background} must meet WCAG AA`,
+        contrastRatio(root.get(foreground), root.get(background)) >= 4.5,
+        `${foreground} on ${background} must meet WCAG AA`,
       );
     }
   }
-
-  for (const theme of themes) {
-    const foreground =
-      theme.name === 'light' ? root['--on-midnight'] : dark['--on-midnight'];
-    assert.ok(contrastRatio(foreground, root['--midnight']) >= 4.5);
-    assert.ok(
-      contrastRatio(theme.tokens['--coral'], root['--midnight']) >= 3,
-      `${theme.name} coral on midnight must meet large-text and accent contrast`,
-    );
-  }
-
-  assert.notEqual(root['--error'], root['--coral']);
+  assert.ok(contrastRatio(root.get('--bone-50'), root.get('--ink-900')) >= 4.5);
   assert.ok(
-    contrastRatio(root['--error'], root['--coral']) >= 1.2,
-    '--error must be visibly distinct from --coral',
+    contrastRatio(root.get('--crimson-rose-400'), root.get('--ink-900')) >= 3,
+  );
+  assert.notEqual(root.get('--rose-400'), root.get('--crimson-600'));
+  assert.ok(
+    contrastRatio(root.get('--rose-400'), root.get('--crimson-600')) >= 1.2,
+    '--rose-400 must be visibly distinct from --crimson-600',
   );
 });
 
@@ -884,6 +739,16 @@ function blockOf(source, pattern) {
   return declarations(source.match(pattern).groups.block);
 }
 
+function resolveColourVariables(value, tokens, resolving = []) {
+  return value.replaceAll(/var\((--[\w-]+)\)/gu, (reference, name) => {
+    if (!tokens.has(name)) return reference;
+    assert.ok(!resolving.includes(name), `cyclic token ${name}`);
+    const target = tokens.get(name);
+    if (!/^(?:#|rgba?\(|color-mix\(|var\()/u.test(target)) return reference;
+    return resolveColourVariables(target, tokens, [...resolving, name]);
+  });
+}
+
 test('no new hue: every colour token is a locked palette value, an alpha variant of one, or a black-based shadow', async () => {
   assert.deepEqual(colourLiterals('#f00'), [[255, 0, 0, 1]]);
   assert.deepEqual(colourLiterals('#f008'), [[255, 0, 0, 136 / 255]]);
@@ -901,44 +766,23 @@ test('no new hue: every colour token is a locked palette value, an alpha variant
   assert.throws(() => colourLiterals('none red'), /unsupported colour/u);
   assert.deepEqual(colourLiterals('step-end'), []);
   assert.throws(() => colourLiterals('step-end red'), /unsupported colour/u);
-  const [source, guidelines] = await Promise.all([
+  const [source, entries] = await Promise.all([
     readFile(tokenPath, 'utf8'),
-    readFile(brandGuidelinesPath, 'utf8'),
+    paletteTokens(),
   ]);
   const palette = new Set(
-    [
-      'paper',
-      'surface',
-      'ink',
-      'ink-600',
-      'ink-300',
-      'line',
-      'coral',
-      'coral-lift',
-      'coral-tint',
-      'midnight',
-      'midnight-deep',
-    ].map((name) => lockedColour(guidelines, name).toLowerCase()),
+    Object.values(entries).map((hex) => hex.toLowerCase()),
   );
-  // The dark palette and the functional colours, each quoted in §5.
-  for (const value of ['#0F0F1A', '#F0F0EE', '#C0392B', '#B7791F', '#2E7D57']) {
-    assert.match(guidelines, new RegExp(value, 'iu'));
-    palette.add(value.toLowerCase());
-  }
   const hex = ([red, green, blue]) =>
     `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
-  const blocks = [
-    blockOf(source, /:root\s*\{(?<block>[\s\S]*?)\}/u),
-    blockOf(
-      source,
-      /:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u,
-    ),
-  ];
+  const root = blockOf(source, rootPattern);
   const assertNoNewHue = (checkedBlocks) => {
     let checked = 0;
     for (const block of checkedBlocks) {
       for (const [name, value] of block) {
-        for (const colour of colourLiterals(value)) {
+        for (const colour of colourLiterals(
+          resolveColourVariables(value, root),
+        )) {
           checked += 1;
           const shade = hex(colour);
           if (palette.has(shade)) continue;
@@ -955,12 +799,15 @@ test('no new hue: every colour token is a locked palette value, an alpha variant
     }
     return checked;
   };
-  const checked = assertNoNewHue(blocks);
+  const checked = assertNoNewHue([root]);
   assert.throws(
     () =>
       assertNoNewHue([
         new Map([
-          ['--panel-ground', 'linear-gradient(to bottom, #f00, var(--paper))'],
+          [
+            '--panel-ground',
+            'linear-gradient(to bottom, #f00, var(--ink-900))',
+          ],
         ]),
       ]),
     /--panel-ground adds the hue #ff0000/u,
@@ -971,134 +818,209 @@ test('no new hue: every colour token is a locked palette value, an alpha variant
   );
   // The alpha variants named by the ticket are among the colours checked.
   assert.ok(checked >= 40, `${checked} colour literals checked`);
-  const root = blocks[0];
   assert.deepEqual(colourLiterals(root.get('--banner-tone-dark')), [
-    [255, 255, 255, 0.13],
-  ]);
-  assert.deepEqual(colourLiterals(blocks[1].get('--line')), [
-    [240, 240, 238, 0.14],
-  ]);
-  assert.deepEqual(colourLiterals(blocks[1].get('--coral-tint')), [
-    [255, 138, 102, 0.16],
+    [243, 238, 231, 0.13],
   ]);
 });
 
-test('every text pairing on the component sheet clears its WCAG threshold in both themes', async () => {
-  const source = await readFile(tokenPath, 'utf8');
-  const root = blockOf(source, /:root\s*\{(?<block>[\s\S]*?)\}/u);
-  const dark = blockOf(
-    source,
-    /:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u,
-  );
-  const toHex = ([red, green, blue]) =>
-    `#${[red, green, blue].map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+function toHex([red, green, blue]) {
+  return `#${[red, green, blue].map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+}
 
-  for (const [themeName, scheme] of [
-    ['light', root],
-    ['dark', new Map([...root, ...dark])],
-  ]) {
-    // A token's opaque colour, following var() references, with a
-    // translucent colour composited over the ground it sits on.
-    const resolve = (name) => {
-      let value = scheme.get(name);
-      assert.ok(value, `${themeName} ${name}`);
-      for (let depth = 0; value.startsWith('var('); depth += 1) {
-        assert.ok(depth < 4);
-        value = scheme.get(value.slice(4, -1));
-      }
-      return value;
-    };
-    const opaque = (name, ground) => {
-      const [colour] = colourLiterals(resolve(name));
-      if (colour[3] === 1) return toHex(colour);
-      const [base] = colourLiterals(opaque(ground));
-      return toHex(
-        colour
-          .slice(0, 3)
-          .map(
-            (channel, index) =>
-              channel * colour[3] + base[index] * (1 - colour[3]),
-          ),
-      );
-    };
-    const pairs = [
-      // [foreground, background, ground for a translucent background, min]
-      // Primary label on coral; the sheet's 5.8:1.
-      ['--on-coral', '--coral', null, 4.5],
-      // Labels, field text and secondary button text.
-      ['--ink', '--surface', null, 4.5],
-      ['--ink', '--paper', null, 4.5],
-      // Hint, placeholder (ink-600), checkbox label, Optional pill, FAQ answer.
-      ['--ink-600', '--surface', null, 4.5],
-      ['--ink-600', '--paper', null, 4.5],
-      // Field error message.
-      ['--error-text', '--surface', null, 4.5],
-      ['--error-text', '--paper', null, 4.5],
-      // Reward pill text on coral-tint, over a card and over the page.
-      ['--ink', '--coral-tint', '--surface', 4.5],
-      ['--ink', '--coral-tint', '--paper', 4.5],
-      ['--ink-600', '--coral-tint', '--surface', 4.5],
-      ['--ink-600', '--coral-tint', '--paper', 4.5],
-      // Step badge and the ticked checkbox's check.
-      ['--paper', '--ink', null, 4.5],
-      // On-midnight label at rest and over its hover and active fills.
-      ['--on-midnight', '--midnight', null, 4.5],
-      ['--on-midnight', '--on-midnight-hover', '--midnight', 4.5],
-      ['--on-midnight', '--on-midnight-active', '--midnight', 4.5],
-      // Non-text: field and checkbox boundary, error icon and border, the
-      // focus outline and the link underline (3:1, WCAG 1.4.11).
-      ['--field', '--surface', null, 3],
-      ['--error', '--surface', null, 3],
-      ['--coral', '--paper', null, 3],
-      ['--coral', '--surface', null, 3],
-      ['--coral-lift', '--midnight', null, 3],
-      // E11.5-11j, the component library's added pairings. The info notice,
-      // the chevron disc and the neutral tile, on their wash over each ground.
-      ['--ink', '--wash', '--paper', 4.5],
-      ['--ink', '--wash', '--surface', 4.5],
-      ['--ink-600', '--wash', '--paper', 4.5],
-      ['--ink-600', '--wash', '--surface', 4.5],
-      ['--ink', '--wash-strong', '--paper', 4.5],
-      ['--ink', '--wash-strong', '--surface', 4.5],
-      // Success and error icons (3:1), and tile glyphs on their tints.
-      ['--success-icon', '--surface', null, 3],
-      ['--success-icon', '--paper', null, 3],
-      ['--success-icon', '--success-tint', '--surface', 3],
-      ['--ink', '--success-tint', '--surface', 4.5],
-      ['--error-text', '--error-tint', '--surface', 3],
-      // The invalid focus ring's --error.
-      ['--error', '--surface', null, 3],
-    ];
-    for (const [foreground, background, ground, minimum] of pairs) {
-      const ratio = contrastRatio(
-        opaque(foreground),
-        opaque(background, ground),
-      );
-      assert.ok(
-        ratio >= minimum,
-        `${themeName} ${foreground} on ${background}: ${ratio.toFixed(2)}`,
-      );
-    }
-    // A translucent text colour, composited over the ground it sits on: the
-    // secondary text on midnight (body text, so 4.5:1).
-    for (const ground of ['--midnight', '--midnight-deep']) {
-      const ratio = contrastRatio(
-        opaque('--on-midnight-600', ground),
-        opaque(ground),
-      );
-      assert.ok(
-        ratio >= 4.5,
-        `${themeName} --on-midnight-600 on ${ground}: ${ratio.toFixed(2)}`,
-      );
-    }
-    // The primary label is #101014 on coral in both themes.
-    assert.equal(resolve('--on-coral').toLowerCase(), '#101014');
+function composite(colour, background) {
+  return colour
+    .slice(0, 3)
+    .map(
+      (channel, index) =>
+        channel * colour[3] + background[index] * (1 - colour[3]),
+    );
+}
+
+function resolvedColour(root, name) {
+  const value = root.get(name);
+  assert.ok(value, name);
+  const resolved = resolveColourVariables(value, root);
+  const mix =
+    /^color-mix\(in srgb, (#[\da-f]{6}) (\d+)%?, transparent\)$/iu.exec(
+      resolved,
+    );
+  if (mix) {
+    const [colour] = colourLiterals(mix[1]);
+    return [...colour.slice(0, 3), Number(mix[2]) / 100];
   }
-  // Light --ink-300 is never a placeholder or text colour on the sheet:
+  const [colour] = colourLiterals(resolved);
+  assert.ok(colour, name);
+  return colour;
+}
+
+function opaqueToken(root, colour) {
+  const hex = toHex(colour);
+  const match = [...root].find(([, value]) => value.toLowerCase() === hex);
+  assert.ok(match, `no palette token for ${hex}`);
+  return match[0];
+}
+
+function checkPair(root, foreground, background, ground, minimum) {
+  const text = resolvedColour(root, foreground);
+  const fill = resolvedColour(root, background);
+  const surface =
+    fill[3] === 1 ? fill : composite(fill, resolvedColour(root, ground));
+  if (minimum === 4.5) {
+    assert.ok(
+      isAllowedPair(
+        opaqueToken(root, text),
+        fill[3] === 1 ? opaqueToken(root, fill) : ground,
+      ),
+      `${foreground} on ${background} over ${ground} is outside the allowed pairs`,
+    );
+  }
+  const ratio = contrastRatio(toHex(composite(text, surface)), toHex(surface));
   assert.ok(
-    contrastRatio(root.get('--ink-300'), root.get('--surface')) < 4.5,
-    'ink-300 would fail as placeholder text, hence ink-600',
+    ratio >= minimum,
+    `${foreground} on ${background}: ${ratio.toFixed(2)}`,
   );
+}
+
+test('every text pairing on the component sheet clears its WCAG threshold', async () => {
+  const root = blockOf(await readFile(tokenPath, 'utf8'), rootPattern);
+  const pairs = [
+    ['--bone-50', '--crimson-600', null, 4.5],
+    ['--bone-50', '--ink-800', null, 4.5],
+    ['--bone-50', '--ink-900', null, 4.5],
+    ['--ash-300', '--ink-800', null, 4.5],
+    ['--ash-500', '--ink-800', null, 4.5],
+    ['--ash-300', '--ink-900', null, 4.5],
+    ['--ash-500', '--ink-900', null, 4.5],
+    ...['--ink-800', '--ink-900'].flatMap((ground) =>
+      ['--bone-50', '--ash-300'].map((foreground) => [
+        foreground,
+        '--bone-50-alpha-16',
+        ground,
+        4.5,
+      ]),
+    ),
+    ['--bone-50', '--ink-700', null, 4.5],
+    ['--bone-50', '--bone-50-alpha-08', '--ink-900', 4.5],
+    ['--bone-50', '--bone-50-alpha-14', '--ink-900', 4.5],
+    ['--ash-500', '--ink-800', null, 3],
+    ['--rose-400', '--ink-800', null, 3],
+    ['--crimson-rose-400', '--ink-900', null, 3],
+    ['--crimson-rose-400', '--ink-800', null, 3],
+    ...['--ink-900', '--ink-800'].flatMap((ground) => [
+      ['--bone-50', '--bone-50-alpha-06', ground, 4.5],
+      ['--ash-300', '--bone-50-alpha-06', ground, 4.5],
+      ['--bone-50', '--bone-50-alpha-10', ground, 4.5],
+    ]),
+    ['--teal-400', '--ink-800', null, 3],
+    ['--teal-400', '--ink-900', null, 3],
+    ['--teal-400', '--teal-400-alpha-28', '--ink-800', 3],
+    ['--bone-50', '--teal-400-alpha-28', '--ink-800', 4.5],
+    ['--bone-50', '--rose-400-alpha-24', '--ink-800', 3],
+    ['--rose-400', '--ink-800', null, 3],
+  ];
+  for (const args of pairs) checkPair(root, ...args);
+  for (const ground of ['--ink-900', '--ink-800']) {
+    checkPair(root, '--bone-50-alpha-74', ground, null, 4.5);
+  }
+  assert.equal(root.get('--bone-50').toLowerCase(), '#f3eee7');
+  assert.ok(
+    !pairs.some(([fg, bg]) => fg === '--ash-500' && bg === '--ink-700'),
+  );
+  assert.ok(!isAllowedPair('--ash-500', '--ink-700'));
+  assert.ok(
+    contrastRatio(root.get('--ash-500'), root.get('--ink-700')) < 4.5,
+    'Ash-500 on Ink-700 would fail as text, hence it is not allowed',
+  );
+});
+
+const removedColours = new Set(
+  `paper surface ink ink-300 line coral coral-lift coral-tint midnight midnight-deep on-midnight
+   error warning success field on-coral error-text success-icon well on-midnight-600 on-midnight-line
+   wash wash-strong success-tint error-tint on-midnight-border on-midnight-hover on-midnight-active
+   on-midnight-disabled on-midnight-disabled-border inset-on-midnight inset-on-midnight-disabled
+   banner-white banner-ink`
+    .split(/\s+/u)
+    .map((name) => `--${name}`),
+);
+
+test('src declares every referenced property and uses no removed colours', async () => {
+  const declarations = new Set();
+  const references = [];
+  const legacyHex =
+    /#(?:0d0d1f|0f0f1a|101014|171733|2e7d57|55555e|a0a0a8|b7791f|c0392b|e5e5e5|e8654a|f0f0ee|fafafa|fdeee9|ff8a66|ffffff)\b/iu;
+  for (const entry of await readdir(sourceDirectory, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile()) continue;
+    const path = `${entry.parentPath}/${entry.name}`;
+    const source = (await readFile(path, 'utf8')).replaceAll(
+      /\/\*[\s\S]*?\*\//gu,
+      '',
+    );
+    assert.doesNotMatch(source, legacyHex, path);
+    for (const [, name] of source.matchAll(/(?<![\w.-])(--[\w-]+)\s*:/gu)) {
+      if (name) declarations.add(name);
+    }
+    for (const [, name] of source.matchAll(
+      /\.style\.setProperty\(\s*['"](--[\w-]+)['"]/gu,
+    )) {
+      declarations.add(name);
+    }
+    for (const [, name] of source.matchAll(/var\(\s*(--[\w-]+)/gu)) {
+      references.push([path, name]);
+    }
+  }
+  for (const name of removedColours) {
+    assert.ok(!declarations.has(name), `${name} is a removed declaration`);
+  }
+  for (const [path, name] of references) {
+    assert.ok(!removedColours.has(name), `${path} references removed ${name}`);
+    assert.ok(declarations.has(name), `${path} references undeclared ${name}`);
+  }
+});
+
+test('component colour declarations use allowed text pairs', async () => {
+  const root = blockOf(await readFile(tokenPath, 'utf8'), rootPattern);
+  const components = new URL('components/', sourceDirectory);
+  for (const entry of await readdir(components, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.name.endsWith('.astro')) continue;
+    const source = await readFile(`${entry.parentPath}/${entry.name}`, 'utf8');
+    for (const style of astroStyles(source)) {
+      const rules = Map.groupBy(cssDeclarations(style), ({ preludes }) =>
+        preludes.join('\n'),
+      );
+      for (const [selector, rule] of rules) {
+        const foreground = rule.findLast(
+          ({ property }) => property === 'color',
+        )?.value;
+        const background = rule.findLast(
+          ({ property }) =>
+            property === 'background' || property === 'background-color',
+        )?.value;
+        const token = (value) => /^var\((--[\w-]+)\)$/u.exec(value ?? '')?.[1];
+        const text = token(foreground);
+        const fill = token(background);
+        if (!text || !fill) continue;
+        const grounds =
+          resolvedColour(root, fill)[3] === 1
+            ? [null]
+            : ['--ink-900', '--ink-800'];
+        for (const ground of grounds) {
+          try {
+            checkPair(root, text, fill, ground, 4.5);
+          } catch (cause) {
+            throw new Error(`${entry.name} ${selector}: ${cause.message}`, {
+              cause,
+            });
+          }
+        }
+      }
+    }
+  }
 });
 
 test('the redesign types, backgrounds, elevation and loop have the recorded base and dark values', async () => {
@@ -1117,12 +1039,8 @@ test('the redesign types, backgrounds, elevation and loop have the recorded base
 test('the hero frame minimum is a size token on bare :root only', async () => {
   const source = await readFile(tokenPath, 'utf8');
   const root = blockOf(source, /:root\s*\{(?<block>[\s\S]*?)\}/u);
-  const dark = blockOf(
-    source,
-    /:root\[data-theme=['"]dark['"]\]\s*\{(?<block>[\s\S]*?)\}/u,
-  );
   for (const [name, value] of Object.entries(heroFrameTokens)) {
     assert.equal(cssValue(root.get(name)), cssValue(value), name);
-    assert.equal(dark.has(name), false, `${name} has no dark redefinition`);
+    assertDeclaredOnce(source, name);
   }
 });
