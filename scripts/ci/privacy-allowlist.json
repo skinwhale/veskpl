@@ -3,7 +3,7 @@
     {
       "host": "challenges.cloudflare.com",
       "pathPattern": "^src/(?:islands/SignupForm|pages/(?:me|verify|dsr|giveaway/award|partners/apply))\\.astro$",
-      "reason": "Cloudflare Turnstile bot-defence widget on signup, verification-recovery, member marketing-preference provisional-winner, DSR request and partner application forms (ADR-006, E3-05, E6-04, S-01, E7-06, E9-05, E11.7-05). The stated Article 5(3) basis for Cloudflare's cf.turnstile.u storage access is the strictly-necessary exemption for security of the form the visitor submits; legal review was waived by founder risk acceptance in ADR-030. The site invokes no device-fingerprinting API. Cloudflare processes IP, TLS and user-agent signals server-side as a security processor.",
+      "reason": "Cloudflare Turnstile defends protected forms against bots and abuse. The stated Article 5(3) basis for Cloudflare's cf.turnstile.u storage access is that it is strictly necessary for the security of the form the visitor submits. The founder approved the processor disclosure, and legal review is required before go-live. The site invokes no device-fingerprinting API. Cloudflare processes IP, TLS and user-agent signals server-side as a security processor.",
       "disclosureContract": {
         "article5_3Basis": "strictly-necessary-form-security",
         "processorStorage": {

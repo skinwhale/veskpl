@@ -6,8 +6,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   servedPageText,
-  startPriceAuditServer,
-} from './helpers/price-audit.mjs';
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => readFile(join(root, path), 'utf8');
@@ -137,7 +137,7 @@ test(
         TURNSTILE_SECRET_KEY: 'inventory-test-turnstile-secret',
       },
     });
-    const { port, dispose } = await startPriceAuditServer({
+    const { port, dispose } = await startRenderedSiteServer({
       label: 'Storage inventory',
     });
     t.after(dispose);

@@ -16,7 +16,7 @@ import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
-import { inPool } from './helpers/price-audit.mjs';
+import { inPool } from './helpers/rendered-site.mjs';
 import {
   partnerAuditStates,
   runPartnerSeed,

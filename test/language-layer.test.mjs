@@ -52,8 +52,8 @@ import {
   documentOf,
   elementWith,
   fetchRoutes,
-  startPriceAuditServer,
-} from './helpers/price-audit.mjs';
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 
 const language = fixtureLanguage;
 const foreign = (path) => languagePath(language, path);
@@ -240,7 +240,7 @@ test(
   { timeout: 180_000 },
   async (t) => {
     const { root } = await priceFixtureSite({ languageFixture: true });
-    const { port, dispose } = await startPriceAuditServer({
+    const { port, dispose } = await startRenderedSiteServer({
       root,
       flags: { 'site.languages': true },
     });
@@ -335,7 +335,7 @@ test(
   { timeout: 180_000 },
   async (t) => {
     const { root } = await priceFixtureSite({ languageFixture: true });
-    const { port, dispose } = await startPriceAuditServer({
+    const { port, dispose } = await startRenderedSiteServer({
       root,
       flags: { 'site.languages': false },
     });
@@ -571,7 +571,7 @@ test(
   { timeout: 180_000 },
   async (t) => {
     const { root } = await priceFixtureSite({ languageFixture: true });
-    const app = await startPriceAuditServer({
+    const app = await startRenderedSiteServer({
       root,
       flags: { 'site.languages': true },
       turnstileFixture: true,

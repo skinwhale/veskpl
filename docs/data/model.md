@@ -43,6 +43,8 @@ Migration `0080-remove-referral-rewards.sql` also drops `referral_edge.reward_st
 
 Existing `milestone_reached` mail history stays in `email_send`. Queued rows become failed with `legacy_unrecoverable` before submission and `provider_outcome_uncertain` when a submission marker exists.
 
+Migration `0083-reject-retired-mail-tier.sql` preserves retained payloads. Its trigger rejects inserts and payload changes that carry `tier`. State, error and timestamp updates can still proceed with the existing payload. The `email_send_payload_references_only` constraint still applies.
+
 ### Partner application removal
 
 Migration `0081-remove-student-ambassadors.sql` converts the retired type to `standard`, drops `university` and `student_email`, and restores the personal-data purge check for the remaining columns. It removes `campus_offline` from stored channels, uses `other` when that was the only channel and keeps NULL for purged rows. The type and channel checks reject unexpected values.

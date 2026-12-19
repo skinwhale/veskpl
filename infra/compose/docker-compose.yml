@@ -8,9 +8,7 @@ x-workspace-mounts: &workspace-mounts
   - ../../package-lock.json:/workspace/package-lock.json:ro
   - ../../tsconfig.json:/workspace/tsconfig.json:ro
   - ../../config:/workspace/config:ro
-  - ../../data:/workspace/data:ro
   - ../../infra:/workspace/infra:ro
-  - ../../packages:/workspace/packages:ro
   - ../../public:/workspace/public:ro
   - ../../scripts:/workspace/scripts:ro
   - ../../src:/workspace/src:ro

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import { startAppServer } from './helpers/listen-port.mjs';
-import { servedPageText } from './helpers/price-audit.mjs';
+import { servedPageText } from './helpers/rendered-site.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));

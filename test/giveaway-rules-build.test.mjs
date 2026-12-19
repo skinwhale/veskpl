@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { startPriceAuditServer } from './helpers/price-audit.mjs';
+import { startRenderedSiteServer } from './helpers/rendered-site.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const rulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
@@ -148,7 +148,7 @@ test(
   'current and versioned URLs serve identical immutable rules HTML and matching SHA-256',
   { timeout: 30_000 },
   async (t) => {
-    const app = await startPriceAuditServer({
+    const app = await startRenderedSiteServer({
       label: 'Giveaway rules',
       flags: { 'site.languages': false },
     });
