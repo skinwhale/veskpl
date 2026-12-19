@@ -1,1 +1,1 @@
-- Source: `src/copy/landing.ts` (English blob `ff65c4322f4c26333f339ece12248929ee74c1d8`)
+- Source: `src/copy/landing.ts` (English blob `842437615832cd0452f54773ea4692b1f4881eb7`)

@@ -76,7 +76,6 @@ export const landingCopy = {
       leave: 'Kann ich die Warteliste wieder verlassen?',
     },
     answers: {
-      // FOUNDER-INPUT P-002
       launch: (month: string) =>
         `Der offizielle Start ist im ${month}. Trag dich in die Warteliste ein, dann schreiben wir dir, sobald der Shop öffnet.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
@@ -90,7 +89,6 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: 'Trag dich in die Valstara-Warteliste ein',
-    // FOUNDER-INPUT P-002
     launch: (month: string) =>
       `Wir öffnen im ${month} für alle. Trag dich ein, dann schreiben wir dir.`,
   },

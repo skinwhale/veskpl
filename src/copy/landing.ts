@@ -73,7 +73,6 @@ export const landingCopy = {
       leave: 'Can I leave the waitlist?',
     },
     answers: {
-      // FOUNDER-INPUT P-002
       launch: (month: string) =>
         `The public launch is in ${month}. Join the waitlist and we'll email you when the store opens.`,
       // The current rules revision's figures (ADR-026).
@@ -89,7 +88,6 @@ export const landingCopy = {
   // the launch configuration.
   final: {
     headingWithoutOffers: 'Join the Valstara waitlist',
-    // FOUNDER-INPUT P-002
     launch: (month: string) =>
       `We open to everyone in ${month}. Join and we'll email you.`,
   },

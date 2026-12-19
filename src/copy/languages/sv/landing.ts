@@ -74,7 +74,6 @@ export const landingCopy = {
       leave: 'Kan jag lämna väntelistan?',
     },
     answers: {
-      // FOUNDER-INPUT P-002
       launch: (month: string) =>
         `Den officiella lanseringen sker i ${month}. Gå med i väntelistan så mejlar vi dig när butiken öppnar.`,
       giveaway: (entry: string, prizeCount: number, valueEur: number) =>
@@ -88,7 +87,6 @@ export const landingCopy = {
   },
   final: {
     headingWithoutOffers: 'Gå med i Valstaras väntelista',
-    // FOUNDER-INPUT P-002
     launch: (month: string) =>
       `Vi öppnar för alla i ${month}. Gå med så mejlar vi dig.`,
   },
