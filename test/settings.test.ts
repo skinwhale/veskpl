@@ -83,13 +83,70 @@ const defaults = {
   hero: { imagePath: null },
 };
 
-function registryKeys(object: object, prefix = ''): string[] {
-  return Object.entries(object).flatMap(([key, value]) => {
+function settingsEntries(
+  object: Record<string, unknown>,
+  prefix = '',
+): [string, unknown][] {
+  return Object.entries(object).flatMap(([key, value]): [string, unknown][] => {
     const path = prefix === '' ? key : `${prefix}.${key}`;
     return value !== null && typeof value === 'object' && !Array.isArray(value)
-      ? [...registryKeys(value, path)]
-      : [path];
+      ? settingsEntries(value as Record<string, unknown>, path)
+      : [[path, value]];
   });
+}
+
+function documentedDefaults(registry: string): Map<string, unknown> {
+  const entries = new Map<string, unknown>();
+  for (const [row] of registry.matchAll(/^\| .* \|$/gmu)) {
+    const [, keyCell, type, value] = row
+      .split(/(?<!\\)\|/u)
+      .map((cell) => cell.trim());
+    if (keyCell === 'Key' || keyCell === 'Competitor data') continue;
+    const keys = keyCell.split(', ').map((key) => {
+      assert.match(key, /^`[a-z][a-zA-Z0-9.]+`$/u, row);
+      return key.slice(1, -1);
+    });
+    for (const key of keys) {
+      assert.equal(
+        entries.has(key),
+        false,
+        `duplicate registry setting ${key}`,
+      );
+      // E4-03 sets the founder-approved contact address in campaign.json.
+      if (key === 'contact.email') {
+        entries.set(key, null);
+        continue;
+      }
+      if (value === 'empty') {
+        entries.set(key, type.startsWith('list of ') ? [] : null);
+        continue;
+      }
+      const literal = /^`([^`]+)`/u.exec(value)?.[1];
+      assert.ok(literal !== undefined, row);
+      if (key === 'comparison.rounding') {
+        const fields = /^`\{ (.+) \}`/u.exec(type)?.[1].split(', ');
+        const values = literal.split(', ');
+        assert.ok(fields && fields.length === values.length, row);
+        for (const [index, field] of fields.entries()) {
+          const path: string = `${key}.${field}`;
+          assert.equal(
+            entries.has(path),
+            false,
+            `duplicate registry setting ${path}`,
+          );
+          entries.set(path, values[index]);
+        }
+      } else if (type === 'minor[]') {
+        entries.set(key, literal.split(', '));
+      } else if (type === 'integer' || type.startsWith('bps')) {
+        assert.match(literal, /^\d+$/u, row);
+        entries.set(key, Number(literal));
+      } else {
+        entries.set(key, literal);
+      }
+    }
+  }
+  return entries;
 }
 
 async function boot(context: TestContext, raw?: string) {
@@ -114,27 +171,16 @@ async function boot(context: TestContext, raw?: string) {
 
 test('campaign.json ships every registered key with its documented default', async () => {
   const raw = await readFile(settingsFile, 'utf8');
-  const actual: unknown = JSON.parse(raw);
-  assert.deepEqual(actual, defaults);
-
   const registry = await readFile(
     new URL('../docs/config/settings-registry.md', import.meta.url),
     'utf8',
   );
-  const tableKeys = [...registry.matchAll(/^\| (`[^|]+`) \|/gmu)].flatMap(
-    ([row]) =>
-      [...row.matchAll(/`([a-z][a-zA-Z0-9.]+)`/gu)].map(([, key]) => key),
-  );
-  const documented = tableKeys.flatMap((key) =>
-    key === 'comparison.rounding'
-      ? [
-          'comparison.rounding.sellerFee',
-          'comparison.rounding.withdrawalFee',
-          'comparison.rounding.conversionFee',
-        ]
-      : [key],
-  );
-  assert.deepEqual(registryKeys(defaults).sort(), documented.sort());
+  const actual = new Map(settingsEntries(JSON.parse(raw)));
+  const documented = documentedDefaults(registry);
+  assert.deepEqual([...actual.keys()].sort(), [...documented.keys()].sort());
+  for (const [key, value] of documented) {
+    assert.deepEqual(actual.get(key), value, key);
+  }
   const parsed = getCampaignSettings();
   assert.strictEqual(getCampaignSettings(), parsed);
   assert.equal(parsed.launch.at, null);

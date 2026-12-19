@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import process from 'node:process';
 import node from '@astrojs/node';
+import campaign from './config/campaign.json' with { type: 'json' };
 import languages from './config/languages.json' with { type: 'json' };
 
 const coverageSourceMaps = process.env.COVERAGE_SOURCE_MAPS === '1';
@@ -40,9 +41,9 @@ export default defineConfig({
   // guard for every other write route lives in src/middleware.ts.
   security: {
     checkOrigin: false,
-    // The Node adapter accepts X-Forwarded-For only for an allowed Host. Caddy
-    // is the sole production path to this backend and forwards this Host.
-    allowedDomains: [{ hostname: 'valstara.com' }],
+    // The Node adapter accepts X-Forwarded-For only for an allowed Host.
+    // Production Caddy forwards SITE_HOST, which must equal site.canonicalHost.
+    allowedDomains: [{ hostname: campaign.site.canonicalHost }],
   },
   vite: {
     build: {

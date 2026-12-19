@@ -17,7 +17,10 @@ import italian from '../src/copy/languages/it.ts';
 import polish from '../src/copy/languages/pl.ts';
 import swedish from '../src/copy/languages/sv.ts';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
-import { projectRoot, startPriceAuditServer } from './helpers/price-audit.mjs';
+import {
+  projectRoot,
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 
 function tableRows(markdown) {
   return markdown
@@ -601,7 +604,7 @@ for (const { code, language, copy, fixture } of [
     async (t) => {
       const { root } = await priceFixtureSite({ languageFixture: fixture });
       await checkLanguageCompleteness(root);
-      const { port, dispose } = await startPriceAuditServer({
+      const { port, dispose } = await startRenderedSiteServer({
         root,
         flags: { 'site.languages': true },
       });
@@ -615,7 +618,7 @@ for (const { code, language, copy, fixture } of [
         assert.match(html, new RegExp(`<html[^>]*lang="${code}"`, 'u'), path);
       }
 
-      const paused = await startPriceAuditServer({
+      const paused = await startRenderedSiteServer({
         root,
         flags: { 'site.languages': false },
       });

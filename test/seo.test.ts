@@ -47,8 +47,8 @@ import {
 } from '../src/server/languages/search.ts';
 import {
   servedPageText,
-  startPriceAuditServer,
-} from './helpers/price-audit.mjs';
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 import { fixtureLanguage } from './helpers/language-fixture.mjs';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 
@@ -95,7 +95,7 @@ test('the alternate graph rejects a one-way link, a missing target and a wrong l
 
 test('built language responses must have complete reciprocal alternates and the declared lang', async (t) => {
   const { root } = await priceFixtureSite({ languageFixture: true });
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     root,
     flags: { 'site.languages': true },
   });
@@ -144,7 +144,7 @@ test('built language responses must have complete reciprocal alternates and the 
 
 test('served localized pages reject duplicate metadata', async (t) => {
   const { root } = await priceFixtureSite({ languageFixture: true });
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     root,
     flags: { 'site.languages': true },
   });
@@ -316,7 +316,7 @@ test('sitemap excludes r2 when r10 is published on the same day', () => {
 });
 
 test('robots excludes only the named private and API route prefixes', async (t) => {
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     label: 'SEO robots exclusions',
   });
   t.after(dispose);
@@ -599,7 +599,7 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
 
 test('a missing page PNG serves the typed fallback through both rendered card layouts', async (t) => {
   await ensureAppBuild();
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     label: 'SEO social fallback',
   });
   t.after(dispose);
@@ -651,7 +651,7 @@ test('social card SVG escapes the page title and uses supplied token values', ()
 });
 
 test('the /sitemap.xml index lists pages.xml', async (t) => {
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     label: 'SEO sitemap index',
   });
   t.after(dispose);
@@ -713,7 +713,7 @@ test('the build writes the committed pages sitemap', async (t) => {
     await readFile(join(fixture, 'public', childSitemaps.pages), 'utf8'),
     await readFile(join(root, 'public', childSitemaps.pages), 'utf8'),
   );
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     label: 'Pages sitemap index',
   });
   t.after(dispose);

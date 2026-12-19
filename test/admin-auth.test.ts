@@ -19,8 +19,8 @@ import {
 import { generateTotp } from '../src/server/admin-auth/totp.ts';
 import {
   servedPageText,
-  startPriceAuditServer,
-} from './helpers/price-audit.mjs';
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 
 const credential = 'test-admin-credential-with-32-characters';
 const totpSecret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
@@ -234,7 +234,7 @@ test('the admin registry exactly covers every real admin route source', async ()
 });
 
 test('admin routes are excluded from robots and unlinked from rendered public surfaces', async (t) => {
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     label: 'Admin robots exclusions',
   });
   t.after(dispose);

@@ -11,7 +11,7 @@ import { startAppServer } from './listen-port.mjs';
 import { generateTotp } from '../../src/server/admin-auth/totp.ts';
 
 const executeFile = promisify(execFile);
-const adminCredential = 'price-audit-admin-credential-32-chars';
+const adminCredential = 'rendered-site-admin-credential-32-chars';
 const adminTotpSecret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
 export function fixtureAdminHeaders(instant) {
@@ -27,7 +27,7 @@ const adminUrl =
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 
-export async function startPriceAuditServer({
+export async function startRenderedSiteServer({
   label = 'Rendered site',
   host = '127.0.0.1',
   root = projectRoot,
@@ -36,7 +36,7 @@ export async function startPriceAuditServer({
 } = {}) {
   // A fixture root already has its own build.
   if (root === projectRoot) await ensureAppBuild();
-  const name = `velskins_price_audit_${randomUUID().replaceAll('-', '')}`;
+  const name = `velskins_rendered_site_${randomUUID().replaceAll('-', '')}`;
   const admin = new Pool({ connectionString: adminUrl });
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
@@ -57,7 +57,7 @@ export async function startPriceAuditServer({
     await admin.query(`CREATE DATABASE "${name}"`);
     await executeFile(
       'npx',
-      ['tsx', 'src/server/db/run-migrations.ts', 'price-audit'],
+      ['tsx', 'src/server/db/run-migrations.ts', 'rendered-site'],
       {
         cwd: projectRoot,
         env: {
@@ -81,11 +81,8 @@ export async function startPriceAuditServer({
       label,
       readyPath: '/robots.txt',
       cwd: root,
-      // The server stops on SIGTERM, which by default ends Node without
-      // writing its V8 coverage, so the price pages it rendered would count
-      // as unrun. Exiting cleanly writes it, as the unsubscribe page's
-      // server does (scripts/fixtures/run-unsubscribe-server.mjs). Preloaded
-      // rather than wrapped, so it serves any `root`'s own build.
+      // Handle SIGTERM so Node writes V8 coverage for the rendered pages.
+      // Preload the handler so the server can use any `root`'s own build.
       nodeArguments: [
         '--import',
         'data:text/javascript,process.once("SIGTERM",()=>process.exit(0))',
@@ -107,9 +104,9 @@ export async function startPriceAuditServer({
         ADMIN_CREDENTIAL: adminCredential,
         ADMIN_TOTP_SECRET: adminTotpSecret,
         DATABASE_URL: appUrl.toString(),
-        IP_PREFIX_PEPPER: 'price-audit-prefix-pepper',
-        REFERRAL_SIGNING_SECRET: 'price-audit-referral-secret',
-        RESEND_API_KEY: 'price-audit-resend-key',
+        IP_PREFIX_PEPPER: 'rendered-site-prefix-pepper',
+        REFERRAL_SIGNING_SECRET: 'rendered-site-referral-secret',
+        RESEND_API_KEY: 'rendered-site-resend-key',
         RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
         RESEND_KEY_MODE: 'test',
         RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',

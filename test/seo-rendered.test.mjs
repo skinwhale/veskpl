@@ -8,8 +8,8 @@ import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { checkRenderedHead } from '../scripts/ci/seo-build-check.ts';
 import {
   servedPageText,
-  startPriceAuditServer,
-} from './helpers/price-audit.mjs';
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -17,7 +17,7 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   await ensureAppBuild({
     env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
   });
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     label: 'Rendered document SEO',
   });
   t.after(dispose);

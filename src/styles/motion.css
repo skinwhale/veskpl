@@ -15,8 +15,7 @@
     scroll-behavior: smooth;
   }
 
-  /* A cross-fade between same-origin pages. The theme toggle's cross-fade
-     uses the same root transition. */
+  /* A cross-fade between same-origin pages. */
   @view-transition {
     navigation: auto;
   }

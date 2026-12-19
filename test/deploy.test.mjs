@@ -19,6 +19,7 @@ const productionComposeUrl = new URL(
   import.meta.url,
 );
 const dockerfileUrl = new URL('../Dockerfile', import.meta.url);
+const campaignSettingsUrl = new URL('../config/campaign.json', import.meta.url);
 const oldImage =
   'ghcr.io/example/velskins-prelaunch:1111111111111111111111111111111111111111';
 const newImage =
@@ -332,6 +333,11 @@ test(
     const initialDockerfile = join(directory, 'Dockerfile.initial');
     const deployedDockerfile = join(directory, 'Dockerfile.deployed');
     const unhealthyDockerfile = join(directory, 'Dockerfile.unhealthy');
+    const invalidSettingsDockerfile = join(
+      directory,
+      'Dockerfile.invalid-settings',
+    );
+    const invalidSettingsFile = join(directory, 'campaign.invalid.json');
     const suffix = `${process.pid}-${Date.now()}`;
     const project = `velskins-prelaunch-e107-drill-${suffix}`;
     const registry = `velskins-e107-registry-${suffix}`;
@@ -340,10 +346,12 @@ test(
     const initialRelease = '1111111111111111111111111111111111111111';
     const deployedRelease = '2222222222222222222222222222222222222222';
     const unhealthyRelease = '3333333333333333333333333333333333333333';
+    const invalidSettingsRelease = '4444444444444444444444444444444444444444';
     const sourceImage = `${repository}:source`;
     const initialImage = `${repository}:${initialRelease}`;
     const deployedImage = `${repository}:${deployedRelease}`;
     const unhealthyImage = `${repository}:${unhealthyRelease}`;
+    const invalidSettingsImage = `${repository}:${invalidSettingsRelease}`;
     const siteHost = 'velskins.com';
     const environment = {
       ...process.env,
@@ -476,13 +484,38 @@ test(
         { timeoutMs: drillImageBuildTimeoutMs },
       );
 
-      for (const image of [initialImage, deployedImage, unhealthyImage]) {
+      const campaign = JSON.parse(await readFile(campaignSettingsUrl, 'utf8'));
+      campaign.fees.sellerFeeBps = 'invalid';
+      await writeFile(invalidSettingsFile, JSON.stringify(campaign));
+      await writeFile(
+        invalidSettingsDockerfile,
+        `FROM ${deployedImage}\nCOPY --chown=node:node campaign.invalid.json /app/config/campaign.json\n`,
+      );
+      await runChecked(
+        'docker',
+        [
+          'build',
+          '--file',
+          invalidSettingsDockerfile,
+          '--tag',
+          invalidSettingsImage,
+          directory,
+        ],
+        { timeoutMs: drillImageBuildTimeoutMs },
+      );
+      for (const image of [
+        initialImage,
+        deployedImage,
+        unhealthyImage,
+        invalidSettingsImage,
+      ]) {
         await runChecked('docker', ['push', image]);
       }
       await runChecked('docker', [
         'image',
         'rm',
         sourceImage,
+        invalidSettingsImage,
         unhealthyImage,
         deployedImage,
         initialImage,
@@ -564,6 +597,32 @@ test(
       ]);
       assert.equal(servingImage.stdout.trim(), deployedImage);
 
+      const invalidSettingsCandidate = await run(
+        'sh',
+        [deployUrl.pathname, invalidSettingsImage],
+        { env: environment },
+      );
+      assert.equal(
+        invalidSettingsCandidate.code,
+        1,
+        invalidSettingsCandidate.stderr,
+      );
+      assert.match(
+        invalidSettingsCandidate.stderr,
+        /Candidate health check failed; the previous app remains serving/u,
+      );
+      const stillServing = await compose(project, environment, [
+        'ps',
+        '--quiet',
+        'app',
+      ]);
+      assert.equal(stillServing.stdout.trim(), servingCandidate.stdout.trim());
+      await runChecked('docker', [
+        'exec',
+        stillServing.stdout.trim(),
+        ...JSON.parse(shippedProbe.slice('CMD '.length)),
+      ]);
+
       // E12-03: the host's settings name no image or release; only
       // deploy.sh exports them. The host also sets no COMPOSE_PROJECT_NAME,
       // so Compose reads the project name from the file and interpolates it
@@ -625,6 +684,13 @@ test(
             record.outcome === 'candidate_health_failed',
         ),
       );
+      assert.ok(
+        records.some(
+          (record) =>
+            record.image === invalidSettingsImage &&
+            record.outcome === 'candidate_health_failed',
+        ),
+      );
       assert.equal(records.at(-1).outcome, 'rollback_succeeded');
     } finally {
       await run(
@@ -647,6 +713,7 @@ test(
         'rm',
         '--force',
         sourceImage,
+        invalidSettingsImage,
         unhealthyImage,
         deployedImage,
         initialImage,

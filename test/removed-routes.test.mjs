@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 
 import {
   fetchRoutes,
   fixtureAdminHeaders,
-  startPriceAuditServer,
-} from './helpers/price-audit.mjs';
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 
 test('the price index, price routes and their children return 404', async (t) => {
-  const app = await startPriceAuditServer({ label: 'Removed routes' });
+  const app = await startRenderedSiteServer({ label: 'Removed routes' });
   t.after(app.dispose);
+  const priceCard = `/images/og/${Buffer.from('/de/prices/spotify/sweden').toString('base64url')}.png`;
   const paths = [
     '/prices',
     '/prices/spotify',
@@ -20,6 +22,7 @@ test('the price index, price routes and their children return 404', async (t) =>
     '/price-index/2026-11',
     '/de/prices/spotify/sweden',
     '/de/price-index/2026-11',
+    priceCard,
     '/sitemaps/prices-service-market.xml',
     '/sitemaps/prices-index.xml',
     '/sitemaps/prices-service-hubs.xml',
@@ -29,10 +32,15 @@ test('the price index, price routes and their children return 404', async (t) =>
   const responses = await fetchRoutes(app.port, ['/', ...paths]);
   assert.equal(responses.get('/').status, 200);
   for (const path of paths) assert.equal(responses.get(path).status, 404, path);
+  assert.match(
+    responses.get(priceCard).headers.get('content-type') ?? '',
+    /^text\/html\b/u,
+    priceCard,
+  );
 });
 
 test('the removed trust pages, sitemap and admin endpoint return 404, and a registered admin route still requires authentication', async (t) => {
-  const app = await startPriceAuditServer({
+  const app = await startRenderedSiteServer({
     label: 'Removed trust routes',
     flags: { 'site.languages': true },
   });
@@ -74,7 +82,7 @@ test('the removed trust pages, sitemap and admin endpoint return 404, and a regi
 });
 
 test('the former partner flyer returns 404', async (t) => {
-  const app = await startPriceAuditServer({
+  const app = await startRenderedSiteServer({
     label: 'Removed partner route',
     flags: { 'partners.enabled': true, 'site.languages': true },
   });
@@ -89,7 +97,7 @@ test('the former partner flyer returns 404', async (t) => {
 });
 
 test('the former survey endpoint rejects POST with 404', async (t) => {
-  const app = await startPriceAuditServer({ label: 'Removed survey route' });
+  const app = await startRenderedSiteServer({ label: 'Removed survey route' });
   t.after(app.dispose);
   const response = await globalThis.fetch(
     `http://127.0.0.1:${app.port}/api/survey`,

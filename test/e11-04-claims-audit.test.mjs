@@ -13,8 +13,8 @@ import {
   elements,
   elementWith,
   servedPageText,
-  startPriceAuditServer,
-} from './helpers/price-audit.mjs';
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
 
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { fixtureLanguage } from './helpers/language-fixture.mjs';
@@ -222,7 +222,7 @@ test('E11.8-05: no current surface states the superseded giveaway dates', async 
     assert.doesNotMatch(html, oldDates, name);
     checked += 1;
   }
-  const { port, dispose } = await startPriceAuditServer({
+  const { port, dispose } = await startRenderedSiteServer({
     label: 'Claims audit',
   });
   t.after(dispose);
@@ -440,7 +440,7 @@ test(
   async (t) => {
     const fixture = await priceFixtureSite({ languageFixture: true });
     const audit = async (buildRoot, languages) => {
-      const { port, dispose } = await startPriceAuditServer({
+      const { port, dispose } = await startRenderedSiteServer({
         root: buildRoot,
         flags: { 'site.languages': true },
       });
