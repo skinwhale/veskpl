@@ -99,3 +99,60 @@ test('the local Compose stack has its own project, resources, host ports and dat
     assert.equal(url.pathname, `/${database}`);
   }
 });
+
+// GATE-1 run 1 (G1-1-B2): a workspace bind mount of a path the repository no
+// longer tracks is a leftover of a removed feature. On a fresh checkout Docker
+// creates the missing host directory itself, owned by root.
+test('every workspace bind mount of the local stack names a path the repository tracks', async () => {
+  const root = new URL('..', import.meta.url);
+  const env = {
+    ...process.env,
+    ADMIN_CREDENTIAL: 'compose-config-only',
+    ADMIN_TOTP_SECRET: 'compose-config-only',
+    IP_PREFIX_PEPPER: 'compose-config-only',
+    REFERRAL_SIGNING_SECRET: 'compose-config-only',
+    RESEND_API_KEY: 'compose-config-only',
+    TURNSTILE_SECRET_KEY: 'compose-config-only',
+  };
+  delete env.COMPOSE_PROJECT_NAME;
+  const { stdout } = await execFileAsync(
+    'docker',
+    [
+      'compose',
+      '--env-file',
+      '.env.example',
+      '-f',
+      'infra/compose/docker-compose.yml',
+      'config',
+      '--format',
+      'json',
+    ],
+    { cwd: root, env },
+  );
+  const { services } = JSON.parse(stdout);
+  const { stdout: top } = await execFileAsync(
+    'git',
+    ['rev-parse', '--show-toplevel'],
+    { cwd: root },
+  );
+  const repository = `${top.trim()}/`;
+  const sources = new Set(
+    Object.values(services).flatMap((service) =>
+      (service.volumes ?? [])
+        .filter(
+          ({ type, source }) =>
+            type === 'bind' && source.startsWith(repository),
+        )
+        .map(({ source }) => source.slice(repository.length)),
+    ),
+  );
+  assert.ok(sources.size > 0, 'the stack binds repository paths');
+  for (const source of sources) {
+    const { stdout: tracked } = await execFileAsync(
+      'git',
+      ['ls-files', '--', source],
+      { cwd: root },
+    );
+    assert.notEqual(tracked.trim(), '', `${source} is not tracked`);
+  }
+});

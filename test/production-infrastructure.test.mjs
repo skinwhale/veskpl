@@ -478,3 +478,28 @@ test('Caddy rejects direct peers and actively health-gates the app', async () =>
   assert.match(caddyfile, /health_fails 3/);
   assert.match(caddyfile, /health_passes 2/);
 });
+
+// GATE-1 run 1 (G1-1-B1): Astro 7.4 reads X-Forwarded-For, and keeps the Host,
+// only for a host in security.allowedDomains. Caddy forwards the production
+// SITE_HOST, so a mismatch makes every visitor share Caddy's address in rate
+// limits and IP-prefix hashes.
+test('the app trusts forwarded client addresses for the host production Caddy serves', async () => {
+  const config = await renderedProductionCompose();
+  const siteHost = config.services.caddy.environment.SITE_HOST;
+  const campaign = JSON.parse(
+    await readFile(new URL('../config/campaign.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(siteHost, campaign.site.canonicalHost);
+  const { default: astroConfig } = await import('../astro.config.mjs');
+  const hostnames = (astroConfig.security?.allowedDomains ?? []).map(
+    ({ hostname }) => hostname,
+  );
+  assert.ok(
+    hostnames.includes(siteHost),
+    `allowedDomains ${JSON.stringify(hostnames)} omits ${siteHost}`,
+  );
+  assert.deepEqual(
+    hostnames.filter((hostname) => /valstara/iu.test(hostname)),
+    [],
+  );
+});
