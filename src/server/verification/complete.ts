@@ -205,7 +205,6 @@ export function createVerificationCompletionService(
 
       const subscriberId = consumed.subscriberId;
       const referral = createReferralService(connection);
-      const completion = createVerificationCompletionRepository(connection);
       const repository = createReferralRepository(connection);
 
       const steps = await completeVerificationInTransaction(

@@ -10,7 +10,6 @@ import axe from 'axe-core';
 import { Pool } from 'pg';
 
 import { verificationCopy } from '../src/copy/verification.ts';
-import { surveyCopy } from '../src/copy/survey.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -255,7 +254,7 @@ const withoutScrollTimelines = (text) =>
 // `motion` allows motion (otherwise the page is at rest, design rule 12);
 // `share` gives the browser navigator.share; `clipboard` gives it a clipboard
 // that accepts ('ok') or none at all (the default on this http origin, so a
-// copy fails); `survey` and `resend` answer those routes in the browser with
+// copy fails); `resend` answers that route in the browser with
 // a given response; `supported: false` renders without scroll-driven
 // animations; `frozen` stops the animation clock before the page loads.
 async function openVerify({
@@ -268,7 +267,6 @@ async function openVerify({
   javaScriptEnabled = true,
   share = false,
   clipboard = null,
-  survey = null,
   resend = null,
   supported = true,
   frozen = false,
@@ -311,12 +309,6 @@ async function openVerify({
         body: supported ? html : withoutScrollTimelines(html),
         contentType: 'text/html; charset=utf-8',
       });
-    if (url.pathname === '/api/survey' && survey !== null)
-      return route.fulfill({
-        status: survey.status,
-        contentType: 'application/json; charset=utf-8',
-        body: JSON.stringify(survey.body),
-      });
     if (url.pathname === '/api/resend-verification' && resend !== null)
       return route.fulfill({
         status: resend.status,
@@ -352,24 +344,6 @@ async function openVerify({
   return { context, page };
 }
 
-const savedResponse = {
-  status: 200,
-  body: { message: surveyCopy.saved, status: 'saved' },
-};
-const skippedResponse = {
-  status: 200,
-  body: { message: surveyCopy.skipped, status: 'skipped' },
-};
-const invalidResponse = {
-  status: 400,
-  body: {
-    error: { code: 'invalid_input', message: surveyCopy.invalidInput },
-  },
-};
-const unavailableResponse = {
-  status: 503,
-  body: { error: { code: 'unavailable', message: surveyCopy.unavailable } },
-};
 const acceptedResponse = {
   status: 200,
   body: { status: 'pending', message: resendVerificationCopy.accepted },
@@ -377,25 +351,15 @@ const acceptedResponse = {
 
 // Drives an opened page into one of the canvas's states.
 async function enterState(page, state) {
-  if (state === 'copied-saved') {
+  if (state === 'copied') {
     await page.locator('[data-copy-referral]').click();
     await page
       .locator('[data-copy-referral][data-copy-state="copied"]')
       .waitFor();
-    await page.locator('input[value="ai"]').check();
-    await page.locator('[data-survey-form] button[type="submit"]').click();
-    await page.getByText(surveyCopy.saved).waitFor();
   }
-  if (state === 'failed-skipped') {
+  if (state === 'failed') {
     await page.locator('[data-copy-referral]').click();
     await page.getByText(verificationCopy.referral.copyFailed).waitFor();
-    await page.locator('[data-survey-skip]').click();
-    await page.getByText(surveyCopy.skipped).waitFor();
-  }
-  if (state === 'survey-errors') {
-    for (const value of ['ai', 'software', 'game_keys'])
-      await page.locator(`input[value="${value}"]`).check();
-    await page.locator('input[value="monthly"]').check();
   }
   if (state === 'invalid-sent') {
     await page
@@ -410,9 +374,8 @@ async function enterState(page, state) {
 const stateOptions = {
   confirm: { state: 'confirm' },
   success: {},
-  'copied-saved': { clipboard: 'ok', survey: savedResponse },
-  'failed-skipped': { survey: skippedResponse },
-  'survey-errors': {},
+  copied: { clipboard: 'ok' },
+  failed: {},
   invalid: { state: 'invalid' },
   'invalid-sent': { state: 'invalid', resend: acceptedResponse },
   'invalid-nojs': { state: 'invalid', javaScriptEnabled: false },
@@ -421,7 +384,7 @@ const stateOptions = {
 // The page's layout, read at the top of the page: the shell's and the page's
 // containers, the content's distance below the header, each top-level block
 // of the state (the task card and its picture, or the verified text, the
-// referral panel, the survey and the status card), the referral card's inset
+// referral panel and the status card), the referral card's inset
 // on its panel, the headings' type and the wave line's box.
 function measureLayout(page) {
   return page.evaluate(() => {
@@ -443,7 +406,6 @@ function measureLayout(page) {
       ['.verification-picture', 'picture'],
       ['.verification-hero', 'hero'],
       ['.verification-referral-panel', 'referral'],
-      ['.verification-survey-card', 'survey'],
       ['.verification-status', 'status'],
     ];
     const grid = document.querySelector(
@@ -534,7 +496,7 @@ function layoutIssues(layout, label) {
     if (!['start', 'left'].includes(heading.align))
       issues.push(`${label} heading is aligned ${heading.align}`);
   }
-  const known = ['task', 'picture', 'hero', 'referral', 'survey', 'status'];
+  const known = ['task', 'picture', 'hero', 'referral', 'status'];
   const unknown = layout.blocks.filter(({ name }) => !known.includes(name));
   if (unknown.length > 0)
     issues.push(
@@ -563,15 +525,10 @@ function layoutIssues(layout, label) {
       else near(byName.picture.h, byName.task.h, 'picture height');
     } else {
       // Two split rows: the text beside its picture (the referral panel,
-      // else the survey, else the status card), then what is left, under
+      // else the status card), then what is left, under
       // the taller of the two above.
-      const { referral, survey, status } = byName;
-      const right =
-        referral !== undefined
-          ? 'referral'
-          : survey !== undefined
-            ? 'survey'
-            : 'status';
+      const { referral, status } = byName;
+      const right = referral !== undefined ? 'referral' : 'status';
       place('hero', 'left', top);
       place(right, 'right', top);
       const secondTop =
@@ -580,10 +537,7 @@ function layoutIssues(layout, label) {
             .filter((name) => byName[name] !== undefined)
             .map((name) => byName[name].bottom),
         ) + rowGap;
-      if (referral && survey) {
-        place('survey', 'left', secondTop);
-        place('status', 'right', secondTop);
-      } else if (right !== 'status' && status) {
+      if (right !== 'status' && status) {
         place('status', 'left', secondTop);
       }
     }
@@ -629,7 +583,7 @@ test('every /verify state follows the redesign grid at 1440, 1024, 768 and 390, 
               `${width} ${theme} ${state}`,
             ),
           );
-          if (state === 'copied-saved')
+          if (state === 'copied')
             // Founder decision 2026-11-10: "Link copied." is the button's
             // label, and the live region that announces it is not shown.
             assert.equal(
@@ -647,122 +601,17 @@ test('every /verify state follows the redesign grid at 1440, 1024, 768 and 390, 
   assert.deepEqual(issues, []);
 });
 
-// The survey's result and the boxes around it, relative to the form.
-function measureSurveyResult(page) {
-  return page.evaluate(() => {
-    const { document } = globalThis;
-    const box = (selector) => {
-      const rect = document.querySelector(selector).getBoundingClientRect();
-      return { x: rect.left, y: rect.top, w: rect.width, bottom: rect.bottom };
-    };
-    return {
-      fields: box('.verification-survey__fields'),
-      segmented: box('.verification-segments'),
-      result: box('[data-survey-result]'),
-      actions: box('.verification-survey-actions .button'),
-    };
-  });
-}
-
-test('the survey result: an invalid option sits under its question, a server error above the actions, in the redesign', async () => {
-  const issues = [];
-  const near = (actual, expected, what) => {
-    if (Math.abs(actual - expected) > tolerance)
-      issues.push(`${what}: ${actual} is not ${expected}`);
-  };
-  for (const width of verifyWidths)
-    for (const theme of designThemes) {
-      for (const [response, check] of [
-        [
-          invalidResponse,
-          (survey) => {
-            // The field-error line, 8px under its question, then the actions
-            // 32px under it.
-            const label = `${width} ${theme} invalid option`;
-            near(survey.result.y - survey.segmented.bottom, 8, `${label} gap`);
-            near(survey.result.x, survey.fields.x, `${label} left`);
-            near(
-              survey.actions.y - survey.result.bottom,
-              32,
-              `${label} actions`,
-            );
-          },
-        ],
-        [
-          unavailableResponse,
-          (survey) => {
-            // The notice is 24px under the questions, as wide as they are,
-            // and 32px above the actions.
-            const label = `${width} ${theme} server error`;
-            near(survey.result.y - survey.segmented.bottom, 24, `${label} gap`);
-            near(survey.result.x, survey.fields.x, `${label} left`);
-            near(survey.result.w, survey.fields.w, `${label} width`);
-            near(
-              survey.actions.y - survey.result.bottom,
-              32,
-              `${label} actions`,
-            );
-          },
-        ],
-      ]) {
-        const { context, page } = await openVerify({
-          width,
-          theme,
-          share: width < 1024,
-          survey: response,
-        });
-        try {
-          await enterState(page, 'survey-errors');
-          await page
-            .locator('[data-survey-form] button[type="submit"]')
-            .click();
-          await page.getByText(response.body.error.message).waitFor();
-          check(await measureSurveyResult(page));
-          // The questions stay, with the answers given.
-          assert.equal(
-            await page.locator('input[value="ai"]').isChecked(),
-            true,
-          );
-          // An error is in the error colour and carries the alert icon.
-          const style = await page.evaluate(() => {
-            const result = globalThis.document.querySelector(
-              '[data-survey-result]',
-            );
-            const icon = [...result.querySelectorAll('svg')].find(
-              (svg) => globalThis.getComputedStyle(svg).display !== 'none',
-            );
-            return {
-              icon: icon?.getAttribute('class'),
-              iconColour: icon && globalThis.getComputedStyle(icon).color,
-            };
-          });
-          assert.match(style.icon, /icon--alert-circle/u);
-        } finally {
-          await context.close();
-        }
-      }
-    }
-  assert.deepEqual(issues, []);
-});
-
-test('the flag-off matrix: referral off has no referral card, survey off no survey, both off neither, each on the redesign grid', async () => {
+test('the flag-off matrix: referral off has no referral card, each on the redesign grid', async () => {
   const issues = [];
   try {
-    for (const [state, referral, survey] of [
-      ['referral-off', false, true],
-      ['survey-off', true, false],
-      ['both-off', false, false],
+    for (const [state, referral] of [
+      ['referral-off', false],
+      ['referral-on', true],
     ]) {
       await fixture.setFlag('referral.enabled', referral);
-      await fixture.setFlag('survey.enabled', survey);
       await restartApp();
       const html = await successHtml(fixture.subscribers.main.token);
       assert.equal(/data-referral-card/u.test(html), referral, `${state} card`);
-      assert.equal(
-        /<form[^>]*data-survey-form/u.test(html),
-        survey,
-        `${state} survey`,
-      );
       assert.match(html, /\/me\?t=/u);
       assert.equal(
         html.includes(verificationCopy.completeNext),
@@ -790,7 +639,6 @@ test('the flag-off matrix: referral off has no referral card, survey off no surv
     }
   } finally {
     await fixture.setFlag('referral.enabled', true);
-    await fixture.setFlag('survey.enabled', true);
     await restartApp();
   }
   assert.deepEqual(issues, []);
@@ -986,398 +834,6 @@ test('Copy link cross-fades its label to "Link copied." over --duration-fast, an
   }
 });
 
-test('skip is not visually demoted: Save and Skip compute the same styles at rest, on hover, and through the result cross-fade', async () => {
-  const buttonStyles = (page) =>
-    page.evaluate(() =>
-      [
-        ...globalThis.document.querySelectorAll(
-          '.verification-survey-actions .button',
-        ),
-      ].map((button) => {
-        const style = globalThis.getComputedStyle(button);
-        let opacity = 1;
-        for (let node = button; node !== null; node = node.parentElement)
-          opacity *= Number(globalThis.getComputedStyle(node).opacity);
-        return {
-          background: style.backgroundColor,
-          border: style.borderColor,
-          colour: style.color,
-          font: `${style.fontSize}/${style.lineHeight} ${style.fontWeight} ${style.fontFamily}`,
-          shadow: style.boxShadow,
-          radius: style.borderTopLeftRadius,
-          height: button.getBoundingClientRect().height,
-          padding: style.paddingInline,
-          opacity,
-        };
-      }),
-    );
-  for (const width of [1440, 390]) {
-    for (const theme of designThemes) {
-      const { context, page } = await openVerify({
-        width,
-        theme,
-        motion: true,
-        survey: skippedResponse,
-      });
-      try {
-        await page
-          .locator('.verification-survey-card')
-          .evaluate((card) =>
-            card.scrollIntoView({ block: 'center', behavior: 'instant' }),
-          );
-        await page.waitForFunction(
-          () =>
-            globalThis.getComputedStyle(
-              globalThis.document.querySelector('.verification-survey-card'),
-            ).opacity === '1',
-        );
-        const [save, skip] = await buttonStyles(page);
-        assert.deepEqual(skip, save, `${width} ${theme} at rest`);
-        const buttons = page.locator('.verification-survey-actions .button');
-        const hovered = [];
-        for (const index of [0, 1]) {
-          await buttons.nth(index).hover();
-          await page.waitForTimeout(400);
-          hovered.push((await buttonStyles(page))[index]);
-        }
-        assert.deepEqual(hovered[1], hovered[0], `${width} ${theme} on hover`);
-        await page.mouse.move(0, 0);
-        // Let the last hover's transitions end before the fade starts.
-        await page.waitForFunction(() =>
-          globalThis.document
-            .getAnimations()
-            .every(
-              (animation) => !(animation instanceof globalThis.CSSTransition),
-            ),
-        );
-        // Mid-fade: as the questions start to leave, every transition is
-        // held at its middle and both buttons are read there.
-        await page.evaluate(() => {
-          const form = globalThis.document.querySelector('[data-survey-form]');
-          const observer = new globalThis.MutationObserver(() => {
-            if (form.dataset.surveyState !== 'leaving') return;
-            observer.disconnect();
-            const transitions = globalThis.document
-              .getAnimations()
-              .filter(
-                (animation) => animation instanceof globalThis.CSSTransition,
-              );
-            for (const transition of transitions) {
-              transition.pause();
-              transition.currentTime =
-                transition.effect.getComputedTiming().endTime / 2;
-            }
-            globalThis.midFade = {
-              transitions: transitions.length,
-              buttons: [
-                ...globalThis.document.querySelectorAll(
-                  '.verification-survey-actions .button',
-                ),
-              ].map((button) => {
-                const style = globalThis.getComputedStyle(button);
-                let opacity = 1;
-                for (
-                  let node = button;
-                  node !== null;
-                  node = node.parentElement
-                )
-                  opacity *= Number(globalThis.getComputedStyle(node).opacity);
-                return {
-                  background: style.backgroundColor,
-                  colour: style.color,
-                  font: `${style.fontSize}/${style.lineHeight} ${style.fontWeight}`,
-                  shadow: style.boxShadow,
-                  height: button.getBoundingClientRect().height,
-                  opacity,
-                };
-              }),
-            };
-            for (const transition of transitions) transition.play();
-          });
-          observer.observe(form, {
-            attributes: true,
-            attributeFilter: ['data-survey-state'],
-          });
-        });
-        // A programmatic click, so the pointer's own hover and press do not
-        // touch Skip alone.
-        await page
-          .locator('[data-survey-skip]')
-          .evaluate((skip) => skip.click());
-        await page.getByText(surveyCopy.skipped).waitFor();
-        const midFade = await page.evaluate(() => globalThis.midFade);
-        assert.ok(midFade.transitions > 0);
-        const [midSave, midSkip] = midFade.buttons;
-        assert.ok(
-          midSave.opacity > 0 && midSave.opacity < 1,
-          `mid-fade opacity ${midSave.opacity}`,
-        );
-        assert.deepEqual(midSkip, midSave, `${width} ${theme} mid-fade`);
-      } finally {
-        await context.close();
-      }
-    }
-  }
-});
-
-test('saving or skipping cross-fades the questions out over --duration-fast and the result in over --duration-base, once, without a page load', async () => {
-  for (const [response, text, icon] of [
-    [savedResponse, surveyCopy.saved, 'check-circle'],
-    [skippedResponse, surveyCopy.skipped, 'check'],
-  ])
-    for (const motion of [true, false]) {
-      const { context, page } = await openVerify({ motion, survey: response });
-      const navigations = [];
-      page.on('framenavigated', (frame) => navigations.push(frame.url()));
-      try {
-        await page.evaluate(() => {
-          globalThis.surveyMotion = [];
-          const form = globalThis.document.querySelector('[data-survey-form]');
-          new globalThis.MutationObserver(() => {
-            globalThis.surveyMotion.push({
-              state: form.dataset.surveyState,
-              transitions: globalThis.document
-                .getAnimations()
-                .filter(
-                  (animation) => animation instanceof globalThis.CSSTransition,
-                )
-                .map((animation) => ({
-                  target: animation.effect.target.className,
-                  property: animation.transitionProperty,
-                  duration: animation.effect.getComputedTiming().duration,
-                })),
-            });
-          }).observe(form, {
-            attributes: true,
-            attributeFilter: ['data-survey-state'],
-          });
-        });
-        await page
-          .locator(
-            response === savedResponse
-              ? 'input[value="ai"]'
-              : 'input[value="weekly"]',
-          )
-          .check();
-        await page
-          .locator(
-            response === savedResponse
-              ? '[data-survey-form] button[type="submit"]'
-              : '[data-survey-skip]',
-          )
-          .click();
-        await page.getByText(text).waitFor();
-        await page.waitForTimeout(400);
-        const states = (await page.evaluate(() => globalThis.surveyMotion)).map(
-          (entry) => entry.state,
-        );
-        assert.deepEqual(
-          states.filter((state) => state !== ''),
-          motion ? ['leaving', response.body.status] : [response.body.status],
-        );
-        // The questions are gone for good, and the result is the route's.
-        assert.equal(
-          await page.locator('[data-survey-fields]').first().isVisible(),
-          false,
-        );
-        assert.equal(
-          await page.locator('.verification-survey-actions').isVisible(),
-          false,
-        );
-        assert.equal(
-          await page.locator('[data-survey-status]').textContent(),
-          text,
-        );
-        const shownIcon = await page.evaluate(() =>
-          [...globalThis.document.querySelectorAll('[data-survey-result] svg')]
-            .filter(
-              (svg) => globalThis.getComputedStyle(svg).display !== 'none',
-            )
-            .map((svg) => svg.getAttribute('class')),
-        );
-        assert.equal(shownIcon.length, 1);
-        assert.match(shownIcon[0], new RegExp(`icon--${icon}(?:\\s|$)`, 'u'));
-        // Focus moves to the result, which is announced once.
-        assert.equal(
-          await page.evaluate(() =>
-            globalThis.document.activeElement.hasAttribute(
-              'data-survey-result',
-            ),
-          ),
-          true,
-        );
-        assert.equal(
-          await page.locator('[aria-live]').filter({ hasText: text }).count(),
-          1,
-        );
-        assert.equal(navigations.length, 0);
-        const resultMotion = await page.evaluate(() => {
-          const style = globalThis.getComputedStyle(
-            globalThis.document.querySelector('[data-survey-result]'),
-          );
-          const fields = globalThis.getComputedStyle(
-            globalThis.document.querySelector('[data-survey-fields]'),
-          );
-          return [
-            `${style.transitionProperty} ${style.transitionDuration}`,
-            `${fields.transitionProperty} ${fields.transitionDuration}`,
-          ];
-        });
-        assert.deepEqual(
-          resultMotion,
-          motion ? ['opacity 0.2s', 'opacity 0.15s'] : ['all 0s', 'none 0.15s'],
-        );
-        // Nothing time-based is left running (the cards' scroll-driven
-        // reveals are on view timelines, which never finish).
-        assert.equal(
-          await page.evaluate(
-            () =>
-              globalThis.document
-                .getAnimations()
-                .filter(
-                  (animation) =>
-                    animation.timeline instanceof globalThis.DocumentTimeline,
-                ).length,
-          ),
-          0,
-        );
-      } finally {
-        await context.close();
-      }
-    }
-});
-
-test('chips and segmented options take the canvas states: rest, hover, selected and keyboard focus, with --duration-fast transitions', async () => {
-  for (const theme of designThemes) {
-    for (const motion of [true, false]) {
-      const { context, page } = await openVerify({ theme, motion });
-      try {
-        const tokens = await page.evaluate(() => {
-          const probe = globalThis.document.createElement('div');
-          globalThis.document.body.append(probe);
-          const read = (property, value) => {
-            probe.style[property] = value;
-            return globalThis.getComputedStyle(probe)[property];
-          };
-          const values = {
-            surface: read('backgroundColor', 'var(--surface)'),
-            ink: read('backgroundColor', 'var(--ink)'),
-            paper: read('color', 'var(--paper)'),
-            ink600: read('color', 'var(--ink-600)'),
-            inkText: read('color', 'var(--ink)'),
-            wash: read('backgroundColor', 'var(--wash)'),
-            coral: read('outlineColor', 'var(--coral)'),
-            chipRest: read('boxShadow', 'var(--inset-line), var(--edge)'),
-            chipHover: read('boxShadow', 'var(--inset-strong), var(--edge)'),
-            segmentOn: read('boxShadow', 'var(--shadow-1), var(--edge)'),
-          };
-          probe.remove();
-          return values;
-        });
-        const read = (selector) =>
-          page.locator(selector).evaluate((element) => {
-            const style = globalThis.getComputedStyle(element);
-            return {
-              background: style.backgroundColor,
-              colour: style.color,
-              shadow: style.boxShadow,
-              weight: style.fontWeight,
-              padding: style.paddingLeft,
-              outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.outlineOffset}`,
-              check: globalThis.getComputedStyle(element.querySelector('svg'))
-                .display,
-              transition: `${style.transitionProperty} ${style.transitionDuration}`,
-            };
-          });
-        const chip = 'input[value="ai"] + .verification-chip';
-        const segment = 'input[value="monthly"] + .verification-segment';
-        const chipRest = await read(chip);
-        assert.equal(chipRest.background, tokens.surface);
-        assert.equal(chipRest.colour, tokens.inkText);
-        assert.equal(chipRest.shadow, tokens.chipRest);
-        assert.equal(chipRest.check, 'none');
-        assert.match(
-          chipRest.transition,
-          motion ? /^background-color, box-shadow, color 0\.15s$/u : /^none /u,
-        );
-        // The native input lies over the chip and takes the pointer.
-        await page.locator('input[value="ai"]').hover();
-        await page.waitForTimeout(300);
-        assert.equal((await read(chip)).shadow, tokens.chipHover);
-        await page.locator('input[value="ai"]').check();
-        await page.mouse.move(0, 0);
-        await page.waitForTimeout(300);
-        const chipOn = await read(chip);
-        assert.equal(chipOn.background, tokens.ink);
-        assert.equal(chipOn.colour, tokens.paper);
-        assert.equal(chipOn.weight, '600');
-        assert.equal(chipOn.padding, '12px');
-        assert.equal(chipOn.check, 'block');
-        const segmentRest = await read(segment);
-        assert.equal(segmentRest.colour, tokens.ink600);
-        assert.equal(segmentRest.background, 'rgba(0, 0, 0, 0)');
-        await page.locator('input[value="monthly"]').check();
-        await page.waitForTimeout(300);
-        const segmentOn = await read(segment);
-        assert.equal(segmentOn.background, tokens.surface);
-        assert.equal(segmentOn.colour, tokens.inkText);
-        assert.equal(segmentOn.shadow, tokens.segmentOn);
-        assert.equal(segmentOn.check, 'block');
-        assert.equal(
-          await page
-            .locator('.verification-segments')
-            .evaluate(
-              (element) => globalThis.getComputedStyle(element).backgroundColor,
-            ),
-          tokens.wash,
-        );
-        // Keyboard focus draws the coral ring on the drawn shape: 2px off a
-        // chip, flush on a segment inside its track.
-        await page.locator('input[value="ai"]').focus();
-        await page.keyboard.press('Shift+Tab');
-        await page.keyboard.press('Tab');
-        assert.equal(
-          (await read(chip)).outline,
-          `solid 2px ${tokens.coral} 2px`,
-        );
-        await page.locator('input[value="monthly"]').focus();
-        await page.keyboard.press('ArrowLeft');
-        await page.keyboard.press('ArrowRight');
-        assert.equal(
-          (await read(segment)).outline,
-          `solid 2px ${tokens.coral} 0px`,
-        );
-        // Single choice: arrows move the selection like any radio group.
-        assert.equal(
-          await page
-            .locator('input[name="shopping_frequency"]:checked')
-            .count(),
-          1,
-        );
-        // Every chip and segment is a 44px target at small widths.
-      } finally {
-        await context.close();
-      }
-    }
-  }
-  const small = await openVerify({ width: 320 });
-  try {
-    const heights = await small.page.evaluate(() =>
-      [
-        ...globalThis.document.querySelectorAll(
-          '.verification-chip, .verification-segment',
-        ),
-      ].map((element) => element.getBoundingClientRect().height),
-    );
-    assert.ok(
-      heights.every((height) => height >= 44),
-      heights.join(' '),
-    );
-  } finally {
-    await small.context.close();
-  }
-});
-
 test('the success entrance: tile and check, heading and line, then the referral card, within 600ms; text and controls at full opacity from first paint', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openVerify({
@@ -1452,9 +908,6 @@ test('the success entrance: tile and check, heading and line, then the referral 
               '.verification-hero h1, .verification-hero p, [data-referral-card] h2, .verification-linkbox',
             ),
           ].map(opacity),
-          survey: document
-            .querySelector('.verification-survey-card')
-            .hasAttribute('data-reveal'),
           status: document
             .querySelector('.verification-status')
             .hasAttribute('data-reveal'),
@@ -1498,7 +951,6 @@ test('the success entrance: tile and check, heading and line, then the referral 
       // Named rewrite (founder-authorised 2026-12-01, D-109): design rule 5
       // removes the scroll reveals, so neither card carries data-reveal and
       // the page renders none.
-      assert.equal(entrance.survey, false);
       assert.equal(entrance.status, false);
       assert.equal(entrance.reveals, 0);
     } finally {
@@ -1510,7 +962,7 @@ test('the success entrance: tile and check, heading and line, then the referral 
 // Named rewrite (founder-authorised 2026-12-01, D-109): the cards no longer
 // reveal on scroll (design rule 5), so each is selected by name, must exist
 // without data-reveal, and is checked at rest at both points.
-test('the survey and status cards are at rest at 70% of the viewport height and at the page end, with no data-reveal, at every design width', async () => {
+test('the status card is at rest at 70% of the viewport height and at the page end, with no data-reveal, at every design width', async () => {
   for (const width of designWidths) {
     for (const theme of designThemes) {
       const { context, page } = await openVerify({
@@ -1524,10 +976,10 @@ test('the survey and status cards are at rest at 70% of the viewport height and 
           const frame = () =>
             new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
           const problems = [];
-          const cards = [
-            '.verification-survey-card',
-            '.verification-status',
-          ].map((selector) => [selector, document.querySelector(selector)]);
+          const cards = ['.verification-status'].map((selector) => [
+            selector,
+            document.querySelector(selector),
+          ]);
           const atRest = (selector, element, where) => {
             const style = getComputedStyle(element);
             if (
@@ -1946,8 +1398,8 @@ test('the page loads nothing off-origin beyond the existing Turnstile script, se
   }
 });
 
-test('the real save path stores the answers and the success page never shows another subscriber, with no survey after it is answered', async () => {
-  const { token, subscriberId } = fixture.subscribers.saved;
+test('the success page never shows another subscriber', async () => {
+  const { token } = fixture.subscribers.saved;
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   await context.route('https://challenges.cloudflare.com/**', (route) =>
     route.abort(),
@@ -1957,20 +1409,7 @@ test('the real save path stores the answers and the success page never shows ano
     await page.goto(`${origin}/verify?token=${encodeURIComponent(token)}`);
     await page.locator('.verification-confirm button').click();
     await page.locator('.verification-success').waitFor();
-    await page.locator('input[value="game_keys"]').check();
-    await page.locator('input[value="rarely"]').check();
-    await page.locator('[data-survey-form] button[type="submit"]').click();
-    await page.getByText(surveyCopy.saved).waitFor();
-    const stored = await fixture.database.query(
-      'SELECT answers FROM survey_response WHERE subscriber_id=$1',
-      [subscriberId],
-    );
-    assert.deepEqual(stored.rows[0].answers, {
-      category_preference: ['game_keys'],
-      shopping_frequency: 'rarely',
-    });
     const replay = await successHtml(token);
-    assert.doesNotMatch(replay, /<form[^>]*data-survey-form/u);
     assert.doesNotMatch(replay, /verify-final-main@|verify-final-figures@/u);
   } finally {
     await context.close();

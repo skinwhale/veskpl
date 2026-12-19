@@ -10,7 +10,6 @@ test('verification marketing copy stays within the E11.5 scan budget', () => {
     verificationCopy.complete,
     verificationCopy.invalidHeading,
     verificationCopy.referral.label,
-    verificationCopy.survey.heading,
     verificationCopy.status.label,
   ]) {
     assert.ok(words(heading) <= 7, heading);
@@ -22,11 +21,7 @@ test('verification marketing copy stays within the E11.5 scan budget', () => {
   ]) {
     assert.ok(words(line) <= 20, line);
   }
-  for (const cardText of [
-    verificationCopy.referral.link,
-    ...verificationCopy.survey.categoryOptions.map((option) => option.label),
-    ...verificationCopy.survey.frequencyOptions.map((option) => option.label),
-  ]) {
+  for (const cardText of [verificationCopy.referral.link]) {
     assert.ok(words(cardText) <= 15, cardText);
   }
 });

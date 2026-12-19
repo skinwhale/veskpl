@@ -113,21 +113,17 @@ if (Astro.request.method === 'POST') {
         authentication = { kind: 'rejected' };
       } else {
         const marketing = createMarketingService(database, { flags });
-        [
-          dashboardStatus,
-          marketingEnabled,
-          marketingGrant,
-          giveawayView,
-        ] = await Promise.all([
-          createReferralService(database).status(authentication.subscriberId),
-          marketing.preference(authentication.subscriberId),
-          marketing.grantRequirement(authentication.subscriberId),
-          // E11.8-06: the member's real giveaway status and the /me box.
-          createGiveawayMemberEntryService(database, {
-            flags,
-            currentRules,
-          }).view(authentication.subscriberId),
-        ]);
+        [dashboardStatus, marketingEnabled, marketingGrant, giveawayView] =
+          await Promise.all([
+            createReferralService(database).status(authentication.subscriberId),
+            marketing.preference(authentication.subscriberId),
+            marketing.grantRequirement(authentication.subscriberId),
+            // E11.8-06: the member's real giveaway status and the /me box.
+            createGiveawayMemberEntryService(database, {
+              flags,
+              currentRules,
+            }).view(authentication.subscriberId),
+          ]);
       }
     }
   } finally {

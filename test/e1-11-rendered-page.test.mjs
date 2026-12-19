@@ -242,73 +242,9 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
     );
     const verificationBody = await verification.text();
     const replayBody = await replay.text();
-    const surveyForm = verificationBody.match(
-      /<form[^>]+action="\/api\/survey"[\s\S]*?<\/form>/u,
-    )?.[0];
-    assert.ok(surveyForm);
-    assert.match(
-      surveyForm,
-      /name="version" type="hidden" value="2026-10-19"/u,
-    );
-    for (const label of [
-      'AI tools',
-      'Streaming and subscriptions',
-      'Software',
-      'Gift cards',
-      'Game keys',
-      'Game top-ups',
-      'In-game currency',
-      'How often do you buy digital goods?',
-    ])
-      assert.ok(surveyForm.includes(label), label);
-    assert.doesNotMatch(
-      surveyForm,
-      />Apparel<|>Footwear<|>Accessories<|>Home<|>Beauty</u,
-    );
-    const surveyToken = surveyForm.match(
-      /name="token" type="hidden" value="([^"]+)"/u,
-    )?.[1];
-    assert.ok(surveyToken);
-    const surveyResponse = await globalThis.fetch(
-      `http://127.0.0.1:${port}/api/survey`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Origin: `http://127.0.0.1:${port}`,
-        },
-        body: new globalThis.URLSearchParams([
-          ['token', surveyToken],
-          ['version', '2026-10-19'],
-          ['category_preference', 'ai'],
-          ['category_preference', 'game_keys'],
-          ['shopping_frequency', 'weekly'],
-        ]),
-      },
-    );
-    assert.equal(surveyResponse.status, 200);
-    assert.deepEqual(await surveyResponse.json(), {
-      message: 'Your preferences are saved.',
-      status: 'saved',
-    });
-    const storedSurvey = await fixture.database.query(
-      `SELECT r.version,r.answers,s.category_preference
-        FROM survey_response r JOIN subscriber s ON s.id=r.subscriber_id
-        WHERE r.subscriber_id=$1`,
-      [subscriberId],
-    );
-    assert.deepEqual(storedSurvey.rows[0], {
-      version: '2026-10-19',
-      answers: {
-        category_preference: ['ai', 'game_keys'],
-        shopping_frequency: 'weekly',
-      },
-      category_preference: ['ai', 'game_keys'],
-    });
     for (const body of [verificationBody, replayBody]) {
       assert.match(body, /Your email address is verified\./u);
       assert.match(body, /Share your referral link/u);
-      assert.match(body, /Help us prepare for launch/u);
       assert.match(body, /View your status/u);
     }
     const expiredBody = await expired.text();
@@ -322,69 +258,6 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
     );
     assert.equal(subscriber.rows[0]?.status, 'verified');
     assert.notEqual(subscriber.rows[0]?.verified_at, null);
-  } finally {
-    await stopServer(started?.server);
-    await fixture.dispose();
-  }
-});
-
-test('with survey.enabled off, the rendered verification success page omits the survey form and questions', async () => {
-  await ensureAppBuild();
-  const fixture = await createDatabaseFixture();
-  const subscriberId = randomUUID();
-  const tokenId = randomUUID();
-  const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET);
-  await fixture.database.query(
-    `INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ($1, $2, $3)`,
-    ['survey.enabled', false, 'e3-07-rendered-page-test'],
-  );
-  await fixture.database.query(
-    `
-      INSERT INTO subscriber (id, email, email_normalised, email_domain, status)
-      VALUES ($1, $2, $3, $4, 'pending')
-    `,
-    [
-      subscriberId,
-      'survey-disabled@example.test',
-      'survey-disabled@example.test',
-      'example.test',
-    ],
-  );
-  await fixture.database.query(
-    `
-      INSERT INTO verification_token (
-        id,
-        subscriber_id,
-        token_hash,
-        purpose,
-        expires_at
-      )
-      VALUES ($1, $2, $3, 'verify', $4)
-    `,
-    [
-      tokenId,
-      subscriberId,
-      createHash('sha256').update(token).digest(),
-      new Date('2099-01-01T00:00:00.000Z'),
-    ],
-  );
-  let started;
-  try {
-    started = await startServer(fixture.databaseUrl);
-    const { port } = started;
-    const confirmation = await waitForPage(
-      started,
-      `/verify?token=${encodeURIComponent(token)}`,
-    );
-    assert.match(await confirmation.text(), /Confirm email address/u);
-    const verification = await postVerification(port, token);
-    const body = await verification.text();
-    assert.match(body, /Your email address is verified\./u);
-    assert.ok(!/<form[^>]+action="\/api\/survey"/u.test(body));
-    assert.ok(!body.includes('name="category_preference"'));
-    assert.ok(!body.includes('name="shopping_frequency"'));
-    assert.ok(!body.includes('Help us prepare for launch'));
-    assert.equal(verification.headers.get('set-cookie'), null);
   } finally {
     await stopServer(started?.server);
     await fixture.dispose();

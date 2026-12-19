@@ -354,24 +354,6 @@ async function referral(
   });
 }
 
-async function survey(subscriberId: string, answered: boolean): Promise<void> {
-  await fixture.owner.execute({
-    text: `INSERT INTO survey_response (id, subscriber_id, version, answers,
-        first_answered_at)
-      VALUES ($1, $2, '2026-09-08', $3::jsonb, $4)`,
-    values: [
-      randomUUID(),
-      subscriberId,
-      JSON.stringify(
-        answered
-          ? { category_preference: ['apparel'], shopping_frequency: 'monthly' }
-          : { category_preference: null, shopping_frequency: null },
-      ),
-      answered ? new Date('2027-03-20T10:00:00.000Z') : null,
-    ],
-  });
-}
-
 // Every visitor-supplied value planted in the seed that must never print,
 // compared case-insensitively.
 const personalCampaign = 'test-person-alex-example';
@@ -415,7 +397,7 @@ async function seed(): Promise<void> {
       term: 'term-value',
     },
   });
-  const second = await signup({
+  await signup({
     at: '2027-03-31T23:59:59.999Z',
     utm: { source: 'tiktok', medium: 'social', campaign: 'launch-week' },
   });
@@ -441,9 +423,6 @@ async function seed(): Promise<void> {
       unsubscribed_at = '2027-03-25T10:00:00Z' WHERE id = $1`,
     values: [left],
   });
-  // One answered the survey; a skipped survey is not a completion.
-  await survey(first, true);
-  await survey(second, false);
 
   // instagram / social, without a campaign.
   const insta = await signup({
@@ -452,7 +431,6 @@ async function seed(): Promise<void> {
   });
   await referral(insta, 'confirmed');
   await referral(insta, 'confirmed');
-  await survey(insta, true);
 
   // Unlisted sources: an email address and an unknown platform, both other.
   await signup({
@@ -506,8 +484,7 @@ async function seed(): Promise<void> {
     status: 'pending',
     ref: true,
   });
-  const direct = await signup({ at: '2027-03-14T10:00:00.000Z' });
-  await survey(direct, true);
+  await signup({ at: '2027-03-14T10:00:00.000Z' });
   await signup({ at: '2027-03-15T10:00:00.000Z', status: 'pending' });
   await signup({ at: '2027-03-16T10:00:00.000Z', status: 'expired' });
 
@@ -551,8 +528,7 @@ const counts = (
   signups: number,
   verifiedSignups: number,
   confirmedReferrals: number,
-  firstSurveyCompletions: number,
-) => ({ signups, verifiedSignups, confirmedReferrals, firstSurveyCompletions });
+) => ({ signups, verifiedSignups, confirmedReferrals });
 
 // The expected March report, written out by hand from the seed.
 const expectedMarch = {
@@ -566,52 +542,52 @@ const expectedMarch = {
       source: 'tiktok',
       medium: 'social',
       campaign: 'other',
-      ...counts(5, 5, 0, 0),
+      ...counts(5, 5, 0),
     },
     // first, second, the pending one, the one who left.
     {
       source: 'tiktok',
       medium: 'social',
       campaign: 'launch-week',
-      ...counts(4, 2, 2, 1),
+      ...counts(4, 2, 2),
     },
     // The email-address source and myspace.
     {
       source: 'other',
       medium: 'social',
       campaign: 'launch-week',
-      ...counts(2, 1, 0, 0),
+      ...counts(2, 1, 0),
     },
     {
       source: '(not set)',
       medium: '(not set)',
       campaign: 'launch-week',
-      ...counts(1, 1, 0, 0),
+      ...counts(1, 1, 0),
     },
     {
       source: 'instagram',
       medium: 'social',
       campaign: '(not set)',
-      ...counts(1, 1, 2, 1),
+      ...counts(1, 1, 2),
     },
     {
       source: 'reddit',
       medium: 'social',
       campaign: 'launch-week',
-      ...counts(1, 1, 0, 0),
+      ...counts(1, 1, 0),
     },
     {
       source: 'youtube',
       medium: 'other',
       campaign: 'launch-week',
-      ...counts(1, 1, 0, 0),
+      ...counts(1, 1, 0),
     },
   ],
   withoutUtm: {
-    referral: counts(2, 1, 1, 0),
-    none: counts(3, 1, 0, 1),
+    referral: counts(2, 1, 1),
+    none: counts(3, 1, 0),
   },
-  totals: counts(20, 14, 5, 3),
+  totals: counts(20, 14, 5),
   rowCount: 9,
 };
 
@@ -686,12 +662,11 @@ test('reconciliation against seeded data: every count matches, per source, mediu
   assert.deepEqual(report, expectedMarch);
   // The totals equal the plain definitions, computed independently: every
   // March signup still held, the verified ones, the confirmed non-voided
-  // edges they made, and their first survey completions.
+  // edges they made.
   const independent = await fixture.owner.readOne<{
     signups: number;
     verified: number;
     referrals: number;
-    surveys: number;
   }>({
     text: `WITH march AS (
         SELECT id, status FROM subscriber
@@ -703,16 +678,12 @@ test('reconciliation against seeded data: every count matches, per source, mediu
         (SELECT count(*)::int FROM march WHERE status = 'verified') AS verified,
         (SELECT count(*)::int FROM referral_edge e JOIN march m
           ON m.id = e.referrer_id
-          WHERE e.state = 'confirmed' AND e.voided_at IS NULL) AS referrals,
-        (SELECT count(*)::int FROM survey_response r JOIN march m
-          ON m.id = r.subscriber_id
-          WHERE r.first_answered_at IS NOT NULL) AS surveys`,
+          WHERE e.state = 'confirmed' AND e.voided_at IS NULL) AS referrals`,
   });
   assert.deepEqual(independent, {
     signups: report.totals.signups,
     verified: report.totals.verifiedSignups,
     referrals: report.totals.confirmedReferrals,
-    surveys: report.totals.firstSurveyCompletions,
   });
   // Each row and bucket adds up to the totals.
   const sum = (key: keyof ReturnType<typeof counts>) =>
@@ -724,7 +695,6 @@ test('reconciliation against seeded data: every count matches, per source, mediu
     'signups',
     'verifiedSignups',
     'confirmedReferrals',
-    'firstSurveyCompletions',
   ] as const)
     assert.equal(sum(key), report.totals[key], key);
   // The run is audited with the actor, the range and the row count, and
@@ -834,7 +804,6 @@ test('the report checks campaign membership again: a slug-shaped campaign the qu
                 signups: 1,
                 verified_signups: 1,
                 confirmed_referrals: 0,
-                first_survey_completions: 0,
               },
             ] as unknown as readonly Row[];
           return client.list<Row>(statement, limit);
@@ -886,7 +855,7 @@ test('normalisation: values are trimmed and lower-cased before they are compared
       source: 'tiktok',
       medium: 'social',
       campaign: 'launch-week',
-      ...counts(1, 1, 1, 1),
+      ...counts(1, 1, 1),
     },
   ]);
   // Lower-casing folds A–Z only: a non-ASCII letter that lower-cases to an
@@ -917,14 +886,14 @@ test('normalisation: values are trimmed and lower-cased before they are compared
       source: 'other',
       medium: 'other',
       campaign: 'launch-week',
-      ...counts(1, 1, 0, 0),
+      ...counts(1, 1, 0),
     },
     // ASCII white space is trimmed; a non-breaking space is not.
     {
       source: 'other',
       medium: 'social',
       campaign: 'other',
-      ...counts(1, 1, 0, 0),
+      ...counts(1, 1, 0),
     },
   ]);
   // A value empty after trimming is (not set), never other (D-078).
@@ -942,7 +911,7 @@ test('normalisation: values are trimmed and lower-cased before they are compared
       source: '(not set)',
       medium: '(not set)',
       campaign: '(not set)',
-      ...counts(1, 1, 0, 0),
+      ...counts(1, 1, 0),
     },
   ]);
 });
@@ -991,10 +960,10 @@ test('the no-UTM split: a valid signed ref is "referral link or code", anything 
     actor: 'founder:test',
   });
   assert.deepEqual(empty.withoutUtm, {
-    referral: counts(0, 0, 0, 0),
-    none: counts(0, 0, 0, 0),
+    referral: counts(0, 0, 0),
+    none: counts(0, 0, 0),
   });
-  assert.deepEqual(empty.totals, counts(0, 0, 0, 0));
+  assert.deepEqual(empty.totals, counts(0, 0, 0));
   assert.equal(empty.rowCount, 2);
 });
 
@@ -1108,7 +1077,7 @@ test('the report is batch-capped: a range with more rows than one report prints 
 
 // ── The route's shape ───────────────────────────────────────────────────────
 
-const zeroCounts = counts(0, 0, 0, 0);
+const zeroCounts = counts(0, 0, 0);
 const okReport = async (): Promise<SourceReport> => ({
   from: '2027-03-01',
   to: '2027-03-31',
@@ -1118,11 +1087,11 @@ const okReport = async (): Promise<SourceReport> => ({
       source: 'tiktok',
       medium: 'social',
       campaign: 'launch-week',
-      ...counts(4, 2, 1, 1),
+      ...counts(4, 2, 1),
     },
   ],
-  withoutUtm: { referral: counts(2, 1, 0, 0), none: zeroCounts },
-  totals: counts(6, 3, 1, 1),
+  withoutUtm: { referral: counts(2, 1, 0), none: zeroCounts },
+  totals: counts(6, 3, 1),
   rowCount: 3,
 });
 
@@ -1149,7 +1118,6 @@ test('the route returns labels and counts only, refuses any other query, and nev
         signups: 4,
         verified_signups: 2,
         confirmed_referrals: 1,
-        first_survey_completions: 1,
       },
     ],
     without_utm: [
@@ -1158,21 +1126,18 @@ test('the route returns labels and counts only, refuses any other query, and nev
         signups: 2,
         verified_signups: 1,
         confirmed_referrals: 0,
-        first_survey_completions: 0,
       },
       {
         bucket: 'none',
         signups: 0,
         verified_signups: 0,
         confirmed_referrals: 0,
-        first_survey_completions: 0,
       },
     ],
     totals: {
       signups: 6,
       verified_signups: 3,
       confirmed_referrals: 1,
-      first_survey_completions: 1,
     },
     row_count: 3,
     retention: adminCopy.sourceReport.retention,
@@ -1388,20 +1353,20 @@ test('authentication and audit: the route and the command are refused without th
   assert.deepEqual(terminal.lines, [
     `Signups created 2027-03-01 to 2027-03-31 (UTC days), counted at ${now.toISOString()}.`,
     '',
-    'source     medium     campaign     signups  verified  confirmed referrals  first surveys',
-    'tiktok     social     other        5        5         0                    0',
-    'tiktok     social     launch-week  4        2         2                    1',
-    'other      social     launch-week  2        1         0                    0',
-    '(not set)  (not set)  launch-week  1        1         0                    0',
-    'instagram  social     (not set)    1        1         2                    1',
-    'reddit     social     launch-week  1        1         0                    0',
-    'youtube    other      launch-week  1        1         0                    0',
+    'source     medium     campaign     signups  verified  confirmed referrals',
+    'tiktok     social     other        5        5         0',
+    'tiktok     social     launch-week  4        2         2',
+    'other      social     launch-week  2        1         0',
+    '(not set)  (not set)  launch-week  1        1         0',
+    'instagram  social     (not set)    1        1         2',
+    'reddit     social     launch-week  1        1         0',
+    'youtube    other      launch-week  1        1         0',
     '',
     'Without UTM values:',
-    '                       signups  verified  confirmed referrals  first surveys',
-    'referral link or code  2        1         1                    0',
-    'none                   3        1         0                    1',
-    'total, all signups     20       14        5                    3',
+    '                       signups  verified  confirmed referrals',
+    'referral link or code  2        1         1',
+    'none                   3        1         0',
+    'total, all signups     20       14        5',
     '',
     '9 rows.',
     adminCopy.sourceReport.retention,
@@ -1412,16 +1377,16 @@ test('authentication and audit: the route and the command are refused without th
   const csv = io(code);
   await runAdminCommand([...march, '--csv'], environment, csv.io, fetch);
   assert.deepEqual(csv.lines, [
-    '"source","medium","campaign","signups","verified_signups","confirmed_referrals","first_survey_completions"',
-    '"tiktok","social","other","5","5","0","0"',
-    '"tiktok","social","launch-week","4","2","2","1"',
-    '"other","social","launch-week","2","1","0","0"',
-    '"(not set)","(not set)","launch-week","1","1","0","0"',
-    '"instagram","social","(not set)","1","1","2","1"',
-    '"reddit","social","launch-week","1","1","0","0"',
-    '"youtube","other","launch-week","1","1","0","0"',
-    '"referral link or code","","","2","1","1","0"',
-    '"none","","","3","1","0","1"',
+    '"source","medium","campaign","signups","verified_signups","confirmed_referrals"',
+    '"tiktok","social","other","5","5","0"',
+    '"tiktok","social","launch-week","4","2","2"',
+    '"other","social","launch-week","2","1","0"',
+    '"(not set)","(not set)","launch-week","1","1","0"',
+    '"instagram","social","(not set)","1","1","2"',
+    '"reddit","social","launch-week","1","1","0"',
+    '"youtube","other","launch-week","1","1","0"',
+    '"referral link or code","","","2","1","1"',
+    '"none","","","3","1","0"',
   ]);
   assert.deepEqual(csv.notices, [adminCopy.sourceReport.retention]);
 

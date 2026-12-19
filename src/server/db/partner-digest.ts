@@ -233,11 +233,7 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
               WHERE w.status = 'verified' AND w.verified_at IS NOT NULL)
               AS waitlist_verified_total
           FROM owner o`,
-        values: [
-          input.statusTokenId,
-          input.start,
-          input.end,
-        ],
+        values: [input.statusTokenId, input.start, input.end],
       });
     },
   };

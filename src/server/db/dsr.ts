@@ -181,10 +181,7 @@ export function createDsrRepository(db: DatabaseConnection) {
       );
       // Mail is removed before its bound tokens. Nothing identifying remains
       // that could reconstruct a previously emailed bearer credential.
-      for (const table of [
-        'email_send',
-        'verification_token',
-      ] as const) {
+      for (const table of ['email_send', 'verification_token'] as const) {
         await bounded(
           `DELETE FROM ${table} WHERE id IN (SELECT id FROM ${table} WHERE subscriber_id=$1 LIMIT 100)`,
           [id],

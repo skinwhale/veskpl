@@ -321,8 +321,6 @@ async function openPage({
   hash = '',
   ready = null,
   html = null,
-  open = false,
-  answers = false,
   init = null,
 }) {
   const context = await browser.newContext({
@@ -413,18 +411,6 @@ async function openPage({
   await page.goto(`${origin}${path}${hash}`);
   await page.evaluate(() => globalThis.document.fonts.ready);
   if (ready !== null) await page.locator(ready).first().waitFor();
-  if (open) await page.locator('details.member-survey summary').click();
-  if (answers)
-    // The board's sample answers (Me.dc.html renderVals): AI tools,
-    // Software and Game keys, and Monthly.
-    await page.evaluate(() => {
-      for (const value of ['ai', 'software', 'game_keys', 'monthly']) {
-        const input = globalThis.document.querySelector(
-          `[data-survey-form] input[value="${value}"]`,
-        );
-        if (input !== null) input.checked = true;
-      }
-    });
   if (motion && !frozen) await entranceEnded(page);
   return { context, page, requests };
 }
@@ -475,9 +461,6 @@ function stateOptions(board, state, width) {
     path: mePath(token),
     share: width < 1024 && ['dashboard', 'zero', 'prefs-saved'].includes(state),
     hash: state === 'prefs-saved' ? '#marketing-saved' : '',
-    // Frame 03 draws the survey disclosure open for re-answering.
-    open: state === 'prefs-saved',
-    answers: ['dashboard', 'zero', 'prefs-saved'].includes(state),
     ready: ['recovery', 'recovery-sent', 'left', 'unavailable'].includes(state)
       ? '.member-task__card'
       : '[data-member-dashboard]',
@@ -1487,11 +1470,10 @@ function everyState() {
       { path: mePath(fixture.tokens.zero), ready: '[data-member-dashboard]' },
     ],
     [
-      'me-saved-survey-open',
+      'me-saved',
       {
         path: mePath(fixture.tokens.off),
         hash: '#marketing-saved',
-        open: true,
         ready: '[data-marketing-result][data-result="success"]',
       },
     ],
@@ -1641,32 +1623,6 @@ test('/me and /leaderboard stay in the enforced layout-check set, and every stat
     await fixture.setFlag('leaderboard.public', true);
   }
   assert.deepEqual(issues, []);
-});
-
-test('every selected member survey frequency fits at 320 and 1024px in both themes', async () => {
-  for (const width of [320, 1024])
-    for (const theme of designThemes) {
-      const { context, page } = await openPage({
-        path: mePath(fixture.tokens.main),
-        width,
-        theme,
-        open: true,
-      });
-      try {
-        const options = page.locator('.member-segments').getByRole('radio');
-        assert.equal(await options.count(), 4);
-        for (const option of await options.all()) {
-          await option.check();
-          assert.deepEqual(
-            await checkPageLayout(page),
-            [],
-            `${await option.getAttribute('value')} at ${width}px in ${theme}`,
-          );
-        }
-      } finally {
-        await context.close();
-      }
-    }
 });
 
 test('every /me and /leaderboard state passes WCAG axe in both themes', async () => {

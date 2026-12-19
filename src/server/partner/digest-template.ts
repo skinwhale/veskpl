@@ -4,7 +4,6 @@ import { createPartnerDigestRepository } from '../db/partner-digest.ts';
 import { createPartnerLeaderboardRepository } from '../db/partner-leaderboard.ts';
 import type { DatabaseConnection } from '../db/pool.ts';
 import { emailLayoutCopy, emailTemplates } from '../email/template-copy.ts';
-import { pageCopy } from '../languages/copy.ts';
 import { formatLanguageDate } from '../languages/locale.ts';
 import type { PageLanguage } from '../languages/routes.ts';
 import type { TemplateRenderer } from '../email/service.ts';
@@ -62,7 +61,8 @@ export function partnerDigestData(connection: DatabaseConnection) {
     readonly start: Date;
     readonly end: Date;
   }): Promise<PartnerDigestData | null> => {
-    const counts = await createPartnerDigestRepository(connection).counts(input);
+    const counts =
+      await createPartnerDigestRepository(connection).counts(input);
     if (counts === null) return null;
     const ranking = await createPartnerLeaderboardRepository(connection)
       .readOwnRank(counts.partner_id)

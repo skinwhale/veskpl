@@ -923,7 +923,7 @@ test('the rendered digest reports the closed period from confirmed people only a
         email: 'friend-two@example.test',
       }),
     ];
-    const earlier = await insertReferral(own, partner.subscriberId, {
+    await insertReferral(own, partner.subscriberId, {
       createdAt: new Date('2028-03-05T10:00:00.000Z'),
       email: 'friend-three@example.test',
     });
@@ -942,20 +942,6 @@ test('the rendered digest reports the closed period from confirmed people only a
     for (let index = 0; index < 4; index += 1)
       await insertReferral(own, rival.subscriberId, {
         createdAt: new Date('2028-03-10T10:00:00.000Z'),
-      });
-    for (const [friend, categories] of [
-      [inPeriod[0]!, ['ai', 'software']],
-      [earlier, ['ai']],
-    ] as const)
-      await own.owner.execute({
-        text: 'INSERT INTO survey_response (id, subscriber_id, version, answers, first_answered_at) VALUES ($1, $2, $3, $4, $5)',
-        values: [
-          randomUUID(),
-          friend.referredId,
-          '2026-10-19',
-          { category_preference: categories },
-          april(20),
-        ],
       });
     // Waitlist: verified in April and earlier, and an unverified person.
     await insertMember(own, { at: april(20) });
@@ -1033,10 +1019,6 @@ test('the rendered digest reports the closed period from confirmed people only a
       note,
       copy.confirmedInPeriod('April 2028', 2),
       copy.confirmedTotal(3),
-      copy.categories,
-      copy.category('AI tools', 2),
-      copy.category('Software', 1),
-      copy.category('Game keys', 0),
       copy.waitlistInPeriod('April 2028', verified.april),
       copy.waitlistTotal(verified.total),
       copy.choice,

@@ -84,7 +84,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-055 | Survey (two questions after verification, `survey.enabled`, `survey_response`, the `subscriber.category_preference` copy of its answer and that column in the admin CSV) | REMOVE | No source | — | E2-06 |
+| CI-055 | Survey (two questions after verification, `survey.enabled`, `survey_response`, the `subscriber.category_preference` copy of its answer and that column in the admin CSV), removed in E2-06 | REMOVE | No source | — | E2-06 |
 | CI-056 | `/me` reached by a signed status link | CHANGE | Reached by Steam sign-in | [TD §17], [mock-up 06, 07] | E5-14 |
 | CI-057 | `/api/me/leave`, `/api/me/marketing`, `/api/me/giveaway` | CHANGE | Session-authenticated, CSRF-protected | [TD §17] | E4-01, E5-14 |
 | CI-058 | `status_link` e-mail | REMOVE | Members sign in with Steam | [TD §17] | E4-01, E7-02 |
@@ -234,7 +234,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-174 | `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | REMOVE | Migration 0080 drops all three tables. | [BP §8.4] | E2-03 |
 | CI-175 | `partner`, `partner_form_intake` | CHANGE | Kinds, Steam link, fields per PL-OQ-17 | [main: specs §1] | E2-04, E4-06 |
 | CI-176 | `partner_leaderboard_snapshot`, `partner_leaderboard_rank`, `leaderboard_snapshot`, `leaderboard_served_snapshot` | CHANGE | One referral leaderboard | [OQ PL-OQ-07] | E4-12 |
-| CI-177 | `survey_response` | REMOVE | — | — | E2-06 |
+| CI-177 | `survey_response`, dropped by `0082-remove-survey.sql` with its first-answer trigger and function | REMOVE | — | — | E2-06 |
 | CI-178 | `giveaway_entry`, `giveaway_draw`, `giveaway_award`, `top_twenty_review*` | CHANGE | Entry kinds per BP | [BP §8.4] | E4-07, E4-08, E4-09 |
 | CI-179 | `fraud_flag`, `domain_allow` | KEEP | — | — | E8-02 |
 | CI-180 | `email_send`, seed tests, quota alerts, `brevo_contact_sync`, `suppression`, `weekly_campaign_run`, partner digest tables | KEEP | — | — | E7-01 |
