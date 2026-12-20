@@ -84,6 +84,8 @@ const selectors = {
 // microline holds its link's lower 12px hit area in its own padding, with a
 // matching negative margin, so its box is 12px taller than its two 18px
 // lines; nothing below it moves.
+// E3-02 re-read the submitting spinner and confirmation text width on the
+// approved fonts. All other boxes use the earlier reading.
 const frames = {
   2: {
     bar: [0, null, 390, 137],
@@ -105,13 +107,13 @@ const frames = {
     bar: [0, null, 390, 193],
     input: [24, 13, 342, 48],
     button: [24, 69, 342, 48],
-    spinner: [79, 85, 16, 16],
+    spinner: [81.5, 85, 16, 16],
     micro: [24, 123, 342, 36 + 12],
   },
   6: {
     bar: [0, null, 390, 91],
     row: [24, 13, 342, 44],
-    done: [24, 23, 163, 24],
+    done: [24, 23, 159, 24],
     doneIcon: [24, 25, 20, 20],
     close: [297, 13, 69, 44],
   },
