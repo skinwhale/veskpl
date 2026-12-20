@@ -75,7 +75,7 @@ async function insertVerifiedSubscriber(
     values: [
       id,
       `${id}@example.test`,
-      `REF${id.replaceAll('-', '').slice(0, 9).toUpperCase()}`,
+      `REF${id.replaceAll('-', '').slice(0, 9).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
       values.confirmedReferrals ?? 0,
       now,
     ],

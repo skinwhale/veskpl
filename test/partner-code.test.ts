@@ -99,7 +99,7 @@ async function assertAlternativesValid(
     `${label}: alternatives repeat`,
   );
   for (const alternative of refused.alternatives) {
-    assert.match(alternative, /^[A-Z0-9]{4,16}$/u, label);
+    assert.match(alternative, /^[A-HJ-NP-Z2-9]{6,16}$/u, label);
     assert.deepEqual(
       await rules.check(alternative),
       { code: alternative, outcome: 'available' },
@@ -113,16 +113,15 @@ async function assertAlternativesValid(
   }
 }
 
-test('the format is 4-16 of A-Z and 0-9, case-insensitive, stored upper case', () => {
+test('the format is 6-16 of A-H, J-N, P-Z and 2-9, case-insensitive, stored upper case', () => {
   const accepted: readonly [string, string][] = [
-    ['MAYA', 'MAYA'],
-    ['maya', 'MAYA'],
-    ['MaYa2026', 'MAYA2026'],
-    ['1234', '1234'],
-    ['ABCDEFGHIJKLMNOP', 'ABCDEFGHIJKLMNOP'],
-    ['abcdefghijklmnop', 'ABCDEFGHIJKLMNOP'],
-    ['  maya  ', 'MAYA'],
-    ['O0I1L', 'O0I1L'],
+    ['MAYASK', 'MAYASK'],
+    ['mayask', 'MAYASK'],
+    ['MaYa2326', 'MAYA2326'],
+    ['234567', '234567'],
+    ['ABCDEFGHJKLMNPQR', 'ABCDEFGHJKLMNPQR'],
+    ['abcdefghjklmnpqr', 'ABCDEFGHJKLMNPQR'],
+    ['  mayask  ', 'MAYASK'],
   ];
   for (const [input, stored] of accepted) {
     assert.equal(normalisePartnerCode(input), stored, input);
@@ -132,7 +131,11 @@ test('the format is 4-16 of A-Z and 0-9, case-insensitive, stored upper case', (
     '',
     'MAY',
     'ab1',
-    'ABCDEFGHIJKLMNOPQ',
+    'MAYA',
+    'MAYAS',
+    'O0I1L',
+    'ABO0I1L',
+    'ABCDEFGHJKLMNPQRS',
     'MAYA-1',
     'MAYA_1',
     'MAYA 1',
@@ -151,25 +154,25 @@ test('the format is 4-16 of A-Z and 0-9, case-insensitive, stored upper case', (
 test('blocklist entries match regardless of case, by contained or exact term', async () => {
   const rules = createPartnerCodeRules(app);
   const blocked: readonly [string, string][] = [
-    ['VALSTARA', 'brand'],
-    ['valstara', 'brand'],
-    ['Valstara1', 'brand'],
-    ['myValStArA', 'brand'],
-    ['NETFLIX', 'brand'],
-    ['netflixdeals', 'brand'],
-    ['SpotifyFan', 'brand'],
+    ['CHATGPT', 'brand'],
+    ['chatgpt', 'brand'],
+    ['Chatgpt2', 'brand'],
+    ['myChAtGpT', 'brand'],
+    ['CAPCUT', 'brand'],
+    ['capcutdeals', 'brand'],
+    ['WarcraftFan', 'brand'],
     ['chatgpt4u', 'brand'],
-    ['3nity', 'brand'],
-    ['Notion', 'brand'],
-    ['admin', 'reserved'],
-    ['ADMIN', 'reserved'],
-    ['Free', 'reserved'],
-    ['support', 'reserved'],
-    ['fuck', 'profanity'],
+    ['3n8n23', 'brand'],
+    ['Appletv', 'brand'],
+    ['partner', 'reserved'],
+    ['PARTNER', 'reserved'],
+    ['Launch', 'reserved'],
+    ['helpdesk', 'reserved'],
+    ['fuck23', 'profanity'],
     ['xxFuCkxx', 'profanity'],
-    ['ShitPost', 'profanity'],
-    ['nazi', 'profanity'],
-    ['Rape', 'profanity'],
+    ['SlutPage', 'profanity'],
+    ['twat23', 'profanity'],
+    ['Cunt23', 'profanity'],
   ];
   for (const [input, category] of blocked) {
     const stored = normalisePartnerCode(input);
@@ -181,14 +184,14 @@ test('blocklist entries match regardless of case, by contained or exact term', a
   // Exact terms refuse only the whole code, so ordinary names that contain
   // them stay available.
   for (const input of [
-    'PROMOTION',
-    'EMOTION22',
-    'GRAPEJUICE',
-    'ARSENAL',
-    'BADMINTON',
-    'FREEDOM',
-    'CANVASART',
-    'NORTONSMITH',
+    'PARTNERNEWS',
+    'LAUNCH22',
+    'HELPDESKTEAM',
+    'STATUSPAGE',
+    'REFUNDRATE',
+    'PAYMENTWAY',
+    'SYSTEMART',
+    'WEBMASTERSMTH',
   ]) {
     assert.equal(blockedPartnerCodeCategory(input), null, input);
     assert.deepEqual(await rules.check(input.toLowerCase()), {
@@ -206,24 +209,27 @@ test('the named brands are on the brand blocklist', async () => {
     ...document.brand.contains,
     ...document.brand.exact,
   ]);
-  for (const brand of ['VALSTARA', 'NETFLIX', 'SPOTIFY', 'CHATGPT']) {
+  for (const brand of ['CHATGPT', 'KASPERSKY', 'WARCRAFT']) {
     assert.ok(brandTerms.has(brand), brand);
   }
+  assert.equal(brandTerms.has('VALSTARA'), false);
 });
 
 test('a malformed blocklist fails at load', () => {
   const valid = {
     about: 'test',
-    brand: { contains: ['VALSTARA'], exact: [] },
+    brand: { contains: ['CHATGPT'], exact: [] },
     profanity: { contains: [], exact: [] },
-    reserved: { contains: [], exact: ['ADMIN'] },
+    reserved: { contains: [], exact: ['PARTNER'] },
   };
   assert.doesNotThrow(() => parsePartnerCodeBlocklist(valid));
   for (const broken of [
-    { ...valid, brand: { contains: ['valstara'], exact: [] } },
-    { ...valid, reserved: { contains: [], exact: ['API'] } },
-    { ...valid, reserved: { contains: [], exact: ['ADMIN-1'] } },
+    { ...valid, brand: { contains: ['chatgpt'], exact: [] } },
+    { ...valid, reserved: { contains: [], exact: ['APP'] } },
+    { ...valid, reserved: { contains: [], exact: ['PARTNER-2'] } },
     { ...valid, brand: { contains: ['V'], exact: [] } },
+    { ...valid, brand: { contains: ['ABIO01'], exact: [] } },
+    { ...valid, reserved: { contains: [], exact: ['ABCDE'] } },
     { ...valid, extra: true },
     { about: 'test', brand: valid.brand, reserved: valid.reserved },
   ]) {
@@ -234,32 +240,32 @@ test('a malformed blocklist fails at load', () => {
 
 test('format, blocklist and availability refuse with distinct reasons, in that order', async () => {
   const rules = createPartnerCodeRules(app);
-  await registerPartnerCode('TAKENCODE');
-  await registerMemberCode('MEMBERCODE23');
+  await registerPartnerCode('TAKENCXDE');
+  await registerMemberCode('MEMBERCXDE23');
 
-  assert.deepEqual(await rules.check('fresh2026'), {
-    code: 'FRESH2026',
+  assert.deepEqual(await rules.check('fresh2326'), {
+    code: 'FRESH2326',
     outcome: 'available',
   });
   assert.equal(refusal(await rules.check('no')).reason, 'format');
   assert.equal(refusal(await rules.check('NETFLIX!')).reason, 'format');
-  assert.equal(refusal(await rules.check('netflix')).reason, 'blocked');
-  assert.equal(refusal(await rules.check('takencode')).reason, 'taken');
-  assert.equal(refusal(await rules.check('TakenCode')).reason, 'taken');
-  assert.equal(refusal(await rules.check('membercode23')).reason, 'taken');
+  assert.equal(refusal(await rules.check('capcut')).reason, 'blocked');
+  assert.equal(refusal(await rules.check('takencxde')).reason, 'taken');
+  assert.equal(refusal(await rules.check('TakenCxde')).reason, 'taken');
+  assert.equal(refusal(await rules.check('membercxde23')).reason, 'taken');
 
   // A blocklisted code that is also registered is refused as blocked.
-  await registerPartnerCode('ADMIN');
-  assert.equal(refusal(await rules.check('admin')).reason, 'blocked');
+  await registerPartnerCode('PARTNER');
+  assert.equal(refusal(await rules.check('partner')).reason, 'blocked');
 });
 
 test('alternatives are always available codes that pass every rule', async () => {
   // Occupy the obvious suffixes so alternatives must look further.
-  for (const code of ['MAYA', 'MAYA1', 'MAYA2', 'MAYA3', 'MAYA5']) {
+  for (const code of ['MAYASK', 'MAYASK2', 'MAYASK3', 'MAYASK4', 'MAYASK6']) {
     await registerPartnerCode(code);
   }
-  await registerMemberCode('MAYA4');
-  await registerPartnerCode('LONGCODE2026ABCD');
+  await registerMemberCode('MAYASK5');
+  await registerPartnerCode('LANGCXDE2326ABCD');
   let randomCalls = 0;
   const rules = createPartnerCodeRules(app, {
     // Deterministic fallback; the first candidates are blocked or taken.
@@ -267,39 +273,42 @@ test('alternatives are always available codes that pass every rule', async () =>
       randomCalls += 1;
       return [
         'FUCK2345',
-        'MAYA',
-        'ADMIN',
-        `RND${String(randomCalls).padStart(5, '0')}`,
+        'MAYASK',
+        'PARTNER',
+        `RND${randomCalls
+          .toString(8)
+          .padStart(5, '0')
+          .replace(/\d/gu, (digit) => String(Number(digit) + 2))}`,
       ][randomCalls % 4]!;
     },
   });
 
-  const taken = refusal(await rules.check('maya'));
+  const taken = refusal(await rules.check('mayask'));
   assert.equal(taken.reason, 'taken');
-  assert.deepEqual(taken.alternatives, ['MAYA6', 'MAYA7', 'MAYA8']);
+  assert.deepEqual(taken.alternatives, ['MAYASK7', 'MAYASK8', 'MAYASK9']);
 
   const cases = [
-    'maya',
-    'Maya1',
-    'MAYA-2026',
+    'mayask',
+    'Mayask2',
+    'MAYASK-2326',
     'a',
     'ab',
     '',
     '!!!!',
     'x'.repeat(40),
     'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-    'netflix',
-    'NetflixMaya',
-    'mayanetflix',
-    'fuck',
+    'capcut',
+    'CapcutMayask',
+    'mayaskcapcut',
+    'fuck23',
     'fuckfuckfuck',
     'FUFUCKCK',
-    'admin',
-    'free',
-    'shitpost',
-    'VALSTARA2026',
-    'maya4',
-    'longcode2026abcd',
+    'partner',
+    'launch',
+    'slutpage',
+    'CAPCUT2326',
+    'mayask5',
+    'langcxde2326abcd',
     'ÄÖÜÄÖÜ',
   ];
   for (const input of cases) {
@@ -313,30 +322,30 @@ test('alternatives are always available codes that pass every rule', async () =>
   }
 
   // Derived alternatives keep the person's own word where they can.
-  assert.deepEqual(refusal(await rules.check('NetflixMaya')).alternatives, [
-    'MAYA6',
-    'MAYA7',
-    'MAYA8',
+  assert.deepEqual(refusal(await rules.check('CapcutMayask')).alternatives, [
+    'MAYASK7',
+    'MAYASK8',
+    'MAYASK9',
   ]);
-  assert.deepEqual(refusal(await rules.check('admin')).alternatives, [
-    'ADMIN1',
-    'ADMIN2',
-    'ADMIN3',
+  assert.deepEqual(refusal(await rules.check('partner')).alternatives, [
+    'PARTNER2',
+    'PARTNER3',
+    'PARTNER4',
   ]);
-  assert.deepEqual(refusal(await rules.check('MAYA-2026')).alternatives, [
-    'MAYA2026',
-    'MAYA20261',
-    'MAYA20262',
+  assert.deepEqual(refusal(await rules.check('MAYASK-2326')).alternatives, [
+    'MAYASK2326',
+    'MAYASK23262',
+    'MAYASK23263',
   ]);
   // A 16-character stem is shortened to make room for its suffix.
   assert.deepEqual(
-    refusal(await rules.check('longcode2026abcd')).alternatives,
-    ['LONGCODE2026ABC1', 'LONGCODE2026ABC2', 'LONGCODE2026ABC3'],
+    refusal(await rules.check('langcxde2326abcd')).alternatives,
+    ['LANGCXDE2326ABC2', 'LANGCXDE2326ABC3', 'LANGCXDE2326ABC4'],
   );
   // With nothing usable in the request, the alternatives are random codes.
   const random = refusal(await rules.check('!!!!')).alternatives;
   assert.equal(random.length, 3);
   for (const alternative of random) {
-    assert.match(alternative, /^RND\d{5}$/u);
+    assert.match(alternative, /^RND[2-9]{5}$/u);
   }
 });

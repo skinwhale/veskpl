@@ -105,12 +105,12 @@ test('status returns the exact stored count', async () => {
     const higherRankedSubscriberId = await insertSubscriber(
       fixture.database,
       'verified',
-      'HIGHER234567',
+      'HEGHER234567',
     );
     const earlierTiedSubscriberId = await insertSubscriber(
       fixture.database,
       'verified',
-      'EARLIER23456',
+      'EARLAER23456',
     );
     await fixture.database.execute({
       text: `

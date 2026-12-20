@@ -317,7 +317,7 @@ async function signup(options: Signup): Promise<string> {
       email,
       status,
       new Date(options.at),
-      `V${randomUUID().replaceAll('-', '').slice(0, 11).toUpperCase()}`,
+      `V${randomUUID().replaceAll('-', '').slice(0, 11).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
       options.utm === undefined || options.utm === null
         ? null
         : JSON.stringify(options.utm),

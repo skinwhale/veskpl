@@ -117,7 +117,7 @@ test('the full transition matrix: the database allows exactly the eleven documen
           status: from,
           // Every row holds a registered code, so moving to approved is
           // refused only by the transition rule, never for a missing code.
-          code: `M${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()}`,
+          code: `M${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
         });
         // The write a command would make for the target status, as the
         // application role: the contract record the target carries, and a
@@ -207,12 +207,12 @@ test('approve re-runs the code rules: a code taken, blocked or malformed since s
     const service = createPartnerReviewService(fixture.app, clock);
     const partner = await insertPartner(fixture, {
       status: 'applied',
-      requestedCode: 'MAYA',
+      requestedCode: 'MAYASK',
     });
-    // Another partner registered MAYA after this application was submitted.
+    // Another partner registered MAYASK after this application was submitted.
     const other = await insertPartner(fixture, {
       status: 'approved',
-      code: 'MAYA',
+      code: 'MAYASK',
     });
     assert.notEqual(other.id, partner.id);
 
@@ -228,7 +228,7 @@ test('approve re-runs the code rules: a code taken, blocked or malformed since s
     }
 
     const blocked = await refusal(
-      service.approve(partner.id, 'netflixdeals', actor),
+      service.approve(partner.id, 'capcutdeals', actor),
     );
     assert.equal(blocked.codeReason, 'blocked');
     const malformed = await refusal(service.approve(partner.id, 'ab!', actor));
@@ -250,10 +250,10 @@ test('approve re-runs the code rules: a code taken, blocked or malformed since s
     assert.deepEqual(await emails(fixture, partner.subscriberId), []);
 
     // --code chooses an available code: it is registered inactive.
-    const approved = await service.approve(partner.id, 'maya2026', actor);
+    const approved = await service.approve(partner.id, 'maya2326', actor);
     assert.equal(approved.before.status, 'applied');
     assert.equal(approved.after.status, 'approved');
-    assert.equal(approved.after.code, 'MAYA2026');
+    assert.equal(approved.after.code, 'MAYA2326');
     assert.equal(approved.after.code_active, false);
     assert.equal(approved.mailQueued, true);
     assert.deepEqual(await emails(fixture, partner.subscriberId), [
@@ -274,10 +274,10 @@ test('approve without --code registers the requested code when it still passes',
     const service = createPartnerReviewService(fixture.app, clock);
     const partner = await insertPartner(fixture, {
       status: 'applied',
-      requestedCode: 'LENA',
+      requestedCode: 'LENASK',
     });
     const result = await service.approve(partner.id, null, actor);
-    assert.equal(result.after.code, 'LENA');
+    assert.equal(result.after.code, 'LENASK');
     const [audit] = await audits(fixture, partner.id);
     assert.equal(audit?.detail.code_changed_at_approval, false);
     assert.equal(audit?.detail.approval_mail_queued, true);
@@ -384,7 +384,7 @@ test('the audit records: every command writes the actor and the before and after
     const service = createPartnerReviewService(fixture.app, clock);
     const partner = await insertPartner(fixture, {
       status: 'applied',
-      requestedCode: 'AUDITME',
+      requestedCode: 'AUDETME',
     });
     await service.approve(partner.id, null, actor);
     await service.contractSent(partner.id, actor);
@@ -452,7 +452,7 @@ test('the audit records: every command writes the actor and the before and after
     // Approval: the code before and after.
     const approval = byAction('partner.approved');
     assert.equal((approval.before as Record<string, unknown>).code, null);
-    assert.equal((approval.after as Record<string, unknown>).code, 'AUDITME');
+    assert.equal((approval.after as Record<string, unknown>).code, 'AUDETME');
     // Signing: the date and version, and only a digest of the reference.
     const signing = byAction('partner.contract_signed');
     const signedAfter = signing.after as Record<string, unknown>;
@@ -510,7 +510,7 @@ test('reject sends the "rejected" email only with --template, and the audit says
     // reject. Its code stays registered, inactive and never reissued.
     const approved = await insertPartner(fixture, {
       status: 'approved',
-      code: 'KEEPCODE',
+      code: 'KEEPCXDE',
     });
     const told = await service.reject(approved.id, true, actor);
     assert.equal(told.mailQueued, true);
@@ -527,11 +527,11 @@ test('reject sends the "rejected" email only with --template, and the audit says
       owner_id: string;
       active: boolean;
     }>({
-      text: `SELECT owner_id, active FROM referral_code WHERE code = 'KEEPCODE'`,
+      text: `SELECT owner_id, active FROM referral_code WHERE code = 'KEEPCXDE'`,
     });
     assert.deepEqual(code, { owner_id: approved.id, active: false });
     assert.equal(
-      (await createPartnerCodeRules(fixture.app).check('KEEPCODE')).outcome,
+      (await createPartnerCodeRules(fixture.app).check('KEEPCXDE')).outcome,
       'refused',
     );
 
@@ -790,7 +790,7 @@ test('list filters by status, type and --since on applied_at, and pages at most 
           status, created_at, verified_at, referral_code)
         SELECT gen_random_uuid(), 'bulk' || n || '@example.test',
           'bulk' || n || '@example.test', 'example.test', 'verified',
-          $1, $1, 'B' || lpad(n::text, 11, '0')
+          $1, $1, 'B' || translate(lpad(n::text, 11, '0'), '0123456789', 'ABCDEFGHJK')
         FROM generate_series(1, 101) AS n`,
       values: [bulkAt],
     });
@@ -801,7 +801,7 @@ test('list filters by status, type and --since on applied_at, and pages at most 
           requested_code, age_confirmed, programme_terms_agreed)
         SELECT gen_random_uuid(), id, 'applied', $1, $1, $2, 'Bulk', 'SE',
           'standard', ARRAY['other'], ARRAY['@x'], 'under_1k', 'Plan',
-          'BULK', true, true
+          'BULK23', true, true
         FROM subscriber WHERE email LIKE 'bulk%@example.test'`,
       values: [bulkAt, new Date('2026-11-15T00:00:00.000Z')],
     });

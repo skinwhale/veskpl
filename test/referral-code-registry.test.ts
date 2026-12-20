@@ -200,7 +200,7 @@ async function backendPid(client: DatabaseClient): Promise<number> {
 test('the database refuses a code that is not upper case, and a malformed partner code', async () => {
   const fixture = await createFixture();
   try {
-    for (const code of ['maya', 'Maya2026', 'mAYA']) {
+    for (const code of ['mayask', 'Maya2326', 'mAYASK']) {
       await assert.rejects(insertPartnerCode(fixture.owner, code), (error) => {
         assert.equal(pgCode(error), '23514', code);
         return true;
@@ -214,7 +214,7 @@ test('the database refuses a code that is not upper case, and a malformed partne
     }
     await assert.rejects(
       fixture.owner.execute({
-        text: `INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ('ROGUE1', 'vendor', $1)`,
+        text: `INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ('RAGUE2', 'vendor', $1)`,
         values: [randomUUID()],
       }),
       (error) => pgCode(error) === '23514',
@@ -222,22 +222,22 @@ test('the database refuses a code that is not upper case, and a malformed partne
 
     // The application role reads and inserts, and can neither rewrite nor
     // delete a code.
-    await insertPartnerCode(fixture.owner, 'GRANTS1');
+    await insertPartnerCode(fixture.owner, 'GRANTS2');
     await assert.rejects(
       fixture.app.execute({
-        text: `UPDATE referral_code SET active = false WHERE code = 'GRANTS1'`,
+        text: `UPDATE referral_code SET active = false WHERE code = 'GRANTS2'`,
       }),
       (error) => pgCode(error) === '42501',
     );
     await assert.rejects(
       fixture.app.execute({
-        text: `DELETE FROM referral_code WHERE code = 'GRANTS1'`,
+        text: `DELETE FROM referral_code WHERE code = 'GRANTS2'`,
       }),
       (error) => pgCode(error) === '42501',
     );
     await assert.rejects(
       fixture.owner.execute({
-        text: `UPDATE referral_code SET code = 'GRANTS2' WHERE code = 'GRANTS1'`,
+        text: `UPDATE referral_code SET code = 'GRANTS3' WHERE code = 'GRANTS2'`,
       }),
       /immutable/u,
     );
@@ -253,18 +253,18 @@ test('a partner code always enters the registry inactive; a member code still in
 
     // As the application role, with an owner: stored inactive, and lookup
     // reports it inactive.
-    const partnerId = await insertPartnerCode(fixture.app, 'MAYA2026');
-    assert.deepEqual(await registryRows(fixture.owner, 'MAYA2026'), [
+    const partnerId = await insertPartnerCode(fixture.app, 'MAYA2326');
+    assert.deepEqual(await registryRows(fixture.owner, 'MAYA2326'), [
       {
         active: false,
-        code: 'MAYA2026',
+        code: 'MAYA2326',
         owner_id: partnerId,
         owner_kind: 'partner',
       },
     ]);
-    assert.deepEqual(await registry.lookup('maya2026'), {
+    assert.deepEqual(await registry.lookup('maya2326'), {
       active: false,
-      code: 'MAYA2026',
+      code: 'MAYA2326',
       ownerId: partnerId,
       ownerKind: 'partner',
     });
@@ -273,12 +273,12 @@ test('a partner code always enters the registry inactive; a member code still in
     // inactive partner row.
     const ownerInserted = randomUUID();
     await fixture.owner.execute({
-      text: `INSERT INTO referral_code (code, owner_kind, owner_id, active) VALUES ('JONAS77', 'partner', $1, true)`,
+      text: `INSERT INTO referral_code (code, owner_kind, owner_id, active) VALUES ('JANAS77', 'partner', $1, true)`,
       values: [ownerInserted],
     });
-    assert.deepEqual(await registry.lookup('JONAS77'), {
+    assert.deepEqual(await registry.lookup('JANAS77'), {
       active: false,
-      code: 'JONAS77',
+      code: 'JANAS77',
       ownerId: ownerInserted,
       ownerKind: 'partner',
     });
@@ -286,11 +286,11 @@ test('a partner code always enters the registry inactive; a member code still in
     // A member row inserted by the application role (generation) is active.
     const memberId = await insertSubscriber(fixture.owner);
     const memberCode = await createReferralService(fixture.app, {
-      createCode: () => 'MEMBERCODE23',
+      createCode: () => 'MEMBERCXDE23',
     }).generateCode(memberId);
     assert.deepEqual(await registry.lookup(memberCode), {
       active: true,
-      code: 'MEMBERCODE23',
+      code: 'MEMBERCXDE23',
       ownerId: memberId,
       ownerKind: 'member',
     });
@@ -314,14 +314,14 @@ test('two codes differing only in case never both exist, under genuine concurren
     try {
       await partnerWriter.execute({ text: 'BEGIN' });
       await partnerWriter.execute({
-        text: `INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ('MAYA2026', 'partner', $1)`,
+        text: `INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ('MAYA2326', 'partner', $1)`,
         values: [randomUUID()],
       });
       await memberWriter.execute({ text: 'BEGIN' });
       const memberPid = await backendPid(memberWriter);
       const memberWrite = memberWriter
         .execute({
-          text: `UPDATE subscriber SET referral_code = 'maya2026' WHERE id = $1`,
+          text: `UPDATE subscriber SET referral_code = 'maya2326' WHERE id = $1`,
           values: [subscriberId],
         })
         .then(
@@ -337,28 +337,28 @@ test('two codes differing only in case never both exist, under genuine concurren
       memberWriter.release();
     }
     assert.deepEqual(
-      (await registryRows(fixture.owner, 'maya2026')).map((row) => [
+      (await registryRows(fixture.owner, 'maya2326')).map((row) => [
         row.code,
         row.owner_kind,
       ]),
-      [['MAYA2026', 'partner']],
+      [['MAYA2326', 'partner']],
     );
 
     // A burst of simultaneous writers, each in its own transaction, offering
     // every case variant through both write paths: exactly one wins.
     const variants = [
-      'RaceCode2026',
-      'RACECODE2026',
-      'racecode2026',
-      'rACECODE2026',
-      'RACEcode2026',
-      'raceCODE2026',
+      'RaceCxde2326',
+      'RACECXDE2326',
+      'racecxde2326',
+      'rACECXDE2326',
+      'RACEcxde2326',
+      'raceCXDE2326',
     ];
     const subscribers = await Promise.all(
       variants.map(() => insertSubscriber(fixture.owner)),
     );
     const clients = await Promise.all(
-      [...variants, 'RACECODE2026', 'RACECODE2026'].map(() =>
+      [...variants, 'RACECXDE2326', 'RACECXDE2326'].map(() =>
         fixture.owner.connect(),
       ),
     );
@@ -377,7 +377,7 @@ test('two codes differing only in case never both exist, under genuine concurren
             } else {
               await client.execute({
                 text: `INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ($1, 'partner', $2)`,
-                values: ['RACECODE2026', randomUUID()],
+                values: ['RACECXDE2326', randomUUID()],
               });
             }
             await client.execute({ text: 'COMMIT' });
@@ -401,12 +401,12 @@ test('two codes differing only in case never both exist, under genuine concurren
         client.release();
       }
     }
-    const rows = await registryRows(fixture.owner, 'racecode2026');
+    const rows = await registryRows(fixture.owner, 'racecxde2326');
     assert.equal(rows.length, 1);
-    assert.equal(rows[0]?.code, 'RACECODE2026');
+    assert.equal(rows[0]?.code, 'RACECXDE2326');
     const holders = await fixture.owner.list<{ id: string }>(
       {
-        text: `SELECT id FROM subscriber WHERE upper(referral_code) = 'RACECODE2026'`,
+        text: `SELECT id FROM subscriber WHERE upper(referral_code) = 'RACECXDE2326'`,
       },
       10,
     );
@@ -461,7 +461,7 @@ test('a member code generated after a partner code never equals it, and the reve
       ownerId: memberId,
       ownerKind: 'member',
     });
-    assert.equal(await registry.lookup('UNKNOWN2345'), null);
+    assert.equal(await registry.lookup('UNKNXWN2345'), null);
 
     // A member referral lookup never resolves to a partner.
     const service = createReferralService(fixture.app);
@@ -525,7 +525,7 @@ test('allocation stays idempotent and serialised for one subscriber', async () =
     const orphanOwner = await insertSubscriber(fixture.owner);
     await assert.rejects(
       fixture.app.execute({
-        text: `INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ('ORPHAN234567', 'member', $1)`,
+        text: `INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ('ARPHAN234567', 'member', $1)`,
         values: [orphanOwner],
       }),
       /subscriber's referral code/u,
@@ -545,7 +545,7 @@ test('every existing member code is backfilled and member links resolve exactly 
       seeded.push({ code, id: await insertSubscriber(owner, { code }) });
     }
     await insertSubscriber(owner, { status: 'pending' });
-    erasedId = await insertSubscriber(owner, { code: 'ERASEDCODE23' });
+    erasedId = await insertSubscriber(owner, { code: 'ERASEDCXDE23' });
     await owner.execute({
       text: 'UPDATE subscriber SET referral_code = NULL WHERE id = $1',
       values: [erasedId],
@@ -593,8 +593,8 @@ test('every existing member code is backfilled and member links resolve exactly 
         `${code}X`,
         code.slice(0, 11),
       ]),
-      'ERASEDCODE23',
-      'UNKNOWN23456',
+      'ERASEDCXDE23',
+      'UNKNXWN23456',
       '',
     ];
     for (const input of inputs) {
@@ -696,11 +696,11 @@ test('the subject export carries the member code, and erasure retires it for goo
     const offered: string[] = [];
     const reissued = await createReferralService(fixture.app, {
       createCode: () => {
-        offered.push(offered.length === 0 ? code : 'NEWCODE23456');
+        offered.push(offered.length === 0 ? code : 'NEWCXDE23456');
         return offered.at(-1)!;
       },
     }).generateCode(nextMember);
-    assert.equal(reissued, 'NEWCODE23456');
+    assert.equal(reissued, 'NEWCXDE23456');
     const partnerCheck = await createPartnerCodeRules(fixture.app).check(code);
     assert.equal(
       partnerCheck.outcome === 'refused' && partnerCheck.reason,

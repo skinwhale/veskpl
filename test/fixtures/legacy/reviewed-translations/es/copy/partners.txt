@@ -41,7 +41,7 @@
 | `partnersCopy.apply.fields.promotionPlan` | How will you promote Valstara? | ¿Cómo vas a promocionar Valstara? |
 | `partnersCopy.apply.fields.promotionPlanDescription` | Up to 500 characters. | Hasta 500 caracteres. |
 | `partnersCopy.apply.fields.requestedCode` | Preferred code | Código que prefieres |
-| `partnersCopy.apply.fields.requestedCodeDescription` | 4 to 16 letters and numbers. The founder may change it at approval. | De 4 a 16 letras y números. Quien fundó Valstara puede cambiarlo al aprobar tu solicitud. |
+| `partnersCopy.apply.fields.requestedCodeDescription` | 6 to 16 letters and numbers, without I, O, 0 or 1. The founder may change it at approval. | De 6 a 16 letras y números, sin I, O, 0 ni 1. El fundador puede cambiar el código al aprobar tu solicitud. |
 | `partnersCopy.apply.fields.companyName` | Company name | Nombre de la empresa |
 | `partnersCopy.apply.fields.companyNameDescription` | Optional, if you are applying as a business. | Opcional, si lo solicitas como empresa. |
 | `partnersCopy.apply.fields.age` | I am 18 or older. | Tengo 18 años o más. |
@@ -59,7 +59,7 @@
 | `partnersCopy.apply.errors.too_long` | This is longer than the form allows. | El texto es más largo de lo que permite el formulario. |
 | `partnersCopy.apply.errors.invalid` | Check this field. | Revisa este campo. |
 | `partnersCopy.apply.errors.blocked_domain` (from `signupCopy.blockedDomain`) | Use a permanent email address to join the waitlist. | Usa una dirección de email permanente para unirte a la lista de espera. |
-| `partnersCopy.apply.errors.format` | Use 4 to 16 letters and numbers, with no spaces. | Usa de 4 a 16 letras y números, sin espacios. |
+| `partnersCopy.apply.errors.format` | Use 6 to 16 letters and numbers, without I, O, 0 or 1, and no spaces. | Usa de 6 a 16 letras y números, sin I, O, 0 ni 1 y sin espacios. |
 | `partnersCopy.apply.errors.blocked` | This code cannot be used. | Este código no se puede usar. |
 | `partnersCopy.apply.errors.taken` | This code is already in use. | Este código ya está en uso. |
 | `partnersCopy.apply.alternatives` | These codes are available: | Estos códigos están disponibles: |

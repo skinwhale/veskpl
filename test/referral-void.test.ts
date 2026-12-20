@@ -87,7 +87,7 @@ async function subscriber(
 ): Promise<string> {
   const id = randomUUID();
   const code = options.code
-    ? `V${id.replaceAll('-', '').slice(0, 11).toUpperCase()}`
+    ? `V${id.replaceAll('-', '').slice(0, 11).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`
     : null;
   await database.execute({
     text: `INSERT INTO subscriber

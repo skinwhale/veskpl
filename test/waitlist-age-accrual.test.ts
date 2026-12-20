@@ -516,7 +516,7 @@ function applicationPath(
         handles: '@maya',
         audience_size: '10k_50k',
         promotion_plan: 'Short videos comparing subscription prices.',
-        requested_code: `MAYA${applications}`,
+        requested_code: `MAYASK${String(applications).replace(/\d/gu, (digit) => 'ABCDEFGHJK'.charAt(Number(digit)))}`,
         age_confirmed: 'yes',
         programme_terms_agreed: 'yes',
       }))

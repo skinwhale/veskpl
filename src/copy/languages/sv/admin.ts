@@ -41,7 +41,9 @@ export const adminCopy = {
   partnerWrongStatus: (status: string) =>
     `Den åtgärden gäller inte en partner med status ${status}.`,
   partnerCodeRefusal: {
-    format: 'Den koden består inte av 4 till 16 bokstäver och siffror.',
+    // FOUNDER-INPUT P-007
+    format:
+      'Koden följer inte formatet med 6 till 16 bokstäver och siffror utan I, O, 0 eller 1.',
     blocked: 'Den koden står på spärrlistan.',
     taken: 'Den koden är redan registrerad.',
   },

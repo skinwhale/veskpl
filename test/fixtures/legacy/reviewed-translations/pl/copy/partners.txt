@@ -41,7 +41,7 @@
 | `partnersCopy.apply.fields.promotionPlan` | How will you promote Valstara? | Jak będziesz promować sklep Valstara? |
 | `partnersCopy.apply.fields.promotionPlanDescription` | Up to 500 characters. | Maksymalnie 500 znaków. |
 | `partnersCopy.apply.fields.requestedCode` | Preferred code | Preferowany kod |
-| `partnersCopy.apply.fields.requestedCodeDescription` | 4 to 16 letters and numbers. The founder may change it at approval. | Od 4 do 16 liter i cyfr. Założyciel może go zmienić przy akceptacji zgłoszenia. |
+| `partnersCopy.apply.fields.requestedCodeDescription` | 6 to 16 letters and numbers, without I, O, 0 or 1. The founder may change it at approval. | Od 6 do 16 liter i cyfr, bez I, O, 0 ani 1. Założyciel może zmienić kod przy akceptacji zgłoszenia. |
 | `partnersCopy.apply.fields.companyName` | Company name | Nazwa firmy |
 | `partnersCopy.apply.fields.companyNameDescription` | Optional, if you are applying as a business. | Opcjonalnie, jeśli zgłaszasz się jako firma. |
 | `partnersCopy.apply.fields.age` | I am 18 or older. | Mam ukończone 18 lat. |
@@ -59,7 +59,7 @@
 | `partnersCopy.apply.errors.too_long` | This is longer than the form allows. | Ten tekst jest dłuższy, niż pozwala formularz. |
 | `partnersCopy.apply.errors.invalid` | Check this field. | Sprawdź to pole. |
 | `partnersCopy.apply.errors.blocked_domain` (from `signupCopy.blockedDomain`) | Use a permanent email address to join the waitlist. | Aby dołączyć do listy oczekujących, użyj stałego adresu e-mail. |
-| `partnersCopy.apply.errors.format` | Use 4 to 16 letters and numbers, with no spaces. | Użyj od 4 do 16 liter i cyfr, bez spacji. |
+| `partnersCopy.apply.errors.format` | Use 6 to 16 letters and numbers, without I, O, 0 or 1, and no spaces. | Użyj od 6 do 16 liter i cyfr, bez I, O, 0 ani 1 i bez spacji. |
 | `partnersCopy.apply.errors.blocked` | This code cannot be used. | Tego kodu nie można użyć. |
 | `partnersCopy.apply.errors.taken` | This code is already in use. | Ten kod jest już zajęty. |
 | `partnersCopy.apply.alternatives` | These codes are available: | Te kody są wolne: |

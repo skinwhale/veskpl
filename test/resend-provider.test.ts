@@ -487,7 +487,7 @@ test('registered Resend dispatches once and retries a provider outage through th
     );
     await owner.execute({
       text: `UPDATE subscriber SET status = 'verified', verified_at = $2,
-        referral_code = 'E803REFCODE1' WHERE id = $1`,
+        referral_code = 'E8A3REFCXDEH' WHERE id = $1`,
       values: [subscriberId, clock()],
     });
     const statusToken = await createVerificationService(app, {
@@ -498,7 +498,7 @@ test('registered Resend dispatches once and retries a provider outage through th
       app,
     ).referralStatus(statusToken.id);
     assert.equal(statusData.subscriberStatus, 'verified');
-    assert.match(statusData.referralLink, /ref=E803REFCODE1/u);
+    assert.match(statusData.referralLink, /ref=E8A3REFCXDEH/u);
   } finally {
     globalThis.fetch = originalFetch;
     await app.close();

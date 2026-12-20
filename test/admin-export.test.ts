@@ -92,7 +92,9 @@ async function subscriber(
       id,
       email,
       status,
-      status === 'verified' ? `REF${id.slice(0, 8)}` : null,
+      status === 'verified'
+        ? `REF${id.slice(0, 8).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`
+        : null,
       options?.source ?? 'referral',
       options?.consent ? instant : null,
       options?.consent ? 'v1' : null,
@@ -157,14 +159,14 @@ test('CSV columns match the documented handoff payload and encode nullable and q
       id: randomUUID(),
       email: 'case@example.test',
       email_normalised: 'case@example.test',
-      referral_code: 'REFCODE',
+      referral_code: 'REFCXDE',
       confirmed_referrals: 4,
       source: 'source,"quoted"',
       marketing_consent_at: instant,
       marketing_consent_version: 'v1',
       marketing_consent_source: 'signup',
     }),
-    'case@example.test,case@example.test,REFCODE,4,"source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup\r\n',
+    'case@example.test,case@example.test,REFCXDE,4,"source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup\r\n',
   );
 });
 
