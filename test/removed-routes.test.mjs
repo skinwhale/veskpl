@@ -11,7 +11,7 @@ import {
 test('the price index, price routes and their children return 404', async (t) => {
   const app = await startRenderedSiteServer({ label: 'Removed routes' });
   t.after(app.dispose);
-  const priceCard = `/images/og/${Buffer.from('/de/prices/spotify/sweden').toString('base64url')}.png`;
+  const priceCard = `/images/og/${Buffer.from('/prices/spotify/sweden').toString('base64url')}.png`;
   const paths = [
     '/prices',
     '/prices/spotify',
@@ -20,8 +20,6 @@ test('the price index, price routes and their children return 404', async (t) =>
     '/prices/spotify/sweden?ref=ABCDEFGHJKMN',
     '/price-index',
     '/price-index/2026-11',
-    '/de/prices/spotify/sweden',
-    '/de/price-index/2026-11',
     priceCard,
     '/sitemaps/prices-service-market.xml',
     '/sitemaps/prices-index.xml',
@@ -42,7 +40,6 @@ test('the price index, price routes and their children return 404', async (t) =>
 test('the removed trust pages, sitemap and admin endpoint return 404, and a registered admin route still requires authentication', async (t) => {
   const app = await startRenderedSiteServer({
     label: 'Removed trust routes',
-    flags: { 'site.languages': true },
   });
   t.after(app.dispose);
   const publicPaths = [
@@ -51,11 +48,6 @@ test('the removed trust pages, sitemap and admin endpoint return 404, and a regi
     '/guarantee',
     '/about',
     '/sitemaps/trust-ledger.xml',
-    ...['de', 'es', 'fr', 'it', 'pl', 'sv'].flatMap((language) =>
-      ['/trust-ledger', '/legit', '/guarantee', '/about'].map(
-        (path) => `/${language}${path}`,
-      ),
-    ),
   ];
   const responses = await fetchRoutes(app.port, ['/', ...publicPaths]);
   assert.equal(responses.get('/').status, 200);
@@ -84,10 +76,10 @@ test('the removed trust pages, sitemap and admin endpoint return 404, and a regi
 test('the former partner flyer returns 404', async (t) => {
   const app = await startRenderedSiteServer({
     label: 'Removed partner route',
-    flags: { 'partners.enabled': true, 'site.languages': true },
+    flags: { 'partners.enabled': true },
   });
   t.after(app.dispose);
-  const paths = ['/partners/dashboard/flyer', '/de/partners/dashboard/flyer'];
+  const paths = ['/partners/dashboard/flyer'];
   const responses = await fetchRoutes(app.port, [
     '/partners/dashboard',
     ...paths,

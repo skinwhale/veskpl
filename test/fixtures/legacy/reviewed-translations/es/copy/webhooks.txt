@@ -1,5 +1,0 @@
-// removed by E2-07
-
-| `webhookCopy.unauthorized` | The webhook request could not be authenticated. | No hemos podido autenticar la solicitud del webhook. |
-| `webhookCopy.invalid` | The webhook request is invalid. | La solicitud del webhook no es válida. |
-| `webhookCopy.unavailable` | The webhook could not be processed. Please retry. | No hemos podido procesar el webhook. Vuelve a intentarlo. |

@@ -1,6 +1,0 @@
-// removed by E2-07
-
-| Preheader | `partnersCopy.email.announcement.preheader` | An announcement from the Valstara partner programme. | Une annonce du programme partenaires de Valstara. |
-| Body | `partnersCopy.email.announcement.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Votre tableau de bord privé affiche vos chiffres. Vous l'ouvrez avec le lien de votre e-mail de bienvenue partenaire. Si vous n'avez plus ce lien, vous pouvez en demander un nouveau. |
-| Body | `partnersCopy.email.announcement.choice` | You receive this announcement because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged. | Vous recevez cette annonce parce que vous avez choisi de recevoir les e-mails facultatifs du programme partenaires. Vous désabonner de ces annonces désactive uniquement ce choix&nbsp;: votre partenariat, votre place sur la liste d'attente et vos autres e-mails de partenaire restent inchangés. |
-| Body | `partnersCopy.email.announcement.action` | Ask for a new dashboard link | Demander un nouveau lien vers le tableau de bord |

@@ -1,6 +1,0 @@
-// removed by E2-07
-
-| Subject | `emailCopy.welcome.subject` | Welcome to the Valstara waitlist | Willkommen auf der Valstara-Warteliste |
-| Preheader | `emailCopy.welcome.preheader` | Your status link, referral link and current details. | Dein Statuslink, dein Einladungslink und deine aktuellen Angaben. |
-| Body | `emailCopy.welcome.firstLine` | Your place on the Valstara waitlist is confirmed. | Dein Platz auf der Valstara-Warteliste ist bestätigt. |
-| Body | `emailCopy.welcome.body` | Your current details are below. They may change as referrals verify. | Deine aktuellen Angaben stehen unten. Sie können sich ändern, wenn Empfehlungen bestätigt werden. |

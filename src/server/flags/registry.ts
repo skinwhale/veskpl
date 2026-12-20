@@ -24,7 +24,6 @@ export const campaignFlagRegistry = Object.freeze({
   // The enable command refuses until E11.8-07 records the lawyer's reviewed
   // wording (docs/features/signup.md#the-waitlist-at-13-and-over-e118-06).
   'waitlist.age_13': false,
-  'site.languages': false,
   'comparison.enabled': false,
 } as const);
 

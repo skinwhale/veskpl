@@ -1,5 +1,4 @@
 import { emailCopy } from '../../copy/email.ts';
-import type { PageLanguage } from '../languages/routes.ts';
 import type { ReferralStatus } from '../referral/status.ts';
 import { presentReferralStatus } from '../referral/status-presentation.ts';
 
@@ -8,7 +7,7 @@ import {
   type EmailDocument,
   type EmailLink,
 } from './template-layout.ts';
-import { emailLayoutCopy, emailTemplates } from './template-copy.ts';
+import { emailTemplates } from './template-copy.ts';
 import type { TemplateRenderer } from './service.ts';
 
 export interface TransactionalTemplateData {
@@ -77,21 +76,19 @@ export function createTransactionalRenderers(
     document: EmailDocument,
     email: string,
     unsubscribePageUrl: string,
-    language: PageLanguage | undefined,
   ) =>
     renderEmailDocument({
       document,
       from,
       to: email,
       unsubscribePageUrl,
-      language,
     });
   const link = (label: string, url: string): EmailLink => ({ label, url });
 
   const verification: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
-      const copy = emailTemplates.verification_test(language);
+    async render({ email, payload, token, unsubscribePageUrl }) {
+      const copy = emailTemplates.verification_test();
       const verifyToken = await token(reference(payload, 'token_id'));
       return render(
         {
@@ -102,14 +99,13 @@ export function createTransactionalRenderers(
         },
         email,
         unsubscribePageUrl,
-        language,
       );
     },
   };
   const reminder: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
-      const copy = emailTemplates.verification_reminder(language);
+    async render({ email, payload, token, unsubscribePageUrl }) {
+      const copy = emailTemplates.verification_reminder();
       const verifyToken = await token(reference(payload, 'token_id'));
       return render(
         {
@@ -120,21 +116,20 @@ export function createTransactionalRenderers(
         },
         email,
         unsubscribePageUrl,
-        language,
       );
     },
   };
   const welcome: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
-      const labels = emailLayoutCopy(language);
-      const copy = emailTemplates.welcome(language);
+    async render({ email, payload, token, unsubscribePageUrl }) {
+      const labels = emailCopy;
+      const copy = emailTemplates.welcome();
       const statusTokenId = reference(payload, 'status_token_id');
       const [status, statusToken] = await Promise.all([
         dependencies.data.referralStatus(statusTokenId),
         token(statusTokenId),
       ]);
-      const view = presentReferralStatus(status, language);
+      const view = presentReferralStatus(status);
       return render(
         {
           subject: copy.subject,
@@ -148,15 +143,14 @@ export function createTransactionalRenderers(
         },
         email,
         unsubscribePageUrl,
-        language,
       );
     },
   };
   const status: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
-      const labels = emailLayoutCopy(language);
-      const copy = emailTemplates.status_link(language);
+    async render({ email, payload, token, unsubscribePageUrl }) {
+      const labels = emailCopy;
+      const copy = emailTemplates.status_link();
       const statusToken = await token(reference(payload, 'token_id'));
       return render(
         {
@@ -167,15 +161,14 @@ export function createTransactionalRenderers(
         },
         email,
         unsubscribePageUrl,
-        language,
       );
     },
   };
   const receipt: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
-      const labels = emailLayoutCopy(language);
-      const copy = emailTemplates.giveaway_entry_receipt(language);
+    async render({ email, payload, token, unsubscribePageUrl }) {
+      const labels = emailCopy;
+      const copy = emailTemplates.giveaway_entry_receipt();
       const statusTokenId = reference(payload, 'status_token_id');
       const version = rulesVersion(payload);
       const [entries, statusToken] = await Promise.all([
@@ -197,15 +190,14 @@ export function createTransactionalRenderers(
         },
         email,
         unsubscribePageUrl,
-        language,
       );
     },
   };
   const winner: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
-      const labels = emailLayoutCopy(language);
-      const copy = emailTemplates.giveaway_winner(language);
+    async render({ email, payload, token, unsubscribePageUrl }) {
+      const labels = emailCopy;
+      const copy = emailTemplates.giveaway_winner();
       const awardId = reference(payload, 'award_id');
       const statusTokenId = reference(payload, 'token_id');
       const [details, statusToken] = await Promise.all([
@@ -225,7 +217,6 @@ export function createTransactionalRenderers(
         },
         email,
         unsubscribePageUrl,
-        language,
       );
     },
   };

@@ -13,7 +13,7 @@ export function dsrRenderers(
         async render(input: Parameters<TemplateRenderer['render']>[0]) {
           if (typeof input.payload.token_id !== 'string')
             throw new Error('dsr_token_missing');
-          const copy = emailTemplates[`dsr_${operation}`](input.language);
+          const copy = emailTemplates[`dsr_${operation}`]();
           const url = new URL('/dsr', baseUrl);
           url.searchParams.set('operation', operation);
           url.searchParams.set('t', await input.token(input.payload.token_id));
@@ -21,7 +21,6 @@ export function dsrRenderers(
             from: `hello@${sendingDomain}`,
             to: input.email,
             unsubscribePageUrl: input.unsubscribePageUrl,
-            language: input.language,
             document: {
               subject: copy.subject,
               preheader: copy.preheader,

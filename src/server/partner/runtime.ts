@@ -3,7 +3,6 @@ import { createPool, type DatabasePool } from '../db/pool.ts';
 import { getFlagService } from '../flags/app-service.ts';
 import { createFraudService } from '../fraud/service.ts';
 import { currentRules } from '../giveaway/rules-catalog.ts';
-import type { SiteLanguage } from '../languages/config.ts';
 import { createPartnerCodeRules } from '../referral/partner-code.ts';
 import { consumeRateLimit } from '../ratelimit/consume.ts';
 import { hashedIpPrefix } from '../ratelimit/ip-prefix.ts';
@@ -45,12 +44,10 @@ interface DashboardFormRequest {
 
 export async function savePartnerDashboardSettings(
   context: DashboardFormRequest,
-  language: SiteLanguage = 'en',
 ) {
   return partnerDashboard().save(
     await context.request.formData().catch(() => new FormData()),
     hashedIpPrefix(context.clientAddress, getConfig().ipPrefixPepper),
-    language,
   );
 }
 

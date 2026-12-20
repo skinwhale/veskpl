@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as germanSignup from '../src/copy/languages/de/signup.ts';
 import { signupCopy } from '../src/copy/signup.ts';
 import {
   createSignupRoute,
   type SignupRouteDependencies,
   signupAdmissionGate,
 } from '../src/pages/api/signup.ts';
-import { readFormLanguageWithoutFlags } from '../src/server/languages/form-copy.ts';
 import {
   type AdmissionRelease,
   type AdmissionTimers,
@@ -358,38 +356,6 @@ test('through the route, no more signups work at once than the gate allows, and 
   assert.equal(mostAtOnce, 2);
 });
 
-test('a turned-away signup from a language page answers in its language without reading the flag store', async () => {
-  const lookups: string[] = [];
-  const german = {
-    language: 'de',
-    published: ['de'],
-    copy: { signup: germanSignup },
-  } as const;
-  const route = createSignupRoute(
-    deps({
-      admit: async () => null,
-      // The flag-reading lookup belongs after Turnstile; it must not run here.
-      language: async () => {
-        lookups.push('flag-reading lookup');
-        return undefined;
-      },
-      turnedAwayLanguage: async (form) => {
-        lookups.push(`flag-free lookup: ${String(form.get('language'))}`);
-        return german as never;
-      },
-    }),
-  );
-  const response = await route(routeContext(makeRequest({ language: 'de' })));
-  assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), {
-    error: {
-      code: 'unavailable',
-      message: germanSignup.signupCopy.unavailable,
-    },
-  });
-  assert.deepEqual(lookups, ['flag-free lookup: de']);
-});
-
 test('a route given no gate uses the shared signup waiting room', async () => {
   const gate = signupAdmissionGate();
   const held = [];
@@ -405,40 +371,4 @@ test('a route given no gate uses the shared signup waiting room', async () => {
   assert.equal((await pending).status, 200);
   for (const release of held) release?.();
   assert.equal(gate.active(), 0);
-});
-
-test('the turn-away language lookup takes the published languages from configuration, not the flag store', async () => {
-  const loaded: string[] = [];
-  const loadCopy = async (language: string) => {
-    loaded.push(language);
-    return { signup: germanSignup };
-  };
-  const form = (fields: [string, string][]) => {
-    const data = new FormData();
-    for (const [name, value] of fields) data.append(name, value);
-    return data;
-  };
-  // A module that reads the flag store cannot load here: the language
-  // runtime it would need is bundled by Astro, so this lookup must not use it.
-  const german = await readFormLanguageWithoutFlags(
-    form([['language', 'de']]),
-    loadCopy,
-  );
-  assert.equal(german?.language, 'de');
-  assert.equal(german?.copy?.signup, germanSignup);
-  for (const fields of [
-    [],
-    [['language', 'en']],
-    [['language', 'xx']],
-    [
-      ['language', 'de'],
-      ['language', 'fr'],
-    ],
-  ] as [string, string][][]) {
-    assert.equal(
-      await readFormLanguageWithoutFlags(form(fields), loadCopy),
-      undefined,
-    );
-  }
-  assert.deepEqual(loaded, ['de']);
 });

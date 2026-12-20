@@ -6,7 +6,7 @@ import {
   type EmailDocument,
   type EmailLink,
 } from './template-layout.ts';
-import { emailLayoutCopy, emailTemplates } from './template-copy.ts';
+import { emailTemplates } from './template-copy.ts';
 import type { TemplateRenderer } from './service.ts';
 import type { WeeklyNoteService } from './weekly-note.ts';
 
@@ -48,8 +48,8 @@ export function createWeeklyTemplate(input: {
 
   return {
     kind: 'broadcast',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
-      const copy = emailTemplates.weekly_campaign_update(language);
+    async render({ email, payload, token, unsubscribePageUrl }) {
+      const copy = emailTemplates.weekly_campaign_update();
       const snapshotId = payload.snapshot_id;
       const statusTokenId = payload.status_token_id;
       if (typeof snapshotId !== 'string' || typeof statusTokenId !== 'string')
@@ -64,7 +64,6 @@ export function createWeeklyTemplate(input: {
         from: `${emailCopy.senderName} <hello@${input.sendingDomain}>`,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
@@ -86,7 +85,7 @@ export function createWeeklyTemplate(input: {
           ...(note === undefined ? {} : { note }),
           links: [
             {
-              label: emailLayoutCopy(language).status,
+              label: emailCopy.status,
               url: statusUrl.toString(),
             },
           ],

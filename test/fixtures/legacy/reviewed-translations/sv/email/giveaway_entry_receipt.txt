@@ -1,6 +1,0 @@
-// removed by E2-07
-
-| Subject | `emailCopy.receipt.subject` | Your Valstara giveaway entry receipt | Kvitto på dina lotter i Valstaras utlottning |
-| Preheader | `emailCopy.receipt.preheader` | Your entries and the rules version that governs them. | Dina lotter och vilken version av reglerna som gäller för dem. |
-| Body | `emailCopy.receipt.firstLine` | Your giveaway entries are recorded. | Dina lotter i utlottningen är registrerade. |
-| Body | `emailCopy.receipt.count` | `` (entries: number, version: string) => `You have ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.` `` | `` (entries: number, version: string) => `Du har ${entries} ${entries === 1 ? 'lott' : 'lotter'} enligt version ${version} av reglerna.` `` |

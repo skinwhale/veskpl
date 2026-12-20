@@ -170,10 +170,8 @@ export function urlsetXml(
 }
 
 /** The `<sitemapindex>` over every child sitemap. */
-export function sitemapIndexXml(
-  languageSitemaps: readonly string[] = [],
-): string {
-  const children = [...Object.values(childSitemaps), ...languageSitemaps]
+export function sitemapIndexXml(): string {
+  const children = Object.values(childSitemaps)
     .map(
       (path) =>
         `  <sitemap><loc>${xmlText(canonicalUrl(path))}</loc></sitemap>`,

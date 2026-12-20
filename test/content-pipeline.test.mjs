@@ -71,7 +71,6 @@ async function withFixture(run) {
       join(projectRoot, 'config', 'campaign.json'),
       join(root, 'config', 'campaign.json'),
     );
-    await writeFile(join(root, 'config', 'languages.json'), '[]\n');
     await mkdir(join(root, 'src', 'server', 'giveaway'), {
       recursive: true,
     });

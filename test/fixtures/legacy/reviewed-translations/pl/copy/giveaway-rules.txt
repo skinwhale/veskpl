@@ -1,5 +1,0 @@
-// removed by E2-07
-
-| `giveawayRulesCopy.archivedNoticeBeforeLink` | This is an earlier version of our giveaway rules. It has been replaced and is kept here unchanged as a record. Some details in it are no longer accurate. The rules in force are at&#32; | To jest wcześniejsza wersja naszego regulaminu losowania. Została zastąpiona i pozostaje tu bez zmian jako zapis archiwalny. Niektóre informacje w niej są już nieaktualne. Obowiązujący regulamin jest dostępny pod adresem&#32; |
-| `giveawayRulesCopy.archivedNoticeLink` | valstara.com/giveaway/rules | valstara.com/giveaway/rules |
-| `giveawayRulesCopy.archivedNoticeAfterLink` | . | . |

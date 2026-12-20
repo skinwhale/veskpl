@@ -5,14 +5,10 @@ import { getConfig } from '../../server/config.ts';
 import { createPool, type DatabasePool } from '../../server/db/pool.ts';
 import { createFlagService } from '../../server/flags/service.ts';
 import type { FlagService } from '../../server/flags/types.ts';
-import type { PageLanguage } from '../../server/languages/routes.ts';
-import { localizedLeaderboard } from '../../server/leaderboard/presentation.ts';
 import { getLeaderboardSnapshot } from '../../server/leaderboard/runtime.ts';
 import type { LeaderboardSnapshotCache } from '../../server/leaderboard/snapshot.ts';
 
 interface LeaderboardRouteDependencies {
-  readonly language?: (request: Request) => Promise<PageLanguage | undefined>;
-  readonly clock?: () => Date;
   readonly flags: Pick<FlagService, 'isEnabled'>;
   readonly snapshot: Pick<LeaderboardSnapshotCache, 'read'>;
 }
@@ -37,8 +33,7 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
 export function createLeaderboardRoute(
   dependencies: LeaderboardRouteDependencies,
 ): APIRoute {
-  const clock = dependencies.clock ?? (() => new Date());
-  return async ({ request }) => {
+  return async () => {
     if (!(await dependencies.flags.isEnabled('leaderboard.public'))) {
       return jsonResponse(503, {
         error: { code: 'unavailable', message: leaderboardCopy.paused },
@@ -52,11 +47,7 @@ export function createLeaderboardRoute(
       });
     }
 
-    const language = await dependencies.language?.(request);
     return jsonResponse(200, {
-      ...(language === undefined
-        ? {}
-        : { presentation: localizedLeaderboard(snapshot, language, clock()) }),
       snapshot_id: 'id' in snapshot ? snapshot.id : undefined,
       as_of: snapshot.asOf,
       entries: snapshot.entries.map((entry) => ({
@@ -73,17 +64,6 @@ export function createDefaultLeaderboardRoute(
   snapshot: Pick<LeaderboardSnapshotCache, 'read'> = getLeaderboardSnapshot(),
 ): APIRoute {
   return createLeaderboardRoute({
-    language: async (request) => {
-      const language = request?.headers.get('x-valstara-language');
-      if (!language) return undefined;
-      const { activeLanguages, loadLanguageCopy } =
-        await import('../../server/languages/runtime.ts');
-      const published = await activeLanguages();
-      const code = published.find((candidate) => candidate === language);
-      return code === undefined
-        ? undefined
-        : { language: code, published, copy: await loadLanguageCopy(code) };
-    },
     flags: createFlagService(database),
     snapshot,
   });

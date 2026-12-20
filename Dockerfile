@@ -17,7 +17,6 @@ COPY astro.config.mjs tsconfig.json ./
 COPY src ./src
 COPY public ./public
 COPY scripts/ci/seo-build-check.ts ./scripts/ci/seo-build-check.ts
-COPY scripts/ci/language-check.ts ./scripts/ci/language-check.ts
 # E11.7-16: every partner announcement is validated before the build, with the
 # forbidden-copy list.
 COPY scripts/ci/partner-announcements-check.ts ./scripts/ci/partner-announcements-check.ts
@@ -25,7 +24,7 @@ COPY scripts/ci/partner-announcements-check.ts ./scripts/ci/partner-announcement
 # build, with the forbidden-copy list.
 COPY scripts/ci/weekly-notes-check.ts ./scripts/ci/weekly-notes-check.ts
 COPY scripts/forbidden-copy.json ./scripts/forbidden-copy.json
-COPY config/partner-code-blocklist.json config/utm-convention.json config/languages.json ./config/
+COPY config/partner-code-blocklist.json config/utm-convention.json ./config/
 COPY config/campaign.json ./config/campaign.json
 COPY config/comparison.json ./config/comparison.json
 RUN npm run build
@@ -56,11 +55,6 @@ COPY --chown=node:node --from=build /app/src/server/giveaway ./src/server/giveaw
 COPY --chown=node:node --from=build /app/src/server/flags ./src/server/flags
 COPY --chown=node:node --from=build /app/src/server/audit ./src/server/audit
 COPY --chown=node:node --from=build /app/src/server/referral ./src/server/referral
-COPY --chown=node:node --from=build /app/src/server/languages/config.ts ./src/server/languages/config.ts
-COPY --chown=node:node --from=build /app/src/server/languages/copy.ts ./src/server/languages/copy.ts
-COPY --chown=node:node --from=build /app/src/server/languages/locale.ts ./src/server/languages/locale.ts
-COPY --chown=node:node --from=build /app/src/server/languages/routes.ts ./src/server/languages/routes.ts
-COPY --chown=node:node --from=build /app/config/languages.json ./config/languages.json
 COPY --chown=node:node --from=build /app/src/server/fraud ./src/server/fraud
 COPY --chown=node:node --from=build /app/src/server/ratelimit ./src/server/ratelimit
 COPY --chown=node:node --from=build /app/src/server/verification ./src/server/verification

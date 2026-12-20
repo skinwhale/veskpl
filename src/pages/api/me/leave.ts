@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
 
-import { memberStatusCopy as englishCopy } from '../../../copy/member-status.ts';
-import { formCopy } from '../../../server/languages/form-copy.ts';
+import { memberStatusCopy } from '../../../copy/member-status.ts';
 import { createAnalyticsService } from '../../../server/analytics/service.ts';
 import { getConfig, getP1AlertConfiguration } from '../../../server/config.ts';
 import { createPool, type DatabasePool } from '../../../server/db/pool.ts';
@@ -49,7 +48,7 @@ export function createLeaveRoute(
       return json(400, {
         error: {
           code: 'invalid_input',
-          message: englishCopy.leave.invalidInput,
+          message: memberStatusCopy.leave.invalidInput,
         },
       });
     }
@@ -62,9 +61,6 @@ export function createLeaveRoute(
         challenge = 'unavailable';
       }
     }
-    const { memberStatusCopy } = await formCopy(form, 'member-status', {
-      memberStatusCopy: englishCopy,
-    });
     if (challenge === 'rejected')
       return json(400, {
         error: {

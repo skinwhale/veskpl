@@ -7,7 +7,7 @@ import TextLink from '../components/text-link.astro';
 import TaskCard from '../layouts/task-card.astro';
 import TaskNotice from '../layouts/task-notice.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { dsrCopy as englishDsrCopy } from '../copy/dsr.ts';
+import { dsrCopy } from '../copy/dsr.ts';
 import { getConfig } from '../server/config.ts';
 import { dsrExportResponse, dsrOutcomeStatus } from '../server/dsr/http.ts';
 import {
@@ -16,13 +16,6 @@ import {
 } from '../server/dsr/page-presentation.ts';
 import { runDsr } from '../server/dsr/runtime.ts';
 import { hashedIpPrefix } from '../server/ratelimit/ip-prefix.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-import LanguageField from '../components/languages/language-field.astro';
-import { localPageHref } from '../server/languages/routes.ts';
-
-const { dsrCopy } = pageCopy(Astro.locals.pageLanguage, 'dsr', {
-  dsrCopy: englishDsrCopy,
-});
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 Astro.response.headers.set('Referrer-Policy', 'no-referrer');
@@ -51,10 +44,7 @@ if (Astro.request.method === 'POST') {
   Astro.response.status = dsrOutcomeStatus[outcome];
 }
 const view = dsrPageView(operation, token !== null, outcome, dsrCopy);
-const action = localPageHref(
-  Astro.locals.pageLanguage,
-  `/dsr?operation=${operation}`,
-);
+const action = `/dsr?operation=${operation}`;
 ---
 
 <BaseLayout title={dsrCopy.title} description={dsrCopy.description}>
@@ -71,7 +61,6 @@ const action = localPageHref(
     {
       view.form === 'confirm' && token !== null ? (
         <form class="task-card__form" method="post" action={action}>
-          <LanguageField />
           <input type="hidden" name="token" value={token} />
           <div class="task-card__actions">
             <Button type="submit">
@@ -88,7 +77,6 @@ const action = localPageHref(
             <TaskNotice tone="info" message={dsrCopy.noJavaScript} />
           </noscript>
           <form class="task-card__form" method="post" action={action}>
-            <LanguageField />
             <Field controlId="dsr-email" label={dsrCopy.email}>
               <Input
                 id="dsr-email"
@@ -113,11 +101,7 @@ const action = localPageHref(
     }
     {
       view.privacyLink ? (
-        <TextLink
-          class="task-card__link"
-          href={localPageHref(Astro.locals.pageLanguage, '/privacy')}
-          arrow
-        >
+        <TextLink class="task-card__link" href={'/privacy'} arrow>
           {dsrCopy.privacy}
         </TextLink>
       ) : null

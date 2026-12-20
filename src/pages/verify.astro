@@ -1,6 +1,6 @@
 ---
-import { verificationCopy as englishVerificationCopy } from '../copy/verification.ts';
-import { resendVerificationCopy as englishResendVerificationCopy } from '../copy/resend-verification.ts';
+import { verificationCopy } from '../copy/verification.ts';
+import { resendVerificationCopy } from '../copy/resend-verification.ts';
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
 import Container from '../components/container.astro';
@@ -21,20 +21,6 @@ import {
   hoursToVerifyBucket,
   sourceBucket,
 } from '../server/analytics/funnel.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-import LanguageField from '../components/languages/language-field.astro';
-import { localPageHref } from '../server/languages/routes.ts';
-
-const { verificationCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'verification',
-  { verificationCopy: englishVerificationCopy },
-);
-const { resendVerificationCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'resend-verification',
-  { resendVerificationCopy: englishResendVerificationCopy },
-);
 
 const token = Astro.url.searchParams.get('token') ?? '';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -110,13 +96,7 @@ const referralParts =
 const statusUrl =
   completion.statusToken === null
     ? null
-    : new URL(
-        localPageHref(
-          Astro.locals.pageLanguage,
-          `/me?t=${encodeURIComponent(completion.statusToken)}`,
-        ),
-        Astro.url,
-      );
+    : new URL(`/me?t=${encodeURIComponent(completion.statusToken)}`, Astro.url);
 const showConfirmation = !submitted && token !== '';
 const turnstileSiteKey = getConfig().turnstileSiteKey;
 ---
@@ -130,12 +110,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       {
         showConfirmation ? (
           <div class="verification-task">
-            <form
-              action={localPageHref(Astro.locals.pageLanguage, '/verify')}
-              class="verification-confirm"
-              method="post"
-            >
-              <LanguageField />
+            <form action={'/verify'} class="verification-confirm" method="post">
               <Card
                 class="verification-task__card"
                 aria-labelledby="verification-title"
@@ -353,7 +328,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
                 data-unavailable-message={resendVerificationCopy.unavailable}
                 method="post"
               >
-                <LanguageField />
                 <Field
                   controlId="resend-email"
                   label={verificationCopy.resend.emailLabel}

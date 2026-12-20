@@ -41,19 +41,9 @@ test('copy and page, layout, component and email templates omit the retired term
       assert.doesNotMatch(await readFile(path, 'utf8'), removedTerms, path);
     }
   }
-  for (const prefix of [
-    '',
-    'languages/de/',
-    'languages/es/',
-    'languages/fr/',
-    'languages/it/',
-    'languages/pl/',
-    'languages/sv/',
-  ]) {
-    for (const name of ['partner-programme.json']) {
-      const path = `src/content/${prefix}${name}`;
-      assert.doesNotMatch(await readFile(path, 'utf8'), removedTerms, path);
-    }
+  for (const name of ['partner-programme.json']) {
+    const path = `src/content/${name}`;
+    assert.doesNotMatch(await readFile(path, 'utf8'), removedTerms, path);
   }
 });
 

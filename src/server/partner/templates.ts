@@ -1,5 +1,5 @@
 import { emailCopy } from '../../copy/email.ts';
-import { emailLayoutCopy, emailTemplates } from '../email/template-copy.ts';
+import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
 import { renderEmailDocument } from '../email/template-layout.ts';
 
@@ -46,18 +46,17 @@ export function partnerApplicationRenderers(
 
   const confirm: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       if (typeof payload.token_id !== 'string' || payload.token_id === '') {
         throw new Error('email_template_reference_missing');
       }
       const target = new URL('/partners/apply', origin);
       target.searchParams.set('token', await token(payload.token_id));
-      const copy = emailTemplates.partner_application_confirm(language);
+      const copy = emailTemplates.partner_application_confirm();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
@@ -74,7 +73,7 @@ export function partnerApplicationRenderers(
   };
   const received: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       if (
         typeof payload.status_token_id !== 'string' ||
         payload.status_token_id === ''
@@ -83,19 +82,18 @@ export function partnerApplicationRenderers(
       }
       const status = new URL('/me', origin);
       status.searchParams.set('t', await token(payload.status_token_id));
-      const copy = emailTemplates.partner_application_received(language);
+      const copy = emailTemplates.partner_application_received();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
           paragraphs: [copy.firstLine, copy.body],
           links: [
             { label: copy.action, url: programmeUrl },
-            { label: emailLayoutCopy(language).status, url: status.toString() },
+            { label: emailCopy.status, url: status.toString() },
           ],
         },
       });
@@ -117,21 +115,20 @@ export function partnerApplicationRenderers(
   };
   const approved: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       const status = await statusUrl(payload, token);
-      const copy = emailTemplates.partner_approved(language);
+      const copy = emailTemplates.partner_approved();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
           paragraphs: [copy.firstLine, copy.body],
           links: [
             { label: copy.action, url: programmeUrl },
-            { label: emailLayoutCopy(language).status, url: status },
+            { label: emailCopy.status, url: status },
           ],
         },
       });
@@ -139,37 +136,35 @@ export function partnerApplicationRenderers(
   };
   const rejected: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       const status = await statusUrl(payload, token);
-      const copy = emailTemplates.partner_rejected(language);
+      const copy = emailTemplates.partner_rejected();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
           paragraphs: [copy.firstLine, copy.body],
-          links: [{ label: emailLayoutCopy(language).status, url: status }],
+          links: [{ label: emailCopy.status, url: status }],
         },
       });
     },
   };
   const dashboardLink: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       if (typeof payload.token_id !== 'string' || payload.token_id === '') {
         throw new Error('email_template_reference_missing');
       }
       const target = new URL(dashboardPath, origin);
       target.searchParams.set('t', await token(payload.token_id));
-      const copy = emailTemplates.partner_dashboard_link(language);
+      const copy = emailTemplates.partner_dashboard_link();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
@@ -181,7 +176,7 @@ export function partnerApplicationRenderers(
   };
   const welcome: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       if (typeof payload.token_id !== 'string' || payload.token_id === '') {
         throw new Error('email_template_reference_missing');
       }
@@ -193,12 +188,11 @@ export function partnerApplicationRenderers(
       const dashboard = new URL(dashboardPath, origin);
       dashboard.searchParams.set('t', bearer);
       const link = new URL(`/r/${code}`, origin).toString();
-      const copy = emailTemplates.partner_welcome(language);
+      const copy = emailTemplates.partner_welcome();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
@@ -219,14 +213,13 @@ export function partnerApplicationRenderers(
   // replacement request is the partner's own choice.
   const firstSignup: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       const status = await statusUrl(payload, token);
-      const copy = emailTemplates.partner_first_signup(language);
+      const copy = emailTemplates.partner_first_signup();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
@@ -236,7 +229,7 @@ export function partnerApplicationRenderers(
               label: copy.action,
               url: new URL(dashboardRecoveryPath, origin).toString(),
             },
-            { label: emailLayoutCopy(language).status, url: status },
+            { label: emailCopy.status, url: status },
           ],
         },
       });
@@ -269,7 +262,7 @@ export function partnerInviteRenderer(
   const from = `${emailCopy.senderName} <hello@${sendingDomain}>`;
   return {
     kind: 'broadcast',
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       if (
         typeof payload.status_token_id !== 'string' ||
         payload.status_token_id === ''
@@ -280,12 +273,11 @@ export function partnerInviteRenderer(
       status.searchParams.set('t', await token(payload.status_token_id));
       const apply = new URL('/partners/apply', origin);
       apply.searchParams.set('email', email);
-      const copy = emailTemplates.partner_invite(language);
+      const copy = emailTemplates.partner_invite();
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject,
           preheader: copy.preheader,
@@ -300,7 +292,7 @@ export function partnerInviteRenderer(
               label: copy.programme,
               url: new URL('/partners', origin).toString(),
             },
-            { label: emailLayoutCopy(language).status, url: status.toString() },
+            { label: emailCopy.status, url: status.toString() },
           ],
         },
       });

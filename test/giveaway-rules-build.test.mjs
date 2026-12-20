@@ -60,8 +60,6 @@ async function buildFixture(changeContent) {
       'config/campaign.json',
       'config/comparison.json',
 
-      'config/languages.json',
-
       // E11.7-05: the partner application's code blocklist.
       'config/partner-code-blocklist.json',
       // E11.8-02: the source report's UTM convention.
@@ -151,7 +149,6 @@ test(
   async (t) => {
     const app = await startRenderedSiteServer({
       label: 'Giveaway rules',
-      flags: { 'site.languages': false },
     });
     t.after(() => app.dispose());
     const origin = `http://127.0.0.1:${app.port}`;

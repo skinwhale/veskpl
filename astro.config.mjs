@@ -2,7 +2,6 @@ import { defineConfig } from 'astro/config';
 import process from 'node:process';
 import node from '@astrojs/node';
 import campaign from './config/campaign.json' with { type: 'json' };
-import languages from './config/languages.json' with { type: 'json' };
 
 const coverageSourceMaps = process.env.COVERAGE_SOURCE_MAPS === '1';
 
@@ -20,22 +19,6 @@ export function assetsInlineLimit(filePath) {
 
 export default defineConfig({
   adapter: node({ mode: 'standalone' }),
-  integrations: [
-    {
-      name: 'published-language-routes',
-      hooks: {
-        'astro:config:setup': ({ injectRoute }) => {
-          for (const language of languages) {
-            injectRoute({
-              pattern: `/${language}/[...page]`,
-              entrypoint: './src/server/languages/entry.ts',
-              prerender: false,
-            });
-          }
-        },
-      },
-    },
-  ],
   output: 'server',
   // RFC 8058 mail clients do not send a browser Origin header. The equivalent
   // guard for every other write route lives in src/middleware.ts.

@@ -2,17 +2,9 @@
 import Accordion from '../accordion.astro';
 import Container from '../container.astro';
 import TextLink from '../text-link.astro';
-import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
-import { layoutCopy as englishLayoutCopy } from '../../copy/layout.ts';
+import { landingCopy } from '../../copy/landing.ts';
+import { layoutCopy } from '../../copy/layout.ts';
 import type { LandingFaqItem } from '../../server/referral/landing-presentation.ts';
-import { pageCopy } from '../../server/languages/copy.ts';
-
-const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
-const { layoutCopy } = pageCopy(Astro.locals.pageLanguage, 'layout', {
-  layoutCopy: englishLayoutCopy,
-});
 
 interface Props {
   items: readonly LandingFaqItem[];

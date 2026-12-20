@@ -5,7 +5,7 @@ import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
 import StepsSection from '../components/landing/steps-section.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
-import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
+import { landingCopy } from '../copy/landing.ts';
 import SignupForm from '../islands/SignupForm.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {
@@ -29,11 +29,6 @@ import {
   createReferralCaptureService,
   referralPrefill,
 } from '../server/referral/capture.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-
-const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
 
 const flags = await getFlagService().list();
 const enabled = (key: keyof typeof campaignFlagRegistry) =>
@@ -44,22 +39,17 @@ const giveawayEnabled = enabled('giveaway.open');
 const ageThirteen = enabled('waitlist.age_13');
 const leaderboardEnabled = enabled('leaderboard.public');
 const rules = giveawayEnabled ? currentRules() : null;
-const heroNote = landingHeroNote(Astro.locals.pageLanguage);
+const heroNote = landingHeroNote();
 const boxPolicy =
   rules &&
   (await giveawayBoxPolicy({ isEnabled: async (key) => enabled(key) }, rules));
 const giveaway =
-  rules &&
-  boxPolicy &&
-  landingGiveaway(rules, referralEnabled, boxPolicy, Astro.locals.pageLanguage);
-const faqItems = landingFaq(
-  {
-    giveawayOpen: giveawayEnabled,
-    rules,
-    boxPolicy,
-  },
-  Astro.locals.pageLanguage,
-);
+  rules && boxPolicy && landingGiveaway(rules, referralEnabled, boxPolicy);
+const faqItems = landingFaq({
+  giveawayOpen: giveawayEnabled,
+  rules,
+  boxPolicy,
+});
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
   Astro.url,
@@ -166,7 +156,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       signupEnabled && (
         <CloseSection
           heading={landingCopy.final.headingWithoutOffers}
-          launch={landingLaunchLine(Astro.locals.pageLanguage)}
+          launch={landingLaunchLine()}
           note={heroNote}
         >
           <SignupForm

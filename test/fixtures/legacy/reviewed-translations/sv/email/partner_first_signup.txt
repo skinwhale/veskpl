@@ -1,8 +1,0 @@
-// removed by E2-07
-
-| Subject | `partnersCopy.email.firstSignup.subject` | Your first confirmed partner signup | Din första bekräftade anmälan via partnerprogrammet |
-| Preheader | `partnersCopy.email.firstSignup.preheader` | Someone you referred has confirmed their email address. | Någon som du har värvat har bekräftat sin e-postadress. |
-| Body | `partnersCopy.email.firstSignup.firstLine` | Your first confirmed partner signup is in. | Din första bekräftade anmälan via partnerprogrammet har kommit in. |
-| Body | `partnersCopy.email.firstSignup.body` | Someone who signed up through your partner link or code has confirmed their email address, so they now count in your confirmed signups. | Någon som anmälde sig via din partnerlänk eller kod har bekräftat sin e-postadress och räknas nu bland dina bekräftade anmälningar. |
-| Body | `partnersCopy.email.firstSignup.dashboard` | Your private dashboard shows your counts, at the link in your partner welcome email. If you no longer have that link, you can ask for a new one. | Din privata partnerpanel visar dina siffror. Du öppnar den med länken i ditt välkomstmejl som partner. Om du inte längre har den länken kan du be om en ny. |
-| Body | `partnersCopy.email.firstSignup.action` | Ask for a new dashboard link | Be om en ny länk till partnerpanelen |

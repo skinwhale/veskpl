@@ -1,7 +1,7 @@
 import { emailCopy } from '../../copy/email.ts';
 import { createPartnerDigestRepository } from '../db/partner-digest.ts';
 import type { DatabaseConnection } from '../db/pool.ts';
-import { emailLayoutCopy, emailTemplates } from '../email/template-copy.ts';
+import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
 import {
   renderEmailDocument,
@@ -63,7 +63,7 @@ export function partnerAnnouncementRenderer(
       recipient.status === 'verified'
         ? eligible(connection, subscriberId)
         : Promise.resolve(false),
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       const { announcement_id: id, status_token_id: statusTokenId } = payload;
       if (
         typeof id !== 'string' ||
@@ -74,7 +74,7 @@ export function partnerAnnouncementRenderer(
       const announcement = read(id);
       const status = new URL('/me', origin);
       status.searchParams.set('t', await token(statusTokenId));
-      const copy = emailTemplates.partner_announcement(language);
+      const copy = emailTemplates.partner_announcement();
       const recovery: EmailLink = {
         label: copy.action,
         url: new URL(dashboardRecoveryPath, origin).toString(),
@@ -85,14 +85,12 @@ export function partnerAnnouncementRenderer(
         ({ label, path }): EmailLink => ({
           label,
           url: new URL(path, origin).toString(),
-          localize: false,
         }),
       );
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: announcement.subject,
           preheader: copy.preheader,
@@ -101,7 +99,7 @@ export function partnerAnnouncementRenderer(
             first,
             ...rest,
             ...(first === recovery ? [] : [recovery]),
-            { label: emailLayoutCopy(language).status, url: status.toString() },
+            { label: emailCopy.status, url: status.toString() },
           ],
         },
       });

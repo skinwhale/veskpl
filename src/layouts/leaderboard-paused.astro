@@ -1,11 +1,6 @@
 ---
-import { leaderboardCopy as englishLeaderboardCopy } from '../copy/leaderboard.ts';
+import { leaderboardCopy } from '../copy/leaderboard.ts';
 import Icon from '../components/icon.astro';
-import { pageCopy } from '../server/languages/copy.ts';
-
-const { leaderboardCopy } = pageCopy(Astro.locals.pageLanguage, 'leaderboard', {
-  leaderboardCopy: englishLeaderboardCopy,
-});
 
 // The switched-off leaderboard (E11.5-11r decision 3, Leaderboard frame 05):
 // the heading, the intro and the paused card, with no ranked list and

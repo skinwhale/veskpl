@@ -1,7 +1,0 @@
-// removed by E2-07
-
-| `documentPagesCopy.eyebrow.legal` | Legal | Juridik |
-| `documentPagesCopy.eyebrow.rules` | Giveaway rules | Regler för utlottningen |
-| `documentPagesCopy.eyebrow.partners` | Partner programme | Partnerprogram |
-| `documentPagesCopy.contents.heading` | On this page | På den här sidan |
-| `documentPagesCopy.contents.label` | Contents | Innehåll |

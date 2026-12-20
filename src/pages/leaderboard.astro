@@ -1,5 +1,5 @@
 ---
-import { leaderboardCopy as englishLeaderboardCopy } from '../copy/leaderboard.ts';
+import { leaderboardCopy } from '../copy/leaderboard.ts';
 import Container from '../components/container.astro';
 import LeaderboardPaused from '../layouts/leaderboard-paused.astro';
 import Leaderboard from '../islands/Leaderboard.astro';
@@ -7,11 +7,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { landingFlagGeneration } from '../server/cache/landing.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { campaignFlagRegistry } from '../server/flags/registry.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-
-const { leaderboardCopy } = pageCopy(Astro.locals.pageLanguage, 'leaderboard', {
-  leaderboardCopy: englishLeaderboardCopy,
-});
 
 // One flag read gives both the switch and the generation the origin render
 // cache stores this render under (G7-1-I4).
