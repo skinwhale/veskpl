@@ -497,6 +497,7 @@ function scanVendorBoundary(files) {
 
 const forbiddenCopyPolicy = 'scripts/forbidden-copy.json';
 const builtHtmlGlob = 'dist/client/**/*.html';
+const inputCaptionTypes = new Set(['submit', 'reset', 'button']);
 const htmlTextBoundaries = new Set(
   (
     'address article aside blockquote body caption dd details dialog div dl dt ' +
@@ -511,11 +512,15 @@ function decodedHtmlCopy(html) {
   const attributeValues = [];
   function collect(node) {
     if (DomUtils.isTag(node)) {
+      const hasInputCaption =
+        node.name === 'input' &&
+        inputCaptionTypes.has(node.attribs.type?.toLowerCase());
       for (const [name, value] of Object.entries(node.attribs)) {
         if (
           proseAttributes.has(name) ||
           (name === 'label' &&
-            (node.name === 'option' || node.name === 'optgroup'))
+            (node.name === 'option' || node.name === 'optgroup')) ||
+          (name === 'value' && hasInputCaption)
         ) {
           attributeValues.push(value);
         }

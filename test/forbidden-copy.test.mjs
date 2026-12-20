@@ -186,6 +186,18 @@ test('the built HTML CLI requires output and rejects forbidden copy in nested HT
       'encoded option text',
       '<select><option>No w&#105;n&nbsp;big</option></select>',
     ],
+    [
+      'encoded submit input caption',
+      '<input type="submit" value="No w&#105;n&nbsp;big">',
+    ],
+    [
+      'encoded reset input caption',
+      '<input type="reset" value="No w&#105;n&nbsp;big">',
+    ],
+    [
+      'encoded button input caption',
+      '<input type="BuTtOn" value="No w&#105;n&nbsp;big">',
+    ],
   ]) {
     await t.test(name, async () => {
       await writeFile(join(fixture, path), html);
@@ -215,6 +227,18 @@ test('the built HTML CLI requires output and rejects forbidden copy in nested HT
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Built HTML copy scan passed/u);
   });
+  await t.test(
+    'input captions are independent and hidden values are skipped',
+    async () => {
+      await writeFile(
+        join(fixture, path),
+        '<input type="submit" value="w&#105;n&nbsp;"><input type="reset" value="big"><input type="hidden" value="w&#105;n&nbsp;big">',
+      );
+      const result = run();
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /Built HTML copy scan passed/u);
+    },
+  );
   await t.test('adjacent blocks and longer words pass', async () => {
     await writeFile(
       join(fixture, path),
