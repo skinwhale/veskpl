@@ -130,7 +130,7 @@ const joinLabelIsLong =
     <PageViewEmitter />
     <link
       rel="preload"
-      href="/fonts/instrument-sans-latin-wght-normal.woff2"
+      href="/fonts/schibsted-grotesk-latin-wght-normal.woff2"
       as="font"
       type="font/woff2"
       crossorigin
@@ -365,8 +365,17 @@ const joinLabelIsLong =
   :global(body) {
     margin: 0;
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     background-color: var(--ink-900);
+  }
+
+  :global(:where(h1, h2, h3, h4, h5, h6)) {
+    font-family: var(--font-display);
+  }
+
+  :global(:where(h1, h2)) {
+    letter-spacing: var(--tracking-display);
   }
 
   :global(html:has(.site-header)) {
@@ -389,7 +398,7 @@ const joinLabelIsLong =
     z-index: var(--layer-skip);
     padding: var(--space-1-5) var(--space-2);
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: var(--step-2);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-2);
@@ -429,7 +438,7 @@ const joinLabelIsLong =
     min-block-size: var(--tap-min);
     min-inline-size: var(--tap-min);
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-display);
     font-size: var(--step-3);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-3);
@@ -927,7 +936,7 @@ const joinLabelIsLong =
     min-inline-size: var(--tap-min);
     padding-block: var(--space-1-5);
     color: var(--bone-50-alpha-74);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-decoration: none;

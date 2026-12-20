@@ -1,4 +1,0 @@
-// removed by E3-02
-
-| **Primary** | **Söhne** (Klim Type Foundry) | **Instrument Sans** (open source) | Everything — navigation, headings, body, buttons, labels, wordmark |
-| **Data** | **Söhne Mono** | **JetBrains Mono** | Prices, order numbers, licence keys, codes |

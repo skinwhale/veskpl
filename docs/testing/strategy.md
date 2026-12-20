@@ -90,7 +90,7 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/translations/<language>/{copy,content,email}/` | `installed-language-copy.test.mjs` | The corresponding directories under `reviewed-translations/`, E2-07 (E1-02 items 7–9, CI-121) |
 | `docs/translations/<language>/forbidden.md` | `copy-layer.test.mjs`, `installed-language-copy.test.mjs` | `reviewed-translations/<language>/forbidden.txt`, E2-07 (CI-121, reviewed language policy) |
 | `docs/translations/<language>/` English source headers | `language-check.ts`, `language-layer.test.mjs` | `translation-source-headers/`, E2-07 (E1-02 item 10), with the owner recorded in the tree's README |
-| `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `brand-typography.txt`, E3-02 (CI-131) |
+| `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `docs/brand/tokens.md`, E3-02 (CI-131, retired `brand-typography.txt`) |
 | `docs/brand/copy-rules.md` English never-use table | `copy-layer.test.mjs` | `forbidden-english-copy.txt`, E3-04 (CI-215, forbidden-copy policy replacement) |
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
 | `docs/api/README.md` signup error codes and `docs/data/model.md` DSR export inventory | `signup-route.test.ts`, `dsr.test.ts` | `signup-error-codes.txt` and `subject-export-inventory.txt`, E4-02 (session-authenticated e-mail step and DSR extension) |

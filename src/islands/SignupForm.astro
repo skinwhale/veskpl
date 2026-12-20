@@ -1604,7 +1604,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     margin: var(--space-0);
     padding: var(--space-2);
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
@@ -1660,7 +1660,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     align-items: flex-start;
     margin: var(--space-0);
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: var(--step-1);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-1);
@@ -1711,6 +1711,9 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     grid-area: submit;
     inline-size: 100%;
     margin-block-start: var(--space-1-5);
+    /* D-083 (E3-02 item 4): render at exact size so the centred label
+       keeps its place on the font swap. */
+    text-rendering: geometricPrecision;
   }
 
   /* :not([hidden]) lifts these over the landing page's paragraph reset. */
@@ -1851,7 +1854,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
   valstara-signup-form .signup-age {
     margin: 0;
     color: var(--ash-300);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: var(--step-1);
     line-height: var(--leading-1);
   }
@@ -1895,7 +1898,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     text-align: center;
     padding: var(--space-3);
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     background-color: var(--ink-800);
@@ -1918,7 +1921,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     font-size: var(--step-4);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-4);
-    letter-spacing: var(--tracking-tight);
+    letter-spacing: var(--tracking-display);
     text-wrap: balance;
   }
 
@@ -2039,7 +2042,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     padding: var(--space-1-5) var(--space-3);
     padding-block-end: max(var(--space-1-5), env(safe-area-inset-bottom));
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     background-color: var(--ink-900);
     border-block-start: var(--border-thin) solid var(--ink-600);
     animation-name: signup-dock-in;

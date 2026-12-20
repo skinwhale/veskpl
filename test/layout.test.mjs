@@ -35,14 +35,14 @@ test('the layout mounts no island and ships only its JSON-LD script', async () =
   assert.match(scripts[0], /set:html=\{jsonLd\(organisationData\(\)\)\}/u);
 });
 
-test('the layout selectively preloads only the above-fold Instrument Sans WOFF2', async () => {
+test('the layout selectively preloads only the above-fold Schibsted Grotesk WOFF2', async () => {
   const source = await layoutSource();
   const preloads = [
     ...source.matchAll(/<link[\s\S]*?rel="preload"[\s\S]*?\/>/gu),
   ].map((match) => match[0]);
   assert.equal(preloads.length, 1);
-  assert.match(preloads[0], /instrument-sans-latin-wght-normal\.woff2/u);
-  assert.doesNotMatch(preloads[0], /jetbrains/u);
+  assert.match(preloads[0], /schibsted-grotesk-latin-wght-normal\.woff2/u);
+  assert.doesNotMatch(preloads[0], /ibm-plex-mono/u);
 });
 
 const literalColour = /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\(/iu;

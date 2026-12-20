@@ -74,12 +74,12 @@ const tokens = {
   paper: '#121012',
   ink: '#f3eee7',
   coral: '#9b1b30',
-  font: "'Instrument Sans', sans-serif",
+  font: "'Schibsted Grotesk', sans-serif",
 };
 
 test('a title-only card makes no external reference', () => {
   const titleOnly = socialCardSvg('Waitlist information', tokens);
-  assert.ok(!titleOnly.includes('JetBrains'));
+  assert.ok(!titleOnly.includes('IBM Plex Mono'));
   assert.deepEqual(titleOnly.match(/https?:\/\/[^"]+/gu), [
     'http://www.w3.org/2000/svg',
   ]);
@@ -199,7 +199,7 @@ test('a changed page renders its own card only, and the cache keeps one build', 
 
     const sansFont = join(
       fixture,
-      'public/fonts/instrument-sans-latin-wght-normal.woff',
+      'public/fonts/schibsted-grotesk-latin-wght-normal.woff',
     );
     await writeFile(
       sansFont,

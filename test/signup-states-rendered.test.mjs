@@ -89,6 +89,10 @@ const selectors = {
 // pads 24px). So at 1440 the actions and the icon in the second are read
 // from the canvas rendered with that primitive, in the canvas's placement.
 // Below 48rem the primitive is the drawn 44px, so 390 is the canvas's.
+// E3-02 re-read the notice text, error icon, busy input, button and
+// spinner, success heading, tile and tile icon, and resend button and icon
+// on the approved fonts. It also re-read the success and paused heading, tile
+// and tile-icon boxes with display tracking. All other boxes use the earlier reading.
 const frames = {
   1440: {
     '01': {
@@ -107,7 +111,7 @@ const frames = {
       input: [[0, 0, 385, 48]],
       button: [[393, 0, 167, 48]],
       error: [[0, 56, 385, 20]],
-      errorIcon: [[94, 56, 20, 20]],
+      errorIcon: [[96.09375, 56, 20, 20]],
       micro: [[0, 88, 560, 40]],
       consent: [[0, 144, 560, 40]],
     },
@@ -115,7 +119,7 @@ const frames = {
       input: [[0, 0, 385, 48]],
       button: [[393, 0, 167, 48]],
       error: [[0, 56, 385, 20]],
-      errorIcon: [[86.5, 56, 20, 20]],
+      errorIcon: [[89.59375, 56, 20, 20]],
       micro: [[0, 88, 560, 40]],
       consent: [[0, 144, 560, 40]],
     },
@@ -123,28 +127,28 @@ const frames = {
       input: [[0, 0, 385, 48]],
       button: [[393, 0, 167, 48]],
       error: [[0, 56, 385, 20]],
-      errorIcon: [[9.5, 56, 20, 20]],
+      errorIcon: [[15.59375, 56, 20, 20]],
       micro: [[0, 88, 560, 40]],
       consent: [[0, 144, 560, 40]],
     },
     '06': {
-      input: [[0, 0, 234, 48]],
-      button: [[242, 0, 318, 48]],
-      spinner: [[266, 16, 16, 16]],
+      input: [[0, 0, 241.875, 48]],
+      button: [[249.875, 0, 310.125, 48]],
+      spinner: [[273.875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
       consent: [[0, 116, 560, 40]],
     },
     '07': {
-      input: [[0, 0, 272, 48]],
-      button: [[280, 0, 280, 48]],
-      spinner: [[304, 16, 16, 16]],
+      input: [[0, 0, 277.1875, 48]],
+      button: [[285.1875, 0, 274.8125, 48]],
+      spinner: [[309.1875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
       consent: [[0, 116, 560, 40]],
     },
     '08': {
-      input: [[0, 0, 234, 48]],
-      button: [[242, 0, 318, 48]],
-      spinner: [[266, 16, 16, 16]],
+      input: [[0, 0, 241.875, 48]],
+      button: [[249.875, 0, 310.125, 48]],
+      spinner: [[273.875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
       check: [[130, 112, 300, 65]],
       consent: [[0, 193, 560, 40]],
@@ -152,7 +156,7 @@ const frames = {
     '09': {
       note: [[0, 0, 560, 52]],
       noteIcon: [[16, 16, 20, 20]],
-      noteText: [[48, 16, 326, 20]],
+      noteText: [[48, 16, 322, 20]],
       input: [[0, 68, 385, 48]],
       button: [[393, 68, 167, 48]],
       micro: [[0, 128, 560, 40]],
@@ -170,7 +174,7 @@ const frames = {
     11: {
       note: [[0, 0, 560, 52]],
       noteIcon: [[16, 16, 20, 20]],
-      noteText: [[48, 16, 396, 20]],
+      noteText: [[48, 16, 389, 20]],
       input: [[0, 68, 385, 48]],
       button: [[393, 68, 167, 48]],
       micro: [[0, 128, 560, 40]],
@@ -179,7 +183,7 @@ const frames = {
     12: {
       note: [[0, 0, 560, 52]],
       noteIcon: [[16, 16, 20, 20]],
-      noteText: [[48, 16, 287, 20]],
+      noteText: [[48, 16, 280, 20]],
       input: [[0, 68, 385, 48]],
       button: [[393, 68, 167, 48]],
       micro: [[0, 128, 560, 40]],
@@ -187,9 +191,9 @@ const frames = {
     },
     13: {
       panel: [[0, 0, 560, 329]],
-      tile: [[151.4, 32, 48, 48]],
-      tileIcon: [[163.4, 44, 24, 24]],
-      heading: [[215.4, 40, 193.17, 32]],
+      tile: [[153.296875, 32, 48, 48]],
+      tileIcon: [[165.296875, 44, 24, 24]],
+      heading: [[217.296875, 40, 189.40625, 32]],
       address: [[164, 104, 232, 36]],
       addressIcon: [[176, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
@@ -198,40 +202,40 @@ const frames = {
     },
     14: {
       panel: [[0, 0, 560, 329]],
-      tile: [[151.4, 32, 48, 48]],
-      tileIcon: [[163.4, 44, 24, 24]],
-      heading: [[215.4, 40, 193.17, 32]],
+      tile: [[153.296875, 32, 48, 48]],
+      tileIcon: [[165.296875, 44, 24, 24]],
+      heading: [[217.296875, 40, 189.40625, 32]],
       address: [[164, 104, 232, 36]],
       addressIcon: [[176, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
       actionsRow: [[32, 224, 496, 73]],
       actions: [
         [66, 249, 213, 48],
-        [287, 249, 207, 48],
+        [288.5, 249, 205, 48],
       ],
-      actionIcon: [[307, 265, 16, 16]],
+      actionIcon: [[308.5, 265, 16, 16]],
     },
     15: {
       panel: [[0, 0, 560, 385]],
-      tile: [[151.4, 32, 48, 48]],
-      tileIcon: [[163.4, 44, 24, 24]],
-      heading: [[215.4, 40, 193.17, 32]],
+      tile: [[153.296875, 32, 48, 48]],
+      tileIcon: [[165.296875, 44, 24, 24]],
+      heading: [[217.296875, 40, 189.40625, 32]],
       address: [[164, 104, 232, 36]],
       addressIcon: [[176, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
       actionsRow: [[32, 280, 496, 73]],
       actions: [
         [66, 305, 213, 48],
-        [287, 305, 207, 48],
+        [288.5, 305, 205, 48],
       ],
-      actionIcon: [[307, 321, 16, 16]],
+      actionIcon: [[308.5, 321, 16, 16]],
       resent: [[32, 216, 496, 40]],
       resentIcon: [[32, 218, 16, 16]],
     },
     16: {
       note: [[0, 0, 560, 52]],
       noteIcon: [[16, 16, 20, 20]],
-      noteText: [[48, 16, 480, 20]],
+      noteText: [[48, 16, 469, 20]],
       input: [[0, 68, 385, 48]],
       button: [[393, 68, 167, 48]],
       micro: [[0, 128, 560, 40]],
@@ -239,9 +243,9 @@ const frames = {
     },
     17: {
       panel: [[0, 0, 560, 172]],
-      tile: [[138.65, 32, 48, 48]],
-      tileIcon: [[150.65, 44, 24, 24]],
-      heading: [[202.65, 40, 218.69, 32]],
+      tile: [[141.890625, 32, 48, 48]],
+      tileIcon: [[153.890625, 44, 24, 24]],
+      heading: [[205.890625, 40, 212.203125, 32]],
       body: [[32, 92, 496, 48]],
     },
   },
@@ -262,7 +266,7 @@ const frames = {
       input: [[0, 0, 342, 48]],
       button: [[0, 88, 342, 48]],
       error: [[0, 56, 342, 20]],
-      errorIcon: [[72.5, 56, 20, 20]],
+      errorIcon: [[74.5, 56, 20, 20]],
       micro: [[0, 148, 342, 52]],
       consent: [[0, 204, 342, 40]],
     },
@@ -270,7 +274,7 @@ const frames = {
       input: [[0, 0, 342, 48]],
       button: [[0, 88, 342, 48]],
       error: [[0, 56, 342, 20]],
-      errorIcon: [[65, 56, 20, 20]],
+      errorIcon: [[68, 56, 20, 20]],
       micro: [[0, 148, 342, 52]],
       consent: [[0, 204, 342, 40]],
     },
@@ -285,21 +289,21 @@ const frames = {
     '06': {
       input: [[0, 0, 342, 48]],
       button: [[0, 60, 342, 48]],
-      spinner: [[36, 76, 16, 16]],
+      spinner: [[39.9375, 76, 16, 16]],
       micro: [[0, 120, 342, 52]],
       consent: [[0, 176, 342, 40]],
     },
     '07': {
       input: [[0, 0, 342, 48]],
       button: [[0, 60, 342, 48]],
-      spinner: [[55, 76, 16, 16]],
+      spinner: [[57.59375, 76, 16, 16]],
       micro: [[0, 120, 342, 52]],
       consent: [[0, 176, 342, 40]],
     },
     '08': {
       input: [[0, 0, 342, 48]],
       button: [[0, 60, 342, 48]],
-      spinner: [[36, 76, 16, 16]],
+      spinner: [[39.9375, 76, 16, 16]],
       micro: [[0, 120, 342, 52]],
       check: [[21, 172, 300, 65]],
       consent: [[0, 253, 342, 40]],
@@ -342,9 +346,9 @@ const frames = {
     },
     13: {
       panel: [[0, 0, 342, 333]],
-      tile: [[42.41, 24, 48, 48]],
-      tileIcon: [[54.41, 36, 24, 24]],
-      heading: [[106.41, 32, 193.17, 32]],
+      tile: [[44.296875, 24, 48, 48]],
+      tileIcon: [[56.296875, 36, 24, 24]],
+      heading: [[108.296875, 32, 189.40625, 32]],
       address: [[55, 96, 232, 36]],
       addressIcon: [[67, 106, 16, 16]],
       body: [[24, 144, 294, 72]],
@@ -353,9 +357,9 @@ const frames = {
     },
     14: {
       panel: [[0, 0, 342, 385]],
-      tile: [[42.41, 24, 48, 48]],
-      tileIcon: [[54.41, 36, 24, 24]],
-      heading: [[106.41, 32, 193.17, 32]],
+      tile: [[44.296875, 24, 48, 48]],
+      tileIcon: [[56.296875, 36, 24, 24]],
+      heading: [[108.296875, 32, 189.40625, 32]],
       address: [[55, 96, 232, 36]],
       addressIcon: [[67, 106, 16, 16]],
       body: [[24, 144, 294, 72]],
@@ -364,13 +368,13 @@ const frames = {
         [24, 265, 294, 44],
         [24, 317, 294, 44],
       ],
-      actionIcon: [[94, 331, 16, 16]],
+      actionIcon: [[97.5, 331, 16, 16]],
     },
     15: {
       panel: [[0, 0, 342, 441]],
-      tile: [[42.41, 24, 48, 48]],
-      tileIcon: [[54.41, 36, 24, 24]],
-      heading: [[106.41, 32, 193.17, 32]],
+      tile: [[44.296875, 24, 48, 48]],
+      tileIcon: [[56.296875, 36, 24, 24]],
+      heading: [[108.296875, 32, 189.40625, 32]],
       address: [[55, 96, 232, 36]],
       addressIcon: [[67, 106, 16, 16]],
       body: [[24, 144, 294, 72]],
@@ -379,7 +383,7 @@ const frames = {
         [24, 321, 294, 44],
         [24, 373, 294, 44],
       ],
-      actionIcon: [[94, 387, 16, 16]],
+      actionIcon: [[97.5, 387, 16, 16]],
       resent: [[24, 232, 294, 40]],
       resentIcon: [[24, 234, 16, 16]],
     },
@@ -394,9 +398,9 @@ const frames = {
     },
     17: {
       panel: [[0, 0, 342, 180]],
-      tile: [[29.66, 24, 48, 48]],
-      tileIcon: [[41.66, 36, 24, 24]],
-      heading: [[93.66, 32, 218.69, 32]],
+      tile: [[32.890625, 24, 48, 48]],
+      tileIcon: [[44.890625, 36, 24, 24]],
+      heading: [[96.890625, 32, 212.203125, 32]],
       body: [[24, 84, 294, 72]],
     },
   },
@@ -1071,7 +1075,7 @@ async function assertDrawn(page, number, state, where, width) {
     assert.equal(css.tile.radius, '8px', where);
     assert.equal(css.tileIcon.color, tokens.ink, where);
     assert.equal(css.heading.font, '24px/32px 600', where);
-    assert.equal(css.heading.letterSpacing, '-0.24px', where);
+    assert.equal(css.heading.letterSpacing, '-0.6px', where);
     assert.equal(css.body.font, '16px/24px 400', where);
     assert.equal(css.body.color, tokens.ash300, where);
     const icon = state.paused ? '.icon--pause' : '.icon--mail';
@@ -1121,7 +1125,7 @@ async function assertDrawn(page, number, state, where, width) {
       where,
     );
     assert.equal(css.address.font, '14px/20px 400', where);
-    assert.match(css.address.family, /^"JetBrains Mono"/u, where);
+    assert.match(css.address.family, /^"IBM Plex Mono"/u, where);
     // E11.5-11m, rule-7 rewrite: the echo is on the well (paper in light,
     // midnight-deep in dark, Hero.dc.html), with an ink-600 mail icon.
     assert.equal(css.address.background, tokens.well, where);

@@ -7,16 +7,14 @@ const tokenPath = new URL('../src/styles/tokens.css', import.meta.url);
 const brandTokensPath = new URL('../docs/brand/tokens.md', import.meta.url);
 const sourceDirectory = new URL('../src/', import.meta.url);
 const rootPattern = /^:root\s*\{(?<block>[\s\S]*?)\}/mu;
-const typographyPath = new URL(
-  '../test/fixtures/legacy/brand-typography.txt',
-  import.meta.url,
-);
 
 const expectedRootTokens = {
-  '--font-sans':
-    "'Instrument Sans', 'Instrument Sans Fallback', system-ui, sans-serif",
+  '--font-display':
+    "'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif",
+  '--font-body':
+    "'IBM Plex Sans', 'IBM Plex Sans Fallback', system-ui, sans-serif",
   '--font-mono':
-    "'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace",
+    "'IBM Plex Mono', 'IBM Plex Mono Fallback', ui-monospace, monospace",
   '--step-5': '2rem',
   '--leading-5': '2.5rem',
   '--step-4': '1.5rem',
@@ -386,7 +384,7 @@ test('tokens exactly transcribe the locked colour and typography sources', async
   const [source, palette, typography] = await Promise.all([
     readFile(tokenPath, 'utf8'),
     paletteTokens(),
-    readFile(typographyPath, 'utf8'),
+    readFile(brandTokensPath, 'utf8'),
   ]);
   const root = declarations(
     source.match(/:root\s*\{(?<block>[\s\S]*?)\}/u).groups.block,
@@ -408,8 +406,9 @@ test('tokens exactly transcribe the locked colour and typography sources', async
   for (const [name, hex] of Object.entries(palette)) {
     assert.equal(root.get(name)?.toUpperCase(), hex.toUpperCase(), name);
   }
-  assert.match(typography, /Instrument Sans/u);
-  assert.match(typography, /JetBrains Mono/u);
+  assert.match(typography, /Schibsted Grotesk/u);
+  assert.match(typography, /IBM Plex Sans/u);
+  assert.match(typography, /IBM Plex Mono/u);
 
   for (const [name, value] of Object.entries({
     '--space-0': '0',
@@ -632,15 +631,20 @@ test('declared body-text pairings meet WCAG AA', async () => {
   );
 });
 
-test('self-hosted Latin variable fonts have metric fallbacks and tabular-figure contract', async () => {
+test('self-hosted brand fonts have metric fallbacks and tabular-figure contract', async () => {
   const source = await readFile(tokenPath, 'utf8');
   for (const filename of [
-    'instrument-sans-latin-wght-normal.woff2',
-    'instrument-sans-latin-wght-normal.woff',
-    'jetbrains-mono-latin-wght-normal.woff2',
-    'jetbrains-mono-latin-wght-normal.woff',
-    'OFL-Instrument-Sans.txt',
-    'OFL-JetBrains-Mono.txt',
+    'LICENSES.md',
+    'OFL-IBM-Plex-Mono.txt',
+    'OFL-IBM-Plex-Sans.txt',
+    'OFL-Schibsted-Grotesk.txt',
+    'ibm-plex-mono-latin-ext-wght-normal.woff2',
+    'ibm-plex-mono-latin-wght-normal.woff2',
+    'ibm-plex-sans-latin-ext-wght-normal.woff2',
+    'ibm-plex-sans-latin-wght-normal.woff2',
+    'schibsted-grotesk-latin-ext-wght-normal.woff2',
+    'schibsted-grotesk-latin-wght-normal.woff',
+    'schibsted-grotesk-latin-wght-normal.woff2',
   ]) {
     assert.ok(
       (await readFile(new URL(`../public/fonts/${filename}`, import.meta.url)))
@@ -648,14 +652,41 @@ test('self-hosted Latin variable fonts have metric fallbacks and tabular-figure 
       `${filename} must ship`,
     );
   }
-  assert.match(
-    source,
-    /font-family: 'Instrument Sans Fallback'[\s\S]*size-adjust:[\s\S]*ascent-override:[\s\S]*descent-override:[\s\S]*line-gap-override:/u,
+  const css = source.replace(/\/\*[\s\S]*?\*\//gu, '');
+  const faces = [...css.matchAll(/@font-face\s*\{([^}]+)\}/gu)].map(
+    ([, block]) =>
+      new Map(
+        cssDeclarations(block).map(({ property, value }) => [property, value]),
+      ),
   );
-  assert.match(
-    source,
-    /font-family: 'JetBrains Mono Fallback'[\s\S]*size-adjust:[\s\S]*ascent-override:[\s\S]*descent-override:[\s\S]*line-gap-override:/u,
-  );
+  for (const [family, weights] of [
+    ['Schibsted Grotesk Fallback', ['600', '700']],
+    ['IBM Plex Sans Fallback', ['400', '500', '600']],
+    ['IBM Plex Mono Fallback', ['400 500']],
+  ]) {
+    const fallbackFaces = faces.filter(
+      (face) => face.get('font-family') === `'${family}'`,
+    );
+    assert.deepEqual(
+      fallbackFaces.map((face) => face.get('font-weight')).sort(),
+      weights,
+      family,
+    );
+    for (const face of fallbackFaces) {
+      for (const descriptor of [
+        'size-adjust',
+        'ascent-override',
+        'descent-override',
+        'line-gap-override',
+      ]) {
+        assert.match(
+          face.get(descriptor) ?? '',
+          /^\d+(?:\.\d+)?%$/u,
+          `${family} ${face.get('font-weight')} must declare ${descriptor}`,
+        );
+      }
+    }
+  }
   assert.match(
     source,
     /\.tabular-figure\s*\{[\s\S]*font-family: var\(--font-mono\);[\s\S]*font-variant-numeric: tabular-nums;/u,
