@@ -214,12 +214,12 @@ function measureSteps(page) {
         };
       }),
       tokens: {
-        ink: token('ink', 'color'),
-        muted: token('ink-600', 'color'),
-        outline: token('ink-300', 'color'),
-        paper: token('paper', 'color'),
-        coral: token('coral', 'color'),
-        surface: token('surface', 'color'),
+        ink: token('ink-700', 'color'),
+        muted: token('ash-300', 'color'),
+        outline: token('ash-500', 'color'),
+        paper: token('bone-50', 'color'),
+        coral: token('ash-300', 'color'),
+        surface: token('ink-800', 'color'),
         ground: token('panel-ground', 'backgroundImage'),
         mock: token('shadow-mock', 'boxShadow'),
         mono: token('font-mono', 'fontFamily'),

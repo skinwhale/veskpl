@@ -71,9 +71,9 @@ async function placedCards(fixture: string): Promise<Map<string, string>> {
 }
 
 const tokens = {
-  paper: '#fafafa',
-  ink: '#101014',
-  coral: '#e8654a',
+  paper: '#121012',
+  ink: '#f3eee7',
+  coral: '#9b1b30',
   font: "'Instrument Sans', sans-serif",
 };
 
@@ -124,7 +124,7 @@ test('a rebuild with unchanged data renders no card, and a change renders only w
     // A brand colour changes every card.
     await writeFile(
       tokensPath,
-      original.replace('--coral: #e8654a;', '--coral: #e8654b;'),
+      original.replace('--crimson-600: #9b1b30;', '--crimson-600: #9b1b31;'),
     );
     assert.deepEqual(await generateOpenGraphImages(fixture), {
       rendered: placed.size,

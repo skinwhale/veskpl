@@ -214,32 +214,31 @@ const lineIsOutcome = outcome && notice === null;
     justify-content: center;
     inline-size: var(--space-6);
     block-size: var(--space-6);
-    color: var(--ink);
-    background-color: var(--coral-tint);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-16);
     border-radius: var(--radius-control);
   }
 
   .task-card__tile--neutral {
-    background-color: var(--wash);
+    background-color: var(--bone-50-alpha-06);
   }
 
   .task-card__tile--success {
-    color: var(--success-icon);
-    background-color: var(--success-tint);
+    color: var(--teal-400);
+    background-color: var(--teal-400-alpha-28);
   }
 
-  /* --error-text is --error in light and ink in dark, as the canvas's error
-     tile is. */
+  /* The error tile keeps a Bone glyph over the translucent Rose fill. */
   .task-card__tile--error {
-    color: var(--error-text);
-    background-color: var(--error-tint);
+    color: var(--bone-50);
+    background-color: var(--rose-400-alpha-24);
   }
 
   .task-card__head h1 {
     min-inline-size: 0;
     margin: 0;
     padding-block-start: var(--space-0-5);
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-5);
     font-weight: var(--weight-bold);
     line-height: var(--leading-5);
@@ -251,7 +250,7 @@ const lineIsOutcome = outcome && notice === null;
   .task-card__line {
     margin: 0;
     margin-block-start: var(--space-2);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
@@ -275,7 +274,7 @@ const lineIsOutcome = outcome && notice === null;
 
   .task :global(.task-card__form h2) {
     margin: 0;
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-3);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-3);
@@ -284,7 +283,7 @@ const lineIsOutcome = outcome && notice === null;
 
   .task :global(.task-card__form h2 + p) {
     margin-block-start: calc(-1 * var(--space-1-5));
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
@@ -369,7 +368,7 @@ const lineIsOutcome = outcome && notice === null;
        position as drawn. */
     margin-block-end: var(--check-target-offset);
     padding-block-end: calc(-1 * var(--check-target-offset));
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     cursor: pointer;
@@ -383,7 +382,7 @@ const lineIsOutcome = outcome && notice === null;
   }
 
   .task :global(.task-card__choice--strong) {
-    color: var(--ink);
+    color: var(--bone-50);
     font-weight: var(--weight-medium);
   }
 
@@ -418,8 +417,8 @@ const lineIsOutcome = outcome && notice === null;
     inline-size: var(--check-size);
     block-size: var(--check-size);
     color: transparent;
-    background-color: var(--surface);
-    border: var(--border-check) solid var(--field);
+    background-color: var(--ink-800);
+    border: var(--border-check) solid var(--ash-500);
     border-radius: var(--radius-check);
     pointer-events: none;
     transition-property: background-color, border-color, box-shadow;
@@ -438,17 +437,17 @@ const lineIsOutcome = outcome && notice === null;
 
   .task :global(.task-card__choice:hover .task-card__box),
   .task :global(.task-card__option:hover .task-card__box) {
-    border-color: var(--ink);
+    border-color: var(--bone-50);
   }
 
   .task :global(input:checked + .task-card__box) {
-    color: var(--paper);
-    background-color: var(--ink);
-    border-color: var(--ink);
+    color: var(--bone-50);
+    background-color: var(--ink-700);
+    border-color: var(--ink-700);
   }
 
   .task :global(input:focus-visible + .task-card__box) {
-    border-color: var(--coral);
+    border-color: var(--crimson-rose-400);
     outline: var(--focus-width) solid transparent;
     box-shadow: var(--ring-focus);
   }
@@ -485,8 +484,8 @@ const lineIsOutcome = outcome && notice === null;
     column-gap: var(--space-1-5);
     align-items: center;
     padding: var(--space-1-5) var(--space-2);
-    color: var(--ink);
-    background-color: var(--surface);
+    color: var(--bone-50);
+    background-color: var(--ink-800);
     border-radius: var(--radius-control);
     box-shadow: var(--inset-line);
     cursor: pointer;
@@ -502,7 +501,7 @@ const lineIsOutcome = outcome && notice === null;
   }
 
   .task :global(.task-card__option:has(input:checked)) {
-    background-color: var(--well);
+    background-color: var(--ink-900);
     box-shadow: var(--inset-selected);
   }
 
@@ -520,7 +519,7 @@ const lineIsOutcome = outcome && notice === null;
     display: flex;
     gap: var(--space-1);
     align-items: flex-start;
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     line-height: var(--leading-1);
   }
@@ -609,8 +608,8 @@ const lineIsOutcome = outcome && notice === null;
     place-items: center;
     inline-size: calc(var(--space-10) + var(--space-4));
     block-size: calc(var(--space-10) + var(--space-4));
-    color: var(--ink);
-    background-color: var(--surface);
+    color: var(--bone-50);
+    background-color: var(--ink-800);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-mock);
   }
@@ -621,11 +620,11 @@ const lineIsOutcome = outcome && notice === null;
   }
 
   .task-picture__tile--success {
-    color: var(--success-icon);
+    color: var(--teal-400);
   }
 
   .task-picture__tile--error {
-    color: var(--error-text);
+    color: var(--bone-50);
   }
 
   @media (min-width: 48rem) {

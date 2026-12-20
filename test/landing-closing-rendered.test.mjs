@@ -342,15 +342,16 @@ function resolveTokens(page) {
     const tokens = {
       panelGround: image('var(--panel-ground)'),
       display2: length('var(--text-display-2)'),
-      midnight: colour('midnight'),
-      midnightDeep: colour('midnight-deep'),
-      onMidnight: colour('on-midnight'),
-      onMidnight600: colour('on-midnight-600'),
-      coral: colour('coral'),
-      coralLift: colour('coral-lift'),
-      ink: colour('ink'),
-      ink600: colour('ink-600'),
-      surface: colour('surface'),
+      midnight: colour('ink-900'),
+      midnightDeep: colour('ink-900'),
+      onMidnight: colour('bone-50'),
+      onMidnight600: colour('bone-50-alpha-74'),
+      coral: colour('crimson-600'),
+      focus: colour('crimson-rose-400'),
+      coralLift: colour('crimson-rose-400'),
+      ink: colour('bone-50'),
+      ink600: colour('ash-300'),
+      surface: colour('ink-800'),
       card: shadow('var(--shadow-1)'),
       cardRaised: shadow('var(--shadow-2)'),
       shadowMock: shadow('var(--shadow-mock)'),
@@ -523,7 +524,7 @@ test('the trust row is absent and the FAQ email link has a visible focus state',
           };
         });
         assert.equal(focused.active, true, where);
-        assert.equal(focused.outline, `solid 2px ${tokens.coral}`, where);
+        assert.equal(focused.outline, `solid 2px ${tokens.focus}`, where);
         assert.equal(focused.offset, '2px', where);
         await page.evaluate(() => globalThis.document.activeElement.blur());
       }

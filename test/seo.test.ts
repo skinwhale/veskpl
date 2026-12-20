@@ -487,9 +487,9 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
       const rulesVersion = revision.pathname.split('/').at(-1);
       assert.ok(rulesVersion);
       const svg = socialCardSvg(revision.title, {
-        paper: '#fafafa',
-        ink: '#101014',
-        coral: '#e8654a',
+        paper: '#121012',
+        ink: '#f3eee7',
+        coral: '#9b1b30',
         font: 'Instrument Sans, sans-serif',
       });
       assert.match(
@@ -637,15 +637,15 @@ test('a missing page PNG serves the typed fallback through both rendered card la
 
 test('social card SVG escapes the page title and uses supplied token values', () => {
   const svg = socialCardSvg('A <clear> & honest title', {
-    paper: '#fafafa',
-    ink: '#101014',
-    coral: '#e8654a',
+    paper: '#121012',
+    ink: '#f3eee7',
+    coral: '#9b1b30',
     font: 'Instrument Sans, sans-serif',
   });
   assert.match(svg, /A &lt;clear&gt; &amp; honest/u);
   assert.match(svg, />title</u);
-  assert.match(svg, /fill="#fafafa"/u);
-  assert.match(svg, /fill="#e8654a"/u);
+  assert.match(svg, /fill="#121012"/u);
+  assert.match(svg, /fill="#9b1b30"/u);
   assert.match(svg, /font-family="Instrument Sans, sans-serif"/u);
   assert.doesNotMatch(svg, /<clear>/u);
 });

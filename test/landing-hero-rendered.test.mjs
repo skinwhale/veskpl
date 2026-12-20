@@ -735,9 +735,12 @@ function measureTextColumn(page) {
       return getComputedStyle(probe).getPropertyValue(property);
     };
     const tokens = {
-      midnight: resolve('color', 'var(--midnight)'),
+      midnight: resolve('color', 'var(--ink-900)'),
       shadowMock: resolve('box-shadow', 'var(--shadow-mock)'),
-      focusOutline: resolve('outline', 'var(--focus-width) solid var(--coral)'),
+      focusOutline: resolve(
+        'outline',
+        'var(--focus-width) solid var(--crimson-rose-400)',
+      ),
     };
     probe.remove();
     const form = getComputedStyle(

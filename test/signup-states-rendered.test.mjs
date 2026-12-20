@@ -881,19 +881,19 @@ function resolveTokens(page) {
       return getComputedStyle(probe).boxShadow;
     };
     const tokens = {
-      ink: colour('ink'),
-      ink600: colour('ink-600'),
-      wash: colour('wash'),
-      line: colour('line'),
-      paper: colour('paper'),
-      well: colour('well'),
-      successIcon: colour('success-icon'),
-      surface: colour('surface'),
+      ink: colour('bone-50'),
+      ash300: colour('ash-300'),
+      wash: colour('bone-50-alpha-06'),
+      line: colour('ink-600'),
+      paper: colour('ink-900'),
+      well: colour('ink-900'),
+      successIcon: colour('teal-400'),
+      surface: colour('ink-800'),
       buttonTone: colour('button-tone'),
-      coral: colour('coral'),
-      coralTint: colour('coral-tint'),
-      error: colour('error'),
-      errorText: colour('error-text'),
+      coral: colour('crimson-rose-400'),
+      coralTint: colour('bone-50-alpha-16'),
+      error: colour('rose-400'),
+      errorText: colour('bone-50'),
       // E11.5-11j, rule-7 rewrite: the library's panels are E2, not E1.
       panel: shadow('var(--shadow-2)'),
       ring: shadow('var(--ring-focus)'),
@@ -993,7 +993,7 @@ async function assertDrawn(page, number, state, where, width) {
     assert.equal(css.note.background, tokens.wash, where);
     assert.equal(css.note.font, '14px/20px 500', where);
     assert.equal(css.note.color, tokens.ink, where);
-    assert.equal(css.noteIcon.color, tokens.ink600, where);
+    assert.equal(css.noteIcon.color, tokens.ash300, where);
     assert.equal(
       await page.locator('#join noscript > .signup-notice .icon--info').count(),
       1,
@@ -1027,7 +1027,7 @@ async function assertDrawn(page, number, state, where, width) {
     assert.equal(await button.isDisabled(), true, where);
     assert.equal(await button.textContent(), state.label, where);
     assert.equal(css.button.background, tokens.coralTint, where);
-    assert.equal(css.button.color, tokens.ink600, where);
+    assert.equal(css.button.color, tokens.ash300, where);
     assert.equal(css.button.shadow, 'none', where);
   }
   if (state.spinner) {
@@ -1035,7 +1035,7 @@ async function assertDrawn(page, number, state, where, width) {
     // colour with a clear segment, not ink-300 with an ink top.
     assert.deepEqual(
       css.spinner.borders,
-      [tokens.ink600, 'rgba(0, 0, 0, 0)', tokens.ink600, tokens.ink600],
+      [tokens.ash300, 'rgba(0, 0, 0, 0)', tokens.ash300, tokens.ash300],
       where,
     );
     assert.deepEqual(css.spinner.borderWidths, Array(4).fill('2px'), where);
@@ -1073,7 +1073,7 @@ async function assertDrawn(page, number, state, where, width) {
     assert.equal(css.heading.font, '24px/32px 600', where);
     assert.equal(css.heading.letterSpacing, '-0.24px', where);
     assert.equal(css.body.font, '16px/24px 400', where);
-    assert.equal(css.body.color, tokens.ink600, where);
+    assert.equal(css.body.color, tokens.ash300, where);
     const icon = state.paused ? '.icon--pause' : '.icon--mail';
     assert.equal(
       await page
@@ -1126,7 +1126,7 @@ async function assertDrawn(page, number, state, where, width) {
     // midnight-deep in dark, Hero.dc.html), with an ink-600 mail icon.
     assert.equal(css.address.background, tokens.well, where);
     assert.equal(css.address.color, tokens.ink, where);
-    assert.equal(css.addressIcon.color, tokens.ink600, where);
+    assert.equal(css.addressIcon.color, tokens.ash300, where);
     assert.equal(
       await page.locator('#join [data-success-address] .icon--mail').count(),
       1,
@@ -1158,9 +1158,9 @@ async function assertDrawn(page, number, state, where, width) {
         where,
       );
       assert.equal(css.resent.font, '14px/20px 400', where);
-      assert.equal(css.resent.color, tokens.ink600, where);
+      assert.equal(css.resent.color, tokens.ash300, where);
       // E11.5-11m named rewrite (founder-authorised 2026-11-07): the canvas's
-      // check-circle, not check (Hero.dc.html), in --success-icon.
+      // check-circle, not check (Hero.dc.html), in --teal-400.
       assert.equal(
         await page
           .locator('#join [data-resend-status] .icon--check-circle')
