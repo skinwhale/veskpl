@@ -155,6 +155,10 @@ async function boot(context: TestContext, raw?: string) {
   if (raw !== undefined) {
     await mkdir(join(root, 'config'));
     await writeFile(join(root, 'config/campaign.json'), raw);
+    await writeFile(
+      join(root, 'config/comparison.json'),
+      await readFile(new URL('../config/comparison.json', import.meta.url)),
+    );
   }
 
   // Import the app's boot module in a fresh process without running its unrelated

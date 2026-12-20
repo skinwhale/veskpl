@@ -199,7 +199,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-139 | Trust strip | NEW | — | [mock-up 02], [BG §1.4] | E5-03 |
 | CI-140 | How joining works | NEW | — | [mock-up 03], [BP §8.4] | E5-04 |
 | CI-141 | Built for traders who sell | NEW | — | [mock-up 04], [BG §1.4] | E5-05 |
-| CI-142 | Comparison engine (net payout by marketplace and price) | NEW | Dated, sourced, best-case | [note], [BP §2.3, §8.6], [BG §7.5] | E4-11 |
+| CI-142 | Comparison engine (net payout by marketplace and price) | NEW | Dated, sourced, best-case. Implemented with server-side presets and typed-price calculations. | [note], [BP §2.3, §8.6], [BG §7.5] | E4-11 |
 | CI-143 | Comparison section (replaces the mock-up's calculator) | NEW | Compact, one competitor at a time | [note], [mock-up 05] | E5-06 |
 | CI-144 | Giveaway 1 section | NEW | — | [mock-up 06], [note] | E5-07 |
 | CI-145 | Referral program and Giveaway 2 section | NEW | — | [mock-up 07], [note] | E5-08 |

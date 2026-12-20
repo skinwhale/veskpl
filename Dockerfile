@@ -27,6 +27,7 @@ COPY scripts/ci/weekly-notes-check.ts ./scripts/ci/weekly-notes-check.ts
 COPY scripts/forbidden-copy.json ./scripts/forbidden-copy.json
 COPY config/partner-code-blocklist.json config/utm-convention.json config/languages.json ./config/
 COPY config/campaign.json ./config/campaign.json
+COPY config/comparison.json ./config/comparison.json
 RUN npm run build
 
 FROM dependencies AS production-dependencies
@@ -46,6 +47,8 @@ COPY --chown=node:node --from=build /app/dist ./dist
 COPY --chown=node:node --from=build /app/src/server/config.ts ./src/server/config.ts
 COPY --chown=node:node --from=build /app/src/server/settings ./src/server/settings
 COPY --chown=node:node --from=build /app/config/campaign.json ./config/campaign.json
+COPY --chown=node:node --from=build /app/src/server/comparison ./src/server/comparison
+COPY --chown=node:node --from=build /app/config/comparison.json ./config/comparison.json
 COPY --chown=node:node --from=build /app/src/server/db ./src/server/db
 COPY --chown=node:node --from=build /app/src/server/email ./src/server/email
 COPY --chown=node:node --from=build /app/src/server/subscriber ./src/server/subscriber

@@ -58,6 +58,7 @@ async function buildFixture(changeContent) {
     );
     for (const input of [
       'config/campaign.json',
+      'config/comparison.json',
 
       'config/languages.json',
 
