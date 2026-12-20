@@ -35,7 +35,7 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 | Trust-ledger tables | The checked-in schema has no Trust Ledger table. E2-02 drops no database objects. | E2-02 |
 | `audit_log` | Retire six legacy export and freeze actions. Existing rows, append-only permissions and `handoff.final_reminders_queued` are retained. | E2-08 |
 | `fraud_flag` | Signals keyed by SteamID64 per OQ-33 | E8-02 |
-| DSR structures | Include `member_session` and Steam columns | E4-01, E4-02 |
+| DSR structures | Include `member_session` and Steam columns (E4-02's Scope in; E4-01 item 3) | E4-02 |
 
 ### Referral reward removal
 
