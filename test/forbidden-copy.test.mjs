@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  scanBuiltForbiddenCopy,
-  scanForbiddenCopy,
-} from '../scripts/ci/security-gates.mjs';
+import { scanForbiddenCopy } from '../scripts/ci/security-gates.mjs';
 import {
   STEAM_API_KEY_WARNING,
   VERIFY_EXACT_URL,
@@ -77,7 +82,7 @@ for (const { term, replacement } of policy.entries) {
   });
 }
 
-test('the source scan checks all shared modules and skips unapproved paths', () => {
+test('the source scan checks all eligible tracked paths and skips unapproved paths', async () => {
   const approved = new Set(policy.approvedPaths);
   for (const path of [
     ...sharedPaths,
@@ -85,6 +90,25 @@ test('the source scan checks all shared modules and skips unapproved paths', () 
   ]) {
     assert.ok(approved.has(path), path);
   }
+  const sources = await Promise.all(
+    sourcePaths.map(async (path) => ({
+      path,
+      content: await readFile(join(root, path), 'utf8'),
+    })),
+  );
+  const matchingPaths = new Set(
+    scanForbiddenCopy(sources, {
+      ...policy,
+      approvedPaths: [...policy.approvedPaths, ...sourcePaths],
+    }).map((issue) => issue.path),
+  );
+  assert.deepEqual(
+    sourcePaths.filter(
+      (path) => !matchingPaths.has(path) && !approved.has(path),
+    ),
+    [],
+    'Clean tracked sources missing from approvedPaths',
+  );
   assert.deepEqual(
     scanForbiddenCopy(
       [
@@ -115,25 +139,66 @@ test('the local check and PR build both scan HTML after building', async () => {
   assert.ok(build.includes(`- run: npm run build\n      - run: ${command}`));
 });
 
-test('the built HTML scan requires output and scans nested HTML regardless of source approval', async (t) => {
+test('the built HTML CLI requires output and rejects forbidden copy in nested HTML', async (t) => {
   const fixture = await mkdtemp(join(tmpdir(), 'velskins-forbidden-copy-'));
   t.after(() => rm(fixture, { recursive: true, force: true }));
-  await mkdir(join(fixture, 'scripts'));
+  await cp(join(root, 'scripts/ci'), join(fixture, 'scripts/ci'), {
+    recursive: true,
+  });
+  await symlink(join(root, 'node_modules'), join(fixture, 'node_modules'));
   await writeFile(join(fixture, policyPath), JSON.stringify(policy));
-  assert.match(
-    (await scanBuiltForbiddenCopy(fixture))[0].message,
-    /no built HTML found/u,
-  );
+  const run = () =>
+    spawnSync(
+      process.execPath,
+      ['scripts/ci/security-gates.mjs', '--built-html'],
+      {
+        cwd: fixture,
+        encoding: 'utf8',
+      },
+    );
+
   await mkdir(join(fixture, 'dist/client/nested'), { recursive: true });
   await writeFile(join(fixture, 'dist/client/nested/ignore.txt'), 'Valstara');
   const path = 'dist/client/nested/index.html';
-  await writeFile(join(fixture, path), '<p>Better prices</p>');
-  assert.deepEqual(await scanBuiltForbiddenCopy(fixture), []);
-  await writeFile(join(fixture, path), '<p>No JACKPOT</p>');
-  assert.deepEqual(
-    (await scanBuiltForbiddenCopy(fixture)).map((issue) => issue.path),
-    [path],
-  );
+  await t.test('a plain forbidden word fails', async () => {
+    await writeFile(join(fixture, path), '<p>No JACKPOT</p>');
+    const result = run();
+    assert.equal(result.status, 1, result.stdout || result.stderr);
+    assert.match(
+      result.stderr,
+      /\[forbidden-copy\] dist\/client\/nested\/index\.html: forbidden copy "jackpot"/u,
+    );
+  });
+  for (const [name, html] of [
+    ['character entities', '<p>No w&#105;n&nbsp;big</p>'],
+    ['inline markup', '<p>No <strong>win</strong> <em>big</em></p>'],
+    ['markup inside a word', '<p>No w<span>in</span> b<em>ig</em></p>'],
+  ]) {
+    await t.test(name, async () => {
+      await writeFile(join(fixture, path), html);
+      const result = run();
+      assert.equal(result.status, 1, result.stdout || result.stderr);
+      assert.match(
+        result.stderr,
+        /\[forbidden-copy\] dist\/client\/nested\/index\.html: forbidden copy "win big"/u,
+      );
+    });
+  }
+  await t.test('adjacent blocks and longer words pass', async () => {
+    await writeFile(
+      join(fixture, path),
+      '<p>win</p><p>big</p><p>jack<span>pots</span></p>',
+    );
+    const result = run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Built HTML copy scan passed/u);
+  });
+  await t.test('missing HTML fails', async () => {
+    await rm(join(fixture, path));
+    const result = run();
+    assert.equal(result.status, 1, result.stdout || result.stderr);
+    assert.match(result.stderr, /no built HTML found/u);
+  });
 });
 
 test('the two required sign-in phrases each have one definition in the copy layer', async () => {

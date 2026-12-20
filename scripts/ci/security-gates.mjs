@@ -1,4 +1,5 @@
 import { parse, teardown } from '@astrojs/compiler';
+import { DomUtils, parseDocument } from 'htmlparser2';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { glob, lstat, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -496,6 +497,40 @@ function scanVendorBoundary(files) {
 
 const forbiddenCopyPolicy = 'scripts/forbidden-copy.json';
 const builtHtmlGlob = 'dist/client/**/*.html';
+const htmlTextBoundaries = new Set(
+  (
+    'address article aside blockquote body caption dd details dialog div dl dt ' +
+    'fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup ' +
+    'hr html legend li main menu nav ol p pre search section summary table ' +
+    'tbody td th thead tfoot title tr ul'
+  ).split(' '),
+);
+
+function decodedHtmlText(html) {
+  const parts = [];
+  function collect(node) {
+    if (DomUtils.isText(node)) {
+      parts.push(node.data);
+      return;
+    }
+    if (
+      !DomUtils.hasChildren(node) ||
+      node.type === 'script' ||
+      node.type === 'style' ||
+      node.name === 'template'
+    ) {
+      return;
+    }
+    if (node.name === 'br') parts.push(' ');
+    // Inline tags add no space. Block boundaries keep independent text apart.
+    const boundary = htmlTextBoundaries.has(node.name);
+    if (boundary) parts.push('\0');
+    for (const child of node.children) collect(child);
+    if (boundary) parts.push('\0');
+  }
+  collect(parseDocument(html));
+  return parts.join('').replace(/\s+/gu, ' ');
+}
 
 export function scanForbiddenCopy(files, policy, { builtHtml = false } = {}) {
   const issues = [];
@@ -567,7 +602,8 @@ export async function scanBuiltForbiddenCopy(root = projectRoot) {
   const files = [];
   for await (const path of glob(builtHtmlGlob, { cwd: root })) {
     if (!(await lstat(resolve(root, path))).isFile()) continue;
-    files.push({ path, content: await readFile(resolve(root, path), 'utf8') });
+    const html = await readFile(resolve(root, path), 'utf8');
+    files.push({ path, content: `${html}\0${decodedHtmlText(html)}` });
   }
   if (files.length === 0) {
     return [issue('forbidden-copy', builtHtmlGlob, 'no built HTML found')];
