@@ -652,18 +652,41 @@ test('self-hosted brand fonts have metric fallbacks and tabular-figure contract'
       `${filename} must ship`,
     );
   }
-  assert.match(
-    source,
-    /font-family: 'Schibsted Grotesk Fallback'[\s\S]*size-adjust:[\s\S]*ascent-override:[\s\S]*descent-override:[\s\S]*line-gap-override:/u,
+  const css = source.replace(/\/\*[\s\S]*?\*\//gu, '');
+  const faces = [...css.matchAll(/@font-face\s*\{([^}]+)\}/gu)].map(
+    ([, block]) =>
+      new Map(
+        cssDeclarations(block).map(({ property, value }) => [property, value]),
+      ),
   );
-  assert.match(
-    source,
-    /font-family: 'IBM Plex Sans Fallback'[\s\S]*size-adjust:[\s\S]*ascent-override:[\s\S]*descent-override:[\s\S]*line-gap-override:/u,
-  );
-  assert.match(
-    source,
-    /font-family: 'IBM Plex Mono Fallback'[\s\S]*size-adjust:[\s\S]*ascent-override:[\s\S]*descent-override:[\s\S]*line-gap-override:/u,
-  );
+  for (const [family, weights] of [
+    ['Schibsted Grotesk Fallback', ['600', '700']],
+    ['IBM Plex Sans Fallback', ['400', '500', '600']],
+    ['IBM Plex Mono Fallback', ['400 500']],
+  ]) {
+    const fallbackFaces = faces.filter(
+      (face) => face.get('font-family') === `'${family}'`,
+    );
+    assert.deepEqual(
+      fallbackFaces.map((face) => face.get('font-weight')).sort(),
+      weights,
+      family,
+    );
+    for (const face of fallbackFaces) {
+      for (const descriptor of [
+        'size-adjust',
+        'ascent-override',
+        'descent-override',
+        'line-gap-override',
+      ]) {
+        assert.match(
+          face.get(descriptor) ?? '',
+          /^\d+(?:\.\d+)?%$/u,
+          `${family} ${face.get('font-weight')} must declare ${descriptor}`,
+        );
+      }
+    }
+  }
   assert.match(
     source,
     /\.tabular-figure\s*\{[\s\S]*font-family: var\(--font-mono\);[\s\S]*font-variant-numeric: tabular-nums;/u,

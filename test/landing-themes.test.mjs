@@ -240,6 +240,40 @@ test('the landing page renders every section, under a light and a dark browser p
   assert.equal(backgroundsByTheme.light, backgroundsByTheme.dark);
 });
 
+test('rendered landing, leaderboard and document headings use display tracking', async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await stubTurnstileScript(page);
+    for (const [path, selector] of [
+      ['/', '#landing-title'],
+      ['/leaderboard', '.leaderboard-panel h2'],
+      ['/privacy', '.document__prose h2'],
+    ]) {
+      const response = await page.goto(browserOrigin + path);
+      assert.ok(response?.ok(), path);
+      const headings = page.locator(selector);
+      assert.ok((await headings.count()) > 0, `${path} ${selector}`);
+      for (const heading of await headings.all()) {
+        const { size, spacing, label } = await heading.evaluate((node) => {
+          const style = globalThis.getComputedStyle(node);
+          return {
+            size: Number.parseFloat(style.fontSize),
+            spacing: Number.parseFloat(style.letterSpacing),
+            label: node.textContent.trim(),
+          };
+        });
+        assert.ok(
+          Math.abs(spacing - size * -0.025) < 0.001,
+          `${path} ${label}: expected ${size * -0.025}px, got ${spacing}px`,
+        );
+      }
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('the ref-less landing response varies only by flag generation while ref bypasses', async () => {
   const cacheable = await globalThis.fetch(hostOrigin, {
     headers: { 'CF-IPCountry': 'SE' },
