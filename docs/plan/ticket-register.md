@@ -35,33 +35,33 @@
 | 13 | GATE-1 | QA gate 1 — E1 + E2 | E1 + E2 | done | auto |
 | 14 | E3-01 | Crimson Ledger design tokens | Epic E3 — Brand foundation | done | auto |
 | 15 | E3-02 | Self-hosted Schibsted Grotesk, IBM Plex Sans and IBM Plex Mono | Epic E3 — Brand foundation | done | auto |
-| 16 | E3-04 | The Velskins copy layer, forbidden words and required phrases | Epic E3 — Brand foundation | todo | auto |
-| 17 | E3-05 | Interface primitives restyled to Crimson Ledger | Epic E3 — Brand foundation | todo | auto |
-| 18 | E4-01 | Steam OpenID sign-in and the member session | Epic E4 — Content and flows | todo | auto |
-| 19 | E4-02 | Membership keyed by SteamID64, with the e-mail step and double opt-in | Epic E4 — Content and flows | todo | auto |
-| 20 | E4-04 | Referral codes in the main platform's format | Epic E4 — Content and flows | done | auto |
-| 21 | E4-05 | Attribution by SteamID64: first touch, immutable | Epic E4 — Content and flows | todo | auto |
-| 22 | E4-10 | One launch date and the countdown | Epic E4 — Content and flows | done | auto |
-| 23 | E4-11 | The comparison engine: net payout by marketplace and price | Epic E4 — Content and flows | done | auto |
-| 24 | GATE-2 | QA gate 2 — E3 + E4 | E3 + E4 | todo | auto |
-| 25 | E5-01 | Shell: header, navigation and footer | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 26 | E5-02 | Hero: launch line, countdown, calls to action and the "What you keep" card | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 27 | E5-06 | Comparison section | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 28 | E5-12 | FAQ | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 29 | E5-14 | Member page `/me` | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 30 | E5-16 | Rules, legal placeholder, error, verify and unsubscribe pages | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 31 | GATE-3 | QA gate 3 — E5 | E5 | todo | auto |
-| 32 | E6-01 | Contract schemas, validator and fixtures | Epic E6 — Export contract | todo | auto |
-| 33 | E7-01 | E-mail layout, senders and suppression, rebranded | Epic E7 — E-mails | todo | auto |
-| 34 | E7-02 | Verification, reminder and welcome e-mails | Epic E7 — E-mails | todo | auto |
-| 35 | E7-03 | The weekly campaign update | Epic E7 — E-mails | todo | auto |
-| 36 | E7-04 | The launch announcement e-mail | Epic E7 — E-mails | todo | auto |
-| 37 | E8-01 | Admin for members, referrals and exports | Epic E8 — Admin | todo | auto |
-| 38 | GATE-4 | QA gate 4 — E6 + E7 + E8 | E6 + E7 + E8 | todo | auto |
-| 39 | E9-01 | Funnel analytics for the Velskins joining flow | Epic E9 — Analytics and SEO | todo | auto |
-| 40 | E9-02 | Titles, sitemaps, social cards and `llms.txt` | Epic E9 — Analytics and SEO | todo | auto |
-| 41 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | todo | auto |
-| 42 | E2-07 | Apply the language decision to the language layer | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 16 | E2-07 | Apply the language decision to the language layer | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 17 | E3-04 | The Velskins copy layer, forbidden words and required phrases | Epic E3 — Brand foundation | todo | auto |
+| 18 | E3-05 | Interface primitives restyled to Crimson Ledger | Epic E3 — Brand foundation | todo | auto |
+| 19 | E4-01 | Steam OpenID sign-in and the member session | Epic E4 — Content and flows | todo | auto |
+| 20 | E4-02 | Membership keyed by SteamID64, with the e-mail step and double opt-in | Epic E4 — Content and flows | todo | auto |
+| 21 | E4-04 | Referral codes in the main platform's format | Epic E4 — Content and flows | done | auto |
+| 22 | E4-05 | Attribution by SteamID64: first touch, immutable | Epic E4 — Content and flows | todo | auto |
+| 23 | E4-10 | One launch date and the countdown | Epic E4 — Content and flows | done | auto |
+| 24 | E4-11 | The comparison engine: net payout by marketplace and price | Epic E4 — Content and flows | done | auto |
+| 25 | GATE-2 | QA gate 2 — E3 + E4 | E3 + E4 | todo | auto |
+| 26 | E5-01 | Shell: header, navigation and footer | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 27 | E5-02 | Hero: launch line, countdown, calls to action and the "What you keep" card | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 28 | E5-06 | Comparison section | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 29 | E5-12 | FAQ | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 30 | E5-14 | Member page `/me` | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 31 | E5-16 | Rules, legal placeholder, error, verify and unsubscribe pages | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 32 | GATE-3 | QA gate 3 — E5 | E5 | todo | auto |
+| 33 | E6-01 | Contract schemas, validator and fixtures | Epic E6 — Export contract | todo | auto |
+| 34 | E7-01 | E-mail layout, senders and suppression, rebranded | Epic E7 — E-mails | todo | auto |
+| 35 | E7-02 | Verification, reminder and welcome e-mails | Epic E7 — E-mails | todo | auto |
+| 36 | E7-03 | The weekly campaign update | Epic E7 — E-mails | todo | auto |
+| 37 | E7-04 | The launch announcement e-mail | Epic E7 — E-mails | todo | auto |
+| 38 | E8-01 | Admin for members, referrals and exports | Epic E8 — Admin | todo | auto |
+| 39 | GATE-4 | QA gate 4 — E6 + E7 + E8 | E6 + E7 + E8 | todo | auto |
+| 40 | E9-01 | Funnel analytics for the Velskins joining flow | Epic E9 — Analytics and SEO | todo | auto |
+| 41 | E9-02 | Titles, sitemaps, social cards and `llms.txt` | Epic E9 — Analytics and SEO | todo | auto |
+| 42 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | todo | auto |
 | 43 | E3-03 | Logo mark, favicon and touch icon | Epic E3 — Brand foundation | todo | auto |
 | 44 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | todo | auto |
 | 45 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | todo | auto |
