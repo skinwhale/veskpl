@@ -1,0 +1,111 @@
+---
+import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
+import { pageCopy } from '../server/languages/copy.ts';
+import { formatLanguageDate } from '../server/languages/locale.ts';
+import type { PageLanguage } from '../server/languages/routes.ts';
+import { getLaunchCountdown } from '../server/settings/index.ts';
+import { countdownParts, countdownUnits } from './countdown.ts';
+
+interface Props {
+  pageLanguage?: PageLanguage;
+  clock?: () => number;
+}
+
+const { pageLanguage, clock } = Astro.props;
+const launch = getLaunchCountdown(clock);
+const remaining = launch && countdownParts(launch.remainingMilliseconds);
+const {
+  landingCopy: { countdown },
+} = pageCopy(pageLanguage, 'landing', {
+  landingCopy: englishLandingCopy,
+});
+
+const launchDate =
+  launch &&
+  formatLanguageDate(pageLanguage?.language ?? 'en', launch.at, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZoneName: 'short',
+  });
+---
+
+{
+  launch && (
+    <velskins-countdown data-launch-at={launch.at}>
+      {remaining && launchDate && (
+        <div data-countdown-running>
+          <dl class="countdown-values" aria-hidden="true">
+            {countdownUnits.map((unit) => (
+              <div class="countdown-unit">
+                <dt>{countdown[unit]}</dt>
+                <dd class="tabular-figure" data-countdown-value={unit}>
+                  {remaining[unit]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <time class="countdown-alternative" datetime={launch.at}>
+            {countdown.launchingOn(launchDate)}
+          </time>
+        </div>
+      )}
+      <p data-countdown-live hidden={remaining !== null}>
+        {launch.marketplaceUrl ? (
+          <a href={launch.marketplaceUrl}>{countdown.live}</a>
+        ) : (
+          countdown.live
+        )}
+      </p>
+    </velskins-countdown>
+  )
+}
+
+<script>
+  import { registerCountdown } from './countdown.ts';
+
+  registerCountdown();
+</script>
+
+<style>
+  velskins-countdown {
+    display: inline-block;
+  }
+
+  .countdown-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-2);
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-control);
+    background: var(--ink-800);
+  }
+
+  .countdown-unit {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+  }
+
+  .countdown-unit dt {
+    color: var(--ash-300);
+  }
+
+  .countdown-unit dd {
+    margin: 0;
+  }
+
+  .countdown-alternative {
+    position: absolute;
+    inline-size: var(--border-thin);
+    block-size: var(--border-thin);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

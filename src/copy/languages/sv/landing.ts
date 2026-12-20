@@ -12,6 +12,15 @@ export const landingCopy = {
     headingWithoutOffers: 'Abonnemang och AI-verktyg till lägre pris',
     note: 'Gratis att gå med. Du behöver inget betalkort.',
   },
+  // FOUNDER-INPUT P-010
+  countdown: {
+    days: 'Dagar',
+    hours: 'Timmar',
+    minutes: 'Minuter',
+    seconds: 'Sekunder',
+    live: 'Velskins är live',
+    launchingOn: (date: string) => `Lansering den ${date}`,
+  },
   form: {
     label: 'E-postadress',
     placeholder: 'du@example.com',

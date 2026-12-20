@@ -29,6 +29,7 @@
   "test/container-owner.test.mjs": 27.2,
   "test/content-pipeline.test.mjs": 4.7,
   "test/copy-layer.test.mjs": 2.5,
+  "test/countdown.test.mjs": 3.6,
   "test/cross-site-form-guard.test.mjs": 0.9,
   "test/db.test.ts": 14.7,
   "test/deploy.test.mjs": 111.5,

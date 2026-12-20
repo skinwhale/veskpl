@@ -90,9 +90,9 @@ Sections in this order. Each subsection gives: mock-up screen, ticket, purpose, 
 - **Content:** eyebrow pills "Launching July 2027" and "Peer-to-peer CS2 marketplace"; `<h1>` "A CS2 marketplace that shows its numbers." (BG §9.2 option A); subline "1.8% to sell. Payout times published. Launching July 2027." (BG §9.2) followed by "Peer-to-peer trading built in Europe for people who sell." — the second sentence is subject to the claims audit E10-03; countdown; primary button "Join the waitlist" and secondary "Sign in with Steam"; the line "Verify the exact URL: velskins.com · We will never ask for your Steam API key." (BG §2.5, §6.8).
 - **"What you keep" card** (right column, mock-up 01): a receipt at the example price. Rows: List at · Seller fee (1.8% target) · Net proceeds · Bank withdrawal (0.5% target) · In your bank. Values computed server-side from `comparison.defaultPriceMinor` and `fees.sellerFeeBps` / `fees.withdrawalFeeBps` (bigint minor units, rounding as E4-11 defines). Footnote "Fee figures are targets until confirmed with our payment providers. No buyer fee." Mock-up's €500 is placeholder.
 - **Item render:** `hero.imagePath` (PL-OQ-19). Not set → no image; the receipt card stays in the right column on a neutral graphite panel.
-- **Countdown:** days / hours / minutes / seconds to `launch.at` (PL-OQ-03). Not set → the countdown is not rendered and "Launching July 2027" stands alone. After `launch.at` → replaced by "Velskins is live" with a link to `site.marketplaceUrl` (hidden until set). Server renders the initial values; the island updates each second; without JavaScript the server value stays. Labels under the digits: Days, Hours, Minutes, Seconds.
+- **Countdown:** days / hours / minutes / seconds to `launch.at` (PL-OQ-03). When the setting is empty, "Launching July 2027" stands alone. At and after `launch.at`, the island shows "Velskins is live" and links it to `site.marketplaceUrl` when configured. The server renders the initial values, labels and the static text alternative "Launching on {date}" in the page language. The island starts updating once per second on its first intersection with the viewport, or immediately in browsers without IntersectionObserver. Without JavaScript the server values stay.
 - **Responsive:** one column below `lg`; the receipt card moves under the buttons; the image is hidden below `md`.
-- **Copy keys:** `landing.hero.*`, `landing.keepCard.*`, `landing.countdown.*`.
+- **Copy keys:** `landing.hero.*`, `landing.keepCard.*`, `landing.countdown.{days,hours,minutes,seconds,live,launchingOn}`.
 
 ### 4.3 Trust strip — mock-up 02, ticket E5-03 (blocked: PL-OQ-12 a)
 
@@ -254,7 +254,7 @@ Removed routes (E2): `/prices/**`, `/price-index/**`, `/trust-ledger`, `/legit`,
 | Chip (neutral, verified, pending, error) | `ui/chip.astro` | — | Verified = teal, pending = amber, error = rose + icon (BG §6.1) |
 | Card | `ui/card.astro` | default, rarity edge | Rarity edge 3 px (BG §6.5) |
 | Field / input / checkbox / select | `ui/field.astro` etc. | default, focus, invalid, disabled | Label always visible; error text linked by `aria-describedby` |
-| Countdown (island) | `src/islands/Countdown.astro` | running, not configured, ended | §4.2 |
+| Countdown (island) | `src/islands/Countdown.astro` | running, not configured, live | Server values and a static text alternative. Updates start on first visibility (§4.2). |
 | Join block (island) | `src/islands/JoinBlock.astro` | §4.4 table | Replaces `SignupForm` |
 | Comparison (island) | `src/islands/Comparison.astro` | default, invalid price, competitor unavailable, not configured | §4.6 |
 | Copy-link button (island) | `src/islands/CopyLink.astro` | idle, copied (announced), failed | Falls back to a selectable field |
