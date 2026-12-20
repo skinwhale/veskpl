@@ -9,13 +9,7 @@ import {
 } from '../../copy/marketing.ts';
 import { sourceBucket } from '../../server/analytics/funnel.ts';
 import { createAnalyticsService } from '../../server/analytics/service.ts';
-import { signupCopy as englishSignupCopy } from '../../copy/signup.ts';
-import { pageCopy } from '../../server/languages/copy.ts';
-import {
-  readFormLanguage,
-  readFormLanguageWithoutFlags,
-} from '../../server/languages/form-copy.ts';
-import type { PageLanguage } from '../../server/languages/routes.ts';
+import { signupCopy } from '../../copy/signup.ts';
 import { getConfig } from '../../server/config.ts';
 import { DatabaseUnavailableError } from '../../server/db/errors.ts';
 import { createFraudFlagRepository } from '../../server/db/fraud-flag.ts';
@@ -82,9 +76,7 @@ export const signupErrorCatalogue = {
 
 export type SignupErrorCode = keyof typeof signupErrorCatalogue;
 
-function errorMessages(
-  signupCopy: typeof englishSignupCopy,
-): Record<SignupErrorCode, string> {
+function errorMessages(): Record<SignupErrorCode, string> {
   return {
     blocked_domain: signupCopy.blockedDomain,
     invalid_input: signupCopy.invalidInput,
@@ -97,15 +89,6 @@ function errorMessages(
 }
 
 export interface SignupRouteDependencies {
-  readonly language?: (form: FormData) => Promise<PageLanguage | undefined>;
-  /**
-   * E12-06: the language of a request turned away by the waiting room. It
-   * runs before Turnstile, so it must not read the flag store; `language`
-   * checks the `site.languages` flag and is used only after Turnstile.
-   */
-  readonly turnedAwayLanguage?: (
-    form: FormData,
-  ) => Promise<PageLanguage | undefined>;
   readonly onRejected?: (reason: SignupErrorCode) => void;
   readonly isSignupEnabled: () => Promise<boolean>;
   /**
@@ -198,12 +181,11 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
 function errorResponse(
   code: SignupErrorCode,
   retryAfterSeconds: number | undefined,
-  signupCopy: typeof englishSignupCopy,
 ): Response {
   const message =
     code === 'rate_limited' && retryAfterSeconds !== undefined
       ? signupCopy.rateLimitedWait(Math.ceil(retryAfterSeconds / 60))
-      : errorMessages(signupCopy)[code];
+      : errorMessages()[code];
   const response = jsonResponse(signupErrorCatalogue[code], {
     error: { code, message },
   });
@@ -282,14 +264,13 @@ export function createSignupRoute(
     (() => Number(process.hrtime.bigint() / 1_000_000n));
   const sleep = dependencies.sleep ?? systemSleep;
   return async ({ clientAddress, request }) => {
-    let signupCopy = englishSignupCopy;
     const rejected = (reason: SignupErrorCode, retryAfterSeconds?: number) => {
       try {
         dependencies.onRejected?.(reason);
       } catch {
         /* Analytics is best-effort. */
       }
-      return errorResponse(reason, retryAfterSeconds, signupCopy);
+      return errorResponse(reason, retryAfterSeconds);
     };
     let formData: FormData;
     try {
@@ -307,11 +288,6 @@ export function createSignupRoute(
       dependencies.admit ?? (() => signupAdmissionGate().enter())
     )();
     if (release === null) {
-      signupCopy = pageCopy(
-        await dependencies.turnedAwayLanguage?.(formData),
-        'signup',
-        { signupCopy: englishSignupCopy },
-      ).signupCopy;
       return rejected('unavailable', signupAdmission.retryAfterSeconds);
     }
     let admitted: AdmittedResult;
@@ -336,7 +312,6 @@ export function createSignupRoute(
     clientAddress: string | undefined,
     request: Request,
   ): Promise<AdmittedResult> {
-    let signupCopy = englishSignupCopy;
     const rejected = (
       reason: SignupErrorCode,
       retryAfterSeconds?: number,
@@ -347,7 +322,7 @@ export function createSignupRoute(
         /* Analytics is best-effort. */
       }
       return {
-        response: errorResponse(reason, retryAfterSeconds, signupCopy),
+        response: errorResponse(reason, retryAfterSeconds),
       };
     };
     const dependencyRejection = (error: unknown): AdmittedResult =>
@@ -364,10 +339,6 @@ export function createSignupRoute(
       typeof turnstileToken === 'string' && turnstileToken !== ''
         ? await dependencies.verifyTurnstile(turnstileToken)
         : 'rejected';
-    const language = await dependencies.language?.(formData);
-    signupCopy = pageCopy(language, 'signup', {
-      signupCopy: englishSignupCopy,
-    }).signupCopy;
     if (challenge === 'rejected') {
       return rejected('challenge_failed');
     }
@@ -462,7 +433,6 @@ export function createSignupRoute(
     try {
       outcome = await dependencies.signup({
         email: body.email,
-        ...(language === undefined ? {} : { language: language.language }),
         marketingOptInVersion: body.marketingOptInVersion,
         referralCode: referral.code,
         referralMethod: referral.method,
@@ -540,8 +510,6 @@ function defaultDependencies(): SignupRouteDependencies {
   const config = getConfig();
   const analytics = createAnalyticsService();
   return {
-    turnedAwayLanguage: readFormLanguageWithoutFlags,
-    language: readFormLanguage,
     onRejected: (reason) => {
       void analytics
         .track('signup_rejected', { reason_code: reason })

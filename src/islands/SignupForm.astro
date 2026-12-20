@@ -5,25 +5,10 @@ import Field from '../components/field.astro';
 import Icon from '../components/icon.astro';
 import Input from '../components/input.astro';
 import TextLink from '../components/text-link.astro';
-import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
-import {
-  signupCopy as englishSignupCopy,
-  signupFormCopy as englishSignupFormCopy,
-} from '../copy/signup.ts';
+import { landingCopy } from '../copy/landing.ts';
+import { signupCopy, signupFormCopy } from '../copy/signup.ts';
 import { getConfig, getGiveawayEntryPeriodStart } from '../server/config.ts';
 import { giveawayEntriesOpen } from '../server/giveaway/member-entry.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-import LanguageField from '../components/languages/language-field.astro';
-import { localPageHref } from '../server/languages/routes.ts';
-
-const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
-const { signupCopy, signupFormCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'signup',
-  { signupCopy: englishSignupCopy, signupFormCopy: englishSignupFormCopy },
-);
 
 interface Props {
   signedReferralCapture: string | null;
@@ -59,7 +44,6 @@ const ageForm = ageThirteen ? signupFormCopy.ageThirteen : null;
 // open, its own age line, "no purchase necessary" and rules link still show.
 const showDisclosure = ageForm !== null || giveawayEnabled;
 const marketingCopy = ageForm?.marketing ?? signupFormCopy.marketing;
-const language = Astro.locals.pageLanguage?.language ?? 'en';
 const offerGiveawayBox =
   ageForm !== null &&
   giveawayEnabled &&
@@ -71,24 +55,7 @@ const offerGiveawayBox =
 const turnstileSiteKey = getConfig().turnstileSiteKey;
 ---
 
-<valstara-signup-form
-  data-sitekey={turnstileSiteKey}
-  data-variant={variant}
-  data-email-required={language === 'en'
-    ? undefined
-    : signupFormCopy.emailRequired}
-  data-challenge-pending={language === 'en'
-    ? undefined
-    : signupFormCopy.challengePending}
-  data-challenge-unavailable={language === 'en'
-    ? undefined
-    : signupFormCopy.challengeUnavailable}
-  data-submitting={language === 'en' ? undefined : signupFormCopy.submitting}
-  data-connection={language === 'en' ? undefined : signupFormCopy.connection}
-  data-referral-unavailable={language === 'en'
-    ? undefined
-    : signupCopy.referralUnavailable}
->
+<valstara-signup-form data-sitekey={turnstileSiteKey} data-variant={variant}>
   {
     /*
     The form states from StatesDesktop.dc.html and StatesPhone.dc.html
@@ -120,7 +87,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     style="--enter-index: 3"
   >
     <form action="/api/signup" method="post">
-      <LanguageField />
       <p
         class="signup-notice signup-notice--error"
         data-form-error
@@ -177,12 +143,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
               <>
                 {signupFormCopy.giveawayAgeStatement}{' '}
                 {signupFormCopy.freeEntryDisclosure}{' '}
-                <TextLink
-                  href={localPageHref(
-                    Astro.locals.pageLanguage,
-                    '/giveaway/rules',
-                  )}
-                >
+                <TextLink href={'/giveaway/rules'}>
                   {signupFormCopy.giveawayRulesLink}
                 </TextLink>
                 {signupFormCopy.giveawayRulesLinkEnd}
@@ -430,12 +391,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
                   <>
                     {signupFormCopy.giveawayAgeStatement}{' '}
                     {signupFormCopy.freeEntryDisclosure}{' '}
-                    <TextLink
-                      href={localPageHref(
-                        Astro.locals.pageLanguage,
-                        '/giveaway/rules',
-                      )}
-                    >
+                    <TextLink href={'/giveaway/rules'}>
                       {signupFormCopy.giveawayRulesLink}
                     </TextLink>
                     {signupFormCopy.giveawayRulesLinkEnd}
@@ -1038,7 +994,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       const values = {
         email: this.#fieldValue('.signup-email'),
       };
-      const errors = collectClientErrors(values, this.dataset.emailRequired);
+      const errors = collectClientErrors(values);
       this.#renderFieldErrors(errors);
       if (errors.length > 0) {
         if (this.#entryPoint === 'dock')
@@ -1051,10 +1007,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
 
       // Make sure the challenge is running even if the visitor never fired an
       // input event (e.g. autofill straight to submit).
-      this.#setInFlight(
-        true,
-        this.dataset.challengePending ?? signupFormCopy.challengePending,
-      );
+      this.#setInFlight(true, signupFormCopy.challengePending);
       try {
         const token = await this.#startTurnstile();
         if (token === '' || this.#tokenInput?.value === '') {
@@ -1062,10 +1015,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
         }
         await this.#send();
       } catch {
-        this.#showFormError(
-          this.dataset.challengeUnavailable ??
-            signupFormCopy.challengeUnavailable,
-        );
+        this.#showFormError(signupFormCopy.challengeUnavailable);
         this.#setInFlight(false);
         this.#signedUpEmail = '';
       }
@@ -1103,10 +1053,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       if (status === 'pending') {
         const note = this.querySelector<HTMLElement>('[data-signup-note]');
         if (note !== null)
-          note.hidden =
-            record.message !==
-            (this.dataset.referralUnavailable ??
-              signupCopy.referralUnavailable);
+          note.hidden = record.message !== signupCopy.referralUnavailable;
         this.#showSuccess();
         return;
       }
@@ -1145,7 +1092,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     #messageOf(value: unknown): string {
       return typeof value === 'string' && value !== ''
         ? value
-        : (this.dataset.connection ?? signupFormCopy.connection);
+        : signupFormCopy.connection;
     }
 
     #fieldValue(selector: string): string {
@@ -1158,7 +1105,7 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
 
     #setInFlight(
       inFlight: boolean,
-      message: string = this.dataset.submitting ?? signupFormCopy.submitting,
+      message: string = signupFormCopy.submitting,
     ): void {
       this.#inFlight = inFlight;
       if (this.#submit !== null) this.#submit.disabled = inFlight;
@@ -1479,8 +1426,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
       try {
         const token = await this.#startTurnstile();
         const body = new FormData();
-        const language = new FormData(this.#form).get('language');
-        if (typeof language === 'string') body.set('language', language);
         body.set('email', this.#signedUpEmail);
         body.set('turnstile_token', token);
         const response = await fetch('/api/resend-verification', {

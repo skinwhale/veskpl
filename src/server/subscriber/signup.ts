@@ -1,4 +1,3 @@
-import type { SiteLanguage } from '../languages/config.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
@@ -55,7 +54,6 @@ export type SignupOutcome =
   | { readonly kind: 'blocked_domain' };
 
 export interface SignupInput {
-  readonly language?: SiteLanguage;
   readonly email: string;
   readonly marketingOptInVersion?: string | null;
   readonly referralCode?: string | null;

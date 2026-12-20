@@ -1,7 +1,0 @@
-// removed by E2-07
-
-| Subject | `partnersCopy.email.approved.subject` | Your Valstara partner application is approved | Din partneransökan till Valstara är godkänd |
-| Preheader | `partnersCopy.email.approved.preheader` | Your partner contract is the next step. | Nästa steg är ditt partneravtal. |
-| Body | `partnersCopy.email.approved.firstLine` | Your partner application is approved. | Din partneransökan är godkänd. |
-| Body | `partnersCopy.email.approved.body` | Your contract will arrive by email from signfree.io shortly. Your code and link go live once your signed contract is recorded, and we will email you when they do. | Ditt avtal kommer snart via mejl från signfree.io. Din kod och länk aktiveras när ditt underskrivna avtal har registrerats, och vi mejlar dig när det sker. |
-| Body | `partnersCopy.email.approved.action` | Read about the partner programme | Läs om partnerprogrammet |

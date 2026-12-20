@@ -17,12 +17,10 @@ export const inputPaths = [
   'astro.config.mjs',
   'config/campaign.json',
   'config/comparison.json',
-  'config/languages.json',
   'package.json',
   'package-lock.json',
   'tsconfig.json',
   'scripts/ci/seo-build-check.ts',
-  'scripts/ci/language-check.ts',
   // E11.7-16: the partner announcements check runs before the build, with the
   // forbidden-copy list.
   'scripts/ci/partner-announcements-check.ts',
@@ -185,8 +183,6 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const { checkTranslationSources } = await import('./language-check.ts');
-  await checkTranslationSources(projectRoot);
   const { built } = await ensureAppBuild();
   console.log(
     built

@@ -1,8 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { AppConfig } from '../config.ts';
-import { createCampaignFlagRepository } from '../db/campaign-flags.ts';
-import { campaignFlagRegistry } from '../flags/registry.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
 import { createSharedLeaderboardSnapshotStore } from '../leaderboard/persisted.ts';
@@ -25,7 +23,6 @@ import {
   partnerApplicationRenderers,
   partnerInviteRenderer,
 } from '../partner/templates.ts';
-import { dispatchEmailLanguage } from './language.ts';
 import { createResendProvider } from './providers/resend.ts';
 import type { BrevoContactProvider } from './providers/brevo.ts';
 import { createTransactionalTemplateData } from './transactional-template-data.ts';
@@ -54,7 +51,6 @@ export function createResendDispatcher(
     readonly isWeeklyNoteEnabled?: () => Promise<boolean>;
   },
 ) {
-  const flags = createCampaignFlagRepository(database);
   return createEmailService(database, {
     clock,
     tokenSecret: config.emailTokenSecret,
@@ -136,11 +132,6 @@ export function createResendDispatcher(
             ]
           : []),
       ]),
-    renderLanguage: (template) =>
-      dispatchEmailLanguage(template, async () => {
-        const [flag] = await flags.list(['site.languages']);
-        return flag?.enabled ?? campaignFlagRegistry['site.languages'];
-      }),
     isBroadcastEnabled: broadcast?.isEnabled ?? (async () => false),
     operatorTask: async ({ emailSendId, code, provider }) => {
       await alerts.send({

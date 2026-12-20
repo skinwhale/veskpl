@@ -1,6 +1,0 @@
-// removed by E2-07
-
-| Subject | `emailCopy.receipt.subject` | Your Valstara giveaway entry receipt | Votre reçu de participation au jeu-concours Valstara |
-| Preheader | `emailCopy.receipt.preheader` | Your entries and the rules version that governs them. | Vos participations et la version du règlement qui s'y applique. |
-| Body | `emailCopy.receipt.firstLine` | Your giveaway entries are recorded. | Vos participations au jeu-concours sont enregistrées. |
-| Body | `emailCopy.receipt.count` | `` (entries: number, version: string) => `You have ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.` `` | `` (entries: number, version: string) => `Vous avez ${entries} ${entries > 1 ? 'participations' : 'participation'} selon la version ${version} du règlement.` `` |

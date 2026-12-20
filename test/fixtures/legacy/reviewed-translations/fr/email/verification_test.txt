@@ -1,7 +1,0 @@
-// removed by E2-07
-
-| Subject | `emailCopy.verify.subject` | Verify your Valstara email address | Confirmez votre adresse e-mail pour Valstara |
-| Preheader | `emailCopy.verify.preheader` | Confirm your email address to join the waitlist. | Confirmez votre adresse e-mail pour rejoindre la liste d'attente. |
-| Body | `emailCopy.verify.firstLine` | Verify your Valstara email address. | Confirmez votre adresse e-mail pour Valstara. |
-| Body | `emailCopy.verify.body` | Use the link below to confirm your place on the waitlist. | Utilisez le lien ci-dessous pour confirmer votre place sur la liste d'attente. |
-| Body | `emailCopy.verify.action` | Verify email address | Confirmer mon adresse e-mail |

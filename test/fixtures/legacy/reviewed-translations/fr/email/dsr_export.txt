@@ -1,8 +1,0 @@
-// removed by E2-07
-
-| Subject | `dsrCopy.export.subject` | Your data export link | Votre lien pour télécharger vos données |
-| Preheader | `dsrCopy.export.preheader` | Confirm your request to download your data. | Confirmez votre demande de téléchargement de vos données. |
-| Body | `dsrCopy.export.heading` | Download your data | Télécharger vos données |
-| Body | `dsrCopy.export.body` | Confirm to download the data held about your waitlist record. | Confirmez pour télécharger les données que nous détenons sur votre inscription à la liste d'attente. |
-| Body | `dsrCopy.export.button` | Download my data | Télécharger mes données |
-| Body | `dsrCopy.emailBody` | Use this link to confirm your request. It is valid for 24 hours. If you did not request it, no action is needed. | Utilisez ce lien pour confirmer votre demande. Il est valable 24 heures. Si vous n'avez rien demandé, vous n'avez rien à faire. |

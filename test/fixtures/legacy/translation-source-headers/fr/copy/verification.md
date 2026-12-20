@@ -1,1 +1,0 @@
-- Source: `src/copy/verification.ts` (English blob `68f259f0441c9a55e70683d2b8bbec0521f1a8b4`)

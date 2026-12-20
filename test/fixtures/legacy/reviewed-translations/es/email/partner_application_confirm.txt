@@ -1,7 +1,0 @@
-// removed by E2-07
-
-| Subject | `partnersCopy.email.confirm.subject` | Confirm your Valstara partner application | Confirma tu solicitud de partner de Valstara |
-| Preheader | `partnersCopy.email.confirm.preheader` | Confirm your email address to send your application. | Confirma tu dirección de email para enviar tu solicitud. |
-| Body | `partnersCopy.email.confirm.firstLine` | Confirm your Valstara partner application. | Confirma tu solicitud de partner de Valstara. |
-| Body | `partnersCopy.email.confirm.body` | Use the link below to confirm your email address. Your application counts once you do, and confirming also joins the Valstara waitlist. If you did not apply, ignore this email. | Usa el enlace de abajo para confirmar tu dirección de email. Tu solicitud cuenta en cuanto lo hagas, y al confirmar también te unes a la lista de espera de Valstara. Si no has enviado ninguna solicitud, ignora este email. |
-| Body | `partnersCopy.email.confirm.action` | Confirm application | Confirmar mi solicitud |

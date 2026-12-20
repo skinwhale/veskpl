@@ -4,17 +4,12 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import test, { after, before, describe } from 'node:test';
+import test from 'node:test';
 import { chromium } from 'playwright';
-import axe from 'axe-core';
-import { languagePath, languageRoute } from '../src/server/languages/routes.ts';
-import { publishedLanguages } from '../src/server/languages/config.ts';
-import { fixtureLanguage } from './helpers/language-fixture.mjs';
 import { Pool } from 'pg';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
-import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { inPool } from './helpers/rendered-site.mjs';
 import {
@@ -349,20 +344,11 @@ async function crawl(
   origin,
   path,
   storageMutation,
-  {
-    serverError = false,
-    notFound = notFoundPaths.has(path),
-    auditLanguage = false,
-  } = {},
+  { serverError = false, notFound = notFoundPaths.has(path) } = {},
 ) {
   const pageUrl = new URL(`http://valstara.test${path}`);
-  const language = languageRoute(pageUrl.pathname);
-  const englishUrl = new URL(pageUrl);
-  if (language !== null) englishUrl.pathname = language.path;
-  const pathname = englishUrl.pathname;
-  const expectedForms = serverError
-    ? 0
-    : expectedProtectedFormCount(englishUrl);
+  const pathname = pageUrl.pathname;
+  const expectedForms = serverError ? 0 : expectedProtectedFormCount(pageUrl);
   const page = await browser.newPage();
   const requests = [];
   const turnstileResponses = [];
@@ -635,9 +621,7 @@ async function crawl(
       );
       assert.equal(
         await page
-          .locator(
-            `a[href="${languagePath(language?.language ?? 'en', '/partners/apply?operation=dashboard-recovery')}"]`,
-          )
+          .locator('a[href="/partners/apply?operation=dashboard-recovery"]')
           .count(),
         1,
       );
@@ -775,43 +759,6 @@ async function crawl(
         [],
         `${path} without a protected form accessed browser storage`,
       );
-    }
-    if (auditLanguage && language !== null) {
-      assert.equal(
-        await page.locator('html').getAttribute('lang'),
-        language.language,
-        path,
-      );
-      const menu = page.locator('button[popovertarget="site-language-menu"]');
-      const initialRequests = requests.length;
-      await menu.click();
-      assert.ok(
-        await page
-          .locator('#site-language-menu a[aria-current="page"]')
-          .isVisible(),
-        path,
-      );
-      assert.equal(
-        requests.length,
-        initialRequests,
-        `${path} loaded a resource when the menu opened`,
-      );
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.addScriptTag({ content: axe.source });
-      const violations = await page.evaluate(async () =>
-        (
-          await globalThis.axe.run(globalThis.document, {
-            runOnly: {
-              type: 'tag',
-              values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-            },
-          })
-        ).violations.map((violation) => ({
-          id: violation.id,
-          nodes: violation.nodes.map((node) => node.target),
-        })),
-      );
-      assert.deepEqual(violations, [], path);
     }
     return { path, status: response.status(), offOrigin };
   } finally {
@@ -1005,131 +952,3 @@ test(
     }
   },
 );
-
-// E11.10-04: the language crawl. Each language is its own test with its own
-// budget: one test for all of them ran 450–580 s of a 600 s budget in CI,
-// most of it fourteen fixture-site builds and a fixed five-second Turnstile
-// settle on every protected page, and timed out once for no code reason
-// (2026-12-10). Every page, language and assertion is the same; the tests
-// share one browser and one seeded database.
-const languageFixtures = [
-  { name: 'language fixture', fixture: true, code: fixtureLanguage },
-  { name: 'German', fixture: 'german', code: 'de' },
-  { name: 'French', fixture: 'french', code: 'fr' },
-  { name: 'Polish', fixture: 'polish', code: 'pl' },
-  { name: 'Swedish', fixture: 'swedish', code: 'sv' },
-  { name: 'Italian', fixture: 'italian', code: 'it' },
-  { name: 'Spanish', fixture: 'spanish', code: 'es' },
-];
-
-describe('E11.10-04 crawls each page kind in the fixture and published languages and checks axe', () => {
-  const shared = {};
-  let releaseDatabase;
-  let databaseClosed;
-
-  const crawlLanguages = async (origin, codes, pages) => {
-    const visited = [];
-    for (const code of codes) {
-      const localizedPages = await inPool(pages, 4, async (path) => {
-        const localized = languagePath(code, path);
-        const observation = await crawl(
-          shared.remote.browser,
-          origin,
-          localized,
-          undefined,
-          { auditLanguage: true },
-        );
-        assert.equal(observation.status, 200, localized);
-        return localized;
-      });
-      visited.push(...localizedPages);
-    }
-    return visited;
-  };
-
-  before(
-    async () => {
-      const { routes } = await sourcePagePaths();
-      shared.remote = await startBrowser();
-      // withDatabase keeps its database for as long as its callback runs, so
-      // the callback seeds, hands the database to the tests and waits for
-      // after() to release it.
-      await new Promise((resolve, reject) => {
-        databaseClosed = withDatabase(async (database, databaseUrl) => {
-          const tokens = await seedEmailLinkedPages(database);
-          await database.query(`INSERT INTO campaign_flag (key, enabled, updated_by)
-          VALUES ('site.languages', true, 'language-crawl')`);
-          await database.query(`UPDATE subscriber SET marketing_consent_at = '2026-11-01Z',
-          marketing_consent_source = 'signup', marketing_consent_version = 'v1'
-          WHERE email_normalised = 'privacy-owner@example.test'`);
-          const privatePages = new Map([
-            ['/me', `/me?t=${tokens.status}`],
-            ['/verify', `/verify?token=${tokens.verify}`],
-            ['/unsubscribe', `/unsubscribe?t=${tokens.unsubscribe}`],
-            [
-              '/giveaway/award',
-              `/giveaway/award?award=${tokens.awardId}&t=${tokens.status}`,
-            ],
-            [
-              '/partners/dashboard',
-              `/partners/dashboard?t=${tokens.dashboard}`,
-            ],
-          ]);
-          shared.databaseUrl = databaseUrl;
-          shared.documents = routes
-            .filter((path) => path !== '/404' && path !== '/500')
-            .map((path) => privatePages.get(path) ?? path);
-          await new Promise((release) => {
-            releaseDatabase = release;
-            resolve();
-          });
-        });
-        databaseClosed.catch(reject);
-      });
-    },
-    { timeout: 300_000 },
-  );
-
-  after(async () => {
-    try {
-      // A setup that failed before seeding has already reported its error.
-      if (releaseDatabase !== undefined) {
-        releaseDatabase();
-        await databaseClosed;
-      }
-    } finally {
-      await shared.remote?.close();
-    }
-  });
-
-  for (const language of languageFixtures) {
-    test(
-      `E11.10-04 crawls each page kind in the ${language.name} site (${language.code}) and checks axe`,
-      { timeout: 300_000 },
-      async () => {
-        const site = await priceFixtureSite({
-          languageFixture: language.fixture,
-        });
-        await withServer(
-          shared.databaseUrl,
-          (origin) => crawlLanguages(origin, [language.code], shared.documents),
-          site.root,
-        );
-      },
-    );
-  }
-
-  for (const code of publishedLanguages) {
-    test(
-      `E11.10-04 crawls each page kind in published language ${code} on the repository's build and checks axe`,
-      { timeout: 300_000 },
-      async () => {
-        await ensureAppBuild();
-        const pages = shared.documents;
-        await withServer(shared.databaseUrl, (origin) =>
-          crawlLanguages(origin, [code], pages),
-        );
-      },
-    );
-  }
-});

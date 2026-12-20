@@ -9,6 +9,10 @@ Status: authoritative for the **target** routes after the plan. Routes not liste
 3. No response carries another person's data (the leaderboard's chosen public names excepted, OQ-19), a position that leaks membership, a token, a full IP, or a vendor error body.
 4. Errors use the envelope `{ "error": { "code": "<code>", "message": "<copy-layer text>", "requestId": "<id>" } }` and the closed code set below.
 
+Responses use English. A legacy submission field named `language` or the retired `X-Valstara-Language` request header has no effect on the response.
+
+Responses use English. A legacy submission field named `language` or the retired `X-Valstara-Language` request header has no effect on the response.
+
 ## Closed code set
 
 | Code | HTTP | Meaning |

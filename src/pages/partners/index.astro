@@ -2,13 +2,8 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DocumentPage from '../../layouts/document-page.astro';
 import { partnerProgrammeContent } from '../../server/partner/programme-content.ts';
-import { languageDocument } from '../../server/languages/content.ts';
 
-const programme = languageDocument(
-  Astro.locals.pageLanguage,
-  'partner-programme.json',
-  partnerProgrammeContent,
-);
+const programme = partnerProgrammeContent;
 
 // E11.7-05: the public partner programme page. Its prose is the content file
 // `src/content/partner-programme.json`; the apply card sits beside it. Like

@@ -1,30 +1,17 @@
-import type { PageLanguage } from '../languages/routes.ts';
-import { pageCopy } from '../languages/copy.ts';
-import { memberStatusCopy as englishMemberStatusCopy } from '../../copy/member-status.ts';
+import { memberStatusCopy } from '../../copy/member-status.ts';
 import type { ReferralStatus } from './status.ts';
 
 /** Shared display values for the member page and transactional referral mail. */
-export function presentReferralStatus(
-  status: ReferralStatus,
-  pageLanguage?: PageLanguage,
-) {
-  const { memberStatusCopy } = pageCopy(pageLanguage, 'member-status', {
-    memberStatusCopy: englishMemberStatusCopy,
-  });
-  const language = pageLanguage?.language;
-  const number = (value: number) =>
-    language === undefined || language === 'en'
-      ? String(value)
-      : new Intl.NumberFormat(language).format(value);
+export function presentReferralStatus(status: ReferralStatus) {
   const values = {
     subscriberStatus:
       memberStatusCopy.authenticated.statusValues[status.subscriberStatus],
-    confirmedReferrals: number(status.confirmedReferrals),
+    confirmedReferrals: String(status.confirmedReferrals),
     ownRank:
       status.ownRank === null
         ? memberStatusCopy.authenticated.rankUnavailable
-        : number(status.ownRank),
-    giveawayEntries: number(status.giveawayEntries),
+        : String(status.ownRank),
+    giveawayEntries: String(status.giveawayEntries),
   };
   return {
     values,

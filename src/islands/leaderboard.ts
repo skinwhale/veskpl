@@ -9,20 +9,6 @@ export interface PublicLeaderboardEntry {
 export interface PublicLeaderboardSnapshot {
   readonly asOf: string;
   readonly entries: readonly PublicLeaderboardEntry[];
-  readonly presentation?: LeaderboardPresentation;
-}
-
-interface LeaderboardPresentation {
-  readonly rankLabel: string;
-  readonly timestamp: string;
-  readonly taken: string;
-  readonly age: string;
-  readonly rows: readonly {
-    readonly rank: string;
-    readonly handle: string;
-    readonly count: string;
-    readonly countLabel: string;
-  }[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -35,43 +21,6 @@ function isNonNegativeInteger(value: unknown): value is number {
 
 function isPositiveInteger(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) > 0;
-}
-
-function readPresentation(value: unknown, length: number) {
-  if (
-    !isRecord(value) ||
-    typeof value.rankLabel !== 'string' ||
-    typeof value.timestamp !== 'string' ||
-    typeof value.taken !== 'string' ||
-    typeof value.age !== 'string' ||
-    !Array.isArray(value.rows) ||
-    value.rows.length !== length
-  )
-    return undefined;
-  const rows: LeaderboardPresentation['rows'][number][] = [];
-  for (const row of value.rows) {
-    if (
-      !isRecord(row) ||
-      typeof row.rank !== 'string' ||
-      typeof row.handle !== 'string' ||
-      typeof row.count !== 'string' ||
-      typeof row.countLabel !== 'string'
-    )
-      return undefined;
-    rows.push({
-      rank: row.rank,
-      handle: row.handle,
-      count: row.count,
-      countLabel: row.countLabel,
-    });
-  }
-  return {
-    rankLabel: value.rankLabel,
-    timestamp: value.timestamp,
-    taken: value.taken,
-    age: value.age,
-    rows,
-  };
 }
 
 export function parseLeaderboardSnapshot(
@@ -104,11 +53,9 @@ export function parseLeaderboardSnapshot(
     });
   }
 
-  const presentation = readPresentation(value.presentation, entries.length);
   return Object.freeze({
     asOf: value.as_of,
     entries: Object.freeze(entries),
-    ...(presentation === undefined ? {} : { presentation }),
   });
 }
 

@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Pool } from 'pg';
+
+import { memberStatusCopy } from '../src/copy/member-status.ts';
+import { signupCopy } from '../src/copy/signup.ts';
+import {
+  deriveEmailToken,
+  hashEmailToken,
+} from '../src/server/verification/token-derivation.ts';
+import { sourcePagePaths } from './helpers/page-inventory.mjs';
+import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
+import {
+  documentOf,
+  elements,
+  elementWith,
+  fetchRoutes,
+  projectRoot,
+  startRenderedSiteServer,
+} from './helpers/rendered-site.mjs';
+
+const retiredLanguages = ['de', 'es', 'fr', 'it', 'pl', 'sv'];
+
+test(
+  'E2-07 built pages and sitemaps serve English without language controls',
+  { timeout: 180_000 },
+  async (t) => {
+    const weeklySend = process.env.WEEKLY_SEND_UTC;
+    process.env.WEEKLY_SEND_UTC = '2@09:00';
+    t.after(() => {
+      if (weeklySend === undefined) delete process.env.WEEKLY_SEND_UTC;
+      else process.env.WEEKLY_SEND_UTC = weeklySend;
+    });
+    const app = await startRenderedSiteServer({
+      flags: {
+        'signup.enabled': true,
+        'member.dashboard': true,
+        'giveaway.open': true,
+        'partners.enabled': true,
+        'leaderboard.public': true,
+      },
+      turnstileFixture: true,
+    });
+    const owner = new Pool({ connectionString: app.ownerDatabaseUrl });
+    t.after(async () => {
+      await owner.end();
+      await app.dispose();
+    });
+
+    const memberId = randomUUID();
+    const tokenId = randomUUID();
+    const snapshotId = randomUUID();
+    const emailSecret = process.env.EMAIL_TOKEN_SECRET;
+    const statusToken = deriveEmailToken(tokenId, emailSecret);
+    await owner.query(
+      `INSERT INTO subscriber
+      (id, email, email_normalised, email_domain, status, verified_at, referral_code)
+      VALUES ($1, 'english-member@example.test', 'english-member@example.test',
+              'example.test', 'verified', '2026-12-05Z', 'ENGLSH234567')`,
+      [memberId],
+    );
+    await owner.query(
+      `INSERT INTO verification_token (id, subscriber_id, purpose, token_hash, expires_at)
+      VALUES ($1, $2, 'status', $3, '2099-01-01Z')`,
+      [tokenId, memberId, hashEmailToken(statusToken)],
+    );
+    await owner.query(
+      `INSERT INTO leaderboard_snapshot (id, as_of, entries)
+      VALUES ($1, '2026-12-05T09:00:00Z', $2::jsonb)`,
+      [
+        snapshotId,
+        JSON.stringify([
+          { rank: 1, display_handle: 'FixtureMbr01', confirmed_referrals: 3 },
+        ]),
+      ],
+    );
+    const partner = await seedPartnerDashboard(owner, memberId, emailSecret);
+    const origin = `http://127.0.0.1:${app.port}`;
+
+    async function responseAt(path, options) {
+      const response = await globalThis.fetch(origin + path, options);
+      const body = await response.json();
+      return {
+        status: response.status,
+        code: body.error?.code ?? body.status,
+        body,
+      };
+    }
+
+    function post(path, fields) {
+      return responseAt(path, {
+        method: 'POST',
+        headers: { Origin: origin },
+        body: new globalThis.URLSearchParams({
+          turnstile_token: 'fixture',
+          ...fields,
+        }),
+      });
+    }
+
+    await t.test(
+      'valid signup keeps the English status, code and body with a stale field',
+      async () => {
+        // The verified address below uses a deliverable domain, so both requests
+        // exercise the same signup path without queuing a send to a real address.
+        const email = `e207-${randomUUID()}@gmail.com`;
+        await owner.query(
+          `INSERT INTO subscriber
+        (id, email, email_normalised, email_domain, status, verified_at, referral_code)
+        VALUES ($1, $2, $2, 'gmail.com', 'verified', '2026-12-05Z', 'ENGLSH234568')`,
+          [randomUUID(), email],
+        );
+        const fields = { email };
+        const english = await post('/api/signup', fields);
+        assert.deepEqual(english, {
+          status: 200,
+          code: 'pending',
+          body: { status: 'pending', message: signupCopy.pending },
+        });
+        assert.deepEqual(
+          await post('/api/signup', { ...fields, language: 'de' }),
+          english,
+        );
+      },
+    );
+
+    await t.test(
+      'valid member marketing keeps the English status, code and body with a stale field',
+      async () => {
+        const path = '/api/me/marketing';
+        const fields = { t: statusToken, marketing: 'on' };
+        const english = await post(path, fields);
+        assert.deepEqual(english, {
+          status: 200,
+          code: 'accepted',
+          body: {
+            status: 'accepted',
+            message: memberStatusCopy.marketing.saved,
+          },
+        });
+        const consent = async () =>
+          (
+            await owner.query(
+              'SELECT marketing_consent_version FROM subscriber WHERE id = $1',
+              [memberId],
+            )
+          ).rows[0].marketing_consent_version;
+        const version = await consent();
+        assert.ok(version);
+        assert.equal(
+          (await post(path, { ...fields, marketing: 'off' })).status,
+          200,
+        );
+        assert.equal(await consent(), null);
+        assert.deepEqual(
+          await post(path, { ...fields, language: 'de' }),
+          english,
+        );
+        assert.equal(await consent(), version);
+      },
+    );
+
+    await t.test(
+      'a stale leaderboard header leaves the English snapshot response intact',
+      async () => {
+        const path = '/api/leaderboard';
+        let english = await responseAt(path);
+        for (
+          let attempt = 0;
+          english.status === 503 && attempt < 20;
+          attempt += 1
+        ) {
+          await delay(50);
+          english = await responseAt(path);
+        }
+        assert.equal(english.status, 200);
+        assert.deepEqual(english.body.entries, [
+          { confirmed_referrals: 3, display_handle: 'FixtureMbr01', rank: 1 },
+        ]);
+        assert.deepEqual(
+          await responseAt(path, {
+            headers: { 'X-Valstara-Language': 'de' },
+          }),
+          english,
+        );
+      },
+    );
+
+    await t.test(
+      'English routes render no alternates, language menu or language form control',
+      async () => {
+        const { routes } = await sourcePagePaths();
+        const paths = [
+          ...routes,
+          `/me?t=${statusToken}`,
+          `/partners/dashboard?t=${partner.token}`,
+        ];
+        const pages = await fetchRoutes(app.port, paths);
+        let forms = 0;
+        for (const [path, page] of pages) {
+          assert.match(
+            page.headers.get('content-type') ?? '',
+            /^text\/html\b/u,
+            path,
+          );
+          const document = documentOf(page.body);
+          assert.equal(elementWith(document, 'html')?.attribs.lang, 'en', path);
+          const languageElements = elements(
+            document,
+            (node) =>
+              Object.hasOwn(node.attribs, 'hreflang') ||
+              node.attribs.id === 'site-language-menu' ||
+              (['input', 'button', 'select', 'textarea'].includes(node.name) &&
+                node.attribs.name === 'language'),
+          );
+          assert.deepEqual(
+            languageElements.map(({ name, attribs }) => ({ name, attribs })),
+            [],
+            path,
+          );
+          forms += elements(document, (node) => node.name === 'form').length;
+        }
+        assert.ok(forms > 0);
+        assert.match(pages.get('/').body, /<form action="\/api\/signup"/u);
+        assert.match(
+          pages.get(`/me?t=${statusToken}`).body,
+          /action="\/api\/me\/marketing"/u,
+        );
+
+        const retired = retiredLanguages.flatMap((code) => [
+          ...routes.map((path) => `/${code}${path}`),
+          `/sitemaps/language/${code}.xml`,
+        ]);
+        for (const [path, page] of await fetchRoutes(app.port, retired)) {
+          assert.equal(page.status, 404, path);
+        }
+        const index = await fetchRoutes(app.port, ['/sitemap.xml']);
+        assert.match(index.get('/sitemap.xml').body, /\/sitemaps\/pages\.xml/u);
+        assert.doesNotMatch(
+          index.get('/sitemap.xml').body,
+          /\/sitemaps\/language\//u,
+        );
+      },
+    );
+  },
+);
+
+test('source and build inputs contain no translation loaders or language checks', async () => {
+  const languageLayer =
+    /(?:\/languages\/|languages\.json|language-check\.ts|checkTranslationSources|checkLanguageCompleteness|checkBuiltLanguageResponses|published-language-routes)/u;
+  for (const directory of ['src', 'config', 'scripts']) {
+    const files = await readdir(join(projectRoot, directory), {
+      recursive: true,
+    });
+    for (const path of files) {
+      assert.doesNotMatch(
+        path,
+        /(?:^|\/)languages\/|(?:^|\/)(?:languages\.json|language-check\.ts)$/u,
+      );
+      if (/\.(?:mjs|ts|astro|json)$/u.test(path)) {
+        assert.doesNotMatch(
+          await readFile(join(projectRoot, directory, path), 'utf8'),
+          languageLayer,
+          path,
+        );
+      }
+    }
+  }
+  for (const path of ['astro.config.mjs', 'Dockerfile', 'package.json']) {
+    assert.doesNotMatch(
+      await readFile(join(projectRoot, path), 'utf8'),
+      languageLayer,
+      path,
+    );
+  }
+});

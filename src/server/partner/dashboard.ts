@@ -20,7 +20,6 @@ import {
   partnerConfirmationIpLimit,
 } from './config.ts';
 import { readPartnerLeaderboard } from './leaderboard.ts';
-import type { SiteLanguage } from '../languages/config.ts';
 
 export const displayNameMaxLength = 200;
 
@@ -163,12 +162,6 @@ class Rollback extends Error {
   }
 }
 
-function settingsSecret(secret: string, language: SiteLanguage): string {
-  return language === 'en'
-    ? secret
-    : deriveEmailToken(`partner_dashboard_language:${language}`, secret);
-}
-
 export function createPartnerDashboardService(
   database: DatabasePool,
   dependencies: DashboardDependencies,
@@ -177,7 +170,7 @@ export function createPartnerDashboardService(
   const clock = dependencies.clock ?? (() => new Date());
 
   return {
-    async read(bearer: string, language: SiteLanguage = 'en') {
+    async read(bearer: string) {
       if (!(await isEnabled())) return { kind: 'paused' } as const;
       if (!bearerShape.test(bearer)) return { kind: 'invalid' } as const;
 
@@ -195,12 +188,7 @@ export function createPartnerDashboardService(
       return {
         kind: 'authenticated',
         row,
-        settingsToken: signSettings(
-          row.id,
-          row.link_id,
-          row,
-          settingsSecret(tokenSecret, language),
-        ),
+        settingsToken: signSettings(row.id, row.link_id, row, tokenSecret),
         needsNameConfirmation,
         leaderboard: await readPartnerLeaderboard(database, row.id),
       } as const;
@@ -209,9 +197,8 @@ export function createPartnerDashboardService(
     async save(
       form: FormData,
       hashedPrefix: string | null,
-      language: SiteLanguage = 'en',
     ): Promise<DashboardSettingsOutcome> {
-      const secret = settingsSecret(tokenSecret, language);
+      const secret = tokenSecret;
       const token = form.get('settings_token');
       const claims =
         typeof token === 'string' && form.getAll('settings_token').length === 1

@@ -2,7 +2,7 @@
 import Button from '../components/button.astro';
 import Icon, { type IconName } from '../components/icon.astro';
 import TaskCard from '../layouts/task-card.astro';
-import { unsubscribeCopy as englishUnsubscribeCopy } from '../copy/unsubscribe.ts';
+import { unsubscribeCopy } from '../copy/unsubscribe.ts';
 import { createAnalyticsService } from '../server/analytics/service.ts';
 import type { EventProps } from '../server/analytics/registry.ts';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -14,12 +14,6 @@ import {
 } from '../server/email/unsubscribe.ts';
 import { hashedIpPrefix } from '../server/ratelimit/ip-prefix.ts';
 import { createUnsubscribeOperatorTaskTransport } from '../server/verification-rate/p1-webhook.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-import LanguageField from '../components/languages/language-field.astro';
-
-const { unsubscribeCopy } = pageCopy(Astro.locals.pageLanguage, 'unsubscribe', {
-  unsubscribeCopy: englishUnsubscribeCopy,
-});
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 Astro.response.headers.set('Referrer-Policy', 'no-referrer');
@@ -157,7 +151,6 @@ const view: {
     {
       view.state === 'unavailable' ? (
         <form class="task-card__form" method="post">
-          <LanguageField />
           <input type="hidden" name="t" value={submittedToken} />
           <div class="task-card__actions">
             <Button type="submit" name="intent" value={submittedIntent}>
@@ -168,7 +161,6 @@ const view: {
         </form>
       ) : view.state === 'confirm' ? (
         <form class="task-card__form" method="post">
-          <LanguageField />
           <input type="hidden" name="t" value={token} />
           <div class="task-card__actions">
             <Button type="submit" name="intent" value="message">

@@ -1,6 +1,0 @@
-// removed by E2-07
-
-| Subject | `partnerDashboardCopy.mail.subject` | Your new Valstara partner dashboard link | Dein neuer Link zum Partner-Dashboard von Valstara |
-| Preheader | `partnerDashboardCopy.mail.preheader` | Open your private partner dashboard. | Öffne dein privates Partner-Dashboard. |
-| Body | `partnerDashboardCopy.mail.body` | This private link is valid for 30 days. It replaces your previous dashboard link. | Dieser private Link ist 30 Tage gültig. Er ersetzt deinen bisherigen Dashboard-Link. |
-| Body | `partnerDashboardCopy.mail.action` | Open your partner dashboard | Dein Partner-Dashboard öffnen |

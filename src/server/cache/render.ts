@@ -1,6 +1,6 @@
+import { normalPagePath } from '../http/page-path.ts';
 import { campaignFlagRegistry } from '../flags/registry.ts';
 import type { Flag } from '../flags/types.ts';
-import { normalPagePath, type PageLanguage } from '../languages/routes.ts';
 import {
   referralPrefill,
   type ReferralCaptureService,
@@ -33,7 +33,6 @@ export interface RenderCacheReport {
 
 export interface RenderCacheLocals {
   renderCache?: RenderCacheReport;
-  pageLanguage?: PageLanguage;
 }
 
 interface CachedRender {
@@ -195,8 +194,6 @@ export async function serveCachedRender(
   if (field !== null && !signedFieldPattern.test(field)) return next();
   const key = [
     documentCache !== undefined ? path : route,
-    request.locals.pageLanguage?.language ?? 'en',
-    request.locals.pageLanguage?.published.join(',') ?? '',
     field === null ? 'plain' : 'field',
     request.url.searchParams.has('ref') ? 'ref' : 'no-ref',
     generation,

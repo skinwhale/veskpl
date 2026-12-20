@@ -1,1 +1,0 @@
-- Source: `src/content/giveaway-rules/VAL-GW-LAUNCH-20261001-r1.md` (English blob `6a5812bd0144fc061f6247f143bfcc84c374234f`)

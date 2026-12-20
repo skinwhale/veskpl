@@ -1,5 +1,5 @@
 ---
-import { memberStatusCopy as englishMemberStatusCopy } from '../copy/member-status.ts';
+import { memberStatusCopy } from '../copy/member-status.ts';
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
 import Checkbox from '../components/checkbox.astro';
@@ -18,7 +18,7 @@ import {
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
 import { createReferralService } from '../server/referral/service.ts';
 import { presentReferralStatus } from '../server/referral/status-presentation.ts';
-import { dsrCopy as englishDsrCopy } from '../copy/dsr.ts';
+import { dsrCopy } from '../copy/dsr.ts';
 import {
   createMarketingService,
   type MarketingGrantRequirement,
@@ -31,18 +31,6 @@ import {
   createStatusLinkService,
   type StatusLinkAuthentication,
 } from '../server/verification/status-link.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-import LanguageField from '../components/languages/language-field.astro';
-import { localPageHref } from '../server/languages/routes.ts';
-
-const { memberStatusCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'member-status',
-  { memberStatusCopy: englishMemberStatusCopy },
-);
-const { dsrCopy } = pageCopy(Astro.locals.pageLanguage, 'dsr', {
-  dsrCopy: englishDsrCopy,
-});
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
@@ -131,9 +119,7 @@ if (Astro.request.method === 'POST') {
   }
 }
 const dashboardView =
-  dashboardStatus === null
-    ? null
-    : presentReferralStatus(dashboardStatus, Astro.locals.pageLanguage);
+  dashboardStatus === null ? null : presentReferralStatus(dashboardStatus);
 // Every fact reads its figure from the one shared status presentation; the
 // keys only decide the order. Giveaway entries show only when there is at
 // least one (E11.5-11r decision 1).
@@ -366,7 +352,6 @@ const referralParts =
                   }
                   method="post"
                 >
-                  <LanguageField />
                   {/* E11.8-06: the same 18+ box as the 13+ signup form, for a
                       member who needs it and has not ticked it, while
                       entries are open. Entering changes nothing else. */}
@@ -387,12 +372,7 @@ const referralParts =
                     </Checkbox>
                     <p class="member-giveaway__rules">
                       {memberStatusCopy.giveaway.freeEntry}{' '}
-                      <TextLink
-                        href={localPageHref(
-                          Astro.locals.pageLanguage,
-                          '/giveaway/rules',
-                        )}
-                      >
+                      <TextLink href={'/giveaway/rules'}>
                         {memberStatusCopy.giveaway.rulesLink}
                       </TextLink>
                       {memberStatusCopy.giveaway.rulesLinkEnd}
@@ -444,7 +424,6 @@ const referralParts =
                 }
                 method="post"
               >
-                <LanguageField />
                 <h3>{memberStatusCopy.marketing.heading}</h3>
                 <div class="member-pref-switch">
                   <p>{marketingWording}</p>
@@ -608,7 +587,6 @@ const referralParts =
                 data-unavailable-message={memberStatusCopy.leave.unavailable}
                 method="post"
               >
-                <LanguageField />
                 <input name="t" type="hidden" value={token} />
                 <Button class="member-keep" type="submit" variant="secondary">
                   {memberStatusCopy.leave.submit}
@@ -692,7 +670,6 @@ const referralParts =
               ) : null}
               {!replacementRequested ? (
                 <form method="post" class="member-recovery">
-                  <LanguageField />
                   <noscript>
                     <div class="member-notice member-notice--info member-task__notice">
                       <Icon name="info" size="base" />

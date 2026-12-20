@@ -1,33 +1,25 @@
-import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
+import { landingCopy } from '../../copy/landing.ts';
 import type { GiveawayBoxPolicy } from '../giveaway/age-policy.ts';
 import type { RulesRevision } from '../giveaway/rules.ts';
-import { pageCopy } from '../languages/copy.ts';
-import { formatLanguageDate } from '../languages/locale.ts';
-import type { PageLanguage } from '../languages/routes.ts';
 import { getCampaignSettings } from '../settings/index.ts';
 
-function launchMonth(pageLanguage?: PageLanguage): string {
+function launchMonth(): string {
   const { month } = getCampaignSettings().launch;
-  return formatLanguageDate(pageLanguage?.language ?? 'en', `${month}-01`, {
+  return new Intl.DateTimeFormat('en', {
+    timeZone: 'UTC',
     month: 'long',
     year: 'numeric',
-  });
+  }).format(new Date(`${month}-01`));
 }
 
 /** The reassurance line above both signup forms. */
-export function landingHeroNote(pageLanguage?: PageLanguage): string {
-  const { landingCopy } = pageCopy(pageLanguage, 'landing', {
-    landingCopy: englishLandingCopy,
-  });
+export function landingHeroNote(): string {
   return landingCopy.hero.note;
 }
 
 /** The closing signup's launch line, from the configured public-launch date. */
-export function landingLaunchLine(pageLanguage?: PageLanguage): string {
-  const { landingCopy } = pageCopy(pageLanguage, 'landing', {
-    landingCopy: englishLandingCopy,
-  });
-  return landingCopy.final.launch(launchMonth(pageLanguage));
+export function landingLaunchLine(): string {
+  return landingCopy.final.launch(launchMonth());
 }
 
 export interface LandingFaqItem {
@@ -55,13 +47,7 @@ export interface LandingFaqState {
 /**
  * The launch month comes from campaign settings and the prizes from the current rules revision.
  */
-export function landingFaq(
-  state: LandingFaqState,
-  pageLanguage?: PageLanguage,
-): readonly LandingFaqItem[] {
-  const { landingCopy } = pageCopy(pageLanguage, 'landing', {
-    landingCopy: englishLandingCopy,
-  });
+export function landingFaq(state: LandingFaqState): readonly LandingFaqItem[] {
   const { questions, answers } = landingCopy.faq;
   if (state.giveawayOpen && state.rules === null) {
     throw new RangeError('The open giveaway requires its rules revision.');
@@ -74,7 +60,7 @@ export function landingFaq(
     answer,
   });
   return [
-    item(questions.launch, answers.launch(launchMonth(pageLanguage))),
+    item(questions.launch, answers.launch(launchMonth())),
     ...(state.giveawayOpen && state.rules !== null && state.boxPolicy !== null
       ? [
           item(

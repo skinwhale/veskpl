@@ -6,7 +6,6 @@ export const landingCacheVary = 'X-Velskins-Flag-Generation';
 
 export function landingFlagGeneration(flags: readonly Flag[]): string {
   const state = flags
-    .filter(({ key, enabled }) => key !== 'site.languages' || enabled)
     .map(({ enabled, key }) => `${key}:${enabled ? 1 : 0}`)
     .join('|');
   return createHash('sha256').update(state).digest('hex').slice(0, 16);

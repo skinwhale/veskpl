@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import {
   cp,
   mkdir,
@@ -15,9 +16,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { promisify } from 'node:util';
 import {
   checkRenderedHead,
-  checkRenderedLanguagePages,
   checkSeoBuild,
   collectSeoPages,
   generateOpenGraphImages,
@@ -41,144 +42,14 @@ import {
 } from '../src/server/seo.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import {
-  checkLanguagePairs,
-  languageAlternates,
-  type LanguageSearchPage,
-} from '../src/server/languages/search.ts';
-import {
   servedPageText,
   startRenderedSiteServer,
 } from './helpers/rendered-site.mjs';
-import { fixtureLanguage } from './helpers/language-fixture.mjs';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const digest = (image: Buffer) =>
   createHash('sha256').update(image).digest('hex');
-
-test('the alternate graph rejects a one-way link, a missing target and a wrong lang', () => {
-  const alternates = languageAlternates('/terms', ['de', 'fr']);
-  const pages: LanguageSearchPage[] = [
-    { href: canonicalUrl('/terms'), language: 'en', alternates },
-    { href: canonicalUrl('/de/terms'), language: 'de', alternates },
-    { href: canonicalUrl('/fr/terms'), language: 'fr', alternates },
-  ];
-  checkLanguagePairs(pages);
-  assert.throws(
-    () => checkLanguagePairs(pages.slice(0, 2)),
-    /Missing language page/u,
-  );
-  assert.throws(
-    () =>
-      checkLanguagePairs(
-        pages.map((page) =>
-          page.language === 'fr'
-            ? {
-                ...page,
-                alternates: alternates.filter((link) => link.language !== 'de'),
-              }
-            : page,
-        ),
-      ),
-    /Nonreciprocal language link/u,
-  );
-  assert.throws(
-    () =>
-      checkLanguagePairs(
-        pages.map((page) =>
-          page.language === 'de' ? { ...page, language: 'it' } : page,
-        ),
-      ),
-    /Wrong lang/u,
-  );
-});
-
-test('built language responses must have complete reciprocal alternates and the declared lang', async (t) => {
-  const { root } = await priceFixtureSite({ languageFixture: true });
-  const { port, dispose } = await startRenderedSiteServer({
-    root,
-    flags: { 'site.languages': true },
-  });
-  t.after(dispose);
-  const localized = `/${fixtureLanguage}/terms`;
-  const run = (mutate?: (html: string) => Response, at = localized) =>
-    checkRenderedLanguagePages(['/terms'], [fixtureLanguage], async (path) => {
-      const html = await servedPageText(port, path);
-      return path === at && mutate !== undefined
-        ? mutate(html)
-        : new Response(html);
-    });
-  await run();
-  await assert.rejects(
-    run(
-      (html) =>
-        new Response(
-          html.replace(/<link rel="alternate" hreflang="de"[^>]*>/u, ''),
-        ),
-      '/terms',
-    ),
-    /Nonreciprocal language link/u,
-  );
-  await assert.rejects(
-    run(() => new Response(null, { status: 404 })),
-    /Missing language page.*HTTP 404/u,
-  );
-  await assert.rejects(
-    run(
-      (html) =>
-        new Response(html.replace(`lang="${fixtureLanguage}"`, 'lang="fr"')),
-    ),
-    /Wrong lang/u,
-  );
-  await assert.rejects(
-    run(
-      (html) =>
-        new Response(
-          html.replace(canonicalUrl(localized), canonicalUrl('/de/missing')),
-        ),
-      '/terms',
-    ),
-    /Missing language page/u,
-  );
-});
-
-test('served localized pages reject duplicate metadata', async (t) => {
-  const { root } = await priceFixtureSite({ languageFixture: true });
-  const { port, dispose } = await startRenderedSiteServer({
-    root,
-    flags: { 'site.languages': true },
-  });
-  t.after(dispose);
-  const paths = ['/terms', '/privacy'];
-  const [first, second] = paths.map((path) => `/${fixtureLanguage}${path}`);
-  assert.equal(paths.length, 2);
-  const served = new Map<string, string>();
-  for (const path of [...paths, first, second]) {
-    served.set(path, await servedPageText(port, path));
-  }
-  const run = (
-    mutate: (html: string, path: string) => string = (html) => html,
-  ) =>
-    checkRenderedLanguagePages(paths, [fixtureLanguage], async (path) => {
-      const html = served.get(path);
-      assert.ok(html, path);
-      return new Response(mutate(html, path));
-    });
-  const title = /(<title>)[^<]+(<\/title>)/u;
-  const replace = (html: string, field: RegExp, text: string) => {
-    assert.match(html, field);
-    return html.replace(field, `$1${text}$2`);
-  };
-  await run();
-  await assert.rejects(
-    run((html, path) =>
-      path === first || path === second
-        ? replace(html, title, 'Doppelter Titel')
-        : html,
-    ),
-    /SEO metadata is missing or duplicated for \/de\/privacy/u,
-  );
-});
 
 test('the build fixture rejects missing metadata, duplicate metadata and a new uncovered page', async () => {
   const fixture = await mkdtemp(join(tmpdir(), 'valstara-seo-'));
@@ -666,33 +537,39 @@ test('the /sitemap.xml index lists pages.xml', async (t) => {
   assert.deepEqual(Object.values(childSitemaps), ['/sitemaps/pages.xml']);
 });
 
-test('the SEO build rejects duplicate metadata in the published language fixture', async (t) => {
-  const built = await priceFixtureSite({ languageFixture: true });
+test('the SEO build rejects duplicate metadata in the English fixture', async (t) => {
+  const built = await priceFixtureSite();
   const fixture = await mkdtemp(join(tmpdir(), 'valstara-seo-language-'));
   t.after(() => rm(fixture, { recursive: true, force: true }));
-  for (const directory of ['src', 'config'])
+  for (const directory of ['src', 'config', 'scripts'])
     await cp(join(built.root, directory), join(fixture, directory), {
       recursive: true,
     });
   await symlink(join(root, 'node_modules'), join(fixture, 'node_modules'));
-  const copyPath = join(fixture, 'src/copy/languages', `${fixtureLanguage}.ts`);
+  const copyPath = join(fixture, 'src/copy/legal.ts');
   const original = await readFile(copyPath, 'utf8');
   await checkSeoBuild(fixture);
   await writeFile(
     copyPath,
-    `
-${original.replace('export default {', 'const fixture = {')}
-const legalPageCopy = fixture.legal.legalPageCopy;
-export default {
-  ...fixture,
-  legal: { legalPageCopy: {
-    ...legalPageCopy,
-    privacy: { ...legalPageCopy.privacy, ...legalPageCopy.terms },
-  } },
-};`,
+    original
+      .replace("'Waitlist terms'", "'Privacy notice'")
+      .replace(
+        "'Terms for the Valstara pre-launch waitlist.'",
+        "'Privacy notice for the Valstara pre-launch waitlist.'",
+      ),
   );
   await assert.rejects(
-    checkSeoBuild(fixture),
+    promisify(execFile)(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        "import { checkSeoBuild } from './scripts/ci/seo-build-check.ts'; await checkSeoBuild();",
+      ],
+      { cwd: fixture },
+    ),
     /SEO metadata is missing or duplicated for \/privacy/u,
   );
   await writeFile(copyPath, original);

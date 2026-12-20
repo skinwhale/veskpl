@@ -118,8 +118,6 @@ export const flagAnalysis = Object.freeze({
     'landing variant: the leaderboard link in the rewards footer; also /leaderboard (paused)',
   'waitlist.age_13':
     'landing variant: the joining age, 16+ marketing wording and the separate 18+ giveaway box; also /me and /partners/apply',
-  'site.languages':
-    'read by the shared layout; the language menu is covered on the published-language fixture by test/language-layer.test.mjs',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
   'comparison.enabled':
