@@ -41,6 +41,7 @@ import {
   validatePageMetadata,
 } from '../src/server/seo.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { legalPageCopy } from '../src/copy/legal.ts';
 import {
   servedPageText,
   startRenderedSiteServer,
@@ -539,26 +540,17 @@ test('the /sitemap.xml index lists pages.xml', async (t) => {
 
 test('the SEO build rejects duplicate metadata in the English fixture', async (t) => {
   const built = await priceFixtureSite();
-  const fixture = await mkdtemp(join(tmpdir(), 'valstara-seo-language-'));
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-seo-english-'));
   t.after(() => rm(fixture, { recursive: true, force: true }));
   for (const directory of ['src', 'config', 'scripts'])
     await cp(join(built.root, directory), join(fixture, directory), {
       recursive: true,
     });
+  await cp(join(root, 'package.json'), join(fixture, 'package.json'));
   await symlink(join(root, 'node_modules'), join(fixture, 'node_modules'));
   const copyPath = join(fixture, 'src/copy/legal.ts');
   const original = await readFile(copyPath, 'utf8');
-  await checkSeoBuild(fixture);
-  await writeFile(
-    copyPath,
-    original
-      .replace("'Waitlist terms'", "'Privacy notice'")
-      .replace(
-        "'Terms for the Valstara pre-launch waitlist.'",
-        "'Privacy notice for the Valstara pre-launch waitlist.'",
-      ),
-  );
-  await assert.rejects(
+  const run = () =>
     promisify(execFile)(
       process.execPath,
       [
@@ -569,11 +561,23 @@ test('the SEO build rejects duplicate metadata in the English fixture', async (t
         "import { checkSeoBuild } from './scripts/ci/seo-build-check.ts'; await checkSeoBuild();",
       ],
       { cwd: fixture },
-    ),
+    );
+  await run();
+  await writeFile(
+    copyPath,
+    original
+      .replace(legalPageCopy.terms.title, legalPageCopy.privacy.title)
+      .replace(
+        legalPageCopy.terms.description,
+        legalPageCopy.privacy.description,
+      ),
+  );
+  await assert.rejects(
+    run(),
     /SEO metadata is missing or duplicated for \/privacy/u,
   );
   await writeFile(copyPath, original);
-  await checkSeoBuild(fixture);
+  await run();
 });
 
 test('the build writes the committed pages sitemap', async (t) => {

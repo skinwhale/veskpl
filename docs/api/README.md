@@ -11,8 +11,6 @@ Status: authoritative for the **target** routes after the plan. Routes not liste
 
 Responses use English. A legacy submission field named `language` or the retired `X-Valstara-Language` request header has no effect on the response.
 
-Responses use English. A legacy submission field named `language` or the retired `X-Valstara-Language` request header has no effect on the response.
-
 ## Closed code set
 
 | Code | HTTP | Meaning |

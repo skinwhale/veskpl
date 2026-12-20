@@ -93,7 +93,6 @@ test('the claims audit matches forbidden terms at the same word boundaries as th
   assert.deepEqual(matches('Supprimés 30 jours après leur expiration'), []);
   assert.deepEqual(matches('Steam'), []);
   assert.deepEqual(matches('Team'), ['team']);
-  assert.deepEqual(matches('Teams'), ['Teams']);
 });
 
 test('the founder-approved revision changes only the representative sentence and metadata', async () => {

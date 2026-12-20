@@ -80,16 +80,13 @@ Recorded at the copy (2026-12-15, `../00-valstara-prelaunch-review.md` §2): lin
 
 E2-08 retired the storefront checklist, route disposition, stylesheet transfer and legacy attribution export checks with their fixtures (CI-210).
 E2-03 retired the storefront access-window and referral coupon-ladder checks with their fixtures (CI-035 and CI-027).
+E2-07 retired the translation checks, reviewed translation fixtures and English source-header records (CI-121).
 
 The test inputs below record copied behaviour from `7b80e2a`. The named owner removes each fixture when it changes or removes that behaviour. E10-05 requires the fixture directory to be empty or absent.
 
 | Previous input | Test or script | Replacement and owner |
 |---|---|---|
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
-| `docs/translations/<language>/markets.md` | `installed-language-copy.test.mjs` | `reviewed-translations/<language>/markets.txt`, E2-01 (CI-118, price market configuration and copy) |
-| `docs/translations/<language>/{copy,content,email}/` | `installed-language-copy.test.mjs` | The corresponding directories under `reviewed-translations/`, E2-07 (E1-02 items 7–9, CI-121) |
-| `docs/translations/<language>/forbidden.md` | `copy-layer.test.mjs`, `installed-language-copy.test.mjs` | `reviewed-translations/<language>/forbidden.txt`, E2-07 (CI-121, reviewed language policy) |
-| `docs/translations/<language>/` English source headers | `language-check.ts`, `language-layer.test.mjs` | `translation-source-headers/`, E2-07 (E1-02 item 10), with the owner recorded in the tree's README |
 | `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `docs/brand/tokens.md`, E3-02 (CI-131, retired `brand-typography.txt`) |
 | `docs/brand/copy-rules.md` English never-use table | `copy-layer.test.mjs` | `forbidden-english-copy.txt`, E3-04 (CI-215, forbidden-copy policy replacement) |
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
@@ -100,7 +97,6 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/design/redesign-2026-11/` snapshot | `redesign-snapshot.test.mjs` | Named test rewrite. D-010 and CI-222 retire the snapshot checksum test. The shipping-source guard remains. |
 | `docs/ops/runbook.md` production flag command | `production-image-entry-closure.test.mjs` | [Production flag command line](../../infra/ENV.md#production-flag-command-line), E1-02 item 5. E10-06 also adds the new runbook to the test's inputs. |
 | `docs/features/README.md` copied flag defaults | `flags.test.ts` | Named test rewrite. The [transitional code registry](../features/code-registry.md) holds the eighteen defaults until code matches the target (E1-02 item 6). |
-| Stale-source diagnostic for `docs/translations/de/copy/layout.md` | `language-layer.test.mjs` | Named test rewrite. The test accepts the source that matches the recorded hash and rejects the changed source with the relocated fixture path (D-013, E1-02 item 11). |
 | `docs/architecture/adr/030-founder-legal-review-risk-acceptance.md` | `security-gates.mjs`, `privacy-allowlist.json`, `security-gates.test.mjs` | [Founder-approved Turnstile disclosure](../legal/compliance.md#cloudflare-turnstile-processor-disclosure), E1-01 item 8 as amended. |
 
 Replacement fixture paths in this table are relative to `test/fixtures/legacy/`.

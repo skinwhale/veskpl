@@ -18,7 +18,7 @@ One server-rendered Astro 7 site on the Node adapter (standalone), TypeScript st
 | Partners | Kinds creator, community, vendor (and `user` in the export); no ambassadors, no discounts | [ADR-006](adr/006-partner-kinds.md) |
 | Removals | Price index, trust ledger, early access, reward ladder, survey, theme toggle, Subslush legacy, store hand-off and legacy attribution exports | [ADR-007](adr/007-removed-valstara-features.md) |
 | Giveaway 1 | BP's entry model | [ADR-008](adr/008-giveaway-1-entries.md) |
-| Language | English pages, form responses and e-mail (PL-OQ-04). Localized routes, alternates and language sitemaps are retired.. Localized routes, alternates and language sitemaps are retired. | [ADR-007](adr/007-removed-valstara-features.md) |
+| Language | English pages, form responses and e-mail (PL-OQ-04). Localized routes, alternates and language sitemaps are retired. | [ADR-007](adr/007-removed-valstara-features.md) |
 | Brand | Crimson Ledger tokens and the Velskins copy layer | [ADR-009](adr/009-brand-tokens-and-copy.md) |
 | Theme | Server-rendered dark theme with no browser-storage use | [ADR-010](adr/010-dark-only.md) |
 | Comparison | Dated, sourced data file; server-side arithmetic | [ADR-011](adr/011-comparison-data.md) |

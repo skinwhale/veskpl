@@ -6,8 +6,13 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 
+import { emailCopy } from '../src/copy/email.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { signupCopy } from '../src/copy/signup.ts';
+import { createPool } from '../src/server/db/pool.ts';
+import { createEmailService } from '../src/server/email/service.ts';
+import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
+import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
 import {
   deriveEmailToken,
   hashEmailToken,
@@ -161,6 +166,63 @@ test(
           english,
         );
         assert.equal(await consent(), version);
+      },
+    );
+
+    await t.test(
+      'the built signup route queues an English verification e-mail',
+      async () => {
+        const database = createPool(app.databaseUrl);
+        const email = `e207-${randomUUID()}@gmail.com`;
+        const sendingDomain = 'send.example.test';
+        const messages = [];
+        const dispatcher = createEmailService(database, {
+          baseUrl: origin,
+          clock: () => new Date(),
+          tokenSecret: emailSecret,
+          providers: new Map([
+            [
+              'resend',
+              {
+                id: 'resend',
+                sendingDomain,
+                safeReplayMilliseconds: 60_000,
+                capabilities: {
+                  broadcast: false,
+                  contactSync: false,
+                  dailyFreeCap: 100,
+                },
+                async send({ message }) {
+                  messages.push(message);
+                  return { providerMessageId: 'fixture-verification' };
+                },
+              },
+            ],
+          ]),
+          renderers: createTransactionalRenderers({
+            baseUrl: origin,
+            sendingDomain,
+            data: createTransactionalTemplateData(database),
+          }),
+          isBroadcastEnabled: async () => false,
+          operatorTask: async ({ code }) => assert.fail(code),
+        });
+        try {
+          assert.equal(
+            (await post('/api/signup', { email, language: 'de' })).status,
+            200,
+          );
+          assert.equal((await dispatcher.dispatch(1)).sent, 1);
+          assert.equal(messages.length, 1);
+          const [message] = messages;
+          assert.equal(message.to, email);
+          assert.equal(message.subject, emailCopy.verify.subject);
+          assert.match(message.html, /<html lang="en">/u);
+          assert.ok(message.text.startsWith(emailCopy.verify.firstLine));
+          assert.ok(message.text.includes(`${origin}/verify?token=`));
+        } finally {
+          await database.close();
+        }
       },
     );
 
