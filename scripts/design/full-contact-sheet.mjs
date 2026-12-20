@@ -122,6 +122,8 @@ export const flagAnalysis = Object.freeze({
     'read by the shared layout; the language menu is covered on the published-language fixture by test/language-layer.test.mjs',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
+  'comparison.enabled':
+    'server-side comparison engine only until the landing comparison is rendered',
   'email.broadcast': 'not read by any page; server-side email jobs only',
   'partners.enabled':
     'not read by the landing; /partners/apply only (the paused card, E11.7-05)',

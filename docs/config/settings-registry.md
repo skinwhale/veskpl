@@ -32,6 +32,8 @@ Status: authoritative. E1-05 implemented this registry in `config/campaign.json`
 | `comparison.rounding` | `{ sellerFee, withdrawalFee, conversionFee }` each `half_up \| floor` | `half_up, floor, floor` | Default (configurable) until main OQ-13 | main OQ-13 |
 | Competitor data | file `config/comparison.json` | empty list | Open (PL-OQ-10) | BP §2.3, BG §7.5 |
 
+Boot validates `config/comparison.json` alongside the campaign settings, including when `comparison.enabled` is off. Duplicate JSON properties stop boot. See the [comparison module](../modules/comparison.md#data) for the data schema, inclusive tier validation and payout rules. The settings in this table supply the server-rendered presets, price bounds, rounding modes and staleness window.
+
 ## Giveaway 1
 
 | Key | Type | Value | Status | Source |

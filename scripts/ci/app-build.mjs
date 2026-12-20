@@ -16,6 +16,7 @@ export const inputPaths = [
   'public',
   'astro.config.mjs',
   'config/campaign.json',
+  'config/comparison.json',
   'config/languages.json',
   'package.json',
   'package-lock.json',

@@ -22,6 +22,7 @@
   "test/ci-pipeline.test.mjs": 0.2,
   "test/ci-red-paths.test.mjs": 0.1,
   "test/ci-sharding.test.mjs": 11,
+  "test/comparison-engine.test.ts": 1.6,
   "test/compose-names.test.mjs": 0.3,
   "test/compose-stack.test.mjs": 0.7,
   "test/config.test.ts": 2.3,

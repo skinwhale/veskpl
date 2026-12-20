@@ -1,0 +1,26 @@
+[
+  {
+    "id": "tiered-fixture",
+    "displayName": "Tiered fixture",
+    "sellerFeeTiers": [
+      { "fromMinor": "1000", "toMinor": "29999", "bps": 315 },
+      { "fromMinor": "30000", "toMinor": "100000", "bps": 215 }
+    ],
+    "withdrawal": { "bps": 175, "fixedMinor": "31" },
+    "conversion": { "bps": 63 },
+    "checkedOn": "2026-12-01",
+    "sourceUrl": "https://tiered.example.test/fees",
+    "sourceLabel": "Fixture fee schedule",
+    "note": "Test data only"
+  },
+  {
+    "id": "fixed-fixture",
+    "displayName": "Fixed-cost fixture",
+    "sellerFeeTiers": [{ "fromMinor": "100", "bps": 0 }],
+    "withdrawal": { "fixedMinor": "200" },
+    "conversion": {},
+    "checkedOn": "2026-12-31",
+    "sourceUrl": "https://fixed.example.test/fees",
+    "sourceLabel": "Fixture cash-out schedule"
+  }
+]

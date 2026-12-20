@@ -640,6 +640,10 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
       join(root, 'config/campaign.json'),
       join(workspace, 'config/campaign.json'),
     );
+    await cp(
+      join(root, 'config/comparison.json'),
+      join(workspace, 'config/comparison.json'),
+    );
     await mkdir(join(workspace, 'src'), { recursive: true });
     await cp(join(root, 'src/content'), join(workspace, 'src/content'), {
       recursive: true,

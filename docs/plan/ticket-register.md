@@ -42,7 +42,7 @@
 | 20 | E4-04 | Referral codes in the main platform's format | Epic E4 — Content and flows | done | auto |
 | 21 | E4-05 | Attribution by SteamID64: first touch, immutable | Epic E4 — Content and flows | todo | auto |
 | 22 | E4-10 | One launch date and the countdown | Epic E4 — Content and flows | todo | auto |
-| 23 | E4-11 | The comparison engine: net payout by marketplace and price | Epic E4 — Content and flows | todo | auto |
+| 23 | E4-11 | The comparison engine: net payout by marketplace and price | Epic E4 — Content and flows | done | auto |
 | 24 | GATE-2 | QA gate 2 — E3 + E4 | E3 + E4 | todo | auto |
 | 25 | E5-01 | Shell: header, navigation and footer | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 26 | E5-02 | Hero: launch line, countdown, calls to action and the "What you keep" card | Epic E5 — Front-end redesign, page by page | todo | auto |
