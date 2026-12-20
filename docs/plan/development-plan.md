@@ -1846,6 +1846,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Acceptance criteria:**
 - Every claim maps to a source section; findings listed.
 **Tests:** `test/forbidden-copy.test.mjs`.
+**Founder decisions (2026-12-20):**
+1. **E10-03 makes the forbidden-copy scan cover the whole tree: it removes the approved-path list E3-04 leaves, and the scan fails until each leftover is fixed by its owner.** Founder decision D-066 item 1 (recorded as E3-04 item 1) has E3-04 make the policy blocking only on an explicit list of approved paths in `scripts/forbidden-copy.json`, and gives full-tree enforcement to E10-03. E10-03 makes the scan apply every entry to the whole of `src/copy/`, `src/content/`, `*.astro` and the built HTML with no path list. In `test/e11-04-claims-audit.test.mjs`, the forbidden-term loop, which checks only the approved paths until E10-03 removes the list (E3-04's named test rewrite), checks every path the scan covers again. E10-03 fixes no leftover itself; each one goes back to the ticket that owns its copy. E10-05's repository-wide `valstara` scan stays as it is. `scripts/forbidden-copy.json`, the scan that reads it and `test/e11-04-claims-audit.test.mjs` join this entry's Files for this item only. E10-03 already waits for E3-04 through E5-01 *(decided by the tech lead: settled by founder decision D-066 item 1 (2026-12-20), recorded on E3-04's entry, and this entry's Goal)*.
 **Docs:** the audit record.
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
