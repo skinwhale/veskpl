@@ -173,6 +173,19 @@ test('the built HTML CLI requires output and rejects forbidden copy in nested HT
     ['character entities', '<p>No w&#105;n&nbsp;big</p>'],
     ['inline markup', '<p>No <strong>win</strong> <em>big</em></p>'],
     ['markup inside a word', '<p>No w<span>in</span> b<em>ig</em></p>'],
+    ['encoded image alt text', '<img alt="No w&#105;n&nbsp;big">'],
+    [
+      'encoded accessible label',
+      '<button aria-label="No w&#105;n&nbsp;big"></button>',
+    ],
+    [
+      'encoded option label attribute',
+      '<select><option label="No w&#105;n&nbsp;big">Choose</option></select>',
+    ],
+    [
+      'encoded option text',
+      '<select><option>No w&#105;n&nbsp;big</option></select>',
+    ],
   ]) {
     await t.test(name, async () => {
       await writeFile(join(fixture, path), html);
@@ -184,6 +197,24 @@ test('the built HTML CLI requires output and rejects forbidden copy in nested HT
       );
     });
   }
+  await t.test('independent attribute values pass', async () => {
+    await writeFile(
+      join(fixture, path),
+      '<img alt="w&#105;n&nbsp;" title="big"><button aria-label="w&#105;n&nbsp;">big</button>',
+    );
+    const result = run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Built HTML copy scan passed/u);
+  });
+  await t.test('independent option labels pass', async () => {
+    await writeFile(
+      join(fixture, path),
+      '<select><option>win\n</option><option>big</option></select>',
+    );
+    const result = run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Built HTML copy scan passed/u);
+  });
   await t.test('adjacent blocks and longer words pass', async () => {
     await writeFile(
       join(fixture, path),

@@ -25,7 +25,7 @@ British-neutral plain English, sentence case, no exclamation marks, figures as n
 
 BG §4.4 and the main copy rules §3 govern this policy. The following terms block CI on the explicit approved paths in `scripts/forbidden-copy.json`, including matching-free sources and fresh built HTML. Matching is case-insensitive and whole-word, including inside negations. The legacy brand entry also covers domains containing that name. E10-03 extends the scan to the entire copy and content trees, Astro source and built HTML. E10-05 owns the separate repository-wide legacy-brand scan.
 
-The built HTML scan checks the HTML source and decoded text. It joins text across inline elements, normalises whitespace and keeps separate blocks apart.
+The built HTML scan checks the HTML source, decoded text and decoded customer-facing attributes such as `alt` and `aria-label`. It normalises whitespace, joins text across inline elements and matches each attribute value independently. Separate blocks and option labels form separate text runs.
 
 | Never use | Replacement or action | Source |
 |---|---|---|

@@ -501,16 +501,28 @@ const htmlTextBoundaries = new Set(
   (
     'address article aside blockquote body caption dd details dialog div dl dt ' +
     'fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup ' +
-    'hr html legend li main menu nav ol p pre search section summary table ' +
+    'hr html legend li main menu nav ol optgroup option p pre search section summary table ' +
     'tbody td th thead tfoot title tr ul'
   ).split(' '),
 );
 
-function decodedHtmlText(html) {
-  const parts = [];
+function decodedHtmlCopy(html) {
+  const textParts = [];
+  const attributeValues = [];
   function collect(node) {
+    if (DomUtils.isTag(node)) {
+      for (const [name, value] of Object.entries(node.attribs)) {
+        if (
+          proseAttributes.has(name) ||
+          (name === 'label' &&
+            (node.name === 'option' || node.name === 'optgroup'))
+        ) {
+          attributeValues.push(value);
+        }
+      }
+    }
     if (DomUtils.isText(node)) {
-      parts.push(node.data);
+      textParts.push(node.data);
       return;
     }
     if (
@@ -521,15 +533,17 @@ function decodedHtmlText(html) {
     ) {
       return;
     }
-    if (node.name === 'br') parts.push(' ');
-    // Inline tags add no space. Block boundaries keep independent text apart.
+    if (node.name === 'br') textParts.push(' ');
+    // Inline tags add no space. Blocks and options separate independent text.
     const boundary = htmlTextBoundaries.has(node.name);
-    if (boundary) parts.push('\0');
+    if (boundary) textParts.push('\0');
     for (const child of node.children) collect(child);
-    if (boundary) parts.push('\0');
+    if (boundary) textParts.push('\0');
   }
   collect(parseDocument(html));
-  return parts.join('').replace(/\s+/gu, ' ');
+  return [textParts.join(''), ...attributeValues]
+    .join('\0')
+    .replace(/\s+/gu, ' ');
 }
 
 export function scanForbiddenCopy(files, policy, { builtHtml = false } = {}) {
@@ -603,7 +617,7 @@ export async function scanBuiltForbiddenCopy(root = projectRoot) {
   for await (const path of glob(builtHtmlGlob, { cwd: root })) {
     if (!(await lstat(resolve(root, path))).isFile()) continue;
     const html = await readFile(resolve(root, path), 'utf8');
-    files.push({ path, content: `${html}\0${decodedHtmlText(html)}` });
+    files.push({ path, content: `${html}\0${decodedHtmlCopy(html)}` });
   }
   if (files.length === 0) {
     return [issue('forbidden-copy', builtHtmlGlob, 'no built HTML found')];
