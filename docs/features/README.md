@@ -24,7 +24,7 @@ Status: authoritative. Flags live in `src/server/flags/registry.ts` (copied mech
 | `email.weekly_note` | off | Founder note in the weekly update | E7-03 |
 | `email.launch_announcement` | off | The launch announcement send | E7-04 |
 | `waitlist.age_13` | per PL-OQ-13 | Copied age mechanics, until E2-05 applies the answer | E2-05 |
-| `site.languages` | per PL-OQ-04 | Copied language layer, until E2-07 applies the answer | E2-07 |
+| `site.languages` | removed by E2-07 | Copied language layer; PL-OQ-04 answered English only (2026-12-20), so E2-07 deletes the flag with the layer | E2-07 |
 
 ## Removed flags
 

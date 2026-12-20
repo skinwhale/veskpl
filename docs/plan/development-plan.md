@@ -662,18 +662,20 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E2-07 — Apply the language decision to the language layer
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `site.languages` · **Area:** removal
-**Milestone:** 2 Remove what Velskins does not use · **Lane:** C · **Status:** blocked · **Effort:** L · **Review:** standard
-**Depends on:** E1-02 · **Blocked by:** PL-OQ-04
+**Milestone:** 2 Remove what Velskins does not use · **Lane:** C · **Status:** todo · **Effort:** L · **Review:** standard
+**Depends on:** E1-02 · **Blocked by:** — (PL-OQ-04 answered 2026-12-20)
 **References:** [TD §20] · [`../open-questions.md`](../open-questions.md) PL-OQ-04 · CI-013, CI-121
-**Goal:** the site's languages are exactly the founder's answer to PL-OQ-04 (recommended: English only, the layer removed).
-**Scope in:** under the recommended answer: `src/copy/languages/**`, `src/components/languages/`, `config/languages.json`, `src/server/languages/`, `src/server/email/language.ts`, language routes and sitemaps (`src/pages/sitemaps/language/`), `hreflang`, the language field on forms, `scripts/ci/language-check.ts`, the flag, tests.
+**Goal:** the site is English only and the language layer is gone (PL-OQ-04, answered 2026-12-20: option 1).
+**Scope in:** `src/copy/languages/**`, `src/components/languages/`, `config/languages.json`, `src/server/languages/`, `src/server/email/language.ts`, language routes and sitemaps (`src/pages/sitemaps/language/`), `hreflang`, the language field on forms, `scripts/ci/language-check.ts`, the flag, tests.
 **Scope out:** English copy changes (E3-04 and the section tickets).
 **Files:** as listed.
-**Build:** to be fixed by the answer.
+**Build:** delete everything in Scope in that exists only for languages other than English: the six translations, the language components, `src/server/languages/`, the e-mail language selection, the language routes and sitemaps, the header language menu, `hreflang` alternates, the `language` field and its handling on every form and endpoint, `config/languages.json`, `scripts/ci/language-check.ts` and its build step, the `site.languages` flag, and every legacy fixture marked `// removed by E2-07` (decision 1). English copy, routes and e-mails keep their current behaviour. Remove the `X-Valstara-Language` header at both ends (decision 2). Delete the translated stand-ins of P-007, P-010 and P-002 and remove the P-010 row from [`../open-questions.md`](../open-questions.md) §6.
 **Security:** —
 **Acceptance criteria:**
-- Under the recommended answer: no route serves another language, no page carries `hreflang` alternates, no form accepts `language`.
-**Tests:** named when the answer is recorded.
+- No route serves another language, no page carries `hreflang` alternates, no form or endpoint accepts `language`.
+- No file under `src/`, `config/` or `scripts/` loads a translation, and the build no longer runs a language check.
+- English pages, forms and e-mails behave as before.
+**Tests:** suites that test only the language layer are deleted with it; suites that also test English behaviour lose only their language cases, each named in the PR as a test rewrite. A test asserts the three acceptance criteria on the built site.
 **Founder decisions (2026-12-16):**
 1. **Under every answer to PL-OQ-04, E2-07 deletes every legacy fixture marked `// removed by E2-07` that E1-02 created (E1-02 items 7 to 10).** These hold Valstara's reviewed translation rows, document text, e-mail and copy-module rows, and English source headers. If the answer removes the language layer, E2-07 deletes them with the tests and the check that read them. If the answer keeps languages, E2-07 replaces them with the Velskins records its recorded answer names, and points the tests and the check at those. Either way no such fixture is left for E10-05's scan. This decides nothing about which languages the site keeps. *(decided by the tech lead under the founder's standing rule of 2026-12-02)*
 **Founder decisions (2026-12-17):**

@@ -26,7 +26,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-010 | Member session after sign-in | NEW | Random token stored hashed; HttpOnly, Secure, SameSite=Lax; rotation; CSRF on writes | [TD §17], [mock-up 06] ("Sign in with Steam to track your entries") | E4-01 |
 | CI-011 | Steam persona name, avatar and non-limited account check | NEW | Entries need a non-limited Steam account; Velskins' own key, never a user's | [BG §7.4], [main: open-questions OQ-21] | E1-04, E4-03 |
 | CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | CHANGE | Per PL-OQ-13 | [OQ PL-OQ-13] | E2-05 |
-| CI-013 | Language field in the signup form | REMOVE | Per PL-OQ-04 | [TD §20] | E2-07 |
+| CI-013 | Language field in the signup form | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
 | CI-014 | Signed `?ref=` hidden field | CHANGE | Carried through the OpenID round trip in signed state; no client-side attribution | [main: specs/referrals-partners-campaigns §2] | E4-05 |
 | CI-223 | Thin verification path named after a Valstara ticket (`src/server/e1-11/verify.ts`, `test/e1-11*.test.*`) | CHANGE | Folded into `src/server/verification/` or removed; no module named after a ticket | Standards (naming) | E4-02 |
 | CI-015 | "Verify the exact URL: velskins.com" and "We will never ask for your Steam API key." on sign-in | NEW | Required phrases | [BG §2.5, §6.8], [main: brand/copy-rules §2] | E3-04, E4-01, E5-02 |
@@ -176,7 +176,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-118 | `config/{catalogue,markets,price-index,valstara-prices}.json` | REMOVE | Removed in E2-01 with their fixture and build inputs. | — | E2-01 |
 | CI-119 | Price-page, price-comparison and landing-offer flags | REMOVE | Removed in E2-01. Boot reports unregistered keys once within a five-second deadline. | — | E2-01 |
 | CI-120 | CI checks `price-index-*`, `provider-showcase-check`, `utm` price parts | REMOVE | Removed in E2-01. The edge checks use a kept redirect path and favicon. | — | E2-01 |
-| CI-121 | Language layer, header menu, `hreflang`, language sitemaps, `config/languages.json`, six translations, `site.languages` | REMOVE | Per PL-OQ-04 | [TD §20] | E2-07 |
+| CI-121 | Language layer, header menu, `hreflang`, language sitemaps, `config/languages.json`, six translations, `site.languages` | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
 | CI-122 | Titles, descriptions, canonical (`src/server/seo.ts`, `src/copy/seo.ts`) | REBRAND | `velskins.com`; "pair the name with CS2 early" | [BG §2.4, §5.3] | E9-02 |
 | CI-123 | Sitemaps | CHANGE | Only the remaining routes | — | E9-02 |
 | CI-124 | OG social cards | REBRAND | — | [BG §6] | E9-02 |

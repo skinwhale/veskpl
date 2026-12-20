@@ -31,6 +31,6 @@ The copied code embodies Valstara's ADR-001 … ADR-034 (source: `valstara-prela
 | Server-side signed referral attribution (no cookie) | Kept, keyed by SteamID64 (ADR-005, TD §15) |
 | Three islands | Superseded by ADR-004 |
 | No sessions (status links) | Superseded by ADR-002 |
-| English only, then published languages | Decided by PL-OQ-04 |
+| English only, then published languages | Decided by PL-OQ-04 (answered 2026-12-20): English only; E2-07 removes the language layer |
 | Reward gating, Subslush migration, giveaway jurisdictions and Hong Kong law, Article 27 representatives, founder legal risk acceptance, survey taxonomy, provider marks, price-index tool | Removed (ADR-007); legal matters are PL-OQ-13, PL-OQ-14 |
 | Launch cutover | Replaced by E6-03 and E10-06 (PL-OQ-15) |
