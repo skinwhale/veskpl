@@ -34,7 +34,7 @@
 | 12 | E2-06 | Remove the survey | Epic E2 — Remove what Velskins does not use | done | auto |
 | 13 | GATE-1 | QA gate 1 — E1 + E2 | E1 + E2 | done | auto |
 | 14 | E3-01 | Crimson Ledger design tokens | Epic E3 — Brand foundation | done | auto |
-| 15 | E3-02 | Self-hosted Schibsted Grotesk, IBM Plex Sans and IBM Plex Mono | Epic E3 — Brand foundation | todo | auto |
+| 15 | E3-02 | Self-hosted Schibsted Grotesk, IBM Plex Sans and IBM Plex Mono | Epic E3 — Brand foundation | done | auto |
 | 16 | E3-04 | The Velskins copy layer, forbidden words and required phrases | Epic E3 — Brand foundation | todo | auto |
 | 17 | E3-05 | Interface primitives restyled to Crimson Ledger | Epic E3 — Brand foundation | todo | auto |
 | 18 | E4-01 | Steam OpenID sign-in and the member session | Epic E4 — Content and flows | todo | auto |
