@@ -465,8 +465,8 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
     );
     await mkdir(join(fixture, 'public/fonts'), { recursive: true });
     await cp(
-      join(root, 'public/fonts/instrument-sans-latin-wght-normal.woff'),
-      join(fixture, 'public/fonts/instrument-sans-latin-wght-normal.woff'),
+      join(root, 'public/fonts/schibsted-grotesk-latin-wght-normal.woff'),
+      join(fixture, 'public/fonts/schibsted-grotesk-latin-wght-normal.woff'),
     );
     const { pages } = await collectSeoPages(fixture);
     await generateOpenGraphImages(fixture);
@@ -487,10 +487,10 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
       const rulesVersion = revision.pathname.split('/').at(-1);
       assert.ok(rulesVersion);
       const svg = socialCardSvg(revision.title, {
-        paper: '#fafafa',
-        ink: '#101014',
-        coral: '#e8654a',
-        font: 'Instrument Sans, sans-serif',
+        paper: '#121012',
+        ink: '#f3eee7',
+        coral: '#9b1b30',
+        font: 'Schibsted Grotesk, sans-serif',
       });
       assert.match(
         svg,
@@ -525,23 +525,23 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
     const tokensPath = join(fixture, 'src/styles/tokens.css');
     const originalTokens = await readFile(tokensPath, 'utf8');
     await cp(
-      join(root, 'public/fonts/jetbrains-mono-latin-wght-normal.woff'),
-      join(fixture, 'public/fonts/jetbrains-mono-latin-wght-normal.woff'),
+      join(root, 'test/fixtures/fonts/ibm-plex-mono-latin-wght-normal.woff'),
+      join(fixture, 'public/fonts/ibm-plex-mono-latin-wght-normal.woff'),
     );
     await writeFile(
       tokensPath,
       originalTokens
         .replace(
-          "font-family: 'Instrument Sans';",
-          "font-family: 'JetBrains Mono';",
+          "font-family: 'Schibsted Grotesk';",
+          "font-family: 'IBM Plex Mono Var';",
         )
         .replaceAll(
-          'instrument-sans-latin-wght-normal.woff',
-          'jetbrains-mono-latin-wght-normal.woff',
+          'schibsted-grotesk-latin-wght-normal.woff',
+          'ibm-plex-mono-latin-wght-normal.woff',
         )
         .replace(
-          "--font-sans:\n    'Instrument Sans'",
-          "--font-sans:\n    'JetBrains Mono'",
+          "--font-display:\n    'Schibsted Grotesk'",
+          "--font-display:\n    'IBM Plex Mono Var'",
         ),
     );
     await generateOpenGraphImages(fixture);
@@ -637,16 +637,16 @@ test('a missing page PNG serves the typed fallback through both rendered card la
 
 test('social card SVG escapes the page title and uses supplied token values', () => {
   const svg = socialCardSvg('A <clear> & honest title', {
-    paper: '#fafafa',
-    ink: '#101014',
-    coral: '#e8654a',
-    font: 'Instrument Sans, sans-serif',
+    paper: '#121012',
+    ink: '#f3eee7',
+    coral: '#9b1b30',
+    font: 'Schibsted Grotesk, sans-serif',
   });
   assert.match(svg, /A &lt;clear&gt; &amp; honest/u);
   assert.match(svg, />title</u);
-  assert.match(svg, /fill="#fafafa"/u);
-  assert.match(svg, /fill="#e8654a"/u);
-  assert.match(svg, /font-family="Instrument Sans, sans-serif"/u);
+  assert.match(svg, /fill="#121012"/u);
+  assert.match(svg, /fill="#9b1b30"/u);
+  assert.match(svg, /font-family="Schibsted Grotesk, sans-serif"/u);
   assert.doesNotMatch(svg, /<clear>/u);
 });
 

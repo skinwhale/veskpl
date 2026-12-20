@@ -25,12 +25,12 @@ const { class: className, summary, ...attributes } = Astro.props;
   /* The FAQ item is unboxed: the card that holds a list of items belongs to
      the section, and consecutive items are divided by a 1px line. */
   .accordion {
-    color: var(--ink);
-    font-family: var(--font-sans);
+    color: var(--bone-50);
+    font-family: var(--font-body);
   }
 
   .accordion + .accordion {
-    border-block-start: var(--border-thin) solid var(--line);
+    border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
   .accordion__summary {
@@ -55,7 +55,7 @@ const { class: className, summary, ...attributes } = Astro.props;
   }
 
   .accordion__summary:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -67,7 +67,7 @@ const { class: className, summary, ...attributes } = Astro.props;
     justify-content: center;
     inline-size: var(--space-4);
     block-size: var(--space-4);
-    color: var(--ink-600);
+    color: var(--ash-300);
     background-color: var(--button-tone);
     border-radius: var(--radius-pill);
     transition-property: background-color, color;
@@ -76,12 +76,12 @@ const { class: className, summary, ...attributes } = Astro.props;
   }
 
   .accordion__summary:hover .accordion__disc {
-    color: var(--ink);
+    color: var(--bone-50);
     background-color: var(--button-tone-hover);
   }
 
   .accordion[open] .accordion__disc {
-    color: var(--ink);
+    color: var(--bone-50);
   }
 
   .accordion :global(.accordion__chevron) {
@@ -98,7 +98,7 @@ const { class: className, summary, ...attributes } = Astro.props;
     box-sizing: border-box;
     max-inline-size: var(--measure);
     padding-block-end: var(--space-3);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;

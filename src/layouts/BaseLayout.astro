@@ -130,7 +130,7 @@ const joinLabelIsLong =
     <PageViewEmitter />
     <link
       rel="preload"
-      href="/fonts/instrument-sans-latin-wght-normal.woff2"
+      href="/fonts/schibsted-grotesk-latin-wght-normal.woff2"
       as="font"
       type="font/woff2"
       crossorigin
@@ -353,9 +353,9 @@ const joinLabelIsLong =
 
 <style>
   :global(html) {
-    color: var(--ink);
+    color: var(--bone-50);
     color-scheme: light;
-    background-color: var(--paper);
+    background-color: var(--ink-900);
   }
 
   :global(html[data-theme='dark']) {
@@ -364,9 +364,18 @@ const joinLabelIsLong =
 
   :global(body) {
     margin: 0;
-    color: var(--ink);
-    font-family: var(--font-sans);
-    background-color: var(--paper);
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    background-color: var(--ink-900);
+  }
+
+  :global(:where(h1, h2, h3, h4, h5, h6)) {
+    font-family: var(--font-display);
+  }
+
+  :global(:where(h1, h2)) {
+    letter-spacing: var(--tracking-display);
   }
 
   :global(html:has(.site-header)) {
@@ -388,20 +397,20 @@ const joinLabelIsLong =
     inset-inline-start: var(--gutter);
     z-index: var(--layer-skip);
     padding: var(--space-1-5) var(--space-2);
-    color: var(--ink);
-    font-family: var(--font-sans);
+    color: var(--bone-50);
+    font-family: var(--font-body);
     font-size: var(--step-2);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-2);
     text-decoration: none;
-    background-color: var(--surface);
+    background-color: var(--ink-800);
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-2), var(--edge);
   }
 
   .skip-link:focus {
     inset-block-start: var(--space-1);
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -410,8 +419,8 @@ const joinLabelIsLong =
     inset-block-start: 0;
     inset-inline: 0;
     z-index: calc(var(--layer-skip) - 1);
-    background-color: var(--paper);
-    box-shadow: 0 var(--border-thin) 0 var(--line);
+    background-color: var(--ink-900);
+    box-shadow: 0 var(--border-thin) 0 var(--ink-600);
   }
 
   .site-header__inner {
@@ -428,8 +437,8 @@ const joinLabelIsLong =
     align-items: center;
     min-block-size: var(--tap-min);
     min-inline-size: var(--tap-min);
-    color: var(--ink);
-    font-family: var(--font-sans);
+    color: var(--bone-50);
+    font-family: var(--font-display);
     font-size: var(--step-3);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-3);
@@ -442,7 +451,7 @@ const joinLabelIsLong =
   .site-nav a:focus-visible,
   .site-menu a:focus-visible,
   .site-menu-toggle:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -478,7 +487,7 @@ const joinLabelIsLong =
     align-items: center;
     block-size: var(--tap-min);
     padding-inline: var(--space-1-5) var(--space-1);
-    color: var(--ink);
+    color: var(--bone-50);
     font: inherit;
     font-size: var(--step-1);
     font-weight: var(--weight-semibold);
@@ -500,7 +509,7 @@ const joinLabelIsLong =
   }
 
   .site-language-toggle:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -522,7 +531,7 @@ const joinLabelIsLong =
   }
 
   .site-language-toggle :global(.site-language-toggle__chevron) {
-    color: var(--ink-600);
+    color: var(--ash-300);
     transition-property: transform;
     transition-duration: var(--duration-base);
     transition-timing-function: var(--ease-out);
@@ -556,8 +565,8 @@ const joinLabelIsLong =
     inline-size: calc(var(--space-10) * 3);
     margin: 0;
     padding: var(--space-1);
-    color: var(--ink);
-    background-color: var(--surface);
+    color: var(--bone-50);
+    background-color: var(--ink-800);
     border: none;
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-2), var(--inset-line);
@@ -594,7 +603,7 @@ const joinLabelIsLong =
   .site-language-panel__heading {
     margin: 0;
     padding: var(--space-1) var(--space-1-5) var(--space-0-5);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-0);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-0);
@@ -615,7 +624,7 @@ const joinLabelIsLong =
     align-items: center;
     min-block-size: var(--tap-min);
     padding-inline: var(--space-1-5);
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
@@ -627,23 +636,23 @@ const joinLabelIsLong =
   }
 
   .site-language-option:hover {
-    background-color: var(--wash);
+    background-color: var(--bone-50-alpha-06);
   }
 
   .site-language-option:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--space-0);
   }
 
   .site-language-option[aria-current='page'] {
-    background-color: var(--coral-tint);
+    background-color: var(--bone-50-alpha-16);
     font-weight: var(--weight-semibold);
   }
 
   /* The code stays in the page's own face: the monospace face would be a
      font request the moment the menu opens. */
   .site-language-option__code {
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-0);
     font-weight: var(--weight-medium);
     line-height: var(--leading-0);
@@ -651,7 +660,7 @@ const joinLabelIsLong =
   }
 
   .site-language-option :global(.site-language-option__check) {
-    color: var(--coral);
+    color: var(--crimson-rose-400);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -686,7 +695,7 @@ const joinLabelIsLong =
     gap: var(--space-0-5);
     min-block-size: var(--tap-min);
     padding-inline: var(--space-1-5);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
@@ -699,18 +708,18 @@ const joinLabelIsLong =
 
   .site-nav__links > li > a:hover,
   .site-mobile-menu__links a:hover {
-    color: var(--ink);
-    background-color: var(--wash);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-06);
   }
 
   .site-nav__links > li > a:active {
-    color: var(--ink);
-    background-color: var(--wash-strong);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-10);
   }
 
   .site-nav__links > li > a:focus-visible,
   .site-mobile-menu__links a:focus-visible {
-    color: var(--ink);
+    color: var(--bone-50);
   }
 
   .site-menu-toggle {
@@ -719,7 +728,7 @@ const joinLabelIsLong =
     min-inline-size: var(--tap-min);
     min-block-size: var(--tap-min);
     padding: 0;
-    color: var(--ink);
+    color: var(--bone-50);
     background: var(--button-tone);
     border: 0;
     border-radius: var(--radius-control);
@@ -741,10 +750,10 @@ const joinLabelIsLong =
     max-block-size: calc(100dvh - var(--site-header-height));
     margin: 0;
     padding: var(--space-3);
-    color: var(--ink);
-    background: var(--paper);
+    color: var(--bone-50);
+    background: var(--ink-900);
     border: 0;
-    border-block-start: var(--border-thin) solid var(--line);
+    border-block-start: var(--border-thin) solid var(--ink-600);
     box-shadow: var(--shadow-2);
     overflow: auto;
   }
@@ -870,8 +879,8 @@ const joinLabelIsLong =
   .site-footer {
     margin-block-start: var(--section-gap);
     padding-block: var(--space-8) var(--space-6);
-    color: var(--on-midnight);
-    background-color: var(--midnight);
+    color: var(--bone-50);
+    background-color: var(--ink-900);
     box-shadow: var(--shadow-band);
   }
 
@@ -881,16 +890,16 @@ const joinLabelIsLong =
   }
 
   .site-name--footer {
-    color: var(--on-midnight);
+    color: var(--bone-50);
   }
 
   .site-name--footer:focus-visible {
-    outline-color: var(--coral-lift);
+    outline-color: var(--crimson-rose-400);
   }
 
   .site-footer__brand p {
     margin: 0;
-    color: var(--on-midnight-600);
+    color: var(--bone-50-alpha-74);
     font-size: var(--step-2);
     line-height: var(--leading-2);
   }
@@ -908,7 +917,7 @@ const joinLabelIsLong =
   .site-footer__heading {
     margin: 0;
     margin-block-end: var(--space-1);
-    color: var(--on-midnight);
+    color: var(--bone-50);
     font-size: var(--step-1);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-1);
@@ -926,8 +935,8 @@ const joinLabelIsLong =
     display: inline-block;
     min-inline-size: var(--tap-min);
     padding-block: var(--space-1-5);
-    color: var(--on-midnight-600);
-    font-family: var(--font-sans);
+    color: var(--bone-50-alpha-74);
+    font-family: var(--font-body);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-decoration: none;
@@ -938,16 +947,16 @@ const joinLabelIsLong =
   }
 
   .footer-links a:hover {
-    color: var(--on-midnight);
+    color: var(--bone-50);
     text-decoration-line: underline;
-    text-decoration-color: var(--coral-lift);
+    text-decoration-color: var(--crimson-rose-400);
     text-decoration-thickness: var(--underline-thickness);
     text-underline-offset: var(--underline-offset);
   }
 
   .footer-links a:focus-visible {
-    color: var(--on-midnight);
-    outline: var(--focus-width) solid var(--coral-lift);
+    color: var(--bone-50);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -956,7 +965,7 @@ const joinLabelIsLong =
     gap: var(--space-1);
     margin-block-start: var(--space-4);
     padding-block-start: var(--space-3);
-    border-block-start: var(--border-thin) solid var(--on-midnight-line);
+    border-block-start: var(--border-thin) solid var(--bone-50-alpha-12);
   }
 
   .site-footer__legal-row,
@@ -970,7 +979,7 @@ const joinLabelIsLong =
   .site-footer__legal-row p,
   .site-footer__legal {
     margin: 0;
-    color: var(--on-midnight-600);
+    color: var(--bone-50-alpha-74);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-wrap: pretty;

@@ -125,7 +125,7 @@ function tokenColours(css: string): Set<string> {
 
 function tokenFamilies(css: string): Set<string> {
   const families = new Set<string>();
-  for (const [, stack] of css.matchAll(/--font-(?:sans|mono):([^;]+);/gu))
+  for (const [, stack] of css.matchAll(/--font-(?:body|mono):([^;]+);/gu))
     for (const family of stack.split(','))
       families.add(family.trim().replaceAll(/^'|'$/gu, ''));
   for (const [, name] of css.matchAll(/local\('([^']+)'\)/gu))
@@ -246,8 +246,8 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
       }
       return replacement;
     })
-    .replaceAll('Instrument Sans', 'Fixture Sans')
-    .replaceAll('JetBrains Mono', 'Fixture Mono')
+    .replaceAll('IBM Plex Sans', 'Fixture Sans')
+    .replaceAll('IBM Plex Mono', 'Fixture Mono')
     .replaceAll("local('Arial')", "local('Fixture Local Sans')")
     .replaceAll("local('Courier New')", "local('Fixture Local Mono')")
     .replace('--step-2: 1rem;', '--step-2: 1.125rem;')
@@ -266,10 +266,10 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
     assert.ok(!real.has(colour), `real colour ${colour} survived`);
   }
   // Light and dark coral both follow their tokens.
-  assert.ok(changed.includes(`bgcolor="${replacements.get('#e8654a')}"`));
+  assert.ok(changed.includes(`bgcolor="${replacements.get('#9b1b30')}"`));
   assert.ok(
     changed.includes(
-      `.v-button{background-color:${replacements.get('#ff8a66')} !important}`,
+      `.v-button{background-color:${replacements.get('#9b1b30')} !important}`,
     ),
   );
 
@@ -282,8 +282,8 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
   ])
     assert.ok(fonts.has(family), family);
   for (const family of [
-    'Instrument Sans',
-    'JetBrains Mono',
+    'IBM Plex Sans',
+    'IBM Plex Mono',
     'Arial',
     'Courier New',
   ])
@@ -302,19 +302,21 @@ test('E11.5-11 the layout resolves var() references and rejects missing or unsaf
   );
   assert.match(aliased, /display:block;padding:10px 32px/u);
   assert.throws(
-    () => emailThemeFromCss(tokensCss.replace(/--coral: #e8654a;/u, '')),
+    () => emailThemeFromCss(tokensCss.replace(/--crimson-600: #9b1b30;/u, '')),
     /email_design_token_missing/u,
   );
   assert.throws(
     () =>
       emailThemeFromCss(
-        tokensCss.replace('--ink: #101014;', '--ink: #101014" onload="x;'),
+        tokensCss.replace(
+          '--bone-50: #f3eee7;',
+          '--bone-50: #f3eee7" onload="x;',
+        ),
       ),
     /email_design_token_invalid/u,
   );
   assert.throws(
-    () =>
-      emailThemeFromCss(tokensCss.replace(":root[data-theme='dark']", '.x')),
+    () => emailThemeFromCss(tokensCss.replace(':root {', '.x {')),
     /email_design_tokens_missing/u,
   );
 });
@@ -452,10 +454,35 @@ test('E11.5-11 the footer carries the legal line, the support address and the un
   }
 });
 
-test('E11.5-11 the layout is light by default with a dark block from the dark tokens', () => {
+test('E11.5-11 the layout and its dark block both read the one token palette', () => {
   const theme = emailThemeFromCss(tokensCss);
-  assert.equal(theme.light.paper, '#fafafa');
-  assert.equal(theme.dark.paper, '#0f0f1a');
+  assert.equal(theme.light.paper, '#121012');
+  assert.equal(theme.dark.paper, '#121012');
+  const foregroundLuminance = (hex: string): number => {
+    const channels = [1, 3, 5].map((offset) => {
+      const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  for (const palette of [theme.light, theme.dark]) {
+    const [lighter, darker] = [
+      foregroundLuminance(palette.midnight),
+      foregroundLuminance(palette.coral),
+    ].sort((first, second) => second - first);
+    assert.ok((lighter + 0.05) / (darker + 0.05) >= 4.5);
+  }
+  const inlineButton =
+    /class="v-button"[^>]*>[\s\S]*?<a\b[^>]*style="([^"]+)"/u.exec(
+      html(renderFixture(tokensCss)),
+    );
+  assert.ok(inlineButton);
+  assert.ok(
+    inlineButton[1].split(';').includes(`color:${theme.light.midnight}`),
+  );
+
   for (const { template, message } of previews) {
     const markup = html(message);
     assert.match(markup, /<meta name="color-scheme" content="light dark">/u);
@@ -477,11 +504,11 @@ test('E11.5-11 the layout is light by default with a dark block from the dark to
       theme.dark.coral,
     ])
       assert.ok(dark[1].includes(value), `${template}: dark ${value}`);
-    for (const value of [theme.light.paper, theme.light.ink])
-      assert.ok(
-        !dark[1].includes(value),
-        `${template}: light ${value} in dark`,
-      );
+    assert.deepEqual(theme.dark, theme.light);
+    assert.ok(
+      dark[1].includes(`.v-button a{color:${theme.dark.midnight} !important}`),
+      template,
+    );
   }
 });
 

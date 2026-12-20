@@ -1,115 +1,196 @@
 @font-face {
-  font-family: 'Instrument Sans';
+  font-family: 'Schibsted Grotesk';
   font-style: normal;
+  font-weight: 600 800;
   font-display: swap;
-  font-weight: 400 700;
   src:
-    url('/fonts/instrument-sans-latin-wght-normal.woff2')
-      format('woff2-variations'),
-    url('/fonts/instrument-sans-latin-wght-normal.woff')
-      format('woff-variations');
+    url('/fonts/schibsted-grotesk-latin-wght-normal.woff2') format('woff2'),
+    url('/fonts/schibsted-grotesk-latin-wght-normal.woff') format('woff');
   unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
-    U+2215, U+FEFF, U+FFFD;
+    U+000D, U+0020-007E, U+00A0-00AC, U+00AE-00FF, U+0102, U+0131, U+0152-0153,
+    U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308,
+    U+0323, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033,
+    U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 
-/* The sans fallback is split by weight under one family name (D-107, D-108).
-   Regular: Arial and Liberation Sans regular, scaled to Instrument Sans
-   regular (1.014) with its 970/250 per 1000 em ascent and descent divided by
-   that scale. Semibold and bold: the original synthesised face from the
-   regular sources at 108%, which matches the semibold headings. */
 @font-face {
-  font-family: 'Instrument Sans Fallback';
-  font-weight: 400 500;
-  src:
-    local('Arial'), local('ArialMT'), local('Liberation Sans'),
-    local('LiberationSans');
-  size-adjust: 101.4%;
-  ascent-override: 95.6607%;
-  descent-override: 24.6548%;
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('/fonts/schibsted-grotesk-latin-ext-wght-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+000D, U+0020, U+0041, U+00A0, U+00C1, U+0100-0130, U+0132-0151,
+    U+0154-017E, U+018F, U+0192, U+019D, U+01CD-01CE, U+01E6-01E7, U+01EA-01EB,
+    U+01FA-01FF, U+0218-021B, U+0232-0233, U+0237, U+0259, U+0272, U+02BC,
+    U+02C7, U+02DD, U+0300-0301, U+0303-0304, U+0308, U+0323, U+1E80-1E85,
+    U+1E9E, U+1EF2-1EF3, U+1EF8-1EF9, U+2020, U+20A9, U+20B9-20BA, U+20BD,
+    U+20BF, U+2113;
+}
+
+@font-face {
+  font-family: 'Schibsted Grotesk Fallback';
+  font-weight: 600;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 100.914046%;
+  ascent-override: 96.771712%;
+  descent-override: 25.547732%;
   line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: 'Instrument Sans Fallback';
-  font-weight: 600 700;
+  font-family: 'Schibsted Grotesk Fallback';
+  font-weight: 700;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 103.429586%;
+  ascent-override: 94.4181%;
+  descent-override: 24.926378%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+2002, U+2009,
+    U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033,
+    U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF,
+    U+FFFD;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0020, U+0061-0062, U+00A0, U+0100-0130, U+0132-0151, U+0154-017F, U+018F,
+    U+0192, U+01A0-01A1, U+01AF-01B0, U+01CD-01DC, U+01FA-01FF, U+0218-021B,
+    U+0237, U+0259, U+02BC, U+02C7, U+02DD, U+0300-0301, U+0303-0304,
+    U+0308-0309, U+0323, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20A1,
+    U+20A4, U+20A6, U+20A8-20AB, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5,
+    U+20B8-20BA, U+20BD, U+20BF, U+2113;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans Fallback';
+  font-weight: 600;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 96.52698%;
+  ascent-override: 106.187927%;
+  descent-override: 28.489444%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans Fallback';
+  font-weight: 500;
   src: local('Arial'), local('Liberation Sans');
-  size-adjust: 108%;
-  ascent-override: 89.8148%;
-  descent-override: 23.1481%;
+  size-adjust: 99.931379%;
+  ascent-override: 102.570385%;
+  descent-override: 27.518884%;
   line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: 'JetBrains Mono';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 800;
-  src:
-    url('/fonts/jetbrains-mono-latin-wght-normal.woff2')
-      format('woff2-variations'),
-    url('/fonts/jetbrains-mono-latin-wght-normal.woff')
-      format('woff-variations');
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
-    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
-    U+2215, U+FEFF, U+FFFD;
+  font-family: 'IBM Plex Sans Fallback';
+  font-weight: 400;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 97.56493%;
+  ascent-override: 105.058242%;
+  descent-override: 28.186358%;
+  line-gap-override: 0%;
 }
 
 @font-face {
-  font-family: 'JetBrains Mono Fallback';
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC,
+    U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030,
+    U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+FB01-FB02;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-0101, U+0104-0130, U+0132-0151, U+0154-017F, U+018F, U+0192,
+    U+01A0-01A1, U+01AF-01B0, U+01FA-01FF, U+0218-021B, U+0237, U+0259,
+    U+1E80-1E85, U+1E9E, U+20A1, U+20A4, U+20A6, U+20A8-20AA, U+20AD-20AE,
+    U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BD, U+20BF;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono Fallback';
+  font-weight: 400 500;
   src: local('Courier New'), local('Liberation Mono');
-  size-adjust: 99.9837%;
-  ascent-override: 102.0166%;
-  descent-override: 30.0049%;
+  size-adjust: 99.983727%;
+  ascent-override: 102.516683%;
+  descent-override: 27.504476%;
   line-gap-override: 0%;
 }
 
 :root {
-  /* colour */
-  --paper: #fafafa;
-  --surface: #ffffff;
-  --ink: #101014;
-  --ink-600: #55555e;
-  --ink-300: #a0a0a8;
-  --line: #e5e5e5;
-  --coral: #e8654a;
-  --coral-lift: #ff8a66;
-  --coral-tint: #fdeee9;
-  --midnight: #171733;
-  --midnight-deep: #0d0d1f;
-  --on-midnight: #fafafa;
+  /* Crimson Ledger */
+  --ink-900: #121012;
+  --ink-800: #1c191b;
+  --ink-700: #262225;
+  --ink-600: #3a3438;
+  --bone-50: #f3eee7;
+  --ash-300: #b8afa8;
+  --ash-500: #8e857f;
+  --crimson-600: #9b1b30;
+  --crimson-800: #6e1023;
+  --crimson-rose-400: #f47488;
+  --teal-400: #2fbfa5;
+  --teal-700: #0f7a68;
+  --amber-400: #f2b441;
+  --rose-400: #f0646e;
+  --steel-300: #94b0c9;
+  --paper-50: #f4efe6;
+  --paper-ink-600: #5c5452;
+  --rarity-consumer: #b0c3d9;
+  --rarity-industrial: #5e98d9;
+  --rarity-milspec: #4b69ff;
+  --rarity-restricted: #8847ff;
+  --rarity-classified: #d32ce6;
+  --rarity-covert: #eb4b4b;
+  --rarity-contraband: #e4ae39;
+  --rarity-stattrak: #cf6a32;
+  --rarity-souvenir: #ffd700;
+  --rarity-star: #8650ac;
 
-  /* functional */
-  --error: #c0392b;
-  --warning: #b7791f;
-  --success: #2e7d57;
-
-  /* roles */
-  --field: var(--ink-600);
-  --on-coral: #101014;
-  --error-text: var(--error);
-  /* E11.5-11j: a success icon on a card or notice. Dark ink, because #2E7D57 on
-     #171733 is below 3:1. */
-  --success-icon: var(--success);
-  /* E11.5-11m: a recessed fill inside a card, such as the echoed address.
-     Paper in light, midnight-deep in dark, as the canvas draws it. */
-  --well: var(--paper);
-
-  /* alpha variants of locked colours (E11.5-11j, the canvas's token delta) */
-  --on-midnight-600: rgba(250, 250, 250, 0.74);
-  --on-midnight-line: rgba(250, 250, 250, 0.12);
-  --wash: rgba(16, 16, 20, 0.05);
-  --wash-strong: rgba(16, 16, 20, 0.09);
-  --success-tint: rgba(46, 125, 87, 0.12);
-  --error-tint: rgba(192, 57, 43, 0.1);
+  /* Translucent colours */
+  --bone-50-alpha-74: rgba(243, 238, 231, 0.74);
+  --bone-50-alpha-12: rgba(243, 238, 231, 0.12);
+  --bone-50-alpha-45: rgba(243, 238, 231, 0.45);
+  --bone-50-alpha-08: rgba(243, 238, 231, 0.08);
+  --bone-50-alpha-14: rgba(243, 238, 231, 0.14);
+  --bone-50-alpha-06: rgba(243, 238, 231, 0.06);
+  --bone-50-alpha-10: rgba(243, 238, 231, 0.1);
+  --teal-400-alpha-28: rgba(47, 191, 165, 0.28);
+  --rose-400-alpha-24: rgba(240, 100, 110, 0.24);
+  --bone-50-alpha-16: rgba(243, 238, 231, 0.16);
 
   /* type */
-  --font-sans:
-    'Instrument Sans', 'Instrument Sans Fallback', system-ui, sans-serif;
+  --font-display:
+    'Schibsted Grotesk', 'Schibsted Grotesk Fallback', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', 'IBM Plex Sans Fallback', system-ui, sans-serif;
   --font-mono:
-    'JetBrains Mono', 'JetBrains Mono Fallback', ui-monospace, monospace;
+    'IBM Plex Mono', 'IBM Plex Mono Fallback', ui-monospace, monospace;
   --step-5: 2rem;
   --leading-5: 2.5rem;
   --step-4: 1.5rem;
@@ -152,13 +233,13 @@
   );
   --tracking-display: -0.025em;
   --section-min: var(--section-min-at-width);
-  --button-tone: color-mix(in srgb, var(--ink) 8%, transparent);
-  --button-tone-hover: color-mix(in srgb, var(--ink) 14%, transparent);
+  --button-tone: color-mix(in srgb, var(--bone-50) 8%, transparent);
+  --button-tone-hover: color-mix(in srgb, var(--bone-50) 14%, transparent);
   --section-min-at-width: 0px;
   --redesign-container-max: 80rem;
-  --panel-ground: linear-gradient(to bottom, var(--coral-tint), var(--paper));
+  --panel-ground: linear-gradient(to bottom, var(--ink-800), var(--ink-900));
   --shadow-mock:
-    0 4px 10px rgba(16, 16, 20, 0.08), 0 16px 32px rgba(16, 16, 20, 0.14);
+    0 4px 10px rgba(0, 0, 0, 0.25), 0 16px 32px rgba(0, 0, 0, 0.46);
 
   /* spacing */
   --space-0: 0;
@@ -211,42 +292,32 @@
   --focus-offset: 2px;
   --underline-thickness: 2px;
   --underline-offset: 3px;
-  --ring-focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--coral);
-  --ring-focus-error: 0 0 0 2px var(--surface), 0 0 0 4px var(--error);
-  --inset-line: inset 0 0 0 1px var(--line);
-  --inset-strong: inset 0 0 0 1px var(--ink-300);
+  --ring-focus: 0 0 0 2px var(--ink-800), 0 0 0 4px var(--crimson-rose-400);
+  --ring-focus-error: 0 0 0 2px var(--ink-800), 0 0 0 4px var(--rose-400);
+  --inset-line: inset 0 0 0 1px var(--ink-600);
+  --inset-strong: inset 0 0 0 1px var(--ash-500);
   /* E11.5-11j: an error notice's rule. An inset, because Chromium snaps a 1.5px
      border to whole pixels. */
-  --inset-error: inset 0 0 0 1.5px var(--error);
+  --inset-error: inset 0 0 0 1.5px var(--rose-400);
 
   /* elevation, sizing and layering */
-  --shadow-1:
-    0 1px 2px rgba(16, 16, 20, 0.05), 0 6px 16px rgba(16, 16, 20, 0.06);
-  --shadow-2:
-    0 2px 6px rgba(16, 16, 20, 0.07), 0 18px 44px rgba(16, 16, 20, 0.14);
-  --shadow-3:
-    0 10px 28px rgba(16, 16, 20, 0.16), 0 36px 80px rgba(16, 16, 20, 0.22);
-  --edge: 0 0 0 0 transparent;
-  --shadow-button: 0 1px 2px rgba(16, 16, 20, 0.14);
-  --overlay-hover: inset 0 0 0 100px rgba(16, 16, 20, 0.08);
-  --overlay-active: inset 0 0 0 100px rgba(16, 16, 20, 0.12);
-  --on-midnight-border: rgba(250, 250, 250, 0.45);
-  --on-midnight-hover: rgba(250, 250, 250, 0.08);
-  --on-midnight-active: rgba(250, 250, 250, 0.14);
-  --on-midnight-disabled: rgba(250, 250, 250, 0.45);
-  --on-midnight-disabled-border: var(--on-midnight-line);
-  --inset-on-midnight: inset 0 0 0 1px var(--on-midnight-border);
-  --inset-on-midnight-disabled: inset 0 0 0 1px
-    var(--on-midnight-disabled-border);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 20px 48px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 4px 8px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+  --edge: 0 0 0 1px rgba(243, 238, 231, 0.1);
+  --shadow-button: 0 1px 2px rgba(18, 16, 18, 0.14);
+  --overlay-hover: inset 0 0 0 100px rgba(18, 16, 18, 0.1);
+  --overlay-active: inset 0 0 0 100px rgba(18, 16, 18, 0.12);
+  --inset-bone: inset 0 0 0 1px var(--bone-50-alpha-45);
+  --inset-bone-disabled: inset 0 0 0 1px var(--bone-50-alpha-12);
   --shadow-chip: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.16);
-  --banner-white: #ffffff;
-  --banner-ink: #101014;
-  --banner-tone-dark: rgba(255, 255, 255, 0.13);
-  --banner-tone-light: rgba(255, 255, 255, 0.16);
-  --banner-tone-ink: rgba(16, 16, 20, 0.1);
-  --banner-ring-dark: rgba(255, 255, 255, 0.2);
-  --banner-ring-ink: rgba(16, 16, 20, 0.14);
-  --banner-sheen: rgba(255, 255, 255, 0.14);
+
+  --banner-tone-dark: rgba(243, 238, 231, 0.13);
+  --banner-tone-light: rgba(243, 238, 231, 0.16);
+  --banner-tone-ink: rgba(18, 16, 18, 0.1);
+  --banner-ring-dark: rgba(243, 238, 231, 0.2);
+  --banner-ring-ink: rgba(18, 16, 18, 0.14);
+  --banner-sheen: rgba(243, 238, 231, 0.14);
   --banner-shape-t1-top: -80%;
   --banner-shape-t1-right: -12%;
   --banner-shape-t2-right: -20%;
@@ -275,14 +346,15 @@
   --banner-ring-t6-top: -40%;
   /* E11.5-11n: the "How it works" step badge's 3px ring of the panel's
      surface, and the dash of the connector into the optional step. */
-  --ring-badge: 0 0 0 3px var(--surface);
+  --ring-badge: 0 0 0 3px var(--ink-800);
   --connector-dash: 6px 6px;
   --shadow-chip-dark:
-    0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 14px rgba(0, 0, 0, 0.16);
-  --banner-edge: 0 0 0 0 transparent;
-  --banner-edge-hero: 0 0 0 0 transparent;
-  --banner-edge-hover: 0 0 0 0 transparent;
-  --shadow-band: none;
+    0 0 0 1px rgba(243, 238, 231, 0.18), 0 6px 14px rgba(0, 0, 0, 0.3);
+  --banner-edge: inset 0 0 0 1px rgba(243, 238, 231, 0.1);
+  --banner-edge-hero: inset 0 0 0 1px rgba(243, 238, 231, 0.12);
+  --banner-edge-hover: inset 0 0 0 1px rgba(243, 238, 231, 0.14);
+  --shadow-band:
+    0 0 0 1px rgba(243, 238, 231, 0.1), 0 24px 64px rgba(0, 0, 0, 0.6);
   --tap-min: 2.75rem;
   --icon-sm: 1rem;
   --icon-md: 1.5rem;
@@ -305,10 +377,10 @@
   --wave-bar-width: 3px;
   --wave-bar-gap: 2px;
   --wave-bar-radius: 1px;
-  --inset-selected: inset 0 0 0 1.5px var(--ink);
+  --inset-selected: inset 0 0 0 1.5px var(--bone-50);
   /* E11.5-11r: the marketing switch's resting track, a 1.5px ring in the
-     field colour (Components.dc.html, valstara.css .switch). */
-  --inset-field: inset 0 0 0 1.5px var(--field);
+     field colour. */
+  --inset-field: inset 0 0 0 1.5px var(--ash-500);
   --layer-dock: 20;
   --layer-skip: 30;
 
@@ -369,65 +441,6 @@
 .tabular-figure {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-}
-
-:root[data-theme='dark'] {
-  --paper: #0f0f1a;
-  --surface: #171733;
-  --ink: #f0f0ee;
-  --ink-600: #a0a0a8;
-  --coral: #ff8a66;
-  --on-midnight: #f0f0ee;
-  --line: rgba(240, 240, 238, 0.14);
-  --coral-tint: rgba(255, 138, 102, 0.16);
-  --error-text: var(--ink);
-  --success-icon: var(--ink);
-  --well: var(--midnight-deep);
-  --text-display-1: clamp(
-    2.375rem,
-    2.375rem + (100vw - 24.375rem) * 34 / 1050,
-    4.5rem
-  );
-  --leading-display-1: clamp(
-    2.5rem,
-    2.5rem + (100vw - 24.375rem) * 34 / 1050,
-    4.625rem
-  );
-  --text-display-2: clamp(
-    1.875rem,
-    1.875rem + (100vw - 24.375rem) * 18 / 1050,
-    3rem
-  );
-  --leading-display-2: clamp(
-    2.25rem,
-    2.25rem + (100vw - 24.375rem) * 16 / 1050,
-    3.25rem
-  );
-  --tracking-display: -0.025em;
-  --section-min: var(--section-min-at-width);
-  --button-tone: color-mix(in srgb, var(--ink) 8%, transparent);
-  --button-tone-hover: color-mix(in srgb, var(--ink) 14%, transparent);
-  --panel-ground: linear-gradient(to bottom, var(--surface), var(--paper));
-  --shadow-mock:
-    0 4px 10px rgba(0, 0, 0, 0.25), 0 16px 32px rgba(0, 0, 0, 0.46);
-  --on-midnight-600: rgba(240, 240, 238, 0.74);
-  --wash: rgba(240, 240, 238, 0.06);
-  --wash-strong: rgba(240, 240, 238, 0.1);
-  --success-tint: rgba(46, 125, 87, 0.28);
-  --error-tint: rgba(192, 57, 43, 0.24);
-  --overlay-hover: inset 0 0 0 100px rgba(16, 16, 20, 0.1);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 20px 48px rgba(0, 0, 0, 0.55);
-  /* prettier-ignore */
-  --shadow-3: 0 4px 8px rgb(0 0 0 / 0.40), 0 16px 40px rgb(0 0 0 / 0.50);
-  --edge: 0 0 0 1px rgba(240, 240, 238, 0.1);
-  --banner-edge: inset 0 0 0 1px rgba(240, 240, 238, 0.1);
-  --banner-edge-hero: inset 0 0 0 1px rgba(240, 240, 238, 0.12);
-  --banner-edge-hover: inset 0 0 0 1px rgba(240, 240, 238, 0.14);
-  --shadow-chip-dark:
-    0 0 0 1px rgba(240, 240, 238, 0.18), 0 6px 14px rgba(0, 0, 0, 0.3);
-  --shadow-band:
-    0 0 0 1px rgba(240, 240, 238, 0.1), 0 24px 64px rgba(0, 0, 0, 0.6);
 }
 
 @media (min-width: 64rem) {

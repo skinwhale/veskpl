@@ -159,11 +159,10 @@ function quoteFamily(name: string): string {
   return GENERIC_FAMILIES.has(name) || !/\s/u.test(name) ? name : `'${name}'`;
 }
 
-/** Reads the light `:root` block, the dark block and the fallback faces. */
+/** Reads the shared `:root` palette and the fallback faces. */
 export function emailThemeFromCss(source: string): EmailTheme {
   const css = source.replaceAll(/\/\*[\s\S]*?\*\//gu, '');
   const light = declarations(ruleBody(css, ':root'));
-  const dark = declarations(ruleBody(css, ":root[data-theme='dark']"));
   const faces = fontFaces(css);
 
   function value(name: string, scheme: ReadonlyMap<string, string>): string {
@@ -214,21 +213,21 @@ export function emailThemeFromCss(source: string): EmailTheme {
 
   function palette(scheme: ReadonlyMap<string, string>): EmailPalette {
     return {
-      paper: value('--paper', scheme),
-      surface: value('--surface', scheme),
-      ink: value('--ink', scheme),
-      muted: value('--ink-600', scheme),
-      line: value('--line', scheme),
-      coral: value('--coral', scheme),
-      midnight: value('--midnight', scheme),
+      paper: value('--ink-900', scheme),
+      surface: value('--ink-800', scheme),
+      ink: value('--bone-50', scheme),
+      muted: value('--ash-300', scheme),
+      line: value('--ink-600', scheme),
+      coral: value('--crimson-600', scheme),
+      midnight: value('--bone-50', scheme),
     };
   }
 
-  const [fontSans, msoFontSans] = fontStacks('--font-sans');
+  const [fontSans, msoFontSans] = fontStacks('--font-body');
   const [fontMono, msoFontMono] = fontStacks('--font-mono');
   return {
     light: palette(light),
-    dark: palette(dark),
+    dark: palette(light),
     fontSans,
     fontMono,
     msoFontSans,

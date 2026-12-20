@@ -4,6 +4,12 @@
 | `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods. | Gå med i väntelistan för Valstara, som säljer digitala varor direkt. |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Abonnemang och AI-verktyg till lägre pris |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Gratis att gå med. Du behöver inget betalkort. |
+| `landingCopy.countdown.days` | Days | Dagar |
+| `landingCopy.countdown.hours` | Hours | Timmar |
+| `landingCopy.countdown.minutes` | Minutes | Minuter |
+| `landingCopy.countdown.seconds` | Seconds | Sekunder |
+| `landingCopy.countdown.live` | Velskins is live | Velskins är live |
+| `landingCopy.countdown.launchingOn` | `` (date: string) => `Launching on ${date}` `` | `` (date: string) => `Lansering den ${date}` `` |
 | `landingCopy.form.label` | Email address | E-postadress |
 | `landingCopy.form.placeholder` | you@example.com | du@example.com |
 | `landingCopy.form.submit` | Join the waitlist | Gå med i väntelistan |

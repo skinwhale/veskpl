@@ -122,6 +122,8 @@ export const flagAnalysis = Object.freeze({
     'read by the shared layout; the language menu is covered on the published-language fixture by test/language-layer.test.mjs',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
+  'comparison.enabled':
+    'server-side comparison engine only until the landing comparison is rendered',
   'email.broadcast': 'not read by any page; server-side email jobs only',
   'partners.enabled':
     'not read by the landing; /partners/apply only (the paused card, E11.7-05)',
@@ -1295,10 +1297,10 @@ async function seed(database, fixtureUrl) {
       ],
     );
   await verified(ids.main, 'main', 'K7QX2MPR9AZB', 4, true);
-  await verified(ids.zero, 'zero', 'ZERO23456789', 0, true);
+  await verified(ids.zero, 'zero', 'ZERX23456789', 0, true);
   await verified(ids.fresh, 'fresh', 'FRESH2345678', 0, false);
-  await verified(ids.off, 'off', 'OFFX23456789', 4, false);
-  await verified(ids.other, 'other', 'OTHER2345678', 9, true);
+  await verified(ids.off, 'off', 'PFFX23456789', 4, false);
+  await verified(ids.other, 'other', 'PTHER2345678', 9, true);
   await database.query(
     "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,unsubscribed_at,referral_code) VALUES ($1,$2,$2,'example.test','unsubscribed',$3,$3,'LEFT23456789')",
     [
@@ -1336,7 +1338,7 @@ async function seed(database, fixtureUrl) {
     replaced: randomUUID(),
   };
   await database.query(
-    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-sheet-winner@example.test','task-sheet-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TSWINNER2345'),($2,'task-sheet-export@example.test','task-sheet-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TSEXPORT2345'),($3,'task-sheet-erase@example.test','task-sheet-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TSERASER2345'),($4,'task-sheet-replaced@example.test','task-sheet-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TSREPLACE234')",
+    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-sheet-winner@example.test','task-sheet-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TSWENNER2345'),($2,'task-sheet-export@example.test','task-sheet-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TSEXPART2345'),($3,'task-sheet-erase@example.test','task-sheet-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TSERASER2345'),($4,'task-sheet-replaced@example.test','task-sheet-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TSREPLACE234')",
     [task.winner, task.exporter, task.eraser, task.replaced],
   );
   const unsubscribe = await insertToken(

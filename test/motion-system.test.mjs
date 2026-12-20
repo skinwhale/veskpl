@@ -52,15 +52,15 @@ function fixturePage(motion = motionCss, { rowCards = 3 } = {}) {
     `<li data-reveal style="--reveal-index: ${index}"><h3>Card ${index + 1}</h3><p>Fixture text for a card in a revealed row, long enough to wrap at small widths.</p></li>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Motion fixture</title><style>${tokensCss}
 ${motion}
-body { margin: 0; font-family: var(--font-sans); background: var(--paper); color: var(--ink); }
+body { margin: 0; font-family: var(--font-body); background: var(--ink-900); color: var(--bone-50); }
 main { max-width: var(--container-max); margin: 0 auto; padding: 0 var(--gutter); }
 .hero { min-height: 100vh; padding-block: var(--space-4); }
 .row { list-style: none; padding: 0; display: grid; gap: var(--space-2); }
 @media (min-width: 48rem) { .row { grid-template-columns: repeat(3, 1fr); } }
-.row li, .card { padding: var(--space-3); background: var(--surface); border-radius: var(--radius-card); }
+.row li, .card { padding: var(--space-3); background: var(--ink-800); border-radius: var(--radius-card); }
 .tall { min-height: 20rem; }
 section { margin-block: var(--section-gap); }
-footer { min-height: 60vh; padding: var(--space-4) var(--gutter); background: var(--midnight); color: var(--on-midnight); }
+footer { min-height: 60vh; padding: var(--space-4) var(--gutter); background: var(--ink-900); color: var(--bone-50); }
 </style></head><body><main>
 <div class="hero">
 <h1 data-enter="shift">Fixture heading</h1>
@@ -638,7 +638,7 @@ test('focused content is never mid-motion: focus puts an entering or revealed el
 const pressedRevealPage = () =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pressed reveal</title><style>${tokensCss}
 ${motionCss}
-body { margin: 0; font-family: var(--font-sans); }
+body { margin: 0; font-family: var(--font-body); }
 .spacer { height: 200vh; }
 /* Taller than the reveal range, as the final call to action's card is, so
    the range is the full --reveal-range rather than the element's height. */
@@ -696,7 +696,7 @@ test('a mouse press inside a revealing element does not move it, so the click la
 const nestedEntrancePage = () =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nested entrance</title><style>${tokensCss}
 ${motionCss}
-body { margin: 0; font-family: var(--font-sans); }
+body { margin: 0; font-family: var(--font-body); }
 </style></head><body><main>
 <h1 data-enter="shift" style="--enter-index: 2">Heading</h1>
 <form data-enter="shift" style="--enter-index: 3"><input id="email" type="email" aria-label="Email"><p data-enter="fade" style="--enter-index: 3">A microline inside the card.</p></form>
@@ -780,7 +780,7 @@ test('an entrance focused and then left does not start again', async () => {
 // :focus-within rule, so the focused content is genuinely still moving.
 const plantedFocusPage = (body, css = '') =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Planted</title><style>${tokensCss}
-body { margin: 0; font-family: var(--font-sans); }
+body { margin: 0; font-family: var(--font-body); }
 ${css}</style></head><body><main>${body}</main></body></html>`;
 
 async function focusIssuesOn(
@@ -848,7 +848,7 @@ test('a native checkbox is exempt from the opacity check only while its drawn bo
   const checkbox = (boxCss) =>
     plantedFocusPage(
       '<label><span class="control"><input type="checkbox"><span class="box" aria-hidden="true"></span></span> Planted</label>',
-      `.control { position: relative; display: inline-flex; inline-size: var(--check-size); block-size: var(--check-size); } input { position: absolute; inset: 0; margin: 0; opacity: 0; } .box { inline-size: var(--check-size); block-size: var(--check-size); border: var(--border-check) solid var(--field); } input:focus-visible + .box { outline: var(--focus-width) solid var(--coral); } ${boxCss}`,
+      `.control { position: relative; display: inline-flex; inline-size: var(--check-size); block-size: var(--check-size); } input { position: absolute; inset: 0; margin: 0; opacity: 0; } .box { inline-size: var(--check-size); block-size: var(--check-size); border: var(--border-check) solid var(--ash-500); } input:focus-visible + .box { outline: var(--focus-width) solid var(--crimson-rose-400); } ${boxCss}`,
     );
   assert.deepEqual(await focusIssuesOn(checkbox('')), []);
   const faded = await focusIssuesOn(checkbox('.box { opacity: 0.5; }'));

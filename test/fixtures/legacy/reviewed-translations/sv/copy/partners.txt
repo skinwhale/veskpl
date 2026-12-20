@@ -41,7 +41,7 @@
 | `partnersCopy.apply.fields.promotionPlan` | How will you promote Valstara? | Hur kommer du att marknadsföra Valstara? |
 | `partnersCopy.apply.fields.promotionPlanDescription` | Up to 500 characters. | Högst 500 tecken. |
 | `partnersCopy.apply.fields.requestedCode` | Preferred code | Önskad kod |
-| `partnersCopy.apply.fields.requestedCodeDescription` | 4 to 16 letters and numbers. The founder may change it at approval. | 4 till 16 bokstäver och siffror. Grundaren kan ändra koden när ansökan godkänns. |
+| `partnersCopy.apply.fields.requestedCodeDescription` | 6 to 16 letters and numbers, without I, O, 0 or 1. The founder may change it at approval. | 6 till 16 bokstäver och siffror, utan I, O, 0 eller 1. Grundaren kan ändra koden när ansökan godkänns. |
 | `partnersCopy.apply.fields.companyName` | Company name | Företagsnamn |
 | `partnersCopy.apply.fields.companyNameDescription` | Optional, if you are applying as a business. | Valfritt, om du ansöker som företag. |
 | `partnersCopy.apply.fields.age` | I am 18 or older. | Jag är 18 år eller äldre. |
@@ -59,7 +59,7 @@
 | `partnersCopy.apply.errors.too_long` | This is longer than the form allows. | Texten är längre än formuläret tillåter. |
 | `partnersCopy.apply.errors.invalid` | Check this field. | Kontrollera det här fältet. |
 | `partnersCopy.apply.errors.blocked_domain` (from `signupCopy.blockedDomain`) | Use a permanent email address to join the waitlist. | Använd en permanent e-postadress för att gå med i väntelistan. |
-| `partnersCopy.apply.errors.format` | Use 4 to 16 letters and numbers, with no spaces. | Använd 4 till 16 bokstäver och siffror, utan mellanslag. |
+| `partnersCopy.apply.errors.format` | Use 6 to 16 letters and numbers, without I, O, 0 or 1, and no spaces. | Använd 6 till 16 bokstäver och siffror, utan I, O, 0 eller 1 och utan mellanslag. |
 | `partnersCopy.apply.errors.blocked` | This code cannot be used. | Den här koden kan inte användas. |
 | `partnersCopy.apply.errors.taken` | This code is already in use. | Den här koden används redan. |
 | `partnersCopy.apply.alternatives` | These codes are available: | De här koderna är lediga: |

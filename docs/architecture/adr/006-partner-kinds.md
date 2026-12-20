@@ -9,4 +9,4 @@
 **Consequences.** E2-04 converts existing `student_ambassador` rows to `standard` and retains `standard` and `creator` in the database and application until E4-06 implements the target kinds.
 
 **Sources.** BP §8.4, §8.5 · BG §5.1, §8 · main spec §1, §2.1.
-**Open parts.** Application fields, Steam sign-in for applicants, screening: PL-OQ-17.
+**Open parts.** None. PL-OQ-17 was answered on 2026-12-20: no Steam sign-in to apply; the founder sets the kind and the code at approval; a per-partner sign-up link links the partner's Steam account.

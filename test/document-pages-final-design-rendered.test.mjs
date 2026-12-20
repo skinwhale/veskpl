@@ -292,16 +292,16 @@ function measureDocument(page) {
         };
       })(),
       tokens: {
-        surface: resolve('backgroundColor', 'var(--surface)'),
-        midnight: resolve('backgroundColor', 'var(--midnight)'),
-        coralText: resolve('color', 'var(--coral)'),
-        coral: resolve('backgroundColor', 'var(--coral)'),
-        coralLift: resolve('backgroundColor', 'var(--coral-lift)'),
-        coralTint: resolve('backgroundColor', 'var(--coral-tint)'),
-        ink: resolve('color', 'var(--ink)'),
-        ink600: resolve('color', 'var(--ink-600)'),
-        onMidnight: resolve('color', 'var(--on-midnight)'),
-        onMidnight600: resolve('color', 'var(--on-midnight-600)'),
+        surface: resolve('backgroundColor', 'var(--ink-800)'),
+        midnight: resolve('backgroundColor', 'var(--ink-900)'),
+        coralText: resolve('color', 'var(--crimson-rose-400)'),
+        coral: resolve('backgroundColor', 'var(--ash-300)'),
+        coralLift: resolve('backgroundColor', 'var(--crimson-rose-400)'),
+        coralTint: resolve('backgroundColor', 'var(--bone-50-alpha-16)'),
+        ink: resolve('color', 'var(--bone-50)'),
+        ink600: resolve('color', 'var(--ash-300)'),
+        onMidnight: resolve('color', 'var(--bone-50)'),
+        onMidnight600: resolve('color', 'var(--bone-50-alpha-74)'),
       },
     };
     probe.remove();

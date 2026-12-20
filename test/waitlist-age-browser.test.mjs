@@ -168,7 +168,7 @@ before(async () => {
        verified_at, created_at, referral_code, admission_age_policy)
      VALUES ($1, 'age13-browser@example.test', 'age13-browser@example.test',
        'example.test', 'verified', '2026-10-06T09:00:00Z',
-       '2026-10-06T09:00:00Z', 'AGEBROWSER23', '13_plus')`,
+       '2026-10-06T09:00:00Z', 'AGEBRAWSER23', '13_plus')`,
     [memberId],
   );
   const tokenId = randomUUID();

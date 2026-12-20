@@ -50,8 +50,8 @@ if (checked !== undefined && checked !== false) {
     display: flex;
     gap: var(--space-1-5);
     align-items: flex-start;
-    color: var(--ink-600);
-    font-family: var(--font-sans);
+    color: var(--ash-300);
+    font-family: var(--font-body);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     cursor: pointer;
@@ -86,8 +86,8 @@ if (checked !== undefined && checked !== false) {
     inline-size: var(--check-size);
     block-size: var(--check-size);
     color: transparent;
-    background-color: var(--surface);
-    border: var(--border-check) solid var(--field);
+    background-color: var(--ink-800);
+    border: var(--border-check) solid var(--ash-500);
     border-radius: var(--radius-check);
     box-shadow: var(--shadow-button);
     pointer-events: none;
@@ -107,19 +107,19 @@ if (checked !== undefined && checked !== false) {
   }
 
   .checkbox:hover .checkbox__box {
-    border-color: var(--ink);
+    border-color: var(--bone-50);
   }
 
   .checkbox__input:checked + .checkbox__box {
-    color: var(--paper);
-    background-color: var(--ink);
-    border-color: var(--ink);
+    color: var(--bone-50);
+    background-color: var(--ink-700);
+    border-color: var(--ink-700);
   }
 
   /* The drawn ring is a box shadow, as on the input. The transparent outline
      becomes the focus indicator in forced-colours mode. */
   .checkbox__input:focus-visible + .checkbox__box {
-    border-color: var(--coral);
+    border-color: var(--crimson-rose-400);
     outline: var(--focus-width) solid transparent;
     box-shadow: var(--ring-focus);
   }
@@ -129,8 +129,8 @@ if (checked !== undefined && checked !== false) {
   }
 
   .checkbox__input:disabled + .checkbox__box {
-    background-color: var(--paper);
-    border-color: var(--ink-300);
+    background-color: var(--ink-900);
+    border-color: var(--ash-500);
     box-shadow: none;
   }
 
@@ -143,7 +143,7 @@ if (checked !== undefined && checked !== false) {
     line-height: var(--leading-0);
     vertical-align: var(--border-thin);
     border-radius: var(--radius-pill);
-    background-color: var(--wash);
+    background-color: var(--bone-50-alpha-06);
   }
 
   @media (prefers-reduced-motion: reduce) {

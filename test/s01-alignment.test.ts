@@ -96,7 +96,12 @@ async function seedVerified(database: DatabasePool, label: string) {
     text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
       status, verified_at, referral_code)
       VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4)`,
-    values: [id, email, signupTime, `CODE${id.slice(0, 8)}`],
+    values: [
+      id,
+      email,
+      signupTime,
+      `CXDE${id.slice(0, 8).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
+    ],
   });
   return id;
 }

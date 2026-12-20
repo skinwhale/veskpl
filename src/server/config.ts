@@ -2,8 +2,10 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
 import { getCampaignSettings } from './settings/index.ts';
+import { getComparisonMarketplaces } from './comparison/data.ts';
 
 getCampaignSettings();
+getComparisonMarketplaces();
 
 const requiredKeys = [
   'ADMIN_CREDENTIAL',

@@ -90,7 +90,7 @@ before(async () => {
         id,
         `age13-${label}@example.test`,
         new Date('2026-10-06T09:00:00.000Z'),
-        `AGE${label.toUpperCase().padEnd(9, 'X').slice(0, 9)}`,
+        `AGE${label.toUpperCase().replaceAll('I', 'J').replaceAll('O', 'P').padEnd(9, 'X').slice(0, 9)}`,
         admission,
         optIn ? new Date('2026-10-06T09:00:00.000Z') : null,
         optIn ? 'signup' : null,

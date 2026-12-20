@@ -70,12 +70,16 @@ test('E6-02 polling cannot outlive the registered flag TTL', () => {
   assert.equal(leaderboardPollIntervalMilliseconds, flagCacheTtlMilliseconds);
 });
 
-test('E6-02 is the third and final island and has no personal-rank path', async () => {
+test('E6-02 is one of the ADR-004 islands and has no personal-rank path', async () => {
   const islandDirectory = new URL('../src/islands/', import.meta.url);
   const islands = (await readdir(islandDirectory))
     .filter((path) => path.endsWith('.astro'))
     .sort();
-  assert.deepEqual(islands, ['Leaderboard.astro', 'SignupForm.astro']);
+  assert.deepEqual(islands, [
+    'Countdown.astro',
+    'Leaderboard.astro',
+    'SignupForm.astro',
+  ]);
 
   const [component, page] = await Promise.all([
     readFile(

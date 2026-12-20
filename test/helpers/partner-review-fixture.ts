@@ -124,7 +124,7 @@ export async function insertMember(
       email,
       status,
       at,
-      `V${randomUUID().replaceAll('-', '').slice(0, 11).toUpperCase()}`,
+      `V${randomUUID().replaceAll('-', '').slice(0, 11).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
       options.marketing === true,
     ],
   });
@@ -172,7 +172,9 @@ export async function insertPartner(
       : { id: options.subscriberId, email: options.email ?? '' };
   const id = randomUUID();
   const suffix = id.replaceAll('-', '').slice(0, 8).toUpperCase();
-  const requestedCode = options.requestedCode ?? `REQ${suffix}`;
+  const requestedCode =
+    options.requestedCode ??
+    `REQ${suffix.replaceAll('0', 'G').replaceAll('1', 'H')}`;
   const sent = ['contract_sent', 'active', 'paused', 'terminated'].includes(
     status,
   );
@@ -215,7 +217,7 @@ export async function insertPartner(
             'paused',
             'terminated',
           ].includes(status)
-        ? `P${suffix}`
+        ? `P${suffix.replaceAll('0', 'G').replaceAll('1', 'H')}`
         : null;
   if (registered !== null) {
     await fixture.owner.execute({

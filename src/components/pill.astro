@@ -2,9 +2,9 @@
 import type { HTMLAttributes } from 'astro/types';
 
 type Props = HTMLAttributes<'span'> & {
-  // pill: the coral-tint reward pill, with an optional 16px icon.
-  // coral: the solid coral pill; wrap its figures in .tabular-figure.
-  // badge: the coral marker for a figure or state, set wholly in mono
+  // pill: the translucent reward pill, with an optional 16px icon.
+  // coral: the solid pill; wrap its figures in .tabular-figure.
+  // badge: the solid marker for a figure or state, set wholly in mono
   // (identity §6.2), such as the access-wave badge.
   // step: the 24px ink step badge, set in mono.
   variant?: 'pill' | 'coral' | 'badge' | 'step';
@@ -27,21 +27,21 @@ const { class: className, variant = 'pill', ...attributes } = Astro.props;
     align-items: center;
     padding-block: var(--space-0-5);
     padding-inline: var(--space-1-5);
-    color: var(--ink);
-    font-family: var(--font-sans);
+    color: var(--bone-50);
+    font-family: var(--font-body);
     font-size: var(--step-0);
     font-weight: var(--weight-semibold);
     font-variant-numeric: tabular-nums;
     line-height: var(--leading-0);
     white-space: nowrap;
-    background-color: var(--coral-tint);
+    background-color: var(--bone-50-alpha-16);
     border-radius: var(--radius-pill);
   }
 
   .pill--coral,
   .pill--badge {
-    color: var(--on-coral);
-    background-color: var(--coral);
+    color: var(--bone-50);
+    background-color: var(--ink-700);
   }
 
   .pill--coral {
@@ -59,8 +59,8 @@ const { class: className, variant = 'pill', ...attributes } = Astro.props;
     block-size: var(--badge-size);
     padding-block: var(--space-0);
     padding-inline: var(--space-0-75);
-    color: var(--paper);
+    color: var(--bone-50);
     font-family: var(--font-mono);
-    background-color: var(--ink);
+    background-color: var(--ink-700);
   }
 </style>

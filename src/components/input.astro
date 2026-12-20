@@ -23,12 +23,12 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
     block-size: var(--control-height);
     padding-block: var(--space-0);
     padding-inline: var(--space-2);
-    color: var(--ink);
-    font-family: var(--font-sans);
+    color: var(--bone-50);
+    font-family: var(--font-body);
     font-size: var(--step-2);
     line-height: var(--leading-2);
-    background-color: var(--surface);
-    border: var(--border-thin) solid var(--field);
+    background-color: var(--ink-800);
+    border: var(--border-thin) solid var(--ash-500);
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-button);
     transition-property: background-color, border-color, box-shadow;
@@ -36,21 +36,20 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
     transition-timing-function: var(--ease-out);
   }
 
-  /* ink-600, not the drawn ink-300: ink-300 is 2.60:1 on surface in light
-     (founder-authorised 2026-10-26). Dark ink-600 is the drawn value. */
+  /* The placeholder and field outline share Ash-500. */
   .input::placeholder {
-    color: var(--ink-600);
+    color: var(--ash-500);
   }
 
   .input:hover {
-    border-color: var(--ink);
+    border-color: var(--bone-50);
   }
 
   /* The drawn ring is a box shadow. The transparent outline is invisible in
      normal rendering and becomes the focus indicator in forced-colours mode,
      where box shadows are removed. */
   .input:focus-visible {
-    border-color: var(--coral);
+    border-color: var(--crimson-rose-400);
     outline: var(--focus-width) solid transparent;
     box-shadow: var(--ring-focus);
   }
@@ -60,7 +59,7 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
      drops by the extra border width, so the text does not move. */
   .input[aria-invalid='true'] {
     padding-inline: var(--control-inset-strong);
-    border-color: var(--error);
+    border-color: var(--rose-400);
     border-width: var(--border-strong);
   }
 
@@ -69,9 +68,9 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
   }
 
   .input:disabled {
-    color: var(--ink-600);
-    background-color: var(--paper);
-    border-color: var(--line);
+    color: var(--ash-500);
+    background-color: var(--ink-900);
+    border-color: var(--ink-600);
     box-shadow: none;
     cursor: not-allowed;
   }

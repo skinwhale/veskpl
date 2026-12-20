@@ -59,8 +59,9 @@ export const partnersCopy = {
       promotionPlan: 'How will you promote Valstara?',
       promotionPlanDescription: 'Up to 500 characters.',
       requestedCode: 'Preferred code',
+      // FOUNDER-INPUT P-007
       requestedCodeDescription:
-        '4 to 16 letters and numbers. The founder may change it at approval.',
+        '6 to 16 letters and numbers, without I, O, 0 or 1. The founder may change it at approval.',
       companyName: 'Company name',
       companyNameDescription: 'Optional, if you are applying as a business.',
       age: 'I am 18 or older.',
@@ -90,7 +91,9 @@ export const partnersCopy = {
       too_long: 'This is longer than the form allows.',
       invalid: 'Check this field.',
       blocked_domain: signupCopy.blockedDomain,
-      format: 'Use 4 to 16 letters and numbers, with no spaces.',
+      // FOUNDER-INPUT P-007
+      format:
+        'Use 6 to 16 letters and numbers, without I, O, 0 or 1, and no spaces.',
       blocked: 'This code cannot be used.',
       taken: 'This code is already in use.',
     },

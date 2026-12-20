@@ -683,10 +683,10 @@ export async function renderSocialCards(
     'utf8',
   );
   const tokens = {
-    paper: tokenValue(tokenSource, 'paper'),
-    ink: tokenValue(tokenSource, 'ink'),
-    coral: tokenValue(tokenSource, 'coral'),
-    font: tokenValue(tokenSource, 'font-sans'),
+    paper: tokenValue(tokenSource, 'ink-900'),
+    ink: tokenValue(tokenSource, 'bone-50'),
+    coral: tokenValue(tokenSource, 'crimson-600'),
+    font: tokenValue(tokenSource, 'font-display'),
   };
   const sans = await socialCardFont(root, tokenSource, tokens.font);
   const template = sha256(

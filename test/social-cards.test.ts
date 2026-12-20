@@ -71,15 +71,15 @@ async function placedCards(fixture: string): Promise<Map<string, string>> {
 }
 
 const tokens = {
-  paper: '#fafafa',
-  ink: '#101014',
-  coral: '#e8654a',
-  font: "'Instrument Sans', sans-serif",
+  paper: '#121012',
+  ink: '#f3eee7',
+  coral: '#9b1b30',
+  font: "'Schibsted Grotesk', sans-serif",
 };
 
 test('a title-only card makes no external reference', () => {
   const titleOnly = socialCardSvg('Waitlist information', tokens);
-  assert.ok(!titleOnly.includes('JetBrains'));
+  assert.ok(!titleOnly.includes('IBM Plex Mono'));
   assert.deepEqual(titleOnly.match(/https?:\/\/[^"]+/gu), [
     'http://www.w3.org/2000/svg',
   ]);
@@ -124,7 +124,7 @@ test('a rebuild with unchanged data renders no card, and a change renders only w
     // A brand colour changes every card.
     await writeFile(
       tokensPath,
-      original.replace('--coral: #e8654a;', '--coral: #e8654b;'),
+      original.replace('--crimson-600: #9b1b30;', '--crimson-600: #9b1b31;'),
     );
     assert.deepEqual(await generateOpenGraphImages(fixture), {
       rendered: placed.size,
@@ -199,7 +199,7 @@ test('a changed page renders its own card only, and the cache keeps one build', 
 
     const sansFont = join(
       fixture,
-      'public/fonts/instrument-sans-latin-wght-normal.woff',
+      'public/fonts/schibsted-grotesk-latin-wght-normal.woff',
     );
     await writeFile(
       sansFont,

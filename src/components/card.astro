@@ -39,9 +39,9 @@ const classes = [
 <style>
   .card {
     padding: var(--space-3);
-    color: var(--ink);
-    font-family: var(--font-sans);
-    background-color: var(--surface);
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    background-color: var(--ink-800);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-1);
   }
@@ -58,7 +58,7 @@ const classes = [
   }
 
   .card--link:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -78,14 +78,14 @@ const classes = [
 
   /* The trailing arrow of a whole-card link. */
   .card--interactive :global(.card__arrow) {
-    color: var(--ink-600);
+    color: var(--ash-300);
     transition-property: color, transform;
     transition-duration: var(--duration-fast);
     transition-timing-function: var(--ease-out);
   }
 
   .card--interactive:hover :global(.card__arrow) {
-    color: var(--ink);
+    color: var(--bone-50);
   }
 
   /* The card rises, and its arrow moves, only where motion is allowed. A

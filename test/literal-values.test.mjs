@@ -49,7 +49,7 @@ test('the closed media set and tokenised compound values pass', () => {
   }
   assert.ok(
     scanAstroLiteralValues(
-      '<style>main { box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }</style>',
+      '<style>main { box-shadow: var(--shadow-1), 0 0 0 1px var(--ink-600); }</style>',
     ).length > 0,
     'a token list with a literal layer still fails',
   );

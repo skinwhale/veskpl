@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -22,6 +23,10 @@ export function readMovedLaunchAnswer(): string {
     writeFileSync(
       join(directory, 'config/campaign.json'),
       JSON.stringify(campaign),
+    );
+    copyFileSync(
+      new URL('config/comparison.json', root),
+      join(directory, 'config/comparison.json'),
     );
     const tsx = fileURLToPath(new URL('node_modules/tsx/dist/cli.mjs', root));
     const presentation = new URL(

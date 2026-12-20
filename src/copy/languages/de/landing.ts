@@ -12,6 +12,15 @@ export const landingCopy = {
     headingWithoutOffers: 'Abos und KI-Tools für weniger Geld',
     note: 'Kostenlos eintragen. Keine Kreditkarte nötig.',
   },
+  // FOUNDER-INPUT P-010
+  countdown: {
+    days: 'Tage',
+    hours: 'Stunden',
+    minutes: 'Minuten',
+    seconds: 'Sekunden',
+    live: 'Velskins ist live',
+    launchingOn: (date: string) => `Start am ${date}`,
+  },
   form: {
     label: 'E-Mail-Adresse',
     placeholder: 'du@example.com',

@@ -195,7 +195,7 @@ test('authentication refusal: every partner command refuses without the authenti
   const invocations: Record<string, readonly string[]> = {
     'partners list': ['--stale'],
     'partners show': [partner.id],
-    'partners approve': [partner.id, '--code', 'MAYA'],
+    'partners approve': [partner.id, '--code', 'MAYASK'],
     'partners reject': [partner.id, '--template'],
     'partners contract-sent': [partner.id],
     'partners contract-signed': [
@@ -271,7 +271,7 @@ test('the command line takes a partner from review to termination, and streams t
   t.after(() => h.close());
   const partner = await insertPartner(h.fixture, {
     status: 'applied',
-    requestedCode: 'MAYA',
+    requestedCode: 'MAYASK',
     fullName: 'Maya Example',
     email: 'maya.cli@example.test',
   });
@@ -288,23 +288,23 @@ test('the command line takes a partner from review to termination, and streams t
   assert.match(
     listed[0] ?? '',
     new RegExp(
-      `^${partner.id}  applied  creator  MAYA  Maya Example  maya\\.cli@example\\.test  applied `,
+      `^${partner.id}  applied  creator  MAYASK  Maya Example  maya\\.cli@example\\.test  applied `,
       'u',
     ),
   );
   assert.equal(listed[1], '1 partners.');
 
   assert.deepEqual(
-    await run('partners', 'approve', partner.id, '--code', 'maya2026'),
+    await run('partners', 'approve', partner.id, '--code', 'maya2326'),
     [
       `Partner ${partner.id}: applied -> approved.`,
-      'Code: MAYA2026 (not live).',
+      'Code: MAYA2326 (not live).',
       'Email queued: yes.',
     ],
   );
   assert.deepEqual(await run('partners', 'contract-sent', partner.id), [
     `Partner ${partner.id}: approved -> contract_sent.`,
-    'Code: MAYA2026 (not live).',
+    'Code: MAYA2326 (not live).',
   ]);
   const address = '192.0.2.1';
   const ipRefusal = await runCli(
@@ -338,16 +338,16 @@ test('the command line takes a partner from review to termination, and streams t
     ),
     [
       `Partner ${partner.id}: contract_sent -> active.`,
-      'Code: MAYA2026 (live).',
+      'Code: MAYA2326 (live).',
     ],
   );
   assert.deepEqual(await run('partners', 'pause', partner.id), [
     `Partner ${partner.id}: active -> paused.`,
-    'Code: MAYA2026 (not live).',
+    'Code: MAYA2326 (not live).',
   ]);
   assert.deepEqual(await run('partners', 'reactivate', partner.id), [
     `Partner ${partner.id}: paused -> active.`,
-    'Code: MAYA2026 (live).',
+    'Code: MAYA2326 (live).',
   ]);
   assert.deepEqual(await run('partners', 'set-type', partner.id, 'standard'), [
     `Partner ${partner.id} is now standard.`,
@@ -385,7 +385,7 @@ test('the command line takes a partner from review to termination, and streams t
   );
   assert.equal(
     lines[1],
-    `maya.cli@example.test,maya.cli@example.test,${partner.id},Maya Example,active,standard,MAYA2026,2026-11-22,v1,0,0,false`,
+    `maya.cli@example.test,maya.cli@example.test,${partner.id},Maya Example,active,standard,MAYA2326,2026-11-22,v1,0,0,false`,
   );
   assert.equal(lines[2], '');
 

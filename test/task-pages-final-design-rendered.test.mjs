@@ -122,7 +122,7 @@ async function fixture() {
     const eraserId = randomUUID();
     const replacedId = randomUUID();
     await database.query(
-      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-final-winner@example.test','task-final-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TFWINNER2345'),($2,'task-final-export@example.test','task-final-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TFEXPORT2345'),($3,'task-final-erase@example.test','task-final-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TFERASER2345'),($4,'task-final-replaced@example.test','task-final-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TFREPLACE234')",
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-final-winner@example.test','task-final-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TFWENNER2345'),($2,'task-final-export@example.test','task-final-export@example.test','example.test','verified','2026-10-01T00:00:00Z','TFEXPART2345'),($3,'task-final-erase@example.test','task-final-erase@example.test','example.test','verified','2026-10-01T00:00:00Z','TFERASER2345'),($4,'task-final-replaced@example.test','task-final-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TFREPLACE234')",
       [winnerId, exporterId, eraserId, replacedId],
     );
     const unsubscribeId = randomUUID();
@@ -412,10 +412,10 @@ function measureCard() {
     tile: box(tile),
     tileColour: getComputedStyle(tile).backgroundColor,
     tileTones: {
-      accent: colour('var(--coral-tint)'),
-      neutral: colour('var(--wash)'),
-      success: colour('var(--success-tint)'),
-      error: colour('var(--error-tint)'),
+      accent: colour('var(--bone-50-alpha-16)'),
+      neutral: colour('var(--bone-50-alpha-06)'),
+      success: colour('var(--teal-400-alpha-28)'),
+      error: colour('var(--rose-400-alpha-24)'),
     },
     heading: box(heading),
     headingType: [
@@ -432,8 +432,8 @@ function measureCard() {
       leadNotice === null ? null : getComputedStyle(leadNotice).boxShadow,
     noticeBackground:
       leadNotice === null ? null : getComputedStyle(leadNotice).backgroundColor,
-    surface: colour('var(--surface)'),
-    wash: colour('var(--wash)'),
+    surface: colour('var(--ink-800)'),
+    wash: colour('var(--bone-50-alpha-06)'),
     form: box(article.querySelector('.task-card__form')),
     actions: box(actions),
     beforeActions: actions === null ? null : visibleBefore(actions),
@@ -639,6 +639,10 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
     await cp(
       join(root, 'config/campaign.json'),
       join(workspace, 'config/campaign.json'),
+    );
+    await cp(
+      join(root, 'config/comparison.json'),
+      join(workspace, 'config/comparison.json'),
     );
     await mkdir(join(workspace, 'src'), { recursive: true });
     await cp(join(root, 'src/content'), join(workspace, 'src/content'), {

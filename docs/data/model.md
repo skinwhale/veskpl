@@ -19,15 +19,15 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 
 | Table | Change | Ticket |
 |---|---|---|
-| `subscriber` | Add `steam_id64 text unique` (required for new members), `steam_persona text`, `steam_avatar_ref text`, `steam_limited boolean` (the limited-account result at joining, never refreshed; `null` when the check could not run, which counts as eligible), `steam_limited_ack_at timestamptz` (the member confirmed joining as a limited account), `steam_bans jsonb` (the `GetPlayerBans` flags, recorded only), `steam_checked_at timestamptz`; `email`/`email_normalised` nullable until the e-mail step; unique index on `email_normalised` where verified; drop age-policy columns per PL-OQ-13; migration `0079-drop-subslush-customer.sql` drops the legacy customer marker and restores the erased-field check and erasure function; migration `0082-remove-survey.sql` drops `category_preference`, which only the survey wrote, and restores the erased-field check and erasure function without it | E4-02, E4-03, E2-05, E2-08, E2-06 |
+| `subscriber` | Add `steam_id64 text unique` (required for new members), `steam_persona text`, `steam_avatar_ref text`, `steam_limited boolean` (the limited-account result at joining; only the member's re-check changes it, from `true` to `false`, PL-OQ-12 and E4-03 decision 3; `null` when the check could not run, which counts as eligible), `steam_limited_ack_at timestamptz` (the member confirmed joining as a limited account), `steam_bans jsonb` (the `GetPlayerBans` flags, recorded only), `steam_checked_at timestamptz`, `steam_rechecked_at timestamptz` (the member's last re-check); `email`/`email_normalised` nullable until the e-mail step; unique index on `email_normalised` where verified; drop the age-policy columns (PL-OQ-13 answered 2026-12-20: no age question; E2-05); migration `0079-drop-subslush-customer.sql` drops the legacy customer marker and restores the erased-field check and erasure function; migration `0082-remove-survey.sql` drops `category_preference`, which only the survey wrote, and restores the erased-field check and erasure function without it | E4-02, E4-03, E2-05, E2-08, E2-06 |
 | `member_session` (new) | `id`, `token_hash bytea unique`, `steam_id64 text`, `created_at`, `last_seen_at`, `expires_at`, `rotated_from`; index on `steam_id64`; purge sweep | E4-01 |
 | `openid_nonce` (new) | `nonce text primary key`, `seen_at`, `expires_at`; purge sweep | E4-01 |
 | `verification_token` | Unchanged | — |
-| `referral_code` | Check constraint for the contract format; rewrite of non-conforming codes | E4-04 |
+| `referral_code` | Migration `0084-referral-code-format.sql` rewrites out-of-format registry codes and their `subscriber.referral_code` mirrors. The validated `referral_code_format` check enforces `^[A-HJ-NP-Z2-9]{6,16}$` for all registry rows. Registry ownership, status, creation times and referral edges are preserved. `partner.requested_code` remains application history | E4-04 |
 | `referral_edge` | Referred identity is the member with `steam_id64`; unique on the referred member; `attributed_at` = first Steam sign-in; `confirmed_at` when verified; self-referral check by SteamID64 | E4-05 |
 | `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | Dropped | E2-03 |
-| `partner` | Migration `0081-remove-student-ambassadors.sql` retains types `standard` and `creator`. E4-06 applies `creator \| community \| vendor` and adds `steam_id64 text` per PL-OQ-17 | E2-04, E4-06 |
-| `partner_form_intake` | Fields per PL-OQ-17 | E4-06 |
+| `partner` | Migration `0081-remove-student-ambassadors.sql` retains types `standard` and `creator`. E4-06 applies `creator \| community \| vendor` (set by the founder at approval) and adds `steam_id64 text` (linked through the partner's sign-up link); the code is set by the founder and unique without regard to case; new `partner_signup_link` (`token_hash`, `partner_id`, `expires_at`, `used_at`, `replaced_at`) (PL-OQ-17, answered 2026-12-20) | E2-04, E4-06 |
+| `partner_form_intake` | The answered fields (PL-OQ-17, 2026-12-20): handles, platforms active on, platforms to promote on, follower range, contact method and its value, optional note, the no-gambling confirmation; no country, kind or age | E4-06 |
 | `partner_leaderboard_snapshot`, `partner_leaderboard_rank`, `leaderboard_snapshot`, `leaderboard_served_snapshot` | One leaderboard per PL-OQ-07; public name per OQ-19 | E4-12 |
 | `giveaway_entry` | Kinds `join`, `referral`, `x_share`, `discord_join`; unique per (member, kind, source) | E4-07, E4-08 |
 | `giveaway_draw`, `giveaway_award`, `top_twenty_review*` | Award as a skin; store-credit columns dropped | E4-09 |
@@ -57,7 +57,7 @@ Migration `0081-remove-student-ambassadors.sql` converts the retired type to `st
 | OpenID nonces | Expiry (minutes), then purged | E4-01 |
 | Steam persona and avatar | Membership; refreshed at most every `steam.profileRefreshHours` | E4-03 |
 | Unverified members | The copied expiry ladder | E4-02 |
-| Everything after launch | PL-OQ-15 (d) | E10-06 |
+| Everything after launch | Deleted once PL-OQ-15 (d)'s conditions hold (answered 2026-12-20) | E6-03 |
 
 ## IP handling
 

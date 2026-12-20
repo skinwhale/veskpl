@@ -141,9 +141,9 @@ async function createFixture() {
       ],
     );
   await verified(ids.main, 'main', 'K7QX2MPR9AZB', 4, true);
-  await verified(ids.zero, 'zero', 'ZERO23456789', 0, true);
-  await verified(ids.off, 'off', 'OFFX23456789', 4, false);
-  await verified(ids.other, 'other', 'OTHER2345678', 9, true);
+  await verified(ids.zero, 'zero', 'ZERX23456789', 0, true);
+  await verified(ids.off, 'off', 'PFFX23456789', 4, false);
+  await verified(ids.other, 'other', 'PTHER2345678', 9, true);
   await database.query(
     "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,unsubscribed_at,referral_code) VALUES ($1,$2,$2,'example.test','unsubscribed',$3,$3,'LEFT23456789')",
     [
@@ -747,11 +747,11 @@ test('/me renders only the bearer’s data, every fact from the shared status co
       );
       const html = await page.content();
       for (const other of [
-        'OTHER2345678',
+        'PTHER2345678',
         fixture.ids.other,
         'member-final-other@example.test',
         ...(token === fixture.tokens.main
-          ? ['ZERO23456789', fixture.ids.main, 'member-final-main@example.test']
+          ? ['ZERX23456789', fixture.ids.main, 'member-final-main@example.test']
           : ['K7QX2MPR9AZB', fixture.ids.zero]),
       ])
         assert.ok(!html.includes(other), other);

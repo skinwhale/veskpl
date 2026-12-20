@@ -43,7 +43,9 @@ export const adminCopy = {
   partnerWrongStatus: (status: string) =>
     `Questo comando non vale per un partner con stato ${status}.`,
   partnerCodeRefusal: {
-    format: 'Questo codice non ha da 4 a 16 lettere e cifre.',
+    // FOUNDER-INPUT P-007
+    format:
+      'Questo codice non rispetta il formato di 6-16 lettere e cifre senza I, O, 0 o 1.',
     blocked: 'Questo codice è nella lista dei codici bloccati.',
     taken: 'Questo codice è già registrato.',
   },

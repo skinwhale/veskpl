@@ -13,13 +13,13 @@ Template: Status (Accepted · Proposed · Superseded) · Date · Context · Deci
 | [003](003-one-launch-date-countdown.md) | One launch date; a countdown to the real date only | Accepted |
 | [004](004-islands.md) | Five islands | Accepted |
 | [005](005-referral-code-format.md) | Referral codes in the main platform's format | Accepted |
-| [006](006-partner-kinds.md) | Partner kinds: creator, community, vendor; no ambassadors, no discounts | Accepted (application details: PL-OQ-17) |
+| [006](006-partner-kinds.md) | Partner kinds: creator, community, vendor; no ambassadors, no discounts | Accepted (application details: PL-OQ-17, answered 2026-12-20) |
 | [007](007-removed-valstara-features.md) | Valstara features removed | Accepted |
-| [008](008-giveaway-1-entries.md) | Giveaway 1 entry model | Accepted (eligibility: PL-OQ-13, OQ-21) |
+| [008](008-giveaway-1-entries.md) | Giveaway 1 entry model | Accepted (eligibility: OQ-21; PL-OQ-13 answered 2026-12-20, no age question) |
 | [009](009-brand-tokens-and-copy.md) | Crimson Ledger tokens and the Velskins copy layer | Accepted |
 | [010](010-dark-only.md) | Dark theme only | Accepted |
 | [011](011-comparison-data.md) | Comparison from a dated, sourced data file, computed on the server | Accepted (data: PL-OQ-10) |
-| [012](012-export-contract.md) | Hand-over as two JSON Lines files in the main platform's schemas | Accepted (semantics: PL-OQ-09) |
+| [012](012-export-contract.md) | Hand-over as two JSON Lines files in the main platform's schemas | Accepted; amended 2026-12-20 by PL-OQ-09 (the site's own lines beside the contract's) |
 
 ## Inherited baseline (Valstara ADRs, not copied)
 
@@ -31,6 +31,6 @@ The copied code embodies Valstara's ADR-001 … ADR-034 (source: `valstara-prela
 | Server-side signed referral attribution (no cookie) | Kept, keyed by SteamID64 (ADR-005, TD §15) |
 | Three islands | Superseded by ADR-004 |
 | No sessions (status links) | Superseded by ADR-002 |
-| English only, then published languages | Decided by PL-OQ-04 |
+| English only, then published languages | Decided by PL-OQ-04 (answered 2026-12-20): English only; E2-07 removes the language layer |
 | Reward gating, Subslush migration, giveaway jurisdictions and Hong Kong law, Article 27 representatives, founder legal risk acceptance, survey taxonomy, provider marks, price-index tool | Removed (ADR-007); legal matters are PL-OQ-13, PL-OQ-14 |
 | Launch cutover | Replaced by E6-03 and E10-06 (PL-OQ-15) |

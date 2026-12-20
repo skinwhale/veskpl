@@ -44,6 +44,15 @@ export const landingCopy = {
     headingWithoutOffers: 'Subskrypcje i narzędzia AI w niższych cenach',
     note: 'Zapis jest bezpłatny. Nie potrzebujesz karty płatniczej.',
   },
+  // FOUNDER-INPUT P-010
+  countdown: {
+    days: 'Dni',
+    hours: 'Godziny',
+    minutes: 'Minuty',
+    seconds: 'Sekundy',
+    live: 'Velskins już działa',
+    launchingOn: (date: string) => `Start ${date}`,
+  },
   form: {
     label: 'Adres e-mail',
     placeholder: 'twoj@example.com',

@@ -288,7 +288,7 @@ export function partnerAuditStates(manifest) {
       state: 'partners-apply-refused-code',
       path: '/partners/apply',
       covers: '/partners/apply',
-      post: { path: '/partners/apply', fields: application('NETFLIXDEALS') },
+      post: { path: '/partners/apply', fields: application('CAPCUTDEALS') },
       protectedForms: 1,
     },
     {

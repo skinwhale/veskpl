@@ -4,7 +4,7 @@ Status: authoritative for the target; open parts in ADR-008. Tickets E2-05, E4-0
 
 ## Responsibilities
 
-Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 — values from settings), eligibility (verified member, Steam account not limited when it joined (E4-03; `steam_limited` `false` or `null`), age per PL-OQ-13), rules versions and hashes, the audited draw (drand beacon, snapshot hash, reproducible), top-twenty review, winner verification and the 37-day hold, the award flow, the draw proof.
+Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 — values from settings; the X and Discord entries granted at once from the member's dialog, the Discord code checked by the site, a drawn winner's X post and server membership checked at the draw: PL-OQ-05, E4-08), eligibility (verified member, Steam account not limited when it joined or at the member's later re-check (E4-03, PL-OQ-12; `steam_limited` `false` or `null`; after the re-check the member's earlier referred friends count, up to the cap), no age condition (PL-OQ-13, answered 2026-12-20)), rules versions and hashes, the audited draw (drand beacon, snapshot hash, reproducible), top-twenty review, winner verification and the 37-day hold, the award flow, the draw proof.
 
 ## Invariants
 

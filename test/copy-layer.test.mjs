@@ -161,7 +161,7 @@ test('findInlineProse ignores script and style bodies', async () => {
   );
   assert.deepEqual(script, []);
   const style = await findInlineProse(
-    '<style>.hero { color: var(--ink); background: red }</style>',
+    '<style>.hero { color: var(--bone-50); background: red }</style>',
   );
   assert.deepEqual(style, []);
 });

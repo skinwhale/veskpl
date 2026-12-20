@@ -12,6 +12,15 @@ export const landingCopy = {
     headingWithoutOffers: "Des abonnements et des outils d'IA moins chers",
     note: 'Inscription gratuite. Aucune carte bancaire requise.',
   },
+  // FOUNDER-INPUT P-010
+  countdown: {
+    days: 'Jours',
+    hours: 'Heures',
+    minutes: 'Minutes',
+    seconds: 'Secondes',
+    live: 'Velskins est en ligne',
+    launchingOn: (date: string) => `Lancement le ${date}`,
+  },
   form: {
     label: 'Adresse e-mail',
     placeholder: 'vous@example.com',

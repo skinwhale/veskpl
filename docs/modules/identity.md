@@ -4,7 +4,7 @@ Status: authoritative for the target. Tickets E4-01, E4-02, E4-03, E2-05. ADR-00
 
 ## Responsibilities
 
-- `src/server/steam/` — `SteamOpenIdProvider` (build request, verify response with `check_authentication`, nonce replay, claimed-ID format per VF-01) and `SteamProfileProvider` (persona, avatar and `profilestate` from the Web API, ban flags, the limited flag from the community XML page; Velskins' own key; E4-03, VF-02).
+- `src/server/steam/` — `SteamOpenIdProvider` (build request, verify response with `check_authentication`, nonce replay, claimed-ID format per VF-01) and `SteamProfileProvider` (persona, avatar and `profilestate` from the Web API, ban flags, the limited flag from the community XML page, and its re-check when a limited member asks for one (PL-OQ-12); Velskins' own key; E4-03, VF-02).
 - `src/server/session/` — create, rotate, resolve and end member sessions; CSRF tokens; purge.
 - `src/server/subscriber/` — the member: created at first Steam sign-in; the e-mail step (normalise, blocklist, MX, uniqueness of verified e-mail); reminders and expiry of unverified e-mail; marketing consent; leaving; DSR hooks.
 - `src/server/verification/` — e-mail verification tokens (hashed, single use, replay returns success).
