@@ -91,7 +91,8 @@ const selectors = {
 // Below 48rem the primitive is the drawn 44px, so 390 is the canvas's.
 // E3-02 re-read the notice text, error icon, busy input, button and
 // spinner, success heading, tile and tile icon, and resend button and icon
-// on the approved fonts. All other boxes use the earlier reading.
+// on the approved fonts. It also re-read the success and paused heading, tile
+// and tile-icon boxes with display tracking. All other boxes use the earlier reading.
 const frames = {
   1440: {
     '01': {
@@ -190,9 +191,9 @@ const frames = {
     },
     13: {
       panel: [[0, 0, 560, 329]],
-      tile: [[151.4, 32, 48, 48]],
-      tileIcon: [[163.4, 44, 24, 24]],
-      heading: [[215.4, 40, 195.171875, 32]],
+      tile: [[153.296875, 32, 48, 48]],
+      tileIcon: [[165.296875, 44, 24, 24]],
+      heading: [[217.296875, 40, 189.40625, 32]],
       address: [[164, 104, 232, 36]],
       addressIcon: [[176, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
@@ -201,9 +202,9 @@ const frames = {
     },
     14: {
       panel: [[0, 0, 560, 329]],
-      tile: [[151.4, 32, 48, 48]],
-      tileIcon: [[163.4, 44, 24, 24]],
-      heading: [[215.4, 40, 195.171875, 32]],
+      tile: [[153.296875, 32, 48, 48]],
+      tileIcon: [[165.296875, 44, 24, 24]],
+      heading: [[217.296875, 40, 189.40625, 32]],
       address: [[164, 104, 232, 36]],
       addressIcon: [[176, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
@@ -216,9 +217,9 @@ const frames = {
     },
     15: {
       panel: [[0, 0, 560, 385]],
-      tile: [[151.4, 32, 48, 48]],
-      tileIcon: [[163.4, 44, 24, 24]],
-      heading: [[215.4, 40, 195.171875, 32]],
+      tile: [[153.296875, 32, 48, 48]],
+      tileIcon: [[165.296875, 44, 24, 24]],
+      heading: [[217.296875, 40, 189.40625, 32]],
       address: [[164, 104, 232, 36]],
       addressIcon: [[176, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
@@ -242,9 +243,9 @@ const frames = {
     },
     17: {
       panel: [[0, 0, 560, 172]],
-      tile: [[138.65, 32, 48, 48]],
-      tileIcon: [[150.65, 44, 24, 24]],
-      heading: [[202.65, 40, 218.69, 32]],
+      tile: [[141.890625, 32, 48, 48]],
+      tileIcon: [[153.890625, 44, 24, 24]],
+      heading: [[205.890625, 40, 212.203125, 32]],
       body: [[32, 92, 496, 48]],
     },
   },
@@ -345,9 +346,9 @@ const frames = {
     },
     13: {
       panel: [[0, 0, 342, 333]],
-      tile: [[41.40625, 24, 48, 48]],
-      tileIcon: [[53.40625, 36, 24, 24]],
-      heading: [[105.40625, 32, 195.171875, 32]],
+      tile: [[44.296875, 24, 48, 48]],
+      tileIcon: [[56.296875, 36, 24, 24]],
+      heading: [[108.296875, 32, 189.40625, 32]],
       address: [[55, 96, 232, 36]],
       addressIcon: [[67, 106, 16, 16]],
       body: [[24, 144, 294, 72]],
@@ -356,9 +357,9 @@ const frames = {
     },
     14: {
       panel: [[0, 0, 342, 385]],
-      tile: [[41.40625, 24, 48, 48]],
-      tileIcon: [[53.40625, 36, 24, 24]],
-      heading: [[105.40625, 32, 195.171875, 32]],
+      tile: [[44.296875, 24, 48, 48]],
+      tileIcon: [[56.296875, 36, 24, 24]],
+      heading: [[108.296875, 32, 189.40625, 32]],
       address: [[55, 96, 232, 36]],
       addressIcon: [[67, 106, 16, 16]],
       body: [[24, 144, 294, 72]],
@@ -371,9 +372,9 @@ const frames = {
     },
     15: {
       panel: [[0, 0, 342, 441]],
-      tile: [[41.40625, 24, 48, 48]],
-      tileIcon: [[53.40625, 36, 24, 24]],
-      heading: [[105.40625, 32, 195.171875, 32]],
+      tile: [[44.296875, 24, 48, 48]],
+      tileIcon: [[56.296875, 36, 24, 24]],
+      heading: [[108.296875, 32, 189.40625, 32]],
       address: [[55, 96, 232, 36]],
       addressIcon: [[67, 106, 16, 16]],
       body: [[24, 144, 294, 72]],
@@ -397,9 +398,9 @@ const frames = {
     },
     17: {
       panel: [[0, 0, 342, 180]],
-      tile: [[29.66, 24, 48, 48]],
-      tileIcon: [[41.66, 36, 24, 24]],
-      heading: [[93.66, 32, 218.69, 32]],
+      tile: [[32.890625, 24, 48, 48]],
+      tileIcon: [[44.890625, 36, 24, 24]],
+      heading: [[96.890625, 32, 212.203125, 32]],
       body: [[24, 84, 294, 72]],
     },
   },
@@ -1074,7 +1075,7 @@ async function assertDrawn(page, number, state, where, width) {
     assert.equal(css.tile.radius, '8px', where);
     assert.equal(css.tileIcon.color, tokens.ink, where);
     assert.equal(css.heading.font, '24px/32px 600', where);
-    assert.equal(css.heading.letterSpacing, '-0.24px', where);
+    assert.equal(css.heading.letterSpacing, '-0.6px', where);
     assert.equal(css.body.font, '16px/24px 400', where);
     assert.equal(css.body.color, tokens.ash300, where);
     const icon = state.paused ? '.icon--pause' : '.icon--mail';

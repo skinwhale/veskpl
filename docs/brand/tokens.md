@@ -23,7 +23,7 @@ The seventeen colour tokens, their roles and "never" rules are exactly those in 
 
 `--font-display` Schibsted Grotesk 600–800 (H1/H2 `letter-spacing: -0.025em`); `--font-body` IBM Plex Sans 400–600; `--font-mono` IBM Plex Mono 400–500 until OQ-41 is decided. Self-hosted WOFF2, `font-display: swap`, Latin and Latin Extended subsets with metric-matched local fallbacks. The layout preloads only Schibsted Grotesk Latin WOFF2; the Schibsted Grotesk face also lists a self-hosted `.woff` after its `.woff2`, because the build-time social-card generator reads only WOFF (E3-02); `body { font-variant-numeric: tabular-nums; }`.
 
-`--tracking-display` sets the global H1 and H2 rule and the scoped display tracking in the leaderboard and document layouts.
+`--tracking-display` sets the global H1 and H2 rule and every scoped H1 and H2 rule, including the hero signup’s success and paused headings.
 
 The centred hero note, field hint, form microline and submit label have boxes that follow their text, so they render at exact size to keep their place when the web font swaps in.
 
