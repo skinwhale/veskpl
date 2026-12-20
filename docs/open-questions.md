@@ -21,11 +21,11 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 | PL-OQ-05 | How X-share and Discord-join entries are verified | BG/BP gap | **Answered 2026-12-20: instant entries; the site checks the Discord code (A)** | — (E4-08 waits for E4-07; E8-03 for OQ-18 and E4-09) | — |
 | PL-OQ-06 | Giveaway 1: prize, draw date, eligibility, draw procedure, winner checks | BP gap | **Answered 2026-12-19 and 2026-12-20** ((e) is main OQ-18) | — (E4-09 waits for OQ-18 and E4-07) | — |
 | PL-OQ-07 | What the pre-launch leaderboard ranks, and how the "pre-launch referral competition" relates to the BP competition | Contradiction mock-up ↔ BP | **Answered 2026-12-20: option 1** | — (E4-12 waits for OQ-19) | — |
-| PL-OQ-08 | Referral competition prize ladder | Contradiction BP ↔ founder note | **Answered 2026-12-20: $10,000 / $5,000 / $2,500 items and 7 × $300 balance** (start and end, one prize per referrer: asked 2026-12-20) | — (E4-12 waits for OQ-19) | — |
+| PL-OQ-08 | Referral competition prize ladder | Contradiction BP ↔ founder note | **Answered 2026-12-20: $10,000 / $5,000 / $2,500 items and 7 × $300 balance; starts with the public pre-launch campaign; one prize per referrer** | — (E4-12 waits for OQ-19) | — |
 | PL-OQ-09 | Export semantics: who is exported, `attributedAt`, partner statuses, `displayName`, voided referrals | Gap in the contract mapping | **Answered 2026-12-20: export everything; the main platform adds support later** | — (E6-02 waits for OQ-19 and E4-06) | — |
 | PL-OQ-10 | Comparison data: marketplaces, verified figures, ranges, currency | BG §7.5 founder input | No | — (E4-11 builds with fixtures behind `comparison.enabled`) | Before `comparison.enabled` |
 | PL-OQ-11 | Logo, wordmark and favicon | Mock-up note ↔ BG §6.9 | **Answered 2026-12-20: files supplied; the web files are committed** | — (E3-03 unblocked) | — |
-| PL-OQ-12 | Mock-up details that conflict with the Brand Guidelines | Conflict mock-up ↔ BG | **Answered 2026-12-20: follow BG on every row; limited accounts join and can re-check** (referral entries after a re-check: asked 2026-12-20) | E4-07 (that part only) | 2026-12-22 |
+| PL-OQ-12 | Mock-up details that conflict with the Brand Guidelines | Conflict mock-up ↔ BG | **Answered 2026-12-20: follow BG on every row; limited accounts join and can re-check; their referral entries count after the re-check** | — (E4-07 waits only for E4-03) | — |
 | PL-OQ-13 | Age confirmation for the waitlist and the giveaways | Legal/compliance gap | **Answered 2026-12-20: no age question** | — (E2-05 unblocked; E4-07 waits only for E4-03) | — |
 | PL-OQ-14 | Hosting, DNS, sending domains and legal texts | Out of scope by brief | **Answered 2026-12-20** (legal texts and controller details: placeholder P-011) | — (E10-06 stays `manual`) | — |
 | PL-OQ-15 | What happens to the pre-launch site, its data and the Giveaway 1 draw at launch | Gap | **Answered 2026-12-20** | — (E6-03 waits for E6-02) | — |
@@ -140,7 +140,12 @@ A Verify-first check of the interactions endpoint and the member lookup is E4-08
 4. **On-site balance can only be spent on items. It can never be withdrawn as cash.**
 5. **The value:** the three items, about $17,500, plus 7 × $300 = $2,100, make $19,600 for the competition. With Giveaway 1's Karambit (about $1,500) the total is about $21,100, promoted as "about $21,000". If the items rise in price before the competition ends, the prizes stay the same items and the competition's target rises with them (the earlier part of this answer). The promoted figure stays about $21,000; the higher figure is internal.
 6. **BP §8.4's Giveaway 2 is now the competition's draw for 2nd to 10th place.** This replaces the earlier partial record of the same day, in which Giveaway 2 was a separate draw before the competition and 4th to 10th got about $200 or more. All amounts are in USD (main OQ-15, answered 2026-12-20).
-**Still open (asked 2026-12-20, non-blocking for the pre-launch site: the competition runs on the marketplace):** when the competition starts and ends (recommended: it starts at launch and ends when the net fee revenue counted for it reaches the prizes' value at that time); whether one referrer can win more than one prize (recommended: one prize per referrer, so the 1st-place winner is left out of the draw and a referrer drawn twice is skipped). Main OQ-06 records the same rule set.
+**Answered (founder, 2026-12-20, follow-up): start, end and one prize per referrer.**
+7. **Start:** the competition starts when the pre-launch campaign opens to the public. Referrals made from then on count for it.
+8. **What is counted from when:** the net fee revenue of referred users is counted from the marketplace launch in July 2027 (`launch.at`). No revenue exists before then.
+9. **End:** the competition ends when the net fee revenue counted for it reaches the prizes' value at that time (point 5).
+10. **One prize per referrer.** The 1st-place winner is left out of the draw for 2nd to 10th place, and a referrer drawn a second time is skipped and the draw continues *(the mechanics were the tech lead's recommendation, which the founder confirmed)*.
+Main OQ-06 records the same rule set.
 **Blocks:** E4-12 and E5-09 until 2026-12-20 for this question. They now wait for OQ-19, and E5-09 also for E4-12.
 
 ### PL-OQ-09 — Export semantics for the main platform's import
@@ -195,7 +200,7 @@ To keep mail scanners that open links from confirming an address, the page sends
 3. The site never re-checks by itself. When the member presses the button and Steam now says the account is not limited, the member becomes eligible at once: they get the entry for joining, and the other ways to earn entries (sharing on X, joining Discord) become available.
 4. Until then, every way to earn an entry is shown greyed out and cannot be used, and the server refuses each one whatever way it is requested.
 This amends E4-03 decision 3 ("decided once, at joining").
-**Still open (asked 2026-12-20):** whether friends a limited member referred before the re-check count for that member's referral entries once they become eligible. Recommendation: yes, up to the cap, because the friends really joined through that member. E4-07 waits for this part only.
+**Answered (founder, 2026-12-20, follow-up): yes.** Friends a limited member referred before the re-check count for that member's referral entries once the re-check makes them eligible, up to `campaign.giveaway1.entries.referralMax` and the cap. E4-07 now waits only for E4-03.
 **Blocked:** E5-03 (a), E5-04 (e), E5-05 (a, b, f), E5-13 (e) until 2026-12-20, now unblocked. E5-07 (c, h) and E5-08 (b, d, g) now wait only for their other questions.
 
 ### PL-OQ-13 — Age confirmation

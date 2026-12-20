@@ -99,7 +99,7 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 
 | Ticket | Blocked by | Kind | Becomes `auto` when |
 |---|---|---|---|
-| E4-07 | PL-OQ-12 (referral entries after a re-check); E4-03 | Open question; dependency | PL-OQ-12's part is answered and E4-03 is done |
+| E4-07 | E4-03 | Dependency | E4-03 is done |
 | E4-08 | E4-07 | Dependency | E4-07 is done |
 | E4-09 | OQ-18; E4-07 | Main-platform question; dependency | OQ-18 is answered and E4-07 is done |
 | E4-12 | OQ-19 | Main-platform question | OQ-19 is answered |

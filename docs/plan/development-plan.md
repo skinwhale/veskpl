@@ -1067,10 +1067,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-07 — Giveaway 1 entries: joining, referred friends and the cap
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05, E4-03 · **Blocked by:** PL-OQ-12 (referral entries after a re-check, asked 2026-12-20); via E4-03 (PL-OQ-13 answered 2026-12-20: no age question)
+**Depends on:** E4-05, E4-03 · **Blocked by:** via E4-03 (PL-OQ-12 answered 2026-12-20: referral entries count after a re-check; PL-OQ-13 answered 2026-12-20: no age question)
 **References:** [BP §8.4] · [BG §4.5, §7.4] · [ADR-008](../architecture/adr/008-giveaway-1-entries.md) · CI-045, CI-046, CI-048, CI-052, CI-087, CI-114, CI-178
 **Goal:** verified members with non-limited Steam accounts accrue Giveaway 1 entries exactly as BP §8.4 says.
-**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility with no age condition (PL-OQ-13, answered 2026-12-20) and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); when the member's re-check turns `true` into `false` (E4-03 decision 3, amended 2026-12-20), the joining entry is credited at once, and referral entries per PL-OQ-12's answer; entry receipt e-mail content.
+**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility with no age condition (PL-OQ-13, answered 2026-12-20) and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); when the member's re-check turns `true` into `false` (E4-03 decision 3, amended 2026-12-20), the joining entry is credited at once, and so is one referral entry for each friend who had already become a verified member through the member's link, up to the limits above (PL-OQ-12, answered 2026-12-20); entry receipt e-mail content.
 **Scope out:** X and Discord entries (E4-08); the draw (E4-09); the section design (E5-07).
 **Files:** `src/server/giveaway/accrue.ts`, `eligibility.ts`, `member-entry.ts`, `rules.ts`, `rules-catalog.ts`, `src/content/giveaway-rules/` (Valstara files removed), `src/server/db/giveaway-entry.ts`, migration, `src/copy/giveaway-rules.ts`.
 **Build:** per ADR-008 and the answers.
@@ -1078,6 +1078,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Security:** accrual idempotent per (member, kind, source); no double credit under concurrency.
 **Acceptance criteria:**
 - A member whose re-check makes them eligible gets the joining entry exactly once.
+- A member whose re-check makes them eligible gets one referral entry for each friend who became a verified member through their link while they were limited, at most `referralMax` and within the cap, each exactly once.
 - Entries per kind and cap as above (table test); no entry for an unverified member or one with `steam_limited = true`, and entries for `steam_limited = null`; a concurrent double accrual credits once and fires `giveaway_entered` once.
 **Tests:** `test/giveaway-accrual.test.ts` (rewritten) · seeded property test: for any referral graph, entries never exceed the cap (fixed seed, 1,000 runs).
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
