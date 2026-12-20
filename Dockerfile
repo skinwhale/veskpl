@@ -8,6 +8,15 @@ ENV ASTRO_TELEMETRY_DISABLED=1 \
     NPM_CONFIG_FUND=false \
     NPM_CONFIG_MAXSOCKETS=4
 
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+FROM dependencies AS build
+
+COPY astro.config.mjs tsconfig.json ./
+COPY src ./src
+COPY public ./public
+COPY scripts/ci/seo-build-check.ts ./scripts/ci/seo-build-check.ts
 # E11.7-16: every partner announcement is validated before the build, with the
 # forbidden-copy list.
 COPY scripts/ci/partner-announcements-check.ts ./scripts/ci/partner-announcements-check.ts
