@@ -1029,18 +1029,25 @@ function componentColourRules(source) {
   );
 }
 
-function rulesByViewport(rules) {
+function rulesByMediaState(rules) {
   const widthQueries = new Map();
+  const motionQueries = new Map();
   for (const condition of new Set(rules.flatMap((rule) => rule.conditions))) {
-    if (!/^@media\b.*\bwidth\b/su.test(condition)) continue;
-    const query =
-      /^@media\s+\(\s*(?:(min-width|max-width|width)\s*:|width\s*(<=|>=|<|>|=))\s*(\d+(?:\.\d+)?)(px|rem|em)\s*\)$/u.exec(
-        condition,
+    const media = condition.toLowerCase();
+    if (!/^@media\b/u.test(media)) continue;
+    const motion =
+      /^@media\s*\(\s*prefers-reduced-motion\s*:\s*(reduce|no-preference)\s*\)$/u.exec(
+        media,
       );
-    assert.ok(
-      query,
-      `Unsupported width media query in colour rule: ${condition}`,
-    );
+    if (motion) {
+      motionQueries.set(condition, motion[1]);
+      continue;
+    }
+    const query =
+      /^@media\s*\(\s*(?:(min-width|max-width|width)\s*:|width\s*(<=|>=|<|>|=))\s*(\d+(?:\.\d+)?)(px|rem|em)\s*\)$/u.exec(
+        media,
+      );
+    assert.ok(query, `Unsupported media query in colour rule: ${condition}`);
     const [, feature, operator, length, unit] = query;
     const breakpoint = Number(length) * (unit === 'px' ? 1 : 16);
     const comparison =
@@ -1054,8 +1061,6 @@ function rulesByViewport(rules) {
     }[comparison];
     widthQueries.set(condition, { breakpoint, matches });
   }
-  if (widthQueries.size === 0) return [{ rules, width: null }];
-
   // Query results are constant between adjacent breakpoints. Check those
   // intervals and the endpoints, where inclusive and strict ranges differ.
   const boundaries = [
@@ -1064,25 +1069,39 @@ function rulesByViewport(rules) {
       ...[...widthQueries.values()].map(({ breakpoint }) => breakpoint),
     ]),
   ].sort((left, right) => left - right);
-  const widths = boundaries.flatMap((width, index) => [
-    width,
-    (width + (boundaries[index + 1] ?? width + 2)) / 2,
-  ]);
-  return widths.map((width) => ({
-    width,
-    rules: rules
-      .filter((rule) =>
-        rule.conditions.every(
-          (condition) => widthQueries.get(condition)?.matches(width) ?? true,
-        ),
-      )
-      .map((rule) => ({
-        ...rule,
-        conditions: rule.conditions.filter(
-          (condition) => !widthQueries.has(condition),
-        ),
-      })),
-  }));
+  const widths = widthQueries.size
+    ? boundaries.flatMap((width, index) => [
+        width,
+        (width + (boundaries[index + 1] ?? width + 2)) / 2,
+      ])
+    : [null];
+  const motionPreferences = motionQueries.size
+    ? ['no-preference', 'reduce']
+    : [null];
+  // All enclosing media queries must match before an active rule enters
+  // the same selector cascade as the unconditional rules.
+  return widths.flatMap((width) =>
+    motionPreferences.map((motionPreference) => ({
+      width,
+      motionPreference,
+      rules: rules
+        .filter((rule) =>
+          rule.conditions.every(
+            (condition) =>
+              (widthQueries.get(condition)?.matches(width) ?? true) &&
+              (motionQueries.get(condition) ?? motionPreference) ===
+                motionPreference,
+          ),
+        )
+        .map((rule) => ({
+          ...rule,
+          conditions: rule.conditions.filter(
+            (condition) =>
+              !widthQueries.has(condition) && !motionQueries.has(condition),
+          ),
+        })),
+    })),
+  );
 }
 
 // A foreground-only state and a background-only state can coexist (for
@@ -1170,7 +1189,7 @@ test('component colour declarations use allowed text pairs', async () => {
   })) {
     if (!entry.name.endsWith('.astro')) continue;
     const source = await readFile(`${entry.parentPath}/${entry.name}`, 'utf8');
-    for (const { rules, width } of rulesByViewport(
+    for (const { rules, width, motionPreference } of rulesByMediaState(
       componentColourRules(source),
     )) {
       for (const state of componentStates(rules)) {
@@ -1187,8 +1206,11 @@ test('component colour declarations use allowed text pairs', async () => {
             checkPair(root, text, fill ?? ground, ground, 4.5);
           } catch (cause) {
             const viewport = width === null ? '' : ` at ${width}px`;
+            const motion = motionPreference
+              ? ` with prefers-reduced-motion: ${motionPreference}`
+              : '';
             throw new Error(
-              `${entry.name} ${state.selector}${viewport}: ${cause.message}`,
+              `${entry.name} ${state.selector}${viewport}${motion}: ${cause.message}`,
               {
                 cause,
               },
