@@ -5,7 +5,7 @@ import { getCampaignSettings } from '../settings/index.ts';
 import { freshMarketplaces } from './freshness.ts';
 import {
   ComparisonDataError,
-  parseComparisonData,
+  parseComparisonJson,
   type Marketplace,
 } from './schema.ts';
 
@@ -19,13 +19,7 @@ export function getComparisonMarketplaces(): readonly Marketplace[] {
     } catch {
       throw new ComparisonDataError('<root>', 'could not read file');
     }
-    let input: unknown;
-    try {
-      input = JSON.parse(raw);
-    } catch {
-      throw new ComparisonDataError('<root>', 'expected valid JSON');
-    }
-    const parsed = parseComparisonData(input);
+    const parsed = parseComparisonJson(raw);
     freshMarketplaces(parsed, getCampaignSettings().comparison.maxAgeDays);
     marketplaces = parsed;
   }

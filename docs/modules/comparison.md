@@ -6,7 +6,7 @@ Status: authoritative. Tickets E4-11, E5-06, E5-02. ADR-011.
 
 `config/comparison.json` is a list of marketplaces, each with a unique `id`, `displayName`, `sellerFeeTiers` (`[{ fromMinor, toMinor?, bps }]`), `withdrawal` (`{ bps?, fixedMinor? }`), `conversion` (`{ bps? }` for non-EUR payouts), `checkedOn` (ISO date), `sourceUrl`, `sourceLabel` and optional `note`. Money fields are digit strings and rates are integers from 0 through 10,000 basis points. Omitted cost fields contribute zero. The file ships with an empty list for the founder to fill with verified figures (PL-OQ-10).
 
-Boot validates the file even when `comparison.enabled` is off. Tiers must be non-empty, ascending and contiguous. Both ends are inclusive, a closed tier's `toMinor` must be at least its `fromMinor`, and the following tier starts exactly one minor unit above the previous end. Only the final tier may omit its upper bound. Invalid tiers stop boot with the marketplace ID and zero-based tier index. A price outside the tiers leaves that marketplace out at that price.
+Boot validates the file even when `comparison.enabled` is off. It rejects duplicate properties in any JSON object, including keys that decode to the same name after JSON escaping. Tiers must be non-empty, ascending and contiguous. Both ends are inclusive, a closed tier's `toMinor` must be at least its `fromMinor`, and the following tier starts exactly one minor unit above the previous end. Only the final tier may omit its upper bound. Invalid tiers stop boot with the marketplace ID and zero-based tier index. A missing, empty or non-array tier list is reported at `sellerFeeTiers[0]`. A price outside the tiers leaves that marketplace out at that price.
 
 ## Arithmetic
 

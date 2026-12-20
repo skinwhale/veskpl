@@ -311,18 +311,14 @@ test('boot validates the deployed file and reports staleness before any request'
     join(root, 'config/campaign.json'),
   );
   const configModule = new URL('../src/server/config.ts', import.meta.url);
+  const clock = `data:text/javascript,${encodeURIComponent(`
+    import { mock } from 'node:test';
+    mock.timers.enable({ apis: ['Date'], now: new Date(${JSON.stringify(now)}) });
+  `)}`;
   const boot = () => {
     const result = spawnSync(
       process.execPath,
-      [
-        '--input-type=module',
-        '--eval',
-        `
-      import { mock } from 'node:test';
-      mock.timers.enable({ apis: ['Date'], now: new Date(${JSON.stringify(now)}) });
-      await import(${JSON.stringify(configModule.href)});
-    `,
-      ],
+      ['--import', clock, '--import', configModule.href, '--eval', ''],
       { cwd: root, encoding: 'utf8', timeout: 10_000 },
     );
     assert.ifError(result.error);
@@ -350,6 +346,46 @@ test('boot validates the deployed file and reports staleness before any request'
     invalid.stderr,
     /marketplace tiered-fixture sellerFeeTiers\[0\]/u,
   );
+
+  for (const [label, sellerFeeTiers] of [
+    ['missing', undefined],
+    ['a non-array', {}],
+  ] as const) {
+    await context.test(
+      `boot names the first tier when the field is ${label}`,
+      async () => {
+        await writeFile(path, JSON.stringify([{ ...tiered, sellerFeeTiers }]));
+        const result = boot();
+        assert.equal(result.status, 1);
+        assert.match(
+          result.stderr,
+          /marketplace tiered-fixture sellerFeeTiers\[0\]: invalid value/u,
+        );
+      },
+    );
+  }
+
+  for (const [spelling, firstKey] of [
+    ['the same spelling', '"bps"'],
+    ['an escaped equivalent', String.raw`"b\u0070s"`],
+  ] as const) {
+    await context.test(
+      `boot rejects duplicate tier fee keys written with ${spelling}`,
+      async () => {
+        const raw = JSON.stringify([tiered]).replace(
+          '"bps":',
+          `${firstKey}:-1,"bps":`,
+        );
+        await writeFile(path, raw);
+        const result = boot();
+        assert.equal(result.status, 1, result.stderr);
+        assert.match(
+          result.stderr,
+          /marketplace tiered-fixture sellerFeeTiers\[0\]: duplicate property/u,
+        );
+      },
+    );
+  }
 
   await writeFile(
     path,

@@ -88,11 +88,11 @@ export class ComparisonDataError extends Error {
   }
 }
 
-export function parseComparisonData(input: unknown): Marketplace[] {
-  const result = marketplaces.safeParse(input);
-  if (result.success) return result.data;
-
-  const { code, path, message } = result.error.issues[0];
+function dataError(
+  input: unknown,
+  path: readonly PropertyKey[],
+  reason: string,
+): ComparisonDataError {
   const [index, field, tierIndex, tierField] = path;
   const row: unknown =
     Array.isArray(input) && typeof index === 'number' ? input[index] : null;
@@ -104,13 +104,79 @@ export function parseComparisonData(input: unknown): Marketplace[] {
     ? `marketplace ${id.data}`
     : `marketplaces[${String(index ?? 'root')}]`;
   const detail =
-    field === 'sellerFeeTiers' && typeof tierIndex === 'number'
-      ? ` sellerFeeTiers[${tierIndex}]${tierField === undefined ? '' : `.${String(tierField)}`}`
+    field === 'sellerFeeTiers'
+      ? ` sellerFeeTiers[${String(tierIndex ?? 0)}]${tierField === undefined ? '' : `.${String(tierField)}`}`
       : field === undefined
         ? ''
         : ` ${String(field)}`;
-  throw new ComparisonDataError(
-    location + detail,
-    code === 'custom' ? message : 'invalid value',
-  );
+  return new ComparisonDataError(location + detail, reason);
+}
+
+export function parseComparisonData(input: unknown): Marketplace[] {
+  const result = marketplaces.safeParse(input);
+  if (result.success) return result.data;
+
+  const { code, path, message } = result.error.issues[0];
+  throw dataError(input, path, code === 'custom' ? message : 'invalid value');
+}
+
+type JsonScope =
+  | { kind: 'object'; key: string; keys: Set<string> }
+  | { kind: 'array'; index: number };
+
+function duplicatePropertyPath(raw: string): PropertyKey[] | undefined {
+  // JSON.parse has checked syntax. Scan full string tokens so punctuation in
+  // values stays inside the string and escapes in property names can be decoded.
+  const tokens = /"(?:[^"\\]|\\.)*"([ \t\r\n]*:)?|[{}[\],]/gu;
+  const scopes: JsonScope[] = [];
+  for (const [token, colon] of raw.matchAll(tokens)) {
+    const scope = scopes.at(-1);
+    switch (token) {
+      case '{':
+        scopes.push({ kind: 'object', key: '', keys: new Set() });
+        break;
+      case '[':
+        scopes.push({ kind: 'array', index: 0 });
+        break;
+      case '}':
+      case ']':
+        scopes.pop();
+        break;
+      case ',':
+        if (scope?.kind === 'array') scope.index += 1;
+        break;
+      default: {
+        if (colon === undefined || scope?.kind !== 'object') break;
+        const key: string = JSON.parse(token.slice(0, -colon.length));
+        scope.key = key;
+        if (scope.keys.has(key)) {
+          return scopes.map((parent) =>
+            parent.kind === 'object' ? parent.key : parent.index,
+          );
+        }
+        scope.keys.add(key);
+      }
+    }
+  }
+}
+
+export function parseComparisonJson(raw: string): Marketplace[] {
+  let input: unknown;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    throw new ComparisonDataError('<root>', 'expected valid JSON');
+  }
+
+  const duplicate = duplicatePropertyPath(raw);
+  if (duplicate !== undefined) {
+    const [index, field, tierIndex] = duplicate;
+    const location: PropertyKey[] = typeof index === 'number' ? [index] : [];
+    if (field === 'sellerFeeTiers') {
+      location.push(field, typeof tierIndex === 'number' ? tierIndex : 0);
+    }
+    throw dataError(input, location, 'duplicate property');
+  }
+
+  return parseComparisonData(input);
 }
