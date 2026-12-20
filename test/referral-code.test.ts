@@ -5,6 +5,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import fc from 'fast-check';
@@ -555,3 +556,100 @@ for (const firstTable of ['referral_code', 'subscriber'] as const) {
     },
   );
 }
+
+test(
+  'the migration fails without waiting for referral confirmation holding a subscriber row lock',
+  { timeout: 30_000 },
+  async (t) => {
+    const legacyCode = 'old01';
+    let memberId: string | undefined;
+    const fixture = await createDatabaseFixture(
+      async (database) => {
+        memberId = await insertSubscriber(database, 'verified');
+        await database.execute({
+          text: 'UPDATE subscriber SET referral_code = $2 WHERE id = $1',
+          values: [memberId, legacyCode],
+        });
+
+        const writer = await database.connect();
+        const referrals = createReferralRepository(writer);
+        const stopDeadline = new AbortController();
+        let migration: ReturnType<typeof runMigrations> | undefined;
+        try {
+          await writer.execute({ text: 'BEGIN' });
+          const locked = await referrals.lockSubscriber(memberId);
+          assert.equal(locked?.referral_code, legacyCode);
+
+          migration = runMigrations(database, {
+            applicationRolePassword,
+            release: 'e4-04-subscriber-row-lock-test',
+          });
+          // Let the writer proceed on timeout so a migration waiting on the row cannot stall the test.
+          const finishedWithRowLocked = await Promise.race([
+            migration.then(
+              () => true,
+              () => true,
+            ),
+            delay(1_000, false, { signal: stopDeadline.signal }),
+          ]);
+          if (finishedWithRowLocked) {
+            await assert.rejects(migration, { code: '55P03' });
+          }
+
+          assert.equal(
+            await writer.execute({
+              text: 'UPDATE subscriber SET confirmed_referrals = 1 WHERE id = $1',
+              values: [memberId],
+            }),
+            1,
+          );
+          await writer.execute({ text: 'COMMIT' });
+          assert.ok(
+            finishedWithRowLocked,
+            'the migration waited on the locked subscriber row',
+          );
+          assert.equal(
+            await writer.readOne({
+              text: 'SELECT filename FROM migration_ledger WHERE filename = $1',
+              values: [formatMigration],
+            }),
+            null,
+          );
+        } catch (error) {
+          await writer.execute({ text: 'ROLLBACK' });
+          throw error;
+        } finally {
+          stopDeadline.abort();
+          writer.release();
+          await migration?.catch(() => undefined);
+        }
+      },
+      { statement_timeout: 5_000, query_timeout: 10_000 },
+    );
+    t.after(() => fixture.dispose());
+
+    assert.ok(memberId);
+    const member = await fixture.database.readOne<{
+      referral_code: string;
+      confirmed_referrals: number;
+    }>({
+      text: 'SELECT referral_code, confirmed_referrals FROM subscriber WHERE id = $1',
+      values: [memberId],
+    });
+    assert.ok(member);
+    assert.equal(member.confirmed_referrals, 1);
+    assert.match(member.referral_code, codePattern);
+    assert.deepEqual(
+      await fixture.database.readOne({
+        text: `SELECT ledger.filename, c.convalidated
+               FROM migration_ledger ledger
+               CROSS JOIN pg_constraint c
+               WHERE ledger.filename = $1
+                 AND c.conname = 'referral_code_format'
+                 AND c.conrelid = 'referral_code'::regclass`,
+        values: [formatMigration],
+      }),
+      { filename: formatMigration, convalidated: true },
+    );
+  },
+);
