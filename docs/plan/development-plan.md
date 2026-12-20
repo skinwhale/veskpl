@@ -134,6 +134,8 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 
 **Register order.** The register lists the tickets that can run now in milestone order, with a gate after each group. **Every blocked ticket sits in one block after E9 and before the E10 audits**, because the orchestrator makes a gate wait for every row before it: a blocked row placed before GATE-1 would hold up all later work. When an open question is answered, its tickets become `auto` where they stand and run as soon as their dependencies are done; GATE-5 audits them together with E9 and the E10 audits. A dependency map written by the tech lead (orchestrator) lets unblocked tickets of one group run side by side; tickets that change the same files never run together.
 
+**E2-07 runs before E3-04** (founder decision D-066 item 2, 2026-12-20, the authorisation register rule 6 requires). PL-OQ-04 was answered after GATE-1, so E2-07 first sat in the answered block. It now sits in the register directly before E3-04, so that E3-04 and the later copy tickets change English sources with no installed translation left. GATE-2 stays where it is and audits E2-07 together with E3 and E4; GATE-5 no longer covers it. E2-05 stays in the answered block *(decided by the tech lead: settled by founder decision D-066 item 2 and [`ticket-register.md`](ticket-register.md) rules 2 and 6)*.
+
 **Schedule** (recommended; the go-live date is PL-OQ-02, recommended 2027-01-15):
 
 | Week | Dates | Work |
@@ -156,12 +158,12 @@ A gate runs after the listed epics, in a fresh session on `main`, with `03-integ
 | Gate | After | Model |
 |---|---|---|
 | 1 | E1 + E2 | Opus 5.5 — High |
-| 2 | E3 + E4 | Opus 5.5 — High |
+| 2 | E3 + E4, and E2-07 (D-066 item 2) | Opus 5.5 — High |
 | 3 | E5 | Opus 5.5 — High |
 | 4 | E6 + E7 + E8 | Opus 5.5 — High |
 | 5 | E9 + E10 and every ticket answered after its group's gate | Opus 5.5 — High |
 
-Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, tests, docs), the renamed stack collides with nothing; **2** Steam identity, sessions, attribution, the brand layer, the comparison arithmetic; **3** every page against the design spec and BG, a Taste report on every UI ticket, no mock-up sample data, accessibility and privacy; **4** the export against the contract, e-mail suppression and senders, admin authorisation; **5** the whole site as it will go live.
+Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, tests, docs), the renamed stack collides with nothing; **2** Steam identity, sessions, attribution, the brand layer, the comparison arithmetic, the language layer's removal (E2-07); **3** every page against the design spec and BG, a Taste report on every UI ticket, no mock-up sample data, accessibility and privacy; **4** the export against the contract, e-mail suppression and senders, admin authorisation; **5** the whole site as it will go live.
 
 **Founder decisions (2026-12-19, D-065):**
 1. **GATE-1 does not wait for the founder's local provider test values; the credentialed full-stack check (QA finding G1-1-I4) stays open as a follow-up in the founder's name, and G1-1-I4 alone is not a NO-GO.** The GATE-1 run-1 fix-and-verify reports G1-1-I4 as open, with the Compose interpolation failure as its evidence. It neither creates nor fills `infra/compose/.env`, and changes neither the Compose file, `npm run test:stack` nor any gate to pass without it. The first gate or fix session that finds `infra/compose/.env` present runs `docker compose -f infra/compose/docker-compose.yml up -d` and `npm run test:stack` and reports the result; the values are provisioned at the latest under E10-06, as `infra/ENV.md` says *(decided by the tech lead under the founder's standing rule of 2026-12-02)*.
@@ -874,7 +876,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E3-04 — The Velskins copy layer, forbidden words and required phrases
 **Model:** Opus 5.5 — Medium · **Priority:** Highest · **Flag:** — · **Area:** copy
 **Milestone:** 3 Brand foundation · **Lane:** C · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** E1-05 · **Blocked by:** —
+**Depends on:** E1-05, E2-07 *(decided by the tech lead: settled by founder decision D-066 item 2 (2026-12-20) and [`../open-questions.md`](../open-questions.md) PL-OQ-04, "Settled by the answer")* · **Blocked by:** —
 **References:** [BG §4, §5, §9.2] · [`../brand/copy-rules.md`](../brand/copy-rules.md) · CI-015, CI-215
 **Goal:** the copy layer's shared files carry Velskins voice, and CI refuses forbidden words and Valstara strings.
 **Scope in:** `src/copy/layout.ts`, `primitives.ts`, `error-pages.ts`, `security.ts`, `seo.ts` (titles and descriptions), the required phrases as named constants; `scripts/forbidden-copy.json` with BG §4.4's list (whole words, case-insensitive, also inside negations) and Valstara terms; the scan over `src/copy`, `src/content` and the built HTML.
