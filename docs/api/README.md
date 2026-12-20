@@ -37,7 +37,7 @@ Responses use English. A legacy submission field named `language` or the retired
 | Route | Auth | Purpose | Ticket |
 |---|---|---|---|
 | `POST /auth/steam/start` | Turnstile not required (no data written); rate-limited | Builds the OpenID request with signed `state` (carries referral capture), redirects to Steam | E4-01 |
-| `GET /auth/steam/callback` | OpenID verification | Verifies with Steam, creates the member and session, redirects to `/` or `/me` | E4-01 |
+| `GET /auth/steam/callback` | OpenID verification | Verifies with Steam, creates the session, redirects to `/` or `/me`; creates the member at a SteamID64's first sign-in from E4-02 on (E4-01 items 1 and 2, E4-02 item 3) | E4-01, E4-02 |
 | `POST /auth/sign-out` | Session + CSRF | Ends the session | E4-01 |
 | `POST /api/signup` (the e-mail step) | Session + CSRF + Turnstile | Normalises and stores the e-mail, queues verification; identical response for every address | E4-02 |
 | `GET /verify`, `POST /verify` | Token | Inert page; POST confirms; a replay returns success | E4-02 |

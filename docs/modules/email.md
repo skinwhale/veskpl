@@ -16,7 +16,7 @@ Status: authoritative for the target. Tickets E7-01 … E7-05, E4-07, E4-09.
 | Partner welcome / review | Partner lifecycle | E4-06 |
 | Partner digest / announcements | Schedules | E7-05 |
 
-Removed: `status_link` (E4-01), `milestone_reached` (E2-03), Subslush announcement (E2-08).
+Removed: `status_link` (E4-01 removes its only sender, E7-02 the template and its copy; plan E4-01 item 3), `milestone_reached` (E2-03), Subslush announcement (E2-08).
 
 The `email_send` outbox stores reference-only payloads. New rows and changed payloads must omit the retired `tier` key. Historical sends that carry it keep their payload and can still receive state, error and timestamp updates.
 
