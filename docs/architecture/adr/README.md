@@ -13,13 +13,13 @@ Template: Status (Accepted · Proposed · Superseded) · Date · Context · Deci
 | [003](003-one-launch-date-countdown.md) | One launch date; a countdown to the real date only | Accepted |
 | [004](004-islands.md) | Five islands | Accepted |
 | [005](005-referral-code-format.md) | Referral codes in the main platform's format | Accepted |
-| [006](006-partner-kinds.md) | Partner kinds: creator, community, vendor; no ambassadors, no discounts | Accepted (application details: PL-OQ-17) |
+| [006](006-partner-kinds.md) | Partner kinds: creator, community, vendor; no ambassadors, no discounts | Accepted (application details: PL-OQ-17, answered 2026-12-20) |
 | [007](007-removed-valstara-features.md) | Valstara features removed | Accepted |
 | [008](008-giveaway-1-entries.md) | Giveaway 1 entry model | Accepted (eligibility: OQ-21; PL-OQ-13 answered 2026-12-20, no age question) |
 | [009](009-brand-tokens-and-copy.md) | Crimson Ledger tokens and the Velskins copy layer | Accepted |
 | [010](010-dark-only.md) | Dark theme only | Accepted |
 | [011](011-comparison-data.md) | Comparison from a dated, sourced data file, computed on the server | Accepted (data: PL-OQ-10) |
-| [012](012-export-contract.md) | Hand-over as two JSON Lines files in the main platform's schemas | Accepted (semantics: PL-OQ-09) |
+| [012](012-export-contract.md) | Hand-over as two JSON Lines files in the main platform's schemas | Accepted; amended 2026-12-20 by PL-OQ-09 (the site's own lines beside the contract's) |
 
 ## Inherited baseline (Valstara ADRs, not copied)
 

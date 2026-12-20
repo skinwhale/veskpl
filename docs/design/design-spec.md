@@ -18,7 +18,7 @@ Where the mock-up and the Brand Guidelines disagree, this spec follows the Brand
 | Replace "What you keep" calculator with a compact comparison | §4.6: Velskins on the left, one competitor on the right, CSFloat by default, switchable; price presets and a free price field. Engine: E4-11. Data: PL-OQ-10. |
 | Order: giveaway, referral program, Giveaway 2, competition | §4.7–§4.9 in that order. |
 | Show the Giveaway 1 item image and the Giveaway 2 item image | Both cards have an image slot filled from settings; the founder supplies the items (PL-OQ-19). |
-| Make the top-10 prize pool clear; 2nd place an item, 3rd an item, 4th–10th on-site balance | §4.9 renders the configured prize ladder for all ten places. The ladder itself is PL-OQ-08 (the note differs from BP §8.4). |
+| Make the top-10 prize pool clear; 2nd place an item, 3rd an item, 4th–10th on-site balance | §4.9 renders the configured prize ladder for all ten places. The ladder is PL-OQ-08, answered 2026-12-20 with the note's form. |
 | Do not let visitors confuse Giveaway 1 with the competition | §4.7 and §4.9 have separate headings, separate visual treatment, and the explicit line in §4.9 "Joining the waitlist does not enter you in the competition." |
 | Keep the leaderboard next to the first-place prize | §4.9. What it ranks before launch is PL-OQ-07. |
 | Logo is a placeholder | The final logo kit is supplied (PL-OQ-11, answered 2026-12-20): `docs/brand/velskins-logo/` and its `README.md`. Until E3-03 puts it in, the shell shows the text wordmark "Velskins" in Schibsted Grotesk. |
@@ -154,32 +154,33 @@ Each card's claim names its source in a comment beside the copy key; the claims 
 - **Responsive:** panels stack below `md` (Velskins first).
 - **Copy keys:** `landing.comparison.*`.
 
-### 4.7 Giveaway 1 — mock-up 06, tickets E5-07 (blocked: OQ-15), data E4-07/E4-08/E4-09
+### 4.7 Giveaway 1 — mock-up 06, tickets E5-07, data E4-07/E4-08/E4-09
 
 `id="giveaway"`. Heading "Giveaway 1: pre-launch draw". Subline from settings: "{prize value} skin, funded by Velskins, drawn {drawWhen}. Audited draw, rules published in advance." — value `campaign.giveaway1.prizeValueMinor` (BP §8.4 "about $1,500"; currency OQ-15), draw timing `campaign.giveaway1.drawAt` (BP: a few weeks after launch; exact date PL-OQ-06). Unset parts are dropped from the sentence.
 
 - **Prize card (left):** item name `campaign.giveaway1.prizeName`, image `campaign.giveaway1.imagePath` (PL-OQ-19), rarity as a 3 px card edge with a Bone text tag, StatTrak/Souvenir as outlined chips (BG §6.5; PL-OQ-12 c), approximate value in mono. Crimson top border as the key brand moment (PL-OQ-12 h). Not set → a neutral card "Prize to be announced with the rules." Until the founder reveals the item, the card shows a Karambit silhouette (the knife's shape, skin hidden) and the value, with no item name, rarity or chips (PL-OQ-06 a, answered 2026-12-20).
-- **Entries card (right):** "Your entries: {n} / {cap}" (cap from `campaign.giveaway1.entries.cap`, BP §8.4 "about 10"). Checklist rows with their entry value from settings: Join the waitlist (Steam sign-in + verified e-mail) +1 · Refer a friend who joins and verifies, +1 each, max 3 · Share on X +1 · Join the Velskins Discord +1 (X and Discord rows only when PL-OQ-05 is answered and their flags are on; E4-08). Ticked rows from the server.
+- **Entries card (right):** "Your entries: {n} / {cap}" (cap from `campaign.giveaway1.entries.cap`, BP §8.4 "about 10"). Checklist rows with their entry value from settings: Join the waitlist (Steam sign-in + verified e-mail) +1 · Refer a friend who joins and verifies, +1 each, max 3 · Share on X +1 · Join the Velskins Discord +1 (X and Discord rows only when `giveaway.social_entries` is on; each opens its dialog, PL-OQ-05, E4-08). Ticked rows from the server.
+- **Not eligible:** a member whose Steam account is limited sees "Not eligible for giveaways", every row greyed out and not clickable, and a link to the re-check on `/me` (PL-OQ-12, answered 2026-12-20).
 - **Signed out:** the checklist without ticks and "Sign in with Steam to track your entries."
 - **Footer line:** "Eligible Steam accounts only (non-limited, verified e-mail). Audited draw." + link "Read the rules" → `/giveaway/rules`. No age line (PL-OQ-13, answered 2026-12-20: no age question).
 - **States:** `giveaway.open` off → the card shows "Entries open when the rules are published." and no checklist; rules published → as above; draw done → winner announcement (masked name per OQ-19) and draw proof link (E4-09).
 - **Visual distinction from §4.9:** Giveaway 1 is a draw among eligible entries (BG §4.5 wording: prize, draw, entry, randomly selected, audited draw), a single prize card and the entries checklist; no ranks, no leaderboard.
 - **Copy keys:** `landing.giveaway1.*`.
 
-### 4.8 Referral program and Giveaway 2 — mock-up 07, ticket E5-08 (blocked: OQ-14; OQ-15), data E4-05/E4-12
+### 4.8 Referral program and Giveaway 2 — mock-up 07, ticket E5-08 (blocked: OQ-14), data E4-05/E4-12
 
 `id="referrals"`. Heading "Referral program and Giveaway 2", subline "Referrals made now stay attributed after launch." (PL-OQ-12 d, OQ-17).
 
 - **Your personal referral link (left card):** signed out → disabled field "Sign in with Steam to get your link" and the Steam button; signed in, not verified → "Verify your e-mail to get your link"; verified → link `https://{site.canonicalHost}/r/{code}`, code, copy button (island, falls back to a selectable field), count of completed referrals. Chip "Attributed after launch" neutral outline (PL-OQ-12 b). Commission wording for regular users only when OQ-14 is answered.
-- **Giveaway 2 (right card):** heading "Giveaway 2: community draw"; prize image `campaign.giveaway2.imagePath` (founder's choice, PL-OQ-19) and name; "Funded by 100% of net fee revenue from referred users after launch. Every {entryUnit} of net fee revenue = 1 entry." (BP §8.4; PL-OQ-12 g; amounts `campaign.giveaway2.prizeValueMinor`, `campaign.giveaway2.entryUnitMinor`, currency OQ-15). A meter "Community progress" shows **only after launch** (TD §15: meters are computed on the main platform); before launch the card says "The meter starts at launch."
+- **The referral draw (right card):** BP §8.4's Giveaway 2 is now the referral competition's draw for 2nd to 10th place (PL-OQ-08, answered 2026-12-20). The card shows the 2nd-place item's image and name from `campaign.competition.prizes` and "Every {entryUnit} of net fee revenue your referred users generate = 1 entry. 2nd to 10th place are drawn at random." (PL-OQ-12 g; `campaign.competition.entryUnitMinor`, USD). A meter shows **only after launch** (TD §15: meters are computed on the main platform); before launch the card says "The meter starts at launch."
 - **Responsive:** cards stack below `md`.
 - **Copy keys:** `landing.referrals.*`, `landing.giveaway2.*`.
 
-### 4.9 Referral competition — mock-up 08, ticket E5-09 (blocked: PL-OQ-07, PL-OQ-08, OQ-19, OQ-15), data E4-12
+### 4.9 Referral competition — mock-up 08, ticket E5-09 (blocked: OQ-19), data E4-12
 
-`id="competition"`. Heading per PL-OQ-07 (recommended: "Referral competition"). Subline from settings: "Top {topN} referrers share {pool} in prizes." (`campaign.competition.topN`, BP §8.4 10; `campaign.competition.poolMinor`, BP §8.4 about $15,000; OQ-15). Directly under it, always shown: **"Joining the waitlist does not enter you in the competition. It is ranked on referrals, and the prizes go to the top {topN}."** — wording finalised with PL-OQ-07.
+`id="competition"`. Heading "Referral competition" (PL-OQ-07, answered 2026-12-20). Subline from settings: "Top {topN} referrers share {pool} in prizes." (`campaign.competition.topN` 10; `campaign.competition.poolMinor` $19,600, PL-OQ-08; USD, OQ-15). Directly under it, always shown: **"Joining the waitlist does not enter you in the competition. 1st place goes to the referrer whose referred users generate the most net fee revenue. 2nd to 10th place are drawn: every {entryUnit} of net fee revenue gives 1 entry."**
 
-- **Prize ladder (left):** first place card large with image (`campaign.competition.prizes[0]`, e.g. the AWP | Dragon Lore named in BP §8.4); below it, smaller cards for 2nd and 3rd with image and value; then one row "4th–10th: {prize}" from the configured ladder. The ladder renders exactly `campaign.competition.prizes`; empty → "Prizes are announced with the rules." The note's and BP's ladders differ (PL-OQ-08); nothing is shown from either until the setting is filled.
+- **Prize ladder (left):** first place card large with image (`campaign.competition.prizes[0]`: the AWP | Dragon Lore (FN), about $10,000, PL-OQ-08); below it, smaller cards for 2nd and 3rd (items of about $5,000 and $2,500) with image, value and a "Drawn" tag; then one row "4th–10th: $300 on-site balance each, drawn" with the line "On-site balance buys items. It cannot be withdrawn." The ladder renders exactly `campaign.competition.prizes`; empty → "Prizes are announced with the rules."
 - **Leaderboard (right, next to the first-place prize):** table of the top `leaderboard.publicRows` rows: Rank · Name (OQ-19) · completed referrals (PL-OQ-07 option 1). "Net fee generated" and "Current prize" columns are not shown before launch (no data exists). Snapshot time "Updated {time}". Empty → "The leaderboard fills as referrals are confirmed." Error → "The leaderboard is unavailable right now." (cached snapshot served when possible).
 - **Footer line:** "{holdDays}-day hold on prizes. Winners must pass identity verification." (`campaign.competition.prizeHoldDays` = 37, BP §8.4; OQ-03).
 - **Responsive:** ladder above the table below `lg`; the table scrolls horizontally inside its card below `sm` with the Rank and Name columns visible.
@@ -280,7 +281,7 @@ Removed routes (E2): `/prices/**`, `/price-index/**`, `/trust-ledger`, `/legit`,
 | Giveaway 1 prize, value, image, draw date | `campaign.giveaway1.*` | Element hidden |
 | Entry values and cap | `campaign.giveaway1.entries.*` (BP §8.4) | — |
 | Member's entries, link, completed referrals | Database (E4-05, E4-07) | Signed-out state |
-| Giveaway 2 prize, value, entry unit, image | `campaign.giveaway2.*` | Element hidden |
+| Referral draw entry unit and the 2nd-place item | `campaign.competition.entryUnitMinor`, `campaign.competition.prizes` | Element hidden |
 | Competition pool, top N, prizes, hold days | `campaign.competition.*` | Ladder: "Prizes are announced with the rules." |
 | Leaderboard rows | Snapshot table (E4-12) | Empty state |
 | Partner commission | `partners.commissionBps` 2000 | — |

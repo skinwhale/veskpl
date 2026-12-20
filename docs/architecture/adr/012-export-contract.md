@@ -9,4 +9,5 @@
 **Consequences.** E2-08 removes both legacy exports and their rehearsal and freeze tooling. The final-reminder audit action stays with the reminder. E6-01, E6-02 and E6-03 build the contract, export and launch procedure. A change to the main spec is a change here, tracked by the snapshot hash.
 
 **Sources.** Main spec §1, §2.1 · TD §15.
-**Open parts.** Who and what is exported: PL-OQ-09; `displayName`: OQ-19; freeze timing: PL-OQ-15.
+**Amended (founder, 2026-12-20, PL-OQ-09).** The site exports everything it holds that the marketplace may need: the two contract files unchanged, plus its own documented lines for members, partner statuses, both timestamps and voided referrals. "No member list is handed over beyond the contract" no longer holds. The main platform adds support for the extra lines when its development starts; nothing here waits for it.
+**Open parts.** `displayName`: OQ-19. (PL-OQ-09 and PL-OQ-15 answered 2026-12-20.)

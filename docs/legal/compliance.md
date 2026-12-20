@@ -45,4 +45,4 @@ Status: **out of scope for this plan** (brief rule 8). Hosting provider choice, 
 | Data after launch and retention | PL-OQ-15 |
 | Hosting, DNS, sending domains | PL-OQ-14 |
 
-Go-live (E10-06) is blocked until PL-OQ-14 and PL-OQ-15 are answered.
+PL-OQ-14 and PL-OQ-15 were answered on 2026-12-20. Go-live (E10-06) still needs the legal texts and the controller's details (P-011) and the Giveaway 1 rules (P-012).

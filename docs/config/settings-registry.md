@@ -38,16 +38,16 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 
 | Key | Type | Value | Status | Source |
 |---|---|---|---|---|
-| `campaign.giveaway1.prizeName` | string | empty | Open (PL-OQ-06) | BP §8.4 |
-| `campaign.giveaway1.prizeValueMinor` | minor | empty | Open (PL-OQ-06, OQ-15); BP: about $1,500 | BP §8.4 |
-| `campaign.giveaway1.currency` | ISO 4217 | empty | Open (OQ-15) | — |
+| `campaign.giveaway1.prizeName` | string | empty | Empty until the founder reveals the item (PL-OQ-06 a, 2026-12-20: a Karambit, shown as a silhouette) | BP §8.4 |
+| `campaign.giveaway1.prizeValueMinor` | minor | empty | Founder 2026-12-20: about $1,500 (PL-OQ-06 a, OQ-15) | BP §8.4 |
+| `campaign.giveaway1.currency` | ISO 4217 | empty | Decided 2026-12-20: `USD` (OQ-15) | — |
 | `campaign.giveaway1.imagePath` | path | empty | Open (PL-OQ-19) | — |
-| `campaign.giveaway1.drawAt` | datetime | empty | Open (PL-OQ-06); BP: a few weeks after launch | BP §8.4 |
+| `campaign.giveaway1.drawAt` | datetime | empty | The founder fills it in later (PL-OQ-06 b, 2026-12-20); BP: a few weeks after launch | BP §8.4 |
 | `campaign.giveaway1.entries.join` | integer | `1` | Decided | BP §8.4 |
 | `campaign.giveaway1.entries.referralPerFriend` | integer | `1` | Decided | BP §8.4 |
 | `campaign.giveaway1.entries.referralMax` | integer | `3` | Decided | BP §8.4 |
-| `campaign.giveaway1.entries.xShare` | integer | `1` | Decided (verification PL-OQ-05) | BP §8.4 |
-| `campaign.giveaway1.entries.discordJoin` | integer | `1` | Decided (verification PL-OQ-05) | BP §8.4 |
+| `campaign.giveaway1.entries.xShare` | integer | `1` | Decided (granted at once, PL-OQ-05, 2026-12-20) | BP §8.4 |
+| `campaign.giveaway1.entries.discordJoin` | integer | `1` | Decided (the site checks the bot's code, PL-OQ-05, 2026-12-20) | BP §8.4 |
 | `campaign.giveaway1.entries.cap` | integer | `10` | Default (configurable); BP "max about 10" | BP §8.4, BG §4.5 |
 | `campaign.giveaway1.prizeHoldDays` | integer | `37` | Decided | BP §8.4 |
 
@@ -55,15 +55,15 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 
 | Key | Type | Value | Status | Source |
 |---|---|---|---|---|
-| `campaign.giveaway2.prizeName` | string | empty | Open (founder selects; PL-OQ-19) | Founder note |
-| `campaign.giveaway2.prizeValueMinor` | minor | empty | Open (OQ-15); BP: $5,000 | BP §8.4 |
-| `campaign.giveaway2.currency` | ISO 4217 | empty | Open (OQ-15) | — |
-| `campaign.giveaway2.entryUnitMinor` | minor | empty | Open (OQ-15); BP: $10 of net fee revenue = 1 entry | BP §8.4 |
-| `campaign.giveaway2.imagePath` | path | empty | Open (PL-OQ-19) | Founder note |
+| `campaign.giveaway2.prizeName` | string | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | Founder note |
+| `campaign.giveaway2.prizeValueMinor` | minor | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | BP §8.4 |
+| `campaign.giveaway2.currency` | ISO 4217 | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | — |
+| `campaign.giveaway2.entryUnitMinor` | minor | empty | Decided 2026-12-20: $10 of net fee revenue from referred users = 1 entry in the competition's 2nd–10th place draw; E4-12 moves it to `campaign.competition.entryUnitMinor` (PL-OQ-08) | BP §8.4 |
+| `campaign.giveaway2.imagePath` | path | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | Founder note |
 | `campaign.competition.topN` | integer | `10` | Decided | BP §8.4 |
-| `campaign.competition.poolMinor` | minor | empty | Open (PL-OQ-08, OQ-15); BP: about $15,000 | BP §8.4 |
-| `campaign.competition.currency` | ISO 4217 | empty | Open (OQ-15) | — |
-| `campaign.competition.prizes` | list of `{ places, label, valueMinor?, imagePath?, kind: item \| balance }`. `places` is a strict inclusive range `{ from, to }` with positive integer endpoints and `from ≤ to`. Ranges are ascending and do not overlap. | empty | Open (PL-OQ-08, OQ-06) | BP §8.4, founder note |
+| `campaign.competition.poolMinor` | minor | empty | Decided 2026-12-20: $19,600 for the competition; about $21,000 promoted with Giveaway 1 (PL-OQ-08) | BP §8.4 |
+| `campaign.competition.currency` | ISO 4217 | empty | Decided 2026-12-20: `USD` (OQ-15) | — |
+| `campaign.competition.prizes` | list of `{ places, label, valueMinor?, imagePath?, kind: item \| balance }`. `places` is a strict inclusive range `{ from, to }` with positive integer endpoints and `from ≤ to`. Ranges are ascending and do not overlap. | empty | Decided 2026-12-20 (PL-OQ-08): 1st AWP \| Dragon Lore (FN) about $10,000, ranked; 2nd an item about $5,000 and 3rd an item about $2,500, drawn; 4th–10th $300 on-site balance each, drawn. E4-12 adds `award: ranked \| drawn` | BP §8.4, founder note |
 | `campaign.competition.prizeHoldDays` | integer | `37` | Decided | BP §8.4 |
 | `leaderboard.publicRows` | integer | `10` | Default (configurable) | BP §8.4 (top 10) |
 | `leaderboard.snapshotMinutes` | integer | `15` | Default (configurable) | copied behaviour |
@@ -89,8 +89,8 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 | Key | Type | Value | Status | Source |
 |---|---|---|---|---|
 | `email.fromName` | string | `Velskins` | Default (configurable) | BG §2.4 |
-| `email.transactionalDomain` | host | empty | Open (PL-OQ-14); recommended `send.velskins.com` | — |
-| `email.broadcastDomain` | host | empty | Open (PL-OQ-14); recommended `mail.velskins.com` | — |
+| `email.transactionalDomain` | host | empty | Decided 2026-12-20: `mail.velskins.com` (PL-OQ-14) | — |
+| `email.broadcastDomain` | host | empty | Decided 2026-12-20: `news.velskins.com` (PL-OQ-14) | — |
 | `contact.email` | e-mail | `support@velskins.com` | Founder 2026-12-19 (PL-OQ-18, in part); set in `config/campaign.json` by E4-03 | BG §11.3 |
 | `social.x`, `social.discord`, `social.youtube`, `social.tiktok`, `social.instagram`, `social.reddit` | URL | empty | Open (PL-OQ-18) | BG §2.5, §7.1 |
 | `trustpilot.url` | URL | empty | Open (OQ-47) | BP §8.8 |

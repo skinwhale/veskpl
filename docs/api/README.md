@@ -42,12 +42,15 @@ Status: authoritative for the **target** routes after the plan. Routes not liste
 | `POST /api/resend-verification` | Session + CSRF + Turnstile | Re-sends within its own limit | E4-02 |
 | `GET /me` | Session (signed-out state without) | Member page | E5-14 |
 | `POST /api/me/marketing`, `POST /api/me/leave` | Session + CSRF | Marketing consent; leave the waitlist | E4-01, E5-14 |
-| `POST /api/me/giveaway` | Session + CSRF | Social-entry submissions per PL-OQ-05 | E4-08 |
+| `POST /api/me/steam-recheck` | Session + CSRF | A limited member's re-check of the Steam limit; rate-limited per member | E4-03 |
+| `POST /api/me/giveaway` | Session + CSRF | X post link and Discord code submissions, granted at once; refused for a member not eligible (PL-OQ-05, PL-OQ-12) | E4-08 |
+| `POST /api/discord/interactions` | Discord Ed25519 signature | The bot's command: issues a one-time entry code to the Discord user | E4-08 |
 | `GET /r/{CODE}` | — | Signed referral capture, redirect to `/` | E4-05 |
 | `GET /api/leaderboard` | — | Public snapshot: rank, public name, count | E4-12 |
 | `GET /api/comparison?price=&competitor=` | — | Comparison figures (if E4-11 chooses the API form) | E4-11 |
 | `GET /unsubscribe`, `POST /api/unsubscribe` | Token | One-click unsubscribe | kept |
-| `GET|POST /partners/apply` | Session + CSRF + Turnstile | Partner application (fields per PL-OQ-17) | E4-06 |
+| `GET|POST /partners/apply` | CSRF + Turnstile (no sign-in) | Partner application (the PL-OQ-17 fields) | E4-06 |
+| `GET /partners/signup/{token}` | Token, then Steam sign-in | Links an approved partner's Steam account, once | E4-06 |
 | `GET|POST /partners/dashboard` | Session (partner) | Partner dashboard | E4-06 |
 | `GET /giveaway/rules`, `/giveaway/rules/{version}`, `/rules` | — | Published rules | E5-16 |
 | `GET|POST /giveaway/award` | Token | Winner task flow | E4-09 |

@@ -62,7 +62,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-040 | Public leaderboard (`/leaderboard`, `Leaderboard` island, snapshot, `leaderboard.public`) | CHANGE | Per PL-OQ-07 and OQ-19 | [BG §7.4], [note], [mock-up 08] | E4-12, E5-09 |
 | CI-041 | Partner leaderboard snapshot and rank | CHANGE | Merged into the one referral leaderboard | [OQ PL-OQ-07] | E4-12 |
-| CI-042 | Giveaway 2 announcement and meter | NEW | Announced pre-launch; the meter runs on the marketplace after launch | [BP §8.4], [mock-up 07], [note] | E4-12, E5-08 |
+| CI-042 | Giveaway 2 announcement and meter | NEW | Now the referral competition's draw for 2nd to 10th place (PL-OQ-08, 2026-12-20); announced pre-launch; the meter runs on the marketplace after launch | [BP §8.4], [mock-up 07], [note] | E4-12, E5-08 |
 | CI-043 | Referral competition prize ladder | NEW | Per PL-OQ-08, OQ-06 | [BP §8.4], [note], [mock-up 08] | E4-12, E5-09 |
 | CI-044 | Top-twenty review before awards | KEEP | Applies to Giveaway 1 winners | [BP §8.4] | E4-09 |
 
@@ -106,7 +106,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-069 | Partner announcements (`partners.announcements`, `src/content/partner-announcements/`) | REBRAND | — | [BP §8.4] | E7-05 |
 | CI-070 | Partner-code blocklist (`config/partner-code-blocklist.json`) | CHANGE | Extended to the main code format | [main: specs §1] | E4-04 |
 | CI-071 | Preferred partner code | KEEP | Main code format | [main: specs §2.1] | E4-06 |
-| CI-072 | Partner country of residence (`src/content/partner-countries.json`) | CHANGE | Per PL-OQ-17 | [OQ PL-OQ-17] | E4-06 |
+| CI-072 | Partner country of residence (`src/content/partner-countries.json`) | REMOVE | The form asks no country (PL-OQ-17, answered 2026-12-20) | [OQ PL-OQ-17] | E4-06 |
 | CI-073 | Partner programme seed script (`scripts/seed-partner-programme.ts`) | CHANGE | Velskins kinds and fixtures | — | E4-06 |
 | CI-074 | Commission and non-gambling terms copy | NEW | 20 % lifetime, non-gambling screening | [BP §8.5], [BG §8] | E4-06, E5-10 |
 
@@ -116,7 +116,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-075 | Resend transactional adapter, webhooks | KEEP | Per PL-OQ-16 | [OQ PL-OQ-16] | E7-01 |
 | CI-076 | Brevo broadcast adapter and contact sync | KEEP | Per PL-OQ-16 | [OQ PL-OQ-16] | E7-01 |
-| CI-077 | Sender domains `send.valstara.com`, `mail.valstara.com`, sender names | REBRAND | Settings `email.transactionalDomain`, `email.broadcastDomain` | [BG §2.5], [OQ PL-OQ-14] | E7-01 |
+| CI-077 | Sender domains `send.valstara.com`, `mail.valstara.com`, sender names | REBRAND | Settings `email.transactionalDomain` (`mail.velskins.com`), `email.broadcastDomain` (`news.velskins.com`), PL-OQ-14 answered 2026-12-20 | [BG §2.5], [OQ PL-OQ-14] | E7-01 |
 | CI-078 | E-mail layout and template copy | REBRAND | BG voice and tokens | [BG §4, §6] | E7-01 |
 | CI-079 | `verification_test`, `verification_reminder`, `welcome` | REBRAND | Welcome carries the referral link and entry count | [BP §8.4] | E7-02 |
 | CI-080 | `milestone_reached` | REMOVE | Migration 0080 marks queued messages failed and preserves send history. | [BP §8.4] | E2-03 |

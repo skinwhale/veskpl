@@ -342,7 +342,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ## Epic E2 — Remove what Velskins does not use
 
-**Goal:** every Valstara feature that Velskins does not use is gone — routes, components, server code, database objects (by a new forward-only migration), flags, configuration, copy, assets, scripts and tests — with no dead code left. *8 tickets; two are blocked.*
+**Goal:** every Valstara feature that Velskins does not use is gone — routes, components, server code, database objects (by a new forward-only migration), flags, configuration, copy, assets, scripts and tests — with no dead code left. *8 tickets; none is blocked.*
 
 **Exit criteria:** the change inventory's REMOVE rows are gone; the suite is green; no removed route answers.
 
@@ -751,7 +751,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ## Epic E3 — Brand foundation
 
-**Goal:** the Crimson Ledger tokens, fonts, copy layer and primitives from the Brand Guidelines, so every later page is built on them. *5 tickets; one is blocked.*
+**Goal:** the Crimson Ledger tokens, fonts, copy layer and primitives from the Brand Guidelines, so every later page is built on them. *5 tickets; none is blocked.*
 
 **Exit criteria:** no Valstara colour or font in the repository; the forbidden-word scan covers BG §4.4; primitives restyled.
 
@@ -854,15 +854,15 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E3-03 — Logo mark, favicon and touch icon
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** design system
-**Milestone:** 3 Brand foundation · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E3-01 · **Blocked by:** PL-OQ-11 (answered 2026-12-20: the founder's kit in `docs/brand/velskins-logo/`; blocked until the files E3-03 uses are committed)
+**Milestone:** 3 Brand foundation · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** E3-01 · **Blocked by:** — (PL-OQ-11 answered 2026-12-20; the web files are committed in [`../brand/velskins-logo/`](../brand/velskins-logo/))
 **References:** [BG §6.9] · founder note (logo is a placeholder) · CI-135, CI-205
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the founder's final logo files in the header, favicon and touch icon.
-**Scope in:** `src/components/brand-lockup.astro` with the supplied SVG; `public/favicon.*`, touch icon, `public/images/brand/*`.
+**Scope in:** `src/components/brand-lockup.astro` with the supplied SVG from [`../brand/velskins-logo/`](../brand/velskins-logo/), chosen by the kit README's "Which logo to use" table (the horizontal `colour-dark` lockup on dark backgrounds; the symbol versions by height); `public/favicon.*`, touch icon, `public/images/brand/*`.
 **Scope out:** the text wordmark used until then (E5-01).
 **Files:** as listed.
-**Build:** use the supplied files exactly; check 16 px and 48 px rendering (BG §6.9).
+**Build:** use the supplied files exactly, copied from `docs/brand/velskins-logo/` (favicons, touch icon and manifest icons from `03-web-app/`, as its README table says); check 16 px and 48 px rendering (BG §6.9).
 **Security:** SVGs sanitised (no scripts, no external references).
 **Acceptance criteria:**
 - The supplied mark renders in the header and as favicon; no mock-up logo is used.
@@ -910,7 +910,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ## Epic E4 — Content and flows
 
-**Goal:** the Velskins joining flow (Steam sign-in, then a verified e-mail), referral codes and attribution by SteamID64, the partner program, Giveaway 1, the launch date, the comparison engine, and the Giveaway 2 and competition data. *12 tickets; six are blocked.*
+**Goal:** the Velskins joining flow (Steam sign-in, then a verified e-mail), referral codes and attribution by SteamID64, the partner program, Giveaway 1, the launch date, the comparison engine, and the Giveaway 2 and competition data. *12 tickets; four are blocked.*
 
 **Exit criteria:** a visitor signs in with Steam, verifies an e-mail and gets a referral link; a friend who uses it is attributed once, by SteamID64; the comparison engine computes exact minor-unit payouts.
 
@@ -960,10 +960,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
 **Depends on:** E4-01, E4-02 · **Blocked by:** —
 **References:** [BG §7.4] · main OQ-21 (answered 2026-12-19) · [`../verification/VF-02-steam-profile-and-limited-accounts.md`](../verification/VF-02-steam-profile-and-limited-accounts.md) · CI-011, CI-194
-**Goal:** the site shows the member's Steam persona and avatar, refuses to join a Steam account that has no community profile, and fixes Giveaway eligibility at joining from the limited-account check, using Velskins' own key only.
-**Scope in:** `SteamProfileProvider` in `src/server/steam/`: persona, avatar URL and `profilestate` from `ISteamUser/GetPlayerSummaries/v2`, ban flags from `ISteamUser/GetPlayerBans/v1`, the limited flag from the community XML page (VF-02); fetch at sign-in and at most once per `steam.profileRefreshHours`; avatar proxied and cached on the origin, never hot-linked from a page view; persona and avatar in the signed-in header and on `/me` (design spec §4.1, §5), in place of the "Signed in" that E5-01 and E5-14 show until this ticket is done. E4-03 runs after GATE-4 (register order), so it adds them to the header, `/me` and the join block as E5-01, E5-14 and E4-02 left them, with the existing tokens, primitives and copy layer, and restyles nothing *(decided by the tech lead: settled by this entry's Goal, design spec §4.1 and §5, E5-14's Scope in and the register order)*; the joining gate between Steam sign-in (E4-01) and the e-mail step (E4-02), with its copy; storage on `subscriber`; `contact.email` set to `support@velskins.com` in `config/campaign.json`.
-**Scope out:** using the eligibility for entries (E4-07); the ban flags' effect (PL-OQ-06 (d)); the winner review (E4-09).
-**Files:** `src/server/steam/profile.ts`, `src/server/db/subscriber.ts`, migration, `src/pages/images/avatar/[id].ts` (new), `src/layouts/BaseLayout.astro` (signed-in header), `src/pages/me.astro` (persona and avatar), `src/islands/JoinBlock.astro`, `src/islands/join-block.ts`, `src/copy/join.ts`, `config/campaign.json`.
+**Goal:** the site shows the member's Steam persona and avatar, refuses to join a Steam account that has no community profile, fixes Giveaway eligibility at joining from the limited-account check, and lets a limited member re-check later, using Velskins' own key only.
+**Scope in:** `SteamProfileProvider` in `src/server/steam/`: persona, avatar URL and `profilestate` from `ISteamUser/GetPlayerSummaries/v2`, ban flags from `ISteamUser/GetPlayerBans/v1`, the limited flag from the community XML page (VF-02); fetch at sign-in and at most once per `steam.profileRefreshHours`; avatar proxied and cached on the origin, never hot-linked from a page view; persona and avatar in the signed-in header and on `/me` (design spec §4.1, §5), in place of the "Signed in" that E5-01 and E5-14 show until this ticket is done. E4-03 runs after GATE-4 (register order), so it adds them to the header, `/me` and the join block as E5-01, E5-14 and E4-02 left them, with the existing tokens, primitives and copy layer, and restyles nothing *(decided by the tech lead: settled by this entry's Goal, design spec §4.1 and §5, E5-14's Scope in and the register order)*; the joining gate between Steam sign-in (E4-01) and the e-mail step (E4-02), with its copy; storage on `subscriber`; the limited member's notice and re-check on `/me` (decision 3, amended 2026-12-20): "Not eligible for giveaways", Steam's instructions and a re-check button, `POST /api/me/steam-recheck`; `contact.email` set to `support@velskins.com` in `config/campaign.json`.
+**Scope out:** using the eligibility for entries (E4-07, E4-08); the winner review (E4-09).
+**Files:** `src/server/steam/profile.ts`, `src/server/db/subscriber.ts`, migration, `src/pages/images/avatar/[id].ts` (new), `src/layouts/BaseLayout.astro` (signed-in header), `src/pages/me.astro` (persona, avatar, the limited notice and re-check), `src/pages/api/me/steam-recheck.ts` (new), `src/islands/JoinBlock.astro`, `src/islands/join-block.ts`, `src/copy/join.ts`, `config/campaign.json`.
 **Build:** per the founder decisions below and VF-02's "What E4-03 should do".
 **Security:** key from the environment, never logged; every response validated with Zod (JSON) or parsed strictly (XML); the XML request always carries a unique parameter (VF-02 finding 10); a Steam failure never blocks sign-in or joining (decision 4).
 **Acceptance criteria:**
@@ -971,16 +971,18 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 - `isLimitedAccount` 1 → the limited-account step; "continue" creates the member with `steam_limited = true` and `steam_limited_ack_at` set; "cancel" leaves no `subscriber` row and signs the visitor out.
 - `isLimitedAccount` 0 → the member joins with `steam_limited = false` and sees no extra step; a private profile is treated exactly like a public one.
 - Each failure of either check (HTTP error, timeout, unparsable answer, missing field, XML page gone) → the member joins with no extra step and no message, with `steam_limited = null` (one test each).
-- `steam_limited` never changes after joining: a later refresh with a different answer leaves it unchanged.
+- A background refresh never changes `steam_limited`, whatever Steam answers.
+- The member's re-check with `isLimitedAccount` 0 sets `steam_limited = false` and `steam_rechecked_at`; with 1 or any failure it changes nothing and says so; within `steam.recheckCooldownMinutes` it is refused; it is offered only while `steam_limited = true`.
+- A member with `steam_limited = true` sees "Not eligible for giveaways", Steam's instructions and the re-check button on `/me`.
 - The ban flags are stored and change nothing.
-**Tests:** `test/steam-profile.test.ts` (new) · `test/join-steam-gate.test.ts` (new).
+**Tests:** `test/steam-profile.test.ts` (new) · `test/join-steam-gate.test.ts` (new) · `test/steam-recheck.test.ts` (new).
 **Founder decisions (2026-12-19, answering main OQ-21; VF-02 is the evidence):**
 1. **A Steam account without a community profile cannot join.** `GetPlayerSummaries` returns no `profilestate` (VF-02 finding 4). The join block says the account has no Steam Community profile yet, asks the visitor to set one up on Steam and sign in again, and creates nothing. Private profiles are accepted.
 2. **A limited account may join, after confirming, but is not eligible for giveaways.** When the XML page says `isLimitedAccount` 1, the join block shows one step before the e-mail step. It says that Steam lists the account as limited, which means a new account or one that has not spent $5.00 USD in the Steam store. It links to Steam's page `https://help.steampowered.com/faqs/view/71D3-35C2-AD96-AA3A` for how to lift the limit. It says the member can still join with this account but will not be eligible for giveaways, and that anyone who thinks this is a mistake can e-mail `contact.email` (`support@velskins.com`). It offers two actions: continue, which confirms they understand they will not be eligible, or cancel the request to join. The copy follows `docs/brand/copy-rules.md` and never calls a limited account "unverified": the limit is about spending, not verification.
-3. **Eligibility is decided once, at joining.** `subscriber.steam_limited` holds the joining result and is never refreshed. A member who later spends $5 stays ineligible. Persona, avatar and ban flags still refresh per `steam.profileRefreshHours`.
+3. **Eligibility is set at joining and changes only through the member's re-check** *(amended by the founder 2026-12-20, PL-OQ-12; it said "decided once, at joining")*. `subscriber.steam_limited` holds the joining result, and no background refresh changes it. A limited member's `/me` says "Not eligible for giveaways", gives Steam's instructions for lifting the limit (the page in decision 2) and has a re-check button. Pressing it reads the limited flag again. If Steam now says the account is not limited, `steam_limited` becomes `false` at once and the member is eligible: E4-07 credits the joining entry and E4-08's actions become available. If it is still limited, or the check fails, nothing changes and the member is told so. The site never re-checks by itself. The button is limited per member by `steam.recheckCooldownMinutes` (new, default 10; the limit fails closed) *(the cooldown is decided by the tech lead)*. Persona, avatar and ban flags still refresh per `steam.profileRefreshHours`.
 4. **When Steam cannot be checked, the member joins silently and is eligible.** If either check fails at joining, whether through an outage, a timeout, an unreadable answer or Steam removing the XML page, the member joins with no message and `steam_limited = null`, which counts as eligible. The founder's rule is that the winner review checks such members' data and logs, and a winner found to have abused this is replaced by a new draw (E4-09, PL-OQ-06 (f)).
-5. **Bans are recorded, not used.** The `GetPlayerBans` flags are stored in `subscriber.steam_bans` and change nothing until PL-OQ-06 (d) decides what a ban means.
-**Docs:** [`../modules/identity.md`](../modules/identity.md).
+5. **Bans are recorded, not used.** The `GetPlayerBans` flags are stored in `subscriber.steam_bans` and change nothing. PL-OQ-06 (d), answered 2026-12-20, keeps it so: bans do not affect eligibility.
+**Docs:** [`../modules/identity.md`](../modules/identity.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `steam.recheckCooldownMinutes`).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ### E4-04 — Referral codes in the main platform's format
@@ -1041,36 +1043,41 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E4-06 — The partner program: kinds, application, approval and dashboard
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `partners.enabled` · **Area:** partners
-**Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** L · **Review:** human
-**Depends on:** E2-04, E4-04, E4-01 · **Blocked by:** PL-OQ-17
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** L · **Review:** human
+**Depends on:** E2-04, E4-04, E4-01 · **Blocked by:** — (PL-OQ-17 answered 2026-12-20)
 **References:** [BP §8.4, §8.5] · [BG §5.1, §8] · [ADR-006](../architecture/adr/006-partner-kinds.md) · CI-060, CI-062 – CI-065, CI-071 – CI-074, CI-175
-**Goal:** creators, communities and vendors apply, are approved, and get a code and a dashboard; their terms say 20 % of the seller fee for life, non-gambling only.
-**Scope in:** kinds `creator`, `community`, `vendor`; the application form and fields per the answer; Steam sign-in requirement per the answer; non-gambling attestation; admin lifecycle kept with the new kinds; dashboard with link, code, completed referrals and status; commission terms from `partners.commissionBps`; partner e-mail templates' content (welcome, review) rebranded; seed script.
+**Goal:** creators, communities and vendors apply without signing in, are approved by the founder with a kind and a code, link their Steam account through a sign-up link made for them, and use a dashboard; their terms say 20 % of the seller fee for life, non-gambling only.
+**Scope in:** kinds `creator`, `community`, `vendor`, set by the founder at approval; the application form per PL-OQ-17 (no Steam sign-in, no kind, no country, no age; the fields as answered; the required no-gambling checkbox; the platform list X, YouTube, Twitch, Kick, TikTok, Instagram, Discord, Reddit, Other); admin lifecycle kept with the new kinds, where approval requires a kind and a code; the partner code set and changed by the founder in admin, in the main code format with the blocklist (E4-04), unique without regard to case; the per-partner sign-up link (`/partners/signup/{token}`: single use, `partners.signupLinkTtlDays`, default 14, a new link replacing the old one) through which the partner's first Steam sign-in links their Steam account to the partner; dashboard by Steam sign-in with link, code, completed referrals and status; commission terms from `partners.commissionBps`; partner e-mail templates' content (welcome, review) rebranded; seed script.
 **Scope out:** the public section and pages' design (E5-10, E5-15); digest and announcement e-mails (E7-05); the export (E6-02).
-**Files:** `src/server/partner/*.ts`, `src/server/db/partner*.ts`, `src/pages/partners/apply.astro`, `src/pages/partners/dashboard.astro`, `src/pages/api/admin/partners/**`, `src/copy/partners.ts`, `src/copy/partner-dashboard.ts`, `src/content/partner-countries.json` (per the answer), `scripts/seed-partner-programme.ts`, migration.
-**Build:** per the answer (Founder decisions block).
+**Files:** `src/server/partner/*.ts`, `src/server/db/partner*.ts`, `src/pages/partners/apply.astro`, `src/pages/partners/dashboard.astro`, `src/pages/api/admin/partners/**`, `src/copy/partners.ts`, `src/copy/partner-dashboard.ts`, `src/content/partner-countries.json` (removed: the form asks no country), `src/pages/partners/signup/[token].astro` (new), `scripts/seed-partner-programme.ts`, migration.
+**Build:** per PL-OQ-17 as answered (2026-12-20).
 - **The rewritten application flow keeps E9-01's `partner_applied` event.** Once E9-01 has registered it, each application the server records fires it exactly once, with only the properties the event registry declares, and a refused submission fires none *(decided by the tech lead: settled by E9-01's acceptance criterion "Each event fires once per action" and `AGENTS.md` §3 rule 9)*.
-**Security:** application data minimised to the answer's fields; dashboard by session; retention of rejected applications per the existing purge.
+**Security:** application data minimised to the answered fields, each validated with Zod and the contact field matching the chosen method; sign-up tokens random, single use, stored hashed, expiring; a Steam account already linked to another partner is refused; dashboard by the session of the linked Steam account, never by e-mail link; retention of rejected applications per the existing purge.
 **Acceptance criteria:**
-- Per the answer; no discount, tier or ambassador wording; commission stated from the setting.
+- The application asks exactly the answered fields, with no Steam sign-in, kind, country or age; the matching contact field is required for the chosen method; the no-gambling checkbox is required.
+- Approval is refused without a kind and a code; a code equal to an existing one without regard to case (`XYZ123`, `xyz123`, `XyZ123`) is refused; a code change keeps the partner's attributions.
+- A sign-up link links the Steam account that signs in through it to its partner, once; a used, expired or replaced link links nothing.
+- The dashboard shows only the signed-in partner's own data.
+- No discount, tier or ambassador wording; commission stated from the setting.
 - Where `partner_applied` is registered, a recorded application fires it once and a refused submission fires none (a partner test asserts both).
-**Tests:** partner tests rewritten for the new kinds; named when the answer is recorded.
-**Docs:** [`../modules/partner.md`](../modules/partner.md), [`../data/model.md`](../data/model.md), [`../api/README.md`](../api/README.md).
+**Tests:** partner tests rewritten for the new kinds · `test/partner-application.test.ts` (new) · `test/partner-signup-link.test.ts` (new) · `test/partner-code-admin.test.ts` (new).
+**Docs:** [`../modules/partner.md`](../modules/partner.md), [`../data/model.md`](../data/model.md), [`../api/README.md`](../api/README.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `partners.signupLinkTtlDays`).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ### E4-07 — Giveaway 1 entries: joining, referred friends and the cap
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05, E4-03 · **Blocked by:** via E4-03 (PL-OQ-13 answered 2026-12-20: no age question)
+**Depends on:** E4-05, E4-03 · **Blocked by:** PL-OQ-12 (referral entries after a re-check, asked 2026-12-20); via E4-03 (PL-OQ-13 answered 2026-12-20: no age question)
 **References:** [BP §8.4] · [BG §4.5, §7.4] · [ADR-008](../architecture/adr/008-giveaway-1-entries.md) · CI-045, CI-046, CI-048, CI-052, CI-087, CI-114, CI-178
 **Goal:** verified members with non-limited Steam accounts accrue Giveaway 1 entries exactly as BP §8.4 says.
-**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility with no age condition (PL-OQ-13, answered 2026-12-20) and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); entry receipt e-mail content.
+**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility with no age condition (PL-OQ-13, answered 2026-12-20) and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); when the member's re-check turns `true` into `false` (E4-03 decision 3, amended 2026-12-20), the joining entry is credited at once, and referral entries per PL-OQ-12's answer; entry receipt e-mail content.
 **Scope out:** X and Discord entries (E4-08); the draw (E4-09); the section design (E5-07).
 **Files:** `src/server/giveaway/accrue.ts`, `eligibility.ts`, `member-entry.ts`, `rules.ts`, `rules-catalog.ts`, `src/content/giveaway-rules/` (Valstara files removed), `src/server/db/giveaway-entry.ts`, migration, `src/copy/giveaway-rules.ts`.
 **Build:** per ADR-008 and the answers.
 - **The rewritten entry flow keeps the `giveaway_entered` event** that the current flow fires and E9-01 registers: each entry credited fires it exactly once with its `method` (`base` or `referral`) and no other property, and an accrual that credits nothing fires none *(decided by the tech lead: settled by E9-01's acceptance criterion "Each event fires once per action" and `AGENTS.md` §3 rule 9)*.
 **Security:** accrual idempotent per (member, kind, source); no double credit under concurrency.
 **Acceptance criteria:**
+- A member whose re-check makes them eligible gets the joining entry exactly once.
 - Entries per kind and cap as above (table test); no entry for an unverified member or one with `steam_limited = true`, and entries for `steam_limited = null`; a concurrent double accrual credits once and fires `giveaway_entered` once.
 **Tests:** `test/giveaway-accrual.test.ts` (rewritten) · seeded property test: for any referral graph, entries never exceed the cap (fixed seed, 1,000 runs).
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
@@ -1079,36 +1086,56 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-08 — Giveaway 1 entries for sharing on X and joining Discord
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `giveaway.social_entries` (new, default off) · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-07 · **Blocked by:** PL-OQ-05; via E4-07
-**References:** [BP §8.4] · [BG §7.4] · CI-047, CI-195
-**Goal:** the X-share and Discord-join entries, verified the way the founder decides.
-**Scope in:** per the answer (recommended: the member submits the post URL and Discord name; an admin confirms; the entry accrues on confirmation).
-**Scope out:** Instagram, TikTok, YouTube entries (never, BG §7.4).
-**Files:** `src/server/giveaway/social-entry.ts` (new), `src/pages/api/me/giveaway.ts`, admin route (new), migration.
-**Build:** per the answer.
-**Security:** submitted URLs validated (host allowlist `x.com`, `twitter.com`), never fetched from a page view.
+**Depends on:** E4-07 · **Blocked by:** via E4-07 (PL-OQ-05 answered 2026-12-20)
+**References:** [BP §8.4] · [BG §7.4] · PL-OQ-05, PL-OQ-12 · CI-047, CI-195
+**Goal:** a member earns the X-share and Discord-join entries at once from a dialog in the member area, and a drawn winner's X link and Discord membership can be checked at the draw.
+**Scope in:**
+- **Verify first**, the ticket's first step, before any code that relies on it: on a test Discord application and server, confirm and record in `docs/verification/VF-03-discord-interactions.md` that (1) the interactions endpoint receives the bot command with the member's Discord user ID and the time they joined the server, signed with Ed25519; (2) the site can answer with a message only that member sees; (3) the bot's guild-member lookup returns a member and their join time, and "unknown member" for someone who left. If any of these fails, stop with `BLOCKED` (`AGENTS.md` §3).
+- **X:** a dialog behind the "Share your referral link on X" action with short instructions and one field. A pasted link in the form of an X post (`https://x.com/{handle}/status/{id}`, or `twitter.com`) grants 1 entry at once. The link is stored, never fetched.
+- **Discord:** `DiscordProvider` in `src/server/discord/` (interactions endpoint `POST /api/discord/interactions`, member lookup). The bot command "Verification for giveaway entry" issues a one-time code tied to the Discord user ID and join time. The dialog accepts a code the bot issued, unused and unexpired (`giveaway.discordCodeTtlMinutes`, new, default 30 *(decided by the tech lead)*), grants 1 entry and links the Discord user to the member. One Discord user counts for one member only.
+- **The draw check** that E4-09 and E8-03 call for a drawn winner: the stored X link, and whether the linked Discord user is in the server now ("a member of the server when drawn"; leaving and rejoining counts).
+- **Not eligible:** a member with `steam_limited = true` sees both actions greyed out, and the server refuses both, whatever way they are requested (PL-OQ-12).
+**Scope out:** reading the X post (a person does it at the winner review, E8-03); tracking members who leave the server (option C, not chosen); Instagram, TikTok, YouTube entries (never, BG §7.4).
+**Files:** `src/server/giveaway/social-entry.ts` (new), `src/server/discord/*.ts` (new), `src/pages/api/discord/interactions.ts` (new), `src/pages/api/me/giveaway.ts`, `src/copy/giveaway.ts`, migration, `docs/verification/VF-03-discord-interactions.md` (new).
+**Build:** per PL-OQ-05 as answered (2026-12-20).
+**Security:** every interaction's Ed25519 signature is checked against the application's public key before its body is used; a bad or missing signature → 401 and nothing stored (fails closed); bot token and public key from the environment, never logged; codes random, single use, stored hashed, attempts rate-limited per member; X links checked against the host allowlist (`x.com`, `twitter.com`) and the post-path form, never fetched from a page view; every field validated with Zod.
 **Acceptance criteria:**
-- Per the answer; the cap still holds.
-**Tests:** named when the answer is recorded.
-**Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
+- A well-formed X post link grants 1 entry at once; any other text, host or path is refused; a second X entry is refused.
+- A valid code grants 1 entry; an unknown, used or expired code is refused; one Discord user cannot give entries to two members.
+- The interactions endpoint rejects a request with a bad signature and stores nothing.
+- A member with `steam_limited = true` gets neither entry by any route, and both actions show greyed out.
+- The total never exceeds `campaign.giveaway1.entries.cap`.
+- The draw check answers member, not a member, or unknown (Discord unreachable) for a linked Discord user.
+**Tests:** `test/giveaway-social-entries.test.ts` (new) · `test/discord-interactions.test.ts` (new, signed and unsigned fixtures).
+**Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../api/README.md`](../api/README.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `giveaway.discordCodeTtlMinutes`), [`../verification/README.md`](../verification/README.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ### E4-09 — Giveaway 1 rules, draw and winner
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** L · **Review:** human
-**Depends on:** E4-07 · **Blocked by:** PL-OQ-06, OQ-18; via E4-07
+**Depends on:** E4-07 · **Blocked by:** OQ-18; via E4-07 (PL-OQ-06 answered 2026-12-19 and 2026-12-20)
 **References:** [BP §8.4] · [BG §4.5, §7.4] · main OQ-03, OQ-42 · CI-044, CI-049 – CI-051, CI-053, CI-087, CI-099
 **Goal:** the published rules, the audited draw and the winner process for Giveaway 1.
-**Scope in:** rules content from the founder (P-09) as a new rules version; draw reusing the drand procedure; activity check per OQ-18; top-twenty review kept; winner verification, 37-day hold and announcement per the answers; prize as a skin (store-credit catalogue removed); winner e-mail content; draw proof page.
+**Scope in:** rules content from the founder as a new rules version, a placeholder version until then (P-012); draw reusing the drand procedure; activity check per OQ-18; top-twenty review kept; winner verification, 37-day hold and announcement per the answers; prize as a skin (store-credit catalogue removed); winner e-mail content; draw proof page.
 **Scope out:** fulfilment mechanics on the main platform.
 **Files:** `src/server/giveaway/{draw.ts,draw-worker.ts,award.ts,award-presentation.ts,beacon.ts,reconcile.ts}`, `src/content/giveaway-award-catalog.json` (removed), `src/pages/giveaway/award.astro`, `src/pages/api/admin/draw.ts`, `src/copy/giveaway-award.ts`.
 **Build:** per the answers.
 **Security:** draw reproducibility; no code path sets `disqualified` without a human actor.
 **Acceptance criteria:**
-- A draw reproduces from its recorded seed and snapshot hash (I10); per the answers otherwise.
-**Tests:** `test/giveaway-draw.test.ts` (updated); named when the answers are recorded.
+- A draw reproduces from its recorded seed and snapshot hash (I10).
+- The snapshot holds only verified members with `steam_limited` `false` or `null`; ban flags change nothing.
+- `giveaway.open` cannot be switched on while the published rules version is the placeholder.
+- A winner replaced (identity, fake X or Discord entry, Steam account that cannot receive the trade) is recorded with the actor and reason, and the next draw is reproducible too.
+- Per OQ-18's answer for the activity check.
+**Tests:** `test/giveaway-draw.test.ts` (updated) · `test/giveaway-winner.test.ts` (new) · the OQ-18 tests named when it is answered.
 **Founder decisions (2026-12-17):**
 1. **E4-09 owns `giveawayPublishedStart`, the Valstara entry-period date in `src/server/config.ts`.** `new Date('2026-10-01T00:00:00.000Z')` is the start of Valstara's published giveaway. `getGiveawayEntryPeriodStart` uses it, and so does every caller of that function: `draw.ts` and `reconcile.ts` in this entry's Files, and `src/server/flags/service.ts`. E4-09 removes the constant and its date. The entry-period start then comes from the rules version that this entry's recorded answers set (PL-OQ-06). The tests that assert the Valstara date (`test/config.test.ts`) are named under this entry's Tests line with those answers. This picks no date and answers no question. `src/server/config.ts` joins the ticket's Files *(decided by the tech lead: settled by `AGENTS.md` §2 rules 4 and 5, E1-05 item 1 and E10-05's Scope out)*.
+**Founder decisions (2026-12-20, PL-OQ-06):**
+2. **The draw date** is `campaign.giveaway1.drawAt`, which the founder fills in later; the rules and the section show it once set.
+3. **The draw** reuses the drand procedure.
+4. **Eligible** at the snapshot: a verified member whose `steam_limited` is `false` or `null` (a member who became eligible by re-checking counts). Bans change nothing. No country is excluded.
+5. **The winner:** the founder checks the winner's identity by hand and records the result in the admin area (actor, time, outcome); no ID-check provider. The X link and Discord membership are checked through E4-08's draw check. A winner who fails a check, or whose Steam account cannot receive the trade when the prize is sent, is replaced by a new draw. The 37-day hold stays.
+6. **The rules text** is a placeholder rules version (P-012) until the founder supplies it.
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -1169,10 +1196,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-12 — Giveaway 2 and referral competition data, and the pre-launch leaderboard
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `leaderboard.public` · **Area:** campaigns
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05 · **Blocked by:** PL-OQ-07, PL-OQ-08, OQ-15, OQ-19 (OQ-06, OQ-20 text only)
+**Depends on:** E4-05 · **Blocked by:** OQ-19 (PL-OQ-07, PL-OQ-08 and OQ-15 answered 2026-12-20; OQ-06, OQ-20 text only)
 **References:** [BP §8.4] · [TD §15] · [BG §7.4] · founder note · mock-up 07, 08 · CI-040 – CI-043, CI-176, CI-192
 **Goal:** the data the Giveaway 2 and competition sections show, and a leaderboard that ranks what the founder decides.
-**Scope in:** settings `campaign.giveaway2.*`, `campaign.competition.*` read and validated; one leaderboard (member and partner snapshots merged) ranking per PL-OQ-07, showing the public name per OQ-19; snapshot job kept; Valstara's leaderboard ranking rules replaced.
+**Scope in:** settings `campaign.competition.*` read and validated, holding PL-OQ-08's ladder (1st place ranked, 2nd to 10th drawn, 1 entry per `campaign.competition.entryUnitMinor`, USD); `campaign.giveaway2.*` folded into it and removed, because Giveaway 2 is now the competition's draw (PL-OQ-08, 2026-12-20); one leaderboard (member and partner snapshots merged) ranking completed referrals with no prize attached (PL-OQ-07 option 1), showing the public name per OQ-19; snapshot job kept; Valstara's leaderboard ranking rules replaced.
 **Scope out:** the sections (E5-08, E5-09); the post-launch meter (main platform).
 **Files:** `src/server/leaderboard/*.ts`, `src/server/db/leaderboard-snapshot.ts`, `src/server/db/partner-leaderboard.ts`, `src/server/db/ranking.ts`, `src/pages/api/leaderboard.ts`, `src/islands/leaderboard.ts`, migration.
 **Build:** per the answers.
@@ -1180,12 +1207,12 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Acceptance criteria:**
 - Per the answers; only verified members ranked (I1).
 **Tests:** `test/leaderboard-integrity.test.ts` (rewritten); named when the answers are recorded.
-**Docs:** [`../modules/campaigns.md`](../modules/campaigns.md).
+**Docs:** [`../modules/campaigns.md`](../modules/campaigns.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `campaign.competition.entryUnitMinor`, removes `campaign.giveaway2.*`).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ## Epic E5 — Front-end redesign, page by page
 
-**Goal:** every page matches [`../design/design-spec.md`](../design/design-spec.md) and the mock-up's look, with BG's rules and no mock-up sample data. Each ticket removes the Valstara section it replaces, meets the section's responsive and accessibility rules (design spec §3), and adds its section to the axe and privacy suites. *16 tickets; ten are blocked.*
+**Goal:** every page matches [`../design/design-spec.md`](../design/design-spec.md) and the mock-up's look, with BG's rules and no mock-up sample data. Each ticket removes the Valstara section it replaces, meets the section's responsive and accessibility rules (design spec §3), and adds its section to the axe and privacy suites. *16 tickets; six are blocked.*
 
 **Exit criteria:** the landing page has the sections of design spec §4 in order; every page uses the shell; axe and privacy gates pass.
 
@@ -1306,11 +1333,11 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-07 — Giveaway 1 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `giveaway.open` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-07 · **Blocked by:** OQ-15; via E4-07 (PL-OQ-12 c, h answered 2026-12-20: follow BG)
+**Depends on:** E5-01, E4-07 · **Blocked by:** via E4-07 (PL-OQ-12 c, h answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.7 · mock-up 06 · founder note · [BG §4.5, §6.5] · CI-144
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the Giveaway 1 prize and entries, clearly a draw.
-**Scope in:** prize card, entries checklist (also on `/me`), states, rules link.
+**Scope in:** prize card, entries checklist (also on `/me`), states, rules link; for a member with `steam_limited = true`, "Not eligible for giveaways" and every entry action greyed out (PL-OQ-12).
 **Scope out:** —
 **Files:** `src/components/landing/giveaway-1.astro`, `src/components/landing/prize-card.astro`, `src/components/landing/entries.astro` (new), `src/pages/me.astro`, `src/copy/giveaway.ts`.
 **Build:** per the design spec and the answers.
@@ -1325,7 +1352,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-08 — Referral program and Giveaway 2 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `referral.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-05, E4-12 · **Blocked by:** OQ-14, OQ-15; via E4-12 (PL-OQ-12 b, d, g answered 2026-12-20: follow BG)
+**Depends on:** E5-01, E4-05, E4-12 · **Blocked by:** OQ-14; via E4-12 (PL-OQ-12 b, d, g answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.8 · mock-up 07 · founder note · [BP §8.4] · main OQ-17 · CI-145
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the member's referral link and the Giveaway 2 announcement.
@@ -1344,7 +1371,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-09 — Referral competition: prize ladder and leaderboard
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `leaderboard.public` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-12 · **Blocked by:** PL-OQ-07, PL-OQ-08, OQ-19, OQ-15; via E4-12
+**Depends on:** E5-01, E4-12 · **Blocked by:** OQ-19; via E4-12 (PL-OQ-07, PL-OQ-08, OQ-15 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.9 · mock-up 08 · founder note · [BP §8.4] · CI-146
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** a competition section nobody confuses with Giveaway 1, with the full top-10 ladder and the leaderboard beside the first prize.
@@ -1363,7 +1390,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-10 — Partner program section
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** `partners.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01, E4-06 · **Blocked by:** OQ-24; PL-OQ-17 (via E4-06)
+**Depends on:** E5-01, E4-06 · **Blocked by:** OQ-24; via E4-06 (PL-OQ-17 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.10 · mock-up 09 · [BP §8.5] · [BG §5.1, §8] · CI-147
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the two partner cards.
@@ -1458,11 +1485,11 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-15 — Partner pages: information, application and dashboard
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `partners.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E5-01, E4-06 · **Blocked by:** via E4-06 (PL-OQ-17)
+**Depends on:** E5-01, E4-06 · **Blocked by:** via E4-06 (PL-OQ-17 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §5 · mock-up 09 · [BP §8.5] · CI-062, CI-063, CI-065
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
-**Goal:** `/partners`, `/partners/apply` and `/partners/dashboard` in the Velskins shell.
-**Scope in:** the three pages restyled with their states.
+**Goal:** `/partners`, `/partners/apply`, `/partners/signup/{token}` and `/partners/dashboard` in the Velskins shell.
+**Scope in:** the four pages restyled with their states.
 **Scope out:** behaviour (E4-06).
 **Files:** `src/pages/partners/index.astro`, `src/pages/partners/apply.astro`, `src/pages/partners/dashboard.astro`, `src/copy/partners.ts`, `src/copy/partner-dashboard.ts`.
 **Build:** per the design spec.
@@ -1495,7 +1522,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ## Epic E6 — Export contract
 
-**Goal:** at launch, the main platform imports this site's partners and attributions from two JSON Lines files that match its contract exactly. *3 tickets; two are blocked.*
+**Goal:** at launch, the main platform imports this site's partners and attributions from JSON Lines files: two that match its contract exactly, and the site's own documented lines for everything else it holds (PL-OQ-09, 2026-12-20). *3 tickets; two are blocked.*
 
 **Exit criteria:** the export passes the main platform's schemas byte for byte; a rehearsal import is documented.
 
@@ -1520,27 +1547,28 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E6-02 — The partners and attributions export
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** — · **Area:** export
 **Milestone:** 6 Export contract · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E6-01, E4-05, E4-06 · **Blocked by:** PL-OQ-09, OQ-19; PL-OQ-17 (via E4-06)
+**Depends on:** E6-01, E4-05, E4-06 · **Blocked by:** OQ-19; via E4-06 (PL-OQ-09 answered 2026-12-20: export everything)
 **References:** [`../data/export-contract.md`](../data/export-contract.md) · [`../change-inventory.md`](../change-inventory.md) §4 · [TD §15] · CI-103, CI-105
-**Goal:** `partners.jsonl` and `attributions.jsonl` that the main platform imports without change.
-**Scope in:** the export per the answers; deterministic order; byte-identical re-runs; batch-capped reads. The Valstara attribution export (`src/server/db/attribution-export.ts`, `src/server/partner/attribution-export.ts`, `scripts/export-attribution.ts`) is already gone: E2-08 removes it *(decided by the tech lead: settled by E2-08 item 4)*.
+**Goal:** everything the pre-launch site holds that the marketplace may need: `partners.jsonl` and `attributions.jsonl` in the main contract unchanged, and the site's own documented lines for members, partner status, both timestamps and voided referrals (PL-OQ-09).
+**Scope in:** the export per PL-OQ-09 as answered: every member (Steam-only sign-ins too), every timestamp, every partner in every status, referrers, and voided referrals marked as voided; the extra lines' schemas, documented in [`../data/export-contract.md`](../data/export-contract.md) and validated like the contract's; deterministic order; byte-identical re-runs; batch-capped reads. The Valstara attribution export (`src/server/db/attribution-export.ts`, `src/server/partner/attribution-export.ts`, `scripts/export-attribution.ts`) is already gone: E2-08 removes it *(decided by the tech lead: settled by E2-08 item 4)*.
 **Scope out:** the run procedure (E6-03).
 **Files:** `src/server/export/*.ts`, `src/server/db/export.ts` (new), `scripts/export-prelaunch.ts` (new).
 **Build:** per the answers.
-**Security:** files written with mode 0600 outside the web root; nothing beyond the contract's fields.
+**Security:** files written with mode 0600 outside the web root; nothing beyond the documented fields.
 **Acceptance criteria:**
-- Every line passes the E6-01 validator; two runs on the same data are byte-identical; per the answers otherwise.
-**Tests:** `test/export.test.ts` (new); named when the answers are recorded.
+- Every contract line passes the E6-01 validator, and every extra line its documented schema; two runs on the same data are byte-identical.
+- A voided referral appears only as a voided record, never as an attribution.
+**Tests:** `test/export.test.ts` (new).
 **Docs:** [`../data/export-contract.md`](../data/export-contract.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ### E6-03 — Export run procedure and the freeze at launch
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `signup.enabled`, `referral.enabled` · **Area:** operations
 **Milestone:** 6 Export contract · **Lane:** D · **Status:** blocked · **Effort:** S · **Review:** human
-**Depends on:** E6-02 · **Blocked by:** PL-OQ-09, PL-OQ-15
+**Depends on:** E6-02 · **Blocked by:** via E6-02 (PL-OQ-09 and PL-OQ-15 answered 2026-12-20)
 **References:** [`../data/export-contract.md`](../data/export-contract.md) · main development plan P11, ticket M6-01 · CI-107
 **Goal:** a written, rehearsed procedure that freezes the site, exports, validates and hands the files over.
-**Scope in:** the runbook section; a rehearsal on synthetic data; the main platform's import rehearsed by its owner (recorded, not run from here).
+**Scope in:** the runbook section per PL-OQ-15: the freeze 24 hours before launch (sign-ups, referrals and entries), the final export after the freeze, the move of the site, read-only, to its subdomain, and the deletion of the pre-launch database once PL-OQ-15 (d)'s conditions hold; a rehearsal on synthetic data; the main platform's import rehearsed by its owner (recorded, not run from here).
 **Scope out:** running the main platform's import.
 **Files:** `docs/ops/export-runbook.md` (new), `scripts/export-prelaunch.ts` (freeze checks).
 **Build:** per the answers.
@@ -1689,10 +1717,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E8-03 — Giveaway 1 entry review and the activity-check import
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** — · **Area:** admin
 **Milestone:** 8 Admin · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-09 · **Blocked by:** OQ-18, PL-OQ-05; via E4-09
+**Depends on:** E4-09 · **Blocked by:** OQ-18; via E4-09 (PL-OQ-05 answered 2026-12-20)
 **References:** [BP §8.4] · main OQ-18 · CI-053
-**Goal:** the operator confirms social entries and imports the main platform's activity data before the draw.
-**Scope in:** review queue for X/Discord submissions; import of the activity file the main platform supplies (format per OQ-18), validated with Zod.
+**Goal:** the operator checks a drawn winner's X post and Discord membership, and imports the main platform's activity data before the draw.
+**Scope in:** the winner check for X and Discord (PL-OQ-05: entries are granted at once, so only a drawn winner is checked; the X post by a person, Discord membership through E4-08's draw check); import of the activity file the main platform supplies (format per OQ-18), validated with Zod.
 **Scope out:** —
 **Files:** `src/server/giveaway/activity-import.ts` (new), admin routes.
 **Build:** per the answers.
@@ -1748,7 +1776,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ## Epic E10 — Hardening and go-live
 
-**Goal:** the site that goes live has passed accessibility, privacy, claims, capacity and legacy-brand audits, and goes live by a written runbook. *7 tickets; one is blocked; two are manual.*
+**Goal:** the site that goes live has passed accessibility, privacy, claims, capacity and legacy-brand audits, and goes live by a written runbook. *7 tickets; none is blocked; two are manual.*
 
 **Exit criteria:** GATE-5 GO; the go-live runbook executed; production readiness signed off by the founder.
 
@@ -1846,11 +1874,11 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E10-06 — Go-live runbook and cutover
 **Model:** Opus 5.5 — Medium · **Priority:** Highest · **Flag:** all · **Area:** operations
-**Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** GATE-5 · **Blocked by:** PL-OQ-14, PL-OQ-15
+**Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** GATE-5 · **Blocked by:** — (PL-OQ-14 and PL-OQ-15 answered 2026-12-20)
 **References:** CI-199, CI-200 · [`../ops/README.md`](../ops/README.md)
 **Goal:** the site goes live on `velskins.com` by a written, rehearsed procedure; Mode `manual` (the founder runs it).
-**Scope in:** the runbook (host, DNS, Turnstile, sending domains, secrets, flags in order, backups, monitoring, rollback), a rehearsal, then the go-live.
+**Scope in:** the runbook (host: a Contabo VPS in the EU; DNS on Cloudflare; Turnstile; sending domains `mail.velskins.com` for transactional and `news.velskins.com` for marketing; secrets, flags in order, backups, monitoring, rollback), a rehearsal, then the go-live.
 **Scope out:** the launch-day export (E6-03).
 **Files:** `docs/ops/runbook.md` (new), `scripts/cutover-check.ts`.
 **Build:** per the answers.
