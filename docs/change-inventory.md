@@ -25,8 +25,8 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-009 | Steam OpenID 2.0 sign-in | NEW | Typed verifier: endpoint, return URL, nonce replay, `check_authentication`, SteamID64 format | [TD §17], [BP §8.4] | E1-04, E4-01 |
 | CI-010 | Member session after sign-in | NEW | Random token stored hashed; HttpOnly, Secure, SameSite=Lax; rotation; CSRF on writes | [TD §17], [mock-up 06] ("Sign in with Steam to track your entries") | E4-01 |
 | CI-011 | Steam persona name, avatar and non-limited account check | NEW | Entries need a non-limited Steam account; Velskins' own key, never a user's | [BG §7.4], [main: open-questions OQ-21] | E1-04, E4-03 |
-| CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | CHANGE | Per PL-OQ-13 | [OQ PL-OQ-13] | E2-05 |
-| CI-013 | Language field in the signup form | REMOVE | Per PL-OQ-04 | [TD §20] | E2-07 |
+| CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | REMOVE | PL-OQ-13: no age question (2026-12-20) | [OQ PL-OQ-13] | E2-05 |
+| CI-013 | Language field in the signup form | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
 | CI-014 | Signed `?ref=` hidden field | CHANGE | Carried through the OpenID round trip in signed state; no client-side attribution | [main: specs/referrals-partners-campaigns §2] | E4-05 |
 | CI-223 | Thin verification path named after a Valstara ticket (`src/server/e1-11/verify.ts`, `test/e1-11*.test.*`) | CHANGE | Folded into `src/server/verification/` or removed; no module named after a ticket | Standards (naming) | E4-02 |
 | CI-015 | "Verify the exact URL: velskins.com" and "We will never ask for your Steam API key." on sign-in | NEW | Required phrases | [BG §2.5, §6.8], [main: brand/copy-rules §2] | E3-04, E4-01, E5-02 |
@@ -62,7 +62,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-040 | Public leaderboard (`/leaderboard`, `Leaderboard` island, snapshot, `leaderboard.public`) | CHANGE | Per PL-OQ-07 and OQ-19 | [BG §7.4], [note], [mock-up 08] | E4-12, E5-09 |
 | CI-041 | Partner leaderboard snapshot and rank | CHANGE | Merged into the one referral leaderboard | [OQ PL-OQ-07] | E4-12 |
-| CI-042 | Giveaway 2 announcement and meter | NEW | Announced pre-launch; the meter runs on the marketplace after launch | [BP §8.4], [mock-up 07], [note] | E4-12, E5-08 |
+| CI-042 | Giveaway 2 announcement and meter | NEW | Now the referral competition's draw for 2nd to 10th place (PL-OQ-08, 2026-12-20); announced pre-launch; the meter runs on the marketplace after launch | [BP §8.4], [mock-up 07], [note] | E4-12, E5-08 |
 | CI-043 | Referral competition prize ladder | NEW | Per PL-OQ-08, OQ-06 | [BP §8.4], [note], [mock-up 08] | E4-12, E5-09 |
 | CI-044 | Top-twenty review before awards | KEEP | Applies to Giveaway 1 winners | [BP §8.4] | E4-09 |
 
@@ -106,7 +106,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-069 | Partner announcements (`partners.announcements`, `src/content/partner-announcements/`) | REBRAND | — | [BP §8.4] | E7-05 |
 | CI-070 | Partner-code blocklist (`config/partner-code-blocklist.json`) | CHANGE | Extended to the main code format | [main: specs §1] | E4-04 |
 | CI-071 | Preferred partner code | KEEP | Main code format | [main: specs §2.1] | E4-06 |
-| CI-072 | Partner country of residence (`src/content/partner-countries.json`) | CHANGE | Per PL-OQ-17 | [OQ PL-OQ-17] | E4-06 |
+| CI-072 | Partner country of residence (`src/content/partner-countries.json`) | REMOVE | The form asks no country (PL-OQ-17, answered 2026-12-20) | [OQ PL-OQ-17] | E4-06 |
 | CI-073 | Partner programme seed script (`scripts/seed-partner-programme.ts`) | CHANGE | Velskins kinds and fixtures | — | E4-06 |
 | CI-074 | Commission and non-gambling terms copy | NEW | 20 % lifetime, non-gambling screening | [BP §8.5], [BG §8] | E4-06, E5-10 |
 
@@ -116,7 +116,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-075 | Resend transactional adapter, webhooks | KEEP | Per PL-OQ-16 | [OQ PL-OQ-16] | E7-01 |
 | CI-076 | Brevo broadcast adapter and contact sync | KEEP | Per PL-OQ-16 | [OQ PL-OQ-16] | E7-01 |
-| CI-077 | Sender domains `send.valstara.com`, `mail.valstara.com`, sender names | REBRAND | Settings `email.transactionalDomain`, `email.broadcastDomain` | [BG §2.5], [OQ PL-OQ-14] | E7-01 |
+| CI-077 | Sender domains `send.valstara.com`, `mail.valstara.com`, sender names | REBRAND | Settings `email.transactionalDomain` (`mail.velskins.com`), `email.broadcastDomain` (`news.velskins.com`), PL-OQ-14 answered 2026-12-20 | [BG §2.5], [OQ PL-OQ-14] | E7-01 |
 | CI-078 | E-mail layout and template copy | REBRAND | BG voice and tokens | [BG §4, §6] | E7-01 |
 | CI-079 | `verification_test`, `verification_reminder`, `welcome` | REBRAND | Welcome carries the referral link and entry count | [BP §8.4] | E7-02 |
 | CI-080 | `milestone_reached` | REMOVE | Migration 0080 marks queued messages failed and preserves send history. | [BP §8.4] | E2-03 |
@@ -176,7 +176,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-118 | `config/{catalogue,markets,price-index,valstara-prices}.json` | REMOVE | Removed in E2-01 with their fixture and build inputs. | — | E2-01 |
 | CI-119 | Price-page, price-comparison and landing-offer flags | REMOVE | Removed in E2-01. Boot reports unregistered keys once within a five-second deadline. | — | E2-01 |
 | CI-120 | CI checks `price-index-*`, `provider-showcase-check`, `utm` price parts | REMOVE | Removed in E2-01. The edge checks use a kept redirect path and favicon. | — | E2-01 |
-| CI-121 | Language layer, header menu, `hreflang`, language sitemaps, `config/languages.json`, six translations, `site.languages` | REMOVE | Per PL-OQ-04 | [TD §20] | E2-07 |
+| CI-121 | Language layer, header menu, `hreflang`, language sitemaps, `config/languages.json`, six translations, `site.languages` | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
 | CI-122 | Titles, descriptions, canonical (`src/server/seo.ts`, `src/copy/seo.ts`) | REBRAND | `velskins.com`; "pair the name with CS2 early" | [BG §2.4, §5.3] | E9-02 |
 | CI-123 | Sitemaps | CHANGE | Only the remaining routes | — | E9-02 |
 | CI-124 | OG social cards | REBRAND | — | [BG §6] | E9-02 |
@@ -192,7 +192,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-132 | Theme toggle island and storage write | REMOVE | Dark only at launch; light product theme later | [BG §6.4] | E2-08 |
 | CI-133 | Primitives (button, card, pill, field, input, checkbox, select, accordion, text link, icon) | REBRAND | Crimson primary, Bone secondary, Rose errors with icon, 1.5 px icons | [BG §6.1, §6.7, §6.8] | E3-05 |
 | CI-134 | Literal-value and motion CI checks | KEEP | — | [main: brand/tokens] | E3-01 |
-| CI-135 | Brand lockup, logo, favicon, touch icon (`src/components/brand-lockup.astro`, `public/favicon.*`, `public/images/brand/*`) | REBRAND | Per PL-OQ-11 | [BG §6.9], [note] | E3-03 |
+| CI-135 | Brand lockup, logo, favicon, touch icon (`src/components/brand-lockup.astro`, `public/favicon.*`, `public/images/brand/*`) | REBRAND | The founder's kit, `docs/brand/velskins-logo/` (PL-OQ-11, 2026-12-20) | [BG §6.9], [note] | E3-03 |
 | CI-136 | Valstara landing sections (`src/components/landing/*`: steps, products, seller, guarantee, rewards, close, FAQ) | CHANGE | E2-01 removes Products and Seller. E2-02 removes the Guarantee band, including its heading and cards. The redesign replaces the remaining sections. | [mock-up 01–12] | E2-01, E2-02, E5-01 … E5-13 |
 | CI-137 | Header, navigation, footer (`BaseLayout.astro`, `src/copy/layout.ts`) | CHANGE | Mock-up shell | [mock-up 01, 12] | E5-01 |
 | CI-138 | Hero with launch line, countdown, CTAs, "What you keep" card | NEW | — | [mock-up 01], [BG §9.2, §6.8] | E5-02 |
@@ -265,7 +265,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-205 | `public/images/brand/*`, favicons, touch icon | REBRAND | Per PL-OQ-11 | [BG §6.9] | E3-03 |
+| CI-205 | `public/images/brand/*`, favicons, touch icon | REBRAND | The founder's kit, `docs/brand/velskins-logo/` (PL-OQ-11, 2026-12-20) | [BG §6.9] | E3-03 |
 | CI-206 | `public/images/providers/*`, `public/images/flags/*` | REMOVE | Removed in E2-01. The language button shows its code below 80rem. | — | E2-01 |
 | CI-207 | `public/fonts/*` | REBRAND | — | [BG §6.6] | E3-02 |
 | CI-208 | Item renders (hero, Giveaway 1, Giveaway 2, competition prizes) | NEW | Self-hosted, founder-supplied | [BG §6.7], [OQ PL-OQ-19] | E5-02, E5-07, E5-08, E5-09 |
