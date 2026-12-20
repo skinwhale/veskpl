@@ -165,6 +165,8 @@ test('every new and changed email renders from the seeded programme through the 
   // The site's own origins: the emailed links' base, and the public origin
   // a member's shareable referral link always uses.
   const origins = new Set([new URL(baseUrl).origin, siteOrigin]);
+  // E4-05 (src/server/referral/status.ts) and E7-02 (welcome).
+  const legacyWelcomeReferralOrigin = 'https://valstara.com';
   const problems: string[] = [];
   const rendered = new Map<string, number>();
   for (const { row, message } of messages) {
@@ -182,7 +184,13 @@ test('every new and changed email renders from the seeded programme through the 
     // Every link is the site's own; nothing loads from elsewhere.
     for (const [, href] of html.matchAll(/\bhref="([^"]*)"/gu)) {
       const url = new URL(decode(href!));
-      if (!origins.has(url.origin))
+      const isLegacyWelcomeReferral =
+        row.template === 'welcome' &&
+        url.origin === legacyWelcomeReferralOrigin &&
+        url.pathname === '/' &&
+        url.searchParams.size === 1 &&
+        url.searchParams.has('ref');
+      if (!origins.has(url.origin) && !isLegacyWelcomeReferral)
         problems.push(`${label}: link ${url.origin}`);
     }
     for (const [, source] of html.matchAll(/\bsrc="([^"]*)"/gu))

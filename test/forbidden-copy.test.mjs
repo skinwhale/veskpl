@@ -111,7 +111,7 @@ test('the local check and PR build both scan HTML after building', async () => {
     join(root, '.github/workflows/pr.yml'),
     'utf8',
   );
-  const build = workflow.split('\n  build:\n')[1].split(/\n  \w+:\n/u)[0];
+  const build = workflow.split('\n  build:\n')[1].split(/\n {2}\w+:\n/u)[0];
   assert.ok(build.includes(`- run: npm run build\n      - run: ${command}`));
 });
 
