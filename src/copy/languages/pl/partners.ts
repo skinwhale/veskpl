@@ -58,8 +58,9 @@ export const partnersCopy = {
       promotionPlan: 'Jak będziesz promować sklep Valstara?',
       promotionPlanDescription: 'Maksymalnie 500 znaków.',
       requestedCode: 'Preferowany kod',
+      // FOUNDER-INPUT P-007
       requestedCodeDescription:
-        'Od 4 do 16 liter i cyfr. Założyciel może go zmienić przy akceptacji zgłoszenia.',
+        'Od 6 do 16 liter i cyfr, bez I, O, 0 ani 1. Założyciel może zmienić kod przy akceptacji zgłoszenia.',
       companyName: 'Nazwa firmy',
       companyNameDescription: 'Opcjonalnie, jeśli zgłaszasz się jako firma.',
       age: 'Mam ukończone 18 lat.',
@@ -85,7 +86,8 @@ export const partnersCopy = {
       too_long: 'Ten tekst jest dłuższy, niż pozwala formularz.',
       invalid: 'Sprawdź to pole.',
       blocked_domain: signupCopy.blockedDomain,
-      format: 'Użyj od 4 do 16 liter i cyfr, bez spacji.',
+      // FOUNDER-INPUT P-007
+      format: 'Użyj od 6 do 16 liter i cyfr, bez I, O, 0 ani 1 i bez spacji.',
       blocked: 'Tego kodu nie można użyć.',
       taken: 'Ten kod jest już zajęty.',
     },

@@ -354,7 +354,7 @@ test('a refused code returns the form with the typed values and the alternatives
   }
   const response = await nativeSubmit(
     '/partners/apply',
-    applicationFields({ requested_code: 'netflixdeals' }),
+    applicationFields({ requested_code: 'capcutdeals' }),
   );
   assert.equal(response.status, 400);
   assert.equal(response.headers.get('set-cookie'), null);
@@ -365,7 +365,7 @@ test('a refused code returns the form with the typed values and the alternatives
     form,
     /name="email_address"[^>]*value="renderedmaya@gmail.com"/u,
   );
-  assert.match(form, /name="requested_code"[^>]*value="netflixdeals"/u);
+  assert.match(form, /name="requested_code"[^>]*value="capcutdeals"/u);
   assert.match(form, /name="handles"[^>]*value="@rendered-maya"/u);
   assert.match(form, /<option value="SE" selected/u);
   assert.match(form, /<option value="creator" selected/u);
@@ -448,7 +448,7 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   const address = 'rendereddashboard@gmail.com';
   await database.query(
     `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at, referral_code)
-      VALUES ($1, $2, $2, 'gmail.com', 'verified', CURRENT_TIMESTAMP, 'DBVIEWER2345')`,
+      VALUES ($1, $2, $2, 'gmail.com', 'verified', CURRENT_TIMESTAMP, 'DBVEAWER2345')`,
     [subscriberId, address],
   );
   const original = await seedPartnerDashboard(
@@ -462,7 +462,7 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
     `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
       verified_at, referral_code, referred_by_id)
      VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-05T10:01:00Z',
-      'DBFRIEND2345', $3)`,
+      'DBFRENDX2345', $3)`,
     [referredId, referredEmail, subscriberId],
   );
   await database.query(
@@ -574,7 +574,7 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   assert.equal(valid.headers.get('cache-control'), 'private, no-store');
   assert.equal(valid.headers.get('x-robots-tag'), 'noindex');
   const html = await valid.text();
-  assert.match(visibleText(html), /https:\/\/valstara\.com\/r\/DASHBOARD2345/u);
+  assert.match(visibleText(html), /https:\/\/valstara\.com\/r\/DASHBARDX2345/u);
   assert.match(visibleText(html), /fixture-v1/u);
   assert.match(
     visibleText(html),
@@ -676,21 +676,21 @@ test('the dashboard groups weekly and leaderboard counts of 1,000 or more', asyn
   const subscriberId = randomUUID();
   await database.query(
     `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at, referral_code)
-      VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-01T00:00:00Z', 'FIGVIEWER2345')`,
+      VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-01T00:00:00Z', 'FEGVEAWER2345')`,
     [subscriberId, 'figures-partner@example.test'],
   );
   const { partnerId, token } = await seedPartnerDashboard(
     database,
     subscriberId,
     process.env.EMAIL_TOKEN_SECRET,
-    'FIGURES2345',
+    'FEGURES2345',
   );
   await database.query(
     `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
       verified_at, referral_code, referred_by_id)
      SELECT gen_random_uuid(), 'figures-' || n || '@example.test',
       'figures-' || n || '@example.test', 'example.test', 'verified',
-      '2026-11-17T10:01:00Z', 'FIGFRIEND' || n, $1
+      '2026-11-17T10:01:00Z', 'FEGFRENDX' || translate(n::text, '0123456789', 'ABCDEFGHJK'), $1
      FROM generate_series(1, 1200) n`,
     [subscriberId],
   );
@@ -774,8 +774,8 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
     const departed = randomUUID();
     await database.query(
       `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code)
-       VALUES ($1,'intakeapplicant@gmail.com','intakeapplicant@gmail.com','gmail.com','verified',CURRENT_TIMESTAMP,'INTAKEAPP234'),
-              ($2,'intakedeparted@gmail.com','intakedeparted@gmail.com','gmail.com','unsubscribed',CURRENT_TIMESTAMP,'INTAKELEFT23')`,
+       VALUES ($1,'intakeapplicant@gmail.com','intakeapplicant@gmail.com','gmail.com','verified',CURRENT_TIMESTAMP,'ENTAKEAPP234'),
+              ($2,'intakedeparted@gmail.com','intakedeparted@gmail.com','gmail.com','unsubscribed',CURRENT_TIMESTAMP,'ENTAKELEFT23')`,
       [applicant, departed],
     );
     await database.query(
@@ -833,7 +833,7 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
                 kind === 'application'
                   ? applicationFields({
                       email_address: email,
-                      requested_code: 'INTAKEGATE',
+                      requested_code: 'ENTAKEGATE',
                     })
                   : { email_address: email, turnstile_token: 'ok' },
               ),
@@ -1112,14 +1112,14 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
   const subscriberId = randomUUID();
   await database.query(
     `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at, referral_code)
-      VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-01T00:00:00Z', 'GEOVIEWER2345')`,
+      VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-01T00:00:00Z', 'GEAVEAWER2345')`,
     [subscriberId, 'geometry-partner@example.test'],
   );
   const { token } = await seedPartnerDashboard(
     database,
     subscriberId,
     process.env.EMAIL_TOKEN_SECRET,
-    'GEOMETRY2345',
+    'GEAMETRY2345',
   );
   const entries = [
     { path: '/partners', kind: 'document' },

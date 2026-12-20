@@ -59,8 +59,9 @@ export const partnersCopy = {
       promotionPlan: 'Hur kommer du att marknadsföra Valstara?',
       promotionPlanDescription: 'Högst 500 tecken.',
       requestedCode: 'Önskad kod',
+      // FOUNDER-INPUT P-007
       requestedCodeDescription:
-        '4 till 16 bokstäver och siffror. Grundaren kan ändra koden när ansökan godkänns.',
+        '6 till 16 bokstäver och siffror, utan I, O, 0 eller 1. Grundaren kan ändra koden när ansökan godkänns.',
       companyName: 'Företagsnamn',
       companyNameDescription: 'Valfritt, om du ansöker som företag.',
       age: 'Jag är 18 år eller äldre.',
@@ -86,7 +87,9 @@ export const partnersCopy = {
       too_long: 'Texten är längre än formuläret tillåter.',
       invalid: 'Kontrollera det här fältet.',
       blocked_domain: signupCopy.blockedDomain,
-      format: 'Använd 4 till 16 bokstäver och siffror, utan mellanslag.',
+      // FOUNDER-INPUT P-007
+      format:
+        'Använd 6 till 16 bokstäver och siffror, utan I, O, 0 eller 1 och utan mellanslag.',
       blocked: 'Den här koden kan inte användas.',
       taken: 'Den här koden används redan.',
     },

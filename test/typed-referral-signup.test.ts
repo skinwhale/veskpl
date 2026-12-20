@@ -44,7 +44,7 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   assert.ok(memberCode);
   const partner = await insertPartner(fixture, {
     status: 'active',
-    code: 'MAYA',
+    code: 'MAYASK',
     partnerType: 'standard',
   });
   await createPartnerAttributionRepository(fixture.app).setCodeActive(
@@ -58,8 +58,8 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
     capture.signRef({ ref, utm: { medium: 'social' } });
   const expired = createReferralCaptureService(referralSecret, {
     clock: () => new Date(clock().getTime() - referralCaptureTtlMs - 1),
-  }).signRef({ ref: 'MAYA', utm: null });
-  const tampered = signed('MAYA').replace(/\..+$/u, '.broken');
+  }).signRef({ ref: 'MAYASK', utm: null });
+  const tampered = signed('MAYASK').replace(/\..+$/u, '.broken');
   const verificationUrls = new Map<string, string>();
   let failAttribution: 'before' | 'after' | undefined;
   const signup = createSignupService(fixture.app, {
@@ -154,11 +154,11 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   const typed = {
     referral_capture: signed(memberCode),
     referral_prefill: memberCode,
-    referral_code: ' maya ',
+    referral_code: ' mayask ',
   };
   // Fail before the edge on the signed-link path and after it on the typed path.
   for (const [label, fields, method] of [
-    ['retry-link', { referral_capture: signed('MAYA') }, 'link'],
+    ['retry-link', { referral_capture: signed('MAYASK') }, 'link'],
     ['retry-code', typed, 'code'],
   ] as const) {
     failAttribution = method === 'link' ? 'before' : 'after';
@@ -216,8 +216,8 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
 
   assert.deepEqual(
     await submit('typed-member', {
-      referral_capture: signed('MAYA'),
-      referral_prefill: 'MAYA',
+      referral_capture: signed('MAYASK'),
+      referral_prefill: 'MAYASK',
       referral_code: memberCode,
     }),
     normal,
@@ -234,30 +234,34 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   for (const [label, fields, responseBody] of [
     [
       'unknown',
-      { referral_capture: signed('MAYA'), referral_code: 'UNKNOWN' },
+      { referral_capture: signed('MAYASK'), referral_code: 'UNKNOWN' },
       unavailable,
     ],
     [
       'inactive',
-      { referral_capture: signed('MAYA'), referral_code: 'PARKED' },
+      { referral_capture: signed('MAYASK'), referral_code: 'PARKED' },
       unavailable,
     ],
     [
       'malformed',
-      { referral_capture: signed('MAYA'), referral_code: 'BAD\u0000CODE' },
+      { referral_capture: signed('MAYASK'), referral_code: 'BAD\u0000CODE' },
       unavailable,
     ],
-    ['expired', { referral_capture: expired, referral_code: 'MAYA' }, normal],
-    ['tampered', { referral_capture: tampered, referral_code: 'MAYA' }, normal],
-    ['missing', { referral_code: 'MAYA' }, normal],
+    ['expired', { referral_capture: expired, referral_code: 'MAYASK' }, normal],
+    [
+      'tampered',
+      { referral_capture: tampered, referral_code: 'MAYASK' },
+      normal,
+    ],
+    ['missing', { referral_code: 'MAYASK' }, normal],
     [
       'cleared',
-      { referral_capture: signed('MAYA'), referral_code: '' },
+      { referral_capture: signed('MAYASK'), referral_code: '' },
       normal,
     ],
   ] as const) {
     assert.deepEqual(
-      await submit(label, { referral_prefill: 'MAYA', ...fields }),
+      await submit(label, { referral_prefill: 'MAYASK', ...fields }),
       responseBody,
     );
     const unattributed = await state(label);
@@ -269,9 +273,9 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
 
   assert.deepEqual(
     await submit('untouched', {
-      referral_capture: signed('MAYA'),
-      referral_prefill: 'MAYA',
-      referral_code: 'MAYA',
+      referral_capture: signed('MAYASK'),
+      referral_prefill: 'MAYASK',
+      referral_code: 'MAYASK',
     }),
     normal,
   );
@@ -281,7 +285,7 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   assert.deepEqual(
     await submit('standalone', {
       referral_prefill: '',
-      referral_code: 'MAYA',
+      referral_code: 'MAYASK',
     }),
     normal,
   );
@@ -377,8 +381,8 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   }
   assert.deepEqual(
     await submit('typed-partner', {
-      referral_capture: signed('MAYA'),
-      referral_prefill: 'MAYA',
+      referral_capture: signed('MAYASK'),
+      referral_prefill: 'MAYASK',
       referral_code: 'UNKNOWN',
     }),
     unavailable,

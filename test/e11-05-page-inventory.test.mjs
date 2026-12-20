@@ -205,7 +205,7 @@ async function seedEmailLinkedPages(database) {
       (id, email, email_normalised, email_domain, status, verified_at,
        referral_code)
      VALUES ($1, 'privacy-owner@example.test', 'privacy-owner@example.test',
-       'example.test', 'verified', $3, 'PRIVACY23456'),
+       'example.test', 'verified', $3, 'PREVACY23456'),
        ($2, 'privacy-pending@example.test', 'privacy-pending@example.test',
        'example.test', 'pending', NULL, NULL)`,
     [verifiedId, pendingId, new Date('2026-10-01T00:00:00.000Z')],

@@ -94,7 +94,7 @@ async function createDatabaseFixture() {
         id, email, email_normalised, email_domain, status, verified_at,
         referral_code, confirmed_referrals) VALUES (
         $1, $2, $2, 'example.test', 'verified', CURRENT_TIMESTAMP,
-        'A11Y23456789', 3
+        'AHHY23456789', 3
       )
     `,
     [subscriberId, 'dashboard-accessibility@example.test'],

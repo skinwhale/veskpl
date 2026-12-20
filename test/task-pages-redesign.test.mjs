@@ -103,7 +103,7 @@ async function fixture() {
     const winnerId = randomUUID();
     const replacedId = randomUUID();
     await database.query(
-      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-winner@example.test','task-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TASKWIN23456'),($2,'task-replaced@example.test','task-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TASKREP23456')",
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code) VALUES ($1,'task-winner@example.test','task-winner@example.test','example.test','verified','2026-10-01T00:00:00Z','TASKWEN23456'),($2,'task-replaced@example.test','task-replaced@example.test','example.test','verified','2026-10-01T00:00:00Z','TASKREP23456')",
       [winnerId, replacedId],
     );
     // A transactional source: its unsubscribe writes the global suppression.

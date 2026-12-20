@@ -26,7 +26,7 @@
 | `adminCopy.partnerNotFound` | No partner application exists with that id. | Non esiste nessuna candidatura partner con questo id. |
 | `adminCopy.partnerPurged` | That application’s personal data has been purged, so it cannot change. | I dati personali di questa candidatura sono stati eliminati, quindi non può cambiare. |
 | `adminCopy.partnerWrongStatus` | `` (status: string) => `That command does not apply to a partner whose status is ${status}.` `` | `` (status: string) => `Questo comando non vale per un partner con stato ${status}.` `` |
-| `adminCopy.partnerCodeRefusal.format` | That code is not 4 to 16 letters and digits. | Questo codice non ha da 4 a 16 lettere e cifre. |
+| `adminCopy.partnerCodeRefusal.format` | That code is not 6 to 16 letters and digits without I, O, 0 or 1. | Questo codice non rispetta il formato di 6-16 lettere e cifre senza I, O, 0 o 1. |
 | `adminCopy.partnerCodeRefusal.blocked` | That code is on the blocklist. | Questo codice è nella lista dei codici bloccati. |
 | `adminCopy.partnerCodeRefusal.taken` | That code is already registered. | Questo codice è già registrato. |
 | `adminCopy.partnerCodeAlternatives` | `` (alternatives: readonly string[]) => alternatives.length === 0 ? 'No alternative is available.' : `Available instead: ${alternatives.join(', ')}.` `` | `` (alternatives: readonly string[]) => alternatives.length === 0 ? 'Non ci sono alternative disponibili.' : `Disponibili al suo posto: ${alternatives.join(', ')}.` `` |

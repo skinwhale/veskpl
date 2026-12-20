@@ -129,7 +129,7 @@ function applicationForm(
     handles: '@maya, https://youtube.example/@maya',
     audience_size: '10k_50k',
     promotion_plan: 'Short videos comparing subscription prices.',
-    requested_code: 'MAYA',
+    requested_code: 'MAYASK',
     age_confirmed: 'yes',
     programme_terms_agreed: 'yes',
     ...overrides,
@@ -304,7 +304,7 @@ async function insertSubscriber(
       email,
       status,
       createdAt,
-      `V${randomUUID().replaceAll('-', '').slice(0, 11).toUpperCase()}`,
+      `V${randomUUID().replaceAll('-', '').slice(0, 11).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
     ],
   });
   return id;
@@ -586,7 +586,7 @@ test('a business name stays optional', async () => {
             channels, handles, audience_size, promotion_plan, requested_code,
             age_confirmed, programme_terms_agreed)
           VALUES ($1, $2, $3, $3, 'A', 'SE', 'student_ambassador',
-            ARRAY['tiktok'], ARRAY['@a'], 'under_1k', 'Plan', 'AMBASSADOR',
+            ARRAY['tiktok'], ARRAY['@a'], 'under_1k', 'Plan', 'AMBASSADAR',
             true, true)`,
         values: [randomUUID(), subscriberId, submittedAt],
       }),
@@ -607,13 +607,13 @@ test('a refused code returns the values and available alternatives, and stores n
       'verified',
     );
     await fixture.owner.execute({
-      text: `UPDATE subscriber SET referral_code = 'TAKENCODE' WHERE id = $1`,
+      text: `UPDATE subscriber SET referral_code = 'TAKENCXDE' WHERE id = $1`,
       values: [member],
     });
     const handler = realHandler(fixture);
     for (const [requested, reason] of [
-      ['NETFLIXDEALS', 'blocked'],
-      ['takencode', 'taken'],
+      ['CAPCUTDEALS', 'blocked'],
+      ['takencxde', 'taken'],
       ['no', 'format'],
     ] as const) {
       const outcome = await handler(
@@ -642,8 +642,12 @@ test('a refused code returns the values and available alternatives, and stores n
     // The code is checked, not reserved: an accepted application writes no
     // referral_code row (D-050 Q3).
     assert.equal(
-      (await handler(applicationForm({ requested_code: 'maya' }), '192.0.2.30'))
-        .kind,
+      (
+        await handler(
+          applicationForm({ requested_code: 'mayask' }),
+          '192.0.2.30',
+        )
+      ).kind,
       'accepted',
     );
     const stored = await fixture.owner.readOne<{
@@ -651,10 +655,10 @@ test('a refused code returns the values and available alternatives, and stores n
       registered: boolean;
     }>({
       text: `SELECT requested_code, EXISTS (
-          SELECT 1 FROM referral_code WHERE code = 'MAYA') AS registered
+          SELECT 1 FROM referral_code WHERE code = 'MAYASK') AS registered
         FROM partner`,
     });
-    assert.deepEqual(stored, { requested_code: 'MAYA', registered: false });
+    assert.deepEqual(stored, { requested_code: 'MAYASK', registered: false });
   } finally {
     await fixture.dispose();
   }
@@ -1075,7 +1079,7 @@ test('the retention purge clears rejected and unconfirmed applications after 90 
           VALUES ($1, $2, $3, $4, $4,
             CASE WHEN $3 = 'unconfirmed' THEN NULL ELSE $4::timestamptz END,
             $5, 'SE', 'standard', ARRAY['other'], ARRAY['@x'], 'under_1k',
-            'Plan', 'CODE' || upper(substr(md5($5), 1, 6)), true, true)`,
+            'Plan', 'CXDE' || translate(upper(substr(md5($5), 1, 6)), '01', 'GH'), true, true)`,
         values: [id, subscriberId, status, at, label],
       });
       return id;
@@ -1370,7 +1374,7 @@ test('a second application confirmed after the first answers confirmed, on first
     await realHandler(fixture, {
       clock: () => new Date(submittedAt.getTime() + DAY_MS),
     })(
-      applicationForm({ email_address: email, requested_code: 'SECONDCODE' }),
+      applicationForm({ email_address: email, requested_code: 'SECXNDCXDE' }),
       '192.0.2.91',
     );
     const second = await confirmationToken(fixture, email);

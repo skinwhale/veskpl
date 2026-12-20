@@ -127,7 +127,7 @@ test('the status page makes expiry and tampering identical, sets no cookie, and 
         referral_code, confirmed_referrals)
       VALUES (
         $1, $2, $2, 'example.test', 'verified', CURRENT_TIMESTAMP,
-        'OTHER2345678', 3
+        'PTHER2345678', 3
       )
     `,
     [otherSubscriberId, 'other-status-owner@example.test'],
