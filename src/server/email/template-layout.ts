@@ -223,7 +223,7 @@ export function emailThemeFromCss(source: string): EmailTheme {
     };
   }
 
-  const [fontSans, msoFontSans] = fontStacks('--font-sans');
+  const [fontSans, msoFontSans] = fontStacks('--font-body');
   const [fontMono, msoFontMono] = fontStacks('--font-mono');
   return {
     light: palette(light),

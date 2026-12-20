@@ -1121,7 +1121,7 @@ async function assertDrawn(page, number, state, where, width) {
       where,
     );
     assert.equal(css.address.font, '14px/20px 400', where);
-    assert.match(css.address.family, /^"JetBrains Mono"/u, where);
+    assert.match(css.address.family, /^"IBM Plex Mono"/u, where);
     // E11.5-11m, rule-7 rewrite: the echo is on the well (paper in light,
     // midnight-deep in dark, Hero.dc.html), with an ink-600 mail icon.
     assert.equal(css.address.background, tokens.well, where);

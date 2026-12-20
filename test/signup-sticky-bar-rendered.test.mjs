@@ -32,7 +32,7 @@ import { connectBrowser } from './helpers/site-theme.mjs';
 // E11.5-11h: the mobile sticky signup bar of Sticky.dc.html (seven frames)
 // and its placement in Phone.dc.html, at 390 × 844 in both themes. The boxes
 // below are the frame's: the bar markup and CSS of each frame were rendered on
-// the self-hosted Instrument Sans at 390px with the annotation layer off, and
+// the previous self-hosted sans font at 390px with the annotation layer off, and
 // read relative to the bar's top-left. The frame's own `.v p` reset drops the
 // field error's stated 8px top margin (its `.emsg` rule; the component sheet
 // draws the message 8px under the field), so that margin was restored before

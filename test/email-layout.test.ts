@@ -125,7 +125,7 @@ function tokenColours(css: string): Set<string> {
 
 function tokenFamilies(css: string): Set<string> {
   const families = new Set<string>();
-  for (const [, stack] of css.matchAll(/--font-(?:sans|mono):([^;]+);/gu))
+  for (const [, stack] of css.matchAll(/--font-(?:body|mono):([^;]+);/gu))
     for (const family of stack.split(','))
       families.add(family.trim().replaceAll(/^'|'$/gu, ''));
   for (const [, name] of css.matchAll(/local\('([^']+)'\)/gu))
@@ -246,8 +246,8 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
       }
       return replacement;
     })
-    .replaceAll('Instrument Sans', 'Fixture Sans')
-    .replaceAll('JetBrains Mono', 'Fixture Mono')
+    .replaceAll('IBM Plex Sans', 'Fixture Sans')
+    .replaceAll('IBM Plex Mono', 'Fixture Mono')
     .replaceAll("local('Arial')", "local('Fixture Local Sans')")
     .replaceAll("local('Courier New')", "local('Fixture Local Mono')")
     .replace('--step-2: 1rem;', '--step-2: 1.125rem;')
@@ -282,8 +282,8 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
   ])
     assert.ok(fonts.has(family), family);
   for (const family of [
-    'Instrument Sans',
-    'JetBrains Mono',
+    'IBM Plex Sans',
+    'IBM Plex Mono',
     'Arial',
     'Courier New',
   ])

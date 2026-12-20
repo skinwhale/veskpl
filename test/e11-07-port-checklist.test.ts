@@ -71,15 +71,20 @@ test('the token file is directly copyable and every font URL has a bundled asset
   const urls = [...css.matchAll(/url\(['"]?(\/fonts\/[^)'"\s]+)['"]?\)/gu)].map(
     (match) => match[1],
   );
-  assert.equal(urls.length, 4);
+  assert.equal(urls.length, 7);
   const assets = (await readdir(source('public/fonts'))).sort();
   assert.deepEqual(assets, [
-    'OFL-Instrument-Sans.txt',
-    'OFL-JetBrains-Mono.txt',
-    'instrument-sans-latin-wght-normal.woff',
-    'instrument-sans-latin-wght-normal.woff2',
-    'jetbrains-mono-latin-wght-normal.woff',
-    'jetbrains-mono-latin-wght-normal.woff2',
+    'LICENSES.md',
+    'OFL-IBM-Plex-Mono.txt',
+    'OFL-IBM-Plex-Sans.txt',
+    'OFL-Schibsted-Grotesk.txt',
+    'ibm-plex-mono-latin-ext-wght-normal.woff2',
+    'ibm-plex-mono-latin-wght-normal.woff2',
+    'ibm-plex-sans-latin-ext-wght-normal.woff2',
+    'ibm-plex-sans-latin-wght-normal.woff2',
+    'schibsted-grotesk-latin-ext-wght-normal.woff2',
+    'schibsted-grotesk-latin-wght-normal.woff',
+    'schibsted-grotesk-latin-wght-normal.woff2',
   ]);
   for (const url of urls) {
     assert.ok(assets.includes(url.split('/').at(-1) ?? ''));

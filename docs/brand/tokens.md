@@ -21,7 +21,7 @@ The seventeen colour tokens, their roles and "never" rules are exactly those in 
 
 ## Typography
 
-`--font-display` Schibsted Grotesk 600–800 (H1/H2 `letter-spacing: -0.025em`); `--font-body` IBM Plex Sans 400–600; `--font-mono` IBM Plex Mono 400–500 until OQ-41 is decided. Self-hosted WOFF2, `font-display: swap`, Latin and Latin Extended subsets; the Schibsted Grotesk face also lists a self-hosted `.woff` after its `.woff2`, because the build-time social-card generator reads only WOFF (E3-02); `body { font-variant-numeric: tabular-nums; }`.
+`--font-display` Schibsted Grotesk 600–800 (H1/H2 `letter-spacing: -0.025em`); `--font-body` IBM Plex Sans 400–600; `--font-mono` IBM Plex Mono 400–500 until OQ-41 is decided. Self-hosted WOFF2, `font-display: swap`, Latin and Latin Extended subsets with metric-matched local fallbacks. The layout preloads only Schibsted Grotesk Latin WOFF2; the Schibsted Grotesk face also lists a self-hosted `.woff` after its `.woff2`, because the build-time social-card generator reads only WOFF (E3-02); `body { font-variant-numeric: tabular-nums; }`.
 
 ## Contrast pairs allowed for text
 
