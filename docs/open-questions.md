@@ -18,19 +18,19 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 | PL-OQ-02 | Pre-launch go-live date | BP gap | No (schedule) | — (plan §5 dates) | 2026-12-22 |
 | PL-OQ-03 | Exact launch date, time and time zone for the countdown | BP gap | No | — (E4-10 setting) | 2027-01-05 |
 | PL-OQ-04 | Keep other languages, or English only and remove the language layer | Gap | **Answered 2026-12-20: English only** | — (E2-07 unblocked) | — |
-| PL-OQ-05 | How X-share and Discord-join entries are verified | BG/BP gap | Yes | E4-08, E8-03 | 2027-01-05 |
-| PL-OQ-06 | Giveaway 1: prize, draw date, eligibility, draw procedure, winner checks | BP gap | Yes | E4-09 | 2027-01-12 |
+| PL-OQ-05 | How X-share and Discord-join entries are verified | BG/BP gap | Yes (answered in part 2026-12-20; the Discord check is open) | E4-08, E8-03 | 2027-01-05 |
+| PL-OQ-06 | Giveaway 1: prize, draw date, eligibility, draw procedure, winner checks | BP gap | Yes (answered in part 2026-12-19 and 2026-12-20; the prize is answered) | E4-09 | 2027-01-12 |
 | PL-OQ-07 | What the pre-launch leaderboard ranks, and how the "pre-launch referral competition" relates to the BP competition | Contradiction mock-up ↔ BP | Yes | E4-12, E5-09 | 2027-01-05 |
-| PL-OQ-08 | Referral competition prize ladder | Contradiction BP ↔ founder note | Yes | E4-12, E5-09 | 2027-01-05 |
-| PL-OQ-09 | Export semantics: who is exported, `attributedAt`, partner statuses, `displayName`, voided referrals | Gap in the contract mapping | Yes | E6-02, E6-03 | 2027-01-12 |
+| PL-OQ-08 | Referral competition prize ladder | Contradiction BP ↔ founder note | Yes (answered in part 2026-12-20; 2nd and 3rd place are open) | E4-12, E5-09 | 2027-01-05 |
+| PL-OQ-09 | Export semantics: who is exported, `attributedAt`, partner statuses, `displayName`, voided referrals | Gap in the contract mapping | Yes (answered in part 2026-12-20: export everything; the main contract must grow) | E6-02, E6-03 | 2027-01-12 |
 | PL-OQ-10 | Comparison data: marketplaces, verified figures, ranges, currency | BG §7.5 founder input | No | — (E4-11 builds with fixtures behind `comparison.enabled`) | Before `comparison.enabled` |
-| PL-OQ-11 | Logo, wordmark and favicon | Mock-up note ↔ BG §6.9 | Yes | E3-03 | 2027-01-05 |
-| PL-OQ-12 | Mock-up details that conflict with the Brand Guidelines | Conflict mock-up ↔ BG | Yes | E5-03, E5-04, E5-05, E5-07, E5-08, E5-13 | 2026-12-29 |
-| PL-OQ-13 | Age confirmation for the waitlist and the giveaways | Legal/compliance gap | Yes | E2-05, E4-07 | 2027-01-05 |
-| PL-OQ-14 | Hosting, DNS, sending domains and legal texts | Out of scope by brief | Yes | E10-06 | 2027-01-12 |
+| PL-OQ-11 | Logo, wordmark and favicon | Mock-up note ↔ BG §6.9 | **Answered 2026-12-20: files supplied** | E3-03 until the files it uses are in the repository | — |
+| PL-OQ-12 | Mock-up details that conflict with the Brand Guidelines | Conflict mock-up ↔ BG | **Answered 2026-12-20: follow BG on every row** | — (E5-03, E5-04, E5-05, E5-13 unblocked; E5-07 and E5-08 wait for other questions) | — |
+| PL-OQ-13 | Age confirmation for the waitlist and the giveaways | Legal/compliance gap | **Answered 2026-12-20: no age question** | — (E2-05 unblocked; E4-07 waits only for E4-03) | — |
+| PL-OQ-14 | Hosting, DNS, sending domains and legal texts | Out of scope by brief | Yes (answered in part 2026-12-20: host, sending domain, legal placeholders) | E10-06 | 2027-01-12 |
 | PL-OQ-15 | What happens to the pre-launch site, its data and the Giveaway 1 draw at launch | Gap | Yes | E6-03, E10-06 | 2027-01-12 |
 | PL-OQ-16 | E-mail providers and their paid tiers for Velskins | Gap (paid service) | No | — (E7-01 keeps the adapters; sending stays off) | Before `email.broadcast` |
-| PL-OQ-17 | Partner application: who may apply, the fields, Steam sign-in, screening | BP gap | Yes | E4-06 (and through it E5-10, E5-15, E6-02, E7-05) | 2027-01-05 |
+| PL-OQ-17 | Partner application: who may apply, the fields, Steam sign-in, screening | BP gap | Yes (answered in part 2026-12-20: no Steam sign-in, the fields; dashboard access is open) | E4-06 (and through it E5-10, E5-15, E6-02, E7-05) | 2027-01-05 |
 | PL-OQ-18 | Social handles (the contact address is answered) | BG §11.3 founder input | No | — (settings, hidden until set) | Before go-live |
 | PL-OQ-19 | Item images (hero, Giveaway 1, Giveaway 2, competition prizes) | Founder input | No | — (sections render without images) | Before go-live |
 | PL-OQ-20 | Register status `blocked` and the orchestrator's parser | Brief ↔ orchestrator | No (workaround in place) | — | See `velskins-orchestrator/docs/open-questions.md` OQ-O1 |
@@ -96,6 +96,12 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 **Question:** How is each action verified?
 **Options:** 1 Gleam (or similar) hosted widget: third-party script on the page, a new paid service · 2 server-side checks: X share by a submitted post URL checked by an admin, Discord by Discord OAuth (`identify` + `guilds` scope) through a new provider · 3 manual review only: the member submits the post URL and their Discord name; an admin confirms in the admin tool · 4 drop these two entries at launch of the site, add later.
 **Recommendation:** 3 for the site's go-live (no new service, no third-party script), with 2 for Discord later if volume makes manual review heavy. Entries granted only after admin confirmation.
+**Answered in part (founder, 2026-12-20).** The founder chose instant entries checked at the winner review, in place of the recommended admin confirmation:
+1. Each entry has its own button in the member area, for example "Share your referral link on X". The button opens a dialog (a modal box; E5-07 picks the presentation within the Brand Guidelines) with short instructions and one field.
+2. **X:** the dialog asks the member to share, then paste the link to their X post, and press Complete. The entry is granted at once. Nothing is verified at this step; the field only accepts the form of an X post link (E4-08 Security).
+3. **Discord:** the member joins the Velskins Discord server and asks a Velskins giveaway bot there ("Verification for giveaway entry") for a one-time code, pastes the code in the dialog and presses Verify. The bot is Velskins' own, built for this.
+4. **At the draw**, a drawn winner's X link and Discord code are checked. A missing or fake post, or a fake code, disqualifies the winner, and a new draw follows (as E4-03 decision 4).
+**Still open (asked 2026-12-20):** whether the site checks the Discord code when it is entered, and what the rule is for a member who leaves the server. Options: A the site checks the code at once (the bot stores each code with the Discord user and the time), and only a drawn winner's server membership and join date are checked, through Discord, at the draw · B any code is accepted, and codes are checked only for a drawn winner · C as A, and the site also tracks members who leave during the campaign, removes their entry and e-mails them. Tech lead recommendation: A, with the rule "a member of the server when drawn". A Verify-first check of Discord's interactions endpoint and member lookup comes before E4-08 builds it.
 **Blocks:** E4-08, E8-03.
 
 ### PL-OQ-06 — Giveaway 1 details
@@ -103,6 +109,8 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 **Questions:** (a) the prize item (name, wear) and its stated value; (b) the exact draw date and time; (c) the draw procedure: reuse the copied drand-based audited draw (seed round published in advance, snapshot hash, reproducible), or another; (d) eligibility: non-limited Steam account, countries excluded, age (PL-OQ-13); (e) which entries count at the draw (activity check per OQ-18 for referred entries); (f) winner checks: identity verification (OQ-03), 37-day hold, fulfilment (OQ-42); (g) the rules text (founder/legal input).
 **Recommendation:** (c) reuse the copied drand procedure (it already meets "audited draw" and reproducibility); (d) non-limited account required at entry time and re-checked at the draw; (e) per OQ-18's recommendation; the rest are founder inputs.
 **Answered in part (founder, 2026-12-19, with main OQ-21):** (d) a Steam account that is limited when it joins is never eligible, and the result is not re-checked later. A member whose Steam check could not run at joining is eligible. (f) The winner review checks such a winner's data and logs, and a winner found to have abused this is replaced by a new draw (E4-03 decisions 3 and 4). What a VAC, game, trade or community ban means for eligibility is still open under (d): E4-03 records the ban flags without using them.
+**Answered in part (founder, 2026-12-20): (a) the prize.** The prize is a **Karambit knife skin worth about $1,500**, and which Karambit is not announced. The site shows a Karambit silhouette, the knife's shape with the skin hidden, and the value ($1,500) beside it. This keeps some mystery, and Velskins does not have to buy and hold a skin whose price moves before the draw. If the founder buys the skin before the draw, its reveal is announced as a marketing moment; the site then shows the real item through `campaign.giveaway1.prizeName` and its image (PL-OQ-19), with no code change. The silhouette image is a founder input under PL-OQ-19.
+**Still open:** (b), (c), (d) bans and excluded countries, (e), (f) and (g).
 **Blocks:** E4-09.
 
 ### PL-OQ-07 — The pre-launch leaderboard and the "pre-launch referral competition"
@@ -117,12 +125,21 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 **Question:** Which ladder is published?
 **Options:** 1 BP / OQ-06 proposal · 2 the founder note: 2nd an item of about $5,000, 3rd an item (value?), 4th–10th on-site balance (amount each?) · 3 another.
 **Recommendation:** Decide together with main OQ-06 and OQ-15 so the pre-launch site and the main platform publish one rule set; the site renders whatever ladder is configured (`campaign.competition.prizes`) and shows nothing until it is set. Note that a pool of $15,000 cannot hold Dragon Lore (~$8,100–8,600) + $5,000 + a 3rd item + 7 × "a couple of $100" without exceeding it.
+**Answered in part (founder, 2026-12-20).** The founder described how the post-launch prizes are funded and when they are drawn:
+1. **Giveaway 2** is an item worth about $5,000. A referrer gets 1 entry for every $10 of net fee revenue their referred users generate. A member gets no Giveaway 2 entry for joining alone. Giveaway 2 is drawn once that net fee revenue reaches the item's value.
+2. **The referral competition** comes after Giveaway 2. It ranks referrers by the net fee revenue their referred users generate. Its 1st prize is an item worth about $10,000 (slightly below today). The competition ends when net fee revenue counted after Giveaway 2 reaches the 1st-prize item's value at that time. If the item rises (to $12,000, say), the target rises with it. The 1st-place winner gets the item whatever it is worth at the end.
+3. **4th to 10th place** get on-site balance, at least about $200 each. If the 1st-prize item is worth less than $10,000 at the end, 4th to 10th get more balance. Their balances are paid once revenue covers them, or by the founder; the competition does not wait for them.
+4. **The total is not capped at $15,000.** It follows the 1st-prize item's value plus the 4th to 10th minimums (example: Giveaway 2 at $5,000, then $10,000 for the item, plus 7 × $200 = $1,400).
+**Still open (asked 2026-12-20):** the 2nd and 3rd place prizes; whether the minimum is $200 or $250; how extra balance is shared among 4th to 10th when the item is worth less than $10,000; which item the 1st prize is (BP: AWP | Dragon Lore, Factory New). The main platform's OQ-06 should record the same rule set.
 **Blocks:** E4-12, E5-09.
 
 ### PL-OQ-09 — Export semantics for the main platform's import
 **Source:** Main `specs/referrals-partners-campaigns.md` §1, §2.1 (`PrelaunchPartnerLine`, `PrelaunchAttributionLine`); Valstara's export rules (`docs/00-valstara-prelaunch-review.md` §4 row 15); [`change-inventory.md`](change-inventory.md) §4.
 **Questions:** (a) Which referred people are exported: everyone who signed in with Steam through a referral, or only completed waitlist members (Steam + verified e-mail)? (b) `attributedAt`: when the referred person first signed in with the code, or when they completed the e-mail step? (c) Which partners are exported: approved, or also paused/terminated (Valstara exported contracted partners, including terminated)? (d) Are regular members who referred someone exported as partners of kind `user` (main spec §1 says every referrer is a `partners` row), and what is their `displayName` (OQ-19)? (e) Are referrals voided by fraud review exported (the main contract has no "voided" field)? (f) Does a partner's `steamId64` have to be known (it is optional in the contract)? (g) The main documents use `SteamId64Schema` without defining it (the main glossary says "17-digit Steam account ID"); is it exactly `^[0-9]{17}$`?
 **Recommendation:** (a) completed members only (BP's entry and referral rules count "joins and verifies their email"; Valstara's rule that nothing counts unverified); (b) the Steam sign-in time (first touch); (c) `active` and `paused` partners with `approvedAt`; terminated not exported; (d) yes, kind `user`, `displayName` per OQ-19's recommendation (Steam persona name at export time); (e) not exported; (f) yes for partners, which PL-OQ-17's recommendation makes possible. (g) `^[0-9]{17}$`, confirmed by the main platform's owner when its shared package defines the schema.
+**Answered in part (founder, 2026-12-20): export everything relevant.** All of it may matter to the main platform later, so the export carries: (a) **every member**, including those who signed in with Steam but did not verify an e-mail, with their Steam data and their e-mail when verified, so that each has a profile on the main platform when they first sign in there; (b) **every timestamp** the site keeps (the Steam sign-in with the code and the e-mail completion); (c) **every partner in every status**, with its status; (d) regular members who referred someone, as referrers; (e) **voided referrals too**, marked as voided. (f) A partner's `steamId64` is exported when known: under PL-OQ-17 partners apply without Steam sign-in. (g) stays the tech lead's recommendation.
+**What this changes:** the main platform's import (`specs/referrals-partners-campaigns.md` §2.1, M6-01) accepts only partner and attribution lines, with `.strict()` schemas and no member, status or voided field. Those documents must first add member lines, partner status, the second timestamp and a voided marker, in the main repository. E6-02 builds the lines the main contract defines once it does.
+**Still open (asked 2026-12-20):** confirm that voided referrals never become attributions or earn commission on the main platform, and confirm the member export (the privacy notice must then say that pre-launch data moves to the marketplace).
 **Blocks:** E6-02, E6-03.
 
 ### PL-OQ-10 — Comparison data
@@ -135,7 +152,8 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 **Source:** Founder note: the mock-up's logo "is just a mock-up, a made-up logo… not 100% sure that will be the one we use". BG §6.9 (logo direction and constraints: 16 px and 48 px, one colour, wordmark in Schibsted Grotesk, no letter-only marks).
 **Options:** 1 the founder supplies final logo files (SVG mark, wordmark, favicon, touch icon) · 2 ship a text wordmark "VELSKINS" in Schibsted Grotesk with no mark, and a favicon from the wordmark's "V" (BG lists letter-only marks under "avoid") · 3 use the mock-up mark as a temporary logo.
 **Recommendation:** 1. Until then the header shows the text wordmark (option 2's wordmark only, allowed by BG §6.9 "Wordmark in or derived from Schibsted Grotesk"), and E3-03 (mark, favicon, touch icon) stays blocked.
-**Blocks:** E3-03.
+**Answered (founder, 2026-12-20): option 1, the final files are supplied.** The logo kit is `docs/brand/velskins-logo/` in the main project folder, with its own `README.md` saying which version goes where. It holds the master SVG, the horizontal and stacked lockups, the symbol (normal, small, micro), the wordmark, the app icons, the favicons (`favicon.svg`, `.ico`, 16–96 px), the Apple touch icon, the web-app icons, the link-preview image, e-mail headers, social images, print files and the brand guide. The mock-up logo is not used.
+**Blocks:** E3-03 until the files it uses are committed to this repository; the kit is local and untracked so far (asked 2026-12-20 which files go into the public repository).
 
 ### PL-OQ-12 — Mock-up details that conflict with the Brand Guidelines
 **Source:** Mock-up screens 01–12 vs BG §4.4, §6.1, §6.5, §7.4, BP §8.4, `brand/copy-rules.md`.
@@ -153,19 +171,30 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 
 **Question:** Follow BG on each row (the recommendation column), or keep the mock-up?
 **Recommendation:** Follow BG on every row.
-**Blocks:** E5-03 (a), E5-04 (e), E5-05 (a, b, f), E5-07 (c, h), E5-08 (b, d, g), E5-13 (e).
+**Answered (founder, 2026-12-20): follow BG on every row.** The mock-up is a visual example of what is wanted, never the exact copy, words, colours or placement: wherever it breaks the Brand Guidelines or the copy rules, they win, on every screen. Rows a to h are decided as the recommendation column says. The founder also set the joining flow (row e):
+1. The visitor sees only the Steam sign-in, and signs in.
+2. When the Steam checks pass, the site says they have joined the waitlist and asks for their e-mail address.
+3. After they submit it, the site says a confirmation e-mail was sent to that address, that they open it to confirm, and that they check their spam or junk folder if it is not in the inbox.
+4. The e-mail uses the Velskins e-mail template, is short and plain, and has one button that confirms the address.
+5. The button opens the site, which confirms the address by itself: no second button. While it works, the page shows a loader.
+To keep mail scanners that open links from confirming an address, the page sends the confirmation from a script once it has loaded, and shows a button only to a browser without JavaScript *(decided by the tech lead: an implementation detail of step 5)*. E4-02 owns the flow, E7-02 the e-mail, E5-04 and E5-13 the join block, and E5-16 the `/verify` page.
+**Still open (asked 2026-12-20):** step 2 says "when the Steam checks pass". E4-03 decision 2 (2026-12-19) lets a limited Steam account join after confirming, not eligible for giveaways. Does that stay?
+**Blocked:** E5-03 (a), E5-04 (e), E5-05 (a, b, f), E5-13 (e) until 2026-12-20, now unblocked. E5-07 (c, h) and E5-08 (b, d, g) now wait only for their other questions.
 
 ### PL-OQ-13 — Age confirmation
 **Source:** Valstara collected 13+ (waitlist), 16+ (marketing) and 18+ (giveaway) boxes behind `waitlist.age_13`, pending a lawyer's review. Velskins BP, BG and TD say nothing about age; BG §7.4 requires a non-limited Steam account; Steam itself requires users to be 13+. Legal and compliance are out of scope for this plan.
 **Options:** 1 no age question: Steam's own age requirement applies · 2 one 18+ confirmation for giveaway entries only · 3 the Valstara three-box model.
 **Recommendation:** None from the tech lead: this is a legal question. Until answered, E2-05 keeps the copied mechanics switched off and E4-07 cannot define entry eligibility.
-**Blocks:** E2-05, E4-07.
+**Answered (founder, 2026-12-20): option 1, no age question.** The site asks no age question anywhere: not on joining, not for giveaways, not in the partner application. Valstara's three age boxes are not shown and are removed. Steam's own age requirement applies.
+**Blocked:** E2-05 and E4-07 until 2026-12-20. E2-05 is unblocked; E4-07 now waits only for E4-03.
 
 ### PL-OQ-14 — Hosting, DNS, sending domains, legal texts
 **Source:** Brief, hard rule 8: hosting provider, legal texts and compliance are out of scope; the copied deployment structure is kept and renamed. BG §2.5: `velskins.com` owned.
 **Questions:** (a) the host for the pre-launch site; (b) Cloudflare account and zone for `velskins.com`; (c) sending subdomains (recommended pattern from the copy: `send.velskins.com` for transactional, `mail.velskins.com` for broadcast) and their DNS authentication; (d) the privacy notice, terms and giveaway rules texts; (e) the data controller and contact details shown on legal pages.
 **Recommendation:** Founder decisions with their advisers. Code keeps every one of these as configuration; legal pages ship as placeholder routes that say the page is being prepared and carry no legal text (E5-16).
 **Partly answered (d), Cloudflare Turnstile only (2026-12-16, D-007 option A):** Velskins discloses Turnstile in the wording recorded in [`legal/compliance.md#cloudflare-turnstile-processor-disclosure`](legal/compliance.md#cloudflare-turnstile-processor-disclosure); not reviewed by a lawyer; review required before go-live. The founder approved the wording as written on 2026-12-16. The rest of (d) and (a), (b), (c), (e) stay open.
+**Answered in part (founder, 2026-12-20):** (a) the host is a **Contabo VPS in the EU region**. (c) the sending domain is **`mail.velskins.com`**. (d) the legal texts never block a ticket: until they are written, the privacy notice, the terms and the other legal pages carry placeholder text that says it is a placeholder (E5-16 builds them so), registered as stand-in P-011, and the founder supplies the real texts before go-live.
+**Still open (asked 2026-12-20):** (b) the DNS provider for `velskins.com` (Cloudflare or another); (c) whether `mail.velskins.com` sends both the transactional e-mails (confirmations) and the broadcasts (weekly update), or broadcasts get their own subdomain; (e) the data controller and contact details (placeholder until the legal texts).
 **Blocks:** E10-06.
 
 ### PL-OQ-15 — The pre-launch site at and after launch
@@ -184,6 +213,8 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 **Source:** BP §8.4 ("influencers, creators, community owners and vendors apply and are approved"), §8.5 (creator thresholds as a guide; non-gambling screening of recent videos); BG §5.1 ("Apply for vendor access"), §8; main spec §1 (`kind`, `steamId64` optional). Valstara's form asked full name, e-mail, country, type, channels, audience size, pitch text, preferred code, 18+.
 **Questions:** (a) Must an applicant sign in with Steam first (gives `steamId64` for the export)? (b) Which fields per kind (creator, community, vendor)? (c) Are BP §8.5's follower thresholds a hard requirement or guidance for the reviewer? (d) Does the applicant attest to having no gambling sponsors? (e) Can partners choose their code?
 **Recommendation:** (a) yes; (b) creator: public name, channel links, audience-size range; community: community name and link, member-count range; vendor: public name, approximate monthly volume range, tools used; all: contact e-mail (the member's verified e-mail) and a 500-character note; (c) guidance only; (d) yes, a required attestation; (e) yes, validated against the main code format and a blocklist.
+**Answered in part (founder, 2026-12-20):** (a) **no Steam sign-in to apply.** (b) **one short form for everyone**, with no partner kind to choose and no personal questions beyond what the screening needs: their social media handles on the platforms they are active on; the platforms they are willing to promote Velskins on (a subset); their follower count as a range (less than 5,000 · 5,000–19,999 · 20,000–49,999 · 50,000 or more); their preferred way to be contacted, required (E-mail, Discord, WhatsApp or Telegram), with the matching field required beside it (e-mail address, Discord username, WhatsApp number or Telegram username); and an optional free-text box for anything they want to share. The page does not explain who may apply. (c) **guidance only:** the reviewer looks up the handles and the follower range, and contacts accepted applicants by their chosen method.
+**Still open (asked 2026-12-20):** how an approved partner opens the dashboard without Steam sign-in; who sets the partner kind the main platform's export needs; (d) whether a no-gambling confirmation stays; (e) how the partner code is chosen; the list of platforms offered.
 **Blocks:** E4-06 (and, through it, E5-10, E5-15, E6-02, E7-05).
 
 ### PL-OQ-18 — Social handles and contact address
@@ -194,6 +225,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 
 ### PL-OQ-19 — Item images
 **Source:** Mock-up 01 (hero item render), 06 (Giveaway 1 item), 08 (Dragon Lore); founder note (Giveaway 2 item image "that I will select"; images for 2nd and 3rd competition prizes). BG §6.7 (renders on neutral graphite, soft studio light). AGENTS.md rule 1 forbids loading images from Steam's CDN on a page view.
+**Giveaway 1 (PL-OQ-06 a, 2026-12-20):** a Karambit silhouette, the knife's shape with the skin hidden, until the founder reveals the item.
 **Recommendation:** the founder supplies self-hosted renders with the right to use them (`public/images/items/`, listed in `config/campaign.json`); a section without its image shows the item name and a neutral placeholder tile, never another item.
 **Non-blocking.**
 
@@ -237,5 +269,6 @@ Each registered stand-in (`AGENTS.md` §4, "Registered stand-ins"), added by the
 | P-008 | Decide what the comparison shows when a competitor's cash-out fee exceeds what a sale earns. | `src/server/comparison/index.ts` omits the competitor at that price. | PL-OQ-10 | E4-11 |
 | P-009 | Confirm the 0.5% withdrawal fee with Payop before E5-02's hero card or E5-06 shows “97.71%” or “€977.09” publicly, or decide again how to show the payout. This is a go-live condition for both surfaces. | `src/server/comparison/index.ts` computes exact targets from `fees.*`. | OQ-04 | E4-11 |
 | P-010 | **Settled 2026-12-20 by the answer to PL-OQ-04: the site keeps English only**, so no translated countdown wording is needed. E2-07 deletes the translated stand-ins listed here and removes this row. | `src/copy/landing.ts`, `src/copy/languages/{de,es,fr,it,pl,sv}/landing.ts`, and the new rows in `test/fixtures/legacy/reviewed-translations/{de,es,fr,it,pl,sv}/copy/landing.txt` and source records in `test/fixtures/legacy/translation-source-headers/{de,es,fr,it,pl,sv}/copy/landing.md` | PL-OQ-04 | E4-10 |
+| P-011 | Supply the legal texts: privacy notice, terms and any other legal page, and the data controller's details. | The placeholder pages E5-16 builds (`src/pages/privacy.astro`, `src/pages/terms.astro`, `src/copy/legal.ts`) | PL-OQ-14 | E5-16 |
 
 The founder confirmed P-001 (the privacy notices say "one browser-storage entry", PL-OQ-14) and P-002 (the FAQ launch answer and closing line change only the word before the launch month, PL-OQ-04) as built, option A, on 2026-12-19. PL-OQ-14 stays open. PL-OQ-04 was answered on 2026-12-20 (English only), so P-002 needs only the English wording; E2-07 deletes its translated versions. P-003 was withdrawn by E2-06, whose migration `0082-remove-survey.sql` drops `subscriber.category_preference`.

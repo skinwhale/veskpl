@@ -25,7 +25,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-009 | Steam OpenID 2.0 sign-in | NEW | Typed verifier: endpoint, return URL, nonce replay, `check_authentication`, SteamID64 format | [TD §17], [BP §8.4] | E1-04, E4-01 |
 | CI-010 | Member session after sign-in | NEW | Random token stored hashed; HttpOnly, Secure, SameSite=Lax; rotation; CSRF on writes | [TD §17], [mock-up 06] ("Sign in with Steam to track your entries") | E4-01 |
 | CI-011 | Steam persona name, avatar and non-limited account check | NEW | Entries need a non-limited Steam account; Velskins' own key, never a user's | [BG §7.4], [main: open-questions OQ-21] | E1-04, E4-03 |
-| CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | CHANGE | Per PL-OQ-13 | [OQ PL-OQ-13] | E2-05 |
+| CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | REMOVE | PL-OQ-13: no age question (2026-12-20) | [OQ PL-OQ-13] | E2-05 |
 | CI-013 | Language field in the signup form | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
 | CI-014 | Signed `?ref=` hidden field | CHANGE | Carried through the OpenID round trip in signed state; no client-side attribution | [main: specs/referrals-partners-campaigns §2] | E4-05 |
 | CI-223 | Thin verification path named after a Valstara ticket (`src/server/e1-11/verify.ts`, `test/e1-11*.test.*`) | CHANGE | Folded into `src/server/verification/` or removed; no module named after a ticket | Standards (naming) | E4-02 |
@@ -192,7 +192,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-132 | Theme toggle island and storage write | REMOVE | Dark only at launch; light product theme later | [BG §6.4] | E2-08 |
 | CI-133 | Primitives (button, card, pill, field, input, checkbox, select, accordion, text link, icon) | REBRAND | Crimson primary, Bone secondary, Rose errors with icon, 1.5 px icons | [BG §6.1, §6.7, §6.8] | E3-05 |
 | CI-134 | Literal-value and motion CI checks | KEEP | — | [main: brand/tokens] | E3-01 |
-| CI-135 | Brand lockup, logo, favicon, touch icon (`src/components/brand-lockup.astro`, `public/favicon.*`, `public/images/brand/*`) | REBRAND | Per PL-OQ-11 | [BG §6.9], [note] | E3-03 |
+| CI-135 | Brand lockup, logo, favicon, touch icon (`src/components/brand-lockup.astro`, `public/favicon.*`, `public/images/brand/*`) | REBRAND | The founder's kit, `docs/brand/velskins-logo/` (PL-OQ-11, 2026-12-20) | [BG §6.9], [note] | E3-03 |
 | CI-136 | Valstara landing sections (`src/components/landing/*`: steps, products, seller, guarantee, rewards, close, FAQ) | CHANGE | E2-01 removes Products and Seller. E2-02 removes the Guarantee band, including its heading and cards. The redesign replaces the remaining sections. | [mock-up 01–12] | E2-01, E2-02, E5-01 … E5-13 |
 | CI-137 | Header, navigation, footer (`BaseLayout.astro`, `src/copy/layout.ts`) | CHANGE | Mock-up shell | [mock-up 01, 12] | E5-01 |
 | CI-138 | Hero with launch line, countdown, CTAs, "What you keep" card | NEW | — | [mock-up 01], [BG §9.2, §6.8] | E5-02 |
@@ -265,7 +265,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
-| CI-205 | `public/images/brand/*`, favicons, touch icon | REBRAND | Per PL-OQ-11 | [BG §6.9] | E3-03 |
+| CI-205 | `public/images/brand/*`, favicons, touch icon | REBRAND | The founder's kit, `docs/brand/velskins-logo/` (PL-OQ-11, 2026-12-20) | [BG §6.9] | E3-03 |
 | CI-206 | `public/images/providers/*`, `public/images/flags/*` | REMOVE | Removed in E2-01. The language button shows its code below 80rem. | — | E2-01 |
 | CI-207 | `public/fonts/*` | REBRAND | — | [BG §6.6] | E3-02 |
 | CI-208 | Item renders (hero, Giveaway 1, Giveaway 2, competition prizes) | NEW | Self-hosted, founder-supplied | [BG §6.7], [OQ PL-OQ-19] | E5-02, E5-07, E5-08, E5-09 |

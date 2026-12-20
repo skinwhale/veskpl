@@ -29,4 +29,4 @@ Status: index of every document. Written 2026-12-15. Start with [`../AGENTS.md`]
 | **Verification** | [`verification/`](verification/) | Verify-first records (VF-01, VF-02) |
 | **Operations** | [`ops/README.md`](ops/README.md) | Runbooks written by E6-03, E10-06, E10-07 |
 
-**Precedence when documents disagree:** the plan for what is built; the sources (BP, BG, TD) for facts and product rules; BG over the mock-up for brand rules (after the founder answers PL-OQ-12); the main platform's spec for the export contract. Every disagreement found is an open question, never a silent choice.
+**Precedence when documents disagree:** the plan for what is built; the sources (BP, BG, TD) for facts and product rules; BG over the mock-up for brand rules (PL-OQ-12, answered 2026-12-20); the main platform's spec for the export contract. Every disagreement found is an open question, never a silent choice.

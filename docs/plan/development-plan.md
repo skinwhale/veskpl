@@ -575,18 +575,19 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E2-05 — Apply the age decision to the copied age mechanics
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `waitlist.age_13` · **Area:** removal
-**Milestone:** 2 Remove what Velskins does not use · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E1-02 · **Blocked by:** PL-OQ-13
+**Milestone:** 2 Remove what Velskins does not use · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E1-02 · **Blocked by:** — (PL-OQ-13 answered 2026-12-20)
 **References:** [`../open-questions.md`](../open-questions.md) PL-OQ-13 · CI-012
-**Goal:** the age rules on the site are exactly the founder's answer to PL-OQ-13.
-**Scope in:** per the answer: remove the 13+/16+/18+ boxes, policy fields and `src/server/giveaway/age-policy.ts`, or keep and rebrand the parts the answer keeps.
+**Goal:** the site asks no age question anywhere (PL-OQ-13, answered 2026-12-20: option 1).
+**Scope in:** remove the 13+/16+/18+ boxes, the policy fields and `src/server/giveaway/age-policy.ts`, and every age condition that reads them.
 **Scope out:** legal text.
-**Files:** `src/server/giveaway/age-policy.ts`, `src/islands/signup-form.ts`, `src/pages/api/signup.ts`, `src/copy/signup.ts`, `src/server/db/migrations/` (new), `test/helpers/waitlist-age-fixture.ts`.
-**Build:** to be fixed by the answer (recorded as a Founder decisions block here).
-**Security:** no age data kept beyond what the answer requires.
+**Files:** `src/server/giveaway/age-policy.ts`, `src/islands/signup-form.ts`, `src/pages/api/signup.ts`, `src/copy/signup.ts`, `src/server/db/migrations/` (new), `test/helpers/waitlist-age-fixture.ts`, and the age parts of every other file that reads an age field or the flag (today in `src/server/{subscriber,verification,giveaway,partner,referral,flags}/`, `src/server/db/`, `src/copy/{marketing,member-status}.ts`).
+**Build:** remove the age boxes from the signup form and the partner application, the age fields from every endpoint, the age policy and every eligibility or draw condition that reads an age answer, the `waitlist.age_13` flag and its copy. A forward-only migration drops the age columns and constraints the copied migrations added (`0074-waitlist-age-policy.sql` and the age parts of earlier ones); age answers already stored go with them. Steam's own age requirement applies; nothing replaces the boxes.
+**Security:** no age data is kept.
 **Acceptance criteria:**
-- The site collects exactly the age confirmations the answer names, and no others.
-**Tests:** named when the answer is recorded.
+- No page, form, e-mail or endpoint asks for or accepts an age confirmation; giveaway eligibility and the draw read no age field.
+- The `waitlist.age_13` flag and the age columns are gone.
+**Tests:** the age-only cases and `test/helpers/waitlist-age-fixture.ts` are deleted; suites that also test other behaviour lose only their age cases, each named in the PR as a test rewrite. A test asserts that signup and the partner application accept a submission with no age field and refuse one that sends it.
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../data/model.md`](../data/model.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -854,7 +855,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E3-03 — Logo mark, favicon and touch icon
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** design system
 **Milestone:** 3 Brand foundation · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E3-01 · **Blocked by:** PL-OQ-11
+**Depends on:** E3-01 · **Blocked by:** PL-OQ-11 (answered 2026-12-20: the founder's kit in `docs/brand/velskins-logo/`; blocked until the files E3-03 uses are committed)
 **References:** [BG §6.9] · founder note (logo is a placeholder) · CI-135, CI-205
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the founder's final logo files in the header, favicon and touch icon.
@@ -1060,10 +1061,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-07 — Giveaway 1 entries: joining, referred friends and the cap
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05, E4-03 · **Blocked by:** PL-OQ-13
+**Depends on:** E4-05, E4-03 · **Blocked by:** via E4-03 (PL-OQ-13 answered 2026-12-20: no age question)
 **References:** [BP §8.4] · [BG §4.5, §7.4] · [ADR-008](../architecture/adr/008-giveaway-1-entries.md) · CI-045, CI-046, CI-048, CI-052, CI-087, CI-114, CI-178
 **Goal:** verified members with non-limited Steam accounts accrue Giveaway 1 entries exactly as BP §8.4 says.
-**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility per PL-OQ-13 and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); entry receipt e-mail content.
+**Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility with no age condition (PL-OQ-13, answered 2026-12-20) and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); entry receipt e-mail content.
 **Scope out:** X and Discord entries (E4-08); the draw (E4-09); the section design (E5-07).
 **Files:** `src/server/giveaway/accrue.ts`, `eligibility.ts`, `member-entry.ts`, `rules.ts`, `rules-catalog.ts`, `src/content/giveaway-rules/` (Valstara files removed), `src/server/db/giveaway-entry.ts`, migration, `src/copy/giveaway-rules.ts`.
 **Build:** per ADR-008 and the answers.
@@ -1228,8 +1229,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-03 — Trust strip
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01 · **Blocked by:** PL-OQ-12 (a)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** E5-01 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.3 · mock-up 02 · [BG §4.4] · CI-139
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the three trust statements.
@@ -1247,8 +1248,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-04 — How joining works
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-02 · **Blocked by:** PL-OQ-12 (e, h)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** E5-01, E4-02 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG, and the joining flow it records)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.4 · mock-up 03 · [BP §8.4] · CI-140
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the three steps and the JoinBlock in its section.
@@ -1266,8 +1267,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-05 — Built for traders who sell
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01 · **Blocked by:** PL-OQ-12 (a, b, f)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** E5-01 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.5 · mock-up 04 · [BP §4.2, §4.7, §5, §6.2] · CI-141
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the six cards with sourced claims.
@@ -1305,7 +1306,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-07 — Giveaway 1 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `giveaway.open` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-07 · **Blocked by:** PL-OQ-12 (c, h), OQ-15; via E4-07
+**Depends on:** E5-01, E4-07 · **Blocked by:** OQ-15; via E4-07 (PL-OQ-12 c, h answered 2026-12-20: follow BG)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.7 · mock-up 06 · founder note · [BG §4.5, §6.5] · CI-144
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the Giveaway 1 prize and entries, clearly a draw.
@@ -1324,7 +1325,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-08 — Referral program and Giveaway 2 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `referral.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-05, E4-12 · **Blocked by:** PL-OQ-12 (b, d, g), OQ-14, OQ-15; via E4-12
+**Depends on:** E5-01, E4-05, E4-12 · **Blocked by:** OQ-14, OQ-15; via E4-12 (PL-OQ-12 b, d, g answered 2026-12-20: follow BG)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.8 · mock-up 07 · founder note · [BP §8.4] · main OQ-17 · CI-145
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the member's referral link and the Giveaway 2 announcement.
@@ -1418,8 +1419,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-13 — Closing call to action
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01, E4-02 · **Blocked by:** PL-OQ-12 (e)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** E5-01, E4-02 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG, and the joining flow it records)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.13 · mock-up 12 · CI-150
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the closing panel with the compact JoinBlock.

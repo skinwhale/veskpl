@@ -9,4 +9,4 @@
 **Consequences.** E4-07, E4-08, E4-09.
 
 **Sources.** BP §8.4 · BG §4.5, §7.4.
-**Open parts.** Age (PL-OQ-13), X/Discord verification (PL-OQ-05), prize, date and procedure details (PL-OQ-06), activity check (OQ-18), KYC (OQ-03), fulfilment (OQ-42).
+**Open parts.** X/Discord verification (PL-OQ-05, answered in part 2026-12-20: instant entries, checked for a drawn winner), prize, date and procedure details (PL-OQ-06), activity check (OQ-18), KYC (OQ-03), fulfilment (OQ-42).

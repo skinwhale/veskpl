@@ -6,7 +6,7 @@ Status: **out of scope for this plan** (brief rule 8). Hosting provider choice, 
 
 - `/privacy` and `/terms` are **placeholder routes**: they render "This page will be published before the site opens." and nothing else (E5-16). The Valstara legal pages and `/privacy/storage` are removed.
 - Giveaway 1 rules are published only as founder-supplied text (P-09, PL-OQ-06), as versioned content with a hash; `giveaway.open` stays off until then.
-- Age confirmation follows PL-OQ-13 (E2-05, E4-07).
+- No age confirmation: PL-OQ-13 was answered on 2026-12-20 with no age question; Steam's own age requirement applies (E2-05, E4-07).
 - The data subject request routes (`/dsr`, export and erasure) are kept and extended to Steam data and sessions (E4-01, E4-02).
 - The session cookie is strictly necessary (ADR-002); whether any notice is required is PL-OQ-14.
 
@@ -40,7 +40,7 @@ Status: **out of scope for this plan** (brief rule 8). Hosting provider choice, 
 | Subject | Question |
 |---|---|
 | Privacy notice, terms, data controller, contact | PL-OQ-14 |
-| Age requirements | PL-OQ-13 |
+| Age requirements | PL-OQ-13 (answered 2026-12-20: no age question) |
 | Giveaway 1 rules, eligibility, winner checks | PL-OQ-06, main OQ-03, OQ-18, OQ-42 |
 | Data after launch and retention | PL-OQ-15 |
 | Hosting, DNS, sending domains | PL-OQ-14 |

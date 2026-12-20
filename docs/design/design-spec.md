@@ -2,7 +2,7 @@
 
 Status: authoritative for the front end (milestone E5). Written 2026-12-15. Sources: the founder's mock-up ([`mockups/`](mockups/)), the founder's note (§1), [BG §4, §6, §7, §9], [BP §8.4–§8.6], the main platform's [`tokens.md`](../sources/main-platform/tokens.md) and [`copy-rules.md`](../sources/main-platform/copy-rules.md). Change-inventory rows CI-130 … CI-153, CI-208.
 
-Where the mock-up and the Brand Guidelines disagree, this spec follows the Brand Guidelines **only once the founder answers [PL-OQ-12](../open-questions.md#pl-oq-12--mock-up-details-that-conflict-with-the-brand-guidelines)**; the affected sections are blocked until then.
+Where the mock-up and the Brand Guidelines disagree, this spec follows the Brand Guidelines: the founder answered [PL-OQ-12](../open-questions.md#pl-oq-12--mock-up-details-that-conflict-with-the-brand-guidelines) on 2026-12-20. The mock-up is a visual example, never the exact copy, words, colours or placement.
 
 ---
 
@@ -21,7 +21,7 @@ Where the mock-up and the Brand Guidelines disagree, this spec follows the Brand
 | Make the top-10 prize pool clear; 2nd place an item, 3rd an item, 4th–10th on-site balance | §4.9 renders the configured prize ladder for all ten places. The ladder itself is PL-OQ-08 (the note differs from BP §8.4). |
 | Do not let visitors confuse Giveaway 1 with the competition | §4.7 and §4.9 have separate headings, separate visual treatment, and the explicit line in §4.9 "Joining the waitlist does not enter you in the competition." |
 | Keep the leaderboard next to the first-place prize | §4.9. What it ranks before launch is PL-OQ-07. |
-| Logo is a placeholder | Logo, wordmark and favicon are PL-OQ-11 (E3-03 blocked). Until answered the shell shows the text wordmark "Velskins" in Schibsted Grotesk. |
+| Logo is a placeholder | The final logo kit is supplied (PL-OQ-11, answered 2026-12-20): `docs/brand/velskins-logo/` and its `README.md`. Until E3-03 puts it in, the shell shows the text wordmark "Velskins" in Schibsted Grotesk. |
 | Keep the brand colours | Crimson, Ink, Bone, Teal etc. from BG §6.1 via the tokens (E3-01). Use rules (what teal may mean) are BG §6.1 and PL-OQ-12 (b). |
 
 ---
@@ -94,18 +94,18 @@ Sections in this order. Each subsection gives: mock-up screen, ticket, purpose, 
 - **Responsive:** one column below `lg`; the receipt card moves under the buttons; the image is hidden below `md`.
 - **Copy keys:** `landing.hero.*`, `landing.keepCard.*`, `landing.countdown.{days,hours,minutes,seconds,live,launchingOn}`.
 
-### 4.3 Trust strip — mock-up 02, ticket E5-03 (blocked: PL-OQ-12 a)
+### 4.3 Trust strip — mock-up 02, ticket E5-03
 
 Three items with 1.5 px line icons: "We never ask for your Steam API key" · "Verify the exact URL: velskins.com" · "No gambling, ever." (wording per PL-OQ-12 a). Ink-800 band with Ink-600 hairlines. Stacks vertically below `sm`. Copy keys `landing.trust.*`.
 
-### 4.4 How joining works — mock-up 03, ticket E5-04 (blocked: PL-OQ-12 e)
+### 4.4 How joining works — mock-up 03, ticket E5-04
 
 `id="how-joining"`. Heading "How joining works", subline about securing launch access and giveaway eligibility.
 
 | Step | Content | Source |
 |---|---|---|
 | 01 Sign in with Steam | Steam OpenID; "Your skins stay in your inventory." | BP §8.4, TD §17 |
-| 02 Verify your e-mail | The e-mail field appears after sign-in (PL-OQ-12 e); signed-out the card shows the Steam button | BP §8.4 |
+| 02 Verify your e-mail | The e-mail field appears after sign-in (PL-OQ-12 e); signed-out the card shows the Steam button. After the address is sent: "We've sent a confirmation e-mail to {email}", open it and press the button, and check the spam or junk folder if it is not there. The e-mail's button confirms on the site by itself, with a loader and no second button (PL-OQ-12, joining flow) | BP §8.4 |
 | 03 Get your giveaway entry and referral link | "Claim your entry to Giveaway 1 and your referral link." | BP §8.4 |
 
 **Join block (island, E4-01/E4-02):** the single interactive element used here, in the closing CTA (§4.13) and on `/me`.
@@ -122,7 +122,7 @@ Three items with 1.5 px line icons: "We never ask for your Steam API key" · "Ve
 
 Step numbers: Ink-700 badge with Bone number (PL-OQ-12 h). Copy keys `landing.joining.*`, `join.*`.
 
-### 4.5 Built for traders who sell — mock-up 04, ticket E5-05 (blocked: PL-OQ-12 a, b, f)
+### 4.5 Built for traders who sell — mock-up 04, ticket E5-05
 
 Heading "Built for traders who sell"; subline from the copy layer (the mock-up's subline is placeholder copy). Six cards in a 3 × 2 grid:
 
@@ -154,19 +154,19 @@ Each card's claim names its source in a comment beside the copy key; the claims 
 - **Responsive:** panels stack below `md` (Velskins first).
 - **Copy keys:** `landing.comparison.*`.
 
-### 4.7 Giveaway 1 — mock-up 06, tickets E5-07 (blocked: PL-OQ-12 c, h; OQ-15), data E4-07/E4-08/E4-09
+### 4.7 Giveaway 1 — mock-up 06, tickets E5-07 (blocked: OQ-15), data E4-07/E4-08/E4-09
 
 `id="giveaway"`. Heading "Giveaway 1: pre-launch draw". Subline from settings: "{prize value} skin, funded by Velskins, drawn {drawWhen}. Audited draw, rules published in advance." — value `campaign.giveaway1.prizeValueMinor` (BP §8.4 "about $1,500"; currency OQ-15), draw timing `campaign.giveaway1.drawAt` (BP: a few weeks after launch; exact date PL-OQ-06). Unset parts are dropped from the sentence.
 
-- **Prize card (left):** item name `campaign.giveaway1.prizeName`, image `campaign.giveaway1.imagePath` (PL-OQ-19), rarity as a 3 px card edge with a Bone text tag, StatTrak/Souvenir as outlined chips (BG §6.5; PL-OQ-12 c), approximate value in mono. Crimson top border as the key brand moment (PL-OQ-12 h). Not set → a neutral card "Prize to be announced with the rules."
+- **Prize card (left):** item name `campaign.giveaway1.prizeName`, image `campaign.giveaway1.imagePath` (PL-OQ-19), rarity as a 3 px card edge with a Bone text tag, StatTrak/Souvenir as outlined chips (BG §6.5; PL-OQ-12 c), approximate value in mono. Crimson top border as the key brand moment (PL-OQ-12 h). Not set → a neutral card "Prize to be announced with the rules." Until the founder reveals the item, the card shows a Karambit silhouette (the knife's shape, skin hidden) and the value, with no item name, rarity or chips (PL-OQ-06 a, answered 2026-12-20).
 - **Entries card (right):** "Your entries: {n} / {cap}" (cap from `campaign.giveaway1.entries.cap`, BP §8.4 "about 10"). Checklist rows with their entry value from settings: Join the waitlist (Steam sign-in + verified e-mail) +1 · Refer a friend who joins and verifies, +1 each, max 3 · Share on X +1 · Join the Velskins Discord +1 (X and Discord rows only when PL-OQ-05 is answered and their flags are on; E4-08). Ticked rows from the server.
 - **Signed out:** the checklist without ticks and "Sign in with Steam to track your entries."
-- **Footer line:** "Eligible Steam accounts only (non-limited, verified e-mail). Audited draw." + link "Read the rules" → `/giveaway/rules`. Age line per PL-OQ-13.
+- **Footer line:** "Eligible Steam accounts only (non-limited, verified e-mail). Audited draw." + link "Read the rules" → `/giveaway/rules`. No age line (PL-OQ-13, answered 2026-12-20: no age question).
 - **States:** `giveaway.open` off → the card shows "Entries open when the rules are published." and no checklist; rules published → as above; draw done → winner announcement (masked name per OQ-19) and draw proof link (E4-09).
 - **Visual distinction from §4.9:** Giveaway 1 is a draw among eligible entries (BG §4.5 wording: prize, draw, entry, randomly selected, audited draw), a single prize card and the entries checklist; no ranks, no leaderboard.
 - **Copy keys:** `landing.giveaway1.*`.
 
-### 4.8 Referral program and Giveaway 2 — mock-up 07, ticket E5-08 (blocked: PL-OQ-12 b, d, g; OQ-14; OQ-15), data E4-05/E4-12
+### 4.8 Referral program and Giveaway 2 — mock-up 07, ticket E5-08 (blocked: OQ-14; OQ-15), data E4-05/E4-12
 
 `id="referrals"`. Heading "Referral program and Giveaway 2", subline "Referrals made now stay attributed after launch." (PL-OQ-12 d, OQ-17).
 
@@ -212,7 +212,7 @@ Numbered list (Ink-700 badges): 1 Buyer pays from on-site balance · 2 Seller is
 
 FAQ structured data (`FAQPage`) generated from the same keys (E9-02). Copy keys `landing.faq.*`.
 
-### 4.13 Closing call to action — mock-up 12, ticket E5-13 (blocked: PL-OQ-12 e)
+### 4.13 Closing call to action — mock-up 12, ticket E5-13
 
 Ink-800 panel with a Crimson left and right edge. Heading "Know what you keep. Launching July 2027." (BG tagline + BP §1). The join block (§4.4) in its compact form: signed out = "Join the waitlist with Steam" (no e-mail field before sign-in, PL-OQ-12 e). Line "We will never ask for your Steam API key · No gambling, ever." Copy keys `landing.close.*`.
 
