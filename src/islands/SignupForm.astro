@@ -1711,6 +1711,9 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     grid-area: submit;
     inline-size: 100%;
     margin-block-start: var(--space-1-5);
+    /* D-083 (E3-02 item 4): render at exact size so the centred label
+       keeps its place on the font swap. */
+    text-rendering: geometricPrecision;
   }
 
   /* :not([hidden]) lifts these over the landing page's paragraph reset. */
