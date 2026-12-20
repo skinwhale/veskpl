@@ -1,6 +1,6 @@
 export const layoutCopy = {
   skipToContent: 'Skip to content',
-  siteName: 'Valstara',
+  siteName: 'Velskins', // BG §2.4
   headerNavLabel: 'Page sections',
   menuLabel: 'Menu',
   headerLinks: [
@@ -12,8 +12,9 @@ export const layoutCopy = {
   joinLabel: 'Join the waitlist',
   footerNavLabel: 'Products and company',
   footerGroups: [{ id: 'company', heading: 'Company' }],
-  footerBoilerplate: 'Valstara sells digital goods with a guarantee.',
-  footerCopyright: (year: number) => `© ${year} 3NITY Digital Limited`,
+  footerBoilerplate: 'Peer-to-peer CS2 skins marketplace.', // design spec §4.14
+  // FOUNDER-INPUT P-004
+  footerCopyright: (year: number) => `© ${year} Velskins`,
   footerLegalLabel: 'Legal',
   footerLinks: [
     { group: 'company', href: '/partners', label: 'Partners' },
@@ -23,7 +24,4 @@ export const layoutCopy = {
     { group: 'legal', href: '/giveaway/rules', label: 'Giveaway rules' },
   ],
   contactHeading: 'Contact',
-  supportEmail: 'support@valstara.com',
-  legalLine:
-    'Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong.',
 } as const;

@@ -299,6 +299,8 @@ Each registered stand-in (`AGENTS.md` §4, "Registered stand-ins"), added by the
 
 | P | What the founder supplies or decides | Where the stand-in is | Open question | Ticket |
 |---|---|---|---|---|
+| P-004 | Confirm the Hong Kong company's legal name and whether it belongs in the footer and organisation metadata. | `src/layouts/BaseLayout.astro` shows Contact only when `contact.email` is set and omits the legal-entity line. `src/copy/layout.ts` uses Velskins in the copyright. `src/server/seo.ts` omits `legalName`. | PL-OQ-14, PL-OQ-18 (contact setting) | E3-04 |
+| P-005 | Decide whether the context-dependent BG §4.4 entries should fail CI automatically or remain in the E10-03 audit. | `scripts/forbidden-copy.json` key `entries` and `docs/brand/copy-rules.md` §4 | OQ-04 (fee confirmation), E10-03 (claims policy) | E3-04 |
 | P-006 | Confirm any additional brand, reserved or profanity terms or lookalikes to block. Terms use A-H, J-N, P-Z and 2-9. Exact terms have 6 to 16 characters. | `config/partner-code-blocklist.json` keys `brand`, `reserved` and `profanity`, and the schema in `src/server/referral/partner-code.ts` | — | E4-04 |
 | P-007 | Confirm or supply the partner code hint, form format error and admin refusal in English. The six translations are not needed: PL-OQ-04 was answered English only on 2026-12-20, and E2-07 deletes them with their reviewed translation rows and source-header records. | `src/copy/{partners,admin}.ts` | — | E4-04 |
 | P-008 | Decide what the comparison shows when a competitor's cash-out fee exceeds what a sale earns. | `src/server/comparison/index.ts` omits the competitor at that price. | PL-OQ-10 | E4-11 |

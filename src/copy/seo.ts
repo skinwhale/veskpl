@@ -1,12 +1,11 @@
 export const seoCopy = {
-  organisationName: 'Valstara',
-  organisationLegalName: '3NITY DIGITAL LIMITED',
+  organisationName: 'Velskins', // BG §2.4
   currentRulesSuffix: ' — Current rules',
   revisionRulesPrefix: ' — Rules version ',
   socialCardFallbacks: {
-    landing: 'Valstara pre-launch waitlist',
-    legal: 'Valstara legal information',
-    campaign: 'Valstara campaign information',
-    rules: 'Valstara giveaway rules',
+    landing: 'Velskins pre-launch waitlist',
+    legal: 'Velskins legal information',
+    campaign: 'Velskins campaign information',
+    rules: 'Velskins giveaway rules',
   },
 } as const;

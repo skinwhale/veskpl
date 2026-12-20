@@ -3,7 +3,6 @@ import Accordion from '../accordion.astro';
 import Container from '../container.astro';
 import TextLink from '../text-link.astro';
 import { landingCopy } from '../../copy/landing.ts';
-import { layoutCopy } from '../../copy/layout.ts';
 import type { LandingFaqItem } from '../../server/referral/landing-presentation.ts';
 
 interface Props {
@@ -20,10 +19,8 @@ const copy = landingCopy.faq;
       <div class="faq__support">
         <h2 id="faq-title">{copy.heading}</h2>
         <p class="faq__line">{copy.line}</p>
-        <TextLink
-          href={`mailto:${layoutCopy.supportEmail}`}
-          class="faq__email"
-          arrow>{copy.emailAction}</TextLink
+        <TextLink href={`mailto:${copy.supportEmail}`} class="faq__email" arrow
+          >{copy.emailAction}</TextLink
         >
       </div>
       <div class="faq__list">

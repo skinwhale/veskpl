@@ -6,7 +6,7 @@
   "scripts": {
     "admin": "node ./src/server/admin/cli.ts",
     "build": "astro build",
-    "check": "tsx scripts/ci/utm-convention-check.ts && npm run lint && npm run format && npm run typecheck && npm run security && node scripts/ci/app-build.mjs",
+    "check": "tsx scripts/ci/utm-convention-check.ts && npm run lint && npm run format && npm run typecheck && npm run security && node scripts/ci/app-build.mjs --fresh && node scripts/ci/security-gates.mjs --built-html",
     "report:sources": "node ./src/server/admin/cli.ts report sources",
     "prebuild": "tsx scripts/ci/partner-announcements-check.ts && tsx scripts/ci/weekly-notes-check.ts && tsx scripts/ci/seo-build-check.ts --sitemap",
     "postbuild": "tsx scripts/ci/seo-build-check.ts --check",

@@ -172,14 +172,11 @@ test('the footer copy keeps the permanent URLs in Company and the legal row', as
   ]);
   assert.equal(
     layoutCopy.footerBoilerplate,
-    'Valstara sells digital goods with a guarantee.',
+    'Peer-to-peer CS2 skins marketplace.',
   );
-  assert.equal(layoutCopy.supportEmail, 'support@valstara.com');
+  assert.equal(Object.hasOwn(layoutCopy, 'supportEmail'), false);
   assert.equal(layoutCopy.contactHeading, 'Contact');
-  assert.equal(
-    layoutCopy.legalLine,
-    'Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong.',
-  );
+  assert.equal(Object.hasOwn(layoutCopy, 'legalLine'), false);
   assert.match(source, /skipToContent:\s*'[^']+'/u);
 });
 
@@ -216,7 +213,7 @@ test('header and footer copy stays within the E11.5 copy budget', async () => {
   ]) {
     assert.ok(words(label) <= 15, label);
   }
-  assert.ok(words(layoutCopy.legalLine) <= 20);
+  assert.equal(layoutCopy.legalLine, undefined);
 });
 
 test('the English header Join label fits inside the fixed-width button', async () => {

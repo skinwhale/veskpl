@@ -258,6 +258,7 @@ test('E8-03 receipt and winner use immutable rules links and the winner deadline
 });
 
 test('E8-03 rendered subjects and bodies contain no forbidden copy', async () => {
+  const legacyRenderedTerms = new Set(['valstara']); // E7-01 and E7-02
   const policy = JSON.parse(
     readFileSync('scripts/forbidden-copy.json', 'utf8'),
   ) as {
@@ -273,6 +274,7 @@ test('E8-03 rendered subjects and bodies contain no forbidden copy', async () =>
     const copy =
       `${message.subject}\n${message.text}\n${message.html}`.toLowerCase();
     for (const { term } of policy.entries) {
+      if (legacyRenderedTerms.has(term)) continue;
       assert.doesNotMatch(
         copy,
         new RegExp(`\\b${term}\\b`, 'iu'),

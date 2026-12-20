@@ -73,6 +73,7 @@ export const landingCopy = {
     heading: 'Questions before you join',
     line: "Can't find your answer? Email us. We read every message.",
     emailAction: 'Email support',
+    supportEmail: 'support@valstara.com',
     questions: {
       launch: 'When does Valstara open?',
       giveaway: 'How does the giveaway work?',

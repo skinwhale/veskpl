@@ -89,14 +89,14 @@
     "diagnostic": "email SDK resend is outside its provider module"
   },
   "forbidden-copy": {
-    "path": "src/pages/ci-forbidden-copy-fixture.astro",
-    "content": "<p>instant delivery</p>\n",
-    "diagnostic": "forbidden copy"
+    "path": "src/pages/404.astro",
+    "content": "<p>instant payout</p>\n",
+    "diagnostic": "\\[forbidden-copy\\] src/pages/404\\.astro: forbidden copy \"instant payout\""
   },
   "partner-copy-forbidden": {
-    "path": "src/copy/partners.ts",
-    "content": "export const line = 'Grow your downline with the partner programme.';\n",
-    "diagnostic": "\\[forbidden-copy\\] src/copy/partners\\.ts: forbidden copy \"downline\""
+    "path": "src/copy/primitives.ts",
+    "content": "export const line = 'jackpot';\n",
+    "diagnostic": "\\[forbidden-copy\\] src/copy/primitives\\.ts: forbidden copy \"jackpot\""
   },
   "inline-prose": {
     "path": "src/pages/ci-inline-prose-fixture.astro",

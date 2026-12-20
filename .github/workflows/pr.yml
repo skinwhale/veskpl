@@ -123,6 +123,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: node scripts/ci/security-gates.mjs --built-html
 
   # Merges the shard reports, proves every test file ran exactly once, and
   # applies the changed-line gate to the whole suite's coverage.

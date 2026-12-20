@@ -574,7 +574,7 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   assert.equal(valid.headers.get('cache-control'), 'private, no-store');
   assert.equal(valid.headers.get('x-robots-tag'), 'noindex');
   const html = await valid.text();
-  assert.match(visibleText(html), /https:\/\/valstara\.com\/r\/DASHBARDX2345/u);
+  assert.match(visibleText(html), /https:\/\/velskins\.com\/r\/DASHBARDX2345/u);
   assert.match(visibleText(html), /fixture-v1/u);
   assert.match(
     visibleText(html),

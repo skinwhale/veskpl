@@ -81,6 +81,7 @@ Recorded at the copy (2026-12-15, `../00-valstara-prelaunch-review.md` §2): lin
 E2-08 retired the storefront checklist, route disposition, stylesheet transfer and legacy attribution export checks with their fixtures (CI-210).
 E2-03 retired the storefront access-window and referral coupon-ladder checks with their fixtures (CI-035 and CI-027).
 E2-07 retired the translation checks, reviewed translation fixtures and English source-header records (CI-121).
+E3-04 retired the English never-use fixture in favour of reconciling the policy against the live copy rules (CI-215).
 
 The test inputs below record copied behaviour from `7b80e2a`. The named owner removes each fixture when it changes or removes that behaviour. E10-05 requires the fixture directory to be empty or absent.
 
@@ -88,7 +89,6 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 |---|---|---|
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
 | `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `docs/brand/tokens.md`, E3-02 (CI-131, retired `brand-typography.txt`) |
-| `docs/brand/copy-rules.md` English never-use table | `copy-layer.test.mjs` | `forbidden-english-copy.txt`, E3-04 (CI-215, forbidden-copy policy replacement) |
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
 | `docs/api/README.md` signup error codes and `docs/data/model.md` DSR export inventory | `signup-route.test.ts`, `dsr.test.ts` | `signup-error-codes.txt` and `subject-export-inventory.txt`, E4-02 (session-authenticated e-mail step and DSR extension) |
 | `docs/prerequisites/p4-rules-page-draft.md`, `docs/ops/launch-cutover.md` rules revisions and `docs/architecture/adr/026-global-giveaway-hong-kong-law.md` prize limits | `giveaway-rules.test.ts`, `e11-07-port-checklist.test.ts`, `e11-04-claims-audit.test.mjs` | `giveaway-approved-rules.txt`, `giveaway-cutover-versions.txt`, `giveaway-prize-limits.txt`, E4-07 (copies of the rules content and claims it replaces) |
