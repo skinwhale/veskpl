@@ -28,7 +28,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | REMOVE | PL-OQ-13: no age question (2026-12-20) | [OQ PL-OQ-13] | E2-05 |
 | CI-013 | Language field in the signup form | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
 | CI-014 | Signed `?ref=` hidden field | CHANGE | Carried through the OpenID round trip in signed state; no client-side attribution | [main: specs/referrals-partners-campaigns §2] | E4-05 |
-| CI-223 | Thin verification path named after a Valstara ticket (`src/server/e1-11/verify.ts`, `test/e1-11*.test.*`) | CHANGE | Folded into `src/server/verification/` or removed; no module named after a ticket | Standards (naming) | E4-02 |
+| CI-223 | Thin verification path named after a Valstara ticket (`src/server/e1-11/verify.ts`, its unused copy `src/copy/e1-11.ts`, `test/e1-11*.test.*`) | CHANGE | Folded into `src/server/verification/` or removed; no module named after a ticket | Standards (naming) | E4-02 |
 | CI-015 | "Verify the exact URL: velskins.com" and "We will never ask for your Steam API key." on sign-in | NEW | Required phrases | [BG §2.5, §6.8], [main: brand/copy-rules §2] | E3-04, E4-01, E5-02 |
 
 ### 1.2 Referrals
