@@ -89,9 +89,9 @@ const selectors = {
 // pads 24px). So at 1440 the actions and the icon in the second are read
 // from the canvas rendered with that primitive, in the canvas's placement.
 // Below 48rem the primitive is the drawn 44px, so 390 is the canvas's.
-// E3-02 re-read the text-dependent notice and error, button, spinner,
-// success heading and tile, and success action boxes on the approved fonts.
-// All other boxes use the earlier reading.
+// E3-02 re-read the notice text, error icon, busy input, button and
+// spinner, success heading, tile and tile icon, and resend button and icon
+// on the approved fonts. All other boxes use the earlier reading.
 const frames = {
   1440: {
     '01': {
