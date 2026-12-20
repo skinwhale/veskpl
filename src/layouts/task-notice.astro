@@ -46,15 +46,15 @@ const icons: Record<Props['tone'], IconName> = {
     align-items: flex-start;
     margin-block-start: var(--space-3);
     padding: var(--space-2);
-    color: var(--ink);
-    background-color: var(--surface);
+    color: var(--bone-50);
+    background-color: var(--ink-800);
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-1);
   }
 
   .task-card__notice p {
     margin: 0;
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
@@ -64,7 +64,7 @@ const icons: Record<Props['tone'], IconName> = {
 
   .task-card__notice :global(.task-card__notice-icon) {
     flex: none;
-    color: var(--ink-600);
+    color: var(--ash-300);
   }
 
   .task-card__notice[data-tone='error'] {
@@ -72,19 +72,19 @@ const icons: Record<Props['tone'], IconName> = {
   }
 
   .task-card__notice[data-tone='error'] :global(.task-card__notice-icon) {
-    color: var(--error);
+    color: var(--rose-400);
   }
 
   .task-card__notice[data-tone='success'] {
-    background-color: var(--success-tint);
+    background-color: var(--teal-400-alpha-28);
   }
 
   .task-card__notice[data-tone='success'] :global(.task-card__notice-icon) {
-    color: var(--success-icon);
+    color: var(--teal-400);
   }
 
   .task-card__notice[data-tone='info'] {
-    background-color: var(--wash);
+    background-color: var(--bone-50-alpha-06);
     box-shadow: none;
   }
 

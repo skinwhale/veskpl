@@ -306,7 +306,7 @@ test('the midnight footer carries Company and the legal row', async () => {
       'Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong.',
     );
     const tokens = await tokenStyles(page, {
-      backgroundColor: 'var(--midnight)',
+      backgroundColor: 'var(--ink-900)',
     });
     assert.equal(
       await footer.evaluate(
@@ -764,8 +764,8 @@ test('the fixed header follows the redesign grid at every frame width in both th
         near(menuButton.y + menuButton.height / 2, height / 2, label);
       }
       const colour = await tokenStyles(page, {
-        backgroundColor: 'var(--paper)',
-        color: 'var(--line)',
+        backgroundColor: 'var(--ink-900)',
+        color: 'var(--ink-600)',
       });
       assert.deepEqual(
         await header.evaluate((element) => {
@@ -984,9 +984,9 @@ test('the skip link is above the viewport at rest, and a raised surface with a c
     const focused = await skipLink.evaluate((element) => {
       const style = globalThis.getComputedStyle(element);
       const probe = globalThis.document.createElement('span');
-      probe.style.color = 'var(--ink)';
-      probe.style.backgroundColor = 'var(--surface)';
-      probe.style.outlineColor = 'var(--coral)';
+      probe.style.color = 'var(--bone-50)';
+      probe.style.backgroundColor = 'var(--ink-800)';
+      probe.style.outlineColor = 'var(--crimson-rose-400)';
       probe.style.boxShadow = 'var(--shadow-2), var(--edge)';
       globalThis.document.body.append(probe);
       const expected = globalThis.getComputedStyle(probe);
@@ -1091,9 +1091,9 @@ test('section links fill on hover and press with no underline, and the transitio
     );
     const tokens = await tokenStyles(page, {
       animationTimingFunction: 'var(--ease-out)',
-      backgroundColor: 'var(--wash)',
-      color: 'var(--ink)',
-      outlineColor: 'var(--wash-strong)',
+      backgroundColor: 'var(--bone-50-alpha-06)',
+      color: 'var(--bone-50)',
+      outlineColor: 'var(--bone-50-alpha-10)',
     });
     const link = page.locator('.site-nav__links a').first();
     const rest = await link.evaluate(shellLinkState);
@@ -1150,8 +1150,8 @@ test('section links take the coral focus outline and the ink text', async () => 
   for (const colorScheme of ['light', 'dark']) {
     const { context, page } = await openSettled(1440, colorScheme);
     const tokens = await tokenStyles(page, {
-      color: 'var(--ink)',
-      outlineColor: 'var(--coral)',
+      color: 'var(--bone-50)',
+      outlineColor: 'var(--crimson-rose-400)',
     });
     const link = page.locator('.site-nav__links a').first();
     // The skip link, the wordmark, then the first section link.
@@ -1185,9 +1185,9 @@ test('footer links change colour on hover, and the transition stops under reduce
     );
     const tokens = await tokenStyles(page, {
       animationTimingFunction: 'var(--ease-out)',
-      color: 'var(--on-midnight-600)',
-      outlineColor: 'var(--on-midnight)',
-      textDecorationColor: 'var(--coral-lift)',
+      color: 'var(--bone-50-alpha-74)',
+      outlineColor: 'var(--bone-50)',
+      textDecorationColor: 'var(--crimson-rose-400)',
     });
     for (const selector of ['.footer-links a', '.site-footer__contact']) {
       const link = page.locator(selector).first();
@@ -1239,8 +1239,8 @@ test('footer links take the coral-lift focus outline and the on-midnight text', 
   for (const colorScheme of ['light', 'dark']) {
     const { context, page } = await openSettled(1440, colorScheme);
     const tokens = await tokenStyles(page, {
-      color: 'var(--on-midnight)',
-      outlineColor: 'var(--coral-lift)',
+      color: 'var(--bone-50)',
+      outlineColor: 'var(--crimson-rose-400)',
     });
     // D-102: the legal row follows Company, with Contact last in Company.
     for (const name of [

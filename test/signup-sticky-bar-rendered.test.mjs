@@ -480,17 +480,17 @@ function resolveTokens(page) {
       return getComputedStyle(probe).color;
     };
     const tokens = {
-      ink: colour('ink'),
-      ink600: colour('ink-600'),
-      paper: colour('paper'),
+      ink: colour('bone-50'),
+      ash300: colour('ash-300'),
+      paper: colour('ink-900'),
       buttonTone: colour('button-tone'),
-      coral: colour('coral'),
-      coralTint: colour('coral-tint'),
-      onCoral: colour('on-coral'),
-      successIcon: colour('success-icon'),
-      error: colour('error'),
-      errorText: colour('error-text'),
-      line: colour('line'),
+      coral: colour('crimson-600'),
+      coralTint: colour('bone-50-alpha-16'),
+      onCoral: colour('bone-50'),
+      successIcon: colour('teal-400'),
+      error: colour('rose-400'),
+      errorText: colour('bone-50'),
+      line: colour('ink-600'),
     };
     probe.remove();
     return tokens;
@@ -704,7 +704,7 @@ test('frame 2, scrolled past the hero: the bar slides in as drawn and the page r
       );
       assert.equal(css.input.font, '16px/24px 400', `${where}: field 16/24`);
       const micro = await assertMicroline(page, where);
-      assert.equal(micro.color, tokens.ink600, `${where}: microline ink-600`);
+      assert.equal(micro.color, tokens.ash300, `${where}: microline ink-600`);
       // The page gains bottom padding equal to the bar's height.
       const reserved = await page.evaluate(() =>
         Number.parseFloat(
@@ -950,7 +950,7 @@ test('frame 5, submitting: the button is disabled with the spinner and the in-fl
       const { tokens, css } = await assertBarStyle(page, where);
       assert.equal(css.button.disabled, true, `${where}: disabled`);
       assert.equal(css.button.background, tokens.coralTint, `${where}: tint`);
-      assert.equal(css.button.color, tokens.ink600, `${where}: ink-600 label`);
+      assert.equal(css.button.color, tokens.ash300, `${where}: ink-600 label`);
       assert.equal(
         await page.locator(selectors.button).textContent(),
         signupFormCopy.submitting,
@@ -995,7 +995,7 @@ test('frame 6, success: the bar collapses to one status row with no position, co
       assert.equal(css.done.color, tokens.ink, `${where}: ink`);
       // E11.5-11m named rewrite (founder-authorised 2026-11-07): the final
       // canvas draws the check-circle (Sticky.dc.html frame 6), replacing the
-      // wireframe's mail icon (founder decision 2026-10-29), in --success-icon.
+      // wireframe's mail icon (founder decision 2026-10-29), in --teal-400.
       assert.match(
         await page.locator(selectors.doneIcon).getAttribute('class'),
         /\bicon--check-circle\b/u,

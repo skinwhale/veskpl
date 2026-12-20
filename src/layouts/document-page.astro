@@ -136,7 +136,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
   }
 
   .document {
-    color: var(--ink);
+    color: var(--bone-50);
     font-family: var(--font-sans);
     font-size: var(--step-2);
     line-height: var(--leading-2);
@@ -159,8 +159,8 @@ const hasAside = kind === 'partners' || contents.length > 0;
   .document__main::before {
     grid-row: 1 / 4;
     grid-column: 1 / -1;
-    background-color: var(--surface);
-    box-shadow: 0 0 0 var(--bleed) var(--surface);
+    background-color: var(--ink-800);
+    box-shadow: 0 0 0 var(--bleed) var(--ink-800);
     clip-path: inset(0 calc(-1 * var(--bleed)));
     content: '';
   }
@@ -174,14 +174,14 @@ const hasAside = kind === 'partners' || contents.length > 0;
     max-inline-size: calc(var(--space-10) * 9.4);
   }
 
-  /* The eyebrow: 14/20 600 ink-600 after a 16 × 2 coral rule. */
+  /* The eyebrow: 14/20 600 ink-600 after a 16 × 2 rule. */
   .document__eyebrow {
     display: flex;
     gap: var(--space-1);
     align-items: center;
     grid-row: 1;
     padding-block-start: var(--space-5);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-1);
@@ -191,7 +191,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     flex: none;
     inline-size: var(--space-2);
     block-size: var(--border-strong);
-    background-color: var(--coral);
+    background-color: var(--ash-300);
     border-radius: var(--radius-link);
     content: '';
   }
@@ -211,7 +211,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
   .document__prose > h1:first-child {
     grid-row: 2;
     margin-block-start: var(--space-1-5);
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-5);
     font-weight: var(--weight-bold);
     line-height: var(--leading-5);
@@ -224,7 +224,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     max-inline-size: var(--measure);
     margin-block-start: var(--space-1-5);
     padding-block-end: var(--space-5);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
@@ -277,14 +277,14 @@ const hasAside = kind === 'partners' || contents.length > 0;
     position: relative;
   }
 
-  /* A 6px coral dot for bullets, a mono figure for numbered items. */
+  /* A 6px dot for bullets, a mono figure for numbered items. */
   .document__prose ul > li::before {
     position: absolute;
     inset-block-start: calc(var(--space-2-5) / 2);
     inset-inline-start: calc(-1 * var(--space-2-5));
     inline-size: var(--space-0-75);
     block-size: var(--space-0-75);
-    background-color: var(--coral);
+    background-color: var(--ash-300);
     border-radius: var(--radius-pill);
     content: '';
   }
@@ -301,7 +301,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     position: absolute;
     inset-block-start: var(--space-0);
     inset-inline-start: calc(-1 * var(--space-3));
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-family: var(--font-mono);
     font-size: var(--step-1);
     font-weight: var(--weight-semibold);
@@ -316,7 +316,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     padding: var(--border-thin) var(--space-0-75);
     font-family: var(--font-mono);
     font-size: var(--step-1);
-    background-color: var(--wash-strong);
+    background-color: var(--bone-50-alpha-10);
     border-radius: var(--radius-check);
     overflow-wrap: anywhere;
   }
@@ -324,8 +324,8 @@ const hasAside = kind === 'partners' || contents.length > 0;
   .document__prose blockquote {
     margin-inline: 0;
     padding: var(--space-2) var(--space-3);
-    color: var(--ink);
-    background-color: var(--wash);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-06);
     border-radius: var(--radius-control);
   }
 
@@ -336,17 +336,17 @@ const hasAside = kind === 'partners' || contents.length > 0;
     align-items: center;
     min-block-size: var(--tap-min);
     min-inline-size: var(--tap-min);
-    color: var(--ink);
+    color: var(--bone-50);
     font-weight: var(--weight-medium);
     text-decoration-line: underline;
-    text-decoration-color: var(--coral);
+    text-decoration-color: var(--crimson-rose-400);
     text-decoration-thickness: var(--underline-thickness);
     text-underline-offset: var(--underline-offset);
     overflow-wrap: anywhere;
   }
 
   .document__prose a:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -366,7 +366,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     overflow-x: auto;
     font-size: var(--step-1);
     line-height: var(--leading-1);
-    background-color: var(--surface);
+    background-color: var(--ink-800);
     border-radius: var(--radius-control);
     box-shadow: var(--inset-line), var(--shadow-1);
     border-spacing: 0;
@@ -401,19 +401,19 @@ const hasAside = kind === 'partners' || contents.length > 0;
   }
 
   .document__prose thead tr {
-    background-color: var(--well);
-    border-block-end: var(--border-thin) solid var(--line);
+    background-color: var(--ink-900);
+    border-block-end: var(--border-thin) solid var(--ink-600);
     border-start-start-radius: var(--radius-control);
     border-start-end-radius: var(--radius-control);
   }
 
   .document__prose th {
-    color: var(--ink);
+    color: var(--bone-50);
     font-weight: var(--weight-semibold);
   }
 
   .document__prose tbody tr + tr {
-    border-block-start: var(--border-thin) solid var(--line);
+    border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
   .document__prose td:first-child {
@@ -435,7 +435,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
   }
 
   .document__prose table:has(thead th:empty) td:first-child {
-    color: var(--ink-600);
+    color: var(--ash-300);
   }
 
   .document__prose table:has(thead th:empty) td:last-child {
@@ -452,14 +452,14 @@ const hasAside = kind === 'partners' || contents.length > 0;
     display: flex;
     flex-direction: column;
     padding: var(--space-3);
-    background-color: var(--surface);
+    background-color: var(--ink-800);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-1);
   }
 
   .document__card-heading {
     margin: 0;
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-3);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-3);
@@ -479,7 +479,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
   .document__card-body {
     margin: 0;
     margin-block-start: var(--space-1-5);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-wrap: pretty;
@@ -512,7 +512,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     align-items: center;
     min-block-size: var(--tap-min);
     padding: var(--space-1) var(--space-1-5);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-decoration-line: underline;
@@ -526,14 +526,14 @@ const hasAside = kind === 'partners' || contents.length > 0;
   }
 
   .document__contents a:hover {
-    color: var(--ink);
-    text-decoration-color: var(--coral);
-    background-color: var(--wash);
+    color: var(--bone-50);
+    text-decoration-color: var(--crimson-rose-400);
+    background-color: var(--bone-50-alpha-06);
   }
 
   .document__contents a:focus-visible {
-    color: var(--ink);
-    outline: var(--focus-width) solid var(--coral);
+    color: var(--bone-50);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--space-0);
   }
 
@@ -544,13 +544,13 @@ const hasAside = kind === 'partners' || contents.length > 0;
     gap: var(--space-1-5);
     align-items: flex-start;
     padding-block: var(--space-2);
-    color: var(--ink);
+    color: var(--bone-50);
     font-family: var(--font-sans);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
-    background-color: var(--coral-tint);
-    box-shadow: 0 0 0 var(--bleed) var(--coral-tint);
+    background-color: var(--bone-50-alpha-16);
+    box-shadow: 0 0 0 var(--bleed) var(--bone-50-alpha-16);
     clip-path: inset(0 calc(-1 * var(--bleed)));
   }
 
@@ -567,17 +567,17 @@ const hasAside = kind === 'partners' || contents.length > 0;
     display: inline-flex;
     align-items: center;
     min-block-size: var(--tap-min);
-    color: var(--ink);
+    color: var(--bone-50);
     font-weight: var(--weight-medium);
     text-decoration-line: underline;
-    text-decoration-color: var(--coral);
+    text-decoration-color: var(--crimson-rose-400);
     text-decoration-thickness: var(--underline-thickness);
     text-underline-offset: var(--underline-offset);
     overflow-wrap: anywhere;
   }
 
   .rules-archived-notice a:focus-visible {
-    outline: var(--focus-width) solid var(--ink);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -676,7 +676,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     }
 
     .document__prose table:has(:is(td, th):nth-child(3)) td:not(:first-child) {
-      color: var(--ink-600);
+      color: var(--ash-300);
     }
 
     .document__prose table:has(:is(td, th):nth-child(3)) th {
@@ -819,7 +819,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
     .document--contents-left
       .document__main[data-document-aside]
       .document__card-heading {
-      color: var(--ink-600);
+      color: var(--ash-300);
       font-size: var(--step-1);
       line-height: var(--leading-1);
     }

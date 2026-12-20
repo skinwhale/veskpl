@@ -1046,13 +1046,13 @@ const referralParts =
     justify-content: center;
     inline-size: var(--tile-size);
     block-size: var(--tile-size);
-    color: var(--ink);
-    background-color: var(--coral-tint);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-16);
     border-radius: var(--radius-control);
   }
 
   .member-tile--neutral {
-    background-color: var(--wash);
+    background-color: var(--bone-50-alpha-06);
   }
 
   .member-tile--task {
@@ -1072,11 +1072,11 @@ const referralParts =
     gap: var(--space-1-5);
     align-items: flex-start;
     padding: var(--space-2);
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
-    background-color: var(--surface);
+    background-color: var(--ink-800);
     border-radius: var(--radius-control);
     box-shadow: var(--inset-line), var(--edge);
   }
@@ -1087,17 +1087,17 @@ const referralParts =
 
   .member-notice :global(.icon) {
     flex: none;
-    color: var(--ink-600);
+    color: var(--ash-300);
   }
 
   .member-notice--info {
-    background-color: var(--wash);
+    background-color: var(--bone-50-alpha-06);
     box-shadow: none;
   }
 
   .member-notice--success :global(.icon),
   .member-result[data-result='success'] :global(.member-result__icon--success) {
-    color: var(--success-icon);
+    color: var(--teal-400);
   }
 
   .member-notice--error,
@@ -1107,7 +1107,7 @@ const referralParts =
 
   .member-notice--error :global(.icon),
   .member-result[data-result='error'] :global(.member-result__icon--error) {
-    color: var(--error);
+    color: var(--rose-400);
   }
 
   @media (forced-colors: active) {
@@ -1141,7 +1141,7 @@ const referralParts =
   }
 
   .member-result:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -1187,7 +1187,7 @@ const referralParts =
 
   .member-task__line {
     margin-block-start: var(--space-2);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
@@ -1238,7 +1238,7 @@ const referralParts =
   }
 
   .member-head p {
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
@@ -1265,12 +1265,12 @@ const referralParts =
     gap: var(--space-1);
     min-inline-size: 0;
     padding: var(--space-2);
-    background-color: var(--well);
+    background-color: var(--ink-900);
     border-radius: var(--radius-control);
   }
 
   .member-fact dt {
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-0);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-0);
@@ -1288,11 +1288,11 @@ const referralParts =
   }
 
   .member-fact dd :global(.icon) {
-    color: var(--success-icon);
+    color: var(--teal-400);
   }
 
   .member-fact .member-fact__muted {
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
@@ -1321,20 +1321,20 @@ const referralParts =
     min-inline-size: 0;
     min-block-size: var(--control-height);
     padding: var(--space-1-75) var(--space-2);
-    color: var(--ink);
+    color: var(--bone-50);
     font-family: var(--font-mono);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
     overflow-wrap: anywhere;
-    background-color: var(--well);
+    background-color: var(--ink-900);
     border-radius: var(--radius-control);
     box-shadow: var(--inset-line);
     user-select: all;
   }
 
   .member-linkbox[data-selected='true'] {
-    background-color: var(--wash-strong);
+    background-color: var(--bone-50-alpha-10);
     box-shadow: var(--inset-selected);
   }
 
@@ -1379,14 +1379,14 @@ const referralParts =
     align-items: center;
     min-block-size: var(--space-3);
     margin-block-start: var(--space-1);
-    color: var(--ink);
+    color: var(--bone-50);
     font-size: var(--step-1);
     font-weight: var(--weight-medium);
     line-height: var(--leading-1);
   }
 
   .member-copy-result :global(.icon) {
-    color: var(--ink-600);
+    color: var(--ash-300);
   }
 
   .member-share:has(.button) {
@@ -1401,7 +1401,7 @@ const referralParts =
   .member-pref + .member-pref {
     margin-block-start: var(--space-3);
     padding-block-start: var(--space-3);
-    border-block-start: var(--border-thin) solid var(--line);
+    border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
   .member-marketing h3,
@@ -1416,7 +1416,7 @@ const referralParts =
   .member-giveaway__body,
   .member-giveaway__rules,
   .member-marketing__paused {
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-wrap: pretty;
@@ -1466,7 +1466,7 @@ const referralParts =
   }
 
   .member-pref-switch p {
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-wrap: pretty;
@@ -1523,7 +1523,7 @@ const referralParts =
     position: relative;
     inline-size: var(--tap-min);
     block-size: var(--space-3);
-    background-color: var(--surface);
+    background-color: var(--ink-800);
     border-radius: var(--radius-pill);
     box-shadow: var(--inset-field);
     transition-property: background-color, box-shadow;
@@ -1540,8 +1540,8 @@ const referralParts =
     justify-content: center;
     inline-size: var(--space-2);
     block-size: var(--space-2);
-    color: var(--ink);
-    background-color: var(--ink-600);
+    color: var(--bone-50);
+    background-color: var(--ash-300);
     border-radius: var(--radius-pill);
     transition-property: transform, background-color;
     transition-duration: var(--duration-base);
@@ -1563,12 +1563,12 @@ const referralParts =
   }
 
   .member-switch[data-switch-state='on'] .member-switch__track {
-    background-color: var(--ink);
+    background-color: var(--ink-700);
     box-shadow: var(--inset-selected);
   }
 
   .member-switch[data-switch-state='on'] .member-switch__knob {
-    background-color: var(--surface);
+    background-color: var(--ink-800);
     transform: translateX(var(--space-2-5));
   }
 
@@ -1581,7 +1581,7 @@ const referralParts =
   }
 
   .member-switch:focus-visible .member-switch__track {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
   }
 
@@ -1624,7 +1624,7 @@ const referralParts =
   }
 
   .member-data-links li + li {
-    border-block-start: var(--border-thin) solid var(--line);
+    border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
   .member-data-links a {
@@ -1634,32 +1634,32 @@ const referralParts =
     align-items: center;
     min-block-size: var(--space-7);
     padding-block: var(--space-1);
-    color: var(--ink);
+    color: var(--bone-50);
     font-weight: var(--weight-medium);
     text-decoration: none;
   }
 
   .member-data-links a :global(.member-arrow) {
     margin-inline-start: auto;
-    color: var(--ink-600);
+    color: var(--ash-300);
     transition-property: transform, color;
     transition-duration: var(--duration-fast);
     transition-timing-function: var(--ease-out);
   }
 
   .member-data-links a:hover :global(.member-arrow) {
-    color: var(--ink);
+    color: var(--bone-50);
   }
 
   .member-data-links a:hover .member-data-links__label {
     text-decoration: underline;
-    text-decoration-color: var(--coral);
+    text-decoration-color: var(--crimson-rose-400);
     text-decoration-thickness: var(--underline-thickness);
     text-underline-offset: var(--underline-offset);
   }
 
   .member-data-links a:focus-visible {
-    outline: var(--focus-width) solid var(--coral);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
     border-radius: var(--radius-control);
   }
@@ -1671,12 +1671,12 @@ const referralParts =
     gap: var(--space-2);
     margin-block-start: var(--space-5);
     padding-block-start: var(--space-3);
-    border-block-start: var(--border-thin) solid var(--line);
+    border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
   .member-leave__text p {
     margin-block-start: var(--space-0-5);
-    color: var(--ink-600);
+    color: var(--ash-300);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-wrap: pretty;

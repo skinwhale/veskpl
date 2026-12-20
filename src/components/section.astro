@@ -40,14 +40,14 @@ const { class: className, variant = 'default', ...attributes } = Astro.props;
   */
   .section {
     margin-block-start: var(--section-gap);
-    color: var(--ink);
+    color: var(--bone-50);
     font-family: var(--font-sans);
   }
 
   .section--midnight {
     padding-block: var(--section-gap);
-    color: var(--on-midnight);
-    background-color: var(--midnight);
+    color: var(--bone-50);
+    background-color: var(--ink-900);
   }
 
   /* Section headings are left-aligned, never centred (identity §6.1, §7.3). */
@@ -75,7 +75,7 @@ const { class: className, variant = 'default', ...attributes } = Astro.props;
   }
 
   .section:not(.section--midnight) .section__heading :global(p) {
-    color: var(--ink-600);
+    color: var(--ash-300);
   }
 
   @media (min-width: 48rem) {
