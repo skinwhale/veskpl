@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -8,7 +19,7 @@ import test, { after, before } from 'node:test';
 import axe from 'axe-core';
 import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
-import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { ensureAppBuild, inputPaths } from '../scripts/ci/app-build.mjs';
 import { checkShellLayout } from '../scripts/design/layout-checks.mjs';
 import {
   containerOwnerArguments,
@@ -20,11 +31,10 @@ const execFileAsync = promisify(execFile);
 const browserContainer = `velskins-layout-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
+const projectRoot = fileURLToPath(new URL('../', import.meta.url));
+const contactEmail = 'support@example.test';
 const permanentFooterUrls = ['/terms', '/privacy'];
-const company = [
-  ['/partners', 'Partners'],
-  ['mailto:support@valstara.com', 'Contact'],
-];
+const company = [['/partners', 'Partners']];
 const legal = [
   ['/privacy', 'Privacy'],
   ['/terms', 'Terms'],
@@ -40,6 +50,9 @@ const sectionLinks = [
 ];
 
 let app;
+let contactApp;
+let contactRoot;
+let contactOrigin;
 let browser;
 let browserOrigin;
 let browserServerEndpoint;
@@ -115,25 +128,52 @@ before(async () => {
   await ensureAppBuild();
   // A reserved port below the kernel's ephemeral range; only a lost bind
   // race is retried (test/helpers/listen-port.mjs).
-  app = await startAppServer({
-    label: 'Layout rendered-page test',
-    env: () => ({
-      ADMIN_CREDENTIAL: 'layout-rendered-admin-credential-32-chars',
-      ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-      DATABASE_URL:
-        'postgresql://unused:unused@127.0.0.1:55432/unused-layout-test',
-      HOST: '0.0.0.0',
-      IP_PREFIX_PEPPER: 'layout-rendered-page-prefix-pepper',
-      REFERRAL_SIGNING_SECRET: 'layout-rendered-page-referral-secret',
-      RESEND_API_KEY: 'layout-rendered-page-resend-key',
-      RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
-      RESEND_KEY_MODE: 'test',
-      RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
-      RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: 'send.valstara.com',
-      TURNSTILE_SECRET_KEY: 'layout-rendered-page-turnstile-secret',
-    }),
+  const env = () => ({
+    ADMIN_CREDENTIAL: 'layout-rendered-admin-credential-32-chars',
+    ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+    DATABASE_URL:
+      'postgresql://unused:unused@127.0.0.1:55432/unused-layout-test',
+    HOST: '0.0.0.0',
+    IP_PREFIX_PEPPER: 'layout-rendered-page-prefix-pepper',
+    REFERRAL_SIGNING_SECRET: 'layout-rendered-page-referral-secret',
+    RESEND_API_KEY: 'layout-rendered-page-resend-key',
+    RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
+    RESEND_KEY_MODE: 'test',
+    RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
+    RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
+    RESEND_SENDING_DOMAIN: 'send.valstara.com',
+    TURNSTILE_SECRET_KEY: 'layout-rendered-page-turnstile-secret',
   });
+  app = await startAppServer({ label: 'Layout rendered-page test', env });
+  contactRoot = await mkdtemp(join(tmpdir(), 'velskins-layout-contact-'));
+  const { stdout } = await execFileAsync(
+    'git',
+    ['ls-files', '-z', '--', ...inputPaths],
+    { cwd: projectRoot },
+  );
+  for (const path of stdout.split('\0').filter(Boolean)) {
+    const target = join(contactRoot, path);
+    await mkdir(dirname(target), { recursive: true });
+    await copyFile(join(projectRoot, path), target);
+  }
+  await symlink(
+    join(projectRoot, 'node_modules'),
+    join(contactRoot, 'node_modules'),
+  );
+  const configPath = join(contactRoot, 'config/campaign.json');
+  const campaign = JSON.parse(await readFile(configPath, 'utf8'));
+  campaign.contact.email = contactEmail;
+  await writeFile(configPath, JSON.stringify(campaign));
+  await execFileAsync('npm', ['run', 'build'], {
+    cwd: contactRoot,
+    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
+  });
+  contactApp = await startAppServer({
+    label: 'Layout configured Contact test',
+    cwd: contactRoot,
+    env,
+  });
+  contactOrigin = `http://host.docker.internal:${contactApp.port}`;
   browserOrigin = `http://host.docker.internal:${app.port}`;
   browserServerEndpoint = await startBrowserServer();
   browser = await connectBrowser(browserServerEndpoint);
@@ -155,7 +195,8 @@ after(async () => {
     browserServer.kill('SIGTERM');
     await browserServerExited;
   }
-  await app?.stop();
+  await Promise.all([app?.stop(), contactApp?.stop()]);
+  if (contactRoot) await rm(contactRoot, { recursive: true, force: true });
 });
 
 test('the shell exposes one main landmark and a skip link as the first focusable element', async () => {
@@ -290,21 +331,18 @@ test('the midnight footer carries Company and the legal row', async () => {
       legal,
     );
     assert.equal(
-      await footer.getByRole('link', { exact: true, name: 'Valstara' }).count(),
+      await footer.getByRole('link', { exact: true, name: 'Velskins' }).count(),
       1,
     );
     assert.equal(
       await footer.getByRole('link', { exact: true, name: 'Contact' }).count(),
-      1,
+      0,
     );
     assert.match(
       await footer.locator('.site-footer__legal-row p').textContent(),
-      /^© \d{4} 3NITY Digital Limited$/u,
+      /^© \d{4} Velskins$/u,
     );
-    assert.equal(
-      (await footer.locator('.site-footer__legal').textContent()).trim(),
-      'Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong.',
-    );
+    assert.equal(await footer.locator('.site-footer__legal').count(), 0);
     const tokens = await tokenStyles(page, {
       backgroundColor: 'var(--ink-900)',
     });
@@ -348,7 +386,7 @@ test('the header shows the correct controls and section links at each breakpoint
         assert.deepEqual(
           links,
           [
-            ['/', 'Valstara'],
+            ['/', 'Velskins'],
             ...(width >= 1024
               ? sectionLinks.map(([href, label]) => [`${prefix}${href}`, label])
               : []),
@@ -713,6 +751,7 @@ async function openSettled(
   colorScheme,
   path = '/',
   reducedMotion = 'reduce',
+  origin = browserOrigin,
 ) {
   const context = await browser.newContext({
     colorScheme,
@@ -721,9 +760,13 @@ async function openSettled(
   });
   const page = await context.newPage();
   await stubTurnstileScript(page);
-  await page.goto(`${browserOrigin}${path}`);
+  await page.goto(`${origin}${path}`);
   await page.evaluate(() => globalThis.document.fonts.ready);
   return { context, page };
+}
+
+function openWithContact(width, colorScheme, path, reducedMotion) {
+  return openSettled(width, colorScheme, path, reducedMotion, contactOrigin);
 }
 
 function containerEdges(width) {
@@ -846,7 +889,7 @@ test('the midnight footer follows the redesign grid at every width in both theme
 });
 
 test('every header and footer link reaches a real route, and footer targets are 44px at small widths', async () => {
-  const landing = await openSettled(390, 'light');
+  const landing = await openWithContact(390, 'light');
   const landingIds = await landing.page.evaluate(() =>
     [...globalThis.document.querySelectorAll('[id]')].map(
       (element) => element.id,
@@ -855,7 +898,7 @@ test('every header and footer link reaches a real route, and footer targets are 
   await landing.context.close();
 
   for (const path of ['/', '/verify', '/terms']) {
-    const { context, page } = await openSettled(1440, 'light', path);
+    const { context, page } = await openWithContact(1440, 'light', path);
     // The skip link targets the page's one main.
     assert.equal(
       await page.locator('a.skip-link').getAttribute('href'),
@@ -869,12 +912,19 @@ test('every header and footer link reaches a real route, and footer targets are 
         anchors.map((anchor) => anchor.getAttribute('href')),
       );
     assert.ok(hrefs.length >= 14, `${path}: ${hrefs.length} shell links`);
+    assert.equal(
+      await page
+        .getByRole('contentinfo')
+        .getByRole('link', { exact: true, name: 'Contact' })
+        .getAttribute('href'),
+      `mailto:${contactEmail}`,
+    );
     for (const href of hrefs) {
       if (href.startsWith('mailto:')) {
-        assert.equal(href, 'mailto:support@valstara.com', path);
+        assert.equal(href, `mailto:${contactEmail}`, path);
         continue;
       }
-      const target = new URL(href, `${browserOrigin}${path}`);
+      const target = new URL(href, `${contactOrigin}${path}`);
       if (target.hash !== '') {
         // Section anchors live on the landing page; elsewhere they lead back.
         assert.equal(target.pathname, '/', `${path}: ${href}`);
@@ -895,7 +945,7 @@ test('every header and footer link reaches a real route, and footer targets are 
 
   for (const width of [320, 360, 390]) {
     for (const colorScheme of ['light', 'dark']) {
-      const { context, page } = await openSettled(width, colorScheme);
+      const { context, page } = await openWithContact(width, colorScheme);
       const targets = await page
         .locator('body > footer a[href]')
         .evaluateAll((anchors) =>
@@ -1177,7 +1227,7 @@ test('section links take the coral focus outline and the ink text', async () => 
 
 test('footer links change colour on hover, and the transition stops under reduced motion', async () => {
   for (const colorScheme of ['light', 'dark']) {
-    const { context, page } = await openSettled(
+    const { context, page } = await openWithContact(
       1440,
       colorScheme,
       '/',
@@ -1218,7 +1268,7 @@ test('footer links change colour on hover, and the transition stops under reduce
     }
     await context.close();
 
-    const reduced = await openSettled(1440, colorScheme);
+    const reduced = await openWithContact(1440, colorScheme);
     for (const selector of ['.footer-links a', '.site-footer__contact']) {
       const still = reduced.page.locator(selector).first();
       await still.scrollIntoViewIfNeeded();
@@ -1237,7 +1287,7 @@ test('footer links change colour on hover, and the transition stops under reduce
 
 test('footer links take the coral-lift focus outline and the on-midnight text', async () => {
   for (const colorScheme of ['light', 'dark']) {
-    const { context, page } = await openSettled(1440, colorScheme);
+    const { context, page } = await openWithContact(1440, colorScheme);
     const tokens = await tokenStyles(page, {
       color: 'var(--bone-50)',
       outlineColor: 'var(--crimson-rose-400)',

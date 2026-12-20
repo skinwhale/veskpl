@@ -263,7 +263,7 @@ test('E11.8-03 a note that fails validation fails the build: the check runs befo
       ['A <b>bold</b> line.', /the note contains HTML/u],
       ['Hi {{ contact.FIRSTNAME }}.', /merge field/u],
       // A forbidden-copy term fails the build, not only the CI scan.
-      ['Unlimited savings for everyone.', /forbidden copy "unlimited"/u],
+      ['Jackpot savings for everyone.', /forbidden copy "jackpot"/u],
     ];
     for (const [source, expected] of cases) {
       await writeFile(join(folder, '2026-W51.md'), source);

@@ -1,12 +1,10 @@
-import { layoutCopy } from './layout.ts';
-
 export const emailCopy = {
   senderName: 'Valstara',
-  wordmark: layoutCopy.siteName,
-  // The site footer's §3.4 legal line and contact address, shared verbatim.
+  wordmark: 'Valstara',
   footer: {
-    legalLine: layoutCopy.legalLine,
-    supportEmail: layoutCopy.supportEmail,
+    legalLine:
+      'Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong.',
+    supportEmail: 'support@valstara.com',
   },
   seed: {
     subject: (marker: string) => `Valstara delivery seed ${marker}`,

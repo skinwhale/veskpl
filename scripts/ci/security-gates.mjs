@@ -1,6 +1,7 @@
 import { parse, teardown } from '@astrojs/compiler';
+import { DomUtils, parseDocument } from 'htmlparser2';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { lstat, readFile } from 'node:fs/promises';
+import { glob, lstat, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
   scanAstroLiteralValues,
@@ -494,64 +495,139 @@ function scanVendorBoundary(files) {
   return issues;
 }
 
-async function scanForbiddenCopy(files) {
-  const policy = await readJson('scripts/forbidden-copy.json');
-  const issues = [];
+const forbiddenCopyPolicy = 'scripts/forbidden-copy.json';
+const builtHtmlGlob = 'dist/client/**/*.html';
+const inputCaptionTypes = new Set(['submit', 'reset', 'button']);
+const htmlTextBoundaries = new Set(
+  (
+    'address article aside blockquote body caption dd details dialog div dl dt ' +
+    'fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup ' +
+    'hr html legend li main menu nav ol optgroup option p pre search section summary table ' +
+    'tbody td th thead tfoot title tr ul'
+  ).split(' '),
+);
 
+function decodedHtmlCopy(html) {
+  const textParts = [];
+  const attributeValues = [];
+  function collect(node) {
+    if (DomUtils.isTag(node)) {
+      const hasInputCaption =
+        node.name === 'input' &&
+        inputCaptionTypes.has(node.attribs.type?.toLowerCase());
+      for (const [name, value] of Object.entries(node.attribs)) {
+        if (
+          proseAttributes.has(name) ||
+          (name === 'label' &&
+            (node.name === 'option' || node.name === 'optgroup')) ||
+          (name === 'value' && hasInputCaption)
+        ) {
+          attributeValues.push(value);
+        }
+      }
+    }
+    if (DomUtils.isText(node)) {
+      textParts.push(node.data);
+      return;
+    }
+    if (
+      !DomUtils.hasChildren(node) ||
+      node.type === 'script' ||
+      node.type === 'style' ||
+      node.name === 'template'
+    ) {
+      return;
+    }
+    if (node.name === 'br') textParts.push(' ');
+    // Inline tags add no space. Blocks and options separate independent text.
+    const boundary = htmlTextBoundaries.has(node.name);
+    if (boundary) textParts.push('\0');
+    for (const child of node.children) collect(child);
+    if (boundary) textParts.push('\0');
+  }
+  collect(parseDocument(html));
+  return [textParts.join(''), ...attributeValues]
+    .join('\0')
+    .replace(/\s+/gu, ' ');
+}
+
+export function scanForbiddenCopy(files, policy, { builtHtml = false } = {}) {
+  const issues = [];
   if (!Array.isArray(policy.entries) || policy.entries.length === 0) {
+    return [
+      issue('forbidden-copy', forbiddenCopyPolicy, 'entries must be non-empty'),
+    ];
+  }
+  if (
+    !Array.isArray(policy.approvedPaths) ||
+    !policy.approvedPaths.includes(builtHtmlGlob) ||
+    policy.approvedPaths.some((path) => typeof path !== 'string')
+  ) {
     return [
       issue(
         'forbidden-copy',
-        'scripts/forbidden-copy.json',
-        'entries must be non-empty',
+        forbiddenCopyPolicy,
+        'approvedPaths must list source paths and built HTML',
       ),
     ];
   }
 
+  const patterns = [];
   for (const [index, entry] of policy.entries.entries()) {
     if (
-      typeof entry.term !== 'string' ||
-      entry.term.length === 0 ||
+      typeof entry?.term !== 'string' ||
+      entry.term.trim().length === 0 ||
       typeof entry.replacement !== 'string' ||
-      entry.replacement.length === 0
+      entry.replacement.trim().length === 0
     ) {
       issues.push(
         issue(
           'forbidden-copy',
-          `scripts/forbidden-copy.json#entries[${index}]`,
+          `${forbiddenCopyPolicy}#entries[${index}]`,
           'each term requires a replacement',
         ),
       );
+      continue;
     }
+    patterns.push({
+      ...entry,
+      pattern: new RegExp(`\\b${escapeRegex(entry.term)}\\b`, 'i'),
+    });
   }
+  if (issues.length > 0) return issues;
 
-  if (issues.length > 0) {
-    return issues;
-  }
-
-  const targets = files.filter(
-    (file) =>
-      file.path.startsWith('src/copy/') ||
-      file.path.startsWith('src/content/') ||
-      file.path.endsWith('.astro'),
-  );
-  for (const file of targets) {
-    for (const entry of policy.entries) {
-      if (
-        new RegExp(`\\b${escapeRegex(entry.term)}\\b`, 'i').test(file.content)
-      ) {
+  const approvedPaths = new Set(policy.approvedPaths);
+  for (const { path, content } of files) {
+    if (!builtHtml && !approvedPaths.has(path)) continue;
+    for (const { pattern, term, replacement } of patterns) {
+      if (pattern.test(content)) {
         issues.push(
           issue(
             'forbidden-copy',
-            file.path,
-            `forbidden copy "${entry.term}"; use "${entry.replacement}"`,
+            path,
+            `forbidden copy "${term}"; use "${replacement}"`,
           ),
         );
       }
     }
   }
-
   return issues;
+}
+
+export async function scanBuiltForbiddenCopy(root = projectRoot) {
+  const policy = JSON.parse(
+    await readFile(resolve(root, forbiddenCopyPolicy), 'utf8'),
+  );
+  const files = [];
+  for await (const path of glob(builtHtmlGlob, { cwd: root })) {
+    if (!(await lstat(resolve(root, path))).isFile()) continue;
+    const html = await readFile(resolve(root, path), 'utf8');
+    files.push({ path, content: `${html}\0${decodedHtmlCopy(html)}` });
+  }
+  if (files.length === 0) {
+    return [issue('forbidden-copy', builtHtmlGlob, 'no built HTML found')];
+  }
+  return scanForbiddenCopy(files, policy, { builtHtml: true });
 }
 
 function escapeRegex(value) {
@@ -716,7 +792,9 @@ export async function runSecurityGates(
     scanFingerprinting(files),
     scanThirdPartyRequests(files),
     scanVendorBoundary(files),
-    scanForbiddenCopy(files),
+    readJson(forbiddenCopyPolicy).then((policy) =>
+      scanForbiddenCopy(files, policy),
+    ),
     scanInlineProse(files),
     scanLiteralValues(files),
     scanMotionProperties(files),
@@ -730,14 +808,21 @@ export async function runSecurityGates(
 }
 
 async function main() {
-  const issues = await runSecurityGates();
+  const builtHtml = process.argv.includes('--built-html');
+  const issues = builtHtml
+    ? await scanBuiltForbiddenCopy()
+    : await runSecurityGates();
   teardown();
   if (issues.length > 0) {
     process.stderr.write(`${formatIssues(issues)}\n`);
     process.exitCode = 1;
     return;
   }
-  process.stdout.write('Security and privacy gates passed.\n');
+  process.stdout.write(
+    builtHtml
+      ? 'Built HTML copy scan passed.\n'
+      : 'Security and privacy gates passed.\n',
+  );
 }
 
 if (import.meta.url === new URL(process.argv[1], 'file:').href) {

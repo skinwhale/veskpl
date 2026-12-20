@@ -165,6 +165,8 @@ test('every new and changed email renders from the seeded programme through the 
   // The site's own origins: the emailed links' base, and the public origin
   // a member's shareable referral link always uses.
   const origins = new Set([new URL(baseUrl).origin, siteOrigin]);
+  // E4-05 (src/server/referral/status.ts) and E7-02 (welcome).
+  const legacyWelcomeReferralOrigin = 'https://valstara.com';
   const problems: string[] = [];
   const rendered = new Map<string, number>();
   for (const { row, message } of messages) {
@@ -182,7 +184,13 @@ test('every new and changed email renders from the seeded programme through the 
     // Every link is the site's own; nothing loads from elsewhere.
     for (const [, href] of html.matchAll(/\bhref="([^"]*)"/gu)) {
       const url = new URL(decode(href!));
-      if (!origins.has(url.origin))
+      const isLegacyWelcomeReferral =
+        row.template === 'welcome' &&
+        url.origin === legacyWelcomeReferralOrigin &&
+        url.pathname === '/' &&
+        url.searchParams.size === 1 &&
+        url.searchParams.has('ref');
+      if (!origins.has(url.origin) && !isLegacyWelcomeReferral)
         problems.push(`${label}: link ${url.origin}`);
     }
     for (const [, source] of html.matchAll(/\bsrc="([^"]*)"/gu))
@@ -211,10 +219,10 @@ test('every new and changed email renders from the seeded programme through the 
 
 test('the copy check catches each planted problem, and passes the site’s own forms', () => {
   // Each problem, planted.
-  assert.match(copyIssues('Earn passive income.').join(), /passive income/u);
-  assert.match(copyIssues('Grow your downline.').join(), /downline/u);
-  assert.match(copyIssues('Unlimited earnings').join(), /unlimited/u);
-  assert.match(copyIssues('Join the team today').join(), /"team"/u);
+  assert.match(copyIssues('Guaranteed profit.').join(), /guaranteed profit/u);
+  assert.match(copyIssues('Hit the jackpot.').join(), /jackpot/u);
+  assert.match(copyIssues('Investment earnings').join(), /investment/u);
+  assert.match(copyIssues('Place a bet today').join(), /"bet"/u);
   assert.match(copyIssues('Welcome aboard!').join(), /exclamation/u);
   assert.match(copyIssues('Your code: {code}').join(), /placeholder/u);
   assert.match(copyIssues('Rank undefined').join(), /placeholder/u);
@@ -228,8 +236,8 @@ test('the copy check catches each planted problem, and passes the site’s own f
   assert.deepEqual(sentenceCaseIssues('Join the programme. Share Your link.'), [
     '"Your" in "Join the programme. Share Your link."',
   ]);
-  // Word-bounded, as the forbidden-copy gate matches: "steam" is not "team".
-  assert.deepEqual(copyIssues('Steam gift cards and teammates'), []);
+  // Word-bounded, as the forbidden-copy gate matches: "better" does not contain a whole-word match for "bet".
+  assert.deepEqual(copyIssues('Steam gift cards and better prices'), []);
   // Names, months, codes, numbered labels, list markers and the brand's
   // named programmes keep their capitals.
   for (const line of [

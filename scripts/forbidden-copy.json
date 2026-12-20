@@ -1,26 +1,197 @@
 {
   "entries": [
-    { "term": "cracked", "replacement": "sourced" },
-    { "term": "hacked", "replacement": "sourced" },
-    { "term": "leaked", "replacement": "verified supplier" },
-    { "term": "black market", "replacement": "regional pricing" },
-    { "term": "grey market", "replacement": "regional pricing" },
-    { "term": "underground", "replacement": "promotional pricing" },
-    { "term": "no refunds", "replacement": "warranty" },
-    { "term": "all sales final", "replacement": "replacement" },
-    { "term": "dirt cheap", "replacement": "below list price" },
-    { "term": "insane deal", "replacement": "below list price" },
-    { "term": "unbeatable", "replacement": "below list price" },
-    { "term": "shared account", "replacement": "account" },
-    { "term": "stolen", "replacement": "licence" },
-    { "term": "bypass", "replacement": "key" },
-    { "term": "instant delivery", "replacement": "delivered within 24 hours" },
-    { "term": "immediate access", "replacement": "delivered within 24 hours" },
-    { "term": "digital products", "replacement": "digital goods" },
-    { "term": "passive income", "replacement": "commission" },
-    { "term": "financial freedom", "replacement": "commission" },
-    { "term": "unlimited", "replacement": "commission" },
-    { "term": "team", "replacement": "partners" },
-    { "term": "downline", "replacement": "referred customers" }
+    {
+      "term": "jackpot",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "win big",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "lucky",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "luck",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "roll",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "spin",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "bet",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "wager",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "odds",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "unbox",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "case opening",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "case battle",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "free spins",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "bonus drop",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "free money",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "big win",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "to the moon",
+      "replacement": "Describe the draw or entry using the published rules"
+    },
+    {
+      "term": "pot",
+      "replacement": "prize pool"
+    },
+    {
+      "term": "provably fair",
+      "replacement": "audited draw"
+    },
+    {
+      "term": "all-in",
+      "replacement": "total cost"
+    },
+    {
+      "term": "instant payout",
+      "replacement": "Your early payout limit grows with every sale."
+    },
+    {
+      "term": "instant payouts",
+      "replacement": "Your early payout limit grows with every sale."
+    },
+    {
+      "term": "0% fees",
+      "replacement": "State the applicable fees and constraints"
+    },
+    {
+      "term": "guaranteed profit",
+      "replacement": "State the applicable fees and constraints"
+    },
+    {
+      "term": "risk-free",
+      "replacement": "State the applicable fees and constraints"
+    },
+    {
+      "term": "investment",
+      "replacement": "State the applicable fees and constraints"
+    },
+    {
+      "term": "100% safe",
+      "replacement": "State the applicable fees and constraints"
+    },
+    {
+      "term": "war god's weapon",
+      "replacement": "Omit the name story"
+    },
+    {
+      "term": "vel = well",
+      "replacement": "Omit the name story"
+    },
+    {
+      "term": "valstara",
+      "replacement": "Velskins"
+    }
+  ],
+  "approvedPaths": [
+    "dist/client/**/*.html",
+    "src/components/accordion.astro",
+    "src/components/card.astro",
+    "src/components/checkbox.astro",
+    "src/components/container.astro",
+    "src/components/field.astro",
+    "src/components/icon-tile.astro",
+    "src/components/icon.astro",
+    "src/components/input.astro",
+    "src/components/landing/faq-section.astro",
+    "src/components/landing/giveaway-section.astro",
+    "src/components/landing/steps-section.astro",
+    "src/components/pill.astro",
+    "src/components/section.astro",
+    "src/components/select.astro",
+    "src/components/text-link.astro",
+    "src/content/.gitkeep",
+    "src/content/giveaway-award-catalog.json",
+    "src/content/partner-announcements/.gitkeep",
+    "src/content/partner-countries.json",
+    "src/content/partner-digest-note.json",
+    "src/content/privacy-storage.md",
+    "src/content/weekly-notes/.gitkeep",
+    "src/copy/.gitkeep",
+    "src/copy/admin.ts",
+    "src/copy/document-pages.ts",
+    "src/copy/dsr.ts",
+    "src/copy/error-pages.ts",
+    "src/copy/layout.ts",
+    "src/copy/primitives.ts",
+    "src/copy/resend-verification.ts",
+    "src/copy/security.ts",
+    "src/copy/seo.ts",
+    "src/copy/webhooks.ts",
+    "src/islands/Countdown.astro",
+    "src/layouts/BaseLayout.astro",
+    "src/layouts/document-page.astro",
+    "src/layouts/giveaway-rules-page.astro",
+    "src/layouts/leaderboard-paused.astro",
+    "src/layouts/legal-page.astro",
+    "src/layouts/page-view-emitter.astro",
+    "src/layouts/task-card.astro",
+    "src/layouts/task-notice.astro",
+    "src/pages/404.astro",
+    "src/pages/500.astro",
+    "src/pages/dsr.astro",
+    "src/pages/giveaway/award.astro",
+    "src/pages/giveaway/rules/[rulesVersion].astro",
+    "src/pages/giveaway/rules/index.astro",
+    "src/pages/leaderboard.astro",
+    "src/pages/me.astro",
+    "src/pages/partners/apply.astro",
+    "src/pages/partners/dashboard.astro",
+    "src/pages/partners/index.astro",
+    "src/pages/privacy.astro",
+    "src/pages/privacy/storage.astro",
+    "src/pages/terms.astro",
+    "src/pages/unsubscribe.astro",
+    "src/pages/verify.astro",
+    "test/fixtures/interface-primitives/src/pages/index.astro",
+    "test/fixtures/interface-primitives/src/pages/states.astro",
+    "test/fixtures/literal-values/easing.astro",
+    "test/fixtures/literal-values/expression.astro",
+    "test/fixtures/literal-values/island.astro",
+    "test/fixtures/literal-values/keyframe.astro",
+    "test/fixtures/literal-values/media.astro",
+    "test/fixtures/literal-values/page.astro",
+    "test/fixtures/literal-values/transition.astro",
+    "test/fixtures/motion-properties/details-content.astro",
+    "test/fixtures/motion-properties/keyframe.astro",
+    "test/fixtures/motion-properties/transition.astro"
   ]
 }

@@ -10,9 +10,9 @@ own Velskins test role.
 1. Install with a frozen lockfile.
 2. Lint · format · typecheck — **zero warnings**.
 3. Unit, module-contract and integration tests against a disposable PostgreSQL service, under coverage, split across eight shards (`scripts/ci/shard-plan.mjs`, timings in `scripts/ci/shard-timings.json`).
-4. The Astro production build.
+4. The Astro production build, followed by the forbidden-copy scan of freshly generated `dist/client/**/*.html`.
 5. Coverage gate on the merged shard reports (`../testing/strategy.md#coverage-bars`).
-6. Security and privacy gates (`scripts/ci/security-gates.mjs`): secrets, dependency allowlist, privacy allowlist (one cookie, no storage, Turnstile only), fingerprinting scan, forbidden copy, literal values, motion; **legacy-brand scan** from E10-05.
+6. Security and privacy gates (`scripts/ci/security-gates.mjs`): secrets, dependency allowlist, privacy allowlist (one cookie, no storage, Turnstile only), fingerprinting scan, forbidden copy on approved source paths, literal values, motion; **legacy-brand scan** from E10-05.
 7. Migration check (checksums; schema reproducible from migrations).
 8. Accessibility pass (axe over the built pages).
 
@@ -26,7 +26,7 @@ own Velskins test role.
 
 | Command | Runs |
 |---|---|
-| `npm run check` | Lint, format, typecheck, `npm run security`, the build (stamped so tests reuse it), and after E10-05 the legacy-brand scan |
+| `npm run check` | Lint, format, typecheck, `npm run security`, a fresh build (stamped so tests reuse it), its built HTML forbidden-copy scan, and after E10-05 the legacy-brand scan |
 | `npm run test:changed -- <files>` | Exactly the files named (the ticket's Tests line plus any test a finding names) and the test files the branch adds or changes. Nothing else, except `test/ci-sharding.test.mjs` while a test file has no recorded time ([below](#refreshing-the-shard-plan)) |
 | `npm run test:changed -- --base <commit> <files>` | As above, but the added or changed test files count from `<commit>` instead of `main`. Fix-and-verify rounds use the commit their findings were raised against (`prompts/04-fix-and-verify.md`), so a round tests its own fixes; implementation and pre-push count from `main` |
 | `npm run test:changed -- --wide <files>` | Every test the change reaches (imports, file reads, dependencies, browser suites). Not part of any gate |

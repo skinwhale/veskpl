@@ -1,7 +1,9 @@
 import { seoCopy } from '../copy/seo.ts';
 import { compareRulesRevisions, type RulesRevision } from './giveaway/rules.ts';
 
-export const siteOrigin = 'https://valstara.com';
+import { getCampaignSettings } from './settings/index.ts';
+
+export const siteOrigin = `https://${getCampaignSettings().site.canonicalHost}`;
 export const organisationId = `${siteOrigin}/#organization`;
 
 export const socialPageKinds = [
@@ -56,7 +58,7 @@ export function organisationData() {
     '@type': 'Organization',
     '@id': organisationId,
     name: seoCopy.organisationName,
-    legalName: seoCopy.organisationLegalName,
+    // FOUNDER-INPUT P-004: omit legalName pending confirmation.
     url: `${siteOrigin}/`,
   } as const;
 }

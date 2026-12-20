@@ -578,12 +578,14 @@ test('an announcement that fails validation fails the build: the check runs befo
     // A forbidden-copy term fails the build, not only the CI scan.
     await writeFile(
       join(folder, '2026-12-02-copy.md'),
-      announcementSource({ body: 'Unlimited commission for the whole team.' }),
+      announcementSource({
+        body: 'Investment commission and jackpot rewards.',
+      }),
     );
     await assert.rejects(run(tsx, [script], { cwd: root }), (error: Error) => {
       const stderr = String((error as Error & { stderr?: string }).stderr);
       assert.match(stderr, /A partner announcement failed its checks/u);
-      assert.match(stderr, /2026-12-02-copy\.md: forbidden copy "unlimited"/u);
+      assert.match(stderr, /2026-12-02-copy\.md: forbidden copy "investment"/u);
       return true;
     });
   } finally {

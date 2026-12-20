@@ -409,7 +409,7 @@ test('each check fails on a defect planted in a real partner programme page', as
   const plant = (html) =>
     html.replace(
       '</main>',
-      `<h2>Join The Partner Team</h2><p>Earn unlimited rewards, only 3 spots left! Your code: {code}</p><img src="/favicon.svg"><valstara-extra-island></valstara-extra-island><script>customElements.define('valstara-extra-island', class extends HTMLElement {})</script><script src="https://cdn.example.com/widget.js"></script></main>`,
+      `<h2>Join The Partner Jackpot</h2><p>Earn investment rewards, only 3 spots left! Your code: {code}</p><img src="/favicon.svg"><valstara-extra-island></valstara-extra-island><script>customElements.define('valstara-extra-island', class extends HTMLElement {})</script><script src="https://cdn.example.com/widget.js"></script></main>`,
     );
   const served = await (
     await globalThis.fetch(`${server.local}/partners`)
@@ -424,12 +424,12 @@ test('each check fails on a defect planted in a real partner programme page', as
   try {
     const copy = await pageCopyIssues(page, 'planted');
     for (const expected of [
-      /forbidden term "unlimited"/u,
-      /forbidden term "team"/u,
+      /forbidden term "investment"/u,
+      /forbidden term "jackpot"/u,
       /exclamation mark/u,
       /placeholder/u,
       /urgency/u,
-      /"Partner" in "Join The Partner Team"/u,
+      /"Partner" in "Join The Partner Jackpot"/u,
     ])
       assert.ok(
         copy.some((issue) => expected.test(issue)),

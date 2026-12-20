@@ -256,9 +256,8 @@ test('organisation and every rules-page schema have permanent URLs and only appr
     '@context': 'https://schema.org',
     '@type': 'Organization',
     '@id': organisationId,
-    name: 'Valstara',
-    legalName: '3NITY DIGITAL LIMITED',
-    url: 'https://valstara.com/',
+    name: 'Velskins',
+    url: 'https://velskins.com/',
   });
   assert.equal(jsonLd({ name: '</script>' }), '{"name":"\\u003c/script>"}');
   const files = (
@@ -533,7 +532,7 @@ test('the /sitemap.xml index lists pages.xml', async (t) => {
     [...index.matchAll(/<sitemap><loc>([^<]+)<\/loc><\/sitemap>/gu)].map(
       (match) => match[1],
     ),
-    ['https://valstara.com/sitemaps/pages.xml'],
+    ['https://velskins.com/sitemaps/pages.xml'],
   );
   assert.deepEqual(Object.values(childSitemaps), ['/sitemaps/pages.xml']);
 });

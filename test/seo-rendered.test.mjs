@@ -59,7 +59,7 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
     );
     titles.add(title);
     descriptions.add(description);
-    assert.equal(canonical, `https://valstara.com${path}`);
+    assert.equal(canonical, `https://velskins.com${path}`);
     const jsonLd = [
       ...html.matchAll(
         /<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gu,
@@ -70,8 +70,8 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
     );
     assert.ok(organisation, `missing Organisation at ${path}`);
     assert.equal(organisation['@context'], 'https://schema.org');
-    assert.equal(organisation['@id'], 'https://valstara.com/#organization');
-    assert.equal(organisation.url, 'https://valstara.com/');
+    assert.equal(organisation['@id'], 'https://velskins.com/#organization');
+    assert.equal(organisation.url, 'https://velskins.com/');
     if (path.startsWith('/giveaway/rules')) {
       const webPage = jsonLd.find((data) => data['@type'] === 'WebPage');
       assert.ok(webPage, `missing WebPage at ${path}`);
@@ -121,19 +121,19 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   const index = await servedPageText(port, '/sitemap.xml');
   assert.match(
     index,
-    /<sitemap><loc>https:\/\/valstara\.com\/sitemaps\/pages\.xml<\/loc><\/sitemap>/u,
+    /<sitemap><loc>https:\/\/velskins\.com\/sitemaps\/pages\.xml<\/loc><\/sitemap>/u,
   );
   const sitemap = await readFile(
     join(root, 'dist/client/sitemaps/pages.xml'),
     'utf8',
   );
   for (const path of paths) {
-    const listed = sitemap.includes(`<loc>https://valstara.com${path}</loc>`);
+    const listed = sitemap.includes(`<loc>https://velskins.com${path}</loc>`);
     const archived =
       path.startsWith('/giveaway/rules/') &&
       !path.endsWith(`/${currentVersion}`);
     assert.equal(listed, !archived, path);
   }
-  assert.ok(!sitemap.includes('<loc>https://valstara.com/me</loc>'));
-  assert.ok(!sitemap.includes('<loc>https://valstara.com/verify</loc>'));
+  assert.ok(!sitemap.includes('<loc>https://velskins.com/me</loc>'));
+  assert.ok(!sitemap.includes('<loc>https://velskins.com/verify</loc>'));
 });

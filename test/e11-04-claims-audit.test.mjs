@@ -61,12 +61,14 @@ test('full-site customer copy, including email templates, has no forbidden or pl
   );
   const sources = await customerSources();
   for (const { path, source } of sources) {
-    for (const { term } of policy.entries)
-      assert.doesNotMatch(
-        source,
-        forbiddenTermPattern(term),
-        `${path}: forbidden ${term}`,
-      );
+    if (policy.approvedPaths.includes(path)) {
+      for (const { term } of policy.entries)
+        assert.doesNotMatch(
+          source,
+          forbiddenTermPattern(term),
+          `${path}: forbidden ${term}`,
+        );
+    }
     const placeholder = findPlaceholder(source);
     assert.equal(placeholder, null, `${path}: placeholder ${placeholder?.[0]}`);
   }
@@ -92,7 +94,8 @@ test('the claims audit matches forbidden terms at the same word boundaries as th
 
   assert.deepEqual(matches('Supprimés 30 jours après leur expiration'), []);
   assert.deepEqual(matches('Steam'), []);
-  assert.deepEqual(matches('Team'), ['team']);
+  assert.deepEqual(matches('Bet'), ['bet']);
+  assert.deepEqual(matches('Better'), []);
 });
 
 test('the founder-approved revision changes only the representative sentence and metadata', async () => {

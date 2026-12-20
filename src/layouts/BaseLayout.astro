@@ -1,4 +1,5 @@
 ---
+import { getCampaignSettings } from '../server/settings/index.ts';
 import { normalPagePath } from '../server/http/page-path.ts';
 import BrandLockup from '../components/brand-lockup.astro';
 import Button from '../components/button.astro';
@@ -35,12 +36,16 @@ const companyLinks = layoutCopy.footerLinks.filter(
 const legalLinks = layoutCopy.footerLinks.filter(
   (link) => link.group === 'legal',
 );
-const contactHref = `mailto:${layoutCopy.supportEmail}`;
+// FOUNDER-INPUT P-004
+const { email: contactEmail } = getCampaignSettings().contact;
+const contactHref = contactEmail ? `mailto:${contactEmail}` : null;
 const footerGroups = layoutCopy.footerGroups.map((group) => ({
   ...group,
   links: [
     ...companyLinks,
-    { href: contactHref, label: layoutCopy.contactHeading },
+    ...(contactHref
+      ? [{ href: contactHref, label: layoutCopy.contactHeading }]
+      : []),
   ],
 }));
 const canonical = canonicalUrl(path);
@@ -215,7 +220,9 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
               </ul>
             </nav>
           </div>
-          <p class="site-footer__legal">{layoutCopy.legalLine}</p>
+          {
+            /* FOUNDER-INPUT P-004: omit the legal-entity line pending confirmation. */
+          }
         </div>
       </Container>
     </footer>
@@ -619,8 +626,7 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
     gap: var(--space-1) var(--space-3);
   }
 
-  .site-footer__legal-row p,
-  .site-footer__legal {
+  .site-footer__legal-row p {
     margin: 0;
     color: var(--bone-50-alpha-74);
     font-size: var(--step-1);

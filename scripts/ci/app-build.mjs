@@ -146,9 +146,11 @@ async function readStamp(root) {
 export async function ensureAppBuild({
   root = projectRoot,
   env = process.env,
+  fresh = false,
 } = {}) {
   const stamp = await readStamp(root);
   if (
+    !fresh &&
     stamp !== null &&
     stamp.input === (await inputDigest(root, env)) &&
     stamp.output === (await outputDigest(root))
@@ -183,7 +185,9 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const { built } = await ensureAppBuild();
+  const { built } = await ensureAppBuild({
+    fresh: process.argv.includes('--fresh'),
+  });
   console.log(
     built
       ? 'Built the app and stamped dist/.'

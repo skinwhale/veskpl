@@ -4,7 +4,7 @@ export const errorPagesCopy = {
   notFound: {
     meta: {
       title: 'Page not found',
-      description: 'This Valstara page does not exist or has moved.',
+      description: 'This page does not exist or has moved.',
     },
     heading: 'We could not find that page',
     body: 'The link may be mistyped, or the page may have moved.',
@@ -12,7 +12,7 @@ export const errorPagesCopy = {
   serverError: {
     meta: {
       title: 'Something went wrong',
-      description: 'Valstara could not load this page right now.',
+      description: 'We could not load this page.',
     },
     heading: 'Something went wrong on our side',
     body: 'Please try again in a few minutes.',

@@ -226,7 +226,7 @@ test(
       assert.match(
         page,
         new RegExp(
-          `<link rel="canonical" href="https://valstara.com/giveaway/rules/${version}"`,
+          `<link rel="canonical" href="https://velskins.com/giveaway/rules/${version}"`,
           'u',
         ),
       );
