@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { getViteConfig } from 'astro/config';
 import { experimental_AstroContainer } from 'astro/container';
 import { DomUtils, parseDocument } from 'htmlparser2';
-import { createRunnableDevEnvironment, createServer } from 'vite';
+import { build, createRunnableDevEnvironment, createServer } from 'vite';
 
 import { countdownParts } from '../src/islands/countdown.ts';
 
@@ -24,32 +24,55 @@ const find = (root, attribute) =>
     root.children,
   );
 
-let viteConfig;
 let campaign;
 
 before(async () => {
   campaign = JSON.parse(
     await readFile(new URL('../config/campaign.json', import.meta.url), 'utf8'),
   );
-  viteConfig = await getViteConfig(
+  // The dev module runner evaluates Astro in memory. Run compiled SSR as
+  // native modules so Node can attribute execution to the Astro source map.
+  const buildConfig = await getViteConfig(
     {
-      server: { middlewareMode: true },
       logLevel: 'silent',
-      environments: {
-        client: {
-          dev: {
-            // Astro only serves executable component scripts to client consumers.
-            createEnvironment: createRunnableDevEnvironment,
-            moduleRunnerTransform: true,
-          },
+      build: {
+        outDir: fileURLToPath(
+          new URL('../.astro/countdown-test', import.meta.url),
+        ),
+        copyPublicDir: false,
+        ssr: true,
+        sourcemap: true,
+        rolldownOptions: {
+          input: { countdown: `${islandPath}?container` },
+          preserveEntrySignatures: 'strict',
         },
       },
     },
-    { logLevel: 'silent' },
-  )({ mode: 'test', command: 'serve' });
+    { configFile: false, logLevel: 'silent' },
+  )({ mode: 'test', command: 'build' });
+  await build(buildConfig);
 });
 
-async function countdownRenderer(t, at, url = null) {
+// Separate module instances keep each configuration's settings cache isolated.
+const scenarios = {
+  empty: {
+    at: null,
+    url: null,
+    load: () => import('../.astro/countdown-test/countdown.js?empty'),
+  },
+  running: {
+    at: launchAt,
+    url: null,
+    load: () => import('../.astro/countdown-test/countdown.js?running'),
+  },
+  marketplace: {
+    at: launchAt,
+    url: marketplaceUrl,
+    load: () => import('../.astro/countdown-test/countdown.js?marketplace'),
+  },
+};
+
+async function countdownRenderer(t, { at, url, load }) {
   const fixture = await mkdtemp(join(tmpdir(), 'velskins-countdown-'));
   t.after(() => rm(fixture, { recursive: true, force: true }));
   await mkdir(join(fixture, 'config'));
@@ -69,11 +92,7 @@ async function countdownRenderer(t, at, url = null) {
     }),
   );
 
-  const server = await createServer(viteConfig);
-  t.after(() => server.close());
-  const { default: Countdown } = await server.ssrLoadModule(
-    `${islandPath}?container`,
-  );
+  const { default: Countdown } = await load();
   const container = await experimental_AstroContainer.create();
   const render = async (now, props = {}) => {
     const cwd = process.cwd();
@@ -86,11 +105,11 @@ async function countdownRenderer(t, at, url = null) {
       process.chdir(cwd);
     }
   };
-  return { render, server };
+  return { render };
 }
 
 test('an empty launch.at renders no countdown markup', async (t) => {
-  const { render } = await countdownRenderer(t, null);
+  const { render } = await countdownRenderer(t, scenarios.empty);
   const document = parseDocument(await render(target));
   assert.equal(
     DomUtils.getElementsByTagName('velskins-countdown', document.children)
@@ -102,7 +121,7 @@ test('an empty launch.at renders no countdown markup', async (t) => {
 });
 
 test('the server renders the remaining units, their labels and a static launch date', async (t) => {
-  const { render } = await countdownRenderer(t, launchAt);
+  const { render } = await countdownRenderer(t, scenarios.running);
   const now = Date.parse('2027-07-06T08:55:55Z');
   const document = parseDocument(await render(now));
   const running = find(document, 'data-countdown-running');
@@ -135,7 +154,7 @@ test('the server renders the remaining units, their labels and a static launch d
 });
 
 test('the live state replaces the countdown at and after launch.at', async (t) => {
-  const { render } = await countdownRenderer(t, launchAt, marketplaceUrl);
+  const { render } = await countdownRenderer(t, scenarios.marketplace);
   for (const now of [target, target + 1]) {
     const document = parseDocument(await render(now));
     assert.equal(find(document, 'data-countdown-running'), null);
@@ -147,7 +166,7 @@ test('the live state replaces the countdown at and after launch.at', async (t) =
 });
 
 test('launch.at is the only target supplied to the browser', async (t) => {
-  const { render } = await countdownRenderer(t, launchAt);
+  const { render } = await countdownRenderer(t, scenarios.running);
   const document = parseDocument(
     await render(target - 1_000, {
       date: '2027-12-01',
@@ -172,7 +191,7 @@ test('launch.at is the only target supplied to the browser', async (t) => {
 
 test('the client waits for visibility, stops on disconnect and switches to live', async (t) => {
   let now = target - 4_000;
-  const { render, server } = await countdownRenderer(t, launchAt);
+  const { render } = await countdownRenderer(t, scenarios.running);
   const document = parseDocument(await render(now));
   const script = DomUtils.getElementsByTagName(
     'script',
@@ -183,6 +202,25 @@ test('the client waits for visibility, stops on disconnect and switches to live'
     script.attribs.src,
     `${islandPath}?astro&type=script&index=0&lang.ts`,
   );
+
+  const viteConfig = await getViteConfig(
+    {
+      server: { middlewareMode: true },
+      logLevel: 'silent',
+      environments: {
+        client: {
+          dev: {
+            // Astro only serves executable component scripts to client consumers.
+            createEnvironment: createRunnableDevEnvironment,
+            moduleRunnerTransform: true,
+          },
+        },
+      },
+    },
+    { logLevel: 'silent' },
+  )({ mode: 'test', command: 'serve' });
+  const server = await createServer(viteConfig);
+  t.after(() => server.close());
 
   let Element;
   let reportIntersection;
