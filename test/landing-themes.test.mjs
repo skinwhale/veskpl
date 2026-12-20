@@ -240,6 +240,40 @@ test('the landing page renders every section, under a light and a dark browser p
   assert.equal(backgroundsByTheme.light, backgroundsByTheme.dark);
 });
 
+test('rendered landing, leaderboard and document headings use display tracking', async () => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await stubTurnstileScript(page);
+    for (const [path, selector] of [
+      ['/', '#landing-title'],
+      ['/leaderboard', '.leaderboard-panel h2'],
+      ['/privacy', '.document__prose h2'],
+    ]) {
+      const response = await page.goto(browserOrigin + path);
+      assert.ok(response?.ok(), path);
+      const headings = page.locator(selector);
+      assert.ok((await headings.count()) > 0, `${path} ${selector}`);
+      for (const heading of await headings.all()) {
+        const { size, spacing, label } = await heading.evaluate((node) => {
+          const style = globalThis.getComputedStyle(node);
+          return {
+            size: Number.parseFloat(style.fontSize),
+            spacing: Number.parseFloat(style.letterSpacing),
+            label: node.textContent.trim(),
+          };
+        });
+        assert.ok(
+          Math.abs(spacing - size * -0.025) < 0.001,
+          `${path} ${label}: expected ${size * -0.025}px, got ${spacing}px`,
+        );
+      }
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('the ref-less landing response varies only by flag generation while ref bypasses', async () => {
   const cacheable = await globalThis.fetch(hostOrigin, {
     headers: { 'CF-IPCountry': 'SE' },
@@ -441,7 +475,7 @@ test('the landing joins layout enforcement and passes WCAG axe in both themes', 
 // layout shift its arrival causes. A probe of mono figures with markers
 // beside and below them is added to the page: a marker moves if the mono face
 // arrives with metrics its fallback did not reserve.
-// `withoutFallback` plants the stylesheet with the metric-matched JetBrains
+// `withoutFallback` plants the stylesheet with the metric-matched IBM Plex
 // Mono fallback removed.
 async function fontSwap({ withoutFallback = false } = {}) {
   let plantedOut = false;
@@ -512,7 +546,7 @@ async function fontSwap({ withoutFallback = false } = {}) {
       const response = await route.fetch();
       const css = await response.text();
       const planted = css.replace(
-        /@font-face\s*\{[^}]*JetBrains Mono Fallback[^}]*\}/gu,
+        /@font-face\s*\{[^}]*IBM Plex Mono Fallback[^}]*\}/gu,
         '',
       );
       if (planted !== css) plantedOut = true;
@@ -526,7 +560,7 @@ async function fontSwap({ withoutFallback = false } = {}) {
   await page.waitForFunction(() =>
     globalThis.performance
       .getEntriesByType('resource')
-      .some((entry) => entry.name.includes('/fonts/jetbrains-mono')),
+      .some((entry) => entry.name.includes('/fonts/ibm-plex-mono')),
   );
   await page.evaluate(() => globalThis.document.fonts.ready);
   await page.waitForTimeout(100);
@@ -551,25 +585,25 @@ test('the delayed self-hosted fonts swap with zero rendered CLS and selective pr
   const result = await fontSwap();
   assert.equal(result.cls, 0, JSON.stringify(result.layoutShiftSources));
   assert.deepEqual(result.preloads, [
-    '/fonts/instrument-sans-latin-wght-normal.woff2',
+    '/fonts/schibsted-grotesk-latin-wght-normal.woff2',
   ]);
-  assert.ok(result.fonts.some((url) => url.includes('instrument-sans')));
+  assert.ok(result.fonts.some((url) => url.includes('schibsted-grotesk')));
   // E11.5-11d (founder-authorised 2026-10-28): the step badges, and later the
-  // reward figures, set in JetBrains Mono. It is requested only as the
+  // reward figures, set in IBM Plex Mono. It is requested only as the
   // self-hosted WOFF2, is never preloaded, and arrives with no layout shift.
   assert.deepEqual(
-    result.fonts.filter((url) => url.includes('jetbrains-mono')),
-    ['/fonts/jetbrains-mono-latin-wght-normal.woff2'],
+    result.fonts.filter((url) => url.includes('ibm-plex-mono')),
+    ['/fonts/ibm-plex-mono-latin-wght-normal.woff2'],
   );
-  assert.ok(result.preloads.every((href) => !href.includes('jetbrains-mono')));
+  assert.ok(result.preloads.every((href) => !href.includes('ibm-plex-mono')));
 });
 
-test('without the metric-matched JetBrains Mono fallback, the mono swap shifts the layout', async () => {
+test('without the metric-matched IBM Plex Mono fallback, the mono swap shifts the layout', async () => {
   // The planted fixture: the same page with the fallback face removed. The
   // zero-shift assertion above must fail on it.
   const result = await fontSwap({ withoutFallback: true });
   assert.ok(
-    result.fonts.includes('/fonts/jetbrains-mono-latin-wght-normal.woff2'),
+    result.fonts.includes('/fonts/ibm-plex-mono-latin-wght-normal.woff2'),
   );
   assert.throws(() =>
     assert.equal(result.cls, 0, JSON.stringify(result.layoutShiftSources)),

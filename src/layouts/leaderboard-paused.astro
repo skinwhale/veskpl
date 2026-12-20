@@ -55,10 +55,15 @@ const { leaderboardCopy } = pageCopy(Astro.locals.pageLanguage, 'leaderboard', {
   .leaderboard-introduction,
   .leaderboard-status {
     margin: 0;
-    font-family: var(--font-sans);
+  }
+
+  .leaderboard-introduction,
+  .leaderboard-status {
+    font-family: var(--font-body);
   }
 
   .leaderboard-heading {
+    font-family: var(--font-display);
     padding-block-end: var(--space-0-5);
     color: var(--bone-50);
     font-size: var(--text-display-2);
@@ -87,7 +92,7 @@ const { leaderboardCopy } = pageCopy(Astro.locals.pageLanguage, 'leaderboard', {
     display: block;
     overflow: hidden;
     color: var(--bone-50);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     background-color: var(--ink-800);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-1);

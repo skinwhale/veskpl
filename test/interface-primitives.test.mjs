@@ -942,7 +942,7 @@ test('the pill is coral-tint, the badge is coral, and both set figures tabular',
     );
     assert.equal(pill.fontVariantNumeric, 'tabular-nums');
     assert.equal(badge.fontVariantNumeric, 'tabular-nums');
-    assert.match(badge.fontFamily, /^"JetBrains Mono"/u);
+    assert.match(badge.fontFamily, /^"IBM Plex Mono"/u);
   } finally {
     await context.close();
   }
@@ -1815,7 +1815,7 @@ test('the pills, step badge, card and icon tile match the sheet in both themes',
         'fontFamily',
         'fontVariantNumeric',
       ]);
-      assert.match(figure.fontFamily, /^"JetBrains Mono"/u);
+      assert.match(figure.fontFamily, /^"IBM Plex Mono"/u);
       assert.equal(figure.fontVariantNumeric, 'tabular-nums');
 
       const step = await box(page, '#step-badge');
@@ -1837,7 +1837,7 @@ test('the pills, step badge, card and icon tile match the sheet in both themes',
         stepStyle.color,
         await resolvedToken(page, 'color', '--bone-50'),
       );
-      assert.match(stepStyle.fontFamily, /^"JetBrains Mono"/u);
+      assert.match(stepStyle.fontFamily, /^"IBM Plex Mono"/u);
       assert.deepEqual(
         [stepStyle.fontSize, stepStyle.lineHeight, stepStyle.fontWeight],
         ['13px', '18px', '600'],

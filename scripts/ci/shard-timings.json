@@ -63,6 +63,7 @@
   "test/email-webhook.test.ts": 1.4,
   "test/flags-cli.test.ts": 2.3,
   "test/flags.test.ts": 2.6,
+  "test/fonts.test.mjs": 1.2,
   "test/fraud-flag.test.ts": 3.4,
   "test/fraud-review.test.ts": 5.7,
   "test/fraud-screen.test.ts": 7.6,

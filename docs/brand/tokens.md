@@ -21,7 +21,17 @@ The seventeen colour tokens, their roles and "never" rules are exactly those in 
 
 ## Typography
 
-`--font-display` Schibsted Grotesk 600–800 (H1/H2 `letter-spacing: -0.025em`); `--font-body` IBM Plex Sans 400–600; `--font-mono` IBM Plex Mono 400–500 until OQ-41 is decided. Self-hosted WOFF2, `font-display: swap`, Latin and Latin Extended subsets; the Schibsted Grotesk face also lists a self-hosted `.woff` after its `.woff2`, because the build-time social-card generator reads only WOFF (E3-02); `body { font-variant-numeric: tabular-nums; }`.
+`--font-display` Schibsted Grotesk 600–800 (H1/H2 `letter-spacing: -0.025em`); `--font-body` IBM Plex Sans 400–600; `--font-mono` IBM Plex Mono 400–500 until OQ-41 is decided. Self-hosted WOFF2, `font-display: swap`, Latin and Latin Extended subsets with metric-matched local fallbacks. The layout preloads only Schibsted Grotesk Latin WOFF2; the Schibsted Grotesk face also lists a self-hosted `.woff` after its `.woff2`, because the build-time social-card generator reads only WOFF (E3-02); `body { font-variant-numeric: tabular-nums; }`.
+
+`--tracking-display` sets the global H1 and H2 rule and every scoped H1 and H2 rule, including the hero signup’s success and paused headings.
+
+The centred hero note, field hint, form microline and submit label have boxes that follow their text, so they render at exact size to keep their place when the web font swaps in.
+
+IBM Plex Sans has separate local fallback faces at 400, 500 and 600. Schibsted Grotesk has separate faces at 600 and 700. The regular IBM Plex Sans face comes last because the email token reader takes the last declaration for a family and needs the regular local names for its body stack.
+
+To reproduce the overrides, instantiate the shipped Latin WOFF2 with FontTools 4.69.1 `varLib.instancer.instantiateVariableFont(TTFont(path), {'wght': weight})` at each declared sans fallback weight and at 400 for the single IBM Plex Mono fallback. Use the Liberation 2.1.5 TTFs as the local metric references: `LiberationSans-Regular.ttf` below 600, `LiberationSans-Bold.ttf` from 600, and `LiberationMono-Regular.ttf` for mono. The corresponding Arial and Courier New faces precede the Liberation faces in CSS.
+
+Use the best Unicode cmap to find the glyphs for `A–Z` and `a–z` for sans, or `0–9` for mono. For each font, sum the glyph advance widths from `hmtx` and divide by `head.unitsPerEm`. The ratio of the shipped font's sum to the local font's sum is the size adjustment. Divide the shipped instance's `hhea.ascent`, negated `hhea.descent` and `hhea.lineGap` by its units per em and by the same ratio to obtain the three overrides. Express all four results as percentages rounded to six decimal places.
 
 ## Contrast pairs allowed for text
 
