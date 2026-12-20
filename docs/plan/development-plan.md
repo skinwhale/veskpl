@@ -1277,7 +1277,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-04 — How joining works
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-02 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG, and the joining flow it records)
+**Depends on:** E5-01, E4-02, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG, and the joining flow it records)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.4 · mock-up 03 · [BP §8.4] · CI-140
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the three steps and the JoinBlock in its section.
@@ -1296,7 +1296,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-05 — Built for traders who sell
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
-**Depends on:** E5-01 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG)
+**Depends on:** E5-01, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.5 · mock-up 04 · [BP §4.2, §4.7, §5, §6.2] · CI-141
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the six cards with sourced claims.
@@ -1334,7 +1334,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-07 — Giveaway 1 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `giveaway.open` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-07 · **Blocked by:** via E4-07 (PL-OQ-12 c, h answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
+**Depends on:** E5-01, E4-07, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** via E4-07 (PL-OQ-12 c, h answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.7 · mock-up 06 · founder note · [BG §4.5, §6.5] · CI-144
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the Giveaway 1 prize and entries, clearly a draw.
@@ -1353,7 +1353,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-08 — Referral program and Giveaway 2 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `referral.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-05, E4-12 · **Blocked by:** OQ-14; via E4-12 (PL-OQ-12 b, d, g answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
+**Depends on:** E5-01, E4-05, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-14; via E4-12 (PL-OQ-12 b, d, g answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.8 · mock-up 07 · founder note · [BP §8.4] · main OQ-17 · CI-145
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the member's referral link and the Giveaway 2 announcement.
@@ -1372,7 +1372,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-09 — Referral competition: prize ladder and leaderboard
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `leaderboard.public` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-12 · **Blocked by:** OQ-19; via E4-12 (PL-OQ-07, PL-OQ-08, OQ-15 answered 2026-12-20)
+**Depends on:** E5-01, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-19; via E4-12 (PL-OQ-07, PL-OQ-08, OQ-15 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.9 · mock-up 08 · founder note · [BP §8.4] · CI-146
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** a competition section nobody confuses with Giveaway 1, with the full top-10 ladder and the leaderboard beside the first prize.
@@ -1391,7 +1391,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-10 — Partner program section
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** `partners.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01, E4-06 · **Blocked by:** OQ-24; via E4-06 (PL-OQ-17 answered 2026-12-20)
+**Depends on:** E5-01, E4-06, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-24; via E4-06 (PL-OQ-17 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.10 · mock-up 09 · [BP §8.5] · [BG §5.1, §8] · CI-147
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the two partner cards.
@@ -1410,7 +1410,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-11 — How trading works at launch
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01 · **Blocked by:** OQ-07
+**Depends on:** E5-01, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-07
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.11 · mock-up 10 · [BP §4.2] · [TD §7, §8] · [BG §9.9] · CI-148
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the five steps of a trade, with the release wording OQ-07 fixes.
@@ -1448,7 +1448,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-13 — Closing call to action
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
-**Depends on:** E5-01, E4-02 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG, and the joining flow it records)
+**Depends on:** E5-01, E4-02, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: follow BG, and the joining flow it records)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.13 · mock-up 12 · CI-150
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the closing panel with the compact JoinBlock.
@@ -1784,7 +1784,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E10-01 — Accessibility audit
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** quality
 **Milestone:** 10 Hardening and go-live · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** every E5 ticket · **Blocked by:** —
+**Depends on:** every E5 ticket, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Goal (every route, every breakpoint) and the Build of E2-05, which removes the age boxes from the signup form and the partner application, and of E2-07, which removes the language routes and the header language menu, and the register order)* · **Blocked by:** —
 **References:** [BG §6.3] · [`../design/design-spec.md`](../design/design-spec.md) §3.5 · CI-152, CI-214
 **Goal:** WCAG 2.2 AA on every route, at every breakpoint.
 **Scope in:** axe on every route; keyboard walkthrough; screen-reader spot checks of the JoinBlock, countdown, comparison and leaderboard; fixes inside this ticket only where trivial, otherwise findings.
@@ -1801,7 +1801,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E10-02 — Privacy and third-party audit
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** quality
 **Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** human
-**Depends on:** every E4 and E5 ticket, E9-01, E9-02 *(decided by the tech lead: settled by this entry's Goal and Scope in (every route, every third-party request), E9-01's page-view emitter and E9-02's new routes, and the register order)* · **Blocked by:** —
+**Depends on:** every E4 and E5 ticket, E9-01, E9-02 *(decided by the tech lead: settled by this entry's Goal and Scope in (every route, every third-party request), E9-01's page-view emitter and E9-02's new routes, and the register order)*, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Scope in (every route, the personal-data inventory) and the Build of E2-05, which drops the age fields and stored age answers, and of E2-07, which removes the language routes and the `language` field on every form and endpoint, and the register order)* · **Blocked by:** —
 **References:** [`../security/threat-model.md`](../security/threat-model.md) · [ADR-002](../architecture/adr/002-member-session.md) · CI-213
 **Goal:** prove the site sets one cookie, stores nothing in the browser, and makes no third-party request beyond Turnstile and the user-started Steam redirect.
 **Scope in:** crawl of every route; personal-data inventory (Steam data, e-mail, sessions) against retention rules.
@@ -1818,7 +1818,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E10-03 — Claims and copy audit
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** quality
 **Milestone:** 10 Hardening and go-live · **Lane:** C · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** every E5 and E7 ticket, E9-02 *(decided by the tech lead: settled by this entry's Goal (every claim on the site), E9-02's titles, descriptions, social cards and `llms.txt`, and the register order)* · **Blocked by:** —
+**Depends on:** every E5 and E7 ticket, E9-02 *(decided by the tech lead: settled by this entry's Goal (every claim on the site), E9-02's titles, descriptions, social cards and `llms.txt`, and the register order)*, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Goal (every claim on the site and in e-mails) and the Build of E2-05, which removes the age copy, and of E2-07, which deletes the six translations, and the register order)* · **Blocked by:** —
 **References:** [BG §4.4, §7.5] · [BP §8.6] · CI-215
 **Goal:** every factual claim on the site and in e-mails has its source, and none is forbidden.
 **Scope in:** list every claim with its source comment; check fee targets, comparison dating, campaign wording (BG §4.5).
@@ -1835,7 +1835,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E10-04 — Load and capacity check
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** — · **Area:** operations
 **Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** E4-02, E4-03, E5-02 *(decided by the tech lead: settled by E4-03's Scope in, which adds Steam Web API and community XML calls to sign-in, and this entry's Security line, which never lets the load run reach Steam)* · **Blocked by:** —
+**Depends on:** E4-02, E4-03, E5-02 *(decided by the tech lead: settled by E4-03's Scope in, which adds Steam Web API and community XML calls to sign-in, and this entry's Security line, which never lets the load run reach Steam)*, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Scope in (the sign-in and e-mail-step flow) and the Build of E2-05 and E2-07, which remove the age fields and the `language` field from every form and endpoint, so the signup payload the load run sends changes, and the register order)* · **Blocked by:** —
 **References:** CI-201, CI-216
 **Goal:** know the sign-in and e-mail-step capacity of the production-shaped stack.
 **Scope in:** the copied load scripts renamed and pointed at the Steam flow with a stubbed OpenID provider and a stubbed Steam profile provider (E4-03); waiting room kept; results recorded.
