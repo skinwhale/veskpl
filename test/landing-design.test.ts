@@ -195,15 +195,20 @@ test('prize copy derives its figures from injected source values', () => {
   assert.equal(updatedPrize.drawDate, 'Draw on 2 September 2027');
 });
 
-test('landing copy and markup carry no countdown, scarcity, position or exit-intent mechanic', async () => {
-  const sources = await Promise.all([
+test('landing copy and markup carry no countdown outside the launch countdown keys, scarcity, position or exit-intent mechanic', async () => {
+  const [copy, markup] = await Promise.all([
     readFile(new URL('../src/copy/landing.ts', import.meta.url), 'utf8'),
     readFile(new URL('../src/pages/index.astro', import.meta.url), 'utf8'),
   ]);
-  for (const source of sources) {
-    assert.doesNotMatch(
-      source,
-      /countdown|limited spots|spots left|your position|exit.intent/iu,
-    );
-  }
+  const forbidden =
+    /countdown|limited spots|spots left|your position|exit.intent/iu;
+  assert.doesNotMatch(markup, forbidden);
+  const blocks = [...copy.matchAll(/^ {2}countdown: \{[\s\S]*?^ {2}\},/gmu)];
+  assert.equal(blocks.length, 1, 'one countdown copy block');
+  const [block] = blocks[0];
+  assert.doesNotMatch(copy.replace(block, ''), forbidden);
+  assert.doesNotMatch(
+    block,
+    /limited spots|spots left|your position|exit.intent/iu,
+  );
 });

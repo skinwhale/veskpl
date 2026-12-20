@@ -4,6 +4,12 @@
 | `landingCopy.meta.description` | Join the waitlist for Valstara, a direct seller of digital goods. | Únete a la lista de espera de Valstara, que vende bienes digitales directamente. |
 | `landingCopy.hero.headingWithoutOffers` | Subscriptions and AI tools for less | Suscripciones y herramientas de IA a mejor precio |
 | `landingCopy.hero.note` | Free to join. No credit card needed. | Unirte es gratis. No necesitas tarjeta de crédito. |
+| `landingCopy.countdown.days` | Days | Días |
+| `landingCopy.countdown.hours` | Hours | Horas |
+| `landingCopy.countdown.minutes` | Minutes | Minutos |
+| `landingCopy.countdown.seconds` | Seconds | Segundos |
+| `landingCopy.countdown.live` | Velskins is live | Velskins ya está disponible |
+| `landingCopy.countdown.launchingOn` | `` (date: string) => `Launching on ${date}` `` | `` (date: string) => `Lanzamiento el ${date}` `` |
 | `landingCopy.form.label` | Email address | Dirección de email |
 | `landingCopy.form.placeholder` | you@example.com | tu@example.com |
 | `landingCopy.form.submit` | Join the waitlist | Únete a la lista de espera |

@@ -12,6 +12,15 @@ export const landingCopy = {
     headingWithoutOffers: 'Suscripciones y herramientas de IA a mejor precio',
     note: 'Unirte es gratis. No necesitas tarjeta de crédito.',
   },
+  // FOUNDER-INPUT P-010
+  countdown: {
+    days: 'Días',
+    hours: 'Horas',
+    minutes: 'Minutos',
+    seconds: 'Segundos',
+    live: 'Velskins ya está disponible',
+    launchingOn: (date: string) => `Lanzamiento el ${date}`,
+  },
   form: {
     label: 'Dirección de email',
     placeholder: 'tu@example.com',

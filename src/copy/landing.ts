@@ -11,6 +11,15 @@ export const landingCopy = {
     // The line above both signup forms (2026-12-08): joining is free.
     note: 'Free to join. No credit card needed.',
   },
+  // FOUNDER-INPUT P-010
+  countdown: {
+    days: 'Days',
+    hours: 'Hours',
+    minutes: 'Minutes',
+    seconds: 'Seconds',
+    live: 'Velskins is live',
+    launchingOn: (date: string) => `Launching on ${date}`,
+  },
   form: {
     label: 'Email address',
     placeholder: 'you@example.com',
