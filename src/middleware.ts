@@ -1,3 +1,4 @@
+import { normalPagePath } from './server/http/page-path.ts';
 import type { MiddlewareHandler } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 
@@ -6,15 +7,6 @@ import { createAdminAuthenticator } from './server/admin-auth/authenticate.ts';
 import { createAdminAuthMiddleware } from './server/admin-auth/middleware.ts';
 import { serveRender } from './server/cache/render-runtime.ts';
 import { getConfig, getRelease } from './server/config.ts';
-import {
-  isLanguagePage,
-  languageRoute,
-  normalPagePath,
-} from './server/languages/routes.ts';
-import {
-  activeLanguages,
-  loadLanguageCopy,
-} from './server/languages/runtime.ts';
 import { withReleaseHeader } from './server/release-header.ts';
 import { ensureMaintenanceWatchdog } from './server/subscriber/heartbeat-runtime.ts';
 
@@ -77,8 +69,6 @@ async function handleRequest(
   if (!context.isPrerendered) ensureMaintenanceWatchdog();
   const method = context.request.method;
   const path = normalPagePath(context.url.pathname);
-  const languagePage = languageRoute(path);
-  const staticPath = languagePage?.path ?? path;
   if (
     !context.isPrerendered &&
     method !== 'GET' &&
@@ -109,8 +99,8 @@ async function handleRequest(
           origin === 'null' &&
           method === 'POST' &&
           headers.get('sec-fetch-site') === 'same-origin' &&
-          (staticPath === '/partners/dashboard' ||
-            (privateNativeFormPaths.has(staticPath) &&
+          (path === '/partners/dashboard' ||
+            (privateNativeFormPaths.has(path) &&
               headers.get('sec-fetch-mode') === 'navigate' &&
               headers.get('sec-fetch-dest') === 'document'))
         )
@@ -122,30 +112,14 @@ async function handleRequest(
   if (context.isPrerendered && (path === '/404' || path === '/500'))
     return next();
 
-  let target: URL | undefined;
-  if (!context.isPrerendered && isLanguagePage(staticPath)) {
-    const published = await activeLanguages();
-    if (languagePage !== null) {
-      if (!published.includes(languagePage.language)) return next();
-      target = new URL(context.url);
-      target.pathname = staticPath;
-    }
-    context.locals.pageLanguage = {
-      language: languagePage?.language ?? 'en',
-      published,
-      ...(languagePage === null
-        ? {}
-        : { copy: await loadLanguageCopy(languagePage.language) }),
-    };
-  }
   return configuredMiddleware()(context, () =>
     serveRender(
       {
         method: context.request.method,
-        url: target ?? context.url,
+        url: context.url,
         locals: context.locals,
       },
-      () => next(target),
+      next,
     ),
   );
 }

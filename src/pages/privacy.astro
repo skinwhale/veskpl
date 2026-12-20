@@ -1,32 +1,13 @@
 ---
 import { getEntry, render } from 'astro:content';
-import EnglishBinding from '../components/languages/english-binding.astro';
-import { languageMarkdown } from '../server/languages/content.ts';
-import { legalPageCopy as englishLegalPageCopy } from '../copy/legal.ts';
+import { legalPageCopy } from '../copy/legal.ts';
 import LegalPage from '../layouts/legal-page.astro';
-import { pageCopy } from '../server/languages/copy.ts';
 
-const { legalPageCopy } = pageCopy(Astro.locals.pageLanguage, 'legal', {
-  legalPageCopy: englishLegalPageCopy,
-});
-
-const english = await getEntry('legal', 'privacy');
-if (!english) throw new Error('Missing English document.');
-const translated = await languageMarkdown(
-  Astro.locals.pageLanguage,
-  'privacy.md',
-);
-const entry =
-  translated === null
-    ? english
-    : {
-        data: { ...english.data, ...translated.data },
-        rendered: { html: translated.html },
-      };
+const entry = await getEntry('legal', 'privacy');
 if (!entry || entry.data.portTarget !== '/privacy') {
   throw new Error('Missing or misrouted /privacy content.');
 }
-const { Content } = translated ?? (await render(english));
+const { Content } = await render(entry);
 ---
 
 <LegalPage
@@ -35,6 +16,5 @@ const { Content } = translated ?? (await render(english));
   summary={legalPageCopy.privacy.description}
   renderedHtml={entry.rendered?.html ?? ''}
 >
-  <EnglishBinding />
   <Content />
 </LegalPage>

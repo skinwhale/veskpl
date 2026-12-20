@@ -1,7 +1,0 @@
-// removed by E2-07
-
-| `documentPagesCopy.eyebrow.legal` | Legal | Información legal |
-| `documentPagesCopy.eyebrow.rules` | Giveaway rules | Bases del sorteo |
-| `documentPagesCopy.eyebrow.partners` | Partner programme | Programa de partners |
-| `documentPagesCopy.contents.heading` | On this page | En esta página |
-| `documentPagesCopy.contents.label` | Contents | Índice |

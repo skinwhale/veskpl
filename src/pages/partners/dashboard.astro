@@ -4,11 +4,10 @@ import Field from '../../components/field.astro';
 import Icon from '../../components/icon.astro';
 import Input from '../../components/input.astro';
 import TextLink from '../../components/text-link.astro';
-import { partnerDashboardCopy as englishPartnerDashboardCopy } from '../../copy/partner-dashboard.ts';
+import { partnerDashboardCopy as copy } from '../../copy/partner-dashboard.ts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TaskCard from '../../layouts/task-card.astro';
 import TaskNotice from '../../layouts/task-notice.astro';
-import { languagePath } from '../../server/languages/routes.ts';
 import {
   dashboardPath,
   dashboardRecoveryPath,
@@ -22,24 +21,15 @@ import {
   partnerDashboard,
   savePartnerDashboardSettings,
 } from '../../server/partner/runtime.ts';
-import { pageCopy } from '../../server/languages/copy.ts';
-import LanguageField from '../../components/languages/language-field.astro';
-
-const { partnerDashboardCopy: copy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'partner-dashboard',
-  { partnerDashboardCopy: englishPartnerDashboardCopy },
-);
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
 
 const posted = Astro.request.method === 'POST';
-const language = Astro.locals.pageLanguage?.language ?? 'en';
-const settingsPath = languagePath(language, dashboardPath);
+const settingsPath = dashboardPath;
 const result = posted
-  ? await savePartnerDashboardSettings(Astro, language).catch(
+  ? await savePartnerDashboardSettings(Astro).catch(
       () => ({ kind: 'unavailable' }) as const,
     )
   : null;
@@ -62,11 +52,10 @@ if (result?.kind === 'saved' || result?.kind === 'invalid_input') {
 const view =
   result ??
   (await partnerDashboard()
-    .read(Astro.url.searchParams.get('t') ?? '', language)
+    .read(Astro.url.searchParams.get('t') ?? '')
     .catch(() => ({ kind: 'unavailable' }) as const));
 const row = view.kind === 'authenticated' ? view.row : null;
-const content =
-  row === null ? null : presentPartnerDashboard(row, Astro.locals.pageLanguage);
+const content = row === null ? null : presentPartnerDashboard(row);
 const feedback = Astro.url.searchParams.get('settings');
 const notice =
   view.kind === 'paused'
@@ -165,10 +154,7 @@ Astro.response.status =
                 <p>
                   {copy.leaderboard.asOf}{' '}
                   <time datetime={view.leaderboard.asOf}>
-                    {presentSnapshotTime(
-                      view.leaderboard.asOf,
-                      Astro.locals.pageLanguage,
-                    )}
+                    {presentSnapshotTime(view.leaderboard.asOf)}
                   </time>
                 </p>
                 {view.leaderboard.ownRank === null ? (
@@ -241,7 +227,6 @@ Astro.response.status =
               <TaskNotice tone="error" message={copy.badName} />
             )}
             <form class="task-card__form" method="post" action={settingsPath}>
-              <LanguageField />
               <input
                 type="hidden"
                 name="settings_token"

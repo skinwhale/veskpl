@@ -1,1 +1,0 @@
-- Source: `src/copy/member-status.ts` (English blob `0c247d94b3e5da13928ac4dc84aeaa39079902b5`)

@@ -1,12 +1,7 @@
 ---
 import type { HTMLAttributes } from 'astro/types';
-import { primitivesCopy as englishPrimitivesCopy } from '../copy/primitives.ts';
+import { primitivesCopy } from '../copy/primitives.ts';
 import Icon from './icon.astro';
-import { pageCopy } from '../server/languages/copy.ts';
-
-const { primitivesCopy } = pageCopy(Astro.locals.pageLanguage, 'primitives', {
-  primitivesCopy: englishPrimitivesCopy,
-});
 
 type Props = Omit<HTMLAttributes<'input'>, 'type'> & {
   id: string;

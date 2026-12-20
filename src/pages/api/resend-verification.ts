@@ -2,8 +2,7 @@ import type { APIRoute } from 'astro';
 import { setTimeout as systemSleep } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 
-import { resendVerificationCopy as englishCopy } from '../../copy/resend-verification.ts';
-import { formCopy } from '../../server/languages/form-copy.ts';
+import { resendVerificationCopy } from '../../copy/resend-verification.ts';
 import { getConfig } from '../../server/config.ts';
 import { createFraudFlagRepository } from '../../server/db/fraud-flag.ts';
 import { createPool, type DatabasePool } from '../../server/db/pool.ts';
@@ -66,9 +65,7 @@ function jsonResponse(status: number, body: Record<string, unknown>): Response {
   });
 }
 
-function acceptedResponse(
-  resendVerificationCopy: typeof englishCopy,
-): Response {
+function acceptedResponse(): Response {
   return jsonResponse(200, {
     status: 'pending',
     message: resendVerificationCopy.accepted,
@@ -77,7 +74,6 @@ function acceptedResponse(
 
 function errorResponse(
   code: 'challenge_failed' | 'rate_limited' | 'unavailable',
-  resendVerificationCopy = englishCopy,
 ): Response {
   const status =
     code === 'challenge_failed' ? 400 : code === 'rate_limited' ? 429 : 503;
@@ -117,13 +113,8 @@ export function createResendVerificationRoute(
       typeof turnstileToken === 'string'
         ? await dependencies.verifyTurnstile(turnstileToken)
         : 'rejected';
-    const { resendVerificationCopy } = await formCopy(
-      formData,
-      'resend-verification',
-      { resendVerificationCopy: englishCopy },
-    );
     if (challenge === 'rejected') {
-      return errorResponse('challenge_failed', resendVerificationCopy);
+      return errorResponse('challenge_failed');
     }
     const challengeTimedOut = challenge === 'unavailable';
 
@@ -143,7 +134,7 @@ export function createResendVerificationRoute(
         )) !== 'ok' ||
         (await dependencies.consumeAddressRateLimit(addressKey, now)) !== 'ok'
       ) {
-        return errorResponse('rate_limited', resendVerificationCopy);
+        return errorResponse('rate_limited');
       }
 
       const resendWork = (async () => {
@@ -178,7 +169,7 @@ export function createResendVerificationRoute(
         // than the public response deadline. Its outcome remains private and
         // any later rejection is deliberately consumed.
         void resendWork.catch(() => undefined);
-        return acceptedResponse(resendVerificationCopy);
+        return acceptedResponse();
       }
 
       const responseDeadline = (async () => {
@@ -206,17 +197,17 @@ export function createResendVerificationRoute(
         // address is known or unknown. The already-started database work can
         // finish without leaking its outcome through request timing.
         void resendWork.catch(() => undefined);
-        return acceptedResponse(resendVerificationCopy);
+        return acceptedResponse();
       }
 
       // Reuse the deadline promise rather than starting a second timer: all
       // successful post-rate-limit paths finish their response window here.
       await responseDeadline;
     } catch {
-      return errorResponse('unavailable', resendVerificationCopy);
+      return errorResponse('unavailable');
     }
 
-    return acceptedResponse(resendVerificationCopy);
+    return acceptedResponse();
   };
 }
 

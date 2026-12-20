@@ -55,29 +55,6 @@ async function neverUseTable() {
     0,
     'Never use',
   );
-  for (const [code, language] of [
-    ['de', 'German'],
-    ['fr', 'French'],
-    ['pl', 'Polish'],
-    ['sv', 'Swedish'],
-    ['it', 'Italian'],
-    ['es', 'Spanish'],
-  ]) {
-    const document = await readFile(
-      resolve(
-        projectRoot,
-        `test/fixtures/legacy/reviewed-translations/${code}/forbidden.txt`,
-      ),
-      'utf8',
-    );
-    for (const [term, replacements] of replacementsByTerm(
-      document.split('\n'),
-      1,
-      `${language} terms (never use)`,
-    )) {
-      table.set(term, new Set([...(table.get(term) ?? []), ...replacements]));
-    }
-  }
   return table;
 }
 

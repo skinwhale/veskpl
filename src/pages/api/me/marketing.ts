@@ -1,9 +1,6 @@
 import type { APIRoute } from 'astro';
 
-import { memberStatusCopy as englishMemberStatusCopy } from '../../../copy/member-status.ts';
-import { pageCopy } from '../../../server/languages/copy.ts';
-import { readFormLanguage } from '../../../server/languages/form-copy.ts';
-import type { PageLanguage } from '../../../server/languages/routes.ts';
+import { memberStatusCopy } from '../../../copy/member-status.ts';
 import { marketingOptInCopy } from '../../../copy/marketing.ts';
 import { createAnalyticsService } from '../../../server/analytics/service.ts';
 import { getConfig } from '../../../server/config.ts';
@@ -22,7 +19,6 @@ import {
 } from '../../../server/turnstile/verify.ts';
 
 export interface MarketingRouteDependencies {
-  readonly language?: (form: FormData) => Promise<PageLanguage | undefined>;
   readonly verifyTurnstile: (token: string) => Promise<TurnstileOutcome>;
   readonly change: (
     input: MarketingChangeInput,
@@ -53,7 +49,6 @@ function errorResponse(
     | 'rate_limited'
     | 'unavailable'
     | 'internal',
-  memberStatusCopy = englishMemberStatusCopy,
 ): Response {
   const status =
     code === 'rate_limited'
@@ -94,12 +89,8 @@ export function createMarketingRoute(
         challenge = 'unavailable';
       }
     }
-    const language = await dependencies.language?.(formData);
-    const { memberStatusCopy } = pageCopy(language, 'member-status', {
-      memberStatusCopy: englishMemberStatusCopy,
-    });
     const reject = (code: Parameters<typeof errorResponse>[0]) =>
-      errorResponse(code, memberStatusCopy);
+      errorResponse(code);
     if (challenge === 'rejected') return reject('challenge_failed');
 
     const marketing = formData.get('marketing');
@@ -166,7 +157,6 @@ function defaultDependencies(): MarketingRouteDependencies {
   const config = getConfig();
   const analytics = createAnalyticsService();
   return {
-    language: readFormLanguage,
     verifyTurnstile: (token) => verifyTurnstileToken(token),
     change: (input) =>
       createMarketingService(getDatabase(), {

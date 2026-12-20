@@ -1,12 +1,7 @@
 ---
 import Container from '../container.astro';
 import Icon from '../icon.astro';
-import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
-import { pageCopy } from '../../server/languages/copy.ts';
-
-const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
+import { landingCopy } from '../../copy/landing.ts';
 
 interface Props {
   referralEnabled: boolean;

@@ -3,14 +3,8 @@ import Container from '../container.astro';
 import Icon from '../icon.astro';
 import TextLink from '../text-link.astro';
 
-import { landingCopy as englishLandingCopy } from '../../copy/landing.ts';
+import { landingCopy } from '../../copy/landing.ts';
 import type { landingGiveaway } from '../../server/giveaway/landing-presentation.ts';
-import { pageCopy } from '../../server/languages/copy.ts';
-import { localPageHref } from '../../server/languages/routes.ts';
-
-const { landingCopy } = pageCopy(Astro.locals.pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
 
 interface Props {
   giveaway: ReturnType<typeof landingGiveaway> | null;
@@ -50,14 +44,7 @@ const copy = landingCopy.rewards;
               <p>
                 {copy.freeEntry} · {copy.age}
               </p>
-              <TextLink
-                href={localPageHref(
-                  Astro.locals.pageLanguage,
-                  '/giveaway/rules',
-                )}
-                arrow
-                class="rewards__link"
-              >
+              <TextLink href={'/giveaway/rules'} arrow class="rewards__link">
                 {copy.rulesLink}
               </TextLink>
             </div>
@@ -84,11 +71,7 @@ const copy = landingCopy.rewards;
             {copy.verifiedOnly}
           </p>
           {leaderboardEnabled && (
-            <TextLink
-              href={localPageHref(Astro.locals.pageLanguage, '/leaderboard')}
-              arrow
-              class="rewards__link"
-            >
+            <TextLink href={'/leaderboard'} arrow class="rewards__link">
               {copy.leaderboardLink}
             </TextLink>
           )}

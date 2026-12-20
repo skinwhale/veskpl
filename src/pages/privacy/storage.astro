@@ -1,31 +1,13 @@
 ---
 import { getEntry, render } from 'astro:content';
-import { languageMarkdown } from '../../server/languages/content.ts';
-import { legalPageCopy as englishLegalPageCopy } from '../../copy/legal.ts';
+import { legalPageCopy } from '../../copy/legal.ts';
 import LegalPage from '../../layouts/legal-page.astro';
-import { pageCopy } from '../../server/languages/copy.ts';
 
-const { legalPageCopy } = pageCopy(Astro.locals.pageLanguage, 'legal', {
-  legalPageCopy: englishLegalPageCopy,
-});
-
-const english = await getEntry('legal', 'privacy-storage');
-if (!english) throw new Error('Missing English document.');
-const translated = await languageMarkdown(
-  Astro.locals.pageLanguage,
-  'privacy-storage.md',
-);
-const entry =
-  translated === null
-    ? english
-    : {
-        data: { ...english.data, ...translated.data },
-        rendered: { html: translated.html },
-      };
+const entry = await getEntry('legal', 'privacy-storage');
 if (!entry || entry.data.portTarget !== '/privacy/storage') {
   throw new Error('Missing or misrouted /privacy/storage content.');
 }
-const { Content } = translated ?? (await render(english));
+const { Content } = await render(entry);
 ---
 
 <LegalPage

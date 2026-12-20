@@ -1,7 +1,0 @@
-// removed by E2-07
-
-| Subject | `partnersCopy.email.confirm.subject` | Confirm your Valstara partner application | Bekräfta din partneransökan till Valstara |
-| Preheader | `partnersCopy.email.confirm.preheader` | Confirm your email address to send your application. | Bekräfta din e-postadress för att skicka din ansökan. |
-| Body | `partnersCopy.email.confirm.firstLine` | Confirm your Valstara partner application. | Bekräfta din partneransökan till Valstara. |
-| Body | `partnersCopy.email.confirm.body` | Use the link below to confirm your email address. Your application counts once you do, and confirming also joins the Valstara waitlist. If you did not apply, ignore this email. | Använd länken nedan för att bekräfta din e-postadress. Din ansökan räknas när du har gjort det, och när du bekräftar går du också med i Valstaras väntelista. Om du inte har ansökt kan du bortse från det här mejlet. |
-| Body | `partnersCopy.email.confirm.action` | Confirm application | Bekräfta ansökan |

@@ -5,8 +5,8 @@ import Icon from '../../components/icon.astro';
 import Input from '../../components/input.astro';
 import TaskCard from '../../layouts/task-card.astro';
 import TaskNotice from '../../layouts/task-notice.astro';
-import { giveawayAwardCopy as englishGiveawayAwardCopy } from '../../copy/giveaway-award.ts';
-import { primitivesCopy as englishPrimitivesCopy } from '../../copy/primitives.ts';
+import { giveawayAwardCopy as copy } from '../../copy/giveaway-award.ts';
+import { primitivesCopy } from '../../copy/primitives.ts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getConfig } from '../../server/config.ts';
 import { createPool } from '../../server/db/pool.ts';
@@ -22,17 +22,6 @@ import {
 } from '../../server/giveaway/award-presentation.ts';
 import { hashedIpPrefix } from '../../server/ratelimit/ip-prefix.ts';
 import { verifyTurnstileToken } from '../../server/turnstile/verify.ts';
-import { pageCopy } from '../../server/languages/copy.ts';
-import LanguageField from '../../components/languages/language-field.astro';
-
-const { giveawayAwardCopy: copy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'giveaway-award',
-  { giveawayAwardCopy: englishGiveawayAwardCopy },
-);
-const { primitivesCopy } = pageCopy(Astro.locals.pageLanguage, 'primitives', {
-  primitivesCopy: englishPrimitivesCopy,
-});
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 Astro.response.headers.set('Referrer-Policy', 'no-referrer');
@@ -183,7 +172,6 @@ const keptChecks =
             <TaskNotice tone="info" message={copy.javaScriptRequired} />
           </noscript>
           <form class="task-card__form" method="post">
-            <LanguageField />
             <input name="step" type="hidden" value="checks" />
             <h2>{copy.checks.heading}</h2>
             <Field
@@ -267,7 +255,6 @@ const keptChecks =
             <TaskNotice tone="info" message={copy.javaScriptRequired} />
           </noscript>
           <form class="task-card__form" method="post">
-            <LanguageField />
             <input name="step" type="hidden" value="substitution" />
             <h2>{copy.substitution.heading}</h2>
             <p>{copy.substitution.body}</p>

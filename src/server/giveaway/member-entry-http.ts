@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
 
-import { memberStatusCopy as englishCopy } from '../../copy/member-status.ts';
-import { formCopy } from '../languages/form-copy.ts';
+import { memberStatusCopy } from '../../copy/member-status.ts';
 import { DatabaseUnavailableError } from '../db/errors.ts';
 import { hashedIpPrefix } from '../ratelimit/ip-prefix.ts';
 import type { TurnstileOutcome } from '../turnstile/verify.ts';
@@ -59,7 +58,10 @@ export function createGiveawayEntryRoute(
     try {
       formData = await request.formData();
     } catch {
-      return errorResponse('invalid_input', englishCopy.giveaway.invalidInput);
+      return errorResponse(
+        'invalid_input',
+        memberStatusCopy.giveaway.invalidInput,
+      );
     }
 
     const turnstileToken = formData.get('turnstile_token');
@@ -71,9 +73,6 @@ export function createGiveawayEntryRoute(
         challenge = 'unavailable';
       }
     }
-    const { memberStatusCopy } = await formCopy(formData, 'member-status', {
-      memberStatusCopy: englishCopy,
-    });
     const copy = memberStatusCopy.giveaway;
     if (challenge === 'rejected') {
       return errorResponse('challenge_failed', copy.challengeFailed);

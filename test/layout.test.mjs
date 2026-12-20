@@ -110,11 +110,7 @@ test('every customer-visible layout string comes from the copy layer', async () 
   const source = await layoutSource();
   assert.match(
     source,
-    /import\s+\{\s*layoutCopy as englishLayout\s*\}\s+from\s+'\.\.\/copy\/layout\.ts'/u,
-  );
-  assert.match(
-    source,
-    /pageCopy\([^,]+, 'layout', \{\s*layoutCopy: englishLayout,?\s*\}\)/u,
+    /import\s+\{\s*layoutCopy\s*\}\s+from\s+'\.\.\/copy\/layout\.ts'/u,
   );
   for (const reference of [
     'layoutCopy.skipToContent',
@@ -223,72 +219,10 @@ test('header and footer copy stays within the E11.5 copy budget', async () => {
   assert.ok(words(layoutCopy.legalLine) <= 20);
 });
 
-test('every language fits its header Join label inside the fixed-width button', async () => {
+test('the English header Join label fits inside the fixed-width button', async () => {
   // Measured in Chromium on the live site, 2026-12-12: the 160px button
   // (130px below 22.5rem) holds the English label, 17 characters, at full size
-  // with 1px to spare. A longer label takes the long style (14px, 12px padding;
-  // 13px below 22.5rem), which holds 20 characters on one line; anything
-  // longer still wraps inside the button instead of overflowing it.
+  // with 1px to spare.
   const { layoutCopy: english } = await import('../src/copy/layout.ts');
-  const labels = {
-    de: (await import('../src/copy/languages/de/layout.ts')).layoutCopy
-      .joinLabel,
-    es: (await import('../src/copy/languages/es/layout.ts')).layoutCopy
-      .joinLabel,
-    fr: (await import('../src/copy/languages/fr/layout.ts')).layoutCopy
-      .joinLabel,
-    it: (await import('../src/copy/languages/it/layout.ts')).layoutCopy
-      .joinLabel,
-    pl: (await import('../src/copy/languages/pl/layout.ts')).layoutCopy
-      .joinLabel,
-    sv: (await import('../src/copy/languages/sv/layout.ts')).layoutCopy
-      .joinLabel,
-  };
-  const { supportedLanguages } =
-    await import('../src/server/languages/config.ts');
-  assert.deepEqual(
-    Object.keys(labels).sort(),
-    Object.keys(supportedLanguages)
-      .filter((language) => language !== 'en')
-      .sort(),
-  );
-  const longStyleCharacters = 20;
-  for (const [language, label] of Object.entries(labels)) {
-    assert.ok(
-      label.length <= longStyleCharacters,
-      `${language}: "${label}" is longer than the header Join button holds on one line`,
-    );
-  }
   assert.equal(english.joinLabel.length, 17);
-
-  const source = await layoutSource();
-  assert.match(
-    source,
-    /const joinLabelIsLong =\s+layoutCopy\.joinLabel\.length > englishLayout\.joinLabel\.length;/u,
-  );
-  assert.match(
-    source,
-    /\.site-header :global\(\.site-header__join--long\) \{[^}]*white-space: normal;/u,
-  );
-});
-
-test('below 64rem the language button sits in the bar with its code, and the menu panel lists no languages', async () => {
-  // The button shows the code wherever it showed only a flag.
-  const source = await layoutSource();
-  const mobilePanel = source.slice(
-    source.indexOf('id="site-mobile-menu"'),
-    source.indexOf('class="site-language-menu"'),
-  );
-  assert.ok(mobilePanel.length > 0);
-  assert.doesNotMatch(mobilePanel, /languageLinks|hreflang/u);
-  assert.match(
-    source,
-    /<span class="site-language-toggle__code" aria-hidden="true">\s*\{currentLanguage\.code\}\s*<\/span>/u,
-  );
-  // The menu is no longer hidden below 64rem, and the code hides from 80rem.
-  assert.doesNotMatch(source, /\.site-language-menu \{\s*display: none;/u);
-  assert.match(
-    source,
-    /@media \(min-width: 80rem\) \{\s*\.site-language-toggle__code \{\s*display: none;/u,
-  );
 });

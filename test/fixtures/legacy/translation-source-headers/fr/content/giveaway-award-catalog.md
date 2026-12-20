@@ -1,1 +1,0 @@
-- Source: `src/content/giveaway-award-catalog.json` (English blob `e4876a579ac21d972ab92d2b482edb4712076248`)

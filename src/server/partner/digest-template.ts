@@ -3,9 +3,7 @@ import { formatSnapshotTimestamp } from '../../islands/leaderboard.ts';
 import { createPartnerDigestRepository } from '../db/partner-digest.ts';
 import { createPartnerLeaderboardRepository } from '../db/partner-leaderboard.ts';
 import type { DatabaseConnection } from '../db/pool.ts';
-import { emailLayoutCopy, emailTemplates } from '../email/template-copy.ts';
-import { formatLanguageDate } from '../languages/locale.ts';
-import type { PageLanguage } from '../languages/routes.ts';
+import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
 import { renderEmailDocument } from '../email/template-layout.ts';
 
@@ -109,20 +107,9 @@ function periodName(
 function rankLine(
   copy: ReturnType<typeof emailTemplates.partner_digest>,
   rank: PartnerDigestData['rank'],
-  language?: PageLanguage,
 ): string {
   if (rank.kind === 'unavailable') return copy.rankUnavailable;
-  const asOf =
-    language === undefined || language.language === 'en'
-      ? formatSnapshotTimestamp(rank.asOf)
-      : formatLanguageDate(language.language, rank.asOf, {
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          month: 'short',
-          timeZoneName: 'short',
-          year: 'numeric',
-        });
+  const asOf = formatSnapshotTimestamp(rank.asOf);
   return rank.kind === 'ranked'
     ? copy.rank(rank.rank, asOf)
     : copy.unranked(asOf);
@@ -141,7 +128,7 @@ export function partnerDigestRenderer(
       recipient.status === 'verified'
         ? eligible(connection, subscriberId)
         : Promise.resolve(false),
-    async render({ email, payload, token, unsubscribePageUrl, language }) {
+    async render({ email, payload, token, unsubscribePageUrl }) {
       const { period, status_token_id: statusTokenId } = payload;
       if (
         typeof period !== 'string' ||
@@ -160,13 +147,12 @@ export function partnerDigestRenderer(
       if (data === null) throw new Error('email_token_missing');
       const status = new URL('/me', origin);
       status.searchParams.set('t', await token(statusTokenId));
-      const copy = emailTemplates.partner_digest(language);
+      const copy = emailTemplates.partner_digest();
       const name = periodName(copy, range.label);
       return renderEmailDocument({
         from,
         to: email,
         unsubscribePageUrl,
-        language,
         document: {
           subject: copy.subject(name),
           preheader: copy.preheader,
@@ -180,7 +166,7 @@ export function partnerDigestRenderer(
           facts: [
             copy.confirmedInPeriod(name, data.confirmedInPeriod),
             copy.confirmedTotal(data.confirmedTotal),
-            rankLine(copy, data.rank, language),
+            rankLine(copy, data.rank),
             copy.waitlistInPeriod(name, data.waitlistVerifiedInPeriod),
             copy.waitlistTotal(data.waitlistVerifiedTotal),
           ],
@@ -189,7 +175,7 @@ export function partnerDigestRenderer(
               label: copy.action,
               url: new URL(dashboardRecoveryPath, origin).toString(),
             },
-            { label: emailLayoutCopy(language).status, url: status.toString() },
+            { label: emailCopy.status, url: status.toString() },
           ],
         },
       });

@@ -1,6 +1,0 @@
-// removed by E2-07
-
-| `resendVerificationCopy.accepted` | If there's a pending signup for that email, we'll send a new confirmation link shortly. | Si hay un registro pendiente con ese email, te enviaremos en breve un nuevo enlace de confirmación. |
-| `resendVerificationCopy.challengeFailed` | We couldn't confirm that request. Please try again. | No hemos podido confirmar esta solicitud. Inténtalo de nuevo. |
-| `resendVerificationCopy.rateLimited` | Too many attempts — try again in a few minutes. | Demasiados intentos. Inténtalo de nuevo dentro de unos minutos. |
-| `resendVerificationCopy.unavailable` | Something went wrong — please try again in a few minutes. | Algo ha fallado. Inténtalo de nuevo dentro de unos minutos. |

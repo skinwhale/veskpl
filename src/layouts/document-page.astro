@@ -1,20 +1,10 @@
 ---
 import Button from '../components/button.astro';
 import Container from '../components/container.astro';
-import { documentPagesCopy as englishDocumentPagesCopy } from '../copy/document-pages.ts';
-import { partnersCopy as englishPartnersCopy } from '../copy/partners.ts';
+import { documentPagesCopy } from '../copy/document-pages.ts';
+import { partnersCopy } from '../copy/partners.ts';
 import type { ContentsEntry } from '../server/content/contents.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-import { localPageHref } from '../server/languages/routes.ts';
 
-const { documentPagesCopy } = pageCopy(
-  Astro.locals.pageLanguage,
-  'document-pages',
-  { documentPagesCopy: englishDocumentPagesCopy },
-);
-const { partnersCopy } = pageCopy(Astro.locals.pageLanguage, 'partners', {
-  partnersCopy: englishPartnersCopy,
-});
 interface Props {
   kind: 'legal' | 'rules' | 'partners';
   // The page's summary line: its content description (rules) or its
@@ -84,13 +74,7 @@ const hasAside = kind === 'partners' || contents.length > 0;
                   {partnersCopy.programme.cardBody}
                 </p>
                 <div class="document__card-actions">
-                  <Button
-                    href={localPageHref(
-                      Astro.locals.pageLanguage,
-                      '/partners/apply',
-                    )}
-                    full
-                  >
+                  <Button href={'/partners/apply'} full>
                     {partnersCopy.programme.apply}
                   </Button>
                 </div>

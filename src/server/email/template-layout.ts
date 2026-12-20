@@ -1,17 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { localPageHref, type PageLanguage } from '../languages/routes.ts';
-
-import { emailLayoutCopy } from './template-copy.ts';
+import { emailCopy } from '../../copy/email.ts';
 
 import type { Message } from './service.ts';
 
 export interface EmailLink {
   readonly label: string;
   readonly url: string;
-  /** A founder-authored link that stays as written. */
-  readonly localize?: false;
 }
 
 /** A text link after the main action, optionally led by its own paragraph. */
@@ -328,7 +324,6 @@ function body(
   document: EmailDocument,
   unsubscribePageUrl: string,
   theme: EmailTheme,
-  emailCopy: ReturnType<typeof emailLayoutCopy>,
 ): string {
   const { light, px } = theme;
   const [action, ...secondary] = document.links;
@@ -434,31 +429,8 @@ export function renderEmailDocument(input: {
   readonly document: EmailDocument;
   readonly unsubscribePageUrl: string;
   readonly theme?: EmailTheme;
-  readonly language?: PageLanguage | undefined;
 }): Message {
-  const { language } = input;
-  const emailCopy = emailLayoutCopy(language);
-  const lang = language?.language ?? 'en';
-  let { document, unsubscribePageUrl } = input;
-  if (language !== undefined && lang !== 'en') {
-    // Dispatch supplies the first-party confirmation URL from its configured base.
-    const origin = new URL(unsubscribePageUrl).origin;
-    const localizeUrl = (href: string) => {
-      const url = new URL(href);
-      if (url.origin !== origin) return href;
-      const path = url.pathname + url.search + url.hash;
-      const localized = localPageHref(language, path);
-      return localized === path ? href : origin + localized;
-    };
-    const localizeLink = (link: EmailTextLink): EmailTextLink =>
-      link.localize === false ? link : { ...link, url: localizeUrl(link.url) };
-    const [action, ...secondary] = document.links;
-    document = {
-      ...document,
-      links: [localizeLink(action), ...secondary.map(localizeLink)],
-    };
-    unsubscribePageUrl = localizeUrl(unsubscribePageUrl);
-  }
+  const { document, unsubscribePageUrl } = input;
   const theme = input.theme ?? emailTheme();
   const [action, ...secondary] = document.links;
   const lines = [
@@ -475,7 +447,7 @@ export function renderEmailDocument(input: {
     emailCopy.footer.supportEmail,
     `${emailCopy.unsubscribe}: ${unsubscribePageUrl}`,
   ];
-  const html = `<!doctype html><html lang="${lang}">${head(document.subject, theme)}${body(document, unsubscribePageUrl, theme, emailCopy)}</html>`;
+  const html = `<!doctype html><html lang="en">${head(document.subject, theme)}${body(document, unsubscribePageUrl, theme)}</html>`;
   return {
     from: input.from,
     to: input.to,

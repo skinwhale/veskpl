@@ -1,9 +1,0 @@
-// removed by E2-07
-
-| Subject | `partnersCopy.email.invite.subject` | An invitation to apply to the Valstara partner programme | Una invitación para solicitar entrar en el programa de partners de Valstara |
-| Preheader | `partnersCopy.email.invite.preheader` | You can apply to promote Valstara with your own code. | Puedes solicitar promocionar Valstara con tu propio código. |
-| Body | `partnersCopy.email.invite.firstLine` | `` (threshold: number) => `${threshold} people you referred have confirmed their place on the Valstara waitlist.` `` | `` (threshold: number) => `${threshold} personas a las que has invitado han confirmado su plaza en la lista de espera de Valstara.` `` |
-| Body | `partnersCopy.email.invite.body` | You are invited to apply to the Valstara partner programme. Partners promote Valstara with their own link and code, and can earn a commission. The programme page sets out the terms. | Te invitamos a solicitar entrar en el programa de partners de Valstara. Los partners promocionan Valstara con su propio enlace y su propio código, y pueden ganar una comisión. La página del programa explica las condiciones. |
-| Body | `partnersCopy.email.invite.review` | The application link fills in your email address. The founder reviews every application by hand. | El enlace para presentar tu solicitud ya rellena tu dirección de email. Quien fundó Valstara revisa a mano cada solicitud. |
-| Body | `partnersCopy.email.invite.action` | Apply to the partner programme | Solicitar entrar en el programa de partners |
-| Body | `partnersCopy.email.invite.programme` | Read about the partner programme | Leer cómo funciona el programa de partners |

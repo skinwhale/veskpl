@@ -1,28 +1,21 @@
 ---
-import { landingCopy as englishLandingCopy } from '../copy/landing.ts';
-import { pageCopy } from '../server/languages/copy.ts';
-import { formatLanguageDate } from '../server/languages/locale.ts';
-import type { PageLanguage } from '../server/languages/routes.ts';
+import { landingCopy } from '../copy/landing.ts';
 import { getLaunchCountdown } from '../server/settings/index.ts';
 import { countdownParts, countdownUnits } from './countdown.ts';
 
 interface Props {
-  pageLanguage?: PageLanguage;
   clock?: () => number;
 }
 
-const { pageLanguage, clock } = Astro.props;
+const { clock } = Astro.props;
 const launch = getLaunchCountdown(clock);
 const remaining = launch && countdownParts(launch.remainingMilliseconds);
-const {
-  landingCopy: { countdown },
-} = pageCopy(pageLanguage, 'landing', {
-  landingCopy: englishLandingCopy,
-});
+const { countdown } = landingCopy;
 
 const launchDate =
   launch &&
-  formatLanguageDate(pageLanguage?.language ?? 'en', launch.at, {
+  new Intl.DateTimeFormat('en', {
+    timeZone: 'UTC',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -30,7 +23,7 @@ const launchDate =
     minute: '2-digit',
     hourCycle: 'h23',
     timeZoneName: 'short',
-  });
+  }).format(new Date(launch.at));
 ---
 
 {

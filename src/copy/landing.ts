@@ -11,7 +11,6 @@ export const landingCopy = {
     // The line above both signup forms (2026-12-08): joining is free.
     note: 'Free to join. No credit card needed.',
   },
-  // FOUNDER-INPUT P-010
   countdown: {
     days: 'Days',
     hours: 'Hours',
