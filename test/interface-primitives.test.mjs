@@ -2629,6 +2629,18 @@ test('each primitive transitions only its specified transform, and a press moves
       await transitionOf(page, '#link-card .card__arrow'),
       fast('transform'),
     );
+
+    await page.goto(`${browserOrigin}/states`);
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      await page.emulateMedia({ reducedMotion });
+      for (const selector of ['#valid-select', '#invalid-select']) {
+        assert.deepEqual(
+          await transitionOf(page, selector),
+          still,
+          `${selector} with prefers-reduced-motion: ${reducedMotion}`,
+        );
+      }
+    }
   } finally {
     await context.close();
   }
@@ -2984,19 +2996,35 @@ test('the secondary outline and label meet contrast in all states on each Ink su
     try {
       const properties = ['color', 'backgroundColor'];
       const bone = await resolvedToken(page, 'color', '--bone-50');
-      const read = async (selector) => {
+      const read = async (selector, state) => {
         const style = await computed(page, selector, properties);
         assert.equal(style.backgroundColor, 'rgba(0, 0, 0, 0)', selector);
         assert.equal(style.color, bone, selector);
-        const border = await page.locator(selector).evaluate((element) => {
+        const outline = await page.locator(selector).evaluate((element) => {
           const style = getComputedStyle(element, '::before');
-          return [
-            style.borderTopColor,
-            style.borderTopWidth,
-            style.borderTopStyle,
-          ];
+          return {
+            content: style.content,
+            display: style.display,
+            visibility: style.visibility,
+            opacity: style.opacity,
+            borderColor: style.borderColor,
+            borderWidth: style.borderWidth,
+            borderStyle: style.borderStyle,
+          };
         });
-        assert.deepEqual(border, [bone, '1px', 'solid'], selector);
+        assert.deepEqual(
+          outline,
+          {
+            content: '""',
+            display: 'block',
+            visibility: 'visible',
+            opacity: '1',
+            borderColor: bone,
+            borderWidth: '1px',
+            borderStyle: 'solid',
+          },
+          `${selector} outline in ${state} state (${colorScheme})`,
+        );
         for (const surface of ['--ink-900', '--ink-800', '--ink-700']) {
           const background = await resolvedToken(
             page,
@@ -3012,18 +3040,18 @@ test('the secondary outline and label meet contrast in all states on each Ink su
         }
       };
       const selector = '#secondary';
-      await read(selector);
+      await read(selector, 'default');
       await page.locator(selector).hover();
-      await read(selector);
+      await read(selector, 'hover');
       await page.mouse.down();
-      await read(selector);
+      await read(selector, 'active');
       await page.mouse.up();
       await page.mouse.move(0, 0);
       await keyboardFocus(page, selector);
-      await read(selector);
-      await read(`${selector}-disabled`);
+      await read(selector, 'focus');
+      await read(`${selector}-disabled`, 'disabled');
       await page.goto(`${browserOrigin}/final`);
-      await read('#secondary-loading');
+      await read('#secondary-loading', 'busy');
     } finally {
       await context.close();
     }
