@@ -1,7 +1,7 @@
 ---
 import type { HTMLAttributes } from 'astro/types';
 
-type Variant = 'primary' | 'secondary' | 'on-midnight';
+type Variant = 'primary' | 'secondary' | 'ghost';
 // The component sheet's sizes: 48px by default, h44 and xs at 44px.
 type Size = 'default' | 'h44' | 'xs';
 type Shared = { variant?: Variant; size?: Size; full?: boolean };
@@ -52,9 +52,7 @@ const classes = [
 }
 
 <style>
-  /* Primary: Bone-50 on Crimson-600. Hover and active darken through
-     an inset overlay, so the fill keeps its base colour. The
-     button keeps its width (flex: none) and one-line height, and its label
+  /* The button keeps its width (flex: none) and one-line height. Its label
      wraps only when the button alone is wider than its container, so a long
      label on a narrow task page never widens the page. */
   .button {
@@ -81,7 +79,7 @@ const classes = [
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-button);
     cursor: pointer;
-    transition-property: background-color, box-shadow, color, transform;
+    transition-property: transform;
     transition-duration: var(--duration-fast);
     transition-timing-function: var(--ease-out);
   }
@@ -96,11 +94,13 @@ const classes = [
   }
 
   .button--primary:hover {
-    box-shadow: var(--overlay-hover), var(--shadow-1);
+    background-color: var(--crimson-800);
+    box-shadow: var(--shadow-1);
   }
 
   .button--primary:active {
-    box-shadow: var(--overlay-active);
+    background-color: var(--crimson-800);
+    box-shadow: none;
   }
 
   /* Mobile-first: below 48rem the secondary button is 44px with 14/20 text,
@@ -111,33 +111,41 @@ const classes = [
     font-size: var(--step-1);
     line-height: var(--leading-1);
     color: var(--bone-50);
-    background-color: var(--button-tone);
-    box-shadow: var(--shadow-button);
+    position: relative;
+    background-color: transparent;
+  }
+
+  /* The outline sits inside the button's existing box. */
+  .button--secondary::before {
+    position: absolute;
+    inset: var(--space-0);
+    border: var(--border-thin) solid var(--bone-50);
+    border-radius: inherit;
+    pointer-events: none;
+    content: '';
   }
 
   .button--secondary:hover {
-    background-color: var(--button-tone-hover);
     box-shadow: var(--shadow-1);
   }
 
   .button--secondary:active {
-    background-color: var(--button-tone-hover);
     box-shadow: none;
   }
 
-  .button--on-midnight {
+  .button--ghost {
     padding-inline: var(--space-2-5);
     color: var(--bone-50);
     background-color: var(--bone-50-alpha-08);
     box-shadow: var(--shadow-button);
   }
 
-  .button--on-midnight:hover {
+  .button--ghost:hover {
     background-color: var(--bone-50-alpha-14);
     box-shadow: var(--shadow-1);
   }
 
-  .button--on-midnight:active {
+  .button--ghost:active {
     background-color: var(--bone-50-alpha-14);
     box-shadow: none;
   }
@@ -145,10 +153,6 @@ const classes = [
   .button:focus-visible {
     outline: var(--focus-width) solid var(--crimson-rose-400);
     outline-offset: var(--focus-offset);
-  }
-
-  .button--on-midnight:focus-visible {
-    outline-color: var(--crimson-rose-400);
   }
 
   .button--primary:disabled,
@@ -160,13 +164,11 @@ const classes = [
 
   .button--secondary:disabled,
   .button--secondary:disabled:hover {
-    color: var(--ash-300);
-    background-color: var(--bone-50-alpha-06);
     box-shadow: none;
   }
 
-  .button--on-midnight:disabled,
-  .button--on-midnight:disabled:hover {
+  .button--ghost:disabled,
+  .button--ghost:disabled:hover {
     color: var(--bone-50-alpha-74);
     background-color: transparent;
     box-shadow: none;
@@ -176,8 +178,8 @@ const classes = [
     cursor: not-allowed;
   }
 
-  /* Loading is the disabled button with a turning spinner before its label,
-     in the label's colour. The owner shows it with the hidden attribute. */
+  /* The busy indicator sits still alongside the button's status label.
+     The owner shows it with the hidden attribute. */
   .button :global(.button__spinner) {
     box-sizing: border-box;
     flex: none;
@@ -187,16 +189,6 @@ const classes = [
     border-inline-end-color: transparent;
     border-radius: var(--radius-pill);
     opacity: var(--spinner-opacity);
-    animation-name: button-spin;
-    animation-duration: var(--duration-spin);
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-
-  @keyframes button-spin {
-    to {
-      transform: rotate(1turn);
-    }
   }
 
   @media (min-width: 48rem) {
@@ -229,10 +221,6 @@ const classes = [
   @media (prefers-reduced-motion: reduce) {
     .button {
       transition-property: none;
-    }
-
-    .button :global(.button__spinner) {
-      animation-name: none;
     }
   }
 </style>

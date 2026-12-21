@@ -42,9 +42,7 @@ const {
     text-decoration-thickness: var(--underline-thickness);
     text-underline-offset: var(--underline-offset);
     border-radius: var(--radius-link);
-    transition-property: text-decoration-color;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
+    transition-property: none;
   }
 
   .text-link:hover {
@@ -95,7 +93,6 @@ const {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .text-link,
     .text-link--arrow :global(.text-link__arrow) {
       transition-property: none;
     }

@@ -124,6 +124,7 @@
   "approvedPaths": [
     "dist/client/**/*.html",
     "src/components/accordion.astro",
+    "src/components/button.astro",
     "src/components/card.astro",
     "src/components/checkbox.astro",
     "src/components/container.astro",
@@ -181,7 +182,9 @@
     "src/pages/terms.astro",
     "src/pages/unsubscribe.astro",
     "src/pages/verify.astro",
+    "test/fixtures/interface-primitives/src/pages/final.astro",
     "test/fixtures/interface-primitives/src/pages/index.astro",
+    "test/fixtures/interface-primitives/src/pages/sheet.astro",
     "test/fixtures/interface-primitives/src/pages/states.astro",
     "test/fixtures/literal-values/easing.astro",
     "test/fixtures/literal-values/expression.astro",

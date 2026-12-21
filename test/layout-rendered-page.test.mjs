@@ -1335,8 +1335,7 @@ test('the secondary Join takes the button transitions', async () => {
     });
     const control = page.locator(selector);
     const rest = await control.evaluate(shellLinkState);
-    assert.match(rest.property, /box-shadow/u, selector);
-    assert.match(rest.property, /transform/u, selector);
+    assert.equal(rest.property, 'transform', selector);
     assert.equal(rest.duration, '0.15s', selector);
     await control.hover();
     await control.evaluate(finishTransitions);

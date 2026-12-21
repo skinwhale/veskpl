@@ -37,7 +37,7 @@
 | 15 | E3-02 | Self-hosted Schibsted Grotesk, IBM Plex Sans and IBM Plex Mono | Epic E3 — Brand foundation | done | auto |
 | 16 | E2-07 | Apply the language decision to the language layer | Epic E2 — Remove what Velskins does not use | done | auto |
 | 17 | E3-04 | The Velskins copy layer, forbidden words and required phrases | Epic E3 — Brand foundation | done | auto |
-| 18 | E3-05 | Interface primitives restyled to Crimson Ledger | Epic E3 — Brand foundation | todo | auto |
+| 18 | E3-05 | Interface primitives restyled to Crimson Ledger | Epic E3 — Brand foundation | done | auto |
 | 19 | E4-01 | Steam OpenID sign-in and the member session | Epic E4 — Content and flows | todo | auto |
 | 20 | E4-02 | Membership keyed by SteamID64, with the e-mail step and double opt-in | Epic E4 — Content and flows | todo | auto |
 | 21 | E4-04 | Referral codes in the main platform's format | Epic E4 — Content and flows | done | auto |

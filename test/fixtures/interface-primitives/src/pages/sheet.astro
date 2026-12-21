@@ -86,25 +86,28 @@ import '../../../../../src/styles/tokens.css';
           <Input id="sheet-input-disabled" type="email" disabled />
         </Field>
         <Checkbox id="sheet-check" name="marketing" optional
-          >Yes, email me weekly updates and product news from Valstara. I can
+          >Yes, email me weekly updates and product news from Velskins. I can
           switch this off at any time.</Checkbox
         >
         <Checkbox id="sheet-check-disabled" disabled>Disabled choice</Checkbox>
         <div class="row">
-          <Pill id="reward-pill"
-            ><Icon name="arrow-up" size="sm" />Up one access wave</Pill
+          <Pill id="neutral-chip">Neutral</Pill>
+          <Pill id="verified-chip" variant="verified"
+            ><span class="tabular-figure">1</span> Verified</Pill
           >
-          <Pill id="coral-pill" variant="coral"
-            ><span class="tabular-figure">15%</span> off at launch</Pill
-          >
-          <Pill id="step-badge" variant="step">1</Pill>
+          <Pill id="error-chip" variant="error">Error</Pill>
+          <Pill id="step-badge" numberStyle="step">1</Pill>
         </div>
+        <aside class="status-banner" aria-label="Status banner">
+          <Pill id="pending-chip" variant="pending">Pending</Pill>
+        </aside>
+        <Card id="rarity-card" rarity="covert">Covert</Card>
         <Card id="sheet-card">
           <IconTile id="sheet-tile" name="people" />
           <p>Referral rewards</p>
         </Card>
         <Card id="sheet-card-link" interactive>
-          <TextLink href="#join">Is Valstara legit?</TextLink>
+          <TextLink href="#join">Is Velskins legit?</TextLink>
         </Card>
         <div class="faq-card" id="faq">
           <Accordion id="faq-closed" summary="What happens when I sign up?"
@@ -126,10 +129,8 @@ import '../../../../../src/styles/tokens.css';
       </div>
       <Section id="sheet-midnight" variant="midnight">
         <div class="row">
-          <Button id="sheet-on-midnight" variant="on-midnight"
-            >Read the guarantee</Button
-          >
-          <Button id="sheet-on-midnight-disabled" variant="on-midnight" disabled
+          <Button id="sheet-ghost" variant="ghost">Read the guarantee</Button>
+          <Button id="sheet-ghost-disabled" variant="ghost" disabled
             >Read the guarantee</Button
           >
         </div>
@@ -177,6 +178,12 @@ import '../../../../../src/styles/tokens.css';
   .body {
     font-size: var(--step-2);
     line-height: var(--leading-2);
+  }
+
+  .status-banner {
+    padding: var(--space-2);
+    background-color: var(--ink-800);
+    border-radius: var(--radius-control);
   }
 
   .faq-card {

@@ -257,14 +257,14 @@ test('icons render in currentColor at token sizes with decorative hiding', async
     // its chevron, after the five registry icons. E11.5-11a (founder-
     // authorised rewrite, 2026-10-26): the error icon is the 20px
     // alert-circle, the chevron is 20px and the small star is 12 × 18.
-    assert.equal(icons.length, 7);
+    assert.equal(icons.length, 8);
     assert.deepEqual(
       icons.map((icon) => icon.width),
-      ['12px', '24px', '40px', '24px', '24px', '20px', '20px'],
+      ['12px', '24px', '40px', '24px', '24px', '20px', '20px', '16px'],
     );
     assert.deepEqual(
       icons.map((icon) => icon.height),
-      ['18px', '24px', '40px', '24px', '24px', '20px', '20px'],
+      ['18px', '24px', '40px', '24px', '24px', '20px', '20px', '16px'],
     );
     assert.equal(icons[0].hidden, 'true');
     assert.equal(icons[1].role, 'img');
@@ -552,8 +552,8 @@ test('all primitives resolve theme tokens in light and dark modes', async () => 
         visible: true,
       },
       pill: {
-        background: 'rgba(243, 238, 231, 0.16)',
-        color: 'rgb(243, 238, 231)',
+        background: 'rgba(0, 0, 0, 0)',
+        color: 'rgb(47, 191, 165)',
         visible: true,
       },
       select: {
@@ -594,8 +594,8 @@ test('all primitives resolve theme tokens in light and dark modes', async () => 
         visible: true,
       },
       pill: {
-        background: 'rgba(243, 238, 231, 0.16)',
-        color: 'rgb(243, 238, 231)',
+        background: 'rgba(0, 0, 0, 0)',
+        color: 'rgb(47, 191, 165)',
         visible: true,
       },
       select: {
@@ -669,34 +669,18 @@ test('buttons show distinct hover, active, focus-visible and disabled states at 
         'backgroundColor',
         '--crimson-600',
       );
-      // E11.5-11a (founder-authorised rewrite, 2026-10-26): primary rests on
-      // its own shadow, and hover and active darken through an inset overlay
-      // over the unchanged coral fill.
+      const pressedFill = await resolvedToken(
+        page,
+        'backgroundColor',
+        '--crimson-800',
+      );
       const restShadow = await resolvedToken(
         page,
         'boxShadow',
         '--shadow-button',
       );
-      const hoverShadow = await resolvedValue(
-        page,
-        'boxShadow',
-        'var(--overlay-hover), var(--shadow-1)',
-      );
-      const activeShadow = await resolvedToken(
-        page,
-        'boxShadow',
-        '--overlay-active',
-      );
+      const hoverShadow = await resolvedToken(page, 'boxShadow', '--shadow-1');
       assert.equal(restShadow, 'rgba(18, 16, 18, 0.14) 0px 1px 2px 0px');
-      // E11.5-11j, rule-7 rewrite: the token delta's dark hover overlay is .10.
-      assert.match(
-        hoverShadow,
-        /^rgba\(18, 16, 18, 0\.1\) 0px 0px 0px 100px inset, /u,
-      );
-      assert.equal(
-        activeShadow,
-        'rgba(18, 16, 18, 0.12) 0px 0px 0px 100px inset',
-      );
 
       const rest = await computed(page, '#primary', properties);
       assert.equal(rest.backgroundColor, coral, colorScheme);
@@ -704,25 +688,15 @@ test('buttons show distinct hover, active, focus-visible and disabled states at 
 
       await page.locator('#primary').hover();
       const hover = await computed(page, '#primary', properties);
-      assert.equal(hover.backgroundColor, coral, colorScheme);
+      assert.equal(hover.backgroundColor, pressedFill, colorScheme);
       assert.equal(hover.boxShadow, hoverShadow);
-      assert.ok(
-        contrastRatio(
-          hover.color,
-          composite(shadowColors(hover.boxShadow)[0], coral),
-        ) >= 4.5,
-      );
+      assert.ok(contrastRatio(hover.color, hover.backgroundColor) >= 4.5);
 
       await page.mouse.down();
       const active = await computed(page, '#primary', properties);
-      assert.equal(active.backgroundColor, coral);
-      assert.equal(active.boxShadow, activeShadow);
-      assert.ok(
-        contrastRatio(
-          active.color,
-          composite(shadowColors(active.boxShadow)[0], coral),
-        ) >= 4.5,
-      );
+      assert.equal(active.backgroundColor, pressedFill);
+      assert.equal(active.boxShadow, 'none');
+      assert.ok(contrastRatio(active.color, active.backgroundColor) >= 4.5);
       await page.mouse.up();
 
       // A fresh load, so the first Tab is keyboard focus with no prior click.
@@ -758,7 +732,7 @@ test('buttons show distinct hover, active, focus-visible and disabled states at 
         '#secondary',
         '#disabled',
         '#link-button',
-        '#on-midnight',
+        '#ghost',
       ]) {
         const box = await page.locator(selector).boundingBox();
         assert.ok(box.height >= 44 && box.width >= 44, selector);
@@ -769,7 +743,7 @@ test('buttons show distinct hover, active, focus-visible and disabled states at 
   }
 });
 
-test('a button with an href is a native link, and on-midnight reads on the band', async () => {
+test('a button with an href is a native link, and the ghost button reads on the band', async () => {
   for (const colorScheme of ['light', 'dark']) {
     const { context, page } = await statesPage({ colorScheme });
     try {
@@ -786,7 +760,7 @@ test('a button with an href is a native link, and on-midnight reads on the band'
         band.backgroundColor,
         await resolvedToken(page, 'backgroundColor', '--ink-900'),
       );
-      const onMidnight = await computed(page, '#on-midnight', [
+      const onMidnight = await computed(page, '#ghost', [
         'backgroundColor',
         'color',
       ]);
@@ -794,8 +768,8 @@ test('a button with an href is a native link, and on-midnight reads on the band'
         contrastRatio(onMidnight.color, band.backgroundColor) >= 4.5,
         colorScheme,
       );
-      await page.locator('#on-midnight').hover();
-      const hovered = await computed(page, '#on-midnight', [
+      await page.locator('#ghost').hover();
+      const hovered = await computed(page, '#ghost', [
         'backgroundColor',
         'color',
       ]);
@@ -920,7 +894,7 @@ test('cards rest on shadow-1 and only an interactive card rises to shadow-2 on h
   }
 });
 
-test('the pill is coral-tint, the badge is coral, and both set figures tabular', async () => {
+test('the neutral chip is transparent, the numeric badge is Ink-700, and both set figures tabular', async () => {
   const { context, page } = await statesPage();
   try {
     const pill = await computed(page, '#pill', [
@@ -932,10 +906,7 @@ test('the pill is coral-tint, the badge is coral, and both set figures tabular',
       'fontFamily',
       'fontVariantNumeric',
     ]);
-    assert.equal(
-      pill.backgroundColor,
-      await resolvedToken(page, 'backgroundColor', '--bone-50-alpha-16'),
-    );
+    assert.equal(pill.backgroundColor, 'rgba(0, 0, 0, 0)');
     assert.equal(
       badge.backgroundColor,
       await resolvedToken(page, 'backgroundColor', '--ink-700'),
@@ -1099,24 +1070,26 @@ test('the primary button matches the sheet in every state and size, with the ink
       near((await box(page, '#primary')).height, 48, 'primary height');
 
       await page.locator('#primary').hover();
+      const pressedFill = await resolvedToken(
+        page,
+        'backgroundColor',
+        '--crimson-800',
+      );
+      assert.equal(
+        (await computed(page, '#primary', ['backgroundColor'])).backgroundColor,
+        pressedFill,
+      );
       assert.equal(
         (await computed(page, '#primary', ['boxShadow'])).boxShadow,
-        await resolvedValue(
-          page,
-          'boxShadow',
-          'var(--overlay-hover), var(--shadow-1)',
-        ),
+        await resolvedToken(page, 'boxShadow', '--shadow-1'),
       );
       await page.mouse.down();
       const active = await computed(page, '#primary', [
         'backgroundColor',
         'boxShadow',
       ]);
-      assert.equal(active.backgroundColor, coral);
-      assert.equal(
-        active.boxShadow,
-        'rgba(18, 16, 18, 0.12) 0px 0px 0px 100px inset',
-      );
+      assert.equal(active.backgroundColor, pressedFill);
+      assert.equal(active.boxShadow, 'none');
       await page.mouse.up();
       await page.mouse.move(0, 0);
 
@@ -1204,10 +1177,7 @@ test('the secondary button matches the sheet in every state, and is 44px with 14
         ]);
         assert.equal(rest.paddingLeft, padding);
         assert.deepEqual([rest.fontSize, rest.lineHeight], font);
-        assert.equal(
-          rest.backgroundColor,
-          await resolvedToken(page, 'backgroundColor', '--button-tone'),
-        );
+        assert.equal(rest.backgroundColor, 'rgba(0, 0, 0, 0)');
         assert.equal(
           rest.color,
           await resolvedToken(page, 'color', '--bone-50'),
@@ -1253,7 +1223,7 @@ test('the secondary button matches the sheet in every state, and is 44px with 14
         ]);
         assert.equal(
           disabled.color,
-          await resolvedToken(page, 'color', '--ash-300'),
+          await resolvedToken(page, 'color', '--bone-50'),
         );
         assert.equal(disabled.boxShadow, 'none');
       } finally {
@@ -1263,7 +1233,7 @@ test('the secondary button matches the sheet in every state, and is 44px with 14
   }
 });
 
-test('the on-midnight button and the text links match the sheet, on paper and on midnight', async () => {
+test('the ghost button and the text links match the sheet, on paper and on midnight', async () => {
   for (const colorScheme of themes) {
     for (const width of [1440, 390]) {
       const { context, page } = await sheetPage({
@@ -1276,8 +1246,8 @@ test('the on-midnight button and the text links match the sheet, on paper and on
           'backgroundColor',
           '--ink-900',
         );
-        near((await box(page, '#sheet-on-midnight')).height, 48, 'height');
-        const rest = await computed(page, '#sheet-on-midnight', [
+        near((await box(page, '#sheet-ghost')).height, 48, 'height');
+        const rest = await computed(page, '#sheet-ghost', [
           'backgroundColor',
           'color',
           'paddingLeft',
@@ -1289,8 +1259,8 @@ test('the on-midnight button and the text links match the sheet, on paper and on
           paddingLeft: '20px',
           boxShadow: await resolvedToken(page, 'boxShadow', '--shadow-button'),
         });
-        await page.locator('#sheet-on-midnight').hover();
-        const hover = await computed(page, '#sheet-on-midnight', [
+        await page.locator('#sheet-ghost').hover();
+        const hover = await computed(page, '#sheet-ghost', [
           'backgroundColor',
           'color',
         ]);
@@ -1303,29 +1273,25 @@ test('the on-midnight button and the text links match the sheet, on paper and on
         );
         await page.mouse.down();
         assert.equal(
-          (await computed(page, '#sheet-on-midnight', ['backgroundColor']))
+          (await computed(page, '#sheet-ghost', ['backgroundColor']))
             .backgroundColor,
           'rgba(243, 238, 231, 0.14)',
         );
         await page.mouse.up();
         await page.mouse.move(0, 0);
-        await keyboardFocus(page, '#sheet-on-midnight');
+        await keyboardFocus(page, '#sheet-ghost');
         const coralLift = await resolvedToken(
           page,
           'color',
           '--crimson-rose-400',
         );
         assert.equal(
-          (await computed(page, '#sheet-on-midnight', ['outlineColor']))
-            .outlineColor,
+          (await computed(page, '#sheet-ghost', ['outlineColor'])).outlineColor,
           coralLift,
         );
         assert.ok(contrastRatio(coralLift, midnight) >= 3);
         assert.deepEqual(
-          await computed(page, '#sheet-on-midnight-disabled', [
-            'color',
-            'boxShadow',
-          ]),
+          await computed(page, '#sheet-ghost-disabled', ['color', 'boxShadow']),
           {
             color: await resolvedToken(page, 'color', '--bone-50-alpha-74'),
             boxShadow: 'none',
@@ -1521,9 +1487,9 @@ test('the input, label, hint and error match the sheet in every state', async ()
         fontSize: '14px',
         lineHeight: '20px',
         fontWeight: '600',
-        color: await resolvedToken(page, 'color', '--bone-50'),
+        color: await resolvedToken(page, 'color', '--rose-400'),
       });
-      assert.equal(message.color, 'rgb(243, 238, 231)');
+      assert.equal(message.color, 'rgb(240, 100, 110)');
       assert.ok(contrastRatio(message.color, surface) >= 4.5, 'error text');
       assert.deepEqual(
         (await page.locator('#sheet-error').getAttribute('aria-describedby'))
@@ -1754,11 +1720,11 @@ test('the checkbox is 20px, never pre-ticked, ticks to ink with a paper check, a
   }
 });
 
-test('the pills, step badge, card and icon tile match the sheet in both themes', async () => {
+test('the chips, step badge, card and icon tile match the sheet in both themes', async () => {
   for (const colorScheme of themes) {
     const { context, page } = await sheetPage({ colorScheme });
     try {
-      const reward = await computed(page, '#reward-pill', [
+      const neutral = await computed(page, '#neutral-chip', [
         'paddingTop',
         'paddingLeft',
         'borderTopLeftRadius',
@@ -1769,15 +1735,11 @@ test('the pills, step badge, card and icon tile match the sheet in both themes',
         'fontWeight',
         'columnGap',
       ]);
-      assert.deepEqual(reward, {
+      assert.deepEqual(neutral, {
         paddingTop: '4px',
         paddingLeft: '12px',
         borderTopLeftRadius: '999px',
-        backgroundColor: await resolvedToken(
-          page,
-          'backgroundColor',
-          '--bone-50-alpha-16',
-        ),
+        backgroundColor: 'rgba(0, 0, 0, 0)',
         color: await resolvedToken(page, 'color', '--bone-50'),
         fontSize: '13px',
         lineHeight: '18px',
@@ -1787,31 +1749,30 @@ test('the pills, step badge, card and icon tile match the sheet in both themes',
       const surface = await resolvedToken(page, 'backgroundColor', '--ink-800');
       assert.ok(
         contrastRatio(
-          reward.color,
-          composite(reward.backgroundColor, surface),
+          neutral.color,
+          composite(neutral.backgroundColor, surface),
         ) >= 4.5,
-        'reward pill text',
+        'neutral pill text',
       );
-      near((await box(page, '#reward-pill svg')).width, 16, 'pill icon');
+      near((await box(page, '#neutral-chip svg')).width, 16, 'pill icon');
 
-      const coral = await computed(page, '#coral-pill', [
+      const verified = await computed(page, '#verified-chip', [
         'backgroundColor',
         'color',
         'fontFamily',
         'boxShadow',
       ]);
-      assert.equal(
-        coral.backgroundColor,
-        await resolvedToken(page, 'backgroundColor', '--ink-700'),
+      assert.equal(verified.backgroundColor, 'rgba(0, 0, 0, 0)');
+      assert.equal(verified.color, 'rgb(47, 191, 165)');
+      assert.equal(verified.boxShadow, 'none');
+      assert.doesNotMatch(verified.fontFamily, /Mono/u);
+      assert.ok(
+        contrastRatio(
+          verified.color,
+          composite(verified.backgroundColor, surface),
+        ) >= 4.5,
       );
-      assert.equal(coral.color, 'rgb(243, 238, 231)');
-      assert.equal(
-        coral.boxShadow,
-        await resolvedToken(page, 'boxShadow', '--shadow-button'),
-      );
-      assert.doesNotMatch(coral.fontFamily, /Mono/u);
-      assert.ok(contrastRatio(coral.color, coral.backgroundColor) >= 4.5);
-      const figure = await computed(page, '#coral-pill .tabular-figure', [
+      const figure = await computed(page, '#verified-chip .tabular-figure', [
         'fontFamily',
         'fontVariantNumeric',
       ]);
@@ -2117,6 +2078,7 @@ test('the registry adds the icon sheet additions as drawn, at 16, 20 and 24px, h
           height: element.getBoundingClientRect().height,
           shapes: [...element.children].map((shape) => ({
             tag: shape.tagName,
+            strokeWidth: getComputedStyle(shape).strokeWidth,
             ...Object.fromEntries(
               [...shape.attributes].map(({ name: key, value }) => [key, value]),
             ),
@@ -2139,9 +2101,9 @@ test('the registry adds the icon sheet additions as drawn, at 16, 20 and 24px, h
           }
           assert.equal(shape.fill, 'none', selector);
           assert.equal(shape.stroke, 'currentColor', selector);
-          assert.equal(shape['stroke-width'], '1.75', selector);
-          assert.equal(shape['stroke-linecap'], 'round', selector);
-          assert.equal(shape['stroke-linejoin'], 'round', selector);
+          assert.equal(shape.strokeWidth, '1.5px', selector);
+          assert.equal(shape['stroke-linecap'], 'square', selector);
+          assert.equal(shape['stroke-linejoin'], 'miter', selector);
         });
       }
     }
@@ -2168,11 +2130,11 @@ test('the loading state is the disabled button with a 16px spinner, in every var
       const secondary = await computed(page, '#secondary-loading', properties);
       assert.equal(
         secondary.color,
-        await resolvedToken(page, 'color', '--ash-300'),
+        await resolvedToken(page, 'color', '--bone-50'),
       );
       assert.equal(secondary.boxShadow, 'none');
       assert.deepEqual(
-        await computed(page, '#midnight-loading', ['color', 'boxShadow']),
+        await computed(page, '#ghost-loading', ['color', 'boxShadow']),
         {
           color: await resolvedToken(page, 'color', '--bone-50-alpha-74'),
           boxShadow: 'none',
@@ -2181,7 +2143,7 @@ test('the loading state is the disabled button with a 16px spinner, in every var
       for (const button of [
         '#primary-loading',
         '#secondary-loading',
-        '#midnight-loading',
+        '#ghost-loading',
       ]) {
         const selector = `${button} .button__spinner`;
         const spinner = await box(page, selector);
@@ -2229,10 +2191,10 @@ test('the loading state is the disabled button with a 16px spinner, in every var
         ],
       );
       assert.deepEqual(turning, {
-        animationName: 'button-spin',
-        animationDuration: '0.8s',
-        animationTimingFunction: 'linear',
-        animationIterationCount: 'infinite',
+        animationName: 'none',
+        animationDuration: '0s',
+        animationTimingFunction: 'ease',
+        animationIterationCount: '1',
       });
     } finally {
       await moving.close();
@@ -2306,7 +2268,7 @@ test('text links underline in the text colour on hover, and an arrow link is a 6
   }
 });
 
-test('the invalid input keeps its error colour when focused, and the checkbox mark is the 14px heavy glyph', async () => {
+test('the invalid input keeps its error colour when focused, and the checkbox mark is the 14px line icon', async () => {
   for (const colorScheme of themes) {
     const { context, page } = await sheetPage({ colorScheme });
     try {
@@ -2315,11 +2277,7 @@ test('the invalid input keeps its error colour when focused, and the checkbox ma
         await computed(page, '#sheet-error', ['borderTopColor', 'boxShadow']),
         {
           borderTopColor: await resolvedToken(page, 'color', '--rose-400'),
-          boxShadow: await resolvedToken(
-            page,
-            'boxShadow',
-            '--ring-focus-error',
-          ),
+          boxShadow: await resolvedToken(page, 'boxShadow', '--ring-focus'),
         },
       );
       const mark = '.checkbox:has(#sheet-check) .checkbox__mark';
@@ -2327,7 +2285,7 @@ test('the invalid input keeps its error colour when focused, and the checkbox ma
       near((await box(page, mark)).height, 14, 'mark height');
       assert.equal(
         (await computed(page, `${mark} path`, ['strokeWidth'])).strokeWidth,
-        '2.25px',
+        '1.5px',
       );
       // Hovering the label, not only the input's target, draws the box.
       await page.locator('.checkbox:has(#sheet-check) .checkbox__text').hover();
@@ -2595,7 +2553,7 @@ test('the FAQ chevron sits on its 32px disc, and the answer keeps its right gutt
   }
 });
 
-test('each primitive transitions exactly the canvas motion table, and a press moves a button down 1px', async () => {
+test('each primitive transitions only its specified transform, and a press moves a button down 1px', async () => {
   const { context, page } = await finalPage({
     path: '/sheet',
     reducedMotion: 'no-preference',
@@ -2608,27 +2566,26 @@ test('each primitive transitions exactly the canvas motion table, and a press mo
     });
     const fast = table('0.15s');
     const base = table('0.2s');
+    const still = {
+      transitionProperty: 'none',
+      transitionDuration: '0s',
+      transitionTimingFunction: 'ease',
+    };
     for (const [selector, expected] of [
-      ['#primary', fast('background-color, box-shadow, color, transform')],
-      ['#secondary', fast('background-color, box-shadow, color, transform')],
-      [
-        '#sheet-on-midnight',
-        fast('background-color, box-shadow, color, transform'),
-      ],
-      ['#text-link', fast('text-decoration-color')],
-      ['#sheet-email', fast('background-color, border-color, box-shadow')],
-      [
-        '.checkbox:has(#sheet-check) .checkbox__box',
-        fast('background-color, border-color, box-shadow'),
-      ],
-      ['#sheet-card-link', base('box-shadow, transform')],
-      ['#faq-closed .accordion__disc', fast('background-color, color')],
+      ['#primary', fast('transform')],
+      ['#secondary', fast('transform')],
+      ['#sheet-ghost', fast('transform')],
+      ['#text-link', still],
+      ['#sheet-email', still],
+      ['.checkbox:has(#sheet-check) .checkbox__box', still],
+      ['#sheet-card-link', base('transform')],
+      ['#faq-closed .accordion__disc', still],
       ['#faq-closed svg', base('transform')],
     ]) {
       assert.deepEqual(await transitionOf(page, selector), expected, selector);
     }
 
-    for (const selector of ['#primary', '#secondary', '#sheet-on-midnight']) {
+    for (const selector of ['#primary', '#secondary', '#sheet-ghost']) {
       await page.locator(selector).hover();
       await page.mouse.down();
       await settled(page);
@@ -2670,8 +2627,20 @@ test('each primitive transitions exactly the canvas motion table, and a press mo
     );
     assert.deepEqual(
       await transitionOf(page, '#link-card .card__arrow'),
-      fast('color, transform'),
+      fast('transform'),
     );
+
+    await page.goto(`${browserOrigin}/states`);
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      await page.emulateMedia({ reducedMotion });
+      for (const selector of ['#valid-select', '#invalid-select']) {
+        assert.deepEqual(
+          await transitionOf(page, selector),
+          still,
+          `${selector} with prefers-reduced-motion: ${reducedMotion}`,
+        );
+      }
+    }
   } finally {
     await context.close();
   }
@@ -2693,7 +2662,7 @@ test('a field error fades in and rises 4px as it appears, over the fast duration
       animation.pause();
       animation.currentTime = 0;
       const style = globalThis.getComputedStyle(element);
-      const atStart = { opacity: style.opacity, translate: style.translate };
+      const atStart = { opacity: style.opacity, transform: style.transform };
       const timing = animation.effect.getTiming();
       const description = {
         name: animation.animationName,
@@ -2715,7 +2684,7 @@ test('a field error fades in and rises 4px as it appears, over the fast duration
         ...description,
         atEnd: {
           opacity: globalThis.getComputedStyle(element).opacity,
-          translate: globalThis.getComputedStyle(element).translate,
+          transform: globalThis.getComputedStyle(element).transform,
         },
       };
     });
@@ -2723,33 +2692,25 @@ test('a field error fades in and rises 4px as it appears, over the fast duration
     assert.equal(appearance.duration, 150);
     assert.deepEqual(appearance.atStart, {
       opacity: '0',
-      translate: '0px 4px',
+      transform: 'matrix(1, 0, 0, 1, 0, 4)',
     });
-    assert.deepEqual(appearance.atEnd, { opacity: '1', translate: 'none' });
+    assert.deepEqual(appearance.atEnd, { opacity: '1', transform: 'none' });
     assert.deepEqual(
       [...new Set(appearance.keyframes)].sort(),
-      ['opacity', 'translate'],
-      'only opacity and translate animate',
+      ['opacity', 'transform'],
+      'only opacity and transform animate',
     );
   } finally {
     await context.close();
   }
 });
 
-test('the FAQ answer opens and closes smoothly on the native details, where the browser supports it', async () => {
+test('the FAQ answer opens and closes instantly on the native details', async () => {
   const { context, page } = await finalPage({
     path: '/sheet',
     reducedMotion: 'no-preference',
   });
   try {
-    assert.ok(
-      await page.evaluate(
-        () =>
-          globalThis.CSS.supports('interpolate-size', 'allow-keywords') &&
-          globalThis.CSS.supports('selector(::details-content)'),
-      ),
-      'the test browser supports the smooth disclosure',
-    );
     const details = page.locator('#faq-closed');
     assert.equal(
       await details.evaluate((element) => element.tagName),
@@ -2766,10 +2727,10 @@ test('the FAQ answer opens and closes smoothly on the native details, where the 
         };
       });
     assert.deepEqual(await contentTransition(), {
-      property: 'block-size, content-visibility',
-      duration: '0.2s',
-      easing: easeOut,
-      behaviour: 'allow-discrete',
+      property: 'all',
+      duration: '0s',
+      easing: 'ease',
+      behaviour: 'normal',
     });
     // The details element's height, frame by frame, as it toggles natively.
     const heightsWhileToggling = () =>
@@ -2795,15 +2756,15 @@ test('the FAQ answer opens and closes smoothly on the native details, where the 
     const [closedHeight, openHeight] = [opening[0], opening.at(-1)];
     assert.ok(openHeight > closedHeight, 'the answer takes its natural height');
     assert.ok(
-      opening.some((height) => height > closedHeight && height < openHeight),
-      `opening passes through intermediate heights: ${opening}`,
+      opening.slice(1).every((height) => height === openHeight),
+      `opening uses the final height on every frame: ${opening}`,
     );
     const closing = await heightsWhileToggling();
     assert.equal(await details.getAttribute('open'), null);
     near(closing.at(-1), closedHeight, 'the answer closes fully');
     assert.ok(
-      closing.some((height) => height > closedHeight && height < openHeight),
-      `closing passes through intermediate heights: ${closing}`,
+      closing.slice(1).every((height) => height === closedHeight),
+      `closing uses the final height on every frame: ${closing}`,
     );
     // Clicking the summary still drives it: it stays a native disclosure.
     await page.locator('#faq-closed summary').click();
@@ -2832,7 +2793,7 @@ test('under reduced motion every primitive is at rest: no transition, no animati
     for (const selector of [
       '#primary',
       '#secondary',
-      '#sheet-on-midnight',
+      '#sheet-ghost',
       '#text-link',
       '#sheet-email',
       '.checkbox:has(#sheet-check) .checkbox__box',
@@ -2934,7 +2895,7 @@ test('under reduced motion every primitive is at rest: no transition, no animati
   }
 });
 
-test('no primitive animates a layout property, except the opened FAQ answer', async () => {
+test('no primitive animates a layout property', async () => {
   const layout =
     /(?:^|, )(?:width|height|inline-size|block-size|min-|max-|inset|top|right|bottom|left|margin|padding|all)/u;
   for (const path of ['/sheet', '/final']) {
@@ -2957,6 +2918,140 @@ test('no primitive animates a layout property, except the opened FAQ answer', as
           .map((element) => element.tagName + '.' + element.className);
       }, layout.source);
       assert.deepEqual(offenders, [], path);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('status chips pair readable labels with icons, and rarity uses only the card edge', async () => {
+  for (const colorScheme of themes) {
+    const { context, page } = await sheetPage({ colorScheme });
+    try {
+      for (const [variant, label, token, icon] of [
+        ['neutral', 'Neutral', '--bone-50', 'info'],
+        ['verified', 'Verified', '--teal-400', 'check-circle'],
+        ['pending', 'Pending', '--amber-400', 'clock'],
+        ['error', 'Error', '--rose-400', 'alert-circle'],
+      ]) {
+        const selector = `#${variant}-chip`;
+        const chip = page.locator(selector);
+        assert.match(await chip.textContent(), new RegExp(label, 'u'));
+        assert.equal(
+          await chip.locator(`svg.icon--${icon}`).getAttribute('aria-hidden'),
+          'true',
+        );
+        const style = await computed(page, selector, [
+          'color',
+          'backgroundColor',
+        ]);
+        assert.equal(style.color, await resolvedToken(page, 'color', token));
+        assert.equal(style.backgroundColor, 'rgba(0, 0, 0, 0)');
+        for (const ground of ['--ink-900', '--ink-800']) {
+          assert.ok(
+            contrastRatio(
+              style.color,
+              await resolvedToken(page, 'color', ground),
+            ) >= 4.5,
+          );
+        }
+      }
+      assert.equal(await page.locator('aside #pending-chip').count(), 1);
+      assert.equal(await page.locator('.card #pending-chip').count(), 0);
+      assert.deepEqual(
+        await computed(page, '#rarity-card', [
+          'borderInlineStartWidth',
+          'borderInlineStartColor',
+          'backgroundColor',
+          'color',
+        ]),
+        {
+          borderInlineStartWidth: '3px',
+          borderInlineStartColor: await resolvedToken(
+            page,
+            'color',
+            '--rarity-covert',
+          ),
+          backgroundColor: await resolvedToken(
+            page,
+            'backgroundColor',
+            '--ink-800',
+          ),
+          color: await resolvedToken(page, 'color', '--bone-50'),
+        },
+      );
+      assert.equal(
+        (await page.locator('#rarity-card').textContent()).trim(),
+        'Covert',
+      );
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('the secondary outline and label meet contrast in all states on each Ink surface', async () => {
+  for (const colorScheme of themes) {
+    const { context, page } = await sheetPage({ colorScheme });
+    try {
+      const properties = ['color', 'backgroundColor'];
+      const bone = await resolvedToken(page, 'color', '--bone-50');
+      const read = async (selector, state) => {
+        const style = await computed(page, selector, properties);
+        assert.equal(style.backgroundColor, 'rgba(0, 0, 0, 0)', selector);
+        assert.equal(style.color, bone, selector);
+        const outline = await page.locator(selector).evaluate((element) => {
+          const style = getComputedStyle(element, '::before');
+          return {
+            content: style.content,
+            display: style.display,
+            visibility: style.visibility,
+            opacity: style.opacity,
+            borderColor: style.borderColor,
+            borderWidth: style.borderWidth,
+            borderStyle: style.borderStyle,
+          };
+        });
+        assert.deepEqual(
+          outline,
+          {
+            content: '""',
+            display: 'block',
+            visibility: 'visible',
+            opacity: '1',
+            borderColor: bone,
+            borderWidth: '1px',
+            borderStyle: 'solid',
+          },
+          `${selector} outline in ${state} state (${colorScheme})`,
+        );
+        for (const surface of ['--ink-900', '--ink-800', '--ink-700']) {
+          const background = await resolvedToken(
+            page,
+            'backgroundColor',
+            surface,
+          );
+          const fill = composite(style.backgroundColor, background);
+          const label = composite(style.color, fill);
+          assert.ok(
+            contrastRatio(label, fill) >= 4.5,
+            `${selector} on ${surface}`,
+          );
+        }
+      };
+      const selector = '#secondary';
+      await read(selector, 'default');
+      await page.locator(selector).hover();
+      await read(selector, 'hover');
+      await page.mouse.down();
+      await read(selector, 'active');
+      await page.mouse.up();
+      await page.mouse.move(0, 0);
+      await keyboardFocus(page, selector);
+      await read(selector, 'focus');
+      await read(`${selector}-disabled`, 'disabled');
+      await page.goto(`${browserOrigin}/final`);
+      await read('#secondary-loading', 'busy');
     } finally {
       await context.close();
     }
@@ -3061,7 +3156,7 @@ test('the display scale, screen minimum, mock card and compact tonal controls re
         });
         for (const [selector, ground] of [
           ['#secondary-xs', '--ink-900'],
-          ['#midnight-xs', '--ink-900'],
+          ['#ghost-xs', '--ink-900'],
         ]) {
           const target = await box(page, selector);
           near(target.height, 44, selector);
@@ -3086,7 +3181,11 @@ test('the display scale, screen minimum, mock card and compact tonal controls re
           );
           await page.locator(selector).hover();
           const hover = await computed(page, selector, properties);
-          assert.notEqual(hover.backgroundColor, rest.backgroundColor);
+          if (selector === '#secondary-xs') {
+            assert.equal(hover.backgroundColor, 'rgba(0, 0, 0, 0)');
+          } else {
+            assert.notEqual(hover.backgroundColor, rest.backgroundColor);
+          }
           assert.ok(
             contrastRatio(
               hover.color,

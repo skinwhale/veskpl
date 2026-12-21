@@ -290,7 +290,6 @@ const finalDesignTokens = {
   '--banner-ring-ink': 'rgba(18, 16, 18, 0.14)',
   '--banner-sheen': 'rgba(243, 238, 231, 0.14)',
 
-  '--ring-focus-error': '0 0 0 2px var(--ink-800), 0 0 0 4px var(--rose-400)',
   '--inset-error': 'inset 0 0 0 1.5px var(--rose-400)',
   '--radius-link': '2px',
   // E11.5-11q: the access-wave badge's bars and the selected link field's
@@ -303,6 +302,8 @@ const finalDesignTokens = {
   // E11.5-11r: the marketing switch's resting ring (valstara.css .switch).
   '--inset-field': 'inset 0 0 0 1.5px var(--ash-500)',
   '--stroke-heavy': '2.25',
+  '--border-rarity': '3px',
+  '--stroke-icon': '1.5',
   // E11.5-11s: the full-bleed paint of the document band and the archived
   // rules notice (Doc.dc.html .doc-band, .archived).
   '--bleed': '100vmax',

@@ -1,7 +1,19 @@
 ---
 import type { HTMLAttributes } from 'astro/types';
 
+const rarityClasses = {
+  consumer: 'card--consumer',
+  industrial: 'card--industrial',
+  milspec: 'card--milspec',
+  restricted: 'card--restricted',
+  classified: 'card--classified',
+  covert: 'card--covert',
+  contraband: 'card--contraband',
+  star: 'card--star',
+} as const;
+
 type Shared = {
+  rarity?: keyof typeof rarityClasses;
   // An interactive card (one that is, or wraps, a single link) lifts on hover.
   interactive?: boolean;
 };
@@ -12,9 +24,16 @@ type Props =
   | (HTMLAttributes<'article'> & Shared & { href?: undefined })
   | (HTMLAttributes<'a'> & Shared & { href: string });
 
-const { class: className, interactive = false, ...attributes } = Astro.props;
+const {
+  class: className,
+  interactive = false,
+  rarity,
+  ...attributes
+} = Astro.props;
 const classes = [
   'card',
+  rarity && 'card--rarity',
+  rarity && rarityClasses[rarity],
   interactive && 'card--interactive',
   attributes.href !== undefined && 'card--link',
   className,
@@ -46,6 +65,42 @@ const classes = [
     box-shadow: var(--shadow-1);
   }
 
+  .card--rarity {
+    border-inline-start: var(--border-rarity) solid var(--card-rarity-color);
+  }
+
+  .card--consumer {
+    --card-rarity-color: var(--rarity-consumer);
+  }
+
+  .card--industrial {
+    --card-rarity-color: var(--rarity-industrial);
+  }
+
+  .card--milspec {
+    --card-rarity-color: var(--rarity-milspec);
+  }
+
+  .card--restricted {
+    --card-rarity-color: var(--rarity-restricted);
+  }
+
+  .card--classified {
+    --card-rarity-color: var(--rarity-classified);
+  }
+
+  .card--covert {
+    --card-rarity-color: var(--rarity-covert);
+  }
+
+  .card--contraband {
+    --card-rarity-color: var(--rarity-contraband);
+  }
+
+  .card--star {
+    --card-rarity-color: var(--rarity-star);
+  }
+
   .card--mock {
     background-image: var(--panel-ground);
     box-shadow: var(--shadow-mock);
@@ -63,7 +118,7 @@ const classes = [
   }
 
   .card--interactive {
-    transition-property: box-shadow, transform;
+    transition-property: transform;
     transition-duration: var(--duration-base);
     transition-timing-function: var(--ease-out);
   }
@@ -79,7 +134,7 @@ const classes = [
   /* The trailing arrow of a whole-card link. */
   .card--interactive :global(.card__arrow) {
     color: var(--ash-300);
-    transition-property: color, transform;
+    transition-property: transform;
     transition-duration: var(--duration-fast);
     transition-timing-function: var(--ease-out);
   }

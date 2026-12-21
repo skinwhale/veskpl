@@ -86,19 +86,19 @@ if (checked !== undefined && checked !== false) {
     border-radius: var(--radius-check);
     box-shadow: var(--shadow-button);
     pointer-events: none;
-    transition-property: background-color, border-color, box-shadow;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
+    transition-property: none;
   }
 
-  /* The 14px mark, at the heavier stroke a glyph inside a control takes. */
+  /* The 14px mark, in the shared line icon treatment. */
   .checkbox__box :global(.checkbox__mark) {
     inline-size: var(--space-1-75);
     block-size: var(--space-1-75);
   }
 
   .checkbox__box :global(.checkbox__mark path) {
-    stroke-width: var(--stroke-heavy);
+    stroke-width: var(--stroke-icon);
+    stroke-linecap: square;
+    stroke-linejoin: miter;
   }
 
   .checkbox:hover .checkbox__box {
@@ -139,11 +139,5 @@ if (checked !== undefined && checked !== false) {
     vertical-align: var(--border-thin);
     border-radius: var(--radius-pill);
     background-color: var(--bone-50-alpha-06);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .checkbox__box {
-      transition-property: none;
-    }
   }
 </style>
