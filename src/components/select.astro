@@ -31,9 +31,7 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
     border: thin solid var(--ash-500);
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-button);
-    transition-property: border-color;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
+    transition-property: none;
   }
 
   .select:hover {
@@ -42,15 +40,15 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
 
   .select:focus-visible {
     border-color: var(--crimson-rose-400);
-    outline: medium solid var(--crimson-rose-400);
-    outline-offset: var(--space-1);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
+    outline-offset: var(--focus-offset);
   }
 
   /* Invalid is shown by a heavier border as well as the error colour, and the
      Field pairs it with an icon and text, so it never relies on colour. */
   .select[aria-invalid='true'] {
     border-color: var(--rose-400);
-    border-width: medium;
+    border-width: var(--border-strong);
   }
 
   .select:disabled {
@@ -59,11 +57,5 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
     border-color: var(--ink-600);
     box-shadow: none;
     cursor: not-allowed;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .select {
-      transition-property: none;
-    }
   }
 </style>

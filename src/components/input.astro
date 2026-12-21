@@ -31,9 +31,7 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
     border: var(--border-thin) solid var(--ash-500);
     border-radius: var(--radius-control);
     box-shadow: var(--shadow-button);
-    transition-property: background-color, border-color, box-shadow;
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-out);
+    transition-property: none;
   }
 
   /* The placeholder and field outline share Ash-500. */
@@ -63,21 +61,11 @@ const { class: className, invalid = false, ...attributes } = Astro.props;
     border-width: var(--border-strong);
   }
 
-  .input[aria-invalid='true']:focus-visible {
-    box-shadow: var(--ring-focus-error);
-  }
-
   .input:disabled {
     color: var(--ash-500);
     background-color: var(--ink-900);
     border-color: var(--ink-600);
     box-shadow: none;
     cursor: not-allowed;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .input {
-      transition-property: none;
-    }
   }
 </style>

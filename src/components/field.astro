@@ -97,9 +97,9 @@ if (error !== undefined && errorId === undefined) {
     color: var(--rose-400);
   }
 
-  /* The error message uses Bone-50 alongside its Rose-400 icon. */
+  /* The error message and its icon both use Rose-400. */
   .field__error {
-    color: var(--bone-50);
+    color: var(--rose-400);
     font-weight: var(--weight-semibold);
   }
 
@@ -115,7 +115,7 @@ if (error !== undefined && errorId === undefined) {
     @keyframes field-error-enter {
       from {
         opacity: 0;
-        translate: 0 var(--error-rise);
+        transform: translateY(var(--error-rise));
       }
     }
   }
