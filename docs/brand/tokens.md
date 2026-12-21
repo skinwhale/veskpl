@@ -19,6 +19,11 @@ The seventeen colour tokens, their roles and "never" rules are exactly those in 
 
 `--rarity-*` as in the main tokens file; shown only as a 3 px card edge plus a Bone text tag; StatTrak and Souvenir as outlined chips (BG §6.5).
 
+## Primitive dimensions
+
+- `--border-rarity: 3px` sets the width of the card's rarity edge.
+- `--stroke-icon: 1.5` sets the unitless line weight in the icon grid.
+
 ## Typography
 
 `--font-display` Schibsted Grotesk 600–800 (H1/H2 `letter-spacing: -0.025em`); `--font-body` IBM Plex Sans 400–600; `--font-mono` IBM Plex Mono 400–500 until OQ-41 is decided. Self-hosted WOFF2, `font-display: swap`, Latin and Latin Extended subsets with metric-matched local fallbacks. The layout preloads only Schibsted Grotesk Latin WOFF2; the Schibsted Grotesk face also lists a self-hosted `.woff` after its `.woff2`, because the build-time social-card generator reads only WOFF (E3-02); `body { font-variant-numeric: tabular-nums; }`.
@@ -64,12 +69,10 @@ Design spec §3.4 specifies opacity and transform at 150–250 ms.
 | Inherited motion | Consuming files and ownership |
 | --- | --- |
 | `--duration-enter` (400 ms) and the `[data-enter]` rule, including `--stagger` (60 ms) | `src/styles/motion.css` (no owner yet, for the tech lead), `src/pages/index.astro` (E5-02), `src/islands/SignupForm.astro` (E4-02), `src/layouts/document-page.astro` and `src/pages/verify.astro` (E5-16), `src/layouts/task-card.astro` (no owner yet, for the tech lead), `src/pages/me.astro` (E5-14) |
-| `--duration-spin` (800 ms) | `src/components/button.astro` (E3-05), `src/islands/Leaderboard.astro` (E5-09) |
+| `--duration-spin` (800 ms) | `src/islands/Leaderboard.astro` (E5-09) |
 | `--duration-drift` (5 s before multipliers) | `src/pages/index.astro` (E5-02) |
 | `[data-reveal]` and its scroll-driven timing | `src/styles/motion.css` (no owner yet, for the tech lead) |
 | Smooth scrolling | `src/styles/motion.css` (no owner yet, for the tech lead) |
-| Colour, border and shadow transitions in form controls, links, buttons, cards and accordion summaries | `src/components/{accordion,button,card,checkbox,input,select,text-link}.astro` (E3-05) |
-| Accordion panel transitions on `block-size` and `content-visibility` | `src/components/accordion.astro` (E3-05) |
 | Colour and shadow transitions on the resend control | `src/islands/SignupForm.astro` (E4-02) |
 | Colour and shadow transitions in the header, language menu and footer | `src/layouts/BaseLayout.astro` (E5-01) |
 | Colour, background and underline transitions in document links | `src/layouts/document-page.astro` (E5-16) |

@@ -893,7 +893,6 @@ function resolveTokens(page) {
       well: colour('ink-900'),
       successIcon: colour('teal-400'),
       surface: colour('ink-800'),
-      buttonTone: colour('button-tone'),
       coral: colour('crimson-rose-400'),
       coralTint: colour('bone-50-alpha-16'),
       error: colour('rose-400'),
@@ -1148,7 +1147,7 @@ async function assertDrawn(page, number, state, where, width) {
       where,
     );
     assert.equal(css.actions.padding, width >= 768 ? '20px' : '16px', where);
-    assert.equal(css.actions.background, tokens.buttonTone, where);
+    assert.equal(css.actions.background, 'rgba(0, 0, 0, 0)', where);
     if (state.resend)
       assert.equal(
         await page.locator('#join [data-resend] .icon--refresh').count(),
@@ -1744,7 +1743,7 @@ test('a signup notice keeps a visible edge in forced-colours mode', async () => 
   }
 });
 
-test('the spinner turns only without reduced motion, and the label explains the wait either way', async () => {
+test('the busy indicator stays visible and still while the label explains the wait', async () => {
   for (const reducedMotion of ['no-preference', 'reduce']) {
     const { context, page } = await openPage({
       html: giveawayOpenPage,
@@ -1765,11 +1764,7 @@ test('the spinner turns only without reduced motion, and the label explains the 
             .filter((animation) => animation.playState === 'running').length,
         };
       });
-      if (reducedMotion === 'reduce') {
-        assert.deepEqual(spinner, { animation: 'none', running: 0 });
-      } else {
-        assert.deepEqual(spinner, { animation: 'button-spin', running: 1 });
-      }
+      assert.deepEqual(spinner, { animation: 'none', running: 0 });
       assert.ok(await page.locator('#join [data-spinner]').isVisible());
       assert.equal(
         await page.locator('#join [data-submit]').textContent(),

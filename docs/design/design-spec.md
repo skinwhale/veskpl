@@ -249,12 +249,14 @@ Removed routes (E2): `/prices/**`, `/price-index/**`, `/trust-ledger`, `/legit`,
 
 ## 6. Components
 
+The shared interface primitives are implemented in E3-05. The page and island rows describe their consuming designs.
+
 | Component | File (target) | States | Notes |
 |---|---|---|---|
-| Button (primary, secondary, ghost) | `src/components/ui/button.astro` | default, hover, focus, active, disabled, busy | Primary Crimson-600, hover Crimson-800; secondary Bone outline |
-| Chip (neutral, verified, pending, error) | `ui/chip.astro` | — | Verified = teal, pending = amber, error = rose + icon (BG §6.1) |
-| Card | `ui/card.astro` | default, rarity edge | Rarity edge 3 px (BG §6.5) |
-| Field / input / checkbox / select | `ui/field.astro` etc. | default, focus, invalid, disabled | Label always visible; error text linked by `aria-describedby` |
+| Button (primary, secondary, ghost) | `src/components/button.astro` | default, hover, focus, active, disabled, busy | Primary Crimson-600, hover and active Crimson-800. Secondary Bone outline. ghost Bone-50 label on a translucent Bone-50 fill, no border |
+| Chip (neutral, verified, pending, error) | `src/components/pill.astro` | — | Neutral uses Bone, verified uses Teal, pending uses Amber and error uses Rose. Each has an icon and text (BG §6.1). Pending (Amber) appears only in banners, never on item cards (BG §6.5) |
+| Card | `src/components/card.astro` | default, rarity edge | Rarity edge 3 px (BG §6.5) |
+| Field / input / checkbox / select | `src/components/field.astro` etc. | default, focus, invalid, disabled | Label always visible; error text linked by `aria-describedby` |
 | Countdown (island) | `src/islands/Countdown.astro` | running, not configured, live | Server values and a static text alternative. Updates start on first visibility (§4.2). |
 | Join block (island) | `src/islands/JoinBlock.astro` | §4.4 table | Replaces `SignupForm` |
 | Comparison (island) | `src/islands/Comparison.astro` | default, invalid price, competitor unavailable, not configured | §4.6 |

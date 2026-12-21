@@ -485,7 +485,6 @@ function resolveTokens(page) {
       ink: colour('bone-50'),
       ash300: colour('ash-300'),
       paper: colour('ink-900'),
-      buttonTone: colour('button-tone'),
       coral: colour('crimson-600'),
       coralTint: colour('bone-50-alpha-16'),
       onCoral: colour('bone-50'),
@@ -1011,8 +1010,8 @@ test('frame 6, success: the bar collapses to one status row with no position, co
       assert.equal(css.close.font, '14px/20px 600', `${where}: Close 14/20`);
       assert.equal(
         css.close.background,
-        tokens.buttonTone,
-        `${where}: tonal secondary`,
+        'rgba(0, 0, 0, 0)',
+        `${where}: transparent secondary`,
       );
       assert.doesNotMatch(
         await page.locator(selectors.bar).innerText(),

@@ -293,7 +293,6 @@
   --underline-thickness: 2px;
   --underline-offset: 3px;
   --ring-focus: 0 0 0 2px var(--ink-800), 0 0 0 4px var(--crimson-rose-400);
-  --ring-focus-error: 0 0 0 2px var(--ink-800), 0 0 0 4px var(--rose-400);
   --inset-line: inset 0 0 0 1px var(--ink-600);
   --inset-strong: inset 0 0 0 1px var(--ash-500);
   /* E11.5-11j: an error notice's rule. An inset, because Chromium snaps a 1.5px
@@ -363,6 +362,8 @@
   /* The heavier stroke of a glyph drawn inside a control, such as the checkbox
      mark. A number, not a length: it is in the icon's 24-unit grid. */
   --stroke-heavy: 2.25;
+  --border-rarity: 3px;
+  --stroke-icon: 1.5;
   --star-sm: 0.75rem;
   --star-md: 1rem;
   --control-height: 3rem;

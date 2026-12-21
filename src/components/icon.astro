@@ -1,7 +1,7 @@
 ---
 // The closed icon registry. Every icon is hand-transcribed from the founder's
-// wireframes (E11.5-11a): 24-unit stroke drawings at a 1.75 stroke with round
-// caps and joins. The star is the §4.2 four-point accent in its own 16 × 24
+// wireframes (E11.5-11a): 24-unit stroke drawings with square caps and mitred
+// joins. The star is the §4.2 four-point accent in its own 16 × 24
 // box, and `alert` is the E11.5-03 triangle the task pages still use.
 type Shape =
   | { tag: 'path'; d: string }
@@ -177,9 +177,8 @@ const shapes: readonly Shape[] =
 const stroke = {
   fill: 'none',
   stroke: 'currentColor',
-  'stroke-width': '1.75',
-  'stroke-linecap': 'round',
-  'stroke-linejoin': 'round',
+  'stroke-linecap': 'square',
+  'stroke-linejoin': 'miter',
 } as const;
 ---
 
@@ -208,14 +207,7 @@ const stroke = {
   }
   {
     name === 'alert' && (
-      <path
-        d="M12 3 22 20H2L12 3Zm0 6.5v5m0 2.5v.5"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
+      <path d="M12 3 22 20H2L12 3Zm0 6.5v5m0 2.5v.5" {...stroke} />
     )
   }
   {
@@ -241,6 +233,9 @@ const stroke = {
 </svg>
 
 <style>
+  .icon > [stroke] {
+    stroke-width: var(--stroke-icon);
+  }
   .icon {
     display: inline-block;
     flex: none;
