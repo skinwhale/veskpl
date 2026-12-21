@@ -578,7 +578,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E2-05 — Apply the age decision to the copied age mechanics
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `waitlist.age_13` · **Area:** removal
 **Milestone:** 2 Remove what Velskins does not use · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
-**Depends on:** E1-02 · **Blocked by:** — (PL-OQ-13 answered 2026-12-20)
+**Depends on:** E1-02, E4-01, E4-02 *(decided by the tech lead: settled by item 1 below)* · **Blocked by:** — (PL-OQ-13 answered 2026-12-20)
 **References:** [`../open-questions.md`](../open-questions.md) PL-OQ-13 · CI-012
 **Goal:** the site asks no age question anywhere (PL-OQ-13, answered 2026-12-20: option 1).
 **Scope in:** remove the 13+/16+/18+ boxes, the policy fields and `src/server/giveaway/age-policy.ts`, and every age condition that reads them.
@@ -590,6 +590,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 - No page, form, e-mail or endpoint asks for or accepts an age confirmation; giveaway eligibility and the draw read no age field.
 - The `waitlist.age_13` flag and the age columns are gone.
 **Tests:** the age-only cases and `test/helpers/waitlist-age-fixture.ts` are deleted; suites that also test other behaviour lose only their age cases, each named in the PR as a test rewrite. A test asserts that signup and the partner application accept a submission with no age field and refuse one that sends it.
+**Founder decisions (2026-12-21):**
+1. **E2-05 starts from the age suites and the signup code as E4-01 and E4-02 leave them, and depends on both.** Four of the suites this entry's Tests line removes age cases from are `test/waitlist-age-rendered.test.mjs`, `test/waitlist-age-browser.test.mjs`, `test/me-marketing-age.test.ts` and `test/s01-alignment.test.ts`. E4-01 rewrites all four as far as the session replaces the `t` credential. It replaces each assertion that needs a member, the age boxes on `/me` among them, and leaves the age boxes unrestored for this entry (E4-01 item 3). E4-02 restores the `POST /api/me/marketing` and `POST /api/me/leave` assertions in `test/me-marketing-age.test.ts` and `test/s01-alignment.test.ts` with the session in place of `t` (E4-02 item 4). E4-02 also rewrites `src/pages/api/signup.ts` as the e-mail step and replaces `src/islands/signup-form.ts` with `src/islands/join-block.ts` and `src/copy/signup.ts` with `src/copy/join.ts` (E4-02's Scope in and Files), all of which this entry's Files line names. E2-05 therefore takes these suites and files as E4-01 and E4-02 leave them. It removes only the age cases and age assertions still in them, and restores none of the assertions E4-01 replaced. Any age part in the files that replaced `signup-form.ts` and `src/copy/signup.ts` falls under this entry's Files line ("every other file that reads an age field or the flag"). The register already runs E2-05 after GATE-4, and so after both tickets. This item makes that order part of this entry, not only of its row position *(decided by the tech lead: settled by E4-01 item 3, E4-02 item 4, E4-02's Scope in and Files, this entry's Files and Tests lines, and the register order)*.
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../data/model.md`](../data/model.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
