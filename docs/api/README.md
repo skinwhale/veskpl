@@ -43,7 +43,7 @@ Responses use English. A legacy submission field named `language` or the retired
 | `GET /verify`, `POST /verify` | Token | Inert page; POST confirms; a replay returns success | E4-02 |
 | `POST /api/resend-verification` | Session + CSRF + Turnstile | Re-sends within its own limit | E4-02 |
 | `GET /me` | Session (signed-out state without) | Member page | E5-14 |
-| `POST /api/me/marketing`, `POST /api/me/leave` | Session + CSRF | Marketing consent; leave the waitlist | E4-01, E5-14 |
+| `POST /api/me/marketing`, `POST /api/me/leave` | Session + CSRF | Marketing consent; leave the waitlist; connected to the member by E4-02 (E4-02 item 4) | E4-01, E4-02, E5-14 |
 | `POST /api/me/steam-recheck` | Session + CSRF | A limited member's re-check of the Steam limit; rate-limited per member | E4-03 |
 | `POST /api/me/giveaway` | Session + CSRF | X post link and Discord code submissions, granted at once; refused for a member not eligible (PL-OQ-05, PL-OQ-12) | E4-08 |
 | `POST /api/discord/interactions` | Discord Ed25519 signature | The bot's command: issues a one-time entry code to the Discord user | E4-08 |
