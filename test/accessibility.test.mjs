@@ -10,6 +10,7 @@ import test, { after, before } from 'node:test';
 import axe from 'axe-core';
 import { signupFormCopy } from '../src/copy/join.ts';
 import { securityCopy } from '../src/copy/security.ts';
+import { verificationCopy } from '../src/copy/verification.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { attachPageSession } from './helpers/session-page.mjs';
 import {
@@ -1138,9 +1139,17 @@ test('keyboard-only signup and verification expose errors and reach verified sta
   const verificationPage = await verification.newPage();
   const url = `${browserOrigin}/verify?token=${encodeURIComponent(token)}`;
   await verificationPage.goto(url);
-  assert.match(
-    await verificationPage.locator('main').ariaSnapshot(),
-    /Confirm email address/u,
+  const confirmButton = verificationPage.locator(
+    'form.verification-confirm button',
+  );
+  assert.equal(await confirmButton.count(), 1);
+  assert.equal(await confirmButton.isVisible(), true);
+  assert.equal(await confirmButton.getAttribute('type'), 'submit');
+  assert.equal(await confirmButton.getAttribute('aria-label'), null);
+  assert.equal(await confirmButton.getAttribute('aria-labelledby'), null);
+  assert.equal(
+    (await confirmButton.textContent())?.trim(),
+    verificationCopy.confirm.submit,
   );
   await tabTo(verificationPage, 'form.verification-confirm button');
   await verificationPage.keyboard.press('Enter');
