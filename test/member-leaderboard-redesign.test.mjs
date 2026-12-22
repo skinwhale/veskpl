@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -13,14 +13,14 @@ import {
   leaderboardCopy,
   leaderboardPanelCopy,
 } from '../src/copy/leaderboard.ts';
-import { memberStatusCopy } from '../src/copy/member-status.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { attachPageSession } from './helpers/session-page.mjs';
 import { createPool } from '../src/server/db/pool.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import { createRankingIntegrityService } from '../src/server/referral/ranking.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
-import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
   checkPageLayout,
   designThemes,
@@ -49,21 +49,6 @@ const browserImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const browserContainer = 'velskins-member-design-' + process.pid;
 const turnstileHost = 'challenges.cloudflare.com';
-
-async function insertStatusToken(database, subscriberId, expiresAt) {
-  const tokenId = randomUUID();
-  const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET);
-  await database.query(
-    "INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at) VALUES ($1,$2,$3,'status',$4)",
-    [
-      tokenId,
-      subscriberId,
-      createHash('sha256').update(token).digest(),
-      expiresAt,
-    ],
-  );
-  return token;
-}
 
 async function fixture() {
   const name = 'velskins_member_design_' + randomUUID().replaceAll('-', '');
@@ -145,23 +130,13 @@ async function fixture() {
     } finally {
       await pool.close();
     }
-    const future = new Date('2099-01-01T00:00:00Z');
-    const tokens = {
-      member: await insertStatusToken(database, ids.member, future),
-      fresh: await insertStatusToken(database, ids.fresh, future),
-      left: await insertStatusToken(database, ids.left, future),
-      expired: await insertStatusToken(
-        database,
-        ids.member,
-        new Date('2000-01-01T00:00:00Z'),
-      ),
-    };
+    const session = await seedMemberSession(appUrl.toString());
     return {
       appUrl: appUrl.toString(),
       database,
       fixtureUrl: fixtureUrl.toString(),
       ids,
-      tokens,
+      session,
       async dispose() {
         await database.end();
         await admin.query(
@@ -357,9 +332,10 @@ test('the member page and the leaderboard render every state from their sources,
       '/500',
     ]);
 
-    const mePath = (token) => '/me?t=' + encodeURIComponent(token);
-    const fetchHtml = async (path) => {
-      const response = await globalThis.fetch(hostOrigin + path);
+    const fetchHtml = async (path, cookie) => {
+      const response = await globalThis.fetch(hostOrigin + path, {
+        headers: cookie ? { Cookie: cookie } : {},
+      });
       assert.equal(response.status, 200, path);
       assert.equal(response.headers.get('set-cookie'), null, path);
       return response.text();
@@ -377,13 +353,12 @@ test('the member page and the leaderboard render every state from their sources,
     } finally {
       await statusPool.close();
     }
-    const memberView = presentReferralStatus(memberStatus);
     assert.equal(memberStatus.giveawayEntries, 4);
     assert.equal(memberStatus.confirmedReferrals, 2);
     assert.equal(freshStatus.giveawayEntries, 0);
 
-    const memberHtml = await fetchHtml(mePath(data.tokens.member));
-    const freshHtml = await fetchHtml(mePath(data.tokens.fresh));
+    const memberHtml = await fetchHtml('/me', data.session.cookie);
+    const freshHtml = await fetchHtml('/me');
     for (const forbidden of [
       data.ids.member,
       data.ids.fresh,
@@ -405,121 +380,25 @@ test('the member page and the leaderboard render every state from their sources,
       const url = new URL(request.url());
       if (url.protocol.startsWith('http')) requests.push(url.host);
     });
-    await page.goto(origin + mePath(data.tokens.member));
-    assert.deepEqual(
-      await page
-        .locator('[data-member-card]')
-        .evaluateAll((cards) =>
-          cards.map((card) => card.getAttribute('data-member-card')),
-        ),
-      // E11.5-11r named rewrite (founder-authorised 2026-11-11, decision 1):
-      // giveaway entries are a fact on the status card, not a card of their
-      // own.
-      ['status', 'referral', 'preferences', 'data-rights', 'leave'],
-    );
-    const renderedFields = await page
-      .locator('[data-member-field]')
-      .evaluateAll((fields) =>
-        fields.map((field) => [
-          field.getAttribute('data-member-field'),
-          field.querySelector('dt').textContent.trim(),
-          field.querySelector('data')?.getAttribute('value') ??
-            field.querySelector('dd').textContent.trim(),
-        ]),
-      );
-    const byKey = new Map(memberView.fields.map((field) => [field.key, field]));
-    assert.deepEqual(
-      renderedFields,
-      [
-        'subscriberStatus',
-        'ownRank',
-        'confirmedReferrals',
-        'giveawayEntries',
-      ].map((key) => [key, byKey.get(key).label, byKey.get(key).value]),
-    );
-    // E11.5-11r named rewrite (founder-authorised 2026-11-11, decision 2):
-    // the link is /verify's wrapping box, a paragraph, so it is read from its
-    // data-referral-url and its visible text.
+    await attachPageSession(page, origin, hostOrigin, data.session.cookie);
+    await page.goto(origin + '/me');
     assert.equal(
-      await page
-        .locator('[data-referral-link]')
-        .getAttribute('data-referral-url'),
-      memberStatus.referralLink,
-    );
-    assert.equal(
-      (await page.locator('[data-referral-link]').textContent()).trim(),
-      memberStatus.referralLink,
-    );
-    for (const key of ['ownRank', 'confirmedReferrals', 'giveawayEntries']) {
-      const figure = await renderedFigure(
-        page,
-        `[data-member-field="${key}"] dd`,
-      );
-      assert.match(figure.family, /mono/iu, key);
-      assert.equal(figure.numeric, 'tabular-nums', key);
-    }
-
-    // The marketing switch is still the Turnstile form on its route; leaving
-    // is one plain, separated action with no confirmation step.
-    const marketing = page.locator('form[data-marketing-form]');
-    assert.equal(await marketing.getAttribute('action'), '/api/me/marketing');
-    assert.equal(await marketing.getAttribute('method'), 'post');
-    assert.equal(
-      await marketing
-        .locator('.cf-turnstile[data-response-field-name="turnstile_token"]')
-        .count(),
+      await page.getByRole('heading', { name: securityCopy.signedIn }).count(),
       1,
     );
-    assert.equal(await marketing.locator('button').count(), 1);
-    const marketingSwitch = marketing.locator('[data-marketing-switch]');
-    assert.equal(await marketingSwitch.getAttribute('type'), 'submit');
-    assert.equal(await marketingSwitch.getAttribute('name'), 'marketing');
-    assert.equal(await marketingSwitch.getAttribute('value'), 'on');
-    assert.match(
-      await marketingSwitch.textContent(),
-      new RegExp(memberStatusCopy.marketing.turnOn, 'u'),
+    assert.equal(
+      await page.locator('form[action="/auth/sign-out"]').count(),
+      1,
     );
     assert.equal(
-      (await marketing.locator('[data-marketing-state]').textContent()).trim(),
-      memberStatusCopy.marketing.disabled,
-    );
-    const leave = page.locator('form[data-leave-form]');
-    assert.equal(await page.locator('form[data-leave-form]').count(), 1);
-    assert.equal(await leave.getAttribute('action'), '/api/me/leave');
-    assert.equal(await leave.locator('button').count(), 1);
-    assert.equal(
-      await leave.locator('input[type="checkbox"], select').count(),
+      await page
+        .locator(
+          '[data-member-card], [data-member-field], [data-referral-link], .cf-turnstile',
+        )
+        .count(),
       0,
     );
-    assert.equal(
-      await leave
-        .locator('.cf-turnstile[data-response-field-name="turnstile_token"]')
-        .count(),
-      1,
-    );
-    assert.equal(
-      await page
-        .locator('[data-member-card="leave"]')
-        .evaluate(
-          (section) =>
-            globalThis.getComputedStyle(section).borderTopStyle !== 'none' &&
-            section.closest('.card') === null,
-        ),
-      true,
-    );
     assert.doesNotMatch(memberHtml, /\bconfirm\(|beforeunload/u);
-    assert.deepEqual(
-      await page
-        .locator('[data-member-card="data-rights"] a')
-        .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-      ['/dsr?operation=export', '/dsr?operation=delete'],
-    );
-    await page.locator('[data-copy-referral]').click();
-    await page.waitForFunction(
-      () =>
-        globalThis.document.querySelector('[data-copy-status]')?.textContent !==
-        '',
-    );
     assert.ok(
       requests.every(
         (host) => host === new URL(origin).host || host === turnstileHost,
@@ -529,23 +408,17 @@ test('the member page and the leaderboard render every state from their sources,
     assert.deepEqual(await page.context().cookies(), []);
     await page.close();
 
-    // A member with no entries and no rewards gets no entries card, and their
-    // E11.5-11r named rewrite (founder-authorised 2026-11-11, decision 1):
-    // the zero-entries rule is asserted on the field, now that entries are a
-    // fact rather than a card.
     assert.doesNotMatch(freshHtml, /data-member-field="giveawayEntries"/u);
     assert.doesNotMatch(freshHtml, /data-access-wave/u);
-
-    const recoveryHtml = await fetchHtml(mePath(data.tokens.expired));
-    assert.match(recoveryHtml, /data-member-state="recovery"/u);
-    assert.match(recoveryHtml, /<form method="post"/u);
-    assert.equal(
-      recoveryHtml,
-      await fetchHtml(mePath('tampered-member-design-token')),
+    assert.ok(freshHtml.includes(securityCopy.signedOut));
+    assert.doesNotMatch(
+      freshHtml,
+      /data-member-dashboard|action="\/auth\/sign-out"/u,
     );
-    const leftHtml = await fetchHtml(mePath(data.tokens.left));
-    assert.match(leftHtml, /data-member-state="left"/u);
-    assert.doesNotMatch(leftHtml, /data-member-dashboard/u);
+    assert.equal(
+      freshHtml,
+      await fetchHtml('/me', '__Host-velskins_session=invalid'),
+    );
 
     // The leaderboard: the snapshot as stored, short and unpadded, with its age.
     // The web process loads the persisted snapshot into its cache on demand.
@@ -615,15 +488,10 @@ test('the member page and the leaderboard render every state from their sources,
     assert.ok(boardRequests.every((host) => host === new URL(origin).host));
     await board.close();
 
-    // Layout checks and axe on every state, at every width, in both themes.
-    // Headless Chromium has no navigator.share, so one state stubs it to put
-    // the native share button in front of the checks.
+    // Layout checks and axe on both session states and on the leaderboard.
     const states = [
-      ['member', mePath(data.tokens.member), '[data-member-dashboard]'],
-      ['member-share', mePath(data.tokens.member), '.member-native-share'],
-      ['member-new', mePath(data.tokens.fresh), '[data-member-dashboard]'],
-      ['member-recovery', mePath(data.tokens.expired), '.member-boundary'],
-      ['member-left', mePath(data.tokens.left), '.member-boundary'],
+      ['signed-in', '/me', 'form[action="/auth/sign-out"]'],
+      ['signed-out', '/me', 'main h1'],
       ['leaderboard', '/leaderboard', '.leaderboard-entry'],
     ];
     const checkStates = async (entries) => {
@@ -636,11 +504,14 @@ test('the member page and the leaderboard render every state from their sources,
             });
             try {
               await stubTurnstileScript(context);
-              if (label === 'member-share')
-                await context.addInitScript(() => {
-                  globalThis.navigator.share = async () => {};
-                });
               const statePage = await context.newPage();
+              if (label === 'signed-in')
+                await attachPageSession(
+                  statePage,
+                  origin,
+                  hostOrigin,
+                  data.session.cookie,
+                );
               await statePage.goto(origin + path);
               await statePage.locator(ready).first().waitFor();
               assert.deepEqual(
@@ -669,10 +540,8 @@ test('the member page and the leaderboard render every state from their sources,
       browserEndpoint: remote.browserEndpoint,
       output: '.design-contact-sheets/e11-5-08',
       entries: [
-        { route: mePath(data.tokens.member), state: 'me-dashboard' },
-        { route: mePath(data.tokens.fresh), state: 'me-new-member' },
-        { route: mePath(data.tokens.expired), state: 'me-recovery' },
-        { route: mePath(data.tokens.left), state: 'me-left' },
+        { route: '/me', state: 'me-signed-in' },
+        { route: '/me', state: 'me-signed-out' },
         {
           route: '/leaderboard',
           state: 'leaderboard',
@@ -680,11 +549,23 @@ test('the member page and the leaderboard render every state from their sources,
             { action: 'waitFor', selector: '.leaderboard-entry:first-child' },
           ],
         },
-      ].map((entry) => ({ ...entry, setup: stubTurnstileScript })),
+      ].map((entry) => ({
+        ...entry,
+        async setup(context) {
+          await stubTurnstileScript(context);
+          if (entry.state === 'me-signed-in')
+            await attachPageSession(
+              context,
+              origin,
+              hostOrigin,
+              data.session.cookie,
+            );
+        },
+      })),
     });
     assert.equal(
       captures.length,
-      designWidths.length * designThemes.length * 5,
+      designWidths.length * designThemes.length * 3,
     );
     assert.deepEqual(
       captures
@@ -698,20 +579,19 @@ test('the member page and the leaderboard render every state from their sources,
       [],
     );
 
-    // With member.dashboard off, /me renders its unavailable card and nothing
-    // of the bearer's status.
+    // A legacy dashboard flag has no effect on the session.
     await data.database.query(
       "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',false,'e11-5-08-test')",
     );
     await new Promise((resolve) =>
       globalThis.setTimeout(resolve, flagCacheTtlMilliseconds + 100),
     );
-    const disabledResponse = await globalThis.fetch(
-      hostOrigin + mePath(data.tokens.member),
-    );
+    const disabledResponse = await globalThis.fetch(hostOrigin + '/me', {
+      headers: { Cookie: data.session.cookie },
+    });
     const disabledHtml = await disabledResponse.text();
     assert.equal(disabledResponse.status, 200);
-    assert.match(disabledHtml, /data-member-state="disabled"/u);
+    assert.ok(disabledHtml.includes(securityCopy.signedIn));
     assert.doesNotMatch(disabledHtml, /MEMBER234567|data-member-dashboard/u);
     for (const width of designWidths) {
       for (const theme of designThemes) {
@@ -721,7 +601,13 @@ test('the member page and the leaderboard render every state from their sources,
         });
         try {
           const disabledPage = await context.newPage();
-          await disabledPage.goto(origin + mePath(data.tokens.member));
+          await attachPageSession(
+            disabledPage,
+            origin,
+            hostOrigin,
+            data.session.cookie,
+          );
+          await disabledPage.goto(origin + '/me');
           assert.deepEqual(
             await checkPageLayout(disabledPage),
             [],

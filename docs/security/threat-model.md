@@ -12,6 +12,8 @@ Members' SteamID64s, Steam personas, verified e-mail addresses and consent recor
 |---|---|---|
 | Forged or replayed Steam sign-in | `check_authentication` with Steam, claimed-ID format, return-URL match, single-use nonce, signed `state` with expiry | E4-01 |
 | Session theft or fixation | `__Host-` cookie, HttpOnly, Secure, SameSite=Lax, hashed token, rotation at sign-in, idle and absolute expiry, sign-out | E4-01 |
+| Login CSRF and forwarded Steam callbacks | The middleware rejects cross-site forms before start can end a session. The one cookie carries a 256-bit pre-authentication value. The callback compares its hash against the signed 15-minute state in constant time, then replaces it with a fresh token on success. | E4-01 |
+| Referral disclosure through Steam return URL | FOUNDER-INPUT P-013 encrypts state with AES-256-GCM before HMAC-SHA256 signing. State contains only the accepted referral capture or none, the cookie binding hash, issue time and expiry. Distinct HKDF-SHA256 keys isolate signing and encryption. The callback verifies the signature before decrypting. | E4-01 |
 | CSRF on member writes | Per-session CSRF token checked on every session-authenticated write | E4-01 |
 | Open redirect via `return_to` or `next` | Fixed return URL; internal-path allowlist for post-sign-in redirects | E4-01 |
 | Phishing and lookalike domains | Required phrases ("Verify the exact URL: velskins.com", "We will never ask for your Steam API key."); the site never asks for a Steam API key or trade link | E3-04, E5 |

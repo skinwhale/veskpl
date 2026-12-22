@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import {
   cp,
   mkdir,
@@ -21,12 +20,12 @@ import { Pool } from 'pg';
 
 import { ensureAppBuild, inputPaths } from '../scripts/ci/app-build.mjs';
 import { marketingOptInWordingByVersion } from '../src/copy/marketing.ts';
-import { memberStatusCopy } from '../src/copy/member-status.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
 import { signupFormCopy } from '../src/copy/signup.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 
 // E11.8-06: the age statement, the boxes and the giveaway status on every
@@ -53,8 +52,7 @@ let database;
 let databaseName;
 let server;
 let appOptions;
-const members = {};
-const tokens = {};
+let session;
 
 before(async () => {
   await ensureAppBuild();
@@ -76,46 +74,7 @@ before(async () => {
     },
   );
   database = new Pool({ connectionString: url.toString() });
-  // Three verified members: one admitted at 13 who skipped the box, one who
-  // joined at 18 before the flag and holds an entry without it, and one who
-  // ticked the box and holds an entry.
-  const member = async (label, admission, optIn, entries) => {
-    const id = randomUUID();
-    await database.query(
-      `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
-         verified_at, created_at, referral_code, admission_age_policy,
-         giveaway_opt_in_at, giveaway_opt_in_source)
-       VALUES ($1, $2, $2, 'example.test', 'verified', $3, $3, $4, $5, $6, $7)`,
-      [
-        id,
-        `age13-${label}@example.test`,
-        new Date('2026-10-06T09:00:00.000Z'),
-        `AGE${label.toUpperCase().replaceAll('I', 'J').replaceAll('O', 'P').padEnd(9, 'X').slice(0, 9)}`,
-        admission,
-        optIn ? new Date('2026-10-06T09:00:00.000Z') : null,
-        optIn ? 'signup' : null,
-      ],
-    );
-    for (let index = 0; index < entries; index += 1)
-      await database.query(
-        `INSERT INTO giveaway_entry (id, subscriber_id, method, entries,
-           rules_version, rules_sha256)
-         VALUES ($1, $2, 'base', 1, 'VAL-GW-LAUNCH-20261126-r1', $3)`,
-        [randomUUID(), id, Buffer.alloc(32, 7)],
-      );
-    const tokenId = randomUUID();
-    const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET);
-    await database.query(
-      `INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at)
-       VALUES ($1, $2, $3, 'status', '2099-01-01')`,
-      [tokenId, id, createHash('sha256').update(token).digest()],
-    );
-    members[label] = id;
-    tokens[label] = token;
-  };
-  await member('skipped', '13_plus', false, 0);
-  await member('earlier', '18_plus', false, 1);
-  await member('ticked', '13_plus', true, 1);
+  session = await seedMemberSession(url.toString());
   appOptions = {
     label: 'E11.8-06 rendered',
     cwd: projectRoot,
@@ -170,10 +129,13 @@ async function setFlags(values) {
   );
 }
 
-async function page(path, app = server) {
+async function page(path, app = server, cookie) {
   const response = await globalThis.fetch(
     `http://127.0.0.1:${app.port}${path}`,
-    { signal: globalThis.AbortSignal.timeout(15_000) },
+    {
+      signal: globalThis.AbortSignal.timeout(15_000),
+      headers: cookie ? { Cookie: cookie } : {},
+    },
   );
   assert.equal(response.status, 200, path);
   return response.text();
@@ -212,17 +174,15 @@ function inputs(html) {
 const ageLines = (html) => texts(html, 'class="signup-age"', 'p');
 const membership = (html) =>
   texts(html, 'data-partner-membership', 'p')[0] ?? '';
-/** The giveaway fact's value on /me's status card, or null without one. */
-const fact = (html) => {
-  const match = html.match(
-    /data-member-field="giveawayEntries"[^>]*>[\s\S]*?<dd\b[^>]*>([\s\S]*?)<\/dd>/u,
+async function assertMeWithoutMember() {
+  const html = await page('/me', server, session.cookie);
+  assert.ok(decode(html).includes(securityCopy.signedIn));
+  assert.match(html, /action="\/auth\/sign-out"/u);
+  assert.doesNotMatch(
+    html,
+    /data-giveaway-form|data-marketing-paused|data-marketing-switch|data-member-field|name="marketing_age_affirmed"/u,
   );
-  return match === null
-    ? null
-    : decode(match[1].replace(/<[^>]+>/gu, ''))
-        .replace(/\s+/gu, ' ')
-        .trim();
-};
+}
 
 test('flag off: every signup placement states the 18+ age of the giveaway alone, with no giveaway box and no age field', async () => {
   await setFlags({ 'giveaway.open': true });
@@ -262,22 +222,10 @@ test('flag off: every signup placement states the 18+ age of the giveaway alone,
   );
 });
 
-test('flag off: /me states the real entry status, offers no box, and pauses new marketing grants for a member admitted at 13', async () => {
-  const skipped = await page(`/me?t=${encodeURIComponent(tokens.skipped)}`);
-  assert.equal(fact(skipped), memberStatusCopy.authenticated.notEntered);
-  assert.doesNotMatch(skipped, /<form\b[^>]*data-giveaway-form/u);
-  assert.match(skipped, /<p\b[^>]*data-marketing-paused/u);
-  assert.doesNotMatch(skipped, /<button\b[^>]*data-marketing-switch/u);
-  assert.ok(decode(skipped).includes(memberStatusCopy.marketing.grantPaused));
-  const earlier = await page(`/me?t=${encodeURIComponent(tokens.earlier)}`);
-  assert.equal(fact(earlier), '1');
-  assert.doesNotMatch(
-    earlier,
-    /<form\b[^>]*data-giveaway-form|<p\b[^>]*data-marketing-paused/u,
-  );
-  assert.match(earlier, /<button\b[^>]*data-marketing-switch/u);
-  assert.doesNotMatch(earlier, /name="marketing_age_affirmed"/u);
-});
+test(
+  'flag off: /me shows a session without member or age controls',
+  assertMeWithoutMember,
+);
 
 test('partner and ambassador application copy offers only a waitlist join before the giveaway entry period', async () => {
   const clock = `data:text/javascript,${encodeURIComponent(`
@@ -409,38 +357,7 @@ test('flag on: every signup placement says 13 and over, says the giveaway is 18 
   assert.doesNotMatch(apply, /Open to people aged 18 and over/u);
 });
 
-test('flag on: /me shows each member their real status and offers the 18+ box only to members without it', async () => {
-  const skipped = decode(
-    await page(`/me?t=${encodeURIComponent(tokens.skipped)}`),
-  );
-  assert.equal(fact(skipped), memberStatusCopy.authenticated.notEntered);
-  assert.match(skipped, /<form[^>]*action="\/api\/me\/giveaway"/u);
-  assert.ok(skipped.includes(memberStatusCopy.giveaway.body));
-  assert.ok(skipped.includes(memberStatusCopy.giveaway.optIn));
-  const box = skipped.match(/<input\b[^>]*name="giveaway_opt_in"[^>]*>/u)?.[0];
-  assert.ok(box);
-  assert.match(box, /\brequired\b/u);
-  assert.doesNotMatch(box, /\bchecked\b/u);
-  // The 16+ marketing wording and its affirmation.
-  assert.ok(skipped.includes(memberStatusCopy.marketing.sixteen.wording));
-  assert.match(
-    skipped,
-    /<input\b[^>]*name="marketing_age_affirmed"[^>]*\brequired\b/u,
-  );
-  assert.doesNotMatch(skipped, /<p\b[^>]*data-marketing-paused/u);
-
-  const earlier = decode(
-    await page(`/me?t=${encodeURIComponent(tokens.earlier)}`),
-  );
-  assert.equal(fact(earlier), '1');
-  assert.match(earlier, /<form\b[^>]*data-giveaway-form/u);
-  assert.ok(earlier.includes(memberStatusCopy.giveaway.bodyHeld));
-  assert.ok(!earlier.includes(memberStatusCopy.giveaway.body));
-
-  const ticked = decode(
-    await page(`/me?t=${encodeURIComponent(tokens.ticked)}`),
-  );
-  assert.equal(fact(ticked), '1');
-  assert.doesNotMatch(ticked, /<form\b[^>]*data-giveaway-form/u);
-  assert.ok(!ticked.includes(memberStatusCopy.authenticated.notEntered));
-});
+test(
+  'flag on: /me still shows a session without member or age controls',
+  assertMeWithoutMember,
+);

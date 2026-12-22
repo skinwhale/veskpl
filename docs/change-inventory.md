@@ -22,8 +22,8 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-006 | Resend verification without an enumeration oracle (`/api/resend-verification`) | KEEP | — | [TD §17] | E4-02 |
 | CI-007 | Verification-rate monitoring (`src/server/verification-rate/*`) | REBRAND | Rate of Steam sign-ins that complete the e-mail step | [BP §11] (e-mail capture rate) | E4-02, E9-01 |
 | CI-008 | Optional marketing opt-in, separate from giveaway entry | KEEP | E-mail is used for marketplace, giveaway, leaderboard and marketing updates; entry never depends on marketing consent | [BP §8.4] | E4-02 |
-| CI-009 | Steam OpenID 2.0 sign-in | NEW | Typed verifier: endpoint, return URL, nonce replay, `check_authentication`, SteamID64 format | [TD §17], [BP §8.4] | E1-04, E4-01 |
-| CI-010 | Member session after sign-in | NEW | Random token stored hashed; HttpOnly, Secure, SameSite=Lax; rotation; CSRF on writes | [TD §17], [mock-up 06] ("Sign in with Steam to track your entries") | E4-01 |
+| CI-009 | Steam OpenID 2.0 sign-in | NEW | Typed verifier: endpoint, return URL, browser-bound state, nonce replay, `check_authentication`, SteamID64 format | [TD §17], [BP §8.4] | E1-04, E4-01 |
+| CI-010 | Member session after sign-in | NEW | Random token stored hashed; one HttpOnly, Secure, SameSite=Lax cookie; browser binding at start, rotation at callback, CSRF at sign-out | [TD §17], [mock-up 06] ("Sign in with Steam to track your entries") | E4-01 |
 | CI-011 | Steam persona name, avatar and non-limited account check | NEW | Entries need a non-limited Steam account; Velskins' own key, never a user's | [BG §7.4], [main: open-questions OQ-21] | E1-04, E4-03 |
 | CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | REMOVE | PL-OQ-13: no age question (2026-12-20) | [OQ PL-OQ-13] | E2-05 |
 | CI-013 | Language field in the signup form | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
@@ -86,7 +86,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-055 | Survey (two questions after verification, `survey.enabled`, `survey_response`, the `subscriber.category_preference` copy of its answer and that column in the admin CSV), removed in E2-06 | REMOVE | No source | — | E2-06 |
 | CI-056 | `/me` reached by a signed status link | CHANGE | Reached by Steam sign-in | [TD §17], [mock-up 06, 07] | E5-14 |
-| CI-057 | `/api/me/leave`, `/api/me/marketing`, `/api/me/giveaway` | CHANGE | Session-authenticated, CSRF-protected | [TD §17] | E4-01, E5-14 |
+| CI-057 | `/api/me/leave`, `/api/me/marketing`, `/api/me/giveaway` | CHANGE | E4-01 returns `401 session_required`. E4-02 and E4-08 connect session-authenticated, CSRF-protected member writes. | [TD §17] | E4-01, E4-02, E4-08, E5-14 |
 | CI-058 | `status_link` e-mail | REMOVE | Members sign in with Steam | [TD §17] | E4-01, E7-02 |
 | CI-059 | `member.dashboard` flag | KEEP | — | — | E5-14 |
 

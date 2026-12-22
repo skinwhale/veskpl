@@ -1,4 +1,16 @@
 {
+  "cookies": [
+    {
+      "name": "__Host-velskins_session",
+      "pathPattern": "^src/server/session/",
+      "attributes": {
+        "httpOnly": true,
+        "secure": true,
+        "sameSite": "lax",
+        "path": "/"
+      }
+    }
+  ],
   "thirdPartyRequests": [
     {
       "host": "challenges.cloudflare.com",

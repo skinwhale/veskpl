@@ -15,7 +15,8 @@ Status: authoritative for the target. Tickets E4-01, E4-02, E4-03, E2-05. ADR-00
 2. The SteamID64 is only ever taken from a verified OpenID response; stored and compared as text.
 3. One verified e-mail per member and per address; a second SteamID64 trying to verify a verified address gets the ordinary response and a fraud flag.
 4. Session tokens, verification tokens and nonces are stored hashed or single-use; none is logged.
-5. Every waiting state expires: OpenID state (minutes), nonces, sessions, unverified e-mail.
+5. Every waiting state expires. OpenID state and its pre-authentication cookie last 15 minutes (`Max-Age=900`). State contains only the accepted referral capture (`ref` and `utm` unchanged, or no capture), the cookie value's SHA-256 hash, issue time and expiry. FOUNDER-INPUT P-013 encrypts the contents with AES-256-GCM using a fresh 12-byte IV, then signs the encrypted envelope with HMAC-SHA256. Both 32-byte keys come from HKDF-SHA256 with `REFERRAL_SIGNING_SECRET`, an empty salt and distinct info labels: `velskins/openid-state-enc/v1` for encryption and `velskins/openid-state/v1` for signing. The callback checks the signature in constant time before decryption, validates the capture, and checks the binding hash in constant time. The pre-authentication value is never stored and cannot resolve a session. Rotation of the secret ends in-flight sign-ins. A response nonce older than five minutes is rejected and the single-use nonce remains recorded until it is past that window. Sessions expire on the earlier of their absolute or idle deadline, and unverified e-mail follows its own expiry ladder.
+6. Start, callback and sign-out each have a separate 10-request bucket per hashed IP prefix per 15 minutes. Steam verification has a five-second deadline. Provider failures open an outage, with one P2 and escalation to one P1 when a failure occurs at least 15 minutes later. A verified Steam answer closes it.
 
 ## States of a member
 

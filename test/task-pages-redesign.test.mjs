@@ -566,10 +566,15 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
     assert.match(body, /href="\/"[^>]*>Go to the home page/u);
     assert.equal(count(body, /button--primary/gu), 1);
 
-    // The branded 500, for a render that fails: /me needs the database, which
-    // this second server cannot reach. The same route renders on the first.
+    // Verification reaches the database for a submitted token.
+    const verify = (origin) =>
+      globalThis.fetch(origin + '/verify', {
+        method: 'POST',
+        headers: { Origin: origin },
+        body: new globalThis.URLSearchParams({ token: 'induced-render-error' }),
+      });
     assert.equal(
-      (await get('/me?t=induced-render-error')).status,
+      (await verify(local)).status,
       200,
       'the route renders while its database is reachable',
     );
@@ -578,9 +583,7 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
       readyPath: '/privacy',
       env: appEnvironment(unreachableDatabaseUrl, alertPort),
     });
-    const induced = await globalThis.fetch(
-      'http://127.0.0.1:' + broken.port + '/me?t=induced-render-error',
-    );
+    const induced = await verify('http://127.0.0.1:' + broken.port);
     assert.equal(
       induced.headers.get('content-type'),
       'text/html; charset=utf-8',

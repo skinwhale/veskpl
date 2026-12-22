@@ -273,19 +273,51 @@ function browserFiles(files) {
   );
 }
 
-function scanCookieAndStorage(files) {
+async function scanCookieAndStorage(files) {
+  const policy = await readJson('scripts/ci/privacy-allowlist.json');
+  const cookies = policy.cookies ?? [];
   const issues = [];
-  const pattern = /document\.cookie|Set-Cookie|localStorage|sessionStorage/g;
+  const storage =
+    /document\s*\.\s*cookie|Set-Cookie|localStorage|sessionStorage/gu;
+  const astroCookie = /\bAstro\s*(?:\?\.|\.)\s*cookies\b/gu;
+  const cookieWrite =
+    /\b(?:Astro\s*(?:\?\.|\.)\s*)?cookies\s*(?:(?:\?\.|\.)\s*(?:set|delete)\b|\[\s*['"](?:set|delete)['"]\s*\])\s*(?:\?\.)?\s*\(/gu;
 
   for (const file of files.filter((candidate) =>
     candidate.path.startsWith('src/'),
   )) {
-    for (const match of file.content.matchAll(pattern)) {
+    const writes = [...file.content.matchAll(cookieWrite)];
+    const unapprovedAstroAccess = [
+      ...file.content.matchAll(astroCookie),
+    ].filter((access) => !writes.some((write) => write.index === access.index));
+    for (const match of [
+      ...file.content.matchAll(storage),
+      ...unapprovedAstroAccess,
+    ]) {
       issues.push(
         issue(
           'cookie-storage',
           file.path,
           `forbidden browser storage API: ${match[0]}`,
+        ),
+      );
+    }
+    for (const write of writes) {
+      const argument = file.content.slice(write.index + write[0].length);
+      const name = /^\s*(['"])([A-Za-z0-9_-]+)\1\s*[,)]/u.exec(argument)?.[2];
+      if (
+        cookies.some(
+          (cookie) =>
+            cookie.name === name &&
+            new RegExp(cookie.pathPattern, 'u').test(file.path),
+        )
+      )
+        continue;
+      issues.push(
+        issue(
+          'cookie-storage',
+          file.path,
+          'cookie write outside the allowlist',
         ),
       );
     }

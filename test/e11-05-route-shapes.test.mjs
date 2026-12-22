@@ -25,15 +25,7 @@ const delegatedDsrRoutes = new Set(['dsr/delete.ts', 'dsr/export.ts']);
 // A public route whose handler lives in a server module, because the route
 // file imports astro:content and so cannot load under test (E11.8-06). The
 // module's response shapes get the same inspection as an inline handler's.
-const delegatedRouteModules = new Map([
-  [
-    'me/giveaway.ts',
-    {
-      factory: 'createGiveawayEntryRoute',
-      module: 'src/server/giveaway/member-entry-http.ts',
-    },
-  ],
-]);
+const delegatedRouteModules = new Map([]);
 const httpMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 function exportedMethods(source) {
@@ -393,7 +385,6 @@ test('E11-05 generates the registered API inventory and rejects personal fields 
     [
       'dsr.astro',
       'giveaway/award.astro',
-      'me.astro',
       // E11.7-05: the partner application and its link's confirmation.
       'partners/apply.astro',
       'partners/dashboard.astro',

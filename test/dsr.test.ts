@@ -33,7 +33,6 @@ import { createEmailService } from '../src/server/email/service.ts';
 import { createBrevoContactSyncJob } from '../src/server/email/brevo-sync.ts';
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
-import { createStatusLinkService } from '../src/server/verification/status-link.ts';
 import { dsrRenderers } from '../src/server/dsr/templates.ts';
 import { exportSubject } from '../src/server/dsr/export.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
@@ -267,13 +266,6 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
     e.dependencies.clock,
   );
   assert.equal((await sync.run(10)).synced, 0);
-  assert.deepEqual(
-    await createStatusLinkService(f.app, {
-      clock: e.dependencies.clock,
-      flags: { isEnabled: async () => true },
-    }).authenticate(status.token),
-    { kind: 'rejected' },
-  );
   assert.deepEqual(
     await createRankingRepository(f.app).listLeaderboardCandidates(10),
     [],

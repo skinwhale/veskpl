@@ -36,9 +36,9 @@ Responses use English. A legacy submission field named `language` or the retired
 
 | Route | Auth | Purpose | Ticket |
 |---|---|---|---|
-| `POST /auth/steam/start` | Turnstile not required (no data written); rate-limited | Builds the OpenID request with signed `state` (carries referral capture), redirects to Steam | E4-01 |
-| `GET /auth/steam/callback` | OpenID verification | Verifies with Steam, creates the session, redirects to `/` or `/me`; creates the member at a SteamID64's first sign-in from E4-02 on (E4-01 items 1 and 2, E4-02 item 3) | E4-01, E4-02 |
-| `POST /auth/sign-out` | Session + CSRF | Ends the session | E4-01 |
+| `POST /auth/steam/start` | Same-origin form guard (ends any existing session; no Turnstile) | Redirects `303` to Steam with the OpenID request below | E4-01 |
+| `GET /auth/steam/callback` | OpenID verification and browser binding | Verifies with Steam, creates the session and redirects `303` to `/me`. E4-02 creates the member at first sign-in. | E4-01, E4-02 |
+| `POST /auth/sign-out` | Rate limit, session, then CSRF | Ends the session and redirects `303` to `/me` | E4-01 |
 | `POST /api/signup` (the e-mail step) | Session + CSRF + Turnstile | Normalises and stores the e-mail, queues verification; identical response for every address | E4-02 |
 | `GET /verify`, `POST /verify` | Token | Inert page; POST confirms; a replay returns success | E4-02 |
 | `POST /api/resend-verification` | Session + CSRF + Turnstile | Re-sends within its own limit | E4-02 |
@@ -59,6 +59,19 @@ Responses use English. A legacy submission field named `language` or the retired
 | `POST /api/dsr/export`, `POST /api/dsr/delete` | Session + CSRF (or token, as copied) | Data requests incl. Steam data | E4-02 |
 | `POST /api/webhooks/{provider}` | Provider signature | E-mail provider events | kept |
 | `GET /images/og/{key}.png`, `GET /images/avatar/{id}` | — | Social cards; proxied avatars (E4-03) | E9-02, E4-03 |
+
+Start redirects to `https://steamcommunity.com/openid/login` with exactly `openid.ns=http://specs.openid.net/auth/2.0`, `openid.mode=checkid_setup`, `openid.realm` set to the site origin, `openid.return_to` set to that origin plus `/auth/steam/callback?state=<signed state>`, and `openid.identity` and `openid.claimed_id` both set to `http://specs.openid.net/auth/2.0/identifier_select`.
+
+After the same-origin guard, start and callback check `auth.steam` first and the route's rate limit second. Their failure responses are all `303` redirects with exactly one query parameter.
+
+| Location | Meaning |
+|---|---|
+| `/?join=error-paused` | Steam sign-in is switched off |
+| `/?join=error-rate-limited` | The route's rate limit was exceeded |
+| `/?join=error-failed` | `openid_failed` |
+| `/?join=error-unavailable` | `unavailable` |
+
+Sign-out returns `429 rate_limited` with `Retry-After` before checking the session. A missing session returns `401 session_required` before the CSRF check. An invalid CSRF token returns `403 csrf_failed`. Until membership routes are wired by E4-02 and E4-08, the three `/api/me/*` POST routes return `401 session_required` without reading or writing member data.
 
 ## Admin routes
 

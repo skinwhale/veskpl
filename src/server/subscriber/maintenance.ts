@@ -38,6 +38,8 @@ export type MaintenanceJobName =
   | 'partner_invite'
   | 'partner_digest'
   | 'partner_application_purge'
+  | 'member_session_purge'
+  | 'openid_nonce_purge'
   | 'email_quota';
 
 export interface MaintenanceJob {
@@ -65,6 +67,8 @@ export interface VerificationMaintenanceJobs {
   readonly weeklyCampaign?: MaintenanceJob;
   readonly leaderboardSnapshotPurge?: MaintenanceJob;
   readonly partnerApplicationPurge?: MaintenanceJob;
+  readonly memberSessionPurge?: MaintenanceJob;
+  readonly openIdNoncePurge?: MaintenanceJob;
   readonly partnerActivation?: MaintenanceJob;
   readonly partnerWelcome?: MaintenanceJob;
   readonly partnerFirstSignup?: MaintenanceJob;
@@ -116,6 +120,8 @@ export function createMaintenanceFailureReporter(
             job === 'ip_prefix_retention' ||
             job === 'verification_token_retention' ||
             job === 'partner_application_purge' ||
+            job === 'member_session_purge' ||
+            job === 'openid_nonce_purge' ||
             job === 'seed_test' ||
             job === 'broadcast_seed_test' ||
             job === 'email_quota'
@@ -185,6 +191,7 @@ export function createVerificationMaintenanceScheduler(
   let leaderboardSnapshotPurgeDay: string | null = null;
   let partnerApplicationPurgeDay: string | null = null;
   let emailQuotaDay: string | null = null;
+  let identityPurgeHour: string | null = null;
 
   async function runJob(
     name: Exclude<MaintenanceJobName, 'verification_rate'>,
@@ -289,7 +296,16 @@ export function createVerificationMaintenanceScheduler(
       );
     }
 
-    const day = now.toISOString().slice(0, 10);
+    const utc = now.toISOString();
+    const hour = utc.slice(0, 13);
+    if (identityPurgeHour !== hour) {
+      identityPurgeHour = hour;
+      if (jobs.memberSessionPurge !== undefined)
+        await runJob('member_session_purge', jobs.memberSessionPurge);
+      if (jobs.openIdNoncePurge !== undefined)
+        await runJob('openid_nonce_purge', jobs.openIdNoncePurge);
+    }
+    const day = utc.slice(0, 10);
     if (emailQuotaDay !== day && jobs.emailQuota !== undefined) {
       try {
         await jobs.emailQuota.run();

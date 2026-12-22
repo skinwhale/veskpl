@@ -7,16 +7,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 
 import { emailCopy } from '../src/copy/email.ts';
-import { memberStatusCopy } from '../src/copy/member-status.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { signupCopy } from '../src/copy/signup.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { createEmailService } from '../src/server/email/service.ts';
 import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
 import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
-import {
-  deriveEmailToken,
-  hashEmailToken,
-} from '../src/server/verification/token-derivation.ts';
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
 import {
@@ -57,21 +54,15 @@ test(
     });
 
     const memberId = randomUUID();
-    const tokenId = randomUUID();
     const snapshotId = randomUUID();
     const emailSecret = process.env.EMAIL_TOKEN_SECRET;
-    const statusToken = deriveEmailToken(tokenId, emailSecret);
+    const session = await seedMemberSession(app.databaseUrl);
     await owner.query(
       `INSERT INTO subscriber
       (id, email, email_normalised, email_domain, status, verified_at, referral_code)
       VALUES ($1, 'english-member@example.test', 'english-member@example.test',
               'example.test', 'verified', '2026-12-05Z', 'ENGLSH234567')`,
       [memberId],
-    );
-    await owner.query(
-      `INSERT INTO verification_token (id, subscriber_id, purpose, token_hash, expires_at)
-      VALUES ($1, $2, 'status', $3, '2099-01-01Z')`,
-      [tokenId, memberId, hashEmailToken(statusToken)],
     );
     await owner.query(
       `INSERT INTO leaderboard_snapshot (id, as_of, entries)
@@ -96,10 +87,12 @@ test(
       };
     }
 
-    function post(path, fields) {
+    function post(path, fields, cookie) {
       return responseAt(path, {
         method: 'POST',
-        headers: { Origin: origin },
+        headers: cookie
+          ? { Origin: origin, Cookie: cookie }
+          : { Origin: origin },
         body: new globalThis.URLSearchParams({
           turnstile_token: 'fixture',
           ...fields,
@@ -134,19 +127,10 @@ test(
     );
 
     await t.test(
-      'valid member marketing keeps the English status, code and body with a stale field',
+      'marketing without a member keeps the English status, code and body with a stale field',
       async () => {
         const path = '/api/me/marketing';
-        const fields = { t: statusToken, marketing: 'on' };
-        const english = await post(path, fields);
-        assert.deepEqual(english, {
-          status: 200,
-          code: 'accepted',
-          body: {
-            status: 'accepted',
-            message: memberStatusCopy.marketing.saved,
-          },
-        });
+        const fields = { csrf: session.csrf, marketing: 'on' };
         const consent = async () =>
           (
             await owner.query(
@@ -154,18 +138,29 @@ test(
               [memberId],
             )
           ).rows[0].marketing_consent_version;
-        const version = await consent();
-        assert.ok(version);
-        assert.equal(
-          (await post(path, { ...fields, marketing: 'off' })).status,
-          200,
-        );
-        assert.equal(await consent(), null);
+        const before = await consent();
+        const english = await post(path, fields, session.cookie);
+        assert.deepEqual(english, {
+          status: 401,
+          code: 'session_required',
+          body: {
+            error: {
+              code: 'session_required',
+              message: securityCopy.sessionRequired,
+            },
+          },
+        });
+        assert.equal(await consent(), before);
         assert.deepEqual(
-          await post(path, { ...fields, language: 'de' }),
+          await post(path, { ...fields, marketing: 'off' }, session.cookie),
           english,
         );
-        assert.equal(await consent(), version);
+        assert.equal(await consent(), before);
+        assert.deepEqual(
+          await post(path, { ...fields, language: 'de' }, session.cookie),
+          english,
+        );
+        assert.equal(await consent(), before);
       },
     );
 
@@ -256,12 +251,16 @@ test(
       'English routes render no alternates, language menu or language form control',
       async () => {
         const { routes } = await sourcePagePaths();
-        const paths = [
-          ...routes,
-          `/me?t=${statusToken}`,
-          `/partners/dashboard?t=${partner.token}`,
-        ];
+        const paths = [...routes, `/partners/dashboard?t=${partner.token}`];
         const pages = await fetchRoutes(app.port, paths);
+        const response = await globalThis.fetch(origin + '/me', {
+          headers: { Cookie: session.cookie },
+        });
+        pages.set('/me (signed in)', {
+          status: response.status,
+          headers: response.headers,
+          body: await response.text(),
+        });
         let forms = 0;
         for (const [path, page] of pages) {
           assert.match(
@@ -289,8 +288,8 @@ test(
         assert.ok(forms > 0);
         assert.match(pages.get('/').body, /<form action="\/api\/signup"/u);
         assert.match(
-          pages.get(`/me?t=${statusToken}`).body,
-          /action="\/api\/me\/marketing"/u,
+          pages.get('/me (signed in)').body,
+          /action="\/auth\/sign-out"/u,
         );
 
         const retired = retiredLanguages.flatMap((code) => [

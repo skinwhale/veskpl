@@ -1,51 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { marketingOptInCopy } from '../src/copy/marketing.ts';
-import { memberStatusCopy } from '../src/copy/member-status.ts';
-import { createMarketingRoute } from '../src/pages/api/me/marketing.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { POST as postMarketing } from '../src/pages/api/me/marketing.ts';
 import type { DatabasePool } from '../src/server/db/pool.ts';
-import type { FlagService } from '../src/server/flags/types.ts';
 import { createMarketingService } from '../src/server/subscriber/marketing.ts';
-
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import {
   ageFixture,
   insertMember,
-  insertToken,
   laterTime,
-  type AgeFixture,
 } from './helpers/waitlist-age-fixture.ts';
 
-// E11.8-06 (D-082 Q1): while waitlist.age_13 is on, a new marketing grant
-// from /me needs the 16+ affirmation, in the form and on the server, and
-// records the 16+ wording version. After rollback, a member admitted under
-// the 13+ policy cannot turn it on, and can always turn it off.
-
-function route(f: AgeFixture, flags: FlagService) {
-  const marketing = createMarketingService(f.app, {
-    flags,
-    clock: () => laterTime,
+async function send(
+  session: { cookie: string; csrf: string },
+  fields: Record<string, string>,
+) {
+  const request = new Request('https://velskins.example/api/me/marketing', {
+    method: 'POST',
+    headers: { Cookie: session.cookie },
+    body: new URLSearchParams({ csrf: session.csrf, ...fields }),
   });
-  return {
-    marketing,
-    async send(
-      fields: Record<string, string>,
-      address = '203.0.113.50',
-    ): Promise<{ status: number; body: unknown }> {
-      const response = await createMarketingRoute({
-        verifyTurnstile: async () => 'verified',
-        change: (input) => marketing.change(input),
-        ipPrefixPepper: 'pepper',
-      })({
-        clientAddress: address,
-        request: new Request('https://valstara.test/api/me/marketing', {
-          method: 'POST',
-          body: new URLSearchParams({ turnstile_token: 'ok', ...fields }),
-        }),
-      } as never);
-      return { status: response.status, body: await response.json() };
-    },
-  };
+  const response = await postMarketing({ request } as never);
+  return { status: response.status, body: await response.json() };
 }
 
 async function consent(owner: DatabasePool, id: string) {
@@ -71,89 +48,58 @@ async function grants(owner: DatabasePool, id: string) {
   );
 }
 
-const saved = {
-  status: 200,
-  body: { status: 'accepted', message: memberStatusCopy.marketing.saved },
+const memberRequired = {
+  status: 401,
+  body: {
+    error: { code: 'session_required', message: securityCopy.sessionRequired },
+  },
 };
 
-test('with the flag on, a grant without the 16+ affirmation is refused, and one with it records the 16+ version', async () => {
+test('with the age flag on, no marketing request changes consent for a session without a member', async () => {
   const f = await ageFixture('e11-8-06-marketing-on');
   try {
     const flags = f.flags();
     await flags.set('waitlist.age_13', true, 'e11-8-06-test');
-    const { marketing, send } = route(f, flags);
+    const marketing = createMarketingService(f.app, {
+      flags,
+      clock: () => laterTime,
+    });
+    const session = await seedMemberSession(f.app, laterTime);
     for (const admission of ['18_plus', '13_plus'] as const) {
       const member = await insertMember(f.owner, { admission });
-      const token = await insertToken(f.owner, member, 'status');
       assert.equal(
         await marketing.grantRequirement(member),
         'sixteen_affirmation',
       );
-      assert.deepEqual(await send({ t: token, marketing: 'on' }), {
-        status: 400,
-        body: {
-          error: {
-            code: 'invalid_input',
-            message: memberStatusCopy.marketing.sixteen.required,
-          },
-        },
-      });
-      assert.deepEqual(await grants(f.owner, member), []);
-      assert.deepEqual(
-        await send({
-          t: token,
-          marketing: 'on',
-          marketing_age_affirmed: 'nope',
-        }),
-        {
-          status: 400,
-          body: {
-            error: {
-              code: 'invalid_input',
-              message: memberStatusCopy.marketing.invalidInput,
-            },
-          },
-        },
-      );
-      assert.deepEqual(
-        await send({
-          t: token,
-          marketing: 'on',
-          marketing_age_affirmed: 'yes',
-        }),
-        saved,
-      );
-      assert.deepEqual(await consent(f.owner, member), {
-        marketing_consent_version: 'v2',
-        marketing_consent_source: 'member_status',
-      });
-      assert.deepEqual(await grants(f.owner, member), [
-        {
-          action: 'consent.marketing_granted',
-          detail: { source: 'member_status', version: 'v2' },
-        },
-      ]);
-      // Turning it off never asks for the affirmation.
-      assert.deepEqual(await send({ t: token, marketing: 'off' }), saved);
-      assert.equal(
-        (await consent(f.owner, member))?.marketing_consent_version,
-        null,
-      );
+      const before = await consent(f.owner, member);
+      const cases: Record<string, string>[] = [
+        { marketing: 'on' },
+        { marketing: 'on', marketing_age_affirmed: 'nope' },
+        { marketing: 'on', marketing_age_affirmed: 'yes' },
+        { marketing: 'off' },
+      ];
+      for (const fields of cases) {
+        assert.deepEqual(await send(session, fields), memberRequired);
+        assert.deepEqual(await grants(f.owner, member), []);
+        assert.deepEqual(await consent(f.owner, member), before);
+      }
     }
   } finally {
     await f.dispose();
   }
 });
 
-test('after rollback, a member admitted at 13 cannot turn marketing on, can turn it off, and an 18+ member grants as before', async () => {
+test('after age flag rollback, a session without a member can neither grant nor withdraw consent', async () => {
   const f = await ageFixture('e11-8-06-marketing-rollback');
   try {
     const flags = f.flags();
-    const { marketing, send } = route(f, flags);
+    const marketing = createMarketingService(f.app, {
+      flags,
+      clock: () => laterTime,
+    });
+    const session = await seedMemberSession(f.app, laterTime);
     const admitted13 = await insertMember(f.owner, { admission: '13_plus' });
-    const token13 = await insertToken(f.owner, admitted13, 'status');
     const consented13 = await insertMember(f.owner, { admission: '13_plus' });
-    const tokenConsented = await insertToken(f.owner, consented13, 'status');
     await f.owner.execute({
       text: `UPDATE subscriber SET marketing_consent_at = $2,
                marketing_consent_version = 'v2',
@@ -162,55 +108,32 @@ test('after rollback, a member admitted at 13 cannot turn marketing on, can turn
       values: [consented13, laterTime],
     });
     const adult = await insertMember(f.owner, { admission: '18_plus' });
-    const tokenAdult = await insertToken(f.owner, adult, 'status');
-
     assert.equal(await flags.isEnabled('waitlist.age_13'), false);
     assert.equal(await marketing.grantRequirement(admitted13), 'paused');
     assert.equal(await marketing.grantRequirement(adult), 'none');
-    const paused = {
-      status: 503,
-      body: {
-        error: {
-          code: 'unavailable',
-          message: memberStatusCopy.marketing.grantPaused,
-        },
-      },
-    };
-    // The direct grant request is refused on the server, affirmed or not.
-    assert.deepEqual(await send({ t: token13, marketing: 'on' }), paused);
+    assert.deepEqual(await send(session, { marketing: 'on' }), memberRequired);
     assert.deepEqual(
-      await send(
-        { t: token13, marketing: 'on', marketing_age_affirmed: 'yes' },
-        '203.0.113.51',
-      ),
-      paused,
+      await send(session, { marketing: 'on', marketing_age_affirmed: 'yes' }),
+      memberRequired,
     );
     assert.deepEqual(await grants(f.owner, admitted13), []);
     assert.equal(
       (await consent(f.owner, admitted13))?.marketing_consent_version,
       null,
     );
-    // Withdrawal stays available.
-    assert.deepEqual(
-      await send({ t: tokenConsented, marketing: 'off' }, '203.0.113.52'),
-      saved,
-    );
+    assert.deepEqual(await send(session, { marketing: 'off' }), memberRequired);
     assert.equal(
       (await consent(f.owner, consented13))?.marketing_consent_version,
-      null,
+      'v2',
     );
     assert.deepEqual(
       (await grants(f.owner, consented13)).map((row) => row.action),
-      ['consent.marketing_withdrawn'],
+      [],
     );
-    // An 18+ member grants the 18+ wording, unchanged.
-    assert.deepEqual(
-      await send({ t: tokenAdult, marketing: 'on' }, '203.0.113.53'),
-      saved,
-    );
+    assert.deepEqual(await send(session, { marketing: 'on' }), memberRequired);
     assert.deepEqual(await consent(f.owner, adult), {
-      marketing_consent_version: marketingOptInCopy.version,
-      marketing_consent_source: 'member_status',
+      marketing_consent_version: null,
+      marketing_consent_source: null,
     });
   } finally {
     await f.dispose();

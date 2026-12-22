@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { createUnsubscribeRoute } from '../src/pages/api/unsubscribe.ts';
-import { createLeaveRoute } from '../src/pages/api/me/leave.ts';
+import { POST as postLeave } from '../src/pages/api/me/leave.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import {
@@ -951,155 +952,61 @@ test('E6-06 CLI resolves a hash and requires the explicit leave action for statu
   }
 });
 
-test('E6-06 member leave verifies Turnstile before work and suppresses with a status token', async () => {
+test('E6-06 leave without a member makes no suppression, fraud or audit write', async () => {
   const f = await fixture();
   try {
     const id = await subscriber(f.owner, true);
-    const tokenId = randomUUID();
-    const token = deriveEmailToken(tokenId, secret);
-    await f.owner.execute({
-      text: "INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at) VALUES ($1, $2, $3, 'status', '2099-01-01T00:00:00.000Z')",
-      values: [tokenId, id, hashEmailToken(token)],
-    });
-    await f.owner.execute({
-      text: 'UPDATE verification_token SET consumed_at = $2 WHERE id = $1',
-      values: [tokenId, now],
-    });
-    let verified = 0;
-    let worked = 0;
-    const shared = service(f.app);
-    const route = createLeaveRoute({
-      verifyTurnstile: async () => {
-        verified += 1;
-        return 'unavailable';
-      },
-      isEnabled: async () => {
-        worked += 1;
-        return true;
-      },
-      apply: async (input) => {
-        worked += 1;
-        return shared.apply(input);
-      },
-      ipPrefixPepper: 'test-pepper',
-    });
-    const call = async (body: URLSearchParams) => {
-      const request = new Request('https://example.test/api/me/leave', {
+    const session = await seedMemberSession(f.app, now);
+    for (const active of [null, session, session]) {
+      const request = new Request('https://velskins.example/api/me/leave', {
         method: 'POST',
-        body,
+        headers: active ? { Cookie: active.cookie } : {},
+        body: new URLSearchParams({ csrf: active?.csrf ?? '' }),
       });
-      return route({ request, clientAddress: '192.0.2.1' } as never);
-    };
-    const missing = await call(new URLSearchParams({ t: token }));
-    assert.equal(missing.status, 400);
-    assert.equal((await missing.json()).error.code, 'challenge_failed');
-    assert.equal(verified, 0);
-    assert.equal(worked, 0);
-    const disabledRoute = createLeaveRoute({
-      verifyTurnstile: async () => 'verified',
-      isEnabled: async () => false,
-      apply: async () => {
-        assert.fail('Flag-off must not apply suppression.');
-      },
-      ipPrefixPepper: 'test-pepper',
-    });
-    const disabledRequest = new Request('https://example.test/api/me/leave', {
-      method: 'POST',
-      body: new URLSearchParams({ t: token, turnstile_token: 'challenge' }),
-    });
-    const disabled = await disabledRoute({
-      request: disabledRequest,
-      clientAddress: '192.0.2.1',
-    } as never);
-    assert.equal(disabled.status, 503);
-    const success = await call(
-      new URLSearchParams({ t: token, turnstile_token: 'challenge' }),
+      const response = await postLeave({ request } as never);
+      assert.equal(response.status, 401);
+      assert.equal((await response.json()).error.code, 'session_required');
+    }
+    assert.equal(
+      await f.owner.readOne({
+        text: 'SELECT 1 FROM suppression WHERE email_normalised = (SELECT email_normalised FROM subscriber WHERE id = $1)',
+        values: [id],
+      }),
+      null,
     );
-    assert.equal(success.status, 200);
-    assert.equal(verified, 1);
-    assert.equal(worked, 2);
-    const suppression = await f.owner.readOne({
-      text: 'SELECT 1 FROM suppression WHERE email_normalised = (SELECT email_normalised FROM subscriber WHERE id = $1)',
-      values: [id],
-    });
-    assert.ok(suppression);
     const flags = await f.owner.readOne<{ count: string }>({
       text: 'SELECT COUNT(*)::text AS count FROM fraud_flag WHERE subscriber_id = $1',
       values: [id],
     });
-    assert.equal(flags?.count, '1');
-    const replay = await call(
-      new URLSearchParams({ t: token, turnstile_token: 'another-challenge' }),
-    );
-    assert.equal(replay.status, 200);
+    assert.equal(flags?.count, '0');
     const audit = await f.owner.readOne<{ count: string }>({
       text: "SELECT COUNT(*)::text AS count FROM audit_log WHERE subject_id = $1::text AND action = 'subscriber.unsubscribed'",
       values: [id],
     });
-    assert.equal(audit?.count, '1');
+    assert.equal(audit?.count, '0');
     const subject = await f.owner.readOne<{ status: string }>({
       text: 'SELECT status FROM subscriber WHERE id = $1',
       values: [id],
     });
-    assert.equal(subject?.status, 'unsubscribed');
+    assert.equal(subject?.status, 'verified');
   } finally {
     await f.close();
   }
 });
 
-test('E6-06 member leave returns closed errors for rejected challenges, limits and write failures', async () => {
-  const request = () =>
-    new Request('https://example.test/api/me/leave', {
-      method: 'POST',
-      body: new URLSearchParams({
-        t: 'status-token',
-        turnstile_token: 'challenge',
-      }),
-    });
-  const context = () =>
-    ({ request: request(), clientAddress: '192.0.2.1' }) as never;
-  const rejected = createLeaveRoute({
-    verifyTurnstile: async () => 'rejected',
-    isEnabled: async () => {
-      assert.fail('Challenge rejection must stop work.');
-    },
-    apply: async () => {
-      assert.fail('Challenge rejection must stop work.');
-    },
-    ipPrefixPepper: 'test-pepper',
-  });
-  const rejectedResponse = await rejected(context());
-  assert.equal(rejectedResponse.status, 400);
-  assert.equal((await rejectedResponse.json()).error.code, 'challenge_failed');
-
-  let strict = false;
-  const limited = createLeaveRoute({
-    verifyTurnstile: async () => 'unavailable',
-    isEnabled: async () => true,
-    apply: async (input) => {
-      strict = input.challengeTimedOut === true;
-      return 'rate_limited';
-    },
-    ipPrefixPepper: 'test-pepper',
-  });
-  const limitedResponse = await limited(context());
-  assert.equal(limitedResponse.status, 429);
-  assert.equal((await limitedResponse.json()).error.code, 'rate_limited');
-  assert.equal(strict, true);
-
-  const failed = createLeaveRoute({
-    verifyTurnstile: async () => 'verified',
-    isEnabled: async () => true,
-    apply: async () => {
-      throw new Error('private database detail');
-    },
-    ipPrefixPepper: 'test-pepper',
-  });
-  const failedResponse = await failed(context());
-  assert.equal(failedResponse.status, 503);
-  const failedBody = await failedResponse.text();
-  assert.match(failedBody, /"code":"unavailable"/u);
-  assert.doesNotMatch(failedBody, /private database detail/u);
+test('E6-06 leave without a member returns a closed error without accessing the request', async () => {
+  const response = await postLeave(
+    new Proxy(
+      {},
+      {
+        get() {
+          assert.fail('Leave accessed request state without a member.');
+        },
+      },
+    ) as never,
+  );
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, 'session_required');
 });
 
 test('E6-06 dispatch fails closed if the suppression lookup errors', async () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,9 @@ import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
 import { signupFormCopy } from '../src/copy/signup.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { attachPageSession } from './helpers/session-page.mjs';
 import { Pool } from 'pg';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
@@ -38,12 +41,6 @@ const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
 const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
-const authenticatedStatusTokenId = randomUUID();
-const authenticatedStatusToken = deriveEmailToken(
-  authenticatedStatusTokenId,
-  process.env.EMAIL_TOKEN_SECRET,
-);
-
 // WCAG 2.2 AA is the standard docs/legal/compliance.md#6-accessibility commits
 // to. These are the axe tags that make up A and AA across 2.0, 2.1 and 2.2.
 const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -99,18 +96,7 @@ async function createDatabaseFixture() {
     `,
     [subscriberId, 'dashboard-accessibility@example.test'],
   );
-  await database.query(
-    `
-      INSERT INTO verification_token (
-        id, subscriber_id, token_hash, purpose, expires_at
-      ) VALUES ($1, $2, $3, 'status', '2099-01-01T00:00:00.000Z')
-    `,
-    [
-      authenticatedStatusTokenId,
-      subscriberId,
-      createHash('sha256').update(authenticatedStatusToken).digest(),
-    ],
-  );
+  const session = await seedMemberSession(applicationUrl.toString());
   const partnerDashboard = await seedPartnerDashboard(
     database,
     subscriberId,
@@ -121,6 +107,7 @@ async function createDatabaseFixture() {
     applicationUrl: applicationUrl.toString(),
     database,
     partnerDashboard,
+    session,
     async dispose() {
       await database.end();
       await admin.query(
@@ -280,14 +267,13 @@ before(async () => {
   });
   hostOrigin = `http://127.0.0.1:${app.port}`;
   browserOrigin = `http://host.docker.internal:${app.port}`;
-  const authenticatedDashboard = await globalThis.fetch(
-    `${hostOrigin}/me?t=${encodeURIComponent(authenticatedStatusToken)}`,
-  );
-  const authenticatedDashboardBody = await authenticatedDashboard.text();
+  const signedIn = await globalThis.fetch(`${hostOrigin}/me`, {
+    headers: { Cookie: databaseFixture.session.cookie },
+  });
+  const signedInBody = await signedIn.text();
   assert.ok(
-    authenticatedDashboard.ok &&
-      authenticatedDashboardBody.includes('data-member-dashboard'),
-    `authenticated dashboard fixture did not render: ${authenticatedDashboard.status} ${authenticatedDashboardBody}`,
+    signedIn.ok && signedInBody.includes(securityCopy.signedIn),
+    `session fixture did not render: ${signedIn.status}`,
   );
   await startBrowserServer();
   browser = await connectBrowser(browserServerEndpoint);
@@ -312,6 +298,16 @@ after(async () => {
   await app?.stop();
   await databaseFixture?.dispose();
 });
+
+async function openSignedInPage(page) {
+  await attachPageSession(
+    page,
+    browserOrigin,
+    hostOrigin,
+    databaseFixture.session.cookie,
+  );
+  await page.goto(`${browserOrigin}/me`, { waitUntil: 'load' });
+}
 
 test('every built page has zero WCAG 2.2 AA violations in both themes', async () => {
   const routes = await renderedRoutes();
@@ -346,28 +342,21 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
       const page = await context.newPage();
       await stubTurnstileScript(page);
       if (route === '/me') {
-        await page.goto(
-          `${browserOrigin}/me?t=${encodeURIComponent(authenticatedStatusToken)}`,
-          { waitUntil: 'load' },
-        );
+        await openSignedInPage(page);
       } else {
         // The built 500 page has no URL of its own (E11.5-10).
         await openRoute(page, route, browserOrigin);
       }
       if (route === '/me') {
-        const dashboardCount = await page
-          .locator('[data-member-dashboard]')
-          .count();
         assert.equal(
-          dashboardCount,
+          await page
+            .getByRole('heading', { name: securityCopy.signedIn })
+            .count(),
           1,
-          `the accessibility gate must scan the authenticated dashboard; rendered: ${await page.locator('body').innerText()}`,
         );
-        await page.locator('[data-copy-referral]').click();
-        await page.waitForFunction(
-          () =>
-            globalThis.document.querySelector('[data-copy-status]')
-              ?.textContent !== '',
+        assert.equal(
+          await page.locator('form[action="/auth/sign-out"]').count(),
+          1,
         );
       }
       const violations = await axeViolations(page);
@@ -566,43 +555,6 @@ test('the axe gate fails on a planted violation', async () => {
   await context.close();
 });
 
-test('the dashboard copy control copies the bearer referral link', async () => {
-  const context = await browser.newContext({ colorScheme: 'light' });
-  const page = await context.newPage();
-  await stubTurnstileScript(page);
-  await page.addInitScript(() => {
-    Object.defineProperty(globalThis.navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        async writeText(value) {
-          globalThis.__copiedReferralLink = value;
-        },
-      },
-    });
-  });
-  await page.goto(
-    `${browserOrigin}/me?t=${encodeURIComponent(authenticatedStatusToken)}`,
-    { waitUntil: 'load' },
-  );
-
-  // E11.5-11r named rewrite (founder-authorised 2026-11-11, decision 2): the
-  // link is a wrapping paragraph, read from its data-referral-url.
-  const referralLink = await page
-    .locator('[data-referral-link]')
-    .getAttribute('data-referral-url');
-  await page.locator('[data-copy-referral]').click();
-
-  assert.equal(
-    await page.evaluate(() => globalThis.__copiedReferralLink),
-    referralLink,
-  );
-  assert.equal(
-    await page.locator('[data-copy-status]').textContent(),
-    'Referral link copied.',
-  );
-  await context.close();
-});
-
 test('every animation is disabled under prefers-reduced-motion', async () => {
   for (const route of await renderedRoutes()) {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
@@ -676,10 +628,7 @@ test('under reduced motion no route has a scroll-driven animation, a live animat
     const page = await context.newPage();
     try {
       if (route === '/me') {
-        await page.goto(
-          `${browserOrigin}/me?t=${encodeURIComponent(authenticatedStatusToken)}`,
-          { waitUntil: 'load' },
-        );
+        await openSignedInPage(page);
       } else {
         await openRoute(page, route, browserOrigin);
         await page.waitForLoadState('load');

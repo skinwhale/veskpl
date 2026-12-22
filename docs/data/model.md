@@ -22,6 +22,8 @@ Forward-only, additive first, never edited after they have run anywhere. **One e
 | `subscriber` | Add `steam_id64 text unique` (required for new members), `steam_persona text`, `steam_avatar_ref text`, `steam_limited boolean` (the limited-account result at joining; only the member's re-check changes it, from `true` to `false`, PL-OQ-12 and E4-03 decision 3; `null` when the check could not run, which counts as eligible), `steam_limited_ack_at timestamptz` (the member confirmed joining as a limited account), `steam_bans jsonb` (the `GetPlayerBans` flags, recorded only), `steam_checked_at timestamptz`, `steam_rechecked_at timestamptz` (the member's last re-check); `email`/`email_normalised` nullable until the e-mail step; unique index on `email_normalised` where verified; drop the age-policy columns (PL-OQ-13 answered 2026-12-20: no age question; E2-05); migration `0079-drop-subslush-customer.sql` drops the legacy customer marker and restores the erased-field check and erasure function; migration `0082-remove-survey.sql` drops `category_preference`, which only the survey wrote, and restores the erased-field check and erasure function without it | E4-02, E4-03, E2-05, E2-08, E2-06 |
 | `member_session` (new) | `id`, `token_hash bytea unique`, `steam_id64 text`, `created_at`, `last_seen_at`, `expires_at`, `rotated_from`; index on `steam_id64`; purge sweep | E4-01 |
 | `openid_nonce` (new) | `nonce text primary key`, `seen_at`, `expires_at`; purge sweep | E4-01 |
+| `steam_openid_outage` | One non-personal row with last observation, outage start, and P2 and P1 claim timestamps. The app can update these timestamps and cannot add or delete the row. | E4-01 |
+| `purge_job_run` | Records hourly `member_session_purge` and `openid_nonce_purge` runs in addition to existing jobs | E4-01 |
 | `verification_token` | Unchanged | — |
 | `referral_code` | Migration `0084-referral-code-format.sql` rewrites out-of-format registry codes and their `subscriber.referral_code` mirrors. The validated `referral_code_format` check enforces `^[A-HJ-NP-Z2-9]{6,16}$` for all registry rows. Registry ownership, status, creation times and referral edges are preserved. `partner.requested_code` remains application history | E4-04 |
 | `referral_edge` | Referred identity is the member with `steam_id64`; unique on the referred member; `attributed_at` = first Steam sign-in; `confirmed_at` when verified; self-referral check by SteamID64 | E4-05 |
@@ -53,8 +55,8 @@ Migration `0081-remove-student-ambassadors.sql` converts the retired type to `st
 
 | Data | Kept until | Ticket |
 |---|---|---|
-| Sessions | Expiry, then purged within a day | E4-01 |
-| OpenID nonces | Expiry (minutes), then purged | E4-01 |
+| Sessions | Expiry at the earlier idle or absolute deadline. The hourly `member_session_purge` deletes an expired batch. | E4-01 |
+| OpenID nonces | Until past the five-minute replay window. The hourly `openid_nonce_purge` deletes an expired batch. | E4-01 |
 | Steam persona and avatar | Membership; refreshed at most every `steam.profileRefreshHours` | E4-03 |
 | Unverified members | The copied expiry ladder | E4-02 |
 | Everything after launch | Deleted once PL-OQ-15 (d)'s conditions hold (answered 2026-12-20) | E6-03 |
