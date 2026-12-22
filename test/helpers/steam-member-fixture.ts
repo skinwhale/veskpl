@@ -1,4 +1,8 @@
-import type { DatabaseConnection } from '../../src/server/db/pool.ts';
+import assert from 'node:assert/strict';
+import type {
+  DatabaseConnection,
+  DatabasePool,
+} from '../../src/server/db/pool.ts';
 import {
   createSubscriberRepository,
   type SteamMember,
@@ -6,6 +10,39 @@ import {
 import { createMemberSessionService } from '../../src/server/session/index.ts';
 import { getCampaignSettings } from '../../src/server/settings/index.ts';
 import type { SteamId64 } from '../../src/server/steam/openid.ts';
+import type { SignupInput } from '../../src/server/subscriber/signup.ts';
+import { createSignupService } from '../../src/server/subscriber/signup.ts';
+
+export async function submitMemberEmail(
+  database: DatabasePool,
+  now: Date,
+  fields: Partial<
+    Pick<SignupInput, 'email' | 'agePolicy' | 'giveawayOptIn'>
+  > = {},
+) {
+  const member = await seedSteamMember(database, now);
+  const email = fields.email ?? `${member.id}@example.test`;
+  const delivered: { token?: string } = {};
+  const signUp = createSignupService(database, {
+    clock: () => now,
+    screenEmailDomain: async () => ({ flags: [] }),
+    raiseFraudFlag: async () => undefined,
+    sendVerificationMail: async ({ verificationUrl }) => {
+      delivered.token =
+        new URL(verificationUrl).searchParams.get('token') ?? undefined;
+    },
+  });
+  const result = await signUp({
+    ...fields,
+    steamId64: member.steam_id64,
+    email,
+    verificationUrl: (value) => `https://velskins.test/verify?token=${value}`,
+  });
+  assert.equal(result.kind, 'created');
+  const { token } = delivered;
+  assert.ok(token, 'the e-mail step must issue a verification link');
+  return { id: member.id, email, token };
+}
 
 export const signupFixtureSteamId = '76561198000402002' as SteamId64;
 

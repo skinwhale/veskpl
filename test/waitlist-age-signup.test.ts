@@ -4,11 +4,16 @@ import test from 'node:test';
 import { marketingOptInWordingByVersion } from '../src/copy/marketing.ts';
 import { signupCopy } from '../src/copy/join.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
+import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
 import type { DatabasePool } from '../src/server/db/pool.ts';
 import type { AgePolicy } from '../src/server/giveaway/age-policy.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 import {
   ageFixture,
   insertMember,
@@ -25,16 +30,23 @@ import {
 // join; and after rollback an 18+ form changes no pending consent on a row
 // admitted at 13 (D-084 Q2).
 
-function route(f: AgeFixture, policy: () => AgePolicy) {
+function route(f: AgeFixture, policy?: () => AgePolicy) {
+  const sessions = new Map<
+    string,
+    Awaited<ReturnType<typeof seedSteamSession>>
+  >();
   const signup = createSignupService(f.app, {
     clock: () => signupTime,
     raiseFraudFlag: async () => undefined,
     screenEmailDomain: async () => ({ flags: [] }),
     sendVerificationMail: async () => undefined,
   });
-  return createSignupRoute({
+  const handler = createSignupRoute({
+    resolveSession: async (cookies) =>
+      sessions.get(cookies.get('__Host-velskins_session')?.value ?? '') ?? null,
+    findMember: createSubscriberRepository(f.app).findSteamMember,
     isSignupEnabled: async () => true,
-    currentAgePolicy: async () => policy(),
+    ...(policy && { currentAgePolicy: async () => policy() }),
     verifyTurnstile: async () => 'verified',
     consumeIpRateLimit: async () => 'ok',
     signup,
@@ -43,20 +55,39 @@ function route(f: AgeFixture, policy: () => AgePolicy) {
     monotonicClock: () => 0,
     sleep: async () => undefined,
   });
-}
-
-async function post(
-  handler: ReturnType<typeof route>,
-  fields: Record<string, string>,
-): Promise<{ status: number; body: unknown }> {
-  const response = await handler({
-    clientAddress: '203.0.113.10',
-    request: new Request('https://valstara.test/api/signup', {
-      method: 'POST',
-      body: new URLSearchParams({ turnstile_token: 'ok', ...fields }),
-    }),
-  } as never);
-  return { status: response.status, body: await response.json() };
+  async function signIn() {
+    const member = await seedSteamMember(f.app, signupTime);
+    const session = await seedSteamSession(
+      f.app,
+      member.steam_id64,
+      () => signupTime,
+    );
+    sessions.set(session.token, session);
+    return session;
+  }
+  const members = new Map<string, Awaited<ReturnType<typeof signIn>>>();
+  async function post(
+    fields: Record<string, string>,
+    separateMember?: Awaited<ReturnType<typeof signIn>>,
+  ) {
+    const email = fields.email ?? '';
+    const session = separateMember ?? members.get(email) ?? (await signIn());
+    if (separateMember === undefined) members.set(email, session);
+    const response = await handler({
+      clientAddress: '203.0.113.10',
+      cookies: session.cookies,
+      request: new Request('https://velskins.test/api/signup', {
+        method: 'POST',
+        body: new URLSearchParams({
+          turnstile_token: 'ok',
+          csrf: session.csrf,
+          ...fields,
+        }),
+      }),
+    } as never);
+    return { status: response.status, body: await response.json() };
+  }
+  return { post, signIn };
 }
 
 async function row(owner: DatabasePool, email: string) {
@@ -88,10 +119,10 @@ async function counts(owner: DatabasePool) {
   );
 }
 
-const accepted = {
+const accepted = (maskedEmail: string) => ({
   status: 200,
-  body: { status: 'pending', message: signupCopy.pending },
-};
+  body: { status: 'pending', message: signupCopy.pending, maskedEmail },
+});
 const freshForm = {
   status: 400,
   body: { error: { code: 'invalid_input', message: signupCopy.formChanged } },
@@ -108,16 +139,17 @@ test('a form rendered under the other age policy, in either direction, asks for 
     const handler = route(f, () => policy);
     // A pending row with a pending 18+ opt-in, and a verified member.
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'pending@example.test',
         marketing_opt_in: 'v1',
       }),
-      accepted,
+      accepted('p***@example.test'),
     );
     await insertMember(f.owner, { status: 'verified' });
     const verified = await f.owner.readOne<{ email: string }>({
       text: `SELECT email FROM subscriber WHERE status = 'verified'`,
     });
+    const staleFormMember = await handler.signIn();
     const before = await counts(f.owner);
     const pendingBefore = await row(f.owner, 'pending@example.test');
 
@@ -128,7 +160,11 @@ test('a form rendered under the other age policy, in either direction, asks for 
       'pending@example.test',
       verified!.email,
     ]) {
-      assert.deepEqual(await post(handler, { email }), freshForm, email);
+      assert.deepEqual(
+        await handler.post({ email }, staleFormMember),
+        freshForm,
+        email,
+      );
     }
     // Rollback: the 13+ form, with both boxes unticked, after the flag is off.
     policy = '18_plus';
@@ -138,7 +174,7 @@ test('a form rendered under the other age policy, in either direction, asks for 
       verified!.email,
     ]) {
       assert.deepEqual(
-        await post(handler, { email, age_policy: '13_plus' }),
+        await handler.post({ email, age_policy: '13_plus' }, staleFormMember),
         freshForm,
         email,
       );
@@ -158,18 +194,18 @@ test('retained marketing versions stay accepted within their own age policy, and
     let policy: AgePolicy = '18_plus';
     const handler = route(f, () => policy);
     assert.deepEqual(
-      await post(handler, { email: 'v1@example.test', marketing_opt_in: 'v1' }),
-      accepted,
+      await handler.post({ email: 'v1@example.test', marketing_opt_in: 'v1' }),
+      accepted('v***@example.test'),
     );
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'v2-on-18@example.test',
         marketing_opt_in: 'v2',
       }),
       invalidInput,
     );
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'box-on-18@example.test',
         giveaway_opt_in: 'yes',
       }),
@@ -177,15 +213,15 @@ test('retained marketing versions stay accepted within their own age policy, and
     );
     policy = '13_plus';
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'v2@example.test',
         marketing_opt_in: 'v2',
         age_policy: '13_plus',
       }),
-      accepted,
+      accepted('v***@example.test'),
     );
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'v1-on-13@example.test',
         marketing_opt_in: 'v1',
         age_policy: '13_plus',
@@ -197,7 +233,7 @@ test('retained marketing versions stay accepted within their own age policy, and
       ['giveaway_opt_in', 'on'],
     ]) {
       assert.deepEqual(
-        await post(handler, {
+        await handler.post({
           email: 'malformed@example.test',
           age_policy: '13_plus',
           [field]: value,
@@ -244,8 +280,8 @@ test('the two boxes are independent and neither is needed to join; the 16+ versi
     ] as const;
     for (const [email, boxes] of cases) {
       assert.deepEqual(
-        await post(handler, { email, age_policy: '13_plus', ...boxes }),
-        accepted,
+        await handler.post({ email, age_policy: '13_plus', ...boxes }),
+        accepted(`${email[0]}***@example.test`),
         email,
       );
     }
@@ -268,18 +304,24 @@ test('the two boxes are independent and neither is needed to join; the 16+ versi
         email,
       );
     }
-    // A later tick of the box on a pending row records it once.
+    // A pending repeat keeps both original choices.
+    const neitherBefore = await row(f.owner, 'neither@example.test');
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'neither@example.test',
         age_policy: '13_plus',
         giveaway_opt_in: 'yes',
       }),
-      accepted,
+      accepted('n***@example.test'),
     );
     assert.equal(
       (await row(f.owner, 'neither@example.test'))?.giveaway_opt_in_source,
-      'signup',
+      neitherBefore?.giveaway_opt_in_source,
+    );
+    assert.equal(
+      (await row(f.owner, 'neither@example.test'))
+        ?.marketing_opt_in_pending_version,
+      neitherBefore?.marketing_opt_in_pending_version,
     );
 
     // Verification turns the 16+ opt-in into consent under version v2.
@@ -309,28 +351,27 @@ test('after rollback, a fresh 18+ form leaves the pending consent of a row admit
     let policy: AgePolicy = '13_plus';
     const handler = route(f, () => policy);
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'with@example.test',
         age_policy: '13_plus',
         marketing_opt_in: 'v2',
       }),
-      accepted,
+      accepted('w***@example.test'),
     );
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'without@example.test',
         age_policy: '13_plus',
       }),
-      accepted,
+      accepted('w***@example.test'),
     );
     policy = '18_plus';
     const before = await counts(f.owner);
     for (const email of ['with@example.test', 'without@example.test']) {
-      // The current 18+ form, with the 18+ marketing box ticked: the normal
-      // response, and the verification mail as for any pending repeat.
+      // A repeat from the current form keeps the address and pending choices.
       assert.deepEqual(
-        await post(handler, { email, marketing_opt_in: 'v1' }),
-        accepted,
+        await handler.post({ email, marketing_opt_in: 'v1' }),
+        accepted('w***@example.test'),
         email,
       );
     }
@@ -342,23 +383,27 @@ test('after rollback, a fresh 18+ form leaves the pending consent of a row admit
     assert.equal(withoutRow?.marketing_opt_in_pending_version, null);
     assert.equal(withRow?.admission_age_policy, '13_plus');
 
-    // The legacy flow is unchanged for an 18+ row: its opt-in is recorded,
-    // and a repeat replaces it.
+    // A pending 18+ member keeps the choices from their initial submission.
     assert.deepEqual(
-      await post(handler, { email: 'legacy@example.test' }),
-      accepted,
+      await handler.post({ email: 'legacy@example.test' }),
+      accepted('l***@example.test'),
     );
+    const legacyBefore = await row(f.owner, 'legacy@example.test');
     assert.deepEqual(
-      await post(handler, {
+      await handler.post({
         email: 'legacy@example.test',
         marketing_opt_in: 'v1',
       }),
-      accepted,
+      accepted('l***@example.test'),
     );
     assert.equal(
       (await row(f.owner, 'legacy@example.test'))
         ?.marketing_opt_in_pending_version,
-      'v1',
+      legacyBefore?.marketing_opt_in_pending_version,
+    );
+    assert.equal(
+      (await row(f.owner, 'legacy@example.test'))?.giveaway_opt_in_source,
+      legacyBefore?.giveaway_opt_in_source,
     );
     assert.equal(
       (await row(f.owner, 'legacy@example.test'))?.admission_age_policy,
@@ -389,36 +434,21 @@ test('after rollback, a fresh 18+ form leaves the pending consent of a row admit
 test('flag off: a form without the age field joins under the 18+ policy exactly as before', async () => {
   const f = await ageFixture('e11-8-06-signup-flag-off');
   try {
-    // No age-policy dependency at all: the flag's fail-safe default.
-    const signup = createSignupService(f.app, {
-      clock: () => signupTime,
-      raiseFraudFlag: async () => undefined,
-      screenEmailDomain: async () => ({ flags: [] }),
-      sendVerificationMail: async () => undefined,
-    });
-    const handler = createSignupRoute({
-      isSignupEnabled: async () => true,
-      verifyTurnstile: async () => 'verified',
-      consumeIpRateLimit: async () => 'ok',
-      signup,
-      flagChallengeTimeout: async () => undefined,
-      ipPrefixPepper: 'e11-8-06-pepper',
-      monotonicClock: () => 0,
-      sleep: async () => undefined,
-    });
+    // No age-policy dependency: the flag's fail-safe default.
+    const handler = route(f);
     assert.deepEqual(
-      await post(handler as never, {
+      await handler.post({
         email: 'plain@example.test',
         marketing_opt_in: 'v1',
       }),
-      accepted,
+      accepted('p***@example.test'),
     );
     const record = await row(f.owner, 'plain@example.test');
     assert.equal(record?.admission_age_policy, '18_plus');
     assert.equal(record?.giveaway_opt_in_source, null);
     assert.equal(record?.marketing_opt_in_pending_version, 'v1');
     assert.deepEqual(
-      await post(handler as never, {
+      await handler.post({
         email: 'thirteen@example.test',
         age_policy: '13_plus',
       }),

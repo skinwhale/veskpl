@@ -21,6 +21,7 @@ import {
   runErasureJob,
 } from '../src/server/dsr/service.ts';
 import { createDsrHandler } from '../src/server/dsr/http.ts';
+import { dsrCopy } from '../src/copy/dsr.ts';
 import {
   completeErasureCommand,
   exportErasureLedgerCommand,
@@ -33,6 +34,8 @@ import { createEmailService } from '../src/server/email/service.ts';
 import { createBrevoContactSyncJob } from '../src/server/email/brevo-sync.ts';
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
+import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import { seedSteamSession } from './helpers/steam-member-fixture.ts';
 import { dsrRenderers } from '../src/server/dsr/templates.ts';
 import { exportSubject } from '../src/server/dsr/export.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
@@ -74,11 +77,12 @@ async function fixture() {
 async function person(db: DatabasePool, label: string = randomUUID()) {
   const id = randomUUID(),
     email = `${label}@example.test`;
+  const steamId64 = String(nextSteamId++);
   await db.execute({
     text: `INSERT INTO subscriber(id,email,email_normalised,email_domain,status,verified_at,marketing_consent_at,marketing_consent_source,marketing_consent_version,steam_id64) VALUES($1,$2,$2,'example.test','verified',$3,$3,'signup','v1',$4)`,
-    values: [id, email, new Date('2026-10-01'), String(nextSteamId++)],
+    values: [id, email, new Date('2026-10-01'), steamId64],
   });
-  return { id, email };
+  return { id, email, steamId64 };
 }
 function environment(db: DatabasePool) {
   const time = { now: new Date('2026-10-02T12:00:00Z') };
@@ -826,6 +830,128 @@ test('signed-link request response equivalence, purpose isolation, bounded compl
   );
 });
 
+test('fulfilling the primary erasure purges both link purposes and a fresh link exports only the surviving mailbox subject', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const primary = await person(f.owner, 'shared-mailbox');
+  const survivor = randomUUID();
+  await f.owner.execute({
+    text: `INSERT INTO subscriber
+      (id,email,email_normalised,email_domain,status,verified_at)
+      VALUES ($1,$2,$2,'example.test','verified',$3)`,
+    values: [survivor, primary.email, new Date('2026-10-01')],
+  });
+  const e = environment(f.app);
+  const handler = createDsrHandler(f.app, {
+    ...e.dependencies,
+    challenge: async () => 'verified',
+    erasure: e.service,
+  });
+  const post = (
+    operation: 'export' | 'delete',
+    fields: Record<string, string>,
+    prefix: string,
+  ) =>
+    handler(
+      operation,
+      new Request(`https://velskins.test/api/dsr/${operation}`, {
+        method: 'POST',
+        body: new URLSearchParams(fields),
+      }),
+      prefix,
+    );
+  const latestLink = (purpose: 'dsr_export' | 'dsr_delete', subject: string) =>
+    f.owner.readOne<{ id: string; dsr_co_subject_id: string | null }>({
+      text: 'SELECT id, dsr_co_subject_id FROM verification_token WHERE subscriber_id=$1 AND purpose=$2',
+      values: [subject, purpose],
+    });
+  const issue = async (operation: 'export' | 'delete') => {
+    const response = await post(
+      operation,
+      { email: primary.email, turnstile_token: 'verified' },
+      'shared-mailbox-issue',
+    );
+    assert.equal(response.status, 200);
+  };
+  const token = (id: string) =>
+    deriveEmailToken(id, process.env.EMAIL_TOKEN_SECRET!);
+
+  await issue('export');
+  await issue('delete');
+  const exported = await latestLink('dsr_export', primary.id);
+  const deleted = await latestLink('dsr_delete', primary.id);
+  assert.equal(exported?.dsr_co_subject_id, survivor);
+  assert.equal(deleted?.dsr_co_subject_id, survivor);
+  assert.ok(exported && deleted);
+
+  const session = await seedSteamSession(
+    f.app,
+    primary.steamId64,
+    e.dependencies.clock,
+  );
+  await request(f.app, e.service, primary.id);
+  assert.equal(
+    await f.owner.readOne({
+      text: 'SELECT id FROM member_session WHERE id=$1',
+      values: [session.id],
+    }),
+    null,
+  );
+  assert.equal(await e.service.run(), 1);
+  assert.equal(await latestLink('dsr_export', primary.id), null);
+  assert.equal(await latestLink('dsr_delete', primary.id), null);
+
+  const oldExport = await post(
+    'export',
+    { token: token(exported.id) },
+    'purged-export',
+  );
+  assert.equal(oldExport.status, 400);
+  assert.deepEqual(await oldExport.json(), {
+    error: { code: 'invalid_input', message: dsrCopy.invalid },
+  });
+  const oldDelete = await post(
+    'delete',
+    { token: token(deleted.id) },
+    'purged-delete',
+  );
+  assert.equal(oldDelete.status, 200);
+  assert.deepEqual(await oldDelete.json(), { message: dsrCopy.pending });
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: `SELECT (SELECT status FROM subscriber WHERE id=$1) AS primary_status,
+               (SELECT status FROM subscriber WHERE id=$2) AS survivor_status,
+               (SELECT count(*)::int FROM dsr_erasure WHERE subscriber_id=$2) AS survivor_erasures`,
+      values: [primary.id, survivor],
+    }),
+    {
+      primary_status: 'erased',
+      survivor_status: 'verified',
+      survivor_erasures: 0,
+    },
+  );
+
+  await issue('export');
+  const fresh = await latestLink('dsr_export', survivor);
+  assert.ok(fresh);
+  assert.equal(fresh.dsr_co_subject_id, null);
+  const response = await post(
+    'export',
+    { token: token(fresh.id) },
+    'survivor-export',
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    (await response.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((row) => row.table === 'subscriber')
+      .map((row) => row.data.id),
+    [survivor],
+  );
+});
+
 test('export covers each modelled subject table and never includes the other referral subject', async (t) => {
   const f = await fixture();
   t.after(() => f.close());
@@ -996,7 +1122,8 @@ test('pending commit waits for an in-flight Brevo upsert and restart cannot upse
     for (let attempt = 0; attempt < 100; attempt++) {
       const waiting = await f.owner.readOne({
         text: `SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
-          AND wait_event_type='Lock' AND query LIKE 'SELECT id, email_normalised, status%'`,
+          AND wait_event_type='Lock'
+          AND query LIKE 'SELECT id, email_normalised, steam_id64, verified_at, status, signup_ip_prefix_hash FROM subscriber WHERE id=$1 FOR UPDATE%'`,
       });
       if (waiting) {
         blocked = true;

@@ -183,8 +183,9 @@ export function createDsrService(
         (consumed !== null && consumed.outcome !== 'verified')
       ) {
         await connection.execute({ text: 'COMMIT' });
-        if (consumed?.outcome === 'already')
-          return { kind: operation === 'export' ? 'export_used' : 'pending' };
+        if (session === null && operation === 'delete')
+          return { kind: 'pending' };
+        if (consumed?.outcome === 'already') return { kind: 'export_used' };
         return { kind: 'invalid' };
       }
       if (
@@ -213,7 +214,7 @@ export function createDsrService(
             );
       if (subjects.length === 0) {
         await connection.execute({ text: 'COMMIT' });
-        return { kind: 'invalid' };
+        return { kind: operation === 'delete' ? 'pending' : 'invalid' };
       }
       if (operation === 'delete') {
         for (const { id } of subjects)

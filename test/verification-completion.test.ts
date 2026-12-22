@@ -119,6 +119,33 @@ test('the application role completes verification and replay through the E3 tran
   }
 });
 
+test('expired, unknown and empty verification links leave the member pending', async () => {
+  const fixture = await createDatabaseFixture();
+  try {
+    const id = await insertSubscriber(fixture.database, 'pending');
+    const token = tokenValue('expired-completion-token');
+    await seedVerificationToken(fixture.database, id, token);
+    const expiresAt = new Date('2026-09-15T12:00:00.000Z');
+    const complete = createVerificationCompletionService(
+      fixture.applicationDatabase,
+      { clock: () => expiresAt },
+    );
+    assert.equal((await complete(token)).outcome, 'expired');
+    assert.equal(
+      (await complete('no-such-verification-token')).outcome,
+      'invalid',
+    );
+    assert.equal((await complete('')).outcome, 'invalid');
+    const row = await fixture.database.readOne({
+      text: 'SELECT s.status, t.consumed_at FROM subscriber s JOIN verification_token t ON s.id=t.subscriber_id WHERE s.id=$1',
+      values: [id],
+    });
+    assert.deepEqual(row, { status: 'pending', consumed_at: null });
+  } finally {
+    await fixture.dispose();
+  }
+});
+
 test('submit, verify and refer reconstruct from server transition events alone', async () => {
   await ensureAppBuild();
   const fixture = await createDatabaseFixture();

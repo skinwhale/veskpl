@@ -3,30 +3,29 @@ import test from 'node:test';
 
 import { signupCopy } from '../src/copy/join.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
-import { DatabaseUnavailableError } from '../src/server/db/errors.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
-import { createPartnerAttributionRepository } from '../src/server/db/partner-attribution.ts';
+import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
 import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
 import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
 import {
   createReferralCaptureService,
   referralCaptureTtlMs,
 } from '../src/server/referral/capture.ts';
-import { createReferralService } from '../src/server/referral/service.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { startAppServer } from './helpers/listen-port.mjs';
+import { createPartnerFixture } from './helpers/partner-review-fixture.ts';
 import {
-  createPartnerFixture,
-  insertMember,
-  insertPartner,
-} from './helpers/partner-review-fixture.ts';
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 
 const clock = () => new Date('2090-11-23T10:00:00Z');
 const referralSecret = 'typed-referral-test-secret';
 const actor = 'founder:typed-referral-test';
 
-test('signup resolves signed and typed codes, preserves a single immutable edge', async (t) => {
+test('retired referral fields on the e-mail step leave attribution unchanged', async (t) => {
   const fixture = await createPartnerFixture('typed-referral-signup');
   const resources: { app?: Awaited<ReturnType<typeof startAppServer>> } = {};
   t.after(async () => {
@@ -38,21 +37,6 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   });
   const flags = createCampaignFlagRepository(fixture.app);
   await flags.set('partners.enabled', true, actor);
-  const plainMember = await insertMember(fixture);
-  const referrals = createReferralService(fixture.app);
-  const memberCode = await referrals.getReferralCode(plainMember.id);
-  assert.ok(memberCode);
-  const partner = await insertPartner(fixture, {
-    status: 'active',
-    code: 'MAYASK',
-    partnerType: 'standard',
-  });
-  await createPartnerAttributionRepository(fixture.app).setCodeActive(
-    partner.id,
-    true,
-  );
-  await insertPartner(fixture, { status: 'paused', code: 'PARKED' });
-
   const capture = createReferralCaptureService(referralSecret, { clock });
   const signed = (ref: string) =>
     capture.signRef({ ref, utm: { medium: 'social' } });
@@ -61,26 +45,8 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   }).signRef({ ref: 'MAYASK', utm: null });
   const tampered = signed('MAYASK').replace(/\..+$/u, '.broken');
   const verificationUrls = new Map<string, string>();
-  let failAttribution: 'before' | 'after' | undefined;
   const signup = createSignupService(fixture.app, {
     clock,
-    attributeReferral: async (id, code, allow, method, connection) => {
-      const failure = failAttribution;
-      failAttribution = undefined;
-      if (failure === 'before')
-        throw new DatabaseUnavailableError('before edge insert');
-      const result = await createReferralService(connection).attribute(
-        id,
-        code,
-        allow,
-        method,
-      );
-      if (failure === 'after')
-        throw new DatabaseUnavailableError('after edge insert');
-      return result;
-    },
-    isReferralEnabled: async () =>
-      (await flags.list(['referral.enabled']))[0]?.enabled ?? true,
     screenEmailDomain: async () => ({ flags: [] }),
     raiseFraudFlag: async () => undefined,
     sendVerificationMail: async ({ businessKey, verificationUrl }) => {
@@ -89,12 +55,19 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
       verificationUrls.set(subscriberId, verificationUrl);
     },
   });
+  const sessions = new Map<
+    string,
+    Awaited<ReturnType<typeof seedSteamSession>>
+  >();
+  const subscribers = createSubscriberRepository(fixture.app);
   const route = createSignupRoute({
+    resolveSession: async (cookies) =>
+      sessions.get(cookies.get('__Host-velskins_session')?.value ?? '') ?? null,
+    findMember: subscribers.findSteamMember,
     isSignupEnabled: async () => true,
     verifyTurnstile: async () => 'verified',
     consumeIpRateLimit: async () => 'ok',
     signup,
-    verifyReferralCapture: capture.verifyRef,
     flagChallengeTimeout: async () => undefined,
     ipPrefixPepper: 'typed-referral-test-prefix',
     clock,
@@ -103,16 +76,25 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   });
 
   async function submitResponse(label: string, fields: Record<string, string>) {
-    const request = new Request('http://valstara.test/api/signup', {
+    let session = sessions.get(label);
+    if (session === undefined) {
+      const member = await seedSteamMember(fixture.app, clock());
+      session = await seedSteamSession(fixture.app, member.steam_id64, clock);
+      sessions.set(label, session);
+      sessions.set(session.token, session);
+    }
+    const request = new Request('https://velskins.test/api/signup', {
       method: 'POST',
       body: new URLSearchParams({
         email: `${label}@example.test`,
         turnstile_token: 'verified-in-the-test',
+        csrf: session.csrf,
         ...fields,
       }),
     });
     return route({
       request,
+      cookies: session.cookies,
       clientAddress: '203.0.113.42',
     } as never);
   }
@@ -149,150 +131,73 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
     return { subscriber, edge };
   }
 
-  const normal = { status: 'pending', message: signupCopy.pending };
-  const unavailable = { ...normal, message: signupCopy.referralUnavailable };
-  const typed = {
-    referral_capture: signed(memberCode),
-    referral_prefill: memberCode,
-    referral_code: ' mayask ',
-  };
-  // Fail before the edge on the signed-link path and after it on the typed path.
-  for (const [label, fields, method] of [
-    ['retry-link', { referral_capture: signed('MAYASK') }, 'link'],
-    ['retry-code', typed, 'code'],
-  ] as const) {
-    failAttribution = method === 'link' ? 'before' : 'after';
-    assert.equal((await submitResponse(label, fields)).status, 503, label);
-    const stored = await fixture.owner.readOne({
-      text: 'SELECT id FROM subscriber WHERE email_normalised = $1',
-      values: [`${label}@example.test`],
-    });
-    assert.equal(stored, null, label);
-    assert.deepEqual(await submit(label, fields), normal);
-    const retried = await state(label);
-    assert.equal(retried.edge?.attribution_method, method);
-    assert.equal(retried.subscriber.referred_by_id, partner.subscriberId);
-    assert.equal(retried.edge?.partner_id, partner.id);
-  }
-
-  assert.deepEqual(
-    await Promise.all([
-      submit('typed-partner', typed),
-      submit('typed-partner', typed),
-    ]),
-    [normal, normal],
-  );
-  const friend = await state('typed-partner');
-  assert.equal(friend.subscriber.referred_by_id, partner.subscriberId);
-  assert.deepEqual(friend.subscriber.utm, { medium: 'social' });
-  assert.equal(friend.subscriber.signup_had_ref, true);
-  assert.deepEqual(friend.edge, {
-    state: 'attributed',
-    referrer_id: partner.subscriberId,
-    attribution_method: 'code',
-    partner_id: partner.id,
+  const normal = (maskedEmail: string) => ({
+    status: 'pending',
+    message: signupCopy.pending,
+    maskedEmail,
   });
-  const counts = await fixture.owner.readOne({
-    text: `SELECT (SELECT count(*)::int FROM referral_edge WHERE referred_id = $1) AS edges,
-      (SELECT count(*)::int FROM email_send WHERE subscriber_id = $1 AND template = 'verification_test') AS emails`,
-    values: [friend.subscriber.id],
-  });
-  assert.deepEqual(counts, { edges: 1, emails: 1 });
-  assert.deepEqual(
-    await submit('typed-partner', {
-      referral_prefill: '',
-      referral_code: memberCode,
-    }),
-    normal,
-  );
-  assert.deepEqual(await state('typed-partner'), friend);
-  await assert.rejects(
-    fixture.owner.execute({
-      text: 'UPDATE subscriber SET referred_by_id = $2 WHERE id = $1',
-      values: [friend.subscriber.id, plainMember.id],
-    }),
-    /referred_by_id is write-once/u,
-  );
-
-  assert.deepEqual(
-    await submit('typed-member', {
-      referral_capture: signed('MAYASK'),
-      referral_prefill: 'MAYASK',
-      referral_code: memberCode,
-    }),
-    normal,
-  );
-  const plain = await state('typed-member');
-  assert.equal(plain.subscriber.referred_by_id, plainMember.id);
-  assert.deepEqual(plain.edge, {
-    state: 'attributed',
-    referrer_id: plainMember.id,
-    attribution_method: 'code',
-    partner_id: null,
-  });
-
-  for (const [label, fields, responseBody] of [
+  const signedPartner = signed('MAYASK');
+  for (const [label, fields] of [
     [
-      'unknown',
-      { referral_capture: signed('MAYASK'), referral_code: 'UNKNOWN' },
-      unavailable,
+      'typed-partner',
+      { referral_capture: signed('MEMBER'), referral_code: ' mayask ' },
     ],
     [
-      'inactive',
-      { referral_capture: signed('MAYASK'), referral_code: 'PARKED' },
-      unavailable,
+      'typed-member',
+      { referral_capture: signedPartner, referral_code: 'MEMBER' },
     ],
+    ['unknown', { referral_capture: signedPartner, referral_code: 'UNKNOWN' }],
+    ['inactive', { referral_capture: signedPartner, referral_code: 'PARKED' }],
     [
       'malformed',
-      { referral_capture: signed('MAYASK'), referral_code: 'BAD\u0000CODE' },
-      unavailable,
+      { referral_capture: signedPartner, referral_code: 'BAD\u0000CODE' },
     ],
-    ['expired', { referral_capture: expired, referral_code: 'MAYASK' }, normal],
-    [
-      'tampered',
-      { referral_capture: tampered, referral_code: 'MAYASK' },
-      normal,
-    ],
-    ['missing', { referral_code: 'MAYASK' }, normal],
-    [
-      'cleared',
-      { referral_capture: signed('MAYASK'), referral_code: '' },
-      normal,
-    ],
+    ['expired', { referral_capture: expired, referral_code: 'MAYASK' }],
+    ['tampered', { referral_capture: tampered, referral_code: 'MAYASK' }],
+    ['missing', { referral_code: 'MAYASK' }],
+    ['cleared', { referral_capture: signedPartner, referral_code: '' }],
+    ['untouched', { referral_capture: signedPartner, referral_code: 'MAYASK' }],
+    ['standalone', { referral_code: 'MAYASK' }],
   ] as const) {
     assert.deepEqual(
       await submit(label, { referral_prefill: 'MAYASK', ...fields }),
-      responseBody,
+      normal(`${label[0]}***@example.test`),
     );
-    const unattributed = await state(label);
-    assert.equal(unattributed.subscriber.status, 'pending');
-    assert.equal(unattributed.subscriber.referred_by_id, null);
-    assert.equal(unattributed.edge, null);
-    assert.ok(verificationUrls.has(unattributed.subscriber.id), label);
+    const { subscriber, edge } = await state(label);
+    assert.equal(subscriber.status, 'pending');
+    assert.equal(subscriber.referred_by_id, null);
+    assert.equal(subscriber.signup_had_ref, false);
+    assert.equal(subscriber.utm, null);
+    assert.equal(edge, null);
+    assert.ok(verificationUrls.has(subscriber.id), label);
   }
 
+  const friend = await state('typed-partner');
   assert.deepEqual(
-    await submit('untouched', {
-      referral_capture: signed('MAYASK'),
-      referral_prefill: 'MAYASK',
-      referral_code: 'MAYASK',
-    }),
-    normal,
+    await Promise.all([
+      submit('typed-partner', { referral_code: 'MEMBER' }),
+      submit('typed-partner', { referral_code: 'MAYASK' }),
+    ]),
+    [normal('t***@example.test'), normal('t***@example.test')],
   );
-  const untouched = await state('untouched');
-  assert.equal(untouched.subscriber.referred_by_id, partner.subscriberId);
-  assert.equal(untouched.edge?.attribution_method, 'link');
+  assert.deepEqual(await state('typed-partner'), friend);
   assert.deepEqual(
-    await submit('standalone', {
-      referral_prefill: '',
-      referral_code: 'MAYASK',
+    await fixture.owner.readOne({
+      text: `SELECT (SELECT count(*)::int FROM referral_edge WHERE referred_id = $1) AS edges,
+      (SELECT count(*)::int FROM email_send WHERE subscriber_id = $1 AND template = 'verification_test') AS emails`,
+      values: [friend.subscriber.id],
     }),
-    normal,
+    { edges: 0, emails: 1 },
   );
-  assert.equal((await state('standalone')).edge?.attribution_method, 'code');
 
   await flags.set('referral.enabled', false, actor);
-  assert.deepEqual(await submit('disabled', typed), normal);
+  assert.deepEqual(
+    await submit('disabled', {
+      referral_capture: signedPartner,
+      referral_code: 'MAYASK',
+    }),
+    normal('d***@example.test'),
+  );
   assert.equal((await state('disabled')).edge, null);
   await flags.set('referral.enabled', true, actor);
 
@@ -313,7 +218,7 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
         RESEND_KEY_MODE: 'test',
         RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
         RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-        RESEND_SENDING_DOMAIN: 'send.valstara.com',
+        RESEND_SENDING_DOMAIN: productionResendSendingDomain,
         TURNSTILE_SECRET_KEY: 'typed-referral-test-turnstile-key',
       }),
     });
@@ -348,8 +253,8 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
     });
     assert.ok(row);
     const template = createTransactionalRenderers({
-      baseUrl: 'https://valstara.com',
-      sendingDomain: 'send.valstara.com',
+      baseUrl: 'https://velskins.com',
+      sendingDomain: productionResendSendingDomain,
       data: createTransactionalTemplateData(fixture.app),
     }).get('welcome');
     assert.ok(template);
@@ -357,7 +262,7 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
       email: row.email,
       payload: row.payload,
       token: async () => 'test-status-token',
-      unsubscribePageUrl: 'https://valstara.com/unsubscribe?token=test',
+      unsubscribePageUrl: 'https://velskins.com/unsubscribe?token=test',
     });
     assert.ok(rendered.html);
     return { ...rendered, html: rendered.html };
@@ -366,11 +271,11 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
   const friendId = friend.subscriber.id;
   await verify(friendId);
   await verify(friendId);
-  assert.equal((await state('typed-partner')).edge?.state, 'confirmed');
+  assert.equal((await state('typed-partner')).edge, null);
   await welcome(friendId);
 
   for (const id of [
-    plain.subscriber.id,
+    (await state('typed-member')).subscriber.id,
     (await state('unknown')).subscriber.id,
     (await state('inactive')).subscriber.id,
   ]) {
@@ -385,7 +290,7 @@ test('signup resolves signed and typed codes, preserves a single immutable edge'
       referral_prefill: 'MAYASK',
       referral_code: 'UNKNOWN',
     }),
-    unavailable,
-    'the note is identical for an already verified address',
+    { status: 'pending', message: signupCopy.pending },
+    'the verified member gets the ordinary accepted answer',
   );
 });

@@ -1,6 +1,7 @@
 // removed by E4-02
 
 `subscriber`
+`member_session`
 `verification_token`
 `referral_edge`
 `referral_code`

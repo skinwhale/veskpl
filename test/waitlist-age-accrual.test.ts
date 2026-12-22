@@ -22,16 +22,16 @@ import { partnerApplicationIpWindowMs } from '../src/server/partner/config.ts';
 import { createPartnerConfirmationService } from '../src/server/partner/confirm.ts';
 import { consumeRateLimit } from '../src/server/ratelimit/consume.ts';
 import { createPartnerCodeRules } from '../src/server/referral/partner-code.ts';
-import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 
+import { submitMemberEmail } from './helpers/steam-member-fixture.ts';
 import {
   ageFixture,
   boxRules,
   entriesOf,
   insertEdge,
-  insertMember,
+  type MemberInput,
   insertToken,
   laterTime,
   legacyRules,
@@ -115,13 +115,41 @@ function memberEntry(
   });
 }
 
-/** A pending member with a live verification link. */
+/** A signed-in member who submitted the e-mail step. */
 async function pending(
-  owner: DatabasePool,
-  input: Parameters<typeof insertMember>[1] = {},
-): Promise<{ id: string; token: string }> {
-  const id = await insertMember(owner, { ...input, status: 'pending' });
-  return { id, token: await insertToken(owner, id) };
+  f: AgeFixture,
+  input: MemberInput & { readonly email?: string } = {},
+) {
+  // The age form only offers the tick at 13+. A legacy 18+ fixture can
+  // already hold that recorded choice without changing its age policy.
+  const agePolicy = input.admission ?? '18_plus';
+  const member = await submitMemberEmail(f.app, input.createdAt ?? signupTime, {
+    ...(input.email && { email: input.email }),
+    agePolicy,
+    giveawayOptIn: input.optIn === 'signup',
+  });
+  if (input.optIn === 'signup' && agePolicy === '18_plus') {
+    await f.owner.execute({
+      text: "UPDATE subscriber SET giveaway_opt_in_at=$2, giveaway_opt_in_source='signup' WHERE id=$1",
+      values: [member.id, input.optInAt ?? signupTime],
+    });
+  }
+  return member;
+}
+
+async function verified(f: AgeFixture, input: MemberInput = {}) {
+  const member = await pending(f, input);
+  const complete = createVerificationCompletionService(f.app, {
+    clock: () => input.verifiedAt ?? verifyTime,
+  });
+  assert.equal((await complete(member.token)).outcome, 'verified');
+  if (input.optIn === 'member_status') {
+    await f.owner.execute({
+      text: "UPDATE subscriber SET giveaway_opt_in_at=$2, giveaway_opt_in_source='member_status' WHERE id=$1",
+      values: [member.id, input.optInAt ?? signupTime],
+    });
+  }
+  return member.id;
 }
 
 const methods = (rows: readonly { method: string }[]) =>
@@ -131,18 +159,18 @@ test('with the flag on, a base entry needs the 18+ box, and earlier members keep
   const f = await ageFixture('e11-8-06-base');
   try {
     // An earlier member, verified and entered while the waitlist was 18+.
-    const earlier = await insertMember(f.owner, { verifiedAt: verifyTime });
+    const earlier = await verified(f, { verifiedAt: verifyTime });
     const flags = await openGiveaway(f, false);
     assert.deepEqual(methods(await entriesOf(f.owner, earlier)), ['base']);
 
     await flags.age(true);
-    const ticked = await pending(f.owner, {
+    const ticked = await pending(f, {
       admission: '13_plus',
       optIn: 'signup',
     });
-    const skipped = await pending(f.owner, { admission: '13_plus' });
+    const skipped = await pending(f, { admission: '13_plus' });
     // A pending 18+ row from before the flag, verifying after it.
-    const before = await pending(f.owner, { admission: '18_plus' });
+    const before = await pending(f, { admission: '18_plus' });
     const complete = verifier(f, flags.service);
     for (const member of [ticked, skipped, before]) {
       assert.equal((await complete(member.token)).outcome, 'verified');
@@ -176,17 +204,17 @@ test('the referral-entry setting: at no, a referral by a member without the box 
     const f = await ageFixture('e11-8-06-referral');
     try {
       const flags = await openGiveaway(f, true);
-      const referrer = await insertMember(f.owner, { optIn: 'signup' });
-      const boxless = await insertMember(f.owner);
-      const ticked = await pending(f.owner, {
+      const referrer = await verified(f, { optIn: 'signup' });
+      const boxless = await verified(f);
+      const ticked = await pending(f, {
         admission: '13_plus',
         optIn: 'signup',
       });
-      const skipped = await pending(f.owner, { admission: '13_plus' });
+      const skipped = await pending(f, { admission: '13_plus' });
       const tickedEdge = await insertEdge(f.owner, referrer, ticked.id);
       const skippedEdge = await insertEdge(f.owner, referrer, skipped.id);
       // A referrer without the box earns nothing, whatever the setting.
-      const toBoxless = await pending(f.owner, {
+      const toBoxless = await pending(f, {
         admission: '13_plus',
         optIn: 'signup',
       });
@@ -238,18 +266,18 @@ test('reconciliation restores exactly the entries live accrual would have writte
       // Verified and confirmed while giveaway.open was off: entitlements only.
       const flagsOff = f.flags();
       await flagsOff.set('waitlist.age_13', true, 'e11-8-06-test');
-      const referrer = await insertMember(f.owner, { optIn: 'signup' });
-      const ticked = await insertMember(f.owner, {
+      const referrer = await verified(f, { optIn: 'signup' });
+      const ticked = await verified(f, {
         admission: '13_plus',
         optIn: 'signup',
       });
-      const skipped = await insertMember(f.owner, { admission: '13_plus' });
-      const lateTick = await insertMember(f.owner, {
+      const skipped = await verified(f, { admission: '13_plus' });
+      const lateTick = await verified(f, {
         admission: '13_plus',
         optIn: 'member_status',
         optInAt: laterTime,
       });
-      const legacyMember = await insertMember(f.owner, {
+      const legacyMember = await verified(f, {
         admission: '18_plus',
       });
       const tickedEdge = await insertEdge(
@@ -300,8 +328,8 @@ test('an opt-in from /me after confirmation grants the member their own entries,
     const f = await ageFixture('e11-8-06-late-opt-in');
     try {
       const flags = await openGiveaway(f, true);
-      const referrer = await insertMember(f.owner, { optIn: 'signup' });
-      const referred = await pending(f.owner, { admission: '13_plus' });
+      const referrer = await verified(f, { optIn: 'signup' });
+      const referred = await pending(f, { admission: '13_plus' });
       const edge = await insertEdge(f.owner, referrer, referred.id);
       const complete = verifier(f, flags.service, { settings: setting });
       assert.equal((await complete(referred.token)).outcome, 'verified');
@@ -337,8 +365,8 @@ test('rollback keeps the box requirement of members admitted at 13, and restores
   try {
     const flags = await openGiveaway(f, true);
     // Admitted at 13, still pending when the flag is switched off.
-    const skipped = await pending(f.owner, { admission: '13_plus' });
-    const ticked = await pending(f.owner, {
+    const skipped = await pending(f, { admission: '13_plus' });
+    const ticked = await pending(f, {
       admission: '13_plus',
       optIn: 'signup',
     });
@@ -354,8 +382,8 @@ test('rollback keeps the box requirement of members admitted at 13, and restores
 
     // A new 18+ join after rollback: legacy entry under rules that permit
     // it, nothing under rules that make the box the way to enter.
-    const legacyJoin = await pending(f.owner, { admission: '18_plus' });
-    const boxRuleJoin = await pending(f.owner, { admission: '18_plus' });
+    const legacyJoin = await pending(f, { admission: '18_plus' });
+    const boxRuleJoin = await pending(f, { admission: '18_plus' });
     assert.equal((await complete(legacyJoin.token)).outcome, 'verified');
     assert.equal(
       (await verifier(f, flags.service, { rules: boxRules })(boxRuleJoin.token))
@@ -369,9 +397,9 @@ test('rollback keeps the box requirement of members admitted at 13, and restores
 
     // A referral by the 13+ member without the box earns their 18+ referrer
     // nothing, even under legacy rules; one by the member who ticked does.
-    const referrer = await insertMember(f.owner, { admission: '18_plus' });
-    const viaSkipped = await pending(f.owner, { admission: '13_plus' });
-    const viaTicked = await pending(f.owner, {
+    const referrer = await verified(f, { admission: '18_plus' });
+    const viaSkipped = await pending(f, { admission: '13_plus' });
+    const viaTicked = await pending(f, {
       admission: '13_plus',
       optIn: 'signup',
     });
@@ -556,16 +584,33 @@ async function admissionOf(owner: DatabasePool, id: string) {
   )?.admission_age_policy;
 }
 
+async function assertApplicant(f: AgeFixture, id: string, policy: string) {
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT steam_id64, status, admission_age_policy FROM subscriber WHERE id=$1',
+      values: [id],
+    }),
+    { steam_id64: null, status: 'verified', admission_age_policy: policy },
+  );
+  assert.deepEqual(await entriesOf(f.owner, id), []);
+}
+
 test('with the flag on, an application joins the waitlist with no automatic entry; a pending signup that ticked the box is honoured (decisions 1 and 6)', async () => {
   const f = await ageFixture('e11-8-06-application-on');
   try {
     const flags = await openGiveaway(f, true);
     const path = applicationPath(f, flags.service);
+    const applicants: string[] = [];
 
-    // A new applicant: verified and joined, admitted under the 13+ policy,
-    // and holding no entry until they tick the box on /me.
     await path.apply('new@example.test');
-    const created = await path.confirm('new@example.test');
+    const applicant = await path.confirm('new@example.test');
+    applicants.push(applicant);
+    await assertApplicant(f, applicant, '13_plus');
+
+    const complete = verifier(f, flags.service);
+    const newMember = await pending(f, { admission: '13_plus' });
+    assert.equal((await complete(newMember.token)).outcome, 'verified');
+    const created = newMember.id;
     assert.equal(await admissionOf(f.owner, created), '13_plus');
     assert.deepEqual(await entriesOf(f.owner, created), []);
     const entry = memberEntry(f, flags.service);
@@ -583,45 +628,39 @@ test('with the flag on, an application joins the waitlist with no automatic entr
     );
     assert.deepEqual(methods(await entriesOf(f.owner, created)), ['base']);
 
-    // The same pending member, signed up with and without the box, then
-    // verified by the application's confirmation.
-    const referrer = await insertMember(f.owner, { optIn: 'signup' });
-    const signup = createSignupService(f.app, {
-      clock: () => signupTime,
-      raiseFraudFlag: async () => undefined,
-      screenEmailDomain: async () => ({ flags: [] }),
-      sendVerificationMail: async () => undefined,
-    });
+    const referrer = await verified(f, { optIn: 'signup' });
     const outcomes: Record<string, string> = {};
+    const members: Record<string, string> = {};
     for (const [email, giveawayOptIn] of [
       ['ticked@example.test', true],
       ['skipped@example.test', false],
     ] as const) {
-      const signed = await signup({
+      const signed = await pending(f, {
         email,
-        agePolicy: '13_plus',
-        giveawayOptIn,
-        verificationUrl: (token) =>
-          `https://valstara.test/verify?token=${token}`,
+        admission: '13_plus',
+        ...(giveawayOptIn && { optIn: 'signup' }),
       });
-      assert.equal(signed.kind, 'created');
-      if (signed.kind !== 'created') continue;
-      outcomes[email] = await insertEdge(
-        f.owner,
-        referrer,
-        signed.subscriber.id,
-      );
+      members[email] = signed.id;
+      outcomes[email] = await insertEdge(f.owner, referrer, signed.id);
+      const steamRow = () =>
+        f.owner.readOne({
+          text: 'SELECT * FROM subscriber WHERE id=$1',
+          values: [signed.id],
+        });
+      const before = await steamRow();
+      assert.ok(before);
       await path.apply(email);
-      assert.equal(await path.confirm(email), signed.subscriber.id);
+      const confirmed = await path.confirm(email);
+      assert.notEqual(confirmed, signed.id);
+      assert.deepEqual(await steamRow(), before);
+      await assertApplicant(f, confirmed, '13_plus');
+      applicants.push(confirmed);
+      assert.equal((await complete(signed.token)).outcome, 'verified');
     }
-    const ticked = await f.owner.readOne<{ id: string }>({
-      text: `SELECT id::text FROM subscriber WHERE email_normalised = 'ticked@example.test'`,
-    });
-    const skipped = await f.owner.readOne<{ id: string }>({
-      text: `SELECT id::text FROM subscriber WHERE email_normalised = 'skipped@example.test'`,
-    });
-    assert.deepEqual(methods(await entriesOf(f.owner, ticked!.id)), ['base']);
-    assert.deepEqual(await entriesOf(f.owner, skipped!.id), []);
+    const ticked = members['ticked@example.test']!;
+    const skipped = members['skipped@example.test']!;
+    assert.deepEqual(methods(await entriesOf(f.owner, ticked)), ['base']);
+    assert.deepEqual(await entriesOf(f.owner, skipped), []);
     // Referrer eligibility under decision 4 and the setting at no.
     assert.deepEqual(
       (await entriesOf(f.owner, referrer)).map((row) => row.source_edge_id),
@@ -630,7 +669,9 @@ test('with the flag on, an application joins the waitlist with no automatic entr
     // Reconciliation applies the same condition: the referrer's own base
     // entry, and no entry for the member who skipped the box or from them.
     await reconciliation(f, flags.service).run(1_000);
-    assert.deepEqual(await entriesOf(f.owner, skipped!.id), []);
+    for (const applicant of applicants)
+      await assertApplicant(f, applicant, '13_plus');
+    assert.deepEqual(await entriesOf(f.owner, skipped), []);
     assert.deepEqual(
       (await entriesOf(f.owner, referrer)).map((row) => row.source_edge_id),
       [null, outcomes['ticked@example.test']],
@@ -647,14 +688,21 @@ test('off-flag applications follow published rules and applicants who still need
       const flags = await openGiveaway(f, false);
       const path = applicationPath(f, flags.service, { rules });
       await path.apply('applicant@example.test');
-      const id = await path.confirm('applicant@example.test');
+      const applicant = await path.confirm('applicant@example.test');
+      await assertApplicant(f, applicant, '18_plus');
+      const member = await pending(f, { admission: '18_plus' });
+      assert.equal(
+        (await verifier(f, flags.service, { rules })(member.token)).outcome,
+        'verified',
+      );
+      const id = member.id;
       assert.equal(await admissionOf(f.owner, id), '18_plus');
       const status = await f.owner.readOne<{ status: string }>({
         text: 'SELECT status FROM subscriber WHERE id = $1',
         values: [id],
       });
       assert.equal(status?.status, 'verified');
-      const referred = await pending(f.owner, {
+      const referred = await pending(f, {
         admission: '18_plus',
         optIn: 'signup',
       });
@@ -683,10 +731,20 @@ test('off-flag applications follow published rules and applicants who still need
       // nothing, under either rules state.
       await flags.age(true);
       await path.apply('admitted13@example.test');
+      const pendingThirteen = await pending(f, { admission: '13_plus' });
       await flags.age(false);
-      const admitted13 = await path.confirm('admitted13@example.test');
+      const applicantThirteen = await path.confirm('admitted13@example.test');
+      await assertApplicant(f, applicantThirteen, '13_plus');
+      assert.equal(
+        (await verifier(f, flags.service, { rules })(pendingThirteen.token))
+          .outcome,
+        'verified',
+      );
+      const admitted13 = pendingThirteen.id;
       assert.equal(await admissionOf(f.owner, admitted13), '13_plus');
       await reconciliation(f, flags.service, { rules }).run(1_000);
+      await assertApplicant(f, applicant, '18_plus');
+      await assertApplicant(f, applicantThirteen, '13_plus');
       assert.deepEqual(await entriesOf(f.owner, admitted13), []);
 
       const entry = createGiveawayMemberEntryService(f.app, {
@@ -749,9 +807,9 @@ test('reconciliation applies the box rule from a parsed published revision after
       ),
     );
     const flags = await openGiveaway(f, false);
-    const referrer = await insertMember(f.owner, { optIn: 'signup' });
-    const optedIn = await insertMember(f.owner, { optIn: 'signup' });
-    const skipped = await insertMember(f.owner);
+    const referrer = await verified(f, { optIn: 'signup' });
+    const optedIn = await verified(f, { optIn: 'signup' });
+    const skipped = await verified(f);
     const eligibleEdge = await insertEdge(
       f.owner,
       referrer,
@@ -797,13 +855,13 @@ test('under real concurrency, no member holds an entry without the box, and no r
   const f = await ageFixture('e11-8-06-concurrency');
   try {
     const flags = await openGiveaway(f, true);
-    const tickedReferrer = await insertMember(f.owner, { optIn: 'signup' });
-    const boxlessReferrer = await insertMember(f.owner);
+    const tickedReferrer = await verified(f, { optIn: 'signup' });
+    const boxlessReferrer = await verified(f);
     const members: { id: string; token: string }[] = [];
     // Twelve members cover every combination of admission policy, box and
     // referrer.
     for (let index = 0; index < 12; index += 1) {
-      const member = await pending(f.owner, {
+      const member = await pending(f, {
         admission: index % 3 === 0 ? '18_plus' : '13_plus',
         ...(index % 2 === 0 ? { optIn: 'signup' as const } : {}),
       });

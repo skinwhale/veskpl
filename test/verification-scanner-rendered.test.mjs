@@ -6,6 +6,13 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 
 import { Pool } from 'pg';
+import { productionResendSendingDomain } from '../src/server/config.ts';
+import { createPool } from '../src/server/db/pool.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+  submitMemberEmail,
+} from './helpers/steam-member-fixture.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -46,26 +53,16 @@ async function startServer(databaseUrl) {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: 'send.valstara.com',
+      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'rendered-page-test-turnstile-secret',
       HOST: '127.0.0.1',
     }),
   });
-  const started = {
-    port: app.port,
-    server: app.server,
-    output: app.output,
-  };
-  try {
-    return { ...started, signup: await waitForPage(started, '/') };
-  } catch (error) {
-    await app.stop();
-    throw error;
-  }
+  return { port: app.port, server: app.server, output: app.output };
 }
 
 async function createDatabaseFixture() {
-  const databaseName = `velskins_e111render_${randomUUID().replaceAll('-', '')}`;
+  const databaseName = `velskins_verify_scanner_${randomUUID().replaceAll('-', '')}`;
   const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
   const databaseUrl = new URL(adminUrl);
   databaseUrl.pathname = `/${databaseName}`;
@@ -76,7 +73,7 @@ async function createDatabaseFixture() {
   try {
     await executeFile(
       'npx',
-      ['tsx', 'src/server/db/run-migrations.ts', 'e1-11-rendered-page-test'],
+      ['tsx', 'src/server/db/run-migrations.ts', 'verification-scanner-test'],
       {
         env: {
           ...process.env,
@@ -92,9 +89,12 @@ async function createDatabaseFixture() {
     throw error;
   }
 
+  const appUrl = new URL(databaseUrl);
+  appUrl.username = 'velskins_app';
+  appUrl.password = applicationRolePassword;
   return {
     database,
-    databaseUrl: databaseUrl.toString(),
+    databaseUrl: appUrl.toString(),
     async dispose() {
       await database.end();
       await admin.query(
@@ -107,7 +107,7 @@ async function createDatabaseFixture() {
   };
 }
 
-async function waitForPage(started, pathname) {
+async function waitForPage(started, pathname, headers) {
   const deadline =
     globalThis.performance.now() + serverStartupTimeoutMilliseconds;
   while (globalThis.performance.now() < deadline) {
@@ -122,7 +122,7 @@ async function waitForPage(started, pathname) {
     try {
       const response = await globalThis.fetch(
         `http://127.0.0.1:${started.port}${pathname}`,
-        { signal: globalThis.AbortSignal.timeout(1_000) },
+        { signal: globalThis.AbortSignal.timeout(1_000), headers },
       );
       if (response.ok) {
         return response;
@@ -152,62 +152,44 @@ function postVerification(port, token) {
 test('scanner GETs are inert, then token-authenticated POST verifies and replays safely', async () => {
   await ensureAppBuild();
   const fixture = await createDatabaseFixture();
-  const subscriberId = randomUUID();
-  const tokenId = randomUUID();
-  const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET);
-  await fixture.database.query(
-    `
-      INSERT INTO subscriber (id, email, email_normalised, email_domain, status)
-      VALUES ($1, $2, $3, $4, 'pending')
-    `,
-    [
-      subscriberId,
-      'verify@example.test',
-      'verify@example.test',
-      'example.test',
-    ],
-  );
-  const expiredTokenId = randomUUID();
-  const expiredToken = deriveEmailToken(
-    expiredTokenId,
-    process.env.EMAIL_TOKEN_SECRET,
-  );
-  await fixture.database.query(
-    `
-      INSERT INTO verification_token (
-        id, subscriber_id, token_hash, purpose, expires_at
-      )
-      VALUES ($1, $2, $3, 'verify', $4)
-    `,
-    [
-      expiredTokenId,
-      subscriberId,
-      createHash('sha256').update(expiredToken).digest(),
-      new Date('2000-01-01T00:00:00.000Z'),
-    ],
-  );
-  await fixture.database.query(
-    `
-      INSERT INTO verification_token (
-        id,
-        subscriber_id,
-        token_hash,
-        purpose,
-        expires_at
-      )
-      VALUES ($1, $2, $3, 'verify', $4)
-    `,
-    [
-      tokenId,
-      subscriberId,
-      createHash('sha256').update(token).digest(),
-      new Date('2099-01-01T00:00:00.000Z'),
-    ],
-  );
+  const appDatabase = createPool(fixture.databaseUrl);
   let started;
   try {
+    const now = new Date();
+    const member = await seedSteamMember(appDatabase, now);
+    const session = await seedSteamSession(appDatabase, member.steam_id64);
+    await fixture.database.query(
+      "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'scanner-test')",
+    );
+    const { id: subscriberId, token } = await submitMemberEmail(
+      appDatabase,
+      now,
+      {
+        email: 'verify@example.test',
+      },
+    );
+    const expiredTokenId = randomUUID();
+    const expiredToken = deriveEmailToken(
+      expiredTokenId,
+      process.env.EMAIL_TOKEN_SECRET,
+    );
+    await fixture.database.query(
+      `
+        INSERT INTO verification_token (
+          id, subscriber_id, token_hash, purpose, expires_at
+        )
+        VALUES ($1, $2, $3, 'verify', $4)
+      `,
+      [
+        expiredTokenId,
+        subscriberId,
+        createHash('sha256').update(expiredToken).digest(),
+        new Date('2000-01-01T00:00:00.000Z'),
+      ],
+    );
     started = await startServer(fixture.databaseUrl);
-    const { port, signup } = started;
+    const { port } = started;
+    const signup = await waitForPage(started, '/', { Cookie: session.cookie });
     const scannerGet = await waitForPage(
       started,
       `/verify?token=${encodeURIComponent(token)}`,
@@ -223,8 +205,8 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
     const beforePost = await fixture.database.query(
       `SELECT s.status, t.consumed_at
        FROM subscriber s JOIN verification_token t ON t.subscriber_id = s.id
-       WHERE s.id = $1`,
-      [subscriberId],
+       WHERE s.id = $1 AND t.token_hash = $2`,
+      [subscriberId, createHash('sha256').update(token).digest()],
     );
     assert.equal(beforePost.rows[0]?.status, 'pending');
     assert.equal(beforePost.rows[0]?.consumed_at, null);
@@ -238,20 +220,21 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
     assert.equal(replay.headers.get('set-cookie'), null);
     assert.match(
       await signup.text(),
-      /<form action="\/api\/signup" method="post">/u,
+      /<form\b[^>]*action="\/api\/signup"[^>]*method="post"/u,
     );
     const verificationBody = await verification.text();
     const replayBody = await replay.text();
     for (const body of [verificationBody, replayBody]) {
       assert.match(body, /Your email address is verified\./u);
       assert.match(body, /Share your referral link/u);
-      assert.match(body, /View your status/u);
+      assert.doesNotMatch(body, /\/me\?t=/u);
     }
     const expiredBody = await expired.text();
     const invalidBody = await invalid.text();
     assert.equal(expiredBody, invalidBody);
     assert.match(expiredBody, /Request a new link/u);
-    assert.match(expiredBody, /action="\/api\/resend-verification"/u);
+    assert.match(expiredBody, /href="\/#join"/u);
+    assert.doesNotMatch(expiredBody, /action="\/api\/resend-verification"/u);
     const subscriber = await fixture.database.query(
       'SELECT status, verified_at FROM subscriber WHERE id = $1',
       [subscriberId],
@@ -260,6 +243,7 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
     assert.notEqual(subscriber.rows[0]?.verified_at, null);
   } finally {
     await stopServer(started?.server);
+    await appDatabase.close();
     await fixture.dispose();
   }
 });
