@@ -107,7 +107,7 @@ The inventory found these additional references in tests and scripts:
 - `docs/brand/page-design.md`, `docs/brand/identity-guidelines.md` and `docs/design/final-ui` still appear in comments explaining the prior design. The selector test also uses `docs/brand/page-design.md` as a synthetic changed path.
 - `docs/features/price-index.md`, `docs/features/price-index-source-findings.md`, `docs/testing/e11-5-design-qa.md`, `docs/testing/e11-6-price-pages-audit.md`, `docs/testing/e11-7-partner-programme-audit.md` and `docs/testing/e12-05-cloudflare.md` are citations in comments describing test provenance.
 - `docs/ops/runbook.md` appears in a template-proof script comment.
-- `docs/testing/e11-02-results.json` is an output written by the chaos script. `docs/ci-secret-fixture.md` is planted by the security test in a disposable repository. The selector also plants `docs/brand/tokens.md` in its own disposable repository.
+- `docs/testing/e11-02-results.json` is an output written by the chaos script. Its first drill holds the signed-in e-mail step at the subscriber's pending-address update, then stops PostgreSQL and checks that the existing member, tokens and mail queue are unchanged. `docs/ci-secret-fixture.md` is planted by the security test in a disposable repository. The selector also plants `docs/brand/tokens.md` in its own disposable repository.
 
 ### E1-02 verification on the renamed stack
 

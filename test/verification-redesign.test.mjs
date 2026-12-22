@@ -8,6 +8,8 @@ import test from 'node:test';
 
 import axe from 'axe-core';
 import { Pool } from 'pg';
+import { verificationCopy } from '../src/copy/verification.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
   assertEnforcedPages,
@@ -63,8 +65,8 @@ async function fixture() {
     const tokenId = randomUUID();
     const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET);
     await database.query(
-      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status) VALUES ($1,$2,$2,'example.test','pending')",
-      [subscriberId, 'verify-design@example.test'],
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,CURRENT_TIMESTAMP)",
+      [subscriberId, 'verify-design@example.test', '76561198001150701'],
     );
     await database.query(
       "INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at) VALUES ($1,$2,$3,'verify','2099-01-01T00:00:00Z')",
@@ -77,8 +79,12 @@ async function fixture() {
       process.env.EMAIL_TOKEN_SECRET,
     );
     await database.query(
-      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status) VALUES ($1,$2,$2,'example.test','pending')",
-      [otherSubscriberId, 'verify-design-flags@example.test'],
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,CURRENT_TIMESTAMP)",
+      [
+        otherSubscriberId,
+        'verify-design-flags@example.test',
+        '76561198001150702',
+      ],
     );
     await database.query(
       "INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at) VALUES ($1,$2,$3,'verify','2099-01-01T00:00:00Z')",
@@ -99,8 +105,12 @@ async function fixture() {
       process.env.EMAIL_TOKEN_SECRET,
     );
     await database.query(
-      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status) VALUES ($1,$2,$2,'example.test','pending')",
-      [notYetSubscriberId, 'verify-design-not-yet@example.test'],
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,CURRENT_TIMESTAMP)",
+      [
+        notYetSubscriberId,
+        'verify-design-not-yet@example.test',
+        '76561198001150703',
+      ],
     );
     await database.query(
       "INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at) VALUES ($1,$2,$3,'verify','2099-01-01T00:00:00Z')",
@@ -204,7 +214,7 @@ async function startBrowser() {
 }
 
 async function axeViolations(page) {
-  await page.addScriptTag({ content: axe.source });
+  await page.evaluate(axe.source);
   return page.evaluate(async () =>
     (
       await globalThis.axe.run(globalThis.document, {
@@ -217,33 +227,132 @@ async function axeViolations(page) {
   );
 }
 
+function startVerificationApp(data) {
+  return startAppServer({
+    label: 'Verification redesign',
+    readyPath: '/verify',
+    env: () => ({
+      ADMIN_CREDENTIAL: 'verify-design-admin-credential-32-chars',
+      ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      DATABASE_URL: data.appUrl,
+      HOST: '0.0.0.0',
+      IP_PREFIX_PEPPER: 'verify-design-prefix-pepper',
+      REFERRAL_SIGNING_SECRET: 'verify-design-referral-secret',
+      RESEND_API_KEY: 'verify-design-resend-key',
+      RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
+      RESEND_KEY_MODE: 'test',
+      RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
+      RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
+      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
+      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+    }),
+  });
+}
+
+async function stopBrowser(remote) {
+  await remote?.browser.close();
+  await executeFile('docker', ['rm', '--force', browserContainer]).catch(
+    () => {},
+  );
+  if (remote?.server.exitCode === null) {
+    const exited = once(remote.server, 'exit');
+    remote.server.kill('SIGTERM');
+    await exited;
+  }
+}
+
+async function verificationStatus(data) {
+  const result = await data.database.query(
+    'SELECT status FROM subscriber WHERE id=$1',
+    [data.subscriberId],
+  );
+  return result.rows[0].status;
+}
+
+test('a plain verification GET leaves the member pending', async (t) => {
+  await ensureAppBuild();
+  const data = await fixture();
+  let app;
+  t.after(async () => {
+    await app?.stop();
+    await data.dispose();
+  });
+  app = await startVerificationApp(data);
+  assert.equal(await verificationStatus(data), 'pending');
+  const response = await globalThis.fetch(
+    `http://127.0.0.1:${app.port}/verify?token=${encodeURIComponent(data.token)}`,
+  );
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /class="verification-confirm"/u);
+  assert.equal(await verificationStatus(data), 'pending');
+});
+
+test('JavaScript shows confirmation progress and verifies with exactly one POST and no click', async (t) => {
+  await ensureAppBuild();
+  const data = await fixture();
+  let app;
+  let remote;
+  t.after(async () => {
+    await stopBrowser(remote);
+    await app?.stop();
+    await data.dispose();
+  });
+  app = await startVerificationApp(data);
+  remote = await startBrowser();
+  const page = await remote.browser.newPage();
+  const origin = `http://host.docker.internal:${app.port}`;
+  const path = `/verify?token=${encodeURIComponent(data.token)}`;
+  const formStates = [];
+  await page.exposeFunction('recordVerificationForm', (state) => {
+    formStates.push(state);
+  });
+  await page.addInitScript(() => {
+    globalThis.document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!form.matches('.verification-confirm')) return;
+      const progress = form.querySelector('[data-verify-pending]');
+      void globalThis.recordVerificationForm({
+        hasButton: form.querySelector('button') !== null,
+        pendingLine: progress?.textContent.trim(),
+        progressVisible: Boolean(progress?.getClientRects().length),
+      });
+    });
+  });
+  let posts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url() === `${origin}/verify`)
+      posts += 1;
+  });
+  assert.equal(await verificationStatus(data), 'pending');
+  const [submitted] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url() === `${origin}/verify` &&
+        response.request().method() === 'POST',
+    ),
+    page.goto(origin + path, { waitUntil: 'domcontentloaded' }),
+  ]);
+  assert.equal(submitted.status(), 200);
+  await page.locator('.verification-success').waitFor();
+  assert.equal(posts, 1);
+  assert.deepEqual(formStates, [
+    {
+      hasButton: false,
+      pendingLine: verificationCopy.confirm.pending,
+      progressVisible: true,
+    },
+  ]);
+  assert.equal(page.url(), `${origin}/verify`);
+  assert.equal(await verificationStatus(data), 'verified');
+});
+
 test('verification states, exact figures, native actions and flags render accessibly', async () => {
   await ensureAppBuild();
   const data = await fixture();
   let app;
   let remote;
   try {
-    const startVerificationApp = () =>
-      startAppServer({
-        label: 'Verification redesign',
-        readyPath: '/verify',
-        env: () => ({
-          ADMIN_CREDENTIAL: 'verify-design-admin-credential-32-chars',
-          ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-          DATABASE_URL: data.appUrl,
-          HOST: '0.0.0.0',
-          IP_PREFIX_PEPPER: 'verify-design-prefix-pepper',
-          REFERRAL_SIGNING_SECRET: 'verify-design-referral-secret',
-          RESEND_API_KEY: 'verify-design-resend-key',
-          RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
-          RESEND_KEY_MODE: 'test',
-          RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
-          RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-          RESEND_SENDING_DOMAIN: 'send.valstara.com',
-          TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
-        }),
-      });
-    app = await startVerificationApp();
+    app = await startVerificationApp(data);
     remote = await startBrowser();
     const origin = 'http://host.docker.internal:' + app.port;
     assert.deepEqual(enforcedPages, [
@@ -277,7 +386,9 @@ test('verification states, exact figures, native actions and flags render access
     );
     assert.equal(confirmedBefore.rows[0].status, 'pending');
 
-    const confirmation = await remote.browser.newPage();
+    const confirmation = await remote.browser.newPage({
+      javaScriptEnabled: false,
+    });
     await confirmation.goto(origin + confirmPath);
     assert.equal(
       await confirmation.locator('.verification-confirm button').count(),
@@ -341,21 +452,32 @@ test('verification states, exact figures, native actions and flags render access
     );
     const invalidHtml = await invalid.text();
     assert.match(invalidHtml, /Request a new link/u);
-    assert.match(invalidHtml, /action="\/api\/resend-verification"/u);
+    assert.match(invalidHtml, /href="\/#join"/u);
 
     const requests = [];
-    confirmation.on('request', (request) =>
+    const copyPage = await remote.browser.newPage();
+    copyPage.on('request', (request) =>
       requests.push(new URL(request.url()).host),
     );
+    await copyPage.route(`${origin}/verify`, (route) =>
+      route.fulfill({ body: successHtml, contentType: 'text/html' }),
+    );
+    await copyPage.goto(successUrl);
     assert.equal(
-      await confirmation.locator('.verification-native-share').count(),
+      await copyPage.locator('.verification-native-share').count(),
       0,
     );
-    await confirmation.locator('[data-copy-referral]').click();
+    await copyPage.locator('[data-copy-referral]').click();
+    await copyPage
+      .locator('[data-copy-status]', {
+        hasText: /Link copied|Select and copy/u,
+      })
+      .waitFor({ state: 'attached' });
     assert.match(
-      await confirmation.locator('[data-copy-status]').textContent(),
+      await copyPage.locator('[data-copy-status]').textContent(),
       /Link copied|Select and copy/u,
     );
+    await copyPage.close();
 
     const shareContext = await remote.browser.newContext();
     await shareContext.addInitScript(() => {
@@ -393,6 +515,7 @@ test('verification states, exact figures, native actions and flags render access
           const context = await remote.browser.newContext({
             viewport: { width, height: 900 },
             colorScheme: theme,
+            javaScriptEnabled: label === 'invalid',
           });
           try {
             const page = await context.newPage();
@@ -423,10 +546,15 @@ test('verification states, exact figures, native actions and flags render access
       browserEndpoint: remote.browserEndpoint,
       output: '.design-contact-sheets/e11-5-07',
       entries: [
-        { route: confirmPath, state: 'verify-confirmation' },
+        {
+          route: confirmPath,
+          state: 'verify-confirmation',
+          javaScriptEnabled: false,
+        },
         {
           route: confirmPath,
           state: 'verify-success',
+          javaScriptEnabled: false,
           actions: [
             { action: 'click', selector: '.verification-confirm button' },
             { action: 'waitFor', selector: '.verification-success' },
@@ -466,13 +594,12 @@ test('verification states, exact figures, native actions and flags render access
       "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('referral.enabled',false,'e11-5-07-test')",
     );
     await app.stop();
-    app = await startVerificationApp();
+    app = await startVerificationApp(data);
     const referralOffHtml = await renderOther();
     assert.doesNotMatch(referralOffHtml, /data-referral-card/u);
     assert.doesNotMatch(referralOffHtml, /Share your link/u);
     // D-109 item 2: while referrals are paused, a member not yet in wave 1
-    // gets no wave line and no route to it; the heading, its line and the
-    // status link still render.
+    // gets no wave line and no route to it; the heading and its line still render.
     const notYetOffResponse = await globalThis.fetch(
       'http://127.0.0.1:' + app.port + '/verify',
       {
@@ -490,13 +617,13 @@ test('verification states, exact figures, native actions and flags render access
     assert.doesNotMatch(notYetOffHtml, /to get early access/u);
     assert.match(notYetOffHtml, /Your email address is verified\./u);
     assert.match(notYetOffHtml, /Your place is confirmed\./u);
-    assert.match(notYetOffHtml, /\/me\?t=/u);
+    assert.doesNotMatch(notYetOffHtml, /\/me\?t=/u);
 
     await data.database.query(
       "UPDATE campaign_flag SET enabled=true WHERE key='referral.enabled'",
     );
     await app.stop();
-    app = await startVerificationApp();
+    app = await startVerificationApp(data);
     const referralOnHtml = await renderOther();
     assert.match(referralOnHtml, /data-referral-card/u);
 
@@ -504,20 +631,12 @@ test('verification states, exact figures, native actions and flags render access
       "UPDATE campaign_flag SET enabled=false WHERE key='referral.enabled'",
     );
     await app.stop();
-    app = await startVerificationApp();
+    app = await startVerificationApp(data);
     const referralOffAgainHtml = await renderOther();
     assert.doesNotMatch(referralOffAgainHtml, /data-referral-card/u);
     assert.doesNotMatch(referralOffAgainHtml, /data-referral-progress/u);
   } finally {
-    await remote?.browser.close();
-    await executeFile('docker', ['rm', '--force', browserContainer]).catch(
-      () => {},
-    );
-    if (remote?.server.exitCode === null) {
-      const exited = once(remote.server, 'exit');
-      remote.server.kill('SIGTERM');
-      await exited;
-    }
+    await stopBrowser(remote);
     await app?.stop();
     await data.dispose();
   }

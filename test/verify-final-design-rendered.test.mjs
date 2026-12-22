@@ -1400,7 +1400,10 @@ test('the page loads nothing off-origin beyond the existing Turnstile script, se
 
 test('the success page never shows another subscriber', async () => {
   const { token } = fixture.subscribers.saved;
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const context = await browser.newContext({
+    reducedMotion: 'reduce',
+    javaScriptEnabled: false,
+  });
   await context.route('https://challenges.cloudflare.com/**', (route) =>
     route.abort(),
   );

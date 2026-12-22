@@ -113,14 +113,14 @@ const showConfirmation = !submitted && token !== '';
                   {verificationCopy.confirm.next}
                 </p>
                 <input name="token" type="hidden" value={token} />
-                <p
+                <div
                   class="verification-confirm__progress"
                   data-verify-pending
                   hidden
                   role="status"
                 >
                   {verificationCopy.confirm.pending}
-                </p>
+                </div>
                 <noscript>
                   <div class="verification-task__actions">
                     <Button type="submit">

@@ -4,6 +4,10 @@ import { once } from 'node:events';
 import { createServer, request as proxyRequest } from 'node:http';
 import { promisify } from 'node:util';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { getViteConfig } from 'astro/config';
+import { experimental_AstroContainer } from 'astro/container';
+import { createServer as createViteServer } from 'vite';
 
 import { landingCopy } from '../src/copy/landing.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
@@ -15,6 +19,7 @@ import {
 import { signupErrorCatalogue } from '../src/pages/api/signup.ts';
 
 import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import {
   containerOwnerArguments,
@@ -420,6 +425,66 @@ test('both e-mail forms display an unticked v4 opt-in with the registered wordin
     assert.equal(await form.locator('.signup-age').count(), 0);
     assert.equal(await form.getByText('Optional', { exact: true }).count(), 0);
   }
+});
+
+test('the trust-facts wrapper renders only when its slot is filled', async (t) => {
+  const localConfig = {
+    ADMIN_CREDENTIAL: 'facts-slot-admin-credential-32-chars',
+    ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+    DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:55432/unused-facts',
+    IP_PREFIX_PEPPER: 'facts-slot-prefix-pepper',
+    REFERRAL_SIGNING_SECRET: 'facts-slot-referral-secret',
+    RESEND_API_KEY: 'facts-slot-resend-key',
+    RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
+    RESEND_KEY_MODE: 'test',
+    RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
+    RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
+    RESEND_SENDING_DOMAIN: productionResendSendingDomain,
+    TURNSTILE_SECRET_KEY: 'facts-slot-turnstile-secret',
+  };
+  for (const [key, value] of Object.entries(localConfig)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
+  const config = await getViteConfig(
+    { server: { middlewareMode: true }, logLevel: 'silent' },
+    { logLevel: 'silent' },
+  )({ mode: 'test', command: 'serve' });
+  const server = await createViteServer(config);
+  t.after(() => server.close());
+  const islandPath = fileURLToPath(
+    new URL('../src/islands/JoinBlock.astro', import.meta.url),
+  );
+  const JoinBlock = (await server.ssrLoadModule(islandPath)).default;
+  const container = await experimental_AstroContainer.create();
+  const props = {
+    signedReferralCapture: null,
+    state: 'signed-in-no-email',
+    csrf: 'facts-slot-csrf',
+    giveawayEnabled: false,
+    ageThirteen: false,
+  };
+  const wrappers = (html) => html.match(/class="signup-facts"/gu)?.length ?? 0;
+
+  const filled = await container.renderToString(JoinBlock, {
+    props,
+    slots: { facts: '<ul class="facts-probe"><li>A fact</li></ul>' },
+  });
+  assert.equal(wrappers(filled), 1, 'one wrapper with the slot filled');
+  assert.match(
+    filled,
+    /<div class="signup-facts"[^>]*>\s*<ul class="facts-probe">/u,
+    'the wrapper holds the slotted facts',
+  );
+
+  const empty = await container.renderToString(JoinBlock, { props });
+  assert.equal(wrappers(empty), 0, 'no wrapper with the slot empty');
+  assert.match(empty, /<form action="\/api\/signup" method="post">/u);
+  assert.match(empty, /class="signup-consent"/u);
 });
 
 test('a disqualified member sees the signed-in e-mail state', async (t) => {
