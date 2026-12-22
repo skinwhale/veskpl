@@ -8,9 +8,9 @@ import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { parseLeaderboardSnapshot } from '../src/islands/leaderboard.ts';
 import { createLeaderboardRoute } from '../src/pages/api/leaderboard.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
-import { POST as postMarketing } from '../src/pages/api/me/marketing.ts';
-import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { createMarketingRoute } from '../src/pages/api/me/marketing.ts';
 import { securityCopy } from '../src/copy/security.ts';
+import { createPool } from '../src/server/db/pool.ts';
 import { childSitemaps, sitemapIndexXml } from '../src/server/seo.ts';
 import {
   createRenderCache,
@@ -21,6 +21,12 @@ import { displayNameDisclosureVersion } from '../src/server/partner/config.ts';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
+import {
+  seedSteamMember,
+  seedSteamSession,
+  signedInMember,
+  signupFixtureSession,
+} from './helpers/steam-member-fixture.ts';
 import {
   elements,
   documentOf,
@@ -68,10 +74,15 @@ test(
   { timeout: 180_000 },
   async (t) => {
     const { root } = await priceFixtureSite();
-    const { port, dispose } = await startRenderedSiteServer({
+    const { port, databaseUrl, dispose } = await startRenderedSiteServer({
       root,
+      flags: { 'signup.enabled': true },
     });
-    t.after(dispose);
+    const database = createPool(databaseUrl);
+    t.after(async () => {
+      await database.close();
+      await dispose();
+    });
     const maps = await fetchRoutes(port, [
       '/sitemap.xml',
       '/robots.txt',
@@ -88,7 +99,12 @@ test(
       const english = served.get(path);
       assert.equal(htmlLang(english), 'en', path);
     }
-    assert.match(served.get('/').body, /name="marketing_opt_in"/u);
+    const member = await seedSteamMember(database, new Date());
+    const session = await seedSteamSession(database, member.steam_id64);
+    const landing = await globalThis.fetch(`http://127.0.0.1:${port}/`, {
+      headers: { Cookie: session.cookie },
+    });
+    assert.match(await landing.text(), /name="marketing_opt_in"/u);
     assert.match(served.get('/giveaway/rules').body, /data-rules-sha256=/u);
   },
 );
@@ -258,17 +274,23 @@ test('signup accepts a grant under the English wording version and refuses an un
   const signup = createSignupRoute({
     isSignupEnabled: async () => true,
     verifyTurnstile: async () => 'verified',
+    resolveSession: async () => signupFixtureSession,
+    findMember: async () => signedInMember,
     consumeIpRateLimit: async () => 'ok',
     signup: async (input) => {
       received.push(input.marketingOptInVersion);
       return {
         kind: 'created',
-        subscriber: { created: true, id: 'subscriber-id', status: 'pending' },
+        subscriber: {
+          created: true,
+          id: 'subscriber-id',
+          status: 'pending',
+          email: input.email,
+        },
       };
     },
     flagChallengeTimeout: async () => undefined,
     ipPrefixPepper: 'fixture-prefix-pepper',
-    verifyReferralCapture: () => null,
     monotonicClock: () => 500,
     sleep: async () => undefined,
   });
@@ -276,6 +298,7 @@ test('signup accepts a grant under the English wording version and refuses an un
     post('/api/signup', {
       email: 'person@example.test',
       marketing_opt_in: 'v3',
+      csrf: signupFixtureSession.csrf,
     }),
   );
   assert.equal(accepted.status, 200);
@@ -284,6 +307,7 @@ test('signup accepts a grant under the English wording version and refuses an un
     post('/api/signup', {
       email: 'other@example.test',
       marketing_opt_in: 'v3-unknown',
+      csrf: signupFixtureSession.csrf,
     }),
   );
   assert.equal(refused.status, 400);
@@ -292,14 +316,16 @@ test('signup accepts a grant under the English wording version and refuses an un
 });
 
 test('the member endpoint refuses marketing without opening a member session', async () => {
+  const marketing = createMarketingRoute({
+    resolveSession: async () => null,
+    change: async () =>
+      assert.fail('The endpoint changed consent without a session.'),
+    ipPrefixPepper: 'fixture-prefix-pepper',
+  });
   for (const value of ['on', 'off']) {
-    const response = await postMarketing(
-      new Proxy(post('/api/me/marketing', { marketing: value }), {
-        get() {
-          assert.fail('The endpoint accessed the request without a member.');
-        },
-      }),
-    );
+    const context = post('/api/me/marketing', { marketing: value });
+    const response = await marketing(context);
+    assert.equal(context.request.bodyUsed, false);
     assert.equal(response.status, 401);
     assert.deepEqual(await response.json(), {
       error: {
@@ -310,6 +336,32 @@ test('the member endpoint refuses marketing without opening a member session', a
   }
 });
 
+test('the member endpoint records a grant under the English wording version and accepts a withdrawal', async () => {
+  const changes = [];
+  const marketing = createMarketingRoute({
+    resolveSession: async () => signupFixtureSession,
+    change: async (input) => {
+      changes.push([input.marketing, input.version]);
+      return 'accepted';
+    },
+    ipPrefixPepper: 'fixture-prefix-pepper',
+  });
+  for (const value of ['on', 'off']) {
+    const response = await marketing(
+      post('/api/me/marketing', {
+        csrf: signupFixtureSession.csrf,
+        marketing: value,
+      }),
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).status, 'accepted');
+  }
+  assert.deepEqual(changes, [
+    ['on', 'v4'],
+    ['off', 'v4'],
+  ]);
+});
+
 test(
   'English native consent forms grant and withdraw under the English wording versions against PostgreSQL',
   { timeout: 180_000 },
@@ -318,25 +370,26 @@ test(
     const app = await startRenderedSiteServer({
       root,
       turnstileFixture: true,
+      flags: { 'signup.enabled': true, 'member.dashboard': true },
     });
     const db = new Pool({ connectionString: app.ownerDatabaseUrl });
+    const database = createPool(app.databaseUrl);
     t.after(async () => {
+      await database.close();
       await db.end();
       await app.dispose();
     });
     const subscriberId = randomUUID();
-    const pendingId = randomUUID();
+    const steamId64 = '76561201000000001';
     await db.query(
       `INSERT INTO subscriber
-    (id, email, email_normalised, email_domain, status, verified_at, referral_code)
+    (id, email, email_normalised, email_domain, status, verified_at, referral_code, steam_id64)
     VALUES ($1, 'languageverified@gmail.com', 'languageverified@gmail.com', 'gmail.com', 'verified',
-            '2026-11-01Z', 'LANGUAGE2345'),
-           ($2, 'languagepending@gmail.com', 'languagepending@gmail.com', 'gmail.com', 'pending',
-            NULL, NULL)`,
-      [subscriberId, pendingId],
+            '2026-11-01Z', 'LANGUAGE2345', $2)`,
+      [subscriberId, steamId64],
     );
     const secret = process.env.EMAIL_TOKEN_SECRET;
-    const session = await seedMemberSession(app.databaseUrl);
+    const session = await seedSteamSession(database, steamId64);
     const partner = await seedPartnerDashboard(db, subscriberId, secret);
     const origin = `http://127.0.0.1:${app.port}`;
     const get = async (path) => (await fetchRoutes(app.port, [path])).get(path);
@@ -359,13 +412,29 @@ test(
       return { status: response.status, body: await response.text() };
     };
     assert.match((await me()).body, /action="\/auth\/sign-out"/u);
+    const signup = (status, memberSession) =>
+      submit(
+        '/api/signup',
+        {
+          // Use a domain with mail exchangers. The fixture only queues mail.
+          email: `language${status}@gmail.com`,
+          marketing_opt_in: 'v3',
+          csrf: memberSession.csrf,
+        },
+        memberSession.cookie,
+      );
+    const pending = await seedSteamMember(database, new Date());
+    const pendingSession = await seedSteamSession(database, pending.steam_id64);
+    assert.equal((await signup('pending', pendingSession)).status, 200);
+    const unknown = await seedSteamMember(database, new Date());
+    const unknownSession = await seedSteamSession(database, unknown.steam_id64);
+    const sessions = {
+      unknown: unknownSession,
+      pending: pendingSession,
+      verified: session,
+    };
     for (const status of ['unknown', 'pending', 'verified']) {
-      const response = await submit('/api/signup', {
-        // Signup runs the live MX screen, so these use a domain with mail
-        // exchangers. Nothing is sent to them.
-        email: `language${status}@gmail.com`,
-        marketing_opt_in: 'v3',
-      });
+      const response = await signup(status, sessions[status]);
       assert.equal(response.status, 200, status);
     }
     const subscribers = () =>
@@ -383,8 +452,10 @@ test(
         ['languageverified@gmail.com', null, null],
       ],
     );
-    const beforeMarketing = await subscribers();
-    for (const value of ['on', 'off']) {
+    for (const [value, version] of [
+      ['on', 'v4'],
+      ['off', null],
+    ]) {
       const response = await submit(
         '/api/me/marketing',
         {
@@ -393,20 +464,20 @@ test(
         },
         session.cookie,
       );
-      assert.equal(response.status, 401);
-      assert.deepEqual(await response.json(), {
-        error: {
-          code: 'session_required',
-          message: securityCopy.sessionRequired,
-        },
-      });
-      assert.deepEqual(await subscribers(), beforeMarketing);
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).status, 'accepted');
+      assert.equal((await subscribers())[2].marketing_consent_version, version);
       assert.match((await me()).body, /action="\/auth\/sign-out"/u);
     }
 
-    const resend = await submit('/api/resend-verification', {
-      email: 'absent@example.test',
-    });
+    const resend = await submit(
+      '/api/resend-verification',
+      {
+        email: 'absent@example.test',
+        csrf: session.csrf,
+      },
+      session.cookie,
+    );
     assert.equal(resend.status, 200);
     assert.equal(
       (await resend.json()).message,

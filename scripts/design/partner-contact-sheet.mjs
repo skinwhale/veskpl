@@ -214,16 +214,18 @@ async function main() {
     }
     await server.setFlags({ 'partners.enabled': true });
 
-    // The emails, from the same seeded database, through the dispatch path.
+    // The dispatch emails and the fixed-count digest preview.
     const database = createPool(server.databaseUrl);
     cleanups.push(() => database.close());
-    const emails = chooseEmails(
-      await renderAuditedEmails(database, {
+    const { dispatchRendered, digestPreview } = await renderAuditedEmails(
+      database,
+      {
         baseUrl: server.local,
         tokenSecret: partnerAuditTokenSecret,
         actor: 'founder:e11-7-15-contact-sheet',
-      }),
+      },
     );
+    const emails = chooseEmails([...dispatchRendered, digestPreview]);
     const emailCaptures = await captureEmails(
       browserServer.endpoint,
       join(directory, 'emails'),

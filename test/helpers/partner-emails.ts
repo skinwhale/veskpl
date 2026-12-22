@@ -1,7 +1,6 @@
 // E11.7-15: every new and changed email template of the partner programme,
-// rendered from a seeded database (scripts/seed-partner-programme.ts) through
-// the dispatch path (`prepareDispatchMessage`) with the renderers the
-// dispatcher registers. Shared by the email audit
+// rendered through dispatch from the seeded database, with a fixed-count
+// digest for the copy and layout checks. Shared by the email audit
 // (test/e11-7-15-partner-audit.test.ts) and the contact sheet
 // (scripts/design/partner-contact-sheet.mjs), so the sheet shows what the
 // audit checked. Only exports; run on its own it does nothing.
@@ -28,6 +27,7 @@ import { partnerIntakeJob } from '../../src/server/partner/intake-job.ts';
 import { createPartnerDashboardRecovery } from '../../src/server/partner/dashboard-recovery.ts';
 import {
   partnerDigestData,
+  partnerDigestDispatchEligible,
   partnerDigestRenderer,
 } from '../../src/server/partner/digest-template.ts';
 import { createPartnerInviteJob } from '../../src/server/partner/notification-mail.ts';
@@ -58,6 +58,7 @@ export const auditedTemplates = Object.freeze([
 
 /** The founder's digest note, which the shipped content file leaves empty. */
 export const auditDigestNote = 'A sample founder note for the audit.';
+const broadcastSendingDomain = 'mail.valstara.com';
 
 export type AuditedRow = QueuedEmailRow & { readonly email: string };
 
@@ -89,7 +90,7 @@ export function registeredRenderers(
       partnerDigestTemplate,
       partnerDigestRenderer({
         baseUrl,
-        sendingDomain: 'mail.valstara.com',
+        sendingDomain: broadcastSendingDomain,
         data: partnerDigestData(database),
         // A run skips its period while the note file is empty (D-071 Q2).
         note: () => auditDigestNote,
@@ -183,7 +184,7 @@ export async function queueRemainingTemplates(
   };
 }
 
-/** Renders every queued audited email, and the digest, as dispatch would. */
+/** Renders the queued audit emails and checks the seeded digest's dispatch. */
 export async function renderAuditedEmails(
   database: DatabasePool,
   options: {
@@ -191,7 +192,7 @@ export async function renderAuditedEmails(
     readonly tokenSecret: string;
     readonly actor: string;
   },
-): Promise<RenderedEmail[]> {
+) {
   const digest = await queueRemainingTemplates(database, options);
   const queued = await database.list<AuditedRow>(
     {
@@ -205,18 +206,48 @@ export async function renderAuditedEmails(
     10_000,
   );
   const renderers = registeredRenderers(database, options.baseUrl);
-  const rendered: RenderedEmail[] = [];
-  for (const row of [...queued, digest]) {
-    const renderer = renderers.get(row.template);
-    assert.ok(renderer, row.template);
-    const { message } = await prepareDispatchMessage({
+  const render = (row: AuditedRow, renderer: TemplateRenderer) =>
+    prepareDispatchMessage({
       row,
       recipient: row.email,
       renderer,
       baseUrl: options.baseUrl,
       token: async (id) => deriveEmailToken(id, options.tokenSecret),
     });
-    rendered.push({ row, message });
+  const dispatchRendered: RenderedEmail[] = [];
+  for (const row of queued) {
+    const renderer = renderers.get(row.template);
+    assert.ok(renderer, row.template);
+    const { message } = await render(row, renderer);
+    dispatchRendered.push({ row, message });
   }
-  return rendered;
+
+  // E4-06 restores dispatch for the seeded creator.
+  assert.equal(
+    await partnerDigestDispatchEligible(database, digest.subscriber_id),
+    false,
+  );
+  const digestRenderer = renderers.get(partnerDigestTemplate);
+  assert.ok(digestRenderer);
+  await assert.rejects(render(digest, digestRenderer), {
+    message: 'email_token_missing',
+  });
+  const { message } = await render(
+    digest,
+    partnerDigestRenderer({
+      baseUrl: options.baseUrl,
+      sendingDomain: broadcastSendingDomain,
+      note: () => auditDigestNote,
+      async data() {
+        return {
+          confirmedInPeriod: 7,
+          confirmedTotal: 24,
+          rank: { kind: 'ranked', rank: 3, asOf: '2026-11-01T09:00:00.000Z' },
+          waitlistVerifiedInPeriod: 412,
+          waitlistVerifiedTotal: 1_830,
+        };
+      },
+    }),
+  );
+  return { dispatchRendered, digestPreview: { row: digest, message } };
 }
