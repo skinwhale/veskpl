@@ -38,6 +38,8 @@ import { exportSubject } from '../src/server/dsr/export.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
 
+let nextSteamId = 76561198000409000n;
+
 async function fixture() {
   const url = new URL(
     process.env.TEST_DATABASE_URL ??
@@ -73,8 +75,8 @@ async function person(db: DatabasePool, label: string = randomUUID()) {
   const id = randomUUID(),
     email = `${label}@example.test`;
   await db.execute({
-    text: `INSERT INTO subscriber(id,email,email_normalised,email_domain,status,verified_at,marketing_consent_at,marketing_consent_source,marketing_consent_version) VALUES($1,$2,$2,'example.test','verified',$3,$3,'signup','v1')`,
-    values: [id, email, new Date('2026-10-01')],
+    text: `INSERT INTO subscriber(id,email,email_normalised,email_domain,status,verified_at,marketing_consent_at,marketing_consent_source,marketing_consent_version,steam_id64) VALUES($1,$2,$2,'example.test','verified',$3,$3,'signup','v1',$4)`,
+    values: [id, email, new Date('2026-10-01'), String(nextSteamId++)],
   });
   return { id, email };
 }

@@ -9,12 +9,14 @@ import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createReferralCounterRepairJob } from '../src/server/referral/counter-repair.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
+import { seedSteamMember } from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
 const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const now = new Date('2026-09-14T12:00:00.000Z');
+let nextFixtureSteamId = 76561198000412000n;
 
 interface DatabaseFixture {
   readonly applicationDatabase: DatabasePool;
@@ -70,7 +72,7 @@ async function insertVerifiedSubscriber(
     text: `
       INSERT INTO subscriber (
         id, email, email_normalised, email_domain, status, referral_code,
-        confirmed_referrals, verified_at) VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4, $5)
+        confirmed_referrals, verified_at, steam_id64) VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4, $5, $6)
     `,
     values: [
       id,
@@ -78,6 +80,7 @@ async function insertVerifiedSubscriber(
       `REF${id.replaceAll('-', '').slice(0, 9).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
       values.confirmedReferrals ?? 0,
       now,
+      String(nextFixtureSteamId++),
     ],
   });
   return id;
@@ -238,7 +241,7 @@ test('counter repair honours its batch cap', async () => {
   }
 });
 
-test('a real database signup can attribute a referral while counter repair runs', async () => {
+test('a real database referral can be attributed while counter repair runs', async () => {
   const fixture = await createDatabaseFixture();
   try {
     const referrerId = await insertVerifiedSubscriber(fixture.database);
@@ -248,23 +251,11 @@ test('a real database signup can attribute a referral while counter repair runs'
         values: [referrerId],
       })
     )?.referral_code;
-    assert.notEqual(referrerCode, undefined);
+    assert.ok(referrerCode);
+    const member = await seedSteamMember(fixture.applicationDatabase, now);
     const signup = createSignupService(fixture.applicationDatabase, {
       raiseFraudFlag: async () => undefined,
       screenEmailDomain: async () => ({ flags: [] }),
-      attributeReferral: (
-        referredId,
-        code,
-        allowAttribution,
-        _method,
-        connection,
-      ) =>
-        createReferralService(connection).attribute(
-          referredId,
-          code,
-          allowAttribution,
-        ),
-      isReferralEnabled: async () => true,
       sendVerificationMail: async () => undefined,
     });
     const repair = createReferralCounterRepairJob(fixture.applicationDatabase, {
@@ -272,16 +263,21 @@ test('a real database signup can attribute a referral while counter repair runs'
       clock: () => now,
     });
 
-    const [, outcome] = await Promise.all([
+    const outcome = await signup({
+      steamId64: member.steam_id64,
+      email: 'concurrent-referral@example.test',
+      verificationUrl: () => 'https://velskins.test/verify',
+    });
+    assert.equal(outcome.kind, 'created');
+    const [, attributed] = await Promise.all([
       repair.run(1_000),
-      signup({
-        email: 'concurrent-referral@example.test',
-        referralCode: referrerCode,
-        verificationUrl: () => 'https://valstara.com/verify',
-      }),
+      createReferralService(fixture.applicationDatabase).attribute(
+        member.id,
+        referrerCode,
+      ),
     ]);
 
-    assert.equal(outcome.kind, 'created');
+    assert.equal(attributed.kind, 'attributed');
     assert.deepEqual(
       await fixture.database.readOne<{ readonly referrer_id: string }>({
         text: 'SELECT referrer_id FROM referral_edge WHERE referred_id = $1',

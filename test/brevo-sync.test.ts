@@ -19,6 +19,7 @@ const adminUrl =
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const now = new Date('2026-09-29T12:00:00.000Z');
+let nextSteamId = 76561198000405000n;
 
 async function fixture(): Promise<{
   owner: DatabasePool;
@@ -68,18 +69,24 @@ async function addSubscriber(
     raw?: string;
   } = {},
 ) {
+  const id = randomUUID();
+  const status = options.status ?? 'verified';
   await db.execute({
     text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
-      marketing_consent_at, marketing_consent_version, marketing_consent_source)
-      VALUES ($1, $2, $3, 'example.test', $4, $5, $6, $7)`,
+      marketing_consent_at, marketing_consent_version, marketing_consent_source,
+      email_submitted_at, verified_at, steam_id64)
+      VALUES ($1, $2, $3, 'example.test', $4, $5, $6, $7, $8, $9, $10)`,
     values: [
-      randomUUID(),
+      id,
       options.raw ?? key,
       key,
-      options.status ?? 'verified',
+      status,
       options.consent === false ? null : now,
       options.consent === false ? null : 'v1',
       options.consent === false ? null : 'signup',
+      now,
+      status === 'verified' ? now : null,
+      String(nextSteamId++),
     ],
   });
   if (options.suppressed)
@@ -88,7 +95,39 @@ async function addSubscriber(
       VALUES ($1, 'manual', 'test')`,
       values: [key],
     });
+  return id;
 }
+
+test('Brevo sync records only the verified member when a pending member shares the address', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const email = 'shared@example.test';
+  const owner = await addSubscriber(f.owner, email);
+  await addSubscriber(f.owner, email, { status: 'pending', consent: false });
+  const upserts: string[] = [];
+  const job = createBrevoContactSyncJob(
+    f.app,
+    { isEnabled: async () => true },
+    {
+      upsertContact: async (address) => {
+        upserts.push(address);
+      },
+      removeContact: async () => assert.fail('no contact should be removed'),
+    },
+    () => now,
+  );
+  assert.deepEqual(await job.run(10), { paused: false, synced: 1 });
+  assert.deepEqual(upserts, [email]);
+  assert.deepEqual(
+    await f.owner.list(
+      {
+        text: 'SELECT subscriber_id, email_normalised, listed FROM brevo_contact_sync',
+      },
+      10,
+    ),
+    [{ subscriber_id: owner, email_normalised: email, listed: true }],
+  );
+});
 
 test('Brevo sync is capped, idempotent, resumable and removes withdrawn contacts', async () => {
   const f = await fixture();
@@ -189,14 +228,7 @@ test('Brevo sync is capped, idempotent, resumable and removes withdrawn contacts
 test('email.broadcast pauses Brevo sends while Resend transactional sends continue', async () => {
   const f = await fixture();
   try {
-    const id = randomUUID();
-    const email = `${id}@example.test`;
-    await f.owner.execute({
-      text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
-        status, marketing_consent_at, marketing_consent_version, marketing_consent_source)
-        VALUES ($1, $2, $2, 'example.test', 'verified', $3, 'v1', 'signup')`,
-      values: [id, email, now],
-    });
+    const id = await addSubscriber(f.owner, `${randomUUID()}@example.test`);
     const sent: string[] = [];
     const resend = createResendProvider(
       'test-resend-key',
