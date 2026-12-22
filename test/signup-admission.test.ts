@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signupCopy } from '../src/copy/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
 import {
   createSignupRoute,
   type SignupRouteDependencies,

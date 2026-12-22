@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 // E11.7-13: the partner digest's run record, its audience and the counts its
@@ -39,7 +43,7 @@ export interface PartnerDigestCounts {
 export const partnerOptionalMailAudience = `p.status = 'active'
   AND p.personal_data_purged_at IS NULL
   AND p.nonessential_email_enabled
-  AND s.status = 'verified'`;
+  AND ${isVerifiedMember('s')}`;
 
 export const partnerOptionalMailUnsuppressed = `NOT EXISTS (SELECT 1 FROM suppression x
   WHERE x.email_normalised = s.email_normalised)`;
@@ -220,17 +224,18 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
           ), confirmed AS (
             SELECT e.confirmed_at
             FROM referral_edge e JOIN owner o ON o.subscriber_id = e.referrer_id
-            WHERE e.state = 'confirmed' AND e.voided_at IS NULL
+            LEFT JOIN subscriber friend ON friend.id = e.referred_id
+            WHERE ${confirmedReferralCredit('e', 'friend')}
           )
           SELECT o.id AS partner_id,
             (SELECT count(*)::int FROM confirmed) AS confirmed_total,
             (SELECT count(*)::int FROM confirmed
               WHERE confirmed_at >= $2 AND confirmed_at < $3) AS confirmed_in_period,
             (SELECT count(*)::int FROM subscriber w
-              WHERE w.status = 'verified' AND w.verified_at >= $2 AND w.verified_at < $3)
+              WHERE ${isVerifiedMember('w')} AND w.verified_at >= $2 AND w.verified_at < $3)
               AS waitlist_verified_in_period,
             (SELECT count(*)::int FROM subscriber w
-              WHERE w.status = 'verified' AND w.verified_at IS NOT NULL)
+              WHERE ${isVerifiedMember('w')} AND w.verified_at IS NOT NULL)
               AS waitlist_verified_total
           FROM owner o`,
         values: [input.statusTokenId, input.start, input.end],

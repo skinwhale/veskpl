@@ -27,7 +27,7 @@ import { Pool } from 'pg';
 
 import { memberStatusCopy } from '../../src/copy/member-status.ts';
 import { resendVerificationCopy } from '../../src/copy/resend-verification.ts';
-import { signupCopy, signupFormCopy } from '../../src/copy/signup.ts';
+import { signupCopy, signupFormCopy } from '../../src/copy/join.ts';
 import { verificationCopy } from '../../src/copy/verification.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { createPool } from '../../src/server/db/pool.ts';

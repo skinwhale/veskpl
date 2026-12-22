@@ -23,7 +23,7 @@ import { marketingOptInWordingByVersion } from '../src/copy/marketing.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
-import { signupFormCopy } from '../src/copy/signup.ts';
+import { signupFormCopy } from '../src/copy/join.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
 import { startAppServer } from './helpers/listen-port.mjs';

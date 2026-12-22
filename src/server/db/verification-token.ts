@@ -4,6 +4,7 @@ import type { TokenPurpose } from '../verification/types.ts';
 export interface VerificationTokenInsert {
   readonly id: string;
   readonly subscriberId: string;
+  readonly dsrCoSubjectId?: string | null;
   readonly tokenHash: Buffer;
   readonly purpose: TokenPurpose;
   readonly expiresAt: Date;
@@ -18,6 +19,7 @@ export interface VerificationTokenInsert {
 export interface VerificationTokenClassification {
   readonly id: string;
   readonly subscriber_id: string;
+  readonly dsr_co_subject_id: string | null;
   readonly purpose: string;
   readonly consumed_at: Date | null;
   readonly expires_at: Date;
@@ -57,9 +59,9 @@ export function createVerificationTokenRepository(
       await database.execute({
         text: `
           INSERT INTO verification_token (
-            id, subscriber_id, token_hash, purpose, expires_at
+            id, subscriber_id, token_hash, purpose, expires_at, dsr_co_subject_id
           )
-          VALUES ($1, $2, $3, $4, $5)
+          VALUES ($1, $2, $3, $4, $5, $6)
         `,
         values: [
           input.id,
@@ -67,6 +69,7 @@ export function createVerificationTokenRepository(
           input.tokenHash,
           input.purpose,
           input.expiresAt,
+          input.dsrCoSubjectId ?? null,
         ],
       });
     },
@@ -88,9 +91,15 @@ export function createVerificationTokenRepository(
     async findByHash(tokenHash) {
       return database.readOne<VerificationTokenClassification>({
         text: `
-          SELECT id, subscriber_id, purpose, consumed_at, expires_at
+          SELECT id, subscriber_id, purpose, consumed_at, expires_at, dsr_co_subject_id
           FROM verification_token
-          WHERE token_hash = $1 AND EXISTS (SELECT 1 FROM subscriber s WHERE s.id=verification_token.subscriber_id AND s.status NOT IN ('erasure_pending','erased'))
+          WHERE token_hash = $1 AND EXISTS (
+            SELECT 1 FROM subscriber s WHERE s.id=verification_token.subscriber_id
+              AND (s.status NOT IN ('erasure_pending','erased') OR verification_token.purpose IN ('dsr_export','dsr_delete'))
+              AND (verification_token.purpose <> 'verify' OR s.steam_id64 IS NULL
+                OR (s.status IN ('pending','verified')
+                  AND verification_token.expires_at >= s.email_submitted_at + interval '7 days'))
+          )
         `,
         values: [tokenHash],
       });

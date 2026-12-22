@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { marketingOptInWordingByVersion } from '../src/copy/marketing.ts';
-import { signupCopy } from '../src/copy/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
 import type { DatabasePool } from '../src/server/db/pool.ts';
 import type { AgePolicy } from '../src/server/giveaway/age-policy.ts';

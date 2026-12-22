@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 // E11.7-12: the candidates for the auto-invite and the partner's first-signup
@@ -20,14 +24,13 @@ export interface FirstSignupCandidate {
  * no partner application or partnership of their own: an invitation to apply
  * is not sent to someone who already did.
  */
-const inviteEligible = `s.status = 'verified'
+const inviteEligible = `${isVerifiedMember('s')}
   AND s.marketing_consent_at IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM partner p WHERE p.subscriber_id = s.id)
   AND NOT EXISTS (SELECT 1 FROM suppression x
     WHERE x.email_normalised = s.email_normalised)
-  AND (SELECT count(*) FROM referral_edge e
-    WHERE e.referrer_id = s.id AND e.state = 'confirmed'
-      AND e.voided_at IS NULL) >= $1`;
+  AND (SELECT count(*) FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
+    WHERE e.referrer_id = s.id AND ${confirmedReferralCredit('e', 'friend')}) >= $1`;
 
 /**
  * A partner is due once one confirmed, non-voided signup is credited to them
@@ -36,12 +39,11 @@ const inviteEligible = `s.status = 'verified'
  */
 const firstSignupEligible = `p.status IN ('active', 'paused')
   AND p.personal_data_purged_at IS NULL
-  AND s.status = 'verified'
+  AND ${isVerifiedMember('s')}
   AND EXISTS (SELECT 1 FROM email_send w
     WHERE w.business_key = 'partner-welcome:' || p.id::text)
-  AND EXISTS (SELECT 1 FROM referral_edge e
-    WHERE e.partner_id = p.id AND e.state = 'confirmed'
-      AND e.voided_at IS NULL)`;
+  AND EXISTS (SELECT 1 FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
+    WHERE e.partner_id = p.id AND ${confirmedReferralCredit('e', 'friend')})`;
 
 export function createPartnerNotificationMailRepository(
   database: DatabaseConnection,

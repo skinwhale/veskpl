@@ -1,3 +1,4 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export type QuotaProvider = 'resend' | 'brevo';
@@ -36,7 +37,7 @@ export function createEmailQuotaRepository(database: DatabaseConnection) {
     async currentBroadcastAudience(): Promise<number> {
       const row = await database.readOne<{ count: string }>({
         text: `SELECT COUNT(*)::text AS count FROM subscriber s
-          WHERE s.status = 'verified' AND s.marketing_consent_at IS NOT NULL
+          WHERE ${isVerifiedMember('s')} AND s.marketing_consent_at IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM suppression x
               WHERE x.email_normalised = s.email_normalised)`,
       });

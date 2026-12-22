@@ -1,3 +1,4 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export interface RankedCandidateRow {
@@ -27,7 +28,7 @@ export function createRankingRepository(
                 subscriber.confirmed_referrals AS score,
                 subscriber.verified_at
               FROM subscriber
-              WHERE subscriber.status = 'verified'
+              WHERE ${isVerifiedMember('subscriber')}
                 AND NOT EXISTS (
                   SELECT 1
                   FROM fraud_flag
@@ -65,7 +66,7 @@ export function createRankingRepository(
               JOIN giveaway_entry
                 ON giveaway_entry.subscriber_id = subscriber.id
                AND giveaway_entry.voided_at IS NULL
-              WHERE subscriber.status = 'verified'
+              WHERE ${isVerifiedMember('subscriber')}
                 AND NOT EXISTS (
                   SELECT 1
                   FROM fraud_flag

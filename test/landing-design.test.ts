@@ -6,7 +6,7 @@ import test from 'node:test';
 import { landingCopy } from '../src/copy/landing.ts';
 import { landingGiveaway } from '../src/server/giveaway/landing-presentation.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
-import { signupCopy, signupFormCopy } from '../src/copy/signup.ts';
+import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import {
   landingFaq,
   landingHeroNote,

@@ -8,6 +8,7 @@ import { createAdminAuthMiddleware } from './server/admin-auth/middleware.ts';
 import { serveRender } from './server/cache/render-runtime.ts';
 import { getConfig, getRelease } from './server/config.ts';
 import { withReleaseHeader } from './server/release-header.ts';
+import { hasSessionCookie } from './server/session/cookie.ts';
 import { resolvePageSession } from './server/session/runtime.ts';
 import { ensureMaintenanceWatchdog } from './server/subscriber/heartbeat-runtime.ts';
 
@@ -54,6 +55,9 @@ const privateNativeFormPaths = new Set([
   '/partners/apply',
   '/dsr',
   '/giveaway/award',
+  '/verify',
+  '/api/signup',
+  '/api/resend-verification',
 ]);
 
 export const onRequest = defineMiddleware(async (context, next) => {
@@ -125,6 +129,7 @@ async function handleRequest(
         method: context.request.method,
         url: context.url,
         locals: context.locals,
+        bypassLanding: hasSessionCookie(context.request),
       },
       next,
     ),

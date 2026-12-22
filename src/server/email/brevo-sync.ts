@@ -33,7 +33,7 @@ export function createBrevoContactSyncJob(
       for (const candidate of candidates) {
         await withTransaction(database, async (connection) => {
           const locked = createBrevoContactSyncRepository(connection);
-          const current = await locked.current(candidate.email_normalised);
+          const current = await locked.current(candidate.subscriber_id);
           if (current === null) return;
           if (current.eligible)
             await provider.upsertContact(

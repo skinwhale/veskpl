@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { signupCopy } from '../src/copy/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
 import { DatabaseUnavailableError } from '../src/server/db/errors.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';

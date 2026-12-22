@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 import test, { before } from 'node:test';
 
 import { landingCopy } from '../src/copy/landing.ts';
-import { signupFormCopy } from '../src/copy/signup.ts';
+import { signupFormCopy } from '../src/copy/join.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
 import {
   landingFaq,

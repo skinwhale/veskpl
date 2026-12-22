@@ -173,10 +173,14 @@ export function createErasureService(
             return 0;
           }
           const subject = await repo.subject(id);
-          if (subject?.email_normalised === null || subject === null)
-            throw new Error('dsr_subject_unavailable');
+          if (subject === null) throw new Error('dsr_subject_unavailable');
           try {
-            await deps.deleteContact(subject.email_normalised);
+            // FOUNDER-INPUT P-014: a pending address does not identify a contact.
+            if (
+              subject.verified_at !== null &&
+              subject.email_normalised !== null
+            )
+              await deps.deleteContact(subject.email_normalised);
           } catch {
             await repo.retry(
               id,

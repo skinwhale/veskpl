@@ -7,7 +7,7 @@ import test, { after, before } from 'node:test';
 
 import { chromium } from 'playwright';
 import axe from 'axe-core';
-import { signupCopy, signupFormCopy } from '../src/copy/signup.ts';
+import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { scrollSettled } from './helpers/motion.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';

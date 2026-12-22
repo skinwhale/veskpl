@@ -1,5 +1,5 @@
 import { marketingOptInCopy, marketingOptInSixteenCopy } from './marketing.ts';
-import { signupFormCopy } from './signup.ts';
+import { signupFormCopy } from './join.ts';
 
 export const memberStatusCopy = {
   authenticated: {
@@ -87,6 +87,8 @@ export const memberStatusCopy = {
     heading: 'Your data',
   },
   leave: {
+    confirmFirst:
+      'You can leave once you confirm your e-mail, or remove your data now with a request at /dsr.',
     heading: 'Leave the waitlist',
     body: 'This stops all Valstara email to this address.',
     submit: 'Leave the waitlist and stop all email',

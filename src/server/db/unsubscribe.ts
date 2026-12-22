@@ -1,3 +1,4 @@
+import { recomputeReferrersOf } from './referral.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export interface BoundUnsubscribe {
@@ -65,14 +66,14 @@ export function createUnsubscribeRepository(connection: DatabaseConnection) {
       );
     },
     async leaveWaitlist(subscriberId: string, at: Date): Promise<boolean> {
-      return (
-        (await connection.execute({
-          text: `UPDATE subscriber SET status = 'unsubscribed',
+      const changed = await connection.execute({
+        text: `UPDATE subscriber SET status = 'unsubscribed',
           unsubscribed_at = $2, updated_at = $2
-          WHERE id = $1 AND status = 'verified'`,
-          values: [subscriberId, at],
-        })) === 1
-      );
+          WHERE id=$1 AND status='verified'`,
+        values: [subscriberId, at],
+      });
+      if (changed === 1) await recomputeReferrersOf(connection, subscriberId);
+      return changed === 1;
     },
     async suppress(
       emailNormalised: string,

@@ -1,0 +1,1373 @@
+---
+import Button from '../components/button.astro';
+import Checkbox from '../components/checkbox.astro';
+import Field from '../components/field.astro';
+import Icon from '../components/icon.astro';
+import Input from '../components/input.astro';
+import TextLink from '../components/text-link.astro';
+import { landingCopy } from '../copy/landing.ts';
+import { joinCopy, signupFormCopy } from '../copy/join.ts';
+import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from '../copy/security.ts';
+import { purposeLifetimeMs } from '../server/verification/service.ts';
+import { getConfig, getGiveawayEntryPeriodStart } from '../server/config.ts';
+import { giveawayEntriesOpen } from '../server/giveaway/member-entry.ts';
+
+interface Props {
+  signedReferralCapture: string | null;
+  readonly state:
+    | 'signed-out'
+    | 'sign-in-paused'
+    | 'email-paused'
+    | 'signed-in-no-email'
+    | 'email-sent'
+    | 'verified';
+  readonly csrf?: string;
+  readonly maskedEmail?: string;
+  readonly error?: string;
+  giveawayEnabled: boolean;
+  /** `waitlist.age_13` (E11.8-06): the 13+ form, with the 18+ giveaway box. */
+  ageThirteen: boolean;
+  /**
+   * `hero` is the page's main form, with the sticky bar and the security
+   * check's script. `close` is the same form again at the end of the page.
+   */
+  variant?: 'hero' | 'close';
+}
+
+const {
+  signedReferralCapture,
+  giveawayEnabled,
+  state,
+  csrf,
+  maskedEmail,
+  error,
+  ageThirteen,
+  variant = 'hero',
+} = Astro.props;
+// Two forms share the page, so each id carries its form's own prefix.
+const prefix = variant === 'hero' ? 'signup' : 'signup-close';
+
+// E11.8-06: the 13+ form says "13 and over", says the giveaway is for people
+// aged 18 and over wherever it mentions the giveaway, shows the 16+ marketing
+// wording, and adds the separate, unticked 18+ giveaway box while entries are
+// open. It carries the policy it was rendered under, so a submission after
+// the flag changes asks for the current form (D-083). Off, the form is
+// exactly the 18+ form it was.
+const ageForm = ageThirteen ? signupFormCopy.ageThirteen : null;
+// The 18+ form states no age here (founder, 2026-12-03). While the giveaway is
+// open, its own age line, "no purchase necessary" and rules link still show.
+const showDisclosure = ageForm !== null || giveawayEnabled;
+const marketingCopy = ageForm?.marketing ?? signupFormCopy.marketing;
+const offerGiveawayBox =
+  ageForm !== null &&
+  giveawayEnabled &&
+  giveawayEntriesOpen(new Date(), getGiveawayEntryPeriodStart());
+
+// The public Turnstile site key is rendered into the page so the widget can
+// mount client-side (ADR-006). It is public, not a secret — a temporary
+// placeholder today, swapped for the provisioned key in E12-05.
+const acceptsEmail = state === 'signed-in-no-email';
+const emailSent = state === 'email-sent';
+const protectedForm = acceptsEmail || emailSent;
+const turnstileSiteKey = protectedForm
+  ? getConfig().turnstileSiteKey
+  : undefined;
+const expiryHours = purposeLifetimeMs.verify / 3_600_000;
+---
+
+<velskins-join-block
+  data-sitekey={turnstileSiteKey}
+  data-variant={variant}
+  data-join-state={state}
+>
+  {
+    error && (
+      <p class="signup-notice signup-notice--error" role="alert">
+        <>
+          <Icon name="alert-circle" size="base" />
+          <span>{error}</span>
+        </>
+      </p>
+    )
+  }
+  {
+    state === 'signed-out' && (
+      <form action="/auth/steam/start" method="post">
+        {signedReferralCapture !== null && (
+          <input
+            name="referral_capture"
+            type="hidden"
+            value={signedReferralCapture}
+          />
+        )}
+        <Button id={`${prefix}-steam`} type="submit" data-join-first>
+          {joinCopy.steam}
+        </Button>
+        <p>{STEAM_API_KEY_WARNING}</p>
+        <p>{VERIFY_EXACT_URL}</p>
+      </form>
+    )
+  }
+  {state === 'sign-in-paused' && <p role="status">{joinCopy.signInPaused}</p>}
+  {
+    state === 'email-paused' && (
+      <div class="landing-paused" role="status">
+        <div class="landing-paused__head">
+          <span class="landing-paused__tile">
+            <Icon name="pause" size="md" />
+          </span>
+          <h2>{landingCopy.paused.heading}</h2>
+        </div>
+        <p>{landingCopy.paused.body}</p>
+      </div>
+    )
+  }
+  {state === 'verified' && <p role="status">{joinCopy.verified}</p>}
+  {
+    /*
+    The form states from StatesDesktop.dc.html and StatesPhone.dc.html
+    (E11.5-11g). Without JavaScript, the neutral notice sits above the form
+    card, which stays visible 16px below it (Hero.dc.html, moved here by
+    E11.5-11l). A form-level message is the error notice above the label,
+    16px above it, focused when it appears. Each message sits in its own
+    [data-message] span beside a decorative icon, so the element's text is
+    exactly the message.
+
+    The form is the hero's card (E11.5-11l). The card enters at index 3 and
+    only rises, so its field and button are usable from first paint; the
+    microline, trust facts and checkbox row inside it only fade, so they
+    travel exactly the card's distance. The entrance sits on a wrapper that
+    holds exactly the card, so the form element keeps the bare
+    `<form action="/api/signup" method="post">` the E1-11 contract asserts.
+  */
+  }
+  {
+    protectedForm && (
+      <noscript>
+        <p class="signup-notice signup-notice--info">
+          <>
+            <Icon name="info" size="base" />
+            <span>{signupFormCopy.javaScriptRequired}</span>
+          </>
+        </p>
+      </noscript>
+    )
+  }
+  {
+    acceptsEmail && (
+      <Fragment>
+        <div
+          class="signup-entry"
+          data-enter={variant === 'hero' ? 'shift' : undefined}
+          style="--enter-index: 3"
+        >
+          <form action="/api/signup" method="post">
+            <p
+              class="signup-notice signup-notice--error"
+              data-form-error
+              role="alert"
+              aria-atomic="true"
+              tabindex="-1"
+              hidden
+            >
+              <>
+                <Icon name="alert-circle" size="base" />
+                <span data-message />
+              </>
+            </p>
+            <Field
+              controlId={`${prefix}-email`}
+              label={landingCopy.form.label}
+              class="signup-email-field"
+            >
+              <Input
+                id={`${prefix}-email`}
+                class="signup-email"
+                data-join-first
+                name="email"
+                type="email"
+                autocomplete="email"
+                required
+                placeholder={landingCopy.form.placeholder}
+                aria-describedby={`${prefix}-email-error`}
+              />
+            </Field>
+            <p
+              class="signup-field-error"
+              id={`${prefix}-email-error`}
+              data-error-for="email"
+              role="alert"
+              aria-atomic="true"
+              hidden
+            >
+              <>
+                <Icon name="alert-circle" size="base" />
+                <span data-message />
+              </>
+            </p>
+
+            {/*
+      The wireframe order (E11.5-11c): the field and the button in one row,
+      the 18+ microline beside the button, the Turnstile slot under the
+      microline, then the trust facts and the optional marketing box.
+    */}
+            <Button type="submit" data-submit>
+              <>
+                <span
+                  class="button__spinner"
+                  data-spinner
+                  aria-hidden="true"
+                  hidden
+                />
+                <span data-submit-label>{joinCopy.submit}</span>
+              </>
+            </Button>
+            {showDisclosure && (
+              <p class="signup-age">
+                {ageForm !== null && <>{ageForm.ageStatement} </>}
+                {giveawayEnabled && (
+                  <>
+                    {signupFormCopy.giveawayAgeStatement}{' '}
+                    {signupFormCopy.freeEntryDisclosure}{' '}
+                    <TextLink href={'/giveaway/rules'}>
+                      {signupFormCopy.giveawayRulesLink}
+                    </TextLink>
+                    {signupFormCopy.giveawayRulesLinkEnd}
+                  </>
+                )}
+              </p>
+            )}
+            <div class="signup-turnstile" data-turnstile-container />
+
+            {/*
+      The in-flight announcement. The button's spinner and label show the
+      wait on screen, so this line is read by assistive technology only.
+    */}
+            <p
+              class="signup-status"
+              data-form-status
+              role="status"
+              aria-live="polite"
+              hidden
+            />
+
+            {/*
+      The facts wrapper renders only with its slot filled, so its divider
+      never draws over an empty slot and no :has() support is needed.
+    */}
+            {Astro.slots.has('facts') && (
+              <div
+                class="signup-facts"
+                data-enter="fade"
+                style="--enter-index: 3"
+              >
+                <slot name="facts" />
+              </div>
+            )}
+            <div
+              class:list={[
+                'signup-consent',
+                offerGiveawayBox && 'signup-consent--giveaway',
+              ]}
+            >
+              <Checkbox
+                id={`${prefix}-marketing`}
+                class="signup-marketing"
+                name="marketing_opt_in"
+                value={marketingCopy.version}
+              >
+                {marketingCopy.wording}
+              </Checkbox>
+              {ageForm !== null && offerGiveawayBox && (
+                <Checkbox
+                  id={`${prefix}-giveaway`}
+                  class="signup-giveaway"
+                  name="giveaway_opt_in"
+                  value="yes"
+                  optional
+                >
+                  {ageForm.giveawayOptIn}
+                </Checkbox>
+              )}
+            </div>
+
+            <input name="csrf" type="hidden" value={csrf} />
+            {ageForm !== null && (
+              <input name="age_policy" type="hidden" value="13_plus" />
+            )}
+            <input name="turnstile_token" type="hidden" />
+          </form>
+        </div>
+      </Fragment>
+    )
+  }
+
+  {
+    /*
+    The success panel replaces the form (Hero.dc.html, E11.5-11m). It is
+    identical for every address: the echoed address is the visitor's own
+    input, and it never says an email was sent or shows a position or count.
+    The tile and the heading share a row; the echo carries its own mail icon;
+    the re-sent line sits above the actions, and its check-circle marks only
+    the resend route's acknowledgement.
+  */
+  }
+  {
+    (acceptsEmail || emailSent) && (
+      <section
+        class="signup-success"
+        data-success
+        role="status"
+        aria-live="polite"
+        tabindex="-1"
+        hidden={!emailSent}
+      >
+        <div class="signup-success__head">
+          <span class="signup-success__tile">
+            <Icon name="mail" size="md" />
+          </span>
+          <h2>{signupFormCopy.successHeading}</h2>
+        </div>
+        <p class="signup-success__address" data-success-address>
+          <>
+            <Icon name="mail" size="sm" />
+            <span>
+              {joinCopy.sentAddress} <span data-address>{maskedEmail}</span>.
+            </span>
+          </>
+        </p>
+        <p class="signup-success__step">{signupFormCopy.successStep}</p>
+        <p>{joinCopy.expires(expiryHours)}</p>
+        <p
+          class="signup-success__resent"
+          data-resend-status
+          role="status"
+          aria-live="polite"
+          hidden
+        >
+          <>
+            <Icon name="check-circle" size="sm" />
+            <span data-message />
+          </>
+        </p>
+        <form
+          action="/api/resend-verification"
+          method="post"
+          class="signup-success__actions"
+          data-resend-form
+        >
+          <input name="csrf" type="hidden" value={csrf} />
+          <input name="turnstile_token" type="hidden" />
+          <div class="signup-turnstile" data-turnstile-container />
+          <Button
+            type="submit"
+            data-resend
+            data-join-first
+            variant="secondary"
+            hidden={!emailSent}
+          >
+            <Icon name="refresh" size="sm" />
+            {signupFormCopy.resendLink}
+          </Button>
+        </form>
+      </section>
+    )
+  }
+
+  {
+    /*
+    The mobile sticky bar from Sticky.dc.html (E11.5-11h, E11.5-11m), with the
+    hero form only: the field and Join in one row (each on its own row while a
+    submission is in flight) and the field error under the row. A bar
+    submission is the hero form's submission; only the hero input is named
+    `email`. Success collapses the bar to one status row. Focus then moves to
+    Close, which interrupts the polite status, so Close is described by the
+    confirmation line and a screen reader reads "Check your inbox." with it
+    (E11.5-12 spoken pass).
+
+    The bar's keyboard stop (E11.5-12, founder decision 2026-11-13, finding
+    A1) follows it. The bar shows only while the hero form is off screen, and
+    moving focus back towards the hero scrolls it into view, so the bar alone
+    was never reachable by Tab. The stop keeps the bar in the tab order right
+    after the hero form: reaching it opens the bar and moves focus inside, to
+    the field going forward and to Join going backward. It is fixed in place,
+    so focusing it never scrolls the page, and the script shows it only where
+    the bar may open.
+  */
+  }
+  {
+    variant === 'hero' && acceptsEmail && (
+      <>
+        <section
+          class="signup-dock"
+          data-dock
+          role="region"
+          aria-label={signupFormCopy.barLabel}
+          hidden
+        >
+          <div class="signup-dock__entry" data-dock-entry>
+            <label class="signup-dock__label" for="signup-dock-email">
+              {signupFormCopy.barEmailLabel}
+            </label>
+            <div class="signup-dock__row" data-dock-row>
+              <Input
+                id="signup-dock-email"
+                type="email"
+                autocomplete="email"
+                placeholder={landingCopy.form.placeholder}
+                aria-describedby="signup-dock-error"
+              />
+              <Button type="button" data-dock-submit>
+                <>
+                  <span
+                    class="button__spinner"
+                    data-dock-spinner
+                    aria-hidden="true"
+                    hidden
+                  />
+                  <span data-dock-submit-label>{joinCopy.submit}</span>
+                </>
+              </Button>
+            </div>
+            <p
+              id="signup-dock-error"
+              class="signup-field-error signup-dock__error"
+              data-dock-error
+              role="alert"
+              aria-atomic="true"
+              hidden
+            >
+              <>
+                <Icon name="alert-circle" size="base" />
+                <span data-message />
+              </>
+            </p>
+            {showDisclosure && (
+              <p class="signup-age">
+                {ageForm !== null && <>{ageForm.ageStatement} </>}
+                {giveawayEnabled && (
+                  <>
+                    {signupFormCopy.giveawayAgeStatement}{' '}
+                    {signupFormCopy.freeEntryDisclosure}{' '}
+                    <TextLink href={'/giveaway/rules'}>
+                      {signupFormCopy.giveawayRulesLink}
+                    </TextLink>
+                    {signupFormCopy.giveawayRulesLinkEnd}
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <div
+            class="signup-dock__done"
+            data-dock-confirmation
+            role="status"
+            aria-live="polite"
+            hidden
+          >
+            <p id="signup-dock-confirmation">
+              <Icon name="check-circle" size="base" />
+              {signupFormCopy.barConfirmation}
+            </p>
+            <Button
+              type="button"
+              data-dock-close
+              variant="secondary"
+              aria-describedby="signup-dock-confirmation"
+            >
+              {signupFormCopy.barClose}
+            </Button>
+          </div>
+        </section>
+        <span class="signup-dock-stop" data-dock-stop hidden />
+      </>
+    )
+  }
+</velskins-join-block>
+
+{
+  /*
+  Cloudflare Turnstile's client widget. This is the sole sanctioned off-origin
+  rendered-page request: the
+  stated Article 5(3) basis for Cloudflare's cf.turnstile.u access is the
+  strictly necessary form-security exemption; legal review was waived by the
+  founder in ADR-030.
+  Cloudflare's IP/TLS/UA security processing is disclosed separately. It is
+  allowlisted in the third-party gate for
+  this exact file (Option A, founder-authorised 2026-09-08; ADR-006, ADR-007,
+  compliance §3). Loaded with explicit rendering so it does nothing until the
+  island renders it lazily on first interaction, keeping the initial page inert.
+*/
+}
+{
+  variant === 'hero' && protectedForm && (
+    <script
+      is:inline
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+      async
+      defer
+    />
+  )
+}
+
+<script
+  is:inline
+  define:vars={{ nativeWidgets: variant === 'hero' && protectedForm }}
+>
+  // A native form needs the security widget even with the JoinBlock script absent.
+  if (nativeWidgets)
+    window.addEventListener(
+      'load',
+      () => {
+        if (customElements.get('velskins-join-block') || !window.turnstile)
+          return;
+        for (const slot of document.querySelectorAll(
+          'velskins-join-block [data-turnstile-container]',
+        )) {
+          if (slot.closest('[hidden]')) continue;
+          const form = slot.closest('form');
+          const token = form?.querySelector('[name="turnstile_token"]');
+          window.turnstile.render(slot, {
+            sitekey: slot.closest('velskins-join-block').dataset.sitekey,
+            appearance: 'interaction-only',
+            size: 'compact',
+            'response-field': false,
+            'before-interactive-callback': () =>
+              slot.setAttribute('data-open', ''),
+            'after-interactive-callback': () =>
+              slot.removeAttribute('data-open'),
+            callback: (value) => {
+              if (token) token.value = value;
+            },
+            'expired-callback': () => {
+              if (token) token.value = '';
+            },
+            'error-callback': () => {
+              if (token) token.value = '';
+            },
+          });
+        }
+      },
+      { once: true },
+    );
+</script>
+
+<script>
+  import './join-block.ts';
+</script>
+
+{
+  /*
+    All styles are global and hand-scoped under the custom element. Values are
+    tokens only (standing rule 16).
+  */
+}
+<style is:global>
+  velskins-join-block [hidden] {
+    display: none !important;
+  }
+  /* While the bar shows, the page reserves its height below the content,
+     and a focused element lands at least 16px clear of it (E11.5-11h). */
+  html[data-signup-dock='visible'] {
+    scroll-padding-block-end: calc(var(--signup-dock-height) + var(--space-2));
+  }
+
+  html[data-signup-dock='visible'] body {
+    padding-block-end: var(--signup-dock-height);
+  }
+
+  velskins-join-block {
+    display: block;
+    text-align: start;
+  }
+
+  /*
+    `:not([hidden])` so an author `display` never wins over the `hidden`
+    attribute: author rules beat the UA `[hidden] { display: none }` by origin,
+    so a bare `form { display: grid }` would keep a `form.hidden = true` form
+    visible. The island hides the form this way once a signup succeeds.
+  */
+  /*
+    The centred hero form (E11.9-03, on the E11.5-11c form): no card, so the
+    field and the button sit on the hero's ground in a column centred under
+    the lead. The label is read by assistive technology only. Small: the
+    field, then a full-width button 12px below it. From 48rem the field and
+    the button share one row, 8px apart, and a field error sits under the
+    field only. The Field's wrapper steps aside (display: contents) so its
+    label and hint span the row above. Under the row: the microline 12px
+    below, centred; the Turnstile slot 12px below that, centred, only while
+    Cloudflare shows the widget; then the marketing box 16px below and the
+    rest of the controls in their order, left-aligned. A filled facts slot
+    still sits between the slot and the box, over a 1px --line divider. Rows
+    that hold only hidden elements collapse to nothing. The panels and the
+    notices read left-aligned.
+  */
+  velskins-join-block form:not([hidden]) {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'alert'
+      'head'
+      'field'
+      'error'
+      'submit'
+      'micro'
+      'check'
+      'facts'
+      'consent'
+      'referral';
+  }
+
+  /*
+    The notices (E11.5-11j): 16px padding, radius 8, a 12px gap between the
+    20px icon and the 14/20 500 ink text. The info notice is a quiet wash with
+    the info icon; the error notice is on surface with a 1.5px --error rule
+    and the alert-circle icon in --error. The edges are box shadows, as drawn,
+    so forced-colours mode draws an outline in their place.
+  */
+  velskins-join-block .signup-notice {
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: flex-start;
+    margin: var(--space-0);
+    padding: var(--space-2);
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+    background-color: var(--ink-800);
+    border-radius: var(--radius-control);
+    box-shadow: var(--inset-line), var(--edge);
+  }
+
+  @media (forced-colors: active) {
+    velskins-join-block .signup-notice {
+      outline: var(--border-thin) solid currentColor;
+      outline-offset: calc(var(--border-thin) * -1);
+    }
+  }
+
+  velskins-join-block .signup-notice .icon {
+    color: var(--ash-300);
+  }
+
+  velskins-join-block .signup-notice--info {
+    background-color: var(--bone-50-alpha-06);
+    box-shadow: none;
+  }
+
+  velskins-join-block .signup-notice--error {
+    box-shadow: var(--inset-error);
+  }
+
+  velskins-join-block .signup-notice--error .icon {
+    color: var(--rose-400);
+  }
+
+  /* Without JavaScript the form card stays visible 16px below the notice.
+     :not([hidden]) lifts these over the landing page's paragraph reset. */
+  velskins-join-block > noscript > .signup-notice:not([hidden]) {
+    margin-block-end: var(--space-2);
+  }
+
+  /* The error notice sits 16px above the label at every width. */
+  velskins-join-block form > [data-form-error]:not([hidden]) {
+    grid-area: alert;
+    margin-block-end: var(--space-2);
+  }
+
+  /* The field error: the 20px alert-circle in --error, then the 14/20 600
+     message in --error-text, 8px apart and 8px under the field (under the
+     field row from 48rem). In the hero it is centred under the field, as
+     the microline is centred (E11.9-05); the bar's stays
+     on its left line. */
+  velskins-join-block .signup-field-error {
+    display: flex;
+    gap: var(--space-1);
+    align-items: flex-start;
+    margin: var(--space-0);
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    font-size: var(--step-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-1);
+  }
+
+  velskins-join-block .signup-field-error .icon {
+    color: var(--rose-400);
+  }
+
+  /* :not([hidden]) lifts the rule over the Field's scoped display. */
+  velskins-join-block form > .signup-email-field:not([hidden]) {
+    display: contents;
+  }
+
+  /* The label is read by assistive technology; the placeholder and the button
+     say it on screen (founder, 2026-12-03). It is boxed inside the form, so it
+     never widens the page. */
+  velskins-join-block form > .signup-email-field > .field__head,
+  velskins-join-block .signup-dock__label {
+    position: absolute;
+    inset: var(--space-0);
+    overflow: hidden;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+
+  /*
+    The hero form's centred microline renders at exact size for the same
+    reason; the sticky dock's microline keeps hinted rendering (D-111).
+  */
+  velskins-join-block form > .signup-age {
+    text-rendering: geometricPrecision;
+  }
+
+  velskins-join-block .signup-email {
+    grid-area: field;
+  }
+
+  /* :not([hidden]) lifts this over the landing page's paragraph reset. */
+  velskins-join-block form > .signup-field-error:not([hidden]) {
+    grid-area: error;
+    justify-content: center;
+    margin-block-start: var(--space-1);
+    text-align: center;
+  }
+
+  velskins-join-block form > .button[data-submit] {
+    grid-area: submit;
+    inline-size: 100%;
+    margin-block-start: var(--space-1-5);
+    /* D-083 (E3-02 item 4): render at exact size so the centred label
+       keeps its place on the font swap. */
+    text-rendering: geometricPrecision;
+  }
+
+  /* :not([hidden]) lifts these over the landing page's paragraph reset. */
+  velskins-join-block form > .signup-age:not([hidden]) {
+    grid-area: micro;
+    margin-block-start: var(--space-1-5);
+    text-align: center;
+  }
+
+  /*
+    Below 48rem the giveaway-rules link's 12px padding makes a 44px hit
+    area. As an inline-block with matching negative margins it takes only
+    its 20px line, and the microline holds the lower 12px in its own
+    padding, so neither sticks out of its box and the row does not move.
+  */
+  velskins-join-block form > .signup-age .text-link {
+    display: inline-block;
+    margin-block: calc(-1 * var(--space-1-5));
+  }
+
+  velskins-join-block form > .signup-age:not([hidden]):has(.text-link) {
+    margin-block-end: calc(-1 * var(--space-1-5));
+    padding-block-end: var(--space-1-5);
+  }
+
+  @media (min-width: 48rem) {
+    velskins-join-block form > .signup-age .text-link {
+      display: inline;
+      margin-block: var(--space-0);
+    }
+
+    velskins-join-block form > .signup-age:not([hidden]):has(.text-link) {
+      margin-block-end: var(--space-0);
+      padding-block-end: var(--space-0);
+    }
+  }
+
+  velskins-join-block .signup-turnstile {
+    grid-area: check;
+    justify-self: center;
+  }
+
+  velskins-join-block .signup-turnstile[data-open] {
+    margin-block-start: var(--space-1-5);
+  }
+
+  velskins-join-block .signup-facts {
+    grid-area: facts;
+    margin-block-start: var(--space-2-5);
+    padding-block-start: var(--space-2);
+    border-block-start: var(--border-thin) solid var(--ink-600);
+  }
+
+  velskins-join-block .signup-consent {
+    grid-area: consent;
+    margin-block-start: var(--space-2);
+    text-wrap: balance;
+  }
+
+  /* E11.8-06: the 13+ form's two independent boxes, one above the other. */
+  velskins-join-block .signup-consent--giveaway {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1-5);
+  }
+
+  /* A box whose label fits one line still holds its whole 44px target, which
+     reaches past the drawn box by the target offset. */
+  velskins-join-block .signup-consent--giveaway > .checkbox {
+    min-block-size: calc(var(--check-size) - var(--check-target-offset));
+  }
+
+  velskins-join-block .signup-referral {
+    grid-area: referral;
+    min-inline-size: var(--space-0);
+    margin-block-start: var(--space-1);
+  }
+
+  velskins-join-block .signup-referral summary {
+    display: list-item;
+    list-style-position: inside;
+    align-content: center;
+    min-block-size: var(--tap-min);
+    border-radius: var(--radius-control);
+    color: var(--bone-50);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+  }
+
+  velskins-join-block .signup-referral summary:focus-visible {
+    outline: var(--focus-width) solid var(--crimson-rose-400);
+    outline-offset: var(--focus-offset);
+  }
+
+  velskins-join-block .signup-referral > .field {
+    margin-block-start: var(--space-1);
+  }
+
+  velskins-join-block .signup-referral:not([open]) > .field {
+    display: none;
+  }
+
+  velskins-join-block .signup-referral__input {
+    font-family: var(--font-mono);
+  }
+
+  @media (min-width: 48rem) {
+    velskins-join-block form:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--space-1);
+      grid-template-areas:
+        'alert alert'
+        'head head'
+        'field submit'
+        'error .'
+        'micro micro'
+        'check check'
+        'facts facts'
+        'consent consent'
+        'referral referral';
+    }
+
+    velskins-join-block form > .button[data-submit] {
+      inline-size: auto;
+      margin-block-start: var(--space-0);
+      padding-inline: var(--space-2-5);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    velskins-join-block form > .button[data-submit] {
+      padding-inline: var(--space-3);
+    }
+  }
+
+  velskins-join-block .signup-age {
+    margin: 0;
+    color: var(--ash-300);
+    font-family: var(--font-body);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  /* Read by assistive technology, clipped to nothing on screen, and boxed
+     inside the form so it never widens the page. */
+  velskins-join-block .signup-status {
+    position: absolute;
+    inset: 0;
+    margin: var(--space-0);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  velskins-join-block .signup-turnstile:empty {
+    display: none;
+  }
+
+  /*
+    The success panel (Hero.dc.html, E11.5-11m) replaces the form in the
+    560px hero form column. A surface card, radius 12, --shadow-2 and
+    24px padding (32px from 48rem). Since E11.9-05 it is centred, as the
+    hero's form is: a column whose every row is centred on the panel.
+    - the head: the 48px coral-tint tile with the 24px mail icon and the
+      24/32 600 heading, 16px apart and centred on each other;
+    - the echoed address 24px below: mono 14/20 ink on the well, inset 1px
+      line, radius 8, padded 8px 12px, with a 16px ink-600 mail icon 8px
+      before it;
+    - the 16/24 ink-600 body 12px below, at most 32rem wide;
+    - the re-sent line 16px below the body, when it shows;
+    - the actions 24px below, over a 1px line with 24px above the buttons:
+      a centred, wrapping row 8px apart, or below 48rem a stretched column.
+    The actions are the secondary primitive at its own sizes
+    (founder-authorised 2026-10-29).
+  */
+  velskins-join-block .signup-success:not([hidden]) {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: var(--space-3);
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    background-color: var(--ink-800);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
+  }
+
+  velskins-join-block .signup-success h2,
+  velskins-join-block .signup-success p {
+    margin: var(--space-0);
+  }
+
+  velskins-join-block .signup-success__head {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
+  velskins-join-block .signup-success h2 {
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  velskins-join-block .signup-success__tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-16);
+    border-radius: var(--radius-control);
+  }
+
+  /* The address breaks after its @ when it must wrap, as drawn, and
+     anywhere only if a part alone is wider than the panel. */
+  /* :not([hidden]) lifts these over the landing page's paragraph reset. */
+  velskins-join-block .signup-success .signup-success__address:not([hidden]) {
+    box-sizing: border-box;
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: center;
+    max-inline-size: 100%;
+    margin-block-start: var(--space-3);
+    padding: var(--space-1) var(--space-1-5);
+    color: var(--bone-50);
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    background-color: var(--ink-900);
+    border-radius: var(--radius-control);
+    box-shadow: var(--inset-line);
+  }
+
+  velskins-join-block .signup-success__address .icon {
+    flex: none;
+    color: var(--ash-300);
+  }
+
+  velskins-join-block .signup-success__address [data-address] {
+    min-inline-size: var(--space-0);
+    overflow-wrap: anywhere;
+  }
+
+  velskins-join-block .signup-success .signup-success__step:not([hidden]),
+  velskins-join-block .signup-success .signup-success__note:not([hidden]) {
+    max-inline-size: calc(var(--space-8) * 8);
+    margin-block-start: var(--space-1-5);
+    color: var(--ash-300);
+    text-wrap: pretty;
+  }
+
+  velskins-join-block .signup-success .signup-success__resent:not([hidden]) {
+    display: flex;
+    gap: var(--space-1);
+    align-items: flex-start;
+    justify-content: center;
+    margin-block-start: var(--space-2);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  /* The 16px check-circle sits 2px down, on the first 20px line. */
+  velskins-join-block .signup-success__resent .icon {
+    flex: none;
+    margin-block-start: calc((var(--leading-1) - var(--icon-sm)) / 2);
+    color: var(--teal-400);
+  }
+
+  velskins-join-block .signup-success__resent:not([data-acknowledged]) .icon {
+    display: none;
+  }
+
+  /* Small: a stretched column of full-width buttons, 8px apart. */
+  velskins-join-block .signup-success__actions {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    align-self: stretch;
+    margin-block-start: var(--space-3);
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-thin) solid var(--ink-600);
+  }
+
+  @media (min-width: 48rem) {
+    velskins-join-block .signup-success:not([hidden]) {
+      padding: var(--space-4);
+    }
+
+    /* A centred, wrapping row, 8px apart. */
+    velskins-join-block .signup-success__actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+  }
+
+  /*
+    The sticky bar (E11.5-11h, Sticky.dc.html), in the redesign's header
+    look since E11.9-05: docked at the bottom, opaque on paper with the
+    header's 1px line hairline along its top edge and no shadow, on the
+    header's 24px gutters. The hairline is a border, so forced-colours mode
+    keeps it. It is padded 12px above and, at the bottom, the safe area or
+    12px, whichever is larger. A column: the 48px field and the 48px Join (padded 16px) in one row 8px
+    apart; the field error 8px under the row, so the bar grows upward; and
+    the 13/18 ink-600 microline 6px below. It slides in from below once per
+    reveal.
+  */
+  velskins-join-block .signup-dock:not([hidden]) {
+    position: fixed;
+    z-index: var(--layer-dock);
+    inset-inline: 0;
+    inset-block-end: 0;
+    display: block;
+    padding: var(--space-1-5) var(--space-3);
+    padding-block-end: max(var(--space-1-5), env(safe-area-inset-bottom));
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    background-color: var(--ink-900);
+    border-block-start: var(--border-thin) solid var(--ink-600);
+    animation-name: signup-dock-in;
+    animation-duration: var(--duration-base);
+    animation-timing-function: var(--ease-out);
+  }
+
+  @keyframes signup-dock-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  velskins-join-block .signup-dock__entry:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  velskins-join-block .signup-dock__row {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  /* Join keeps its one-line width wherever the row has room, as drawn at
+     390px. Where it has not, as with the security-check label at 320px, the
+     field keeps the tap minimum and Join's label wraps inside its 48px. */
+  velskins-join-block .signup-dock__row .input {
+    flex: 1 1 0;
+    min-inline-size: var(--tap-min);
+  }
+
+  velskins-join-block .signup-dock__row .button {
+    flex: 0 1 auto;
+    padding-inline: var(--space-2);
+  }
+
+  /* In flight, the field and the button each take a full row, 8px apart, so
+     the in-flight label fits on one line (ChangeLog "Sticky bar ·
+     submitting"). The bar's height snaps; its reserved space follows. */
+  velskins-join-block .signup-dock__row[data-busy] {
+    flex-wrap: wrap;
+  }
+
+  velskins-join-block .signup-dock__row[data-busy] .input,
+  velskins-join-block .signup-dock__row[data-busy] .button {
+    flex: 1 0 100%;
+  }
+
+  /* :not([hidden]) and the bar's class lift these over the landing page's
+     paragraph reset. */
+  velskins-join-block .signup-dock .signup-dock__error:not([hidden]) {
+    margin-block-start: var(--space-1);
+  }
+
+  velskins-join-block .signup-dock .signup-age:not([hidden]) {
+    margin-block-start: var(--space-0-75);
+    font-size: var(--step-0);
+    line-height: var(--leading-0);
+  }
+
+  /*
+    The rules link's hit area is 44px on its 18px line: 14px above and the
+    bar's own 12px minimum bottom padding below, kept out of the layout by
+    matching negative margins. The microline and its column hold the lower
+    12px in their padding, so no box sticks out of its parent or the bar.
+  */
+  velskins-join-block .signup-dock .signup-age .text-link {
+    display: inline-block;
+    padding-block: calc(var(--tap-min) - var(--leading-0) - var(--space-1-5))
+      var(--space-1-5);
+    margin-block: calc(var(--leading-0) + var(--space-1-5) - var(--tap-min))
+      calc(-1 * var(--space-1-5));
+  }
+
+  velskins-join-block .signup-dock .signup-age:not([hidden]):has(.text-link),
+  velskins-join-block .signup-dock__entry:not([hidden]):has(.text-link) {
+    margin-block-end: calc(-1 * var(--space-1-5));
+    padding-block-end: var(--space-1-5);
+  }
+
+  /* Success: one status row, the 20px check-circle and the 16/24 600 line
+     on the left and the secondary Close on the right, 12px apart. */
+  velskins-join-block .signup-dock__done:not([hidden]) {
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  velskins-join-block .signup-dock__done p {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    margin: var(--space-0);
+    font-size: var(--step-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-2);
+    white-space: nowrap;
+  }
+
+  velskins-join-block .signup-dock__done p .icon {
+    flex: none;
+    color: var(--teal-400);
+  }
+
+  /* The bar's keyboard stop: fixed where the bar opens, so focusing it never
+     scrolls, and clipped to nothing; focus moves on into the bar at once. */
+  velskins-join-block .signup-dock-stop {
+    position: fixed;
+    inset-inline-start: 0;
+    inset-block-end: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  @media (min-width: 48rem) {
+    velskins-join-block .signup-dock,
+    velskins-join-block .signup-dock-stop {
+      display: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    velskins-join-block .signup-dock:not([hidden]) {
+      animation-name: none;
+    }
+  }
+
+  /* Opened from its keyboard stop, the bar shows at rest (E11.5-12). */
+  velskins-join-block .signup-dock[data-dock-keyboard]:not([hidden]) {
+    animation-name: none;
+  }
+
+  /*
+    The state motion (E11.5-11m), only where motion is allowed. Every
+    entrance is a CSS transition from an @starting-style, so it runs when its
+    element is shown and each start state exists only there: without the
+    transition, the element is simply at rest. None lasts longer than
+    --duration-base. With reduced motion none of it exists, and the island
+    swaps states at once.
+  */
+  @media (prefers-reduced-motion: no-preference) {
+    /* Form to success: the form fades out over --duration-fast... */
+    velskins-join-block form[data-leaving] {
+      opacity: 0;
+      transition-property: opacity;
+      transition-duration: var(--duration-fast);
+      transition-timing-function: var(--ease-out);
+    }
+
+    /* ...then the panel fades in and rises by --enter-distance over
+       --duration-base, while its tile scales up from --enter-scale. "Use a
+       different address" plays it back: the panel fades out, sinks and its
+       tile shrinks, then the form fades in over --duration-fast. */
+    velskins-join-block .signup-success:not([hidden]),
+    velskins-join-block .signup-success__tile {
+      transition-property: opacity, translate, scale;
+      transition-duration: var(--duration-base);
+      transition-timing-function: var(--ease-out);
+    }
+
+    velskins-join-block .signup-success[data-leaving] {
+      opacity: 0;
+      translate: 0 var(--enter-distance);
+    }
+
+    velskins-join-block .signup-success[data-leaving] .signup-success__tile {
+      scale: var(--enter-scale);
+    }
+
+    @starting-style {
+      velskins-join-block .signup-success:not([hidden]) {
+        opacity: 0;
+        translate: 0 var(--enter-distance);
+      }
+
+      velskins-join-block .signup-success__tile {
+        scale: var(--enter-scale);
+      }
+    }
+
+    velskins-join-block form[data-returning]:not([hidden]) {
+      transition-property: opacity;
+      transition-duration: var(--duration-fast);
+      transition-timing-function: var(--ease-out);
+    }
+
+    @starting-style {
+      velskins-join-block form[data-returning]:not([hidden]) {
+        opacity: 0;
+      }
+    }
+
+    /* The resend control fades in over --duration-base when its delay ends,
+       keeping the Button's own state transitions. The re-sent line enters the
+       same way. */
+    velskins-join-block [data-resend]:not([hidden]) {
+      transition-property:
+        opacity, background-color, box-shadow, color, transform;
+      transition-duration:
+        var(--duration-base), var(--duration-fast), var(--duration-fast),
+        var(--duration-fast), var(--duration-fast);
+      transition-timing-function: var(--ease-out);
+    }
+
+    velskins-join-block .signup-success__resent:not([hidden]) {
+      transition-property: opacity;
+      transition-duration: var(--duration-base);
+      transition-timing-function: var(--ease-out);
+    }
+
+    @starting-style {
+      velskins-join-block [data-resend]:not([hidden]),
+      velskins-join-block .signup-success__resent:not([hidden]) {
+        opacity: 0;
+      }
+    }
+
+    /* Notices and field errors enter as the E11.5-11j field error does:
+       they fade in and rise from --error-rise below over --duration-fast.
+       Nothing shakes. */
+    velskins-join-block .signup-notice--error:not([hidden]),
+    velskins-join-block .signup-field-error:not([hidden]) {
+      transition-property: opacity, translate;
+      transition-duration: var(--duration-fast);
+      transition-timing-function: var(--ease-out);
+    }
+
+    @starting-style {
+      velskins-join-block .signup-notice--error:not([hidden]),
+      velskins-join-block .signup-field-error:not([hidden]) {
+        opacity: 0;
+        translate: 0 var(--error-rise);
+      }
+    }
+
+    /* The in-flight button cross-fades its label: the new label fades in
+       while the old one, drawn by the button's ::after with its generated
+       text hidden from assistive technology, fades out over it. The spinner
+       is unchanged. */
+    velskins-join-block [data-submit],
+    velskins-join-block [data-dock-submit] {
+      position: relative;
+    }
+
+    velskins-join-block [data-label-entering] {
+      transition-property: opacity;
+      transition-duration: var(--duration-fast);
+      transition-timing-function: var(--ease-out);
+    }
+
+    @starting-style {
+      velskins-join-block [data-label-entering] {
+        opacity: 0;
+      }
+    }
+
+    velskins-join-block [data-previous-label]::after {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      white-space: nowrap;
+      content: attr(data-previous-label) / '';
+      opacity: 0;
+      transition-property: opacity;
+      transition-duration: var(--duration-fast);
+      transition-timing-function: var(--ease-out);
+    }
+
+    @starting-style {
+      velskins-join-block [data-previous-label]::after {
+        opacity: 1;
+      }
+    }
+
+    /* The bar's growth for an error and its collapse to the success row:
+       its height snaps and the new content fades in over --duration-base,
+       so no layout property is animated. The error also rises, as every
+       field error does. */
+    velskins-join-block .signup-dock .signup-dock__error:not([hidden]),
+    velskins-join-block .signup-dock__done:not([hidden]) {
+      transition-duration: var(--duration-base);
+    }
+
+    velskins-join-block .signup-dock__done:not([hidden]) {
+      transition-property: opacity;
+      transition-timing-function: var(--ease-out);
+    }
+
+    @starting-style {
+      velskins-join-block .signup-dock__done:not([hidden]) {
+        opacity: 0;
+      }
+    }
+  }
+</style>

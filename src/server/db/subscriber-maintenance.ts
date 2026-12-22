@@ -1,3 +1,8 @@
+import { isVerifiedMember } from './verified-member.ts';
+import {
+  hasOtherVerifiedOwner,
+  lockVerifiedAddress,
+} from './verified-address.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export const countedSubscriberStatus = 'verified';
@@ -30,8 +35,7 @@ export function createSubscriberMaintenanceRepository(
   return {
     async countCountedSubscribers() {
       const row = await database.readOne<{ count: string }>({
-        text: 'SELECT COUNT(*)::text AS count FROM subscriber WHERE status = $1',
-        values: [countedSubscriberStatus],
+        text: `SELECT COUNT(*)::text AS count FROM subscriber WHERE ${isVerifiedMember('subscriber')}`,
       });
       return Number(row?.count ?? '0');
     },
@@ -41,12 +45,19 @@ export function createSubscriberMaintenanceRepository(
       return database.execute({
         text: `
           UPDATE subscriber AS target
-          SET status = 'expired', expired_at = $2, updated_at = $2
+          SET status = CASE WHEN steam_id64 IS NULL THEN 'expired' ELSE 'signed_in' END,
+            expired_at = $2, updated_at = $2,
+            email = CASE WHEN steam_id64 IS NULL THEN email END,
+            email_normalised = CASE WHEN steam_id64 IS NULL THEN email_normalised END,
+            email_domain = CASE WHEN steam_id64 IS NULL THEN email_domain END,
+            email_submitted_at = NULL,
+            marketing_opt_in_pending = CASE WHEN steam_id64 IS NULL THEN marketing_opt_in_pending ELSE false END,
+            marketing_opt_in_pending_version = CASE WHEN steam_id64 IS NULL THEN marketing_opt_in_pending_version END
           WHERE target.id = ANY (ARRAY(
             SELECT candidate.id
             FROM subscriber AS candidate
-            WHERE candidate.status = 'pending' AND candidate.created_at < $1
-            ORDER BY candidate.created_at, candidate.id
+            WHERE candidate.status = 'pending' AND COALESCE(candidate.email_submitted_at, candidate.created_at) < $1
+            ORDER BY COALESCE(candidate.email_submitted_at, candidate.created_at), candidate.id
             LIMIT $3
             FOR UPDATE SKIP LOCKED
           ))
@@ -68,7 +79,7 @@ export function createSubscriberMaintenanceRepository(
               ON email_send.business_key =
                 'verify-reminder:' || subscriber.id::text || ':' || reminder.offset_hours::text || 'h'
             WHERE subscriber.status = 'pending'
-              AND subscriber.created_at <=
+              AND COALESCE(subscriber.email_submitted_at, subscriber.created_at) <=
                 $1::timestamptz - make_interval(hours => reminder.offset_hours)
               AND email_send.id IS NULL
               -- E11.7-05 (D-050): a subscriber a partner application created
@@ -88,11 +99,24 @@ export function createSubscriberMaintenanceRepository(
     },
 
     async lockPendingSubscriber(subscriberId) {
-      const row = await database.readOne<{ status: string }>({
-        text: 'SELECT status FROM subscriber WHERE id = $1 FOR UPDATE',
+      const address = await database.readOne<{ email_normalised: string }>({
+        text: `SELECT email_normalised FROM subscriber WHERE id=$1 AND status='pending'`,
         values: [subscriberId],
       });
-      return row?.status === 'pending';
+      if (address === null) return false;
+      await lockVerifiedAddress(database, address.email_normalised);
+      const row = await database.readOne({
+        text: `SELECT id FROM subscriber WHERE id=$1 AND status='pending' AND email_normalised=$2 FOR UPDATE`,
+        values: [subscriberId, address.email_normalised],
+      });
+      return (
+        row !== null &&
+        !(await hasOtherVerifiedOwner(
+          database,
+          subscriberId,
+          address.email_normalised,
+        ))
+      );
     },
     listFinalReminderCandidates(afterId, limit) {
       assertBatchLimit(limit);
@@ -115,6 +139,7 @@ export function createSubscriberMaintenanceRepository(
       );
     },
     async lockFinalReminderCandidate(subscriberId) {
+      if (!(await this.lockPendingSubscriber(subscriberId))) return false;
       const row = await database.readOne<{ eligible: boolean }>({
         text: `SELECT s.status = 'pending' AND NOT EXISTS
           (SELECT 1 FROM suppression p WHERE p.email_normalised = s.email_normalised)

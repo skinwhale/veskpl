@@ -133,7 +133,7 @@ export function createGiveawayAccrualServiceInTransaction(
       );
     }
     const subscriber = await repository.lockSubscriber(subscriberId);
-    if (subscriber?.status !== 'verified') return false;
+    if (!subscriber?.isVerified) return false;
     if (
       subscriber.verifiedAt === null ||
       subscriber.verifiedAt < periodStart ||

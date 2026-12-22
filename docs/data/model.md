@@ -58,7 +58,8 @@ Migration `0081-remove-student-ambassadors.sql` converts the retired type to `st
 | Sessions | Expiry at the earlier idle or absolute deadline. The hourly `member_session_purge` deletes an expired batch. | E4-01 |
 | OpenID nonces | Until past the five-minute replay window. The hourly `openid_nonce_purge` deletes an expired batch. | E4-01 |
 | Steam persona and avatar | Membership; refreshed at most every `steam.profileRefreshHours` | E4-03 |
-| Unverified members | The copied expiry ladder | E4-02 |
+| Unverified addresses | The copied expiry ladder. Expiry returns the member to `signed_in`, clears the address and pending marketing consent, and keeps the admission policy and giveaway tick (FOUNDER-INPUT P-016). | E4-02 |
+| Steam-only members (`signed_in`) | Until they give an e-mail, leave or are erased, at the latest when the pre-launch database is deleted (PL-OQ-15 (d)); no expiry job. Stand-in FOUNDER-INPUT P-015 | E4-02 |
 | Everything after launch | Deleted once PL-OQ-15 (d)'s conditions hold (answered 2026-12-20) | E6-03 |
 
 ## IP handling

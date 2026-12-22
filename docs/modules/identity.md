@@ -20,4 +20,6 @@ Status: authoritative for the target. Tickets E4-01, E4-02, E4-03, E2-05. ADR-00
 
 ## States of a member
 
-`signed_in` (SteamID64 known, no e-mail) → `pending` (e-mail given, unverified) → `verified` → `left` (or erased by DSR). Expiry returns `pending` to `signed_in` (the e-mail is cleared) per the copied ladder.
+`signed_in` (SteamID64 known, no e-mail) → `pending` (e-mail given, unverified) → `verified` → `left` (or erased by DSR). Expiry returns `pending` to `signed_in` and clears the address and pending marketing consent per the copied ladder. FOUNDER-INPUT P-016 records the admission policy on the first accepted e-mail step, including a refused address, and keeps that policy and the giveaway tick at expiry.
+
+FOUNDER-INPUT P-015 keeps a Steam-only member until they give an e-mail, leave after verification, are erased, or the pre-launch database is deleted (PL-OQ-15 (d)). There is no member expiry job. The session expires and signing in again returns the visitor to the same member.

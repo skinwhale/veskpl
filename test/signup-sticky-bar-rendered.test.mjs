@@ -9,7 +9,7 @@ import test, { after, before } from 'node:test';
 import axe from 'axe-core';
 
 import { landingCopy } from '../src/copy/landing.ts';
-import { signupCopy, signupFormCopy } from '../src/copy/signup.ts';
+import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';

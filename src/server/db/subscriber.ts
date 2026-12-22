@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from './pool.ts';
 import type { AgePolicy } from '../giveaway/age-policy.ts';
 import type { UtmParameters } from '../referral/capture.ts';
@@ -23,7 +24,44 @@ export interface SubscriberIdentity {
   readonly admissionAgePolicy: AgePolicy | null;
 }
 
+export interface SteamMember {
+  readonly id: string;
+  readonly steam_id64: string;
+  readonly status: string;
+  readonly verified_at: Date | null;
+  readonly email: string | null;
+  readonly email_normalised: string | null;
+  readonly email_submitted_at: Date | null;
+  readonly admission_age_policy: AgePolicy | null;
+  readonly utm: UtmParameters | null;
+  readonly signup_had_ref: boolean;
+}
+
 export interface SubscriberRepository {
+  createSteamMember(
+    steamId64: string,
+    capture: { utm: UtmParameters | null; ref: string | null } | null,
+    now: Date,
+  ): Promise<void>;
+  findSteamMember(
+    steamId64: string,
+    lock?: boolean,
+  ): Promise<SteamMember | null>;
+  acceptEmail(
+    member: SteamMember,
+    input: {
+      readonly email: string;
+      readonly emailNormalised: string;
+      readonly emailDomain: string;
+      readonly agePolicy: AgePolicy;
+      readonly marketingVersion: string | null;
+      readonly giveawayOptIn: boolean;
+      readonly prefixHash: Buffer | null;
+      readonly now: Date;
+    },
+  ): Promise<number>;
+
+  lockPendingAddress(id: string, address: string): Promise<boolean>;
   /** Inserts a `pending` row, doing nothing on the `email_normalised` conflict; returns rows affected. */
   insertPending(input: PendingSubscriberInsert): Promise<number>;
   findByNormalised(emailNormalised: string): Promise<SubscriberIdentity | null>;
@@ -45,6 +83,64 @@ export function createSubscriberRepository(
   database: DatabaseConnection,
 ): SubscriberRepository {
   return {
+    async createSteamMember(steamId64, capture, now) {
+      await database.execute({
+        text: `INSERT INTO subscriber
+          (id, steam_id64, status, admission_age_policy, utm, signup_had_ref,
+            created_at, updated_at)
+          VALUES ($1, $2, 'signed_in', NULL, $3, $4, $5, $5)
+          ON CONFLICT (steam_id64) DO NOTHING`,
+        values: [
+          randomUUID(),
+          steamId64,
+          capture?.utm ?? null,
+          capture?.ref != null,
+          now,
+        ],
+      });
+    },
+    findSteamMember(steamId64, lock = false) {
+      return database.readOne<SteamMember>({
+        text: `SELECT id, steam_id64, status, verified_at, email, email_normalised,
+          email_submitted_at, admission_age_policy, utm, signup_had_ref
+          FROM subscriber WHERE steam_id64 = $1 ${lock ? 'FOR UPDATE' : ''}`,
+        values: [steamId64],
+      });
+    },
+    acceptEmail(member, input) {
+      return database.execute({
+        text: `UPDATE subscriber SET email = $2, email_normalised = $3,
+          email_domain = $4, status = 'pending', email_submitted_at = $5,
+          updated_at = $5, signup_ip_prefix_hash = $6,
+          admission_age_policy = COALESCE(admission_age_policy, $7),
+          marketing_opt_in_pending = $8::text IS NOT NULL,
+          marketing_opt_in_pending_version = $8,
+          giveaway_opt_in_at = COALESCE(giveaway_opt_in_at, CASE WHEN $9 THEN $5 END),
+          giveaway_opt_in_source = COALESCE(giveaway_opt_in_source, CASE WHEN $9 THEN 'signup' END)
+          WHERE id = $1 AND status = 'signed_in' AND steam_id64 IS NOT NULL`,
+        values: [
+          member.id,
+          input.email,
+          input.emailNormalised,
+          input.emailDomain,
+          input.now,
+          input.prefixHash,
+          input.agePolicy,
+          input.marketingVersion,
+          input.giveawayOptIn,
+        ],
+      });
+    },
+    async lockPendingAddress(id, address) {
+      return (
+        (await database.readOne({
+          text: `SELECT id FROM subscriber
+          WHERE id=$1 AND email_normalised=$2 AND status='pending'
+          FOR UPDATE`,
+          values: [id, address],
+        })) !== null
+      );
+    },
     async insertPending(input) {
       return database.execute({
         text: `
@@ -67,7 +163,7 @@ export function createSubscriberRepository(
                   CASE WHEN $11::boolean THEN CURRENT_TIMESTAMP END,
                   CASE WHEN $11::boolean THEN 'signup' END,
                   'pending')
-          ON CONFLICT (email_normalised) DO NOTHING
+          ON CONFLICT (email_normalised) WHERE steam_id64 IS NULL DO NOTHING
         `,
         values: [
           input.id,
@@ -91,7 +187,7 @@ export function createSubscriberRepository(
         admission_age_policy: AgePolicy | null;
       }>({
         text: `SELECT id, status, admission_age_policy FROM subscriber
-               WHERE email_normalised = $1`,
+               WHERE email_normalised = $1 AND steam_id64 IS NULL`,
         values: [emailNormalised],
       });
       return row === null

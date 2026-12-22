@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
-import { signupFormCopy } from '../src/copy/signup.ts';
+import { signupFormCopy } from '../src/copy/join.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { attachPageSession } from './helpers/session-page.mjs';

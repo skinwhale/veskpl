@@ -1,3 +1,5 @@
+import type { AstroCookies } from 'astro';
+import { resolvePageSession } from '../session/runtime.ts';
 import {
   getConfig,
   getP1AlertConfiguration,
@@ -41,13 +43,20 @@ function runtime(): {
     dependencies: { clock, challenge: verifyTurnstileToken, erasure, alerts },
   };
 }
-export function handleDsr(
+export async function handleDsr(
   operation: DsrOperation,
   request: Request,
   ipPrefixHash: string,
+  cookies: AstroCookies,
 ) {
   const { database: pool, dependencies } = runtime();
-  return createDsrHandler(pool, dependencies)(operation, request, ipPrefixHash);
+  const session = await resolvePageSession(cookies, false);
+  return createDsrHandler(pool, dependencies)(
+    operation,
+    request,
+    ipPrefixHash,
+    session,
+  );
 }
 /** The `/dsr` page's POST: the same logic as `handleDsr`, as an outcome. */
 export function runDsr(

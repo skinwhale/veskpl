@@ -1,3 +1,4 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export type MailboxProvider =
@@ -50,9 +51,9 @@ export function createVerificationRateRepository(
         text: `
           SELECT
             COUNT(*)::text AS signups,
-            COUNT(*) FILTER (WHERE verified_at IS NOT NULL)::text AS verified
+            COUNT(*) FILTER (WHERE ${isVerifiedMember('subscriber')})::text AS verified
           FROM subscriber
-          WHERE created_at >= $1 AND created_at < $2
+          WHERE steam_id64 IS NOT NULL AND created_at >= $1 AND created_at < $2
         `,
         values: [from, until],
       });
@@ -66,9 +67,9 @@ export function createVerificationRateRepository(
             SELECT
               ${providerCase} AS provider,
               COUNT(*)::text AS signups,
-              COUNT(*) FILTER (WHERE verified_at IS NOT NULL)::text AS verified
+              COUNT(*) FILTER (WHERE ${isVerifiedMember('subscriber')})::text AS verified
             FROM subscriber
-            WHERE created_at >= $1 AND created_at < $2
+            WHERE steam_id64 IS NOT NULL AND created_at >= $1 AND created_at < $2
             GROUP BY provider
             ORDER BY provider
           `,

@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type {
   AgePolicy,
   GiveawayBoxFacts,
@@ -45,6 +49,7 @@ export interface GiveawayEntryRepository {
   lockSubscriber(subscriberId: string): Promise<
     | ({
         status: string;
+        isVerified: boolean;
         giveawayRulesVersion: string | null;
         verifiedAt: Date | null;
       } & GiveawayBoxFacts)
@@ -113,11 +118,12 @@ export function createGiveawayEntryRepository(
       const row = await database.readOne<
         {
           status: string;
+          is_verified: boolean;
           giveaway_rules_version: string | null;
           verified_at: Date | null;
         } & BoxFactRow
       >({
-        text: `SELECT status, giveaway_rules_version, verified_at,
+        text: `SELECT status, giveaway_rules_version, verified_at, ${isVerifiedMember('subscriber')} AS is_verified,
                       admission_age_policy, giveaway_opt_in_at,
                       giveaway_opt_in_source
                FROM subscriber WHERE id = $1 FOR UPDATE`,
@@ -127,6 +133,7 @@ export function createGiveawayEntryRepository(
         ? null
         : {
             status: row.status,
+            isVerified: row.is_verified,
             giveawayRulesVersion: row.giveaway_rules_version,
             verifiedAt: row.verified_at,
             ...boxFacts(row),
@@ -140,10 +147,9 @@ export function createGiveawayEntryRepository(
     ) {
       const row = await database.readOne<{ present: boolean }>({
         text: `SELECT EXISTS (
-                 SELECT 1 FROM referral_edge
-                 WHERE id = $1 AND referrer_id = $2 AND state = 'confirmed'
-                   AND voided_at IS NULL
-                   AND confirmed_at >= $3 AND confirmed_at < $4
+                 SELECT 1 FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
+                 WHERE e.id = $1 AND e.referrer_id = $2 AND ${confirmedReferralCredit('e', 'friend')}
+                   AND e.confirmed_at >= $3 AND e.confirmed_at < $4
                ) AS present`,
         values: [sourceEdgeId, referrerId, periodStart, periodEnd],
       });
@@ -157,7 +163,7 @@ export function createGiveawayEntryRepository(
                  FROM referral_edge e
                  JOIN subscriber referred ON referred.id = e.referred_id
                  WHERE e.id = $1 AND e.referrer_id = $2
-                   AND e.state = 'confirmed' AND e.voided_at IS NULL
+                   AND ${confirmedReferralCredit('e', 'referred')}
                    AND e.confirmed_at >= $3 AND e.confirmed_at < $4`,
         values: [sourceEdgeId, referrerId, periodStart, periodEnd],
       });
@@ -202,9 +208,9 @@ export function createGiveawayEntryRepository(
     },
     async confirmedEdgeFor(referredId) {
       const row = await database.readOne<{ id: string; referrer_id: string }>({
-        text: `SELECT id::text, referrer_id::text FROM referral_edge
-               WHERE referred_id = $1 AND state = 'confirmed'
-                 AND voided_at IS NULL`,
+        text: `SELECT e.id::text, e.referrer_id::text FROM referral_edge e
+               JOIN subscriber referred ON referred.id = e.referred_id
+               WHERE e.referred_id = $1 AND ${confirmedReferralCredit('e', 'referred')}`,
         values: [referredId],
       });
       return row === null ? null : { id: row.id, referrerId: row.referrer_id };
@@ -228,7 +234,7 @@ export function createGiveawayEntryRepository(
           SELECT s.id AS subscriber_id, 'base'::text AS method,
                  NULL::uuid AS source_edge_id, s.verified_at AS earned_at
           FROM subscriber s
-          WHERE s.status = 'verified' AND s.verified_at >= $1
+          WHERE ${isVerifiedMember('s')} AND s.verified_at >= $1
             AND s.verified_at < $2
             AND ${holdsOwnEntriesSql('s', '$3::boolean')}
             AND NOT EXISTS (
@@ -241,9 +247,9 @@ export function createGiveawayEntryRepository(
           FROM referral_edge e
           JOIN subscriber s ON s.id = e.referrer_id
           JOIN subscriber referred ON referred.id = e.referred_id
-          WHERE e.state = 'confirmed' AND e.voided_at IS NULL
+          WHERE ${confirmedReferralCredit('e', 'referred')}
             AND e.confirmed_at >= $1
-            AND e.confirmed_at < $2 AND s.status = 'verified'
+            AND e.confirmed_at < $2 AND ${isVerifiedMember('s')}
             AND s.verified_at >= $1 AND s.verified_at < $2
             AND referred.verified_at >= $1 AND referred.verified_at < $2
             AND ${holdsOwnEntriesSql('s', '$3::boolean')}

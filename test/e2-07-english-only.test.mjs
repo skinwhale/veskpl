@@ -9,7 +9,7 @@ import { Pool } from 'pg';
 import { emailCopy } from '../src/copy/email.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
-import { signupCopy } from '../src/copy/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { createEmailService } from '../src/server/email/service.ts';
 import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';

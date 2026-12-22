@@ -4,7 +4,6 @@ export const signupCopy = {
   // Identical accepted copy for unknown, pending, and verified addresses: no
   // membership or position signal leaves the public route.
   pending: 'Thanks — any next step will arrive by email.',
-  referralUnavailable: 'This referral code could not be applied.',
   // Flag-off: an honest paused response, never a form that fails on submit.
   paused:
     "We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon.",
@@ -33,7 +32,7 @@ export const signupCopy = {
  */
 export const signupFormCopy = {
   javaScriptRequired:
-    'JavaScript is required to complete the security check and join the waitlist.',
+    'Turn on JavaScript to complete the security check and send your e-mail address.',
   challengePending: 'Completing the security check…',
   challengeUnavailable:
     "We couldn't complete the security check. Please try again.",
@@ -41,8 +40,6 @@ export const signupFormCopy = {
   connection:
     "We couldn't reach the waitlist just now — check your connection and try again.",
   emailRequired: 'Enter your email address.',
-  referralToggle: 'Have a referral code?',
-  referralLabel: 'Referral code',
   marketing: marketingOptInCopy,
   // Beside the form while the giveaway is open.
   giveawayAgeStatement: 'The giveaway is for people aged 18 and over.',
@@ -59,11 +56,28 @@ export const signupFormCopy = {
   giveawayRulesLinkEnd: '.',
   successHeading: 'Check your inbox',
   successStep:
-    'If an email from Valstara arrives, open it and click the link to confirm your address. Nothing counts until you do.',
-  differentAddress: 'Use a different address',
+    'Open the link to confirm your address, and check your spam or junk folder if the e-mail is missing.',
   resendLink: 'Send the link again',
   barLabel: 'Join the waitlist',
   barEmailLabel: 'Email address',
   barClose: 'Close',
   barConfirmation: 'Check your inbox.',
+} as const;
+
+export const joinCopy = {
+  steam: 'Sign in with Steam',
+  submit: 'Send verification e-mail',
+  verified: 'You are on the list.',
+  signInPaused: 'Steam sign-in is paused. Try again later.',
+  sentAddress: 'We sent a link to',
+  expires: (hours: number) => `It expires in ${hours} hours.`,
+  error: {
+    'error-failed': 'We could not sign you in with Steam. Try again.',
+    'error-paused': 'Steam sign-in is paused. Try again later.',
+    'error-unavailable':
+      'We cannot complete this step right now. Try again in a few minutes.',
+    'error-rate-limited': 'Too many attempts. Try again in a few minutes.',
+    'error-challenge': 'We could not complete the security check. Try again.',
+    'error-rejected': 'This e-mail address could not be accepted. Try again.',
+  },
 } as const;

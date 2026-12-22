@@ -30,6 +30,8 @@ export function ownData(
   id: string,
 ): Record<string, unknown> {
   const result = { ...data };
+  if (table === 'member_session') delete result.token_hash;
+  if (table === 'verification_token') result.dsr_co_subject_id = null;
   if (table === 'subscriber') result.referred_by_id = null;
   if (table === 'referral_edge') {
     if (result.referrer_id !== id) {

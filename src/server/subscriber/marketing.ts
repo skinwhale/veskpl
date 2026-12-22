@@ -1,25 +1,20 @@
-import { randomUUID } from 'node:crypto';
-
 import { marketingOptInSixteenCopy } from '../../copy/marketing.ts';
 import { createAuditService } from '../audit/service.ts';
-import { createFraudFlagRepository } from '../db/fraud-flag.ts';
 import { createMarketingRepository } from '../db/marketing.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { createRateLimitBucketRepository } from '../db/rate-limit-bucket.ts';
 import { withTransaction } from '../db/transaction.ts';
 import type { FlagService } from '../flags/types.ts';
-import { createVerificationService } from '../verification/service.ts';
+import { createSubscriberRepository } from '../db/subscriber.ts';
 
 export const marketingWindowMs = 15 * 60 * 1_000;
 export const marketingIpLimit = 5;
-export const marketingStrictIpLimit = 2;
 export const marketingSubscriberLimit = 5;
 
 export interface MarketingChangeInput {
-  readonly challengeTimedOut: boolean;
   readonly ipPrefixHash: string;
   readonly marketing: 'on' | 'off';
-  readonly token: string;
+  readonly steamId64: string;
   /** The wording version the 18+ page shows; the 16+ one replaces it while `waitlist.age_13` is on. */
   readonly version: string;
   /** E11.8-06: the /me form's "I'm 16 or over" box was ticked. */
@@ -67,7 +62,7 @@ export function createMarketingService(
     async preference(subscriberId) {
       const row =
         await createMarketingRepository(database).findPreference(subscriberId);
-      return row?.status === 'verified' && row.marketing_consent_at !== null;
+      return row?.verified === true && row.marketing_consent_at !== null;
     },
     async grantRequirement(subscriberId) {
       if (await dependencies.flags.isEnabled('waitlist.age_13'))
@@ -95,29 +90,17 @@ export function createMarketingService(
         const windowThreshold = new Date(now.getTime() - marketingWindowMs);
         const limits = createRateLimitBucketRepository(connection);
         const ipCount = await limits.consume(
-          `marketing:ip:${input.challengeTimedOut ? 'strict:' : ''}${input.ipPrefixHash}`,
+          `marketing:ip:${input.ipPrefixHash}`,
           now,
           windowThreshold,
         );
-        if (
-          ipCount >
-          (input.challengeTimedOut ? marketingStrictIpLimit : marketingIpLimit)
-        ) {
-          return 'rate_limited';
-        }
+        if (ipCount > marketingIpLimit) return 'rate_limited';
 
-        const authentication = await createVerificationService(connection, {
-          clock,
-        }).consumeForPurpose(input.token, 'status');
-        if (
-          (authentication.outcome !== 'verified' &&
-            authentication.outcome !== 'already') ||
-          authentication.subscriberId === null
-        ) {
-          return 'accepted';
-        }
-
-        const subscriberId = authentication.subscriberId;
+        const member = await createSubscriberRepository(
+          connection,
+        ).findSteamMember(input.steamId64, true);
+        if (member === null) return 'accepted';
+        const subscriberId = member.id;
         const subscriberCount = await limits.consume(
           `marketing:subscriber:${subscriberId}`,
           now,
@@ -127,16 +110,7 @@ export function createMarketingService(
 
         const marketing = createMarketingRepository(connection);
         const preference = await marketing.findPreference(subscriberId, true);
-        if (preference?.status !== 'verified') return 'accepted';
-
-        if (input.challengeTimedOut) {
-          await createFraudFlagRepository(
-            connection,
-          ).insertChallengeTimeoutFlag({
-            id: randomUUID(),
-            subscriberId,
-          });
-        }
+        if (preference?.verified !== true) return 'accepted';
 
         const currentlyOn = preference.marketing_consent_at !== null;
         if ((input.marketing === 'on') === currentlyOn) return 'accepted';

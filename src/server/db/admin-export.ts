@@ -1,5 +1,5 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseClient, DatabasePool } from './pool.ts';
-import { countedSubscriberStatus } from './subscriber-maintenance.ts';
 
 export const adminExportBatchSize = 500;
 
@@ -46,10 +46,9 @@ export async function openAdminExportSnapshot(
     });
     const count = await connection.readOne<{ row_count: number }>({
       text: `SELECT count(*)::int AS row_count FROM subscriber s
-        WHERE s.status = $1 AND NOT EXISTS (
+        WHERE ${isVerifiedMember('s')} AND NOT EXISTS (
           SELECT 1 FROM suppression p WHERE p.email_normalised = s.email_normalised
         )`,
-      values: [countedSubscriberStatus],
     });
     if (count === null)
       throw new Error('Export snapshot count was unavailable.');
@@ -87,13 +86,13 @@ function exportPage(
           s.source, s.marketing_consent_at, s.marketing_consent_version,
           s.marketing_consent_source
         FROM subscriber s
-        WHERE s.status = $1
-          AND ($2::uuid IS NULL OR s.id > $2::uuid)
+        WHERE ${isVerifiedMember('s')}
+          AND ($1::uuid IS NULL OR s.id > $1::uuid)
           AND NOT EXISTS (
             SELECT 1 FROM suppression p WHERE p.email_normalised = s.email_normalised
           )
         ORDER BY s.id`,
-      values: [countedSubscriberStatus, afterId],
+      values: [afterId],
     },
     limit,
   );

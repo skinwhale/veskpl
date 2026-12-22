@@ -20,6 +20,8 @@ export interface EmailRecipientRow {
   readonly marketing_consent_at: Date | null;
   readonly suppressed: boolean;
   readonly status: string;
+  readonly steam_id64: string | null;
+  readonly verified_at: Date | null;
 }
 
 export function createEmailRepository(database: DatabaseConnection) {
@@ -127,7 +129,7 @@ export function createEmailRepository(database: DatabaseConnection) {
     ): Promise<EmailRecipientRow | null> {
       const subject = await database.readOne<{ email_normalised: string }>({
         text: `SELECT email_normalised FROM subscriber
-          WHERE id=$1 AND status NOT IN ('erasure_pending','erased') FOR SHARE`,
+          WHERE id=$1 AND email_normalised IS NOT NULL AND status NOT IN ('erasure_pending','erased') FOR SHARE`,
         values: [subscriberId],
       });
       if (subject === null) return null;
@@ -144,9 +146,9 @@ export function createEmailRepository(database: DatabaseConnection) {
     ): Promise<EmailRecipientRow | null> {
       return database.readOne<EmailRecipientRow>({
         text: `SELECT s.email, s.email_normalised, s.marketing_consent_at,
-          s.status, EXISTS (SELECT 1 FROM suppression x
+          s.status, s.steam_id64, s.verified_at, EXISTS (SELECT 1 FROM suppression x
             WHERE x.email_normalised = s.email_normalised) AS suppressed
-          FROM subscriber s WHERE s.id = $1 AND s.status NOT IN ('erasure_pending','erased')
+          FROM subscriber s WHERE s.id = $1 AND s.email IS NOT NULL AND s.status NOT IN ('erasure_pending','erased')
           ${lock ? 'FOR SHARE OF s' : ''}`,
         values: [subscriberId],
       });

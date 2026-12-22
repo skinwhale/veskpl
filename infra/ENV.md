@@ -502,12 +502,15 @@ address out of their output.
   `/cdn-cgi/` script. Web Analytics is off for the zone, including its
   automatic beacon injection (ADR-007). It is an account-level setting the
   zone's API token cannot read. Verify the rendered pages with the live
-  privacy check after provisioning the zone.
+  privacy check after provisioning the zone. At go-live, sign in with Steam
+  and send the e-mail step to prove the origin verifies a real Turnstile
+  token (E10-06).
 - **Always Online and Development Mode:** off.
 - **Cache rule:** extensionless paths on `velskins.com` are eligible for
   cache, with the edge lifetime taken from the origin's `Cache-Control` and
   no caching when it sends none. The key is Cloudflare's default: scheme,
-  host, path and query string, with no country, header or cookie.
+  host, path and query string, with no country, header or cookie. Requests
+  carrying `__Host-velskins_session` bypass this rule and reach the origin.
 - **Signup rate-limit rule:** the inherited rule runs in the
   `http_ratelimit` phase.
   Requests to `/api/signup` are counted per client address and Cloudflare

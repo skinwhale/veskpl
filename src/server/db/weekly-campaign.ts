@@ -1,3 +1,4 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export const maxWeeklyQueueBatch = 100;
@@ -97,7 +98,7 @@ export function createWeeklyCampaignRepository(db: DatabaseConnection) {
       return db.list(
         {
           text: `SELECT s.id FROM subscriber s
-          WHERE s.status = 'verified' AND s.marketing_consent_at IS NOT NULL
+          WHERE ${isVerifiedMember('s')} AND s.marketing_consent_at IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM suppression x
               WHERE x.email_normalised = s.email_normalised)
             AND NOT EXISTS (SELECT 1 FROM email_send e
@@ -112,7 +113,7 @@ export function createWeeklyCampaignRepository(db: DatabaseConnection) {
       return (
         (await db.readOne({
           text: `SELECT s.id FROM subscriber s WHERE s.id = $2
-          AND s.status = 'verified' AND s.marketing_consent_at IS NOT NULL
+          AND ${isVerifiedMember('s')} AND s.marketing_consent_at IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM suppression x
             WHERE x.email_normalised = s.email_normalised)
           AND NOT EXISTS (SELECT 1 FROM email_send e

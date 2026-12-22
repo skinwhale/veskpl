@@ -1,3 +1,4 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export const awardBatchLimit = 100;
@@ -152,7 +153,7 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
                FROM giveaway_draw_selection s
                JOIN subscriber person ON person.id = s.subscriber_id
                WHERE s.draw_id = $1 AND s.is_winner = false
-                 AND person.status = 'verified'
+                 AND ${isVerifiedMember('person')}
                  AND NOT EXISTS (
                    SELECT 1 FROM giveaway_award_candidate c
                    WHERE c.draw_id = s.draw_id

@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export interface ReferralEdgeForConfirmation {
@@ -81,8 +85,8 @@ export function createReferralRepository(
       const row = await database.readOne<{ count: string }>({
         text: `
           SELECT COUNT(*)::text AS count
-          FROM referral_edge
-          WHERE referrer_id = $1 AND state = 'confirmed' AND voided_at IS NULL
+          FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
+          WHERE e.referrer_id = $1 AND ${confirmedReferralCredit('e', 'friend')}
         `,
         values: [referrerId],
       });
@@ -118,7 +122,7 @@ export function createReferralRepository(
               subscriber.confirmed_referrals,
               subscriber.verified_at
             FROM subscriber
-            WHERE subscriber.status = 'verified'
+            WHERE ${isVerifiedMember('subscriber')}
               AND NOT EXISTS (
                 SELECT 1
                 FROM fraud_flag
@@ -150,7 +154,7 @@ export function createReferralRepository(
           JOIN subscriber referred ON referred.id = edge.referred_id
           WHERE edge.referred_id = $1
             AND edge.referrer_id IS NOT NULL AND edge.state = 'attributed'
-            AND referred.status = 'verified'
+            AND ${isVerifiedMember('referred')}
         `,
         values: [referredId],
       });
@@ -176,7 +180,7 @@ export function createReferralRepository(
           text: `
             SELECT id
             FROM subscriber
-            WHERE status = 'verified'
+            WHERE ${isVerifiedMember('subscriber')}
             ORDER BY id
             FOR UPDATE SKIP LOCKED
           `,
@@ -199,7 +203,7 @@ export function createReferralRepository(
             FROM referral_edge edge
             JOIN subscriber referred ON referred.id = edge.referred_id
             WHERE edge.state = 'attributed'
-              AND referred.status = 'verified'
+              AND ${isVerifiedMember('referred')}
             ORDER BY edge.created_at, edge.id
           `,
         },
@@ -262,4 +266,35 @@ export function createReferralRepository(
       return corrected === 1;
     },
   };
+}
+
+/** Recount each affected referrer while the member's eligibility changes. */
+export async function recomputeReferrersOf(
+  database: DatabaseConnection,
+  memberId: string,
+) {
+  const batchSize = 100;
+  let after: string | null = null;
+  const repository = createReferralRepository(database);
+  for (;;) {
+    const referrers: readonly { referrer_id: string }[] = await database.list<{
+      referrer_id: string;
+    }>(
+      {
+        text: `SELECT DISTINCT referrer_id FROM referral_edge
+        WHERE referred_id=$1 AND referrer_id IS NOT NULL
+          AND state='confirmed' AND voided_at IS NULL
+          AND ($2::uuid IS NULL OR referrer_id > $2)
+        ORDER BY referrer_id`,
+        values: [memberId, after],
+      },
+      batchSize,
+    );
+    for (const { referrer_id } of referrers) {
+      await repository.lockSubscriber(referrer_id);
+      await repository.recomputeReferralCounter(referrer_id);
+    }
+    if (referrers.length < batchSize) break;
+    after = referrers.at(-1)!.referrer_id;
+  }
 }

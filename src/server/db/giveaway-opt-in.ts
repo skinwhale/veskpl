@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { AgePolicy, GiveawayOptInSource } from '../giveaway/age-policy.ts';
 
 import type { DatabaseConnection } from './pool.ts';
@@ -65,7 +69,7 @@ export function createGiveawayOptInRepository(
           SET giveaway_opt_in_at = GREATEST($2::timestamptz, created_at),
               giveaway_opt_in_source = 'member_status',
               updated_at = $2
-          WHERE id = $1 AND status = 'verified' AND giveaway_opt_in_at IS NULL
+          WHERE id = $1 AND ${isVerifiedMember('subscriber')} AND giveaway_opt_in_at IS NULL
         `,
         values: [subscriberId, now],
       });
@@ -79,12 +83,11 @@ export function createGiveawayOptInRepository(
     ) {
       const rows = await database.list<{ id: string }>(
         {
-          text: `SELECT id::text FROM referral_edge
-                 WHERE referrer_id = $1 AND state = 'confirmed'
-                   AND voided_at IS NULL
-                   AND confirmed_at >= $2 AND confirmed_at < $3
-                   AND ($4::uuid IS NULL OR id > $4)
-                 ORDER BY id`,
+          text: `SELECT e.id::text FROM referral_edge e LEFT JOIN subscriber friend ON friend.id=e.referred_id
+                 WHERE e.referrer_id = $1 AND ${confirmedReferralCredit('e', 'friend')}
+                   AND e.confirmed_at >= $2 AND e.confirmed_at < $3
+                   AND ($4::uuid IS NULL OR e.id > $4)
+                 ORDER BY e.id`,
           values: [referrerId, periodStart, periodEnd, afterEdgeId],
         },
         limit,

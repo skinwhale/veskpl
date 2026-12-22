@@ -26,3 +26,14 @@ export function setSessionCookie(
 export function clearSessionCookie(cookies: AstroCookies): void {
   cookies.delete('__Host-velskins_session', attributes);
 }
+
+export function hasSessionCookie(request: Request): boolean {
+  return (
+    request.headers
+      .get('Cookie')
+      ?.split(';')
+      .some((cookie) =>
+        cookie.trimStart().startsWith('__Host-velskins_session='),
+      ) ?? false
+  );
+}

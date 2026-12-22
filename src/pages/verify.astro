@@ -1,12 +1,9 @@
 ---
 import { verificationCopy } from '../copy/verification.ts';
-import { resendVerificationCopy } from '../copy/resend-verification.ts';
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
 import Container from '../components/container.astro';
-import Field from '../components/field.astro';
 import Icon from '../components/icon.astro';
-import Input from '../components/input.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getConfig } from '../server/config.ts';
 import { createPool } from '../server/db/pool.ts';
@@ -29,7 +26,6 @@ let completion: VerificationCompletion = {
   outcome: 'invalid',
   referralCode: null,
   referralStatus: null,
-  statusToken: null,
 };
 let submitted = false;
 let referralEnabled = false;
@@ -93,12 +89,7 @@ const referralParts =
           code: referralCode,
         }
       : { base: referralUrl.toString(), query: '', code: '' };
-const statusUrl =
-  completion.statusToken === null
-    ? null
-    : new URL(`/me?t=${encodeURIComponent(completion.statusToken)}`, Astro.url);
 const showConfirmation = !submitted && token !== '';
-const turnstileSiteKey = getConfig().turnstileSiteKey;
 ---
 
 <BaseLayout
@@ -122,11 +113,21 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
                   {verificationCopy.confirm.next}
                 </p>
                 <input name="token" type="hidden" value={token} />
-                <div class="verification-task__actions">
-                  <Button type="submit">
-                    {verificationCopy.confirm.submit}
-                  </Button>
-                </div>
+                <p
+                  class="verification-confirm__progress"
+                  data-verify-pending
+                  hidden
+                  role="status"
+                >
+                  {verificationCopy.confirm.pending}
+                </p>
+                <noscript>
+                  <div class="verification-task__actions">
+                    <Button type="submit">
+                      {verificationCopy.confirm.submit}
+                    </Button>
+                  </div>
+                </noscript>
               </Card>
             </form>
             <div class="verification-picture" aria-hidden="true">
@@ -258,33 +259,6 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
                 </Card>
               </div>
             ) : null}
-
-            {statusUrl !== null ? (
-              <Card
-                class="verification-status"
-                aria-labelledby="verification-status-title"
-              >
-                <div class="verification-card-head">
-                  <span class="verification-tile verification-tile--neutral">
-                    <Icon name="person" size="base" />
-                  </span>
-                  <h2
-                    class="verification-card-title"
-                    id="verification-status-title"
-                  >
-                    {verificationCopy.status.label}
-                  </h2>
-                </div>
-                <Button
-                  class="verification-status__link verification-keep"
-                  href={statusUrl.toString()}
-                  variant="secondary"
-                >
-                  {verificationCopy.status.link}
-                  <Icon name="arrow-right" size="sm" />
-                </Button>
-              </Card>
-            ) : null}
           </div>
         ) : (
           <div class="verification-task">
@@ -299,66 +273,9 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
               <h1 class="verification-display" id="verification-title">
                 {verificationCopy.invalidHeading}
               </h1>
-              <noscript>
-                <div class="verification-notice verification-notice--info verification-task__notice">
-                  <Icon name="info" size="base" />
-                  <p>{verificationCopy.resend.javaScriptRequired}</p>
-                </div>
-              </noscript>
-              <div
-                class="verification-notice verification-task__notice verification-resend-result"
-                data-resend-result
-              >
-                <Icon
-                  name="check-circle"
-                  size="base"
-                  class="verification-resend-result__icon verification-resend-result__icon--success"
-                />
-                <Icon
-                  name="alert-circle"
-                  size="base"
-                  class="verification-resend-result__icon verification-resend-result__icon--error"
-                />
-                <p aria-live="polite" data-resend-status />
+              <div class="verification-task__actions">
+                <Button href="/#join">{verificationCopy.requestLink}</Button>
               </div>
-              <form
-                action="/api/resend-verification"
-                class="verification-task__form"
-                data-resend-form
-                data-unavailable-message={resendVerificationCopy.unavailable}
-                method="post"
-              >
-                <Field
-                  controlId="resend-email"
-                  label={verificationCopy.resend.emailLabel}
-                >
-                  <Input
-                    id="resend-email"
-                    name="email"
-                    type="email"
-                    autocomplete="email"
-                    required
-                  />
-                </Field>
-                <div class="verification-task__actions verification-task__actions--form">
-                  <Button type="submit" disabled data-resend-submit>
-                    {verificationCopy.resend.submit}
-                  </Button>
-                </div>
-                <div
-                  class="cf-turnstile"
-                  data-sitekey={turnstileSiteKey}
-                  data-size="compact"
-                  data-appearance="interaction-only"
-                  data-response-field-name="turnstile_token"
-                />
-              </form>
-              <script
-                is:inline
-                src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-                async
-                defer
-              />
             </Card>
             <div class="verification-picture" aria-hidden="true">
               <span class="verification-picture__tile">
@@ -440,51 +357,19 @@ const turnstileSiteKey = getConfig().turnstileSiteKey;
     }
   }
 
-  const resendForm = document.querySelector('[data-resend-form]');
-  const resendResult = document.querySelector('[data-resend-result]');
-  const resendStatus = document.querySelector('[data-resend-status]');
-  if (
-    resendForm instanceof HTMLFormElement &&
-    resendResult instanceof HTMLElement &&
-    resendStatus instanceof HTMLElement
-  ) {
-    const resendSubmit = resendForm.querySelector('[data-resend-submit]');
-    if (resendSubmit instanceof HTMLButtonElement) {
-      // Server-rendered disabled: without JavaScript the security check
-      // cannot run, and the notice above says so (founder decision
-      // 2026-11-10).
-      resendSubmit.disabled = false;
-      resendForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (resendSubmit.disabled) return;
-        resendSubmit.disabled = true;
-        resendResult.dataset.resendResult = '';
-        resendStatus.textContent = '';
-        let tone = 'error';
-        let message = resendForm.dataset.unavailableMessage ?? '';
-        try {
-          const response = await fetch(resendForm.action, {
-            body: new FormData(resendForm),
-            method: 'POST',
-          });
-          const payload = await response.json();
-          if (response.ok && typeof payload.message === 'string') {
-            tone = 'success';
-            message = payload.message;
-          } else if (typeof payload.error?.message === 'string') {
-            message = payload.error.message;
-          }
-        } catch {
-          // The unavailable message stands.
-        }
-        resendResult.dataset.resendResult = tone;
-        resendStatus.textContent = message;
-        // A Turnstile token is single-use, so the next request needs a new one.
-        globalThis.turnstile?.reset?.();
-        resendSubmit.disabled = false;
-      });
-    }
-  }
+  window.addEventListener(
+    'load',
+    () => {
+      const form = document.querySelector('.verification-confirm');
+      if (!(form instanceof HTMLFormElement)) return;
+      const progress = form.querySelector('[data-verify-pending]');
+      if (progress instanceof HTMLElement) progress.hidden = false;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => form.requestSubmit()),
+      );
+    },
+    { once: true },
+  );
 </script>
 
 <style>
