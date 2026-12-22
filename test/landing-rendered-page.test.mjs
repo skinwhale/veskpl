@@ -356,8 +356,8 @@ test('the landing page ships only the JoinBlock island', async () => {
       (script) =>
         /\bconst nativeWidgets = (true|false);/u.exec(script.content)?.[1],
     ),
-    ['true', 'false'],
-    'one native widget initializer runs for both JoinBlocks',
+    ['true'],
+    'one native widget initializer ships for the hero’s protected form',
   );
   assert.equal(
     pageView.length,

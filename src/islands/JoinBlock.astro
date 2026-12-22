@@ -5,6 +5,7 @@ import Field from '../components/field.astro';
 import Icon from '../components/icon.astro';
 import Input from '../components/input.astro';
 import TextLink from '../components/text-link.astro';
+import NativeWidgets from './join-block-native-widgets.astro';
 import { landingCopy } from '../copy/landing.ts';
 import { joinCopy, signupFormCopy } from '../copy/join.ts';
 import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from '../copy/security.ts';
@@ -510,47 +511,11 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
   )
 }
 
-<script
-  is:inline
-  define:vars={{ nativeWidgets: variant === 'hero' && protectedForm }}
->
-  // A native form needs the security widget even with the JoinBlock script absent.
-  if (nativeWidgets)
-    window.addEventListener(
-      'load',
-      () => {
-        if (customElements.get('velskins-join-block') || !window.turnstile)
-          return;
-        for (const slot of document.querySelectorAll(
-          'velskins-join-block [data-turnstile-container]',
-        )) {
-          if (slot.closest('[hidden]')) continue;
-          const form = slot.closest('form');
-          const token = form?.querySelector('[name="turnstile_token"]');
-          window.turnstile.render(slot, {
-            sitekey: slot.closest('velskins-join-block').dataset.sitekey,
-            appearance: 'interaction-only',
-            size: 'compact',
-            'response-field': false,
-            'before-interactive-callback': () =>
-              slot.setAttribute('data-open', ''),
-            'after-interactive-callback': () =>
-              slot.removeAttribute('data-open'),
-            callback: (value) => {
-              if (token) token.value = value;
-            },
-            'expired-callback': () => {
-              if (token) token.value = '';
-            },
-            'error-callback': () => {
-              if (token) token.value = '';
-            },
-          });
-        }
-      },
-      { once: true },
-    );
-</script>
+{
+  variant === 'hero' && protectedForm && (
+    <NativeWidgets variant={variant} protectedForm={protectedForm} />
+  )
+}
 
 <script>
   import './join-block.ts';
