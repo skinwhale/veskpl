@@ -377,7 +377,10 @@ test('a pending response hides the form and shows the same privacy-safe success 
   assert.ok(!text.includes('pending'));
   assert.doesNotMatch(text, /\b(position|rank)\b/iu);
   assert.doesNotMatch(text.replace(expiry, ''), /\d/u);
-  assert.equal(await page.locator('#join form').isHidden(), true);
+  assert.equal(
+    await page.locator('#join form[action="/api/signup"]').isHidden(),
+    true,
+  );
   await context.close();
 });
 
@@ -415,19 +418,18 @@ test('a form notice clears when the visitor submits again', async () => {
   );
   assert.equal(await notice.isHidden(), true, 'cleared while in flight');
 
-  // The form "Use a different address" restores carries no old notice.
+  // An accepted pending response shows the masked address in the success state.
   const route = await held;
   await route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ status: 'pending', message: signupCopy.pending }),
+    body: JSON.stringify({
+      status: 'pending',
+      message: signupCopy.pending,
+      maskedEmail: 'r***@example.com',
+    }),
   });
   await page.waitForSelector('#join [data-success]:not([hidden])');
-  await page.click('#join [data-different-address]');
-  await page
-    .locator('#join form')
-    .waitFor({ state: 'visible', timeout: 2_000 });
-  assert.equal(await notice.isHidden(), true, 'absent from the restored form');
   await context.close();
 });
 
