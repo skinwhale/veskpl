@@ -34,13 +34,10 @@ export function createSteamOpenIdOutage(
   return {
     async fail(at: Date) {
       await outages.fail(at);
+      if (await outages.claimP2(at)) await send('P2', at, outages.releaseP2);
       const escalation = new Date(at.getTime() - steamOutageEscalationMs);
-      const p2 = await outages.claimP2(at);
-      const p1 = await outages.claimP1(at, escalation);
-      await Promise.all([
-        p2 ? send('P2', at, outages.releaseP2) : undefined,
-        p1 ? send('P1', at, outages.releaseP1) : undefined,
-      ]);
+      if (await outages.claimP1(at, escalation))
+        await send('P1', at, outages.releaseP1);
     },
     recover: outages.recover,
   };

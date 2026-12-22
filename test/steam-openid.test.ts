@@ -16,11 +16,7 @@ import {
 import { readSessionCookie } from '../src/server/session/cookie.ts';
 import { authRateWindowMs } from '../src/server/session/rate-limit.ts';
 import { hashSessionToken } from '../src/server/session/token.ts';
-import {
-  nonceLifetimeMs,
-  stateLifetimeMs,
-  steamVerificationTimeoutMs,
-} from '../src/server/steam/constants.ts';
+import { stateLifetimeMs } from '../src/server/steam/constants.ts';
 import { createSteamSignIn, steamRedirect } from '../src/server/steam/index.ts';
 import { createSteamOpenIdProvider } from '../src/server/steam/openid.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
@@ -283,30 +279,26 @@ test('a replay under concurrent verification creates one session in PostgreSQL',
   );
 });
 
-test('state passes at 14:59 and fails at 15:00, and a nonce older than five minutes fails within valid state', async (t) => {
+test('state passes at 14:59 and fails at 15:00, and a nonce passes at five minutes but fails just after', async (t) => {
   const f = await fixture(t);
   const fresh = await f.start();
   const expired = await f.start();
   const oldNonce = await f.start();
-  f.advance(stateLifetimeMs - 1_000);
+  f.advance(14 * 60_000 + 59_000);
+  const nonceIssuedAt = f.clock().getTime() - 5 * 60_000;
   assertRedirect(
-    await f.callback(
-      assertion(fresh.target!, f.clock().getTime()),
-      fresh.cookie,
-    ),
+    await f.callback(assertion(fresh.target!, nonceIssuedAt), fresh.cookie),
     '/me',
   );
+  f.advance(1);
   assertRedirect(
     await f.callback(
-      assertion(
-        oldNonce.target!,
-        f.clock().getTime() - nonceLifetimeMs - 1_000,
-      ),
+      assertion(oldNonce.target!, nonceIssuedAt),
       oldNonce.cookie,
     ),
     failure,
   );
-  f.advance(1_000);
+  f.advance(999);
   assertRedirect(
     await f.callback(
       assertion(expired.target!, f.clock().getTime()),
@@ -464,7 +456,7 @@ test('deadline, network error and non-success answers raise one P2 and one concu
     return f.callback(assertion(target!, f.clock().getTime()), cookie, address);
   };
   f.useFetch(async () => {
-    f.advance(steamVerificationTimeoutMs);
+    f.advance(5_000);
     return new Response(`ns:${ns}\nis_valid:true\n`);
   });
   assertRedirect(await callback('192.0.2.10'), unavailable);
@@ -490,7 +482,10 @@ test('deadline, network error and non-success answers raise one P2 and one concu
     ['P2', 'P1'],
   );
   for (const alert of f.alerts) assert.deepEqual(alert.detail, {});
-  f.useFetch(async () => new Response(`ns:${ns}\nis_valid:true\n`));
+  f.useFetch(async () => {
+    f.advance(4_999);
+    return new Response(`ns:${ns}\nis_valid:true\n`);
+  });
   assertRedirect(await callback('192.0.2.10'), '/me');
   f.advance(1);
   f.useFetch(async () => new Response('unexpected result'));
@@ -503,6 +498,67 @@ test('deadline, network error and non-success answers raise one P2 and one concu
     f.alerts.map(({ severity }) => severity),
     ['P2', 'P1', 'P2'],
   );
+});
+
+test('a failed P1 claim leaves P2 delivered and the P1 claim retryable', async (t) => {
+  const f = await fixture(t);
+  await f.database.owner.execute({
+    text: 'UPDATE steam_openid_outage SET observed_at = $1, started_at = $1',
+    values: [f.clock()],
+  });
+  f.advance(15 * 60_000);
+  f.useFetch(async () => new Response(null, { status: 503 }));
+  const callback = async () => {
+    const { target, cookie } = await f.start();
+    return f.callback(assertion(target!, f.clock().getTime()), cookie);
+  };
+
+  await f.database.owner.execute({
+    text: 'REVOKE UPDATE (p1_alerted_at) ON steam_openid_outage FROM velskins_app',
+  });
+  assertRedirect(await callback(), unavailable);
+  assert.deepEqual(
+    f.alerts.map(({ severity }) => severity),
+    ['P2'],
+  );
+
+  await f.database.owner.execute({
+    text: 'GRANT UPDATE (p1_alerted_at) ON steam_openid_outage TO velskins_app',
+  });
+  f.advance(1);
+  assertRedirect(await callback(), unavailable);
+  assert.deepEqual(
+    f.alerts.map(({ severity }) => severity),
+    ['P2', 'P1'],
+  );
+  assert.equal(await f.sessionCount(), 0);
+});
+
+test('Steam direct replies distinguish verified, invalid and malformed bodies', async () => {
+  const cases = [
+    [`ns:${ns}\nis_valid:true\n`, 'verified'],
+    [`ns:${ns}\r\nis_valid:false\r\n`, 'invalid'],
+    ['ns:unexpected\nis_valid:true\n', 'unavailable'],
+    [`ns:${ns}\nis_valid:unknown\n`, 'unavailable'],
+    [`ns:${ns}\nis_valid:true`, 'unavailable'],
+    [`ns:${ns}\nis_valid:true\nis_valid:false\n`, 'unavailable'],
+  ] as const;
+  for (const [body, expected] of cases) {
+    const provider = createSteamOpenIdProvider(origin, {
+      clock: () => new Date(instant),
+      fetch: async () => new Response(body),
+    });
+    const target = new URL(
+      new URL(provider.start('fixture-state')).searchParams.get(
+        'openid.return_to',
+      )!,
+    );
+    const result = await provider.verify(
+      assertion(target, instant),
+      'fixture-state',
+    );
+    assert.equal(result.kind, expected, JSON.stringify(body));
+  }
 });
 
 test('a Steam fetch that never finishes is aborted at the five-second deadline', async (t) => {
@@ -521,9 +577,9 @@ test('a Steam fetch that never finishes is aborted at the five-second deadline',
     )!,
   );
   const pending = provider.verify(assertion(target, instant), 'fixture-state');
-  t.mock.timers.tick(steamVerificationTimeoutMs - 1);
+  t.mock.timers.tick(4_999);
   assert.equal(observed.signal?.aborted, false);
   t.mock.timers.tick(1);
-  assert.deepEqual(await pending, { kind: 'unavailable' });
   assert.equal(observed.signal?.aborted, true);
+  assert.deepEqual(await pending, { kind: 'unavailable' });
 });

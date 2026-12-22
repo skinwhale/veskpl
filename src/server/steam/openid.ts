@@ -50,6 +50,12 @@ const responseSchema = z.strictObject({
   'openid.sig': z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/u),
 });
 
+const directResponseSchema = z.tuple([
+  z.literal(`ns:${namespace}`),
+  z.enum(['is_valid:true', 'is_valid:false']),
+  z.literal(''),
+]);
+
 type OpenIdVerification =
   | { readonly kind: 'invalid' }
   | { readonly kind: 'unavailable' }
@@ -176,10 +182,11 @@ export function createSteamOpenIdProvider(
           finishedAt - startedAt >= steamVerificationTimeoutMs
         )
           return { kind: 'unavailable' };
-        const positive = `ns:${namespace}\nis_valid:`;
-        const normalized = answer.replaceAll('\r\n', '\n');
-        if (normalized === `${positive}false\n`) return { kind: 'invalid' };
-        if (normalized !== `${positive}true\n`) return { kind: 'unavailable' };
+        const reply = directResponseSchema.safeParse(
+          answer.replaceAll('\r\n', '\n').split('\n'),
+        );
+        if (!reply.success) return { kind: 'unavailable' };
+        if (reply.data[1] === 'is_valid:false') return { kind: 'invalid' };
         return { kind: 'verified', steamId64: id.data, nonce, expiresAt };
       } catch {
         return { kind: 'unavailable' };

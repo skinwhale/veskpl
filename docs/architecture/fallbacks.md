@@ -20,7 +20,7 @@ The Valstara matrix's rows for signup, verification, e-mail, Turnstile, the wait
 
 | Failure | Detection | Fallback | Visitor sees | Alert |
 |---|---|---|---|---|
-| Steam OpenID unreachable or slow | Callback timeout, `check_authentication` error | No session is created. A singleton outage row claims P2 once and P1 once on a failure at or after 15 minutes. A verified Steam answer clears the outage. | "Steam sign-in is not responding. Try again in a few minutes." | P2 (P1 if 15 minutes) |
+| Steam OpenID unreachable or slow | Callback timeout, `check_authentication` error or malformed direct reply | No session is created. A singleton outage row claims P2 once and P1 once on a failure at or after 15 minutes. The request that claims P2 delivers it or releases its claim before attempting the P1 claim. A verified Steam answer clears the outage. | "Steam sign-in is not responding. Try again in a few minutes." | P2 (P1 if 15 minutes) |
 | OpenID response invalid, replayed or tampered | Verification fails, nonce seen | Rejected, logged without personal data | "We couldn't confirm your Steam sign-in. Please try again." | P3 |
 | Steam Web API unavailable (after E4-03) | Provider error | Sign-in still works; persona shown as "Signed in"; eligibility checks wait and retry (fail closed for entries) | Nothing, or "Signed in" | P3 |
 | Session store unavailable (PostgreSQL down) | Connection errors | Pages render signed-out; writes refused honestly | "We can't take sign-ins right now — try again in a few minutes." | P1 |
