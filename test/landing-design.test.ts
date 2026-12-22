@@ -143,14 +143,12 @@ const signupStateLines = {
   'signupCopy.unavailable': signupCopy.unavailable,
   'signupCopy.rateLimitedWait': signupCopy.rateLimitedWait(15),
   'signupFormCopy.successStep': signupFormCopy.successStep,
-  'signupFormCopy.differentAddress': signupFormCopy.differentAddress,
   'signupFormCopy.resendLink': signupFormCopy.resendLink,
   'resendVerificationCopy.accepted': resendVerificationCopy.accepted,
   'signupFormCopy.javaScriptRequired': signupFormCopy.javaScriptRequired,
 } as const;
-// Founder-authorised 2026-10-26: the success-panel body is 21 words. It is
-// the only exception, and only to the line budget.
-const signupStateBudgetExceptions = ['signupFormCopy.successStep'];
+// E4-02 holds every JoinBlock state line to the same word budget.
+const signupStateBudgetExceptions: readonly string[] = [];
 
 function signupStateOverBudget(exceptions: readonly string[]): string[] {
   return [
@@ -163,14 +161,13 @@ function signupStateOverBudget(exceptions: readonly string[]): string[] {
   ].map(([key]) => key);
 }
 
-test('signup state copy stays inside its budgets, with one named exception', () => {
+test('signup state copy stays inside its budgets, with no exception', () => {
   assert.deepEqual(signupStateOverBudget(signupStateBudgetExceptions), []);
 });
 
-test('the signup copy-budget exception is narrow: without it the success body fails', () => {
-  assert.deepEqual(signupStateBudgetExceptions, ['signupFormCopy.successStep']);
-  assert.equal(words(signupFormCopy.successStep), 21);
-  assert.deepEqual(signupStateOverBudget([]), ['signupFormCopy.successStep']);
+test('every signup state line meets the budget without an exception', () => {
+  assert.deepEqual(signupStateBudgetExceptions, []);
+  assert.deepEqual(signupStateOverBudget([]), []);
 });
 
 test('prize copy derives its figures from injected source values', () => {

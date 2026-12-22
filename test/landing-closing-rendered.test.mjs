@@ -402,7 +402,7 @@ function styles(page) {
       close: read('#join-close'),
       ctaHeading: read('#close-title'),
       ctaNote: read('.close__note'),
-      ctaButton: read('#join-close [data-submit]'),
+      ctaButton: read('#join-close #signup-close-steam'),
     };
   });
 }
