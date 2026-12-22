@@ -17,7 +17,11 @@ import { promisify } from 'node:util';
 
 import { emailPreviewRenderers } from '../scripts/design/email-previews.ts';
 import { siteOrigin } from '../src/server/seo.ts';
-import { partnerDigestTemplate } from '../src/server/partner/config.ts';
+import {
+  partnerDigestTemplate,
+  partnerFirstSignupTemplate,
+  partnerWelcomeTemplate,
+} from '../src/server/partner/config.ts';
 
 import {
   copyIssues,
@@ -145,18 +149,21 @@ const visible = (html: string) =>
   );
 
 test('every new and changed email renders from the seeded programme through the dispatch path, under the copy rules', async () => {
-  const { dispatchRendered, digestPreview } = await renderAuditedEmails(
-    fixture.app,
-    {
+  const { dispatchRendered, digestPreview, partnerPreviews } =
+    await renderAuditedEmails(fixture.app, {
       baseUrl,
       tokenSecret,
       actor,
-    },
-  );
+    });
   assert.deepEqual(
     [...new Set(dispatchRendered.map(({ row }) => row.template))].sort(),
     auditedTemplates
-      .filter((template) => template !== partnerDigestTemplate)
+      .filter(
+        (template) =>
+          template !== partnerDigestTemplate &&
+          template !== partnerWelcomeTemplate &&
+          template !== partnerFirstSignupTemplate,
+      )
       .sort(),
   );
   // Each audited template is on the review sheet's preview set too.
@@ -174,7 +181,11 @@ test('every new and changed email renders from the seeded programme through the 
   const legacyWelcomeReferralOrigin = 'https://valstara.com';
   const problems: string[] = [];
   const rendered = new Map<string, number>();
-  for (const { row, message } of [...dispatchRendered, digestPreview]) {
+  for (const { row, message } of [
+    ...dispatchRendered,
+    digestPreview,
+    ...partnerPreviews,
+  ]) {
     rendered.set(row.template, (rendered.get(row.template) ?? 0) + 1);
     const label = `${row.template} ${row.id}`;
     assert.ok(message.html, `${label}: an HTML part`);

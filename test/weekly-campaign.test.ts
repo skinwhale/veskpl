@@ -20,6 +20,10 @@ import {
   createPersistedSnapshotCache,
   createSharedLeaderboardSnapshotStore,
 } from '../src/server/leaderboard/persisted.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
@@ -266,39 +270,42 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
       release: 'e8-07-test',
     });
     app = createPool(appUrl.toString());
-    const eligible = randomUUID();
-    const eligible2 = randomUUID();
-    const pending = randomUUID();
-    const noConsent = randomUUID();
-    const suppressed = randomUUID();
-    for (const [id, status, consent] of [
-      [eligible, 'verified', true],
-      [eligible2, 'verified', true],
-      [pending, 'pending', false],
-      [noConsent, 'verified', false],
-      [suppressed, 'verified', true],
-    ] as const) {
-      const email = `${id}@example.test`;
-      await owner.execute({
-        text: `INSERT INTO subscriber
-          (id, email, email_normalised, email_domain, status, verified_at,
-           marketing_consent_at, marketing_consent_version, marketing_consent_source)
-          VALUES ($1, $2, $2, 'example.test', $3, $4, $5, $6, $7)`,
-        values: [
-          id,
-          email,
-          status,
-          status === 'verified' ? new Date('2026-09-30T00:00:00Z') : null,
-          consent ? new Date('2026-09-30T00:00:00Z') : null,
-          consent ? 'v1' : null,
-          consent ? 'signup' : null,
-        ],
-      });
-    }
+    const membershipInstant = new Date('2026-09-30T00:00:00Z');
+    const optedIn = { marketingOptInVersion: 'v1' };
+    const firstMember = await submitMemberEmail(
+      app,
+      membershipInstant,
+      optedIn,
+    );
+    const secondMember = await submitMemberEmail(
+      app,
+      membershipInstant,
+      optedIn,
+    );
+    const noConsent = await submitMemberEmail(app, membershipInstant);
+    const suppressedMember = await submitMemberEmail(
+      app,
+      membershipInstant,
+      optedIn,
+    );
+    await submitMemberEmail(app, membershipInstant);
+    for (const member of [
+      firstMember,
+      secondMember,
+      noConsent,
+      suppressedMember,
+    ])
+      await verifyFixtureMember(app, membershipInstant, member.token);
+    // Drain the fixture's verification mail before exercising the weekly queue.
+    await owner.execute({
+      text: "DELETE FROM email_send WHERE template = 'verification_test'",
+    });
+    const eligible = firstMember.id;
+    const eligible2 = secondMember.id;
     await owner.execute({
       text: `INSERT INTO suppression (email_normalised, reason, source)
         VALUES ($1, 'manual', 'test')`,
-      values: [`${suppressed}@example.test`],
+      values: [suppressedMember.email],
     });
 
     let now = new Date('2026-10-06T08:59:59Z');

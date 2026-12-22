@@ -108,7 +108,7 @@
   "test/infra-names.test.mjs": 1.7,
   "test/interface-primitives.test.mjs": 25.8,
   "test/ip-velocity.test.ts": 1.6,
-  "test/join-block.test.mjs": 24.3,
+  "test/join-block.test.mjs": 61.3,
   "test/landing-cache.test.ts": 0.2,
   "test/landing-catalogue-rendered.test.mjs": 40.6,
   "test/landing-closing-rendered.test.mjs": 74.4,

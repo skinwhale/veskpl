@@ -58,11 +58,14 @@ import {
 import { createVerificationService } from '../src/server/verification/service.ts';
 import {
   createPartnerFixture,
-  insertMember,
-  insertPartner,
-  insertReferral,
+  insertPartner as insertPartnerRow,
+  insertReferral as insertReferralRow,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
@@ -78,6 +81,7 @@ const weekly: PartnerDigestConfiguration = {
   minute: 0,
 };
 const note = 'A founder note for the test.';
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
 
 let fixture: PartnerFixture;
 
@@ -219,6 +223,47 @@ async function resetDigestState() {
   });
   await fixture.owner.execute({
     text: 'UPDATE partner SET nonessential_email_enabled = false',
+  });
+}
+
+async function insertPartner(
+  fixture: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1],
+) {
+  const member = await submitMemberEmail(fixture.app, membershipInstant);
+  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
+  if (options?.marketing) {
+    // The fixture starts with existing consent so the audit can isolate
+    // the digest's unsubscribe event.
+    await fixture.owner.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2,
+        marketing_consent_version = 'v1', marketing_consent_source = 'signup'
+        WHERE id = $1`,
+      values: [member.id, membershipInstant],
+    });
+  }
+  return insertPartnerRow(fixture, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
+
+async function insertReferral(
+  fixture: PartnerFixture,
+  referrerId: string,
+  options: Parameters<typeof insertReferralRow>[2],
+) {
+  const friend = await submitMemberEmail(
+    fixture.app,
+    membershipInstant,
+    options?.email === undefined ? {} : { email: options.email },
+  );
+  if (options?.state !== 'attributed')
+    await verifyFixtureMember(fixture.app, membershipInstant, friend.token);
+  return insertReferralRow(fixture, referrerId, {
+    ...options,
+    referredMember: friend,
   });
 }
 
@@ -944,8 +989,9 @@ test('the rendered digest reports the closed period from confirmed people only a
         createdAt: new Date('2028-03-10T10:00:00.000Z'),
       });
     // Waitlist: verified in April and earlier, and an unverified person.
-    await insertMember(own, { at: april(20) });
-    await insertMember(own, { status: 'pending', at: april(21) });
+    const aprilMember = await submitMemberEmail(own.app, april(20));
+    await verifyFixtureMember(own.app, april(20), aprilMember.token);
+    await submitMemberEmail(own.app, april(21));
     // Friends verify when they confirm; the rest verified in November 2026.
     for (const [friend, at] of [
       [inPeriod[0]!, april(3)],

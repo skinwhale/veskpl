@@ -227,6 +227,94 @@ async function axeViolations(page) {
   );
 }
 
+async function axeViolationsWithoutPageScripts(browser, page, theme) {
+  const url = page.url();
+  const html = await page.content();
+  const stylesheets = (page) =>
+    page.evaluate(() =>
+      Array.from(globalThis.document.styleSheets, (sheet) => [
+        sheet.href,
+        sheet.cssRules.length,
+      ]),
+    );
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    colorScheme: theme,
+  });
+  try {
+    const auditPage = await context.newPage();
+    const posts = [];
+    const failedAssets = [];
+    // Chromium assigns the fulfilled document a synthetic network address.
+    // Read its assets from the original app through the browser's request
+    // context so the audit uses the same resource bytes at the same URLs.
+    const origin = new URL(url).origin;
+    await auditPage.route(
+      (requestUrl) =>
+        requestUrl.origin === origin && requestUrl.pathname !== '/verify',
+      async (route) => {
+        const request = route.request();
+        if (
+          request.method() !== 'GET' ||
+          !['stylesheet', 'font', 'image', 'xhr'].includes(
+            request.resourceType(),
+          )
+        ) {
+          await route.continue();
+          return;
+        }
+        const response = await route.fetch();
+        if (!response.ok())
+          failedAssets.push([
+            new URL(request.url()).pathname,
+            response.status(),
+          ]);
+        await route.fulfill({ response });
+      },
+    );
+    await auditPage.route(
+      (requestUrl) => requestUrl.pathname === '/verify',
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'POST') {
+          posts.push('POST /verify');
+          await route.abort();
+        } else if (request.isNavigationRequest() && request.url() === url) {
+          await route.fulfill({
+            headers: { 'Content-Security-Policy': "script-src 'none'" },
+            contentType: 'text/html',
+            body: html,
+          });
+        } else {
+          await route.continue();
+        }
+      },
+    );
+    await auditPage.goto(url);
+    // The enabled parser treats noscript markup as text. Restore its
+    // parsed children from the captured page before measuring the manual form.
+    await auditPage.evaluate(async (html) => {
+      const parsed = new globalThis.DOMParser().parseFromString(
+        html,
+        'text/html',
+      );
+      const fallback = parsed.querySelectorAll('noscript');
+      for (const [index, element] of globalThis.document
+        .querySelectorAll('noscript')
+        .entries())
+        element.replaceChildren(...fallback[index].childNodes);
+      await globalThis.document.fonts.ready;
+    }, html);
+    assert.deepEqual(await stylesheets(auditPage), await stylesheets(page));
+    const violations = await axeViolations(auditPage);
+    assert.deepEqual(posts, [], 'axe must not send POST /verify');
+    assert.deepEqual(failedAssets, [], 'axe must load the app’s assets');
+    return violations;
+  } finally {
+    await context.close();
+  }
+}
+
 function startVerificationApp(data) {
   return startAppServer({
     label: 'Verification redesign',
@@ -530,7 +618,13 @@ test('verification states, exact figures, native actions and flags render access
             );
             if (width === 390) {
               assert.deepEqual(
-                await axeViolations(page),
+                label === 'invalid'
+                  ? await axeViolations(page)
+                  : await axeViolationsWithoutPageScripts(
+                      remote.browser,
+                      page,
+                      theme,
+                    ),
                 [],
                 label + ' axe in ' + theme,
               );

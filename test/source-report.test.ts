@@ -57,6 +57,10 @@ import {
   createPartnerFixture,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const run = promisify(execFile);
 
@@ -300,30 +304,23 @@ const ids: string[] = [];
 const emails: string[] = [];
 
 async function signup(options: Signup): Promise<string> {
-  const id = randomUUID();
-  const email = `signup-${id.slice(0, 8)}@example.test`;
+  const at = new Date(options.at);
   const status = options.status ?? 'verified';
-  await fixture.owner.execute({
-    text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
-        status, created_at, verified_at, expired_at, referral_code, utm,
-        signup_had_ref)
-      VALUES ($1, $2, lower($2), 'example.test', $3, $4,
-        CASE WHEN $3 = 'verified' THEN $4::timestamptz END,
-        CASE WHEN $3 = 'expired' THEN $4::timestamptz END,
-        CASE WHEN $3 = 'verified' THEN $5 END,
-        $6::jsonb, $7)`,
-    values: [
-      id,
-      email,
-      status,
-      new Date(options.at),
-      `V${randomUUID().replaceAll('-', '').slice(0, 11).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
-      options.utm === undefined || options.utm === null
-        ? null
-        : JSON.stringify(options.utm),
-      options.ref === true,
-    ],
-  });
+  // Preserve the raw stored tags, including deliberately malformed legacy
+  // values, so the report still has to classify and redact them.
+  const { id, email, token } = await submitMemberEmail(
+    fixture.app,
+    at,
+    {},
+    { utm: options.utm ?? null, ref: options.ref ? 'ABCD2345' : null },
+  );
+  if (status === 'verified') await verifyFixtureMember(fixture.app, at, token);
+  if (status === 'expired') {
+    await fixture.owner.execute({
+      text: "UPDATE subscriber SET status = 'expired', expired_at = $2 WHERE id = $1",
+      values: [id, at],
+    });
+  }
   ids.push(id);
   emails.push(email);
   return id;
@@ -716,12 +713,20 @@ test('the unlisted-value red path: no planted value, email address or person eve
     at: '2027-03-07T10:00:00.000Z',
     utm: { source: 'tiktok', medium: 'social', campaign: personalCampaign },
   });
-  t.after(() =>
-    fixture.owner.execute({
+  t.after(async () => {
+    await fixture.owner.execute({
+      text: 'DELETE FROM email_send WHERE subscriber_id=$1',
+      values: [plantedId],
+    });
+    await fixture.owner.execute({
+      text: 'DELETE FROM verification_token WHERE subscriber_id=$1',
+      values: [plantedId],
+    });
+    await fixture.owner.execute({
       text: 'DELETE FROM subscriber WHERE id=$1',
       values: [plantedId],
-    }),
-  );
+    });
+  });
   const report = await service().report({
     from: '2027-03-01',
     to: '2027-03-31',

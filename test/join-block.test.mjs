@@ -11,6 +11,7 @@ import { createServer as createViteServer } from 'vite';
 
 import { landingCopy } from '../src/copy/landing.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
+import { waitForBrowserReach } from '../scripts/design/full-contact-sheet.mjs';
 import {
   collectClientErrors,
   serverErrorField,
@@ -25,7 +26,7 @@ import {
   containerOwnerArguments,
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
-import { publishedPort } from './helpers/listen-port.mjs';
+import { publishedPort, reserveListenPort } from './helpers/listen-port.mjs';
 import {
   projectRoot,
   startRenderedSiteServer,
@@ -43,6 +44,7 @@ const image =
 
 let processOutput = '';
 let browserServer;
+let browserEndpoint;
 let browser;
 
 async function browserForTests() {
@@ -84,9 +86,8 @@ async function browserForTests() {
   browserServer.once('error', started.reject);
   browserServer.once('exit', () => started.reject(new Error(processOutput)));
   await started.promise;
-  browser = await connectBrowser(
-    `ws://127.0.0.1:${await publishedPort(container, 3000)}/`,
-  );
+  browserEndpoint = `ws://127.0.0.1:${await publishedPort(container, 3000)}/`;
+  browser = await connectBrowser(browserEndpoint);
   return browser;
 }
 
@@ -180,7 +181,7 @@ async function landing(
       upstream.on('error', () => outgoing.writeHead(502).end());
       incoming.pipe(upstream);
     });
-    proxy.listen(0, '0.0.0.0');
+    proxy.listen(await reserveListenPort(), '0.0.0.0');
     await once(proxy, 'listening');
     port = proxy.address().port;
     t.after(
@@ -191,6 +192,7 @@ async function landing(
     );
   }
   const origin = `http://host.docker.internal:${port}`;
+  await waitForBrowserReach(browserEndpoint, `${origin}/robots.txt`);
   if (!island)
     await context.route('**/_astro/JoinBlock.*.js', (route) => route.abort());
   await context.route('https://challenges.cloudflare.com/**', (route) =>

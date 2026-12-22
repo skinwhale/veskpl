@@ -12,15 +12,20 @@ import { getCampaignSettings } from '../../src/server/settings/index.ts';
 import type { SteamId64 } from '../../src/server/steam/openid.ts';
 import type { SignupInput } from '../../src/server/subscriber/signup.ts';
 import { createSignupService } from '../../src/server/subscriber/signup.ts';
+import { createVerificationCompletionService } from '../../src/server/verification/complete.ts';
 
 export async function submitMemberEmail(
   database: DatabasePool,
   now: Date,
   fields: Partial<
-    Pick<SignupInput, 'email' | 'agePolicy' | 'giveawayOptIn'>
+    Pick<
+      SignupInput,
+      'email' | 'agePolicy' | 'giveawayOptIn' | 'marketingOptInVersion'
+    >
   > = {},
+  capture: Parameters<typeof seedSteamMember>[2] = null,
 ) {
-  const member = await seedSteamMember(database, now);
+  const member = await seedSteamMember(database, now, capture);
   const email = fields.email ?? `${member.id}@example.test`;
   const delivered: { token?: string } = {};
   const signUp = createSignupService(database, {
@@ -42,6 +47,22 @@ export async function submitMemberEmail(
   const { token } = delivered;
   assert.ok(token, 'the e-mail step must issue a verification link');
   return { id: member.id, email, token };
+}
+
+export async function verifyFixtureMember(
+  database: DatabasePool,
+  now: Date,
+  token: string,
+) {
+  const complete = createVerificationCompletionService(database, {
+    clock: () => now,
+    // These fixtures start with an empty dispatch queue.
+    emailProducers: {
+      welcome: async () => false,
+      receipt: async () => false,
+    },
+  });
+  assert.equal((await complete(token)).outcome, 'verified');
 }
 
 export const signupFixtureSteamId = '76561198000402002' as SteamId64;

@@ -206,9 +206,13 @@ async function openLanding({
       });
     });
   if (landingHtml !== undefined)
-    await context.route(`${browserOrigin}/`, (route) =>
-      route.fulfill({ contentType: 'text/html', body: landingHtml }),
-    );
+    await context.route(`${browserOrigin}/**`, async (route) => {
+      if (new URL(route.request().url()).pathname === '/')
+        return route.fulfill({ contentType: 'text/html', body: landingHtml });
+      // Serve the assets with the fixture document so Chromium applies the
+      // same styles and runs the island at this database-free origin.
+      return route.fulfill({ response: await route.fetch() });
+    });
   const page = await context.newPage();
   await page.goto(browserOrigin);
   await page.evaluate(() => globalThis.document.fonts.ready);
