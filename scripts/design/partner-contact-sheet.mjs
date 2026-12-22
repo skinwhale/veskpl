@@ -199,7 +199,7 @@ async function main() {
         entries.push(
           sheetEntry(
             state,
-            state.post ? await server.document(state) : null,
+            state.post || state.steamId64 ? await server.document(state) : null,
             origin,
           ),
         );

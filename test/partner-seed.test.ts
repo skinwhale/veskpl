@@ -123,7 +123,7 @@ test('the seed writes every partner type and every lifecycle status', async () =
   );
 });
 
-test('the seed writes member and partner referrals by link and code, pending, voided and retroactive', async () => {
+test('the seed writes member referrals by link and code, with pending and voided edges and zero partner edges', async () => {
   const edges = await rows<{
     partner_id: string | null;
     attribution_method: string;
@@ -140,28 +140,23 @@ test('the seed writes member and partner referrals by link and code, pending, vo
   );
   const member = edges.filter((edge) => edge.partner_id === null);
   const partner = edges.filter((edge) => edge.partner_id !== null);
-  for (const [kind, set] of [
-    ['member', member],
-    ['partner', partner],
-  ] as const) {
-    assert.ok(
-      set.some((edge) => edge.attribution_method === 'link'),
-      `${kind} link`,
-    );
-    assert.ok(
-      set.some((edge) => edge.attribution_method === 'code'),
-      `${kind} code`,
-    );
-    assert.ok(
-      set.some((edge) => edge.state === 'attributed'),
-      `${kind} pending`,
-    );
-    assert.ok(
-      set.some((edge) => edge.state === 'confirmed' && edge.voided),
-      `${kind} voided`,
-    );
-  }
-  assert.ok(partner.some((edge) => edge.attribution_method === 'retroactive'));
+  assert.ok(
+    member.some((edge) => edge.attribution_method === 'link'),
+    'member link',
+  );
+  assert.ok(
+    member.some((edge) => edge.attribution_method === 'code'),
+    'member code',
+  );
+  assert.ok(
+    member.some((edge) => edge.state === 'attributed'),
+    'member pending',
+  );
+  assert.ok(
+    member.some((edge) => edge.state === 'confirmed' && edge.voided),
+    'member voided',
+  );
+  assert.deepEqual(partner, []);
   // A confirmed edge's friend is verified, and a pending one's is not.
   for (const edge of edges)
     assert.equal(
@@ -209,14 +204,18 @@ test('the seed queues the programme emails and the leaderboard snapshot', async 
     'partner_application_received',
     'partner_approved',
     'partner_rejected',
-    'partner_welcome',
-    'partner_first_signup',
     'welcome',
   ])
     assert.ok(
       templates.some((row) => row.template === template),
       `${template} queued`,
     );
+  assert.deepEqual(
+    templates.filter(({ template }) =>
+      ['partner_welcome', 'partner_first_signup'].includes(template),
+    ),
+    [],
+  );
   // Queued only: the seed sends nothing.
   assert.deepEqual([...new Set(templates.map((row) => row.state))], ['queued']);
   const snapshot = await rows<{ as_of: Date | null }>(
@@ -254,11 +253,14 @@ test('every printed link opens its own sample state', async () => {
     assert.equal(found.length, 1, path);
     return found[0]!.subscriber_id;
   }
-  const memberCounts = await rows<{ id: string; confirmed_referrals: number }>(
-    'SELECT id, confirmed_referrals FROM subscriber',
+  const memberCounts = await rows<{
+    steam_id64: string;
+    confirmed_referrals: number;
+  }>(
+    'SELECT steam_id64, confirmed_referrals FROM subscriber WHERE steam_id64 IS NOT NULL',
   );
   const countOf = new Map(
-    memberCounts.map((row) => [row.id, row.confirmed_referrals]),
+    memberCounts.map((row) => [row.steam_id64, row.confirmed_referrals]),
   );
   const expected: Record<string, number> = {
     'first-signups-no-referrals': 0,
@@ -272,13 +274,14 @@ test('every printed link opens its own sample state', async () => {
     'voided-below-threshold': 2,
     'unvoided-restored': 3,
   };
-  for (const entry of manifest.members)
-    assert.equal(
-      countOf.get(await owner(entry.path, 'status')),
-      expected[entry.key],
-      entry.key,
-    );
-  for (const entry of manifest.friends) await owner(entry.path, 'status');
+  for (const entry of manifest.members) {
+    assert.equal(entry.path, '/me', entry.key);
+    assert.equal(countOf.get(entry.steamId64), expected[entry.key], entry.key);
+  }
+  for (const entry of manifest.friends) {
+    assert.equal(entry.path, '/me', entry.key);
+    assert.ok(countOf.has(entry.steamId64), entry.key);
+  }
   for (const entry of manifest.verifyReplays) await owner(entry.path, 'verify');
   // Each linked partner's link is its partner's current dashboard link.
   for (const partner of manifest.partners) {

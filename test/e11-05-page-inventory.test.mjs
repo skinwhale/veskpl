@@ -955,32 +955,47 @@ test(
             assert.equal(response.headers.get('cache-control'), 'no-store');
             assert.equal(response.headers.get('set-cookie'), null);
           }
-          // Each path once, with whether its dashboard is paused.
-          const paused = new Map([
-            ...states.map((state) => [
-              state.redirectsTo ?? state.path,
-              state.paused ?? false,
-            ]),
-            ...manifest.verifyReplays.map((entry) => [entry.path, false]),
-          ]);
-          const paths = [...paused.keys()];
-          assert.ok(paths.length >= 30, `${paths.length} partner paths`);
+          // Each path or seeded member once; each short link keeps its probe.
+          const visits = states.map((state) => ({
+            path: state.redirectsTo ?? state.path,
+            paused: state.paused ?? false,
+            steamId64: state.steamId64,
+          }));
+          visits.push(
+            ...manifest.verifyReplays.map((entry) => ({
+              path: entry.path,
+              paused: false,
+              steamId64: undefined,
+            })),
+          );
+          assert.ok(visits.length >= 30, `${visits.length} partner paths`);
           assert.ok(
-            [...paused.values()].includes(true),
+            visits.some((visit) => visit.paused),
             'a paused dashboard is crawled',
           );
-          const observed = await inPool(paths, 4, (path) =>
-            crawl(remote.browser, origin, path, undefined, {
-              notFound: false,
-            }),
-          );
-          assert.equal(observed.length, paths.length);
+          const sessionDatabase = createPool(databaseUrl);
+          let observed;
+          try {
+            observed = await inPool(visits, 4, async ({ path, steamId64 }) => {
+              const session =
+                steamId64 === undefined
+                  ? undefined
+                  : await seedSteamSession(sessionDatabase, steamId64);
+              return crawl(remote.browser, origin, path, undefined, {
+                notFound: false,
+                sessionCookie: session?.cookie,
+              });
+            });
+          } finally {
+            await sessionDatabase.close();
+          }
+          assert.equal(observed.length, visits.length);
           for (const [index, result] of observed.entries())
             assert.ok(
               result.offOrigin.every(
                 (url) => new URL(url).hostname === turnstileHost,
               ),
-              `${paths[index]} made a third-party request beyond Turnstile`,
+              `${visits[index].path} made a third-party request beyond Turnstile`,
             );
         });
       });

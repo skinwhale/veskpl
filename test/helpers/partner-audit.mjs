@@ -17,8 +17,10 @@ import { promisify } from 'node:util';
 import { Pool } from 'pg';
 
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
+import { createPool } from '../../src/server/db/pool.ts';
 import { flagCacheTtlMilliseconds } from '../../src/server/flags/service.ts';
 import { startAppServer } from './listen-port.mjs';
+import { seedSteamSession } from './steam-member-fixture.ts';
 
 const executeFile = promisify(execFile);
 export const projectRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -193,17 +195,33 @@ export async function startPartnerAuditServer({
       );
     },
     /**
-     * The page a POST state's form answers with, posted once per server and
-     * then reused: a second application POST from the same address would
-     * meet the route's own rate limit and render a different state.
+     * Render authenticated member pages and form responses at their own
+     * URLs. Reuse each response so the audit cannot hit the form's rate limit.
      */
     document(state) {
       if (!documents.has(state.state))
-        documents.set(state.state, postDocument(state));
+        documents.set(
+          state.state,
+          state.steamId64 === undefined
+            ? postDocument(state)
+            : memberDocument(state),
+        );
       return documents.get(state.state);
     },
     dispose,
   };
+  async function memberDocument(state) {
+    const database = createPool(appUrl.toString());
+    try {
+      const { cookie } = await seedSteamSession(database, state.steamId64);
+      const response = await globalThis.fetch(`${local}${state.path}`, {
+        headers: { Cookie: cookie },
+      });
+      return { status: response.status, html: await response.text() };
+    } finally {
+      await database.close();
+    }
+  }
   async function postDocument(state) {
     const fields =
       typeof state.post.fields === 'function'
@@ -359,21 +377,21 @@ export function partnerAuditStates(manifest) {
   );
   states.push(
     {
-      // `/r/{CODE}` answers 302 to the landing page with the code captured.
+      // The partner's e-mail-only row cannot make its code live yet.
       state: 'r-code-active-creator',
       path: partner('active-creator').shortLinkPath,
       covers: '/r/[code]',
-      redirectsTo: `/?ref=${partner('active-creator').code}`,
-      protectedForms: 1,
+      redirectsTo: '/',
+      protectedForms: 0,
     },
     {
       state: 'r-code-paused-creator',
       path: partner('paused-creator').shortLinkPath,
       covers: '/r/[code]',
       redirectsTo: '/',
-      protectedForms: 1,
+      protectedForms: 0,
     },
-    { state: 'landing', path: '/', covers: '/', protectedForms: 1 },
+    { state: 'landing', path: '/', covers: '/', protectedForms: 0 },
   );
   for (const entry of manifest.verifyReplays)
     states.push({
@@ -392,7 +410,7 @@ export function partnerAuditStates(manifest) {
       state: `me-${entry.key}`,
       path: entry.path,
       covers: '/me',
-      protectedForms: 2,
+      steamId64: entry.steamId64,
     });
   states.push({ state: 'privacy', path: '/privacy', covers: '/privacy' });
   // `partners.enabled` off: the programme's paused states.
@@ -418,7 +436,7 @@ export function partnerAuditStates(manifest) {
       covers: '/r/[code]',
       redirectsTo: '/',
       flags: off,
-      protectedForms: 1,
+      protectedForms: 0,
     },
   );
   return states;
