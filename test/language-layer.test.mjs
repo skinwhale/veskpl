@@ -470,7 +470,8 @@ test(
     await db.query(
       'ALTER TABLE verification_token RENAME TO test_unavailable_verification_token',
     );
-    const outage = await me();
+    const response = await submit('/verify', { token: 'induced-render-error' });
+    const outage = { status: response.status, body: await response.text() };
     assert.equal(outage.status, 500);
     assert.equal(
       outage.body,
