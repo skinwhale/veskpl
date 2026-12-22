@@ -38,6 +38,31 @@
     "content": "<script>document.cookie = 'tracking=1';</script>\n",
     "diagnostic": "\\[cookie-storage\\]"
   },
+  "cookie-set-outside-session": {
+    "path": "src/pages/ci-cookie-set.astro",
+    "content": "---\nAstro.cookies.set('__Host-velskins_session', 'tracked');\n---\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
+  "cookie-second-name": {
+    "path": "src/server/session/ci-cookie-second.ts",
+    "content": "cookies.set('tracking', 'visitor');\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
+  "cookie-delete-outside-session": {
+    "path": "src/server/ci-cookie-delete.ts",
+    "content": "cookies.delete('__Host-velskins_session');\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
+  "cookie-astro-api": {
+    "path": "src/pages/ci-astro-cookie.astro",
+    "content": "---\nconst jar = Astro.cookies;\njar.set('tracking', 'visitor');\n---\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
+  "cookie-header": {
+    "path": "src/pages/api/ci-cookie-header.ts",
+    "content": "export const GET = () => new Response(null, { headers: { 'Set-Cookie': 'tracking=1' } });\n",
+    "diagnostic": "\\[cookie-storage\\]"
+  },
   "theme-storage-second-key": {
     "path": "src/islands/theme-toggle.ts",
     "content": "localStorage.setItem('second-theme-key', 'dark');\n",

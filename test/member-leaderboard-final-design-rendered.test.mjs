@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -10,12 +10,11 @@ import axe from 'axe-core';
 import { Pool } from 'pg';
 
 import { leaderboardCopy } from '../src/copy/leaderboard.ts';
-import { memberStatusCopy } from '../src/copy/member-status.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { attachPageSession } from './helpers/session-page.mjs';
 import { createPool } from '../src/server/db/pool.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
-import { createReferralService } from '../src/server/referral/service.ts';
-import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import {
   checkPageLayout,
@@ -77,25 +76,6 @@ let browserServer;
 let origin;
 let localOrigin;
 
-async function insertStatusToken(database, subscriberId, expiresAt) {
-  const tokenId = randomUUID();
-  const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET);
-  await database.query(
-    "INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at) VALUES ($1,$2,$3,'status',$4)",
-    [
-      tokenId,
-      subscriberId,
-      createHash('sha256').update(token).digest(),
-      expiresAt,
-    ],
-  );
-  return token;
-}
-
-// The canvas's sample members: the dashboard (four confirmed referrals,
-// five giveaway entries, marketing on), the zero state (no referrals, one
-// entry), the same dashboard with marketing off (frame 03), a member who
-// left, and an expired link.
 async function createFixture() {
   const name = 'velskins_member_final_' + randomUUID().replaceAll('-', '');
   const adminUrl = new URL(databaseUrl);
@@ -160,25 +140,13 @@ async function createFixture() {
   } finally {
     await pool.close();
   }
-  const future = new Date('2099-01-01T00:00:00Z');
-  const tokens = {
-    main: await insertStatusToken(database, ids.main, future),
-    zero: await insertStatusToken(database, ids.zero, future),
-    off: await insertStatusToken(database, ids.off, future),
-    left: await insertStatusToken(database, ids.left, future),
-    other: await insertStatusToken(database, ids.other, future),
-    expired: await insertStatusToken(
-      database,
-      ids.main,
-      new Date('2000-01-01T00:00:00Z'),
-    ),
-  };
+  const memberSession = await seedMemberSession(appUrl.toString());
   return {
     appUrl: appUrl.toString(),
     fixtureUrl: fixtureUrl.toString(),
     database,
     ids,
-    tokens,
+    memberSession,
     async setFlag(key, enabled) {
       await database.query(
         "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ($1,$2,'e11-5-11r-test') ON CONFLICT (key) DO UPDATE SET enabled=EXCLUDED.enabled",
@@ -291,19 +259,11 @@ after(async () => {
   await fixture?.dispose();
 });
 
-const mePath = (token) => `/me?t=${encodeURIComponent(token)}`;
 const scrollTimelineQuery = /\(\s*animation-timeline\s*:\s*view\(\)\s*\)/gu;
 const withoutScrollTimelines = (text) =>
   text.replace(scrollTimelineQuery, '(-x-unsupported-timeline: view())');
 
-// Opens a page in a browser context. `motion` allows motion (otherwise the
-// page is at rest, design rule 12); `share` gives the browser
-// navigator.share; `clipboard: 'ok'` a clipboard that accepts (otherwise
-// none, on this http origin, so a copy fails); `marketing` and `leaderboard`
-// answer those routes in the browser (`leaderboard: 'hang'` never answers);
-// `supported: false` renders without scroll-driven animations; `frozen`
-// stops the animation clock before the page loads; `now` fixes the page's
-// clock.
+// Open the requested page with its test clock and motion settings.
 async function openPage({
   path,
   width = 1440,
@@ -311,16 +271,13 @@ async function openPage({
   theme = 'light',
   motion = false,
   javaScriptEnabled = true,
-  share = false,
-  clipboard = null,
-  marketing = null,
+  signedIn = false,
   leaderboard = null,
   supported = true,
   frozen = false,
   now = null,
   hash = '',
   ready = null,
-  html = null,
   init = null,
 }) {
   const context = await browser.newContext({
@@ -341,43 +298,10 @@ async function openPage({
   };
   if (init !== null) await context.addInitScript(init);
   await context.route(`https://${turnstileHost}/**`, (route) => route.abort());
-  if (share)
-    await context.addInitScript(() => {
-      globalThis.shared = [];
-      globalThis.navigator.share = async (data) => {
-        globalThis.shared.push(data);
-      };
-    });
-  if (clipboard === 'ok')
-    await context.addInitScript(() => {
-      globalThis.copied = [];
-      Object.defineProperty(globalThis.navigator, 'clipboard', {
-        value: {
-          writeText: async (text) => {
-            globalThis.copied.push(text);
-          },
-        },
-      });
-    });
   const requests = [];
   await context.route(`${origin}/**`, async (route) => {
     const url = new URL(route.request().url());
     requests.push({ method: route.request().method(), path: url.pathname });
-    if (html !== null && url.pathname === '/me')
-      return route.fulfill({
-        body: html,
-        contentType: 'text/html; charset=utf-8',
-      });
-    if (url.pathname === '/api/me/marketing' && marketing !== null) {
-      const answer =
-        typeof marketing === 'function' ? await marketing(route) : marketing;
-      if (answer === undefined) return undefined;
-      return route.fulfill({
-        status: answer.status,
-        contentType: 'application/json; charset=utf-8',
-        body: JSON.stringify(answer.body),
-      });
-    }
     if (url.pathname === '/api/leaderboard' && leaderboard !== null) {
       if (leaderboard === 'hang') return new Promise(() => {});
       const answer =
@@ -392,7 +316,16 @@ async function openPage({
     // the route fulfils counts as public to Chromium's Private Network
     // Access, which would otherwise block its stylesheets and fonts on this
     // local host.
-    const response = await route.fetch();
+    const response = await route.fetch(
+      signedIn && url.pathname === '/me'
+        ? {
+            headers: {
+              ...route.request().headers(),
+              cookie: fixture.memberSession.cookie,
+            },
+          }
+        : undefined,
+    );
     const type = response.headers()['content-type'] ?? '';
     if (supported || !/text\/(?:html|css)/u.test(type))
       return route.fulfill({ response });
@@ -426,75 +359,49 @@ const leaderboardAnswers = {
 };
 
 // Open the geometry states with the controls available at each width.
-function stateOptions(board, state, width) {
-  if (board === 'Leaderboard') {
-    const ready = {
-      full: '.leaderboard-entry',
-      short: '.leaderboard-entry',
-      empty: '[data-state="empty"]',
-      loading: '[data-state="loading"]',
-      paused: '[data-leaderboard-paused]',
-      unavailable: '[data-state="unavailable"]',
-    }[state];
+function stateOptions(board, state) {
+  if (board === 'Me')
     return {
-      path: '/leaderboard',
-      leaderboard:
-        state === 'loading'
-          ? 'hang'
-          : state === 'paused'
-            ? null
-            : leaderboardAnswers[state],
-      now: sampleNow,
-      ready,
+      path: '/me',
+      signedIn: state === 'signed-in',
+      ready:
+        state === 'signed-in' ? 'form[action="/auth/sign-out"]' : 'main h1',
     };
-  }
-  const token = {
-    dashboard: fixture.tokens.main,
-    zero: fixture.tokens.zero,
-    'prefs-saved': fixture.tokens.off,
-    recovery: fixture.tokens.expired,
-    'recovery-sent': fixture.tokens.expired,
-    left: fixture.tokens.left,
-    unavailable: fixture.tokens.main,
+  const ready = {
+    full: '.leaderboard-entry',
+    short: '.leaderboard-entry',
+    empty: '[data-state="empty"]',
+    loading: '[data-state="loading"]',
+    paused: '[data-leaderboard-paused]',
+    unavailable: '[data-state="unavailable"]',
   }[state];
   return {
-    path: mePath(token),
-    share: width < 1024 && ['dashboard', 'zero', 'prefs-saved'].includes(state),
-    hash: state === 'prefs-saved' ? '#marketing-saved' : '',
-    ready: ['recovery', 'recovery-sent', 'left', 'unavailable'].includes(state)
-      ? '.member-task__card'
-      : '[data-member-dashboard]',
+    path: '/leaderboard',
+    leaderboard:
+      state === 'loading'
+        ? 'hang'
+        : state === 'paused'
+          ? null
+          : leaderboardAnswers[state],
+    now: sampleNow,
+    ready,
   };
 }
 
-// The recovery-sent state is the page a recovery POST renders. It is served
-// from that POST at the same URL, so the test never depends on a send.
-async function recoverySentHtml() {
-  const response = await globalThis.fetch(
-    `${localOrigin}${mePath(fixture.tokens.expired)}`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Origin: localOrigin,
-      },
-      body: new globalThis.URLSearchParams({
-        turnstile_token: 'member-final-turnstile-token',
-      }),
-    },
-  );
-  const html = await response.text();
-  assert.match(html, new RegExp(memberStatusCopy.recovery.sent, 'u'));
-  return html;
-}
-
 async function measureRedesign(page, { member, state }) {
+  if (member) {
+    const expected =
+      state === 'signed-in' ? securityCopy.signedIn : securityCopy.signedOut;
+    assert.equal(
+      await page.getByRole('heading', { name: expected }).count(),
+      1,
+    );
+    return checkPageLayout(page);
+  }
   return page.evaluate(
-    ({ member, state }) => {
+    ({ state }) => {
       const { document, getComputedStyle, innerWidth } = globalThis;
-      const container = document.querySelector(
-        member ? '.member-container' : '.leaderboard-container',
-      );
+      const container = document.querySelector('.leaderboard-container');
       const box = (element) => element.getBoundingClientRect();
       const root = box(container);
       const problems = [];
@@ -543,18 +450,6 @@ async function measureRedesign(page, { member, state }) {
       };
       const stack = (above, below, gap, label) =>
         close(box(below).top - box(above).bottom, gap, label + ' gap');
-      const pair = (left, right, label) => {
-        horizontal(left, 0, split ? half : width, label + ' first');
-        horizontal(
-          right,
-          split ? half + 24 : 0,
-          split ? half : width,
-          label + ' second',
-        );
-        if (split)
-          close(box(left).top, box(right).top, label + ' top alignment');
-        else stack(left, right, 24, label);
-      };
       const topGap = split ? 64 : innerWidth >= 768 ? 48 : 32;
       const softCard = (element, label) => {
         const cardStyle = getComputedStyle(element);
@@ -562,74 +457,31 @@ async function measureRedesign(page, { member, state }) {
         check(cardStyle.borderRadius === '12px', label + ' radius');
       };
 
-      if (member && container.querySelector('[data-member-dashboard]')) {
-        const card = (name) =>
-          container.querySelector('[data-member-card="' + name + '"]');
-        const status = card('status');
-        const referral = card('referral');
-        const preferences = card('preferences');
-        const data = card('data-rights');
-        const leave = card('leave');
-        horizontal(status, 0, width, 'status');
-        close(box(status).top, root.top + topGap, 'status top');
-        stack(status, referral, 24, 'status to referral');
-        pair(preferences, data, 'preferences and data rights');
-        if (split) stack(referral, preferences, 24, 'dashboard rows');
-        horizontal(leave, 0, width, 'leaving');
-        check(box(leave).top >= box(data).bottom, 'leaving follows the cards');
-        for (const element of [status, referral, preferences, data]) {
-          softCard(element, element.dataset.memberCard);
-          const rect = box(element);
-          for (const part of element.querySelectorAll(
-            'h1, h2, .member-fact, [data-early-access], .member-linkbox, .button, .member-meter, .member-reward, .member-pref, summary, .member-data-links a',
-          )) {
-            if (!part.getClientRects().length) continue;
-            check(
-              box(part).left >= rect.left - 1 &&
-                box(part).right <= rect.right + 1,
-              element.dataset.memberCard + ' contains ' + part.className,
-            );
-          }
-        }
-      } else if (member) {
-        const task = container.querySelector('.member-task__card');
-        const tile = task.querySelector('.member-task__head .member-tile');
-        horizontal(task, 0, split ? half : Math.min(width, 640), 'task card');
-        close(box(task).top, root.top + topGap, 'task top');
-        close(
-          box(tile).left,
-          box(heading).left,
-          'task tile and heading alignment',
-        );
-        stack(tile, heading, 16, 'task tile to heading');
-        softCard(task, 'task card');
-      } else {
-        const intro = container.querySelector('.leaderboard-intro');
-        const board = container.querySelector('.leaderboard-board');
-        const aside = container.querySelector('.leaderboard-aside');
-        horizontal(intro, 0, Math.min(split ? half : width, 640), 'intro');
-        close(box(intro).top, root.top + topGap, 'leaderboard intro top');
-        horizontal(board, split ? half + 24 : 0, split ? half : width, 'board');
-        if (split) close(box(board).top, box(intro).top, 'board top alignment');
-        else stack(intro, board, 24, 'intro to board');
-        softCard(board, 'leaderboard');
-        if (state !== 'paused') {
-          horizontal(aside, 0, split ? half : width, 'side panels');
-          stack(split ? intro : board, aside, 24, 'side panel position');
-          const panels = [...aside.children];
-          for (const panel of panels) softCard(panel, 'side panel');
-          stack(panels[0], panels[1], 24, 'side panels');
-        }
-        for (const row of board.querySelectorAll('.leaderboard-row')) {
-          if (!row.getClientRects().length) continue;
-          close(box(row).left, box(board).left, 'row left edge');
-          close(box(row).right, box(board).right, 'row right edge');
-          check(box(row).height >= 64, 'row height');
-        }
+      const intro = container.querySelector('.leaderboard-intro');
+      const board = container.querySelector('.leaderboard-board');
+      const aside = container.querySelector('.leaderboard-aside');
+      horizontal(intro, 0, Math.min(split ? half : width, 640), 'intro');
+      close(box(intro).top, root.top + topGap, 'leaderboard intro top');
+      horizontal(board, split ? half + 24 : 0, split ? half : width, 'board');
+      if (split) close(box(board).top, box(intro).top, 'board top alignment');
+      else stack(intro, board, 24, 'intro to board');
+      softCard(board, 'leaderboard');
+      if (state !== 'paused') {
+        horizontal(aside, 0, split ? half : width, 'side panels');
+        stack(split ? intro : board, aside, 24, 'side panel position');
+        const panels = [...aside.children];
+        for (const panel of panels) softCard(panel, 'side panel');
+        stack(panels[0], panels[1], 24, 'side panels');
+      }
+      for (const row of board.querySelectorAll('.leaderboard-row')) {
+        if (!row.getClientRects().length) continue;
+        close(box(row).left, box(board).left, 'row left edge');
+        close(box(row).right, box(board).right, 'row right edge');
+        check(box(row).height >= 64, 'row height');
       }
       return problems;
     },
-    { member, state },
+    { state },
   );
 }
 
@@ -638,10 +490,9 @@ async function measureStates(boardStates, issues) {
     for (const width of [1440, 1024, 820, 768, 390])
       for (const theme of designThemes) {
         const { context, page } = await openPage({
-          ...stateOptions(board, state, width),
+          ...stateOptions(board, state),
           width,
           theme,
-          html: state === 'recovery-sent' ? await recoverySentHtml() : null,
         });
         try {
           for (const problem of await measureRedesign(page, {
@@ -661,14 +512,7 @@ test('every /me and /leaderboard state uses the redesign geometry and styles in 
   const issues = [];
   await measureStates(
     [
-      ...[
-        'dashboard',
-        'zero',
-        'prefs-saved',
-        'recovery',
-        'recovery-sent',
-        'left',
-      ].map((state) => ['Me', state]),
+      ...['signed-in', 'signed-out'].map((state) => ['Me', state]),
       ...['full', 'short', 'empty', 'loading', 'unavailable'].map((state) => [
         'Leaderboard',
         state,
@@ -681,7 +525,7 @@ test('every /me and /leaderboard state uses the redesign geometry and styles in 
   try {
     await measureStates(
       [
-        ['Me', 'unavailable'],
+        ['Me', 'signed-in'],
         ['Leaderboard', 'paused'],
       ],
       issues,
@@ -693,379 +537,58 @@ test('every /me and /leaderboard state uses the redesign geometry and styles in 
   assert.deepEqual(issues, []);
 });
 
-test('/me renders only the bearer’s data, every fact from the shared status computation, in today’s field order', async () => {
-  const statusPool = createPool(fixture.fixtureUrl);
-  let mainStatus;
-  let zeroStatus;
+test('/me shows the session and keeps the fixture subscriber’s data private', async () => {
+  const { page, context } = await openPage(stateOptions('Me', 'signed-in'));
   try {
-    const referrals = createReferralService(statusPool);
-    mainStatus = await referrals.status(fixture.ids.main);
-    zeroStatus = await referrals.status(fixture.ids.zero);
-  } finally {
-    await statusPool.close();
-  }
-  for (const [token, status] of [
-    [fixture.tokens.main, mainStatus],
-    [fixture.tokens.zero, zeroStatus],
-  ]) {
-    const { context, page } = await openPage({
-      path: mePath(token),
-      ready: '[data-member-dashboard]',
-    });
-    try {
-      const view = presentReferralStatus(status);
-      const byKey = new Map(view.fields.map((field) => [field.key, field]));
-      const keys = [
-        'subscriberStatus',
-        'ownRank',
-        'confirmedReferrals',
-        ...(status.giveawayEntries > 0 ? ['giveawayEntries'] : []),
-      ];
-      // Every fact sits on the status card (E11.5-11r decision 1).
-      assert.deepEqual(
-        await page
-          .locator('[data-member-card="status"] [data-member-field]')
-          .evaluateAll((facts) =>
-            facts.map((fact) => [
-              fact.getAttribute('data-member-field'),
-              fact.querySelector('dt').textContent.trim(),
-              fact.querySelector('data')?.getAttribute('value') ??
-                fact.querySelector('dd').textContent.trim(),
-            ]),
-          ),
-        keys.map((key) => [key, byKey.get(key).label, byKey.get(key).value]),
-      );
-      assert.equal(
-        await page.locator('[data-member-field]').count(),
-        keys.length,
-      );
-      assert.equal(
-        await page
-          .locator('[data-referral-link]')
-          .getAttribute('data-referral-url'),
-        status.referralLink,
-      );
-      const html = await page.content();
-      for (const other of [
-        'PTHER2345678',
-        fixture.ids.other,
-        'member-final-other@example.test',
-        ...(token === fixture.tokens.main
-          ? ['ZERX23456789', fixture.ids.main, 'member-final-main@example.test']
-          : ['K7QX2MPR9AZB', fixture.ids.zero]),
-      ])
-        assert.ok(!html.includes(other), other);
-    } finally {
-      await context.close();
-    }
-  }
-  // A member with no entries shows no entries fact.
-  await fixture.database.query(
-    'UPDATE giveaway_entry SET voided_at = CURRENT_TIMESTAMP WHERE subscriber_id = $1',
-    [fixture.ids.other],
-  );
-  const otherHtml = await (
-    await globalThis.fetch(`${localOrigin}${mePath(fixture.tokens.other)}`)
-  ).text();
-  assert.doesNotMatch(otherHtml, /data-member-field="giveawayEntries"/u);
-  assert.doesNotMatch(otherHtml, /data-member-field="tier"/u);
-});
-
-test('the marketing switch is still the Turnstile form on the existing route, and only the current label is in the page', async () => {
-  for (const [token, on] of [
-    [fixture.tokens.main, true],
-    [fixture.tokens.off, false],
-  ]) {
-    const html = await (
-      await globalThis.fetch(`${localOrigin}${mePath(token)}`)
-    ).text();
-    const current = on
-      ? memberStatusCopy.marketing.turnOff
-      : memberStatusCopy.marketing.turnOn;
-    const other = on
-      ? memberStatusCopy.marketing.turnOn
-      : memberStatusCopy.marketing.turnOff;
-    assert.ok(html.includes(current));
-    assert.ok(!html.includes(other), other);
-    const form = html.match(
-      /<form[^>]+action="\/api\/me\/marketing"[\s\S]*?<\/form>/u,
-    )?.[0];
-    assert.ok(form);
-    assert.match(form, /method="post"/u);
-    assert.match(form, /name="t" type="hidden"/u);
-    assert.match(
-      form,
-      /class="cf-turnstile"[^>]*data-appearance="interaction-only"[^>]*data-response-field-name="turnstile_token"/u,
-    );
-    assert.equal((form.match(/<button\b/gu) ?? []).length, 1);
-    const button = form.match(/<button\b[^>]*>/u)[0];
-    assert.match(button, /type="submit"/u);
-    assert.match(button, /name="marketing"/u);
-    assert.match(button, new RegExp(`value="${on ? 'off' : 'on'}"`, 'u'));
-    assert.match(button, /role="switch"/u);
-    assert.match(button, new RegExp(`aria-checked="${on}"`, 'u'));
-  }
-  // The leave and recovery forms' Turnstile widgets render only when the
-  // check needs interaction too (E11.5-11r decision 6).
-  const mainHtml = await (
-    await globalThis.fetch(`${localOrigin}${mePath(fixture.tokens.main)}`)
-  ).text();
-  const recoveryHtml = await (
-    await globalThis.fetch(`${localOrigin}${mePath(fixture.tokens.expired)}`)
-  ).text();
-  for (const html of [mainHtml, recoveryHtml])
-    for (const widget of html.match(/<div class="cf-turnstile"[^>]*>/gu))
-      assert.match(widget, /data-appearance="interaction-only"/u);
-  assert.equal((mainHtml.match(/<div class="cf-turnstile"/gu) ?? []).length, 2);
-});
-
-test('the switch posts the same fields, reloads with #marketing-saved on success and shows the saved notice, and an error puts it back', async () => {
-  let release;
-  const held = new Promise((resolve) => {
-    release = resolve;
-  });
-  const posted = [];
-  const { context, page, requests } = await openPage({
-    path: mePath(fixture.tokens.main),
-    motion: true,
-    ready: '[data-member-dashboard]',
-    marketing: async (route) => {
-      posted.push(route.request().postDataBuffer()?.toString() ?? '');
-      await held;
-      return {
-        status: 200,
-        body: { status: 'accepted', message: memberStatusCopy.marketing.saved },
-      };
-    },
-  });
-  try {
-    await page.evaluate(() => {
-      const field = globalThis.document.querySelector(
-        '[data-marketing-form] [name="turnstile_token"]',
-      );
-      if (field === null) {
-        const input = globalThis.document.createElement('input');
-        input.type = 'hidden';
-        input.name = 'turnstile_token';
-        input.value = 'switch-test-token';
-        globalThis.document
-          .querySelector('[data-marketing-form] .cf-turnstile')
-          .append(input);
-      }
-    });
-    const toggle = page.locator('[data-marketing-switch]');
-    const knob = page.locator('.member-switch__knob');
-    const rest = await knob.evaluate(
-      (element) => globalThis.getComputedStyle(element).transform,
-    );
-    await toggle.click();
-    // While the request is in flight the knob slides to Off over
-    // --duration-base (200ms) and the word cross-fades over --duration-fast
-    // (150ms).
-    await page.waitForFunction(
-      () =>
-        globalThis.document.querySelector('[data-marketing-switch]').dataset
-          .switchState === 'off',
-    );
-    const pending = await page.evaluate(() => {
-      const { document, getComputedStyle } = globalThis;
-      const knobStyle = getComputedStyle(
-        document.querySelector('.member-switch__knob'),
-      );
-      const words = document.querySelector('[data-marketing-words]');
-      return {
-        checked: document
-          .querySelector('[data-marketing-switch]')
-          .getAttribute('aria-checked'),
-        knob: [knobStyle.transitionProperty, knobStyle.transitionDuration],
-        word: getComputedStyle(words.querySelector('[data-marketing-state]'))
-          .transitionDuration,
-        next: words.querySelector('.member-switch__word--next')?.textContent,
-        nextHidden: words.getAttribute('aria-hidden'),
-      };
-    });
-    assert.equal(pending.checked, 'false');
-    assert.match(pending.knob[0], /transform/u);
-    assert.equal(pending.knob[1].split(',')[0].trim(), '0.2s');
-    assert.equal(pending.word, '0.15s');
-    assert.equal(pending.next, memberStatusCopy.marketing.disabled);
-    assert.equal(pending.nextHidden, 'true');
-    await page.waitForTimeout(250);
-    assert.notEqual(
-      await knob.evaluate(
-        (element) => globalThis.getComputedStyle(element).transform,
-      ),
-      rest,
-    );
-    // The request is the existing one.
-    assert.equal(posted.length, 1);
-    const fields = new globalThis.URLSearchParams(
-      posted[0].includes('Content-Disposition')
-        ? [...posted[0].matchAll(/name="([^"]+)"\r\n\r\n([^\r]*)/gu)].map(
-            ([, key, value]) => [key, value],
-          )
-        : posted[0],
-    );
-    assert.equal(fields.get('marketing'), 'off');
-    assert.equal(fields.get('t'), fixture.tokens.main);
-    assert.equal(fields.get('turnstile_token'), 'switch-test-token');
-    // Success reloads, and the reloaded page shows the route's saved message,
-    // focuses it and drops the fragment.
-    const reloaded = page.waitForEvent('load');
-    release();
-    await reloaded;
-    await page
-      .locator('[data-marketing-result][data-result="success"]')
-      .waitFor();
     assert.equal(
-      (await page.locator('[data-marketing-status]').textContent()).trim(),
-      memberStatusCopy.marketing.saved,
+      await page.getByRole('heading', { name: securityCopy.signedIn }).count(),
+      1,
     );
+    assert.equal(await page.locator('input[name="csrf"]').count(), 1);
     assert.equal(
-      await page.evaluate(() =>
-        globalThis.document.activeElement?.hasAttribute(
-          'data-marketing-result',
-        ),
-      ),
-      true,
+      await page
+        .locator(
+          '[data-member-card], [data-referral-link], [data-marketing-switch]',
+        )
+        .count(),
+      0,
     );
-    assert.equal(await page.evaluate(() => globalThis.location.hash), '');
-    assert.equal(
-      requests.filter(({ path }) => path === '/me').length,
-      2,
-      'one load and one reload',
+    const body = await page.content();
+    for (const id of Object.values(fixture.ids)) assert.ok(!body.includes(id));
+    assert.doesNotMatch(
+      body,
+      /member-final-[a-z]+@example\.test|K7QX2MPR9AZB|PTHER2345678/u,
     );
   } finally {
     await context.close();
   }
-
-  // An error: the switch returns, the route's message shows, no reload.
-  for (const answer of [
-    {
-      status: 400,
-      body: {
-        error: {
-          code: 'challenge_failed',
-          message: memberStatusCopy.marketing.challengeFailed,
-        },
-      },
-    },
-    {
-      status: 429,
-      body: {
-        error: {
-          code: 'rate_limited',
-          message: memberStatusCopy.marketing.rateLimited,
-        },
-      },
-    },
-  ]) {
-    const errored = await openPage({
-      path: mePath(fixture.tokens.main),
-      ready: '[data-member-dashboard]',
-      marketing: answer,
-    });
-    try {
-      await errored.page.locator('[data-marketing-switch]').click();
-      await errored.page
-        .locator('[data-marketing-result][data-result="error"]')
-        .waitFor();
-      assert.equal(
-        (
-          await errored.page.locator('[data-marketing-status]').textContent()
-        ).trim(),
-        answer.body.error.message,
-      );
-      assert.equal(
-        await errored.page
-          .locator('[data-marketing-switch]')
-          .getAttribute('data-switch-state'),
-        'on',
-      );
-      assert.equal(
-        await errored.page
-          .locator('[data-marketing-switch]')
-          .getAttribute('aria-checked'),
-        'true',
-      );
-      assert.equal(
-        errored.requests.filter(({ path }) => path === '/me').length,
-        1,
-      );
-    } finally {
-      await errored.context.close();
-    }
-  }
 });
 
-test('Copy referral link behaves as on /verify: it cross-fades to the copied line, announces it and returns; a refused copy selects the link', async () => {
-  const copied = await openPage({
-    path: mePath(fixture.tokens.main),
-    motion: true,
-    clipboard: 'ok',
-    ready: '[data-member-dashboard]',
-  });
-  try {
-    const { page } = copied;
-    await page.clock.install();
-    await page.locator('[data-copy-referral]').click();
-    await page
-      .locator('[data-copy-referral][data-copy-state="copied"]')
-      .waitFor();
-    assert.deepEqual(await page.evaluate(() => globalThis.copied), [
-      await page
-        .locator('[data-referral-link]')
-        .getAttribute('data-referral-url'),
-    ]);
-    assert.equal(
-      await page.locator('[data-copy-status]').textContent(),
-      memberStatusCopy.referral.copied,
-    );
-    // Announced, not shown: the visible confirmation is the button's label.
-    assert.notEqual(
-      await page
-        .locator('[data-copy-result]')
-        .evaluate((element) => globalThis.getComputedStyle(element).clipPath),
-      'none',
-    );
-    assert.equal(
-      await page
-        .locator('.member-copy__face--done')
-        .evaluate(
-          (element) => globalThis.getComputedStyle(element).transitionDuration,
-        ),
-      '0.15s',
-    );
-    await page.clock.runFor(2_100);
-    await page.waitForFunction(
-      () =>
-        globalThis.document.querySelector('[data-copy-referral]').dataset
-          .copyState === '',
-    );
-    assert.equal(await page.locator('[data-copy-status]').textContent(), '');
-  } finally {
-    await copied.context.close();
-  }
-  const refused = await openPage({
-    path: mePath(fixture.tokens.main),
-    ready: '[data-member-dashboard]',
-  });
-  try {
-    const { page } = refused;
-    await page.locator('[data-copy-referral]').click();
-    await page.getByText(memberStatusCopy.referral.copyFailed).waitFor();
-    assert.equal(
-      await page.locator('[data-referral-link]').getAttribute('data-selected'),
-      'true',
-    );
-    assert.equal(
-      await page.evaluate(() => globalThis.getSelection().toString()),
-      await page
-        .locator('[data-referral-link]')
-        .getAttribute('data-referral-url'),
-    );
-  } finally {
-    await refused.context.close();
+test('the marketing route refuses a session without a member and leaves the database unchanged', async () => {
+  const rows = async () =>
+    (
+      await fixture.database.query(
+        'SELECT id, marketing_consent_version FROM subscriber ORDER BY id',
+      )
+    ).rows;
+  const before = await rows();
+  for (const marketing of ['on', 'off']) {
+    const response = await globalThis.fetch(localOrigin + '/api/me/marketing', {
+      method: 'POST',
+      headers: { Origin: localOrigin, Cookie: fixture.memberSession.cookie },
+      body: new globalThis.URLSearchParams({
+        csrf: fixture.memberSession.csrf,
+        marketing,
+      }),
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), {
+      error: {
+        code: 'session_required',
+        message: securityCopy.sessionRequired,
+      },
+    });
+    assert.deepEqual(await rows(), before);
   }
 });
 
@@ -1180,67 +703,37 @@ test('the leaderboard is still the third island, and a paused poll swaps the who
   }
 });
 
-test('the status card enters within 600ms', async () => {
+test('the session page has no entrance animation before sign-out', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openPage({
-      path: mePath(fixture.tokens.main),
+      ...stateOptions('Me', 'signed-in'),
       width,
       motion: true,
       frozen: true,
-      ready: '[data-member-dashboard]',
     });
     try {
-      const motion = await page.evaluate(() => {
-        const { document, getComputedStyle } = globalThis;
-        const entering = [...document.querySelectorAll('[data-enter]')].map(
-          (element) => {
-            const [animation] = element.getAnimations();
-            return [
-              element.matches('.member-head')
-                ? 'heading'
-                : element.matches('.member-facts')
-                  ? 'facts'
-                  : element.tagName,
-              element.getAttribute('data-enter'),
-              getComputedStyle(element)
-                .getPropertyValue('--enter-index')
-                .trim(),
-              animation?.animationName,
-              Math.round(animation.effect.getComputedTiming().endTime),
-            ];
-          },
-        );
-        return {
-          entering,
-          reveals: document.querySelectorAll('[data-reveal]').length,
-          leave: document
-            .querySelector('[data-member-card="leave"]')
-            .getAnimations({ subtree: true }).length,
-        };
-      });
-      assert.deepEqual(
-        motion.entering.map((entry) => entry.slice(0, 4)),
-        [
-          ['heading', 'shift', '0', 'motion-enter-shift'],
-          ['facts', 'shift', '1', 'motion-enter-shift'],
-        ],
+      assert.equal(
+        await page.locator('main [data-enter], main [data-reveal]').count(),
+        0,
       );
-      assert.ok(motion.entering.every((entry) => entry[4] <= 600));
-      assert.equal(motion.reveals, 0);
-      assert.equal(motion.leave, 0, 'leaving has no motion');
+      assert.equal(
+        await page
+          .locator('form[action="/auth/sign-out"]')
+          .evaluate((form) => form.getAnimations({ subtree: true }).length),
+        0,
+      );
     } finally {
       await context.close();
     }
   }
 });
 
-test('the cards are at rest at 70% of the viewport height and at the page end at every design width', async () => {
+test('the session card is at rest at 70% of the viewport height and at the page end at every design width', async () => {
   for (const width of designWidths) {
     const { context, page } = await openPage({
-      path: mePath(fixture.tokens.main),
+      ...stateOptions('Me', 'signed-in'),
       width,
       motion: true,
-      ready: '[data-member-dashboard]',
     });
     try {
       const issues = await page.evaluate(async () => {
@@ -1259,13 +752,8 @@ test('the cards are at rest at 70% of the viewport height and at the page end at
           )
             problems.push(`${element.className} ${where}`);
         };
-        const cards = ['referral', 'preferences', 'data-rights'].map((name) => {
-          const card = document.querySelector(
-            '[data-member-card="' + name + '"]',
-          );
-          if (card === null) throw new Error('Missing member card: ' + name);
-          return card;
-        });
+        const cards = [...document.querySelectorAll('main .card')];
+        if (cards.length !== 1) throw new Error('Missing session card');
         for (const element of cards) {
           const top = element.getBoundingClientRect().top + globalThis.scrollY;
           globalThis.scrollTo({
@@ -1295,11 +783,9 @@ test('the cards are at rest at 70% of the viewport height and at the page end at
 test('focus is never mid-motion: a keyboard walk through /me during its entrance', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openPage({
-      path: mePath(fixture.tokens.main),
+      ...stateOptions('Me', 'signed-in'),
       width,
       motion: true,
-      share: true,
-      ready: '[data-member-dashboard]',
     });
     try {
       const issues = [];
@@ -1350,7 +836,7 @@ test('under reduced motion nothing moves on /me or /leaderboard, and without scr
         );
     });
   const pages = [
-    { path: mePath(fixture.tokens.main), ready: '[data-member-dashboard]' },
+    stateOptions('Me', 'signed-in'),
     {
       path: '/leaderboard',
       leaderboard: leaderboardAnswers.full,
@@ -1387,13 +873,10 @@ test('under reduced motion nothing moves on /me or /leaderboard, and without scr
           ),
           [],
         );
-        // Turning the switch under reduced motion moves nothing.
-        if (options.path.startsWith('/me')) {
-          await reduced.page.evaluate(() => {
-            globalThis.document.querySelector(
-              '[data-marketing-switch]',
-            ).dataset.switchState = 'off';
-          });
+        if (options.path === '/me') {
+          await reduced.page
+            .getByRole('button', { name: securityCopy.signOut })
+            .focus();
           assert.equal(
             await reduced.page.evaluate(
               () => globalThis.document.getAnimations().length,
@@ -1461,71 +944,8 @@ async function axeViolations(page) {
 // Every state of both pages, as the user reaches it.
 function everyState() {
   return [
-    [
-      'me-dashboard',
-      { path: mePath(fixture.tokens.main), ready: '[data-member-dashboard]' },
-    ],
-    [
-      'me-zero',
-      { path: mePath(fixture.tokens.zero), ready: '[data-member-dashboard]' },
-    ],
-    [
-      'me-saved',
-      {
-        path: mePath(fixture.tokens.off),
-        hash: '#marketing-saved',
-        ready: '[data-marketing-result][data-result="success"]',
-      },
-    ],
-    [
-      'me-marketing-error',
-      {
-        path: mePath(fixture.tokens.main),
-        ready: '[data-member-dashboard]',
-        marketing: {
-          status: 503,
-          body: {
-            error: {
-              code: 'unavailable',
-              message: memberStatusCopy.marketing.unavailable,
-            },
-          },
-        },
-        after: async (page) => {
-          await page.locator('[data-marketing-switch]').click();
-          await page
-            .locator('[data-marketing-result][data-result="error"]')
-            .waitFor();
-        },
-      },
-    ],
-    [
-      'me-copy-failed',
-      {
-        path: mePath(fixture.tokens.main),
-        ready: '[data-member-dashboard]',
-        after: async (page) => {
-          await page.locator('[data-copy-referral]').click();
-          await page.locator('[data-copy-result="failed"]').waitFor();
-        },
-      },
-    ],
-    [
-      'me-share',
-      {
-        path: mePath(fixture.tokens.main),
-        share: true,
-        ready: '.member-native-share',
-      },
-    ],
-    [
-      'me-recovery',
-      { path: mePath(fixture.tokens.expired), ready: '.member-task__card' },
-    ],
-    [
-      'me-left',
-      { path: mePath(fixture.tokens.left), ready: '.member-task__card' },
-    ],
+    ['me-signed-in', stateOptions('Me', 'signed-in')],
+    ['me-signed-out', stateOptions('Me', 'signed-out')],
     [
       'lb-full',
       {
@@ -1570,7 +990,6 @@ function everyState() {
 }
 
 const flagOffStates = [
-  ['me-unavailable', { path: '', ready: '[data-member-state="disabled"]' }],
   ['lb-paused', { path: '/leaderboard', ready: '[data-leaderboard-paused]' }],
 ];
 
@@ -1581,10 +1000,8 @@ async function checkEveryState(states, { layout, axeCheck }) {
       for (const [label, { after, ...options }] of states) {
         const { context, page } = await openPage({
           ...options,
-          path: options.path || mePath(fixture.tokens.main),
           width,
           theme,
-          html: label === 'me-recovery-sent' ? await recoverySentHtml() : null,
         });
         try {
           if (after) await after(page);
@@ -1606,13 +1023,7 @@ async function checkEveryState(states, { layout, axeCheck }) {
 test('/me and /leaderboard stay in the enforced layout-check set, and every state passes the layout checks at every design width in both themes', async () => {
   assert.ok(enforcedPages.includes('/me'));
   assert.ok(enforcedPages.includes('/leaderboard'));
-  const states = [
-    ...everyState(),
-    [
-      'me-recovery-sent',
-      { path: mePath(fixture.tokens.expired), ready: '.member-task__card' },
-    ],
-  ];
+  const states = everyState();
   const issues = await checkEveryState(states, { layout: true });
   await fixture.setFlag('member.dashboard', false);
   await fixture.setFlag('leaderboard.public', false);
@@ -1626,13 +1037,7 @@ test('/me and /leaderboard stay in the enforced layout-check set, and every stat
 });
 
 test('every /me and /leaderboard state passes WCAG axe in both themes', async () => {
-  const states = [
-    ...everyState(),
-    [
-      'me-recovery-sent',
-      { path: mePath(fixture.tokens.expired), ready: '.member-task__card' },
-    ],
-  ];
+  const states = everyState();
   const issues = await checkEveryState(states, { axeCheck: true });
   await fixture.setFlag('member.dashboard', false);
   await fixture.setFlag('leaderboard.public', false);
@@ -1647,7 +1052,7 @@ test('every /me and /leaderboard state passes WCAG axe in both themes', async ()
 
 test('both pages load nothing off-origin beyond the existing Turnstile script, set no cookie and write no storage', async () => {
   for (const options of [
-    { path: mePath(fixture.tokens.main), ready: '[data-member-dashboard]' },
+    stateOptions('Me', 'signed-in'),
     {
       path: '/leaderboard',
       ready: 'valstara-leaderboard:not([data-state="loading"])',
@@ -1664,6 +1069,13 @@ test('both pages load nothing off-origin beyond the existing Turnstile script, s
       if (url.protocol.startsWith('http')) hosts.push(url.host);
     });
     try {
+      if (options.signedIn)
+        await attachPageSession(
+          page,
+          origin,
+          localOrigin,
+          fixture.memberSession.cookie,
+        );
       await page.goto(`${origin}${options.path}`);
       await page.locator(options.ready).first().waitFor();
       assert.ok(

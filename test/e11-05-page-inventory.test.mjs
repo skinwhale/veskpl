@@ -12,6 +12,8 @@ import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { inPool } from './helpers/rendered-site.mjs';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { securityCopy } from '../src/copy/security.ts';
 import {
   partnerAuditStates,
   runPartnerSeed,
@@ -42,7 +44,7 @@ const notFoundPaths = new Set([
   '/not-a-page',
   '/giveaway/rules/not-a-version',
 ]);
-const inducedServerErrorPath = '/me?t=induced-render-error';
+const inducedServerErrorPath = '/verify';
 const unreachableDatabaseUrl =
   'postgresql://velskins_app:unreachable@127.0.0.1:1/velskins_unreachable';
 const protectedPages = new Set([
@@ -64,11 +66,7 @@ function expectedProtectedFormCount(url) {
   if (url.pathname === '/partners/apply')
     return url.searchParams.has('token') ? 0 : 1;
   if (url.pathname === '/verify') return url.searchParams.has('token') ? 0 : 1;
-  if (url.pathname === '/me') {
-    return url.searchParams.has('t') && url.searchParams.get('t') !== 'invalid'
-      ? 2
-      : 1;
-  }
+  if (url.pathname === '/me') return 0;
   if (url.pathname === '/giveaway/award') {
     return url.searchParams.has('award') &&
       url.searchParams.get('award') !== 'invalid'
@@ -344,7 +342,11 @@ async function crawl(
   origin,
   path,
   storageMutation,
-  { serverError = false, notFound = notFoundPaths.has(path) } = {},
+  {
+    serverError = false,
+    notFound = notFoundPaths.has(path),
+    sessionCookie,
+  } = {},
 ) {
   const pageUrl = new URL(`http://valstara.test${path}`);
   const pathname = pageUrl.pathname;
@@ -465,9 +467,20 @@ async function crawl(
         }
         return;
       }
-      const response = await globalThis.fetch(
-        `${origin}${url.pathname}${url.search}`,
-      );
+      const requestUrl = `${origin}${url.pathname}${url.search}`;
+      const options =
+        serverError && url.href === pageUrl.href
+          ? {
+              method: 'POST',
+              headers: { Origin: origin },
+              body: new globalThis.URLSearchParams({
+                token: 'induced-render-error',
+              }),
+            }
+          : sessionCookie === undefined
+            ? undefined
+            : { headers: { Cookie: sessionCookie } };
+      const response = await globalThis.fetch(requestUrl, options);
       await route.fulfill({
         status: response.status,
         headers: Object.fromEntries(
@@ -651,15 +664,10 @@ async function crawl(
         `${path} must carry its purpose-bound token`,
       );
     }
-    if (
-      !serverError &&
-      pathname === '/me' &&
-      query.has('t') &&
-      query.get('t') !== 'invalid'
-    ) {
+    if (!serverError && pathname === '/me' && sessionCookie !== undefined) {
       assert.ok(
-        html.includes('data-member-dashboard'),
-        `${path} must render the own-bearer view`,
+        html.includes(securityCopy.signedIn) && html.includes('/auth/sign-out'),
+        `${path} must render the session view`,
       );
     }
     if (
@@ -808,11 +816,11 @@ test(
     try {
       await withDatabase(async (database, databaseUrl) => {
         const tokens = await seedEmailLinkedPages(database);
+        const session = await seedMemberSession(databaseUrl);
         const emailLinked = [
           '/verify?token=invalid',
           `/verify?token=${encodeURIComponent(tokens.verify)}`,
-          '/me?t=invalid',
-          `/me?t=${encodeURIComponent(tokens.status)}`,
+          '/me',
           '/unsubscribe?t=invalid',
           `/unsubscribe?t=${encodeURIComponent(tokens.unsubscribe)}`,
           '/giveaway/award?award=invalid&t=invalid',
@@ -857,6 +865,9 @@ test(
           const observations = [];
           for (const path of paths)
             observations.push(await crawl(remote.browser, origin, path));
+          await crawl(remote.browser, origin, '/me', undefined, {
+            sessionCookie: session.cookie,
+          });
           assert.equal(observations.length, paths.length);
         });
         await withServer(unreachableDatabaseUrl, async (origin) => {

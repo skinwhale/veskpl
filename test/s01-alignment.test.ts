@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 
-import { createMarketingRoute } from '../src/pages/api/me/marketing.ts';
+import { POST as postMarketing } from '../src/pages/api/me/marketing.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
-import { createMarketingService } from '../src/server/subscriber/marketing.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
@@ -106,38 +106,16 @@ async function seedVerified(database: DatabasePool, label: string) {
   return id;
 }
 
-async function seedStatusToken(
-  database: DatabasePool,
-  subscriberId: string,
-  token: string,
-  expiresAt: Date,
-) {
-  await database.execute({
-    text: `INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at)
-      VALUES ($1, $2, $3, 'status', $4)`,
-    values: [
-      tokenIds.get(token)!,
-      subscriberId,
-      createHash('sha256').update(token).digest(),
-      expiresAt,
-    ],
-  });
-}
-
 function routeContext(
-  token: string,
+  session: { cookie: string; csrf: string } | null,
   marketing: 'on' | 'off',
-  challenge = 'ok',
 ) {
-  const request = new Request('https://valstara.test/api/me/marketing', {
+  const request = new Request('https://velskins.example/api/me/marketing', {
     method: 'POST',
-    body: new URLSearchParams({
-      t: token,
-      marketing,
-      turnstile_token: challenge,
-    }),
+    headers: session === null ? {} : { Cookie: session.cookie },
+    body: new URLSearchParams({ csrf: session?.csrf ?? '', marketing }),
   });
-  return { clientAddress: '203.0.113.24', request } as never;
+  return { request } as never;
 }
 
 test('S-01 migration removes location and AMOE and enforces both consent checks', async () => {
@@ -385,7 +363,7 @@ test('pending wording version survives a copy change and becomes audited consent
   }
 });
 
-test('marketing route grants and withdraws consent without changing waitlist or entries', async () => {
+test('marketing without a member returns 401 and leaves consent, waitlist, referrals and entries untouched', async () => {
   const f = await fixture();
   try {
     const id = await seedVerified(f.owner, 'member');
@@ -396,71 +374,18 @@ test('marketing route grants and withdraws consent without changing waitlist or 
       values: [randomUUID(), id, otherId],
     });
     await seedGiveawayEntryRows(f.owner, id, 3, { rulesVersion: 'v1' });
-    await seedStatusToken(
-      f.owner,
-      id,
-      tokenValue('valid-status-token'),
-      new Date('2026-10-25T00:00:00.000Z'),
-    );
-    const flags = {
-      isEnabled: async (key: string) => key !== 'waitlist.age_13',
-    };
-    const withdrawalSources: string[] = [];
-    const service = createMarketingService(f.app, {
-      flags,
-      clock: () => verificationTime,
-      onWithdrawal: () => withdrawalSources.push('member_status'),
-    });
-    const route = createMarketingRoute({
-      verifyTurnstile: async () => 'verified',
-      change: service.change,
-      ipPrefixPepper: 's01-route-pepper',
-    });
-    const before = await f.owner.readOne<{
-      status: string;
-      referral_code: string;
-    }>({
-      text: 'SELECT status, referral_code FROM subscriber WHERE id = $1',
-      values: [id],
-    });
+    const session = await seedMemberSession(f.app, verificationTime);
+    const before = await subscriberRow(f.owner, id);
     const referralEdgesBefore = await f.owner.readOne<{ count: string }>({
       text: 'SELECT count(*)::text AS count FROM referral_edge WHERE referrer_id = $1',
       values: [id],
     });
-    const responseOn = await route(
-      routeContext(tokenValue('valid-status-token'), 'on'),
-    );
-    assert.equal(responseOn.status, 200);
-    assert.equal(
-      (await subscriberRow(f.owner, id))?.marketing_consent_source,
-      'member_status',
-    );
-    assert.equal(
-      (await subscriberRow(f.owner, id))?.marketing_consent_version,
-      'v3',
-    );
-    const responseOff = await route(
-      routeContext(tokenValue('valid-status-token'), 'off'),
-    );
-    assert.equal(responseOff.status, 200);
-    assert.deepEqual(withdrawalSources, ['member_status']);
-    const responseOffAgain = await route(
-      routeContext(tokenValue('valid-status-token'), 'off'),
-    );
-    assert.equal(responseOffAgain.status, 200);
-    assert.deepEqual(withdrawalSources, ['member_status']);
-    assert.equal(
-      (await subscriberRow(f.owner, id))?.marketing_consent_at,
-      null,
-    );
-    const after = await f.owner.readOne<{
-      status: string;
-      referral_code: string;
-    }>({
-      text: 'SELECT status, referral_code FROM subscriber WHERE id = $1',
-      values: [id],
-    });
-    assert.deepEqual(after, before);
+    for (const marketing of ['on', 'off', 'off'] as const) {
+      const response = await postMarketing(routeContext(session, marketing));
+      assert.equal(response.status, 401);
+      assert.equal((await response.json()).error.code, 'session_required');
+    }
+    assert.deepEqual(await subscriberRow(f.owner, id), before);
     assert.equal(
       (
         await f.owner.readOne<{ count: string }>({
@@ -488,72 +413,27 @@ test('marketing route grants and withdraws consent without changing waitlist or 
     );
     assert.deepEqual(
       actions.map((row) => row.action),
-      ['consent.marketing_granted', 'consent.marketing_withdrawn'],
+      [],
     );
   } finally {
     await f.dispose();
   }
 });
 
-test('marketing route treats tampered and expired tokens identically, protects Turnstile first, and honors flag off', async () => {
+test('marketing without a member behaves identically with and without a live session', async () => {
   const f = await fixture();
   try {
-    const id = await seedVerified(f.owner, 'token');
-    await seedStatusToken(
-      f.owner,
-      id,
-      tokenValue('expired-token'),
-      verificationTime,
-    );
-    const service = createMarketingService(f.app, {
-      flags: { isEnabled: async (key: string) => key !== 'waitlist.age_13' },
-      clock: () => verificationTime,
-    });
-    const route = createMarketingRoute({
-      verifyTurnstile: async () => 'verified',
-      change: service.change,
-      ipPrefixPepper: 's01-route-pepper',
-    });
-    const expired = await route(
-      routeContext(tokenValue('expired-token'), 'on'),
-    );
-    const tampered = await route(routeContext('tampered-token', 'on'));
-    assert.equal(expired.status, 200);
-    assert.equal(tampered.status, 200);
-    assert.deepEqual(await expired.json(), await tampered.json());
+    const id = await seedVerified(f.owner, 'member-required');
+    const session = await seedMemberSession(f.app, verificationTime);
+    const signedIn = await postMarketing(routeContext(session, 'on'));
+    const signedOut = await postMarketing(routeContext(null, 'on'));
+    assert.equal(signedIn.status, 401);
+    assert.equal(signedOut.status, 401);
     assert.equal(
-      (await subscriberRow(f.owner, id))?.marketing_consent_at,
-      null,
+      (await signedIn.clone().json()).error.code,
+      'session_required',
     );
-
-    let changed = false;
-    const rejected = createMarketingRoute({
-      verifyTurnstile: async () => 'rejected',
-      change: async () => {
-        changed = true;
-        return 'accepted';
-      },
-      ipPrefixPepper: 's01-route-pepper',
-    });
-    assert.equal(
-      (await rejected(routeContext(tokenValue('expired-token'), 'on'))).status,
-      400,
-    );
-    assert.equal(changed, false);
-
-    const disabled = createMarketingRoute({
-      verifyTurnstile: async () => 'verified',
-      change: createMarketingService(f.app, {
-        flags: { isEnabled: async () => false },
-        clock: () => verificationTime,
-      }).change,
-      ipPrefixPepper: 's01-route-pepper',
-    });
-    const offResponse = await disabled(
-      routeContext(tokenValue('expired-token'), 'on'),
-    );
-    assert.equal(offResponse.status, 503);
-    assert.equal((await offResponse.json()).error.code, 'unavailable');
+    assert.deepEqual(await signedIn.json(), await signedOut.json());
     assert.equal(
       (await subscriberRow(f.owner, id))?.marketing_consent_at,
       null,
@@ -563,36 +443,21 @@ test('marketing route treats tampered and expired tokens identically, protects T
   }
 });
 
-test('marketing route applies database-backed limits and flags a recognised subscriber on Turnstile timeout', async () => {
+test('marketing without a member creates no rate limit or fraud records', async () => {
   const f = await fixture();
   try {
     const id = await seedVerified(f.owner, 'limited');
-    await seedStatusToken(
-      f.owner,
-      id,
-      tokenValue('limited-token'),
-      new Date('2026-10-25T00:00:00.000Z'),
-    );
-    const service = createMarketingService(f.app, {
-      flags: { isEnabled: async (key: string) => key !== 'waitlist.age_13' },
-      clock: () => verificationTime,
-    });
-    const route = createMarketingRoute({
-      verifyTurnstile: async () => 'unavailable',
-      change: service.change,
-      ipPrefixPepper: 's01-limited-pepper',
-    });
-    assert.equal(
-      (await route(routeContext(tokenValue('limited-token'), 'on'))).status,
-      200,
-    );
-    assert.equal(
-      (await route(routeContext(tokenValue('limited-token'), 'off'))).status,
-      200,
-    );
-    assert.equal(
-      (await route(routeContext(tokenValue('limited-token'), 'on'))).status,
-      429,
+    const session = await seedMemberSession(f.app, verificationTime);
+    for (const marketing of ['on', 'off', 'on'] as const) {
+      const response = await postMarketing(routeContext(session, marketing));
+      assert.equal(response.status, 401);
+      assert.equal((await response.json()).error.code, 'session_required');
+    }
+    assert.deepEqual(
+      await f.owner.readOne({
+        text: 'SELECT count(*)::int AS count FROM rate_limit_bucket',
+      }),
+      { count: 0 },
     );
     assert.equal(
       (
@@ -602,7 +467,7 @@ test('marketing route applies database-backed limits and flags a recognised subs
           values: [id],
         })
       )?.count,
-      '1',
+      '0',
     );
     assert.equal(
       (await subscriberRow(f.owner, id))?.marketing_consent_at,
@@ -613,32 +478,18 @@ test('marketing route applies database-backed limits and flags a recognised subs
   }
 });
 
-test('a consent audit failure rolls back a member preference change', async () => {
+test('marketing without a member never reaches the consent audit write', async () => {
   const f = await fixture();
   try {
     const id = await seedVerified(f.owner, 'rollback');
-    await seedStatusToken(
-      f.owner,
-      id,
-      tokenValue('rollback-token'),
-      new Date('2026-10-25T00:00:00.000Z'),
-    );
+    const session = await seedMemberSession(f.app, verificationTime);
     await f.owner.execute({
       text: `ALTER TABLE audit_log ADD CONSTRAINT reject_consent_audit
         CHECK (action NOT LIKE 'consent.%')`,
     });
-    const route = createMarketingRoute({
-      verifyTurnstile: async () => 'verified',
-      change: createMarketingService(f.app, {
-        flags: { isEnabled: async (key: string) => key !== 'waitlist.age_13' },
-        clock: () => verificationTime,
-      }).change,
-      ipPrefixPepper: 's01-rollback-pepper',
-    });
-    assert.equal(
-      (await route(routeContext(tokenValue('rollback-token'), 'on'))).status,
-      500,
-    );
+    const response = await postMarketing(routeContext(session, 'on'));
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, 'session_required');
     assert.equal(
       (await subscriberRow(f.owner, id))?.marketing_consent_at,
       null,

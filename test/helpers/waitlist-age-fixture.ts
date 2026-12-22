@@ -49,6 +49,7 @@ export const entriesClosed = new Date('2027-09-01T00:00:00.000Z');
 export interface AgeFixture {
   readonly owner: DatabasePool;
   readonly app: DatabasePool;
+  readonly databaseUrl: string;
   /** A flag service on the app role whose enable command is permitted. */
   flags(settings?: WaitlistAgeSettings): FlagService;
   dispose(): Promise<void>;
@@ -73,6 +74,7 @@ export async function ageFixture(label: string): Promise<AgeFixture> {
   return {
     owner,
     app,
+    databaseUrl: appUrl.toString(),
     flags: (settings = testSettings()) =>
       createFlagService(app, {
         emailQuota: {

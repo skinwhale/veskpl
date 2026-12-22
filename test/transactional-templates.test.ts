@@ -198,7 +198,7 @@ test('E8-03 verification begins with its purpose', async () => {
   );
 });
 
-test('E8-03 welcome uses the same referral presentation as /me', async () => {
+test('E8-03 welcome uses the shared referral presentation', async () => {
   const view = presentReferralStatus(referralStatus);
   assert.deepEqual(
     view.fields.map(({ label, value }) => [label, value]),
@@ -227,11 +227,6 @@ test('E8-03 welcome uses the same referral presentation as /me', async () => {
     }
     assert.ok(message.text.includes(view.referralLink));
   }
-  const memberPage = readFileSync('src/pages/me.astro', 'utf8');
-  assert.match(memberPage, /presentReferralStatus\(\s*dashboardStatus\s*\)/u);
-  assert.match(memberPage, /dashboardView\.fields\.map\(\(field\) =>/u);
-  assert.match(memberPage, /<dt>\{field\.label\}<\/dt>/u);
-  assert.match(memberPage, /<dd[^>]*>\s*\{field\.value\}\s*<\/dd>/u);
 });
 
 test('E8-03 receipt and winner use immutable rules links and the winner deadline', async () => {

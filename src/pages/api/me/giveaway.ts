@@ -1,38 +1,18 @@
 import type { APIRoute } from 'astro';
 
-import { getConfig } from '../../../server/config.ts';
-import { createPool, type DatabasePool } from '../../../server/db/pool.ts';
-import { getFlagService } from '../../../server/flags/app-service.ts';
-import {
-  createGiveawayMemberEntryService,
-  createMemberEntryAnalytics,
-} from '../../../server/giveaway/member-entry.ts';
-import {
-  createGiveawayEntryRoute,
-  type GiveawayEntryRouteDependencies,
-} from '../../../server/giveaway/member-entry-http.ts';
-import { currentRules } from '../../../server/giveaway/rules-catalog.ts';
-import { verifyTurnstileToken } from '../../../server/turnstile/verify.ts';
+import { securityCopy } from '../../../copy/security.ts';
 
-let database: DatabasePool | undefined;
-function getDatabase(): DatabasePool {
-  database ??= createPool(getConfig().databaseUrl);
-  return database;
+function json(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Cache-Control': 'private, no-store',
+      'Content-Type': 'application/json; charset=utf-8',
+    },
+  });
 }
 
-function defaultDependencies(): GiveawayEntryRouteDependencies {
-  const config = getConfig();
-  return {
-    verifyTurnstile: (token) => verifyTurnstileToken(token),
-    enter: (input) =>
-      createGiveawayMemberEntryService(getDatabase(), {
-        flags: getFlagService(),
-        currentRules,
-        onEntry: createMemberEntryAnalytics(),
-      }).enter(input),
-    ipPrefixPepper: config.ipPrefixPepper,
-  };
-}
-
-export const POST: APIRoute = (context) =>
-  createGiveawayEntryRoute(defaultDependencies())(context);
+export const POST: APIRoute = () =>
+  json(401, {
+    error: { code: 'session_required', message: securityCopy.sessionRequired },
+  });

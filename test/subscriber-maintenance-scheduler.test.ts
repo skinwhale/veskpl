@@ -276,6 +276,8 @@ test('maintenance runs reminders hourly and expiry once per UTC day with fixed b
   let now = new Date('2026-09-09T00:00:00.000Z');
   const reminderLimits: number[] = [];
   const expiryLimits: number[] = [];
+  const sessionPurgeLimits: number[] = [];
+  const noncePurgeLimits: number[] = [];
   const retentionLimits: number[] = [];
   const tokenRetentionLimits: number[] = [];
   const strandedReferralLimits: number[] = [];
@@ -313,6 +315,16 @@ test('maintenance runs reminders hourly and expiry once per UTC day with fixed b
           verificationRateRuns += 1;
         },
       },
+      memberSessionPurge: {
+        async run(limit) {
+          sessionPurgeLimits.push(limit);
+        },
+      },
+      openIdNoncePurge: {
+        async run(limit) {
+          noncePurgeLimits.push(limit);
+        },
+      },
       verificationTokenRetention: {
         async run(limit) {
           tokenRetentionLimits.push(limit);
@@ -331,6 +343,8 @@ test('maintenance runs reminders hourly and expiry once per UTC day with fixed b
   await scheduler.run(25);
 
   assert.equal(reminderLimits.length, 25);
+  assert.equal(sessionPurgeLimits.length, 25);
+  assert.equal(noncePurgeLimits.length, 25);
   assert.equal(verificationRateRuns, 25);
   assert.equal(expiryLimits.length, 2);
   assert.equal(retentionLimits.length, 2);
@@ -340,6 +354,8 @@ test('maintenance runs reminders hourly and expiry once per UTC day with fixed b
   assert.ok(
     [
       ...reminderLimits,
+      ...sessionPurgeLimits,
+      ...noncePurgeLimits,
       ...expiryLimits,
       ...retentionLimits,
       ...tokenRetentionLimits,

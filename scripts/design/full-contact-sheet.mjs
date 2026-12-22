@@ -120,6 +120,8 @@ export const flagAnalysis = Object.freeze({
     'landing variant: the joining age, 16+ marketing wording and the separate 18+ giveaway box; also /me and /partners/apply',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
+  'auth.steam':
+    'Steam sign-in routes redirect to /?join=error-paused when the flag is off',
   'comparison.enabled':
     'server-side comparison engine only until the landing comparison is rendered',
   'email.broadcast': 'not read by any page; server-side email jobs only',

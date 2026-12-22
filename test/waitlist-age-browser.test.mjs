@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -17,8 +17,9 @@ import {
   settlePage,
 } from '../scripts/design/layout-checks.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
-import { memberStatusCopy } from '../src/copy/member-status.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { attachPageSession } from './helpers/session-page.mjs';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -56,7 +57,7 @@ const siteverifyStub = `data:text/javascript,${encodeURIComponent(`
   globalThis.fetch = (input, init) => {
     if (String(input) !== 'https://${turnstileHost}/turnstile/v0/siteverify')
       return fetch(input, init);
-    const token = new URLSearchParams(init.body).get('response');
+    const token = new globalThis.URLSearchParams(init.body).get('response');
     return Promise.resolve(Response.json(token === 'browser-challenge-1' ||
       token === 'browser-challenge-2' ? { success: true } :
       { success: false, 'error-codes': ['invalid-input-response'] }));
@@ -70,6 +71,8 @@ let origin;
 let admin;
 let databaseName;
 let checkedPaths;
+let memberSession;
+let memberFixtureUrl;
 
 async function startBrowserServer() {
   await removeOrphanedContainers();
@@ -160,26 +163,10 @@ before(async () => {
      VALUES ('waitlist.age_13', true, 'e11-8-06-test'),
             ('giveaway.open', true, 'e11-8-06-test')`,
   );
-  // A member admitted at 13 who skipped the box: /me shows them not entered,
-  // with the 18+ box and the 16+ marketing affirmation.
-  const memberId = randomUUID();
-  await database.query(
-    `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
-       verified_at, created_at, referral_code, admission_age_policy)
-     VALUES ($1, 'age13-browser@example.test', 'age13-browser@example.test',
-       'example.test', 'verified', '2026-10-06T09:00:00Z',
-       '2026-10-06T09:00:00Z', 'AGEBRAWSER23', '13_plus')`,
-    [memberId],
-  );
-  const tokenId = randomUUID();
-  const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET);
-  await database.query(
-    `INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at)
-     VALUES ($1, $2, $3, 'status', '2099-01-01')`,
-    [tokenId, memberId, createHash('sha256').update(token).digest()],
-  );
+  memberFixtureUrl = databaseUrl;
+  memberSession = await seedMemberSession(databaseUrl);
   await database.end();
-  checkedPaths = ['/', `/me?t=${encodeURIComponent(token)}`];
+  checkedPaths = ['/', '/me'];
   server = await startAppServer({
     label: 'E11.8-06 browser checks',
     cwd: root,
@@ -235,6 +222,13 @@ test('privacy: with the flag on, the 13+ form and /me set no cookie, store nothi
     try {
       await stubTurnstile(context);
       const page = await context.newPage();
+      if (path === '/me')
+        await attachPageSession(
+          page,
+          origin,
+          `http://127.0.0.1:${server.port}`,
+          memberSession.cookie,
+        );
       const offOrigin = [];
       const setCookies = [];
       page.on('request', (request) => {
@@ -274,9 +268,12 @@ test('privacy: with the flag on, the 13+ form and /me set no cookie, store nothi
         await page.waitForLoadState('networkidle');
       } else {
         assert.equal(
-          await page.locator('[name="giveaway_opt_in"]').isChecked(),
-          false,
+          await page
+            .getByRole('heading', { name: securityCopy.signedIn })
+            .count(),
+          1,
         );
+        assert.equal(await page.locator('[name="giveaway_opt_in"]').count(), 0);
       }
       assert.deepEqual(
         [...new Set(offOrigin)].filter((host) => host !== turnstileHost),
@@ -334,6 +331,13 @@ test('accessibility: zero WCAG 2.2 AA violations on every placement and /me with
       try {
         await stubTurnstile(context);
         const page = await context.newPage();
+        if (path === '/me')
+          await attachPageSession(
+            page,
+            origin,
+            `http://127.0.0.1:${server.port}`,
+            memberSession.cookie,
+          );
         for (const width of designWidths) {
           await page.setViewportSize({ width, height: 900 });
           const response = await page.goto(`${origin}${path}`, {
@@ -344,8 +348,8 @@ test('accessibility: zero WCAG 2.2 AA violations on every placement and /me with
           // The landing's closing form carries its own.
           assert.equal(
             await page.locator('[name="giveaway_opt_in"]').count(),
-            path === '/' ? 2 : 1,
-            `${path} carries the giveaway box`,
+            path === '/' ? 2 : 0,
+            `${path} has the expected giveaway boxes`,
           );
           const violations = await axeViolations(page);
           if (violations.length > 0)
@@ -370,6 +374,13 @@ test('layout: the final-design checks pass on every placement and /me with the f
       try {
         await stubTurnstile(context);
         const page = await context.newPage();
+        if (path === '/me')
+          await attachPageSession(
+            page,
+            origin,
+            `http://127.0.0.1:${server.port}`,
+            memberSession.cookie,
+          );
         for (const width of designWidths) {
           await page.setViewportSize({ width, height: 900 });
           const response = await page.goto(`${origin}${path}`, {
@@ -379,11 +390,9 @@ test('layout: the final-design checks pass on every placement and /me with the f
           assert.equal(response?.status(), 200, path);
           if (path.startsWith('/me')) {
             assert.equal(
-              await page
-                .locator('[data-giveaway-form] a[href="/giveaway/rules"]')
-                .isVisible(),
+              await page.locator('form[action="/auth/sign-out"]').isVisible(),
               true,
-              `the /me giveaway rules link is visible at ${width}px in ${colorScheme}`,
+              `the sign-out form is visible at ${width}px in ${colorScheme}`,
             );
           }
           const issues = await checkPageLayout(page);
@@ -397,107 +406,53 @@ test('layout: the final-design checks pass on every placement and /me with the f
   assert.deepEqual(found, [], `layout issues: ${JSON.stringify(found)}`);
 });
 
-async function openGiveawayForm(context) {
-  await context.route(`https://${turnstileHost}/**`, (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: `
-        const widgets = document.querySelectorAll('[data-giveaway-form] .cf-turnstile, [data-marketing-form] .cf-turnstile');
-        for (const widget of widgets) {
-          const token = document.createElement('input');
-          token.type = 'hidden';
-          token.name = 'turnstile_token';
-          token.value = 'browser-challenge-1';
-          widget.append(token);
-        }
-        window.turnstile = {
-          reset(selector) {
-            const widget = selector ? document.querySelector(selector) : widgets[0];
-            widget.querySelector('[name="turnstile_token"]').value = 'browser-challenge-2';
-          },
-        };
-      `,
-    }),
-  );
-  const page = await context.newPage();
-  await page.goto(`${origin}${checkedPaths[1]}`, { waitUntil: 'load' });
-  const form = page.locator('[data-giveaway-form]');
-  await form.locator('[name="turnstile_token"]').waitFor({ state: 'attached' });
-  await form.locator('label').click();
-  return { page, form };
-}
-
-test('a retry after a downstream error sends a fresh token from the giveaway widget', async () => {
+test('the session page offers no giveaway widget to a visitor without a member', async () => {
   const context = await browser.newContext(atRestContext);
   try {
-    const { page, form } = await openGiveawayForm(context);
-    const sentTokens = [];
-    await page.route('**/api/me/giveaway', (route) => {
-      sentTokens.push(
-        route
-          .request()
-          .postData()
-          ?.match(/browser-challenge-\d/u)?.[0],
-      );
-      return route.fulfill({
-        status: 503,
-        json: {
-          error: {
-            code: 'unavailable',
-            message: memberStatusCopy.giveaway.unavailable,
-          },
-        },
-      });
-    });
-    const submit = form.getByRole('button', {
-      name: memberStatusCopy.giveaway.submit,
-    });
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const responded = page.waitForResponse('**/api/me/giveaway');
-      await submit.click();
-      assert.equal((await responded).status(), 503);
-      await form
-        .locator('[data-giveaway-result][data-result="error"]')
-        .waitFor();
-    }
-    assert.deepEqual(sentTokens, [
-      'browser-challenge-1',
-      'browser-challenge-2',
-    ]);
+    const page = await context.newPage();
+    await attachPageSession(
+      page,
+      origin,
+      `http://127.0.0.1:${server.port}`,
+      memberSession.cookie,
+    );
+    const response = await page.goto(`${origin}/me`, { waitUntil: 'load' });
+    assert.equal(response.status(), 200);
     assert.equal(
       await page
-        .locator('[data-marketing-form] [name="turnstile_token"]')
-        .inputValue(),
-      'browser-challenge-1',
+        .locator('[data-giveaway-form], [data-member-field="giveawayEntries"]')
+        .count(),
+      0,
     );
+    assert.equal(
+      await page
+        .getByRole('button', { name: securityCopy.signOut })
+        .isVisible(),
+      true,
+    );
+    assert.equal(new URL(page.url()).hash, '');
   } finally {
     await context.close();
   }
 });
 
-test('after entering, /me refreshes the authenticated count and removes the form', async () => {
-  const context = await browser.newContext(atRestContext);
+test('without a member the giveaway route refuses the session and creates no entry', async () => {
+  const pool = new Pool({ connectionString: memberFixtureUrl });
   try {
-    const { page, form } = await openGiveawayForm(context);
-    const fact = page.locator('[data-member-field="giveawayEntries"] dd');
-    assert.equal(
-      (await fact.textContent()).trim(),
-      memberStatusCopy.authenticated.notEntered,
-    );
-    const responded = page.waitForResponse('**/api/me/giveaway');
-    await form
-      .getByRole('button', { name: memberStatusCopy.giveaway.submit })
-      .click();
-    assert.equal((await responded).status(), 200);
-    await form.waitFor({ state: 'detached', timeout: 5_000 });
-    assert.equal((await fact.textContent()).trim(), '1');
-    const saved = page.getByText(memberStatusCopy.giveaway.saved, {
-      exact: true,
+    const url = `http://127.0.0.1:${server.port}`;
+    const before = (await pool.query('SELECT * FROM giveaway_entry')).rows;
+    const response = await globalThis.fetch(url + '/api/me/giveaway', {
+      method: 'POST',
+      headers: { Origin: url, Cookie: memberSession.cookie },
+      body: new globalThis.URLSearchParams({ csrf: memberSession.csrf }),
     });
-    await saved.waitFor();
-    assert.equal(await saved.isVisible(), true);
-    assert.equal(new URL(page.url()).hash, '');
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, 'session_required');
+    assert.deepEqual(
+      (await pool.query('SELECT * FROM giveaway_entry')).rows,
+      before,
+    );
   } finally {
-    await context.close();
+    await pool.end();
   }
 });

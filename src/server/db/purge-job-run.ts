@@ -7,6 +7,8 @@ export const purgeJobKeys = [
   'leaderboard_snapshot_purge',
   // E11.7-05: rejected and unconfirmed partner applications.
   'partner_application_purge',
+  'member_session_purge',
+  'openid_nonce_purge',
 ] as const;
 
 export type PurgeJobKey = (typeof purgeJobKeys)[number];

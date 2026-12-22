@@ -25,6 +25,7 @@ export const campaignFlagRegistry = Object.freeze({
   // wording (docs/features/signup.md#the-waitlist-at-13-and-over-e118-06).
   'waitlist.age_13': false,
   'comparison.enabled': false,
+  'auth.steam': true,
 } as const);
 
 export type FlagKey = keyof typeof campaignFlagRegistry;

@@ -8,17 +8,15 @@ import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { parseLeaderboardSnapshot } from '../src/islands/leaderboard.ts';
 import { createLeaderboardRoute } from '../src/pages/api/leaderboard.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
-import { createMarketingRoute } from '../src/pages/api/me/marketing.ts';
+import { POST as postMarketing } from '../src/pages/api/me/marketing.ts';
+import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { securityCopy } from '../src/copy/security.ts';
 import { childSitemaps, sitemapIndexXml } from '../src/server/seo.ts';
 import {
   createRenderCache,
   documentKinds,
   serveCachedRender,
 } from '../src/server/cache/render.ts';
-import {
-  deriveEmailToken,
-  hashEmailToken,
-} from '../src/server/verification/token-derivation.ts';
 import { displayNameDisclosureVersion } from '../src/server/partner/config.ts';
 import { priceFixtureSite } from './helpers/price-fixture-site.mjs';
 import { startAppServer } from './helpers/listen-port.mjs';
@@ -293,27 +291,23 @@ test('signup accepts a grant under the English wording version and refuses an un
   assert.deepEqual(received, ['v3']);
 });
 
-test('the member endpoint records a grant under the English wording version and accepts a withdrawal', async () => {
-  const changes = [];
-  const marketing = createMarketingRoute({
-    verifyTurnstile: async () => 'verified',
-    change: async (input) => {
-      changes.push([input.marketing, input.version]);
-      return 'accepted';
-    },
-    ipPrefixPepper: 'fixture-prefix-pepper',
-  });
+test('the member endpoint refuses marketing without opening a member session', async () => {
   for (const value of ['on', 'off']) {
-    const response = await marketing(
-      post('/api/me/marketing', { t: 'valid-link-fixture', marketing: value }),
+    const response = await postMarketing(
+      new Proxy(post('/api/me/marketing', { marketing: value }), {
+        get() {
+          assert.fail('The endpoint accessed the request without a member.');
+        },
+      }),
     );
-    assert.equal(response.status, 200);
-    assert.equal((await response.json()).status, 'accepted');
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), {
+      error: {
+        code: 'session_required',
+        message: securityCopy.sessionRequired,
+      },
+    });
   }
-  assert.deepEqual(changes, [
-    ['on', 'v3'],
-    ['off', 'v3'],
-  ]);
 });
 
 test(
@@ -341,29 +335,30 @@ test(
             NULL, NULL)`,
       [subscriberId, pendingId],
     );
-    const statusId = randomUUID();
     const secret = process.env.EMAIL_TOKEN_SECRET;
-    const statusToken = deriveEmailToken(statusId, secret);
-    await db.query(
-      `INSERT INTO verification_token (id, subscriber_id, purpose, token_hash, expires_at)
-    VALUES ($1, $2, 'status', $3, '2099-01-01Z')`,
-      [statusId, subscriberId, hashEmailToken(statusToken)],
-    );
+    const session = await seedMemberSession(app.databaseUrl);
     const partner = await seedPartnerDashboard(db, subscriberId, secret);
     const origin = `http://127.0.0.1:${app.port}`;
     const get = async (path) => (await fetchRoutes(app.port, [path])).get(path);
-    const submit = (path, fields) =>
+    const submit = (path, fields, cookie) =>
       globalThis.fetch(origin + path, {
         method: 'POST',
         redirect: 'manual',
-        headers: { Origin: origin },
+        headers: cookie
+          ? { Origin: origin, Cookie: cookie }
+          : { Origin: origin },
         body: new globalThis.URLSearchParams({
           turnstile_token: 'fixture',
           ...fields,
         }),
       });
-    const me = `/me?t=${statusToken}`;
-    assert.match((await get(me)).body, /name="marketing"[^>]*value="on"/u);
+    const me = async () => {
+      const response = await globalThis.fetch(origin + '/me', {
+        headers: { Cookie: session.cookie },
+      });
+      return { status: response.status, body: await response.text() };
+    };
+    assert.match((await me()).body, /action="\/auth\/sign-out"/u);
     for (const status of ['unknown', 'pending', 'verified']) {
       const response = await submit('/api/signup', {
         // Signup runs the live MX screen, so these use a domain with mail
@@ -388,21 +383,26 @@ test(
         ['languageverified@gmail.com', null, null],
       ],
     );
-    const memberGrant = await submit('/api/me/marketing', {
-      t: statusToken,
-      marketing: 'on',
-    });
-    assert.equal(memberGrant.status, 200);
-    assert.equal((await memberGrant.json()).status, 'accepted');
-    assert.equal((await subscribers())[2].marketing_consent_version, 'v3');
-    assert.match((await get(me)).body, /name="marketing"[^>]*value="off"/u);
-    const withdrew = await submit('/api/me/marketing', {
-      t: statusToken,
-      marketing: 'off',
-    });
-    assert.equal(withdrew.status, 200);
-    assert.equal((await withdrew.json()).status, 'accepted');
-    assert.equal((await subscribers())[2].marketing_consent_version, null);
+    const beforeMarketing = await subscribers();
+    for (const value of ['on', 'off']) {
+      const response = await submit(
+        '/api/me/marketing',
+        {
+          csrf: session.csrf,
+          marketing: value,
+        },
+        session.cookie,
+      );
+      assert.equal(response.status, 401);
+      assert.deepEqual(await response.json(), {
+        error: {
+          code: 'session_required',
+          message: securityCopy.sessionRequired,
+        },
+      });
+      assert.deepEqual(await subscribers(), beforeMarketing);
+      assert.match((await me()).body, /action="\/auth\/sign-out"/u);
+    }
 
     const resend = await submit('/api/resend-verification', {
       email: 'absent@example.test',
@@ -470,7 +470,8 @@ test(
     await db.query(
       'ALTER TABLE verification_token RENAME TO test_unavailable_verification_token',
     );
-    const outage = await get(me);
+    const response = await submit('/verify', { token: 'induced-render-error' });
+    const outage = { status: response.status, body: await response.text() };
     assert.equal(outage.status, 500);
     assert.equal(
       outage.body,

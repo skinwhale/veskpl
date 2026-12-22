@@ -8,6 +8,7 @@ import { createAdminAuthMiddleware } from './server/admin-auth/middleware.ts';
 import { serveRender } from './server/cache/render-runtime.ts';
 import { getConfig, getRelease } from './server/config.ts';
 import { withReleaseHeader } from './server/release-header.ts';
+import { resolvePageSession } from './server/session/runtime.ts';
 import { ensureMaintenanceWatchdog } from './server/subscriber/heartbeat-runtime.ts';
 
 let middleware: ReturnType<typeof createAdminAuthMiddleware> | undefined;
@@ -111,6 +112,12 @@ async function handleRequest(
   }
   if (context.isPrerendered && (path === '/404' || path === '/500'))
     return next();
+
+  if (path === '/me' && (method === 'GET' || method === 'HEAD')) {
+    const session = await resolvePageSession(context.cookies);
+    context.locals.memberSession =
+      session === null ? null : { csrf: session.csrf };
+  }
 
   return configuredMiddleware()(context, () =>
     serveRender(

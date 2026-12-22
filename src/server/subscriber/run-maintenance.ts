@@ -15,6 +15,8 @@ import {
   getEmailQuotaConfiguration,
   getPartnerDigestConfiguration,
 } from '../config.ts';
+import { createMemberSessionRepository } from '../db/member-session.ts';
+import { createOpenIdNonceRepository } from '../db/openid-nonce.ts';
 import { createMaintenanceHeartbeatRepository } from '../db/maintenance-heartbeat.ts';
 import { createPool } from '../db/pool.ts';
 import { createSeedTestRepository } from '../db/seed-test.ts';
@@ -207,6 +209,24 @@ const scheduler = createReferralAttributionMaintenanceScheduler(
       database,
       getVerificationRateConfiguration(),
       { alert: reportVerificationRateCollapse, clock },
+    ),
+    memberSessionPurge: createRecordedPurgeJob(
+      {
+        run: (limit) =>
+          createMemberSessionRepository(database).purgeExpired(clock(), limit),
+      },
+      purgeRuns,
+      'member_session_purge',
+      clock,
+    ),
+    openIdNoncePurge: createRecordedPurgeJob(
+      {
+        run: (limit) =>
+          createOpenIdNonceRepository(database).purgeExpired(clock(), limit),
+      },
+      purgeRuns,
+      'openid_nonce_purge',
+      clock,
     ),
     verificationTokenRetention: createRecordedPurgeJob(
       createVerificationTokenRetentionJob(database, { clock }),
