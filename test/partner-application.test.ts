@@ -949,6 +949,10 @@ test('the DSR export carries the member’s applications, and erasure clears eve
       }),
       '192.0.2.50',
     );
+    const token = await confirmationToken(fixture, 'dsr@example.test');
+    assert.deepEqual(await confirmation(fixture)(token, 'prefix-dsr'), {
+      kind: 'confirmed',
+    });
     const subject = await subscriberRow(fixture, 'dsr@example.test');
     assert.ok(subject);
     assert.equal(subjectExportTables.partner, 'subscriber_id=$1');

@@ -4,6 +4,8 @@ import test from 'node:test';
 
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import { withTransaction } from '../src/server/db/transaction.ts';
+import { createErasureService } from '../src/server/dsr/service.ts';
 import { createEmailReconciliationJob } from '../src/server/email/reconcile.ts';
 import {
   createEmailService,
@@ -16,6 +18,8 @@ import {
 } from '../src/server/email/webhook-events.ts';
 import { createEmailWebhookReceiver } from '../src/server/email/webhook-receiver.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
+import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
+import { submitMemberEmail } from './helpers/steam-member-fixture.ts';
 
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
@@ -70,9 +74,9 @@ async function subscriber(
   const id = randomUUID();
   const email = `${id}@example.test`;
   await database.execute({
-    text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
+    text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at,
       marketing_consent_at, marketing_consent_version, marketing_consent_source)
-      VALUES ($1, $2, $2, 'example.test', 'verified', $3, 'v1', 'signup')`,
+      VALUES ($1, $2, $2, 'example.test', 'verified', $3, $3, 'v1', 'signup')`,
     values: [id, email, now],
   });
   return { id, email };
@@ -553,6 +557,56 @@ test('E8-06 Brevo provider reconciliation restores a dropped bounce and Resend g
     );
     assert.equal((await job.run(100)).resendGaps, 0);
     assert.equal(alerts.length, 1);
+  } finally {
+    await db.close();
+  }
+});
+
+test('a Brevo bounce still suppresses a shared address when one verified owner is erasure pending', async () => {
+  const db = await fixture();
+  try {
+    const applicant = await subscriber(db.owner);
+    const member = await submitMemberEmail(db.app, now, {
+      email: applicant.email,
+    });
+    const complete = createVerificationCompletionService(db.app, {
+      clock: () => now,
+    });
+    assert.equal((await complete(member.token)).outcome, 'verified');
+    const messageId = 'shared-address-brevo-message';
+    const sendId = await sent(db.owner, member.id, 'brevo', messageId);
+    const erasure = createErasureService(db.app, {
+      clock: () => now,
+      alerts: { send: async () => undefined },
+      deleteContact: async () => undefined,
+    });
+    await withTransaction(db.app, (connection) =>
+      erasure.request(connection, member.id),
+    );
+    const bounce = parseDeliveryEvent('brevo', {
+      event: 'hard_bounce',
+      email: applicant.email,
+      'message-id': messageId,
+    });
+    assert.ok(bounce);
+    assert.equal(
+      await createEmailWebhookIngestor(db.app, () => now).ingest(bounce),
+      true,
+    );
+    assert.deepEqual(
+      await db.owner.readOne({
+        text: 'SELECT reason FROM suppression WHERE email_normalised = $1',
+        values: [applicant.email],
+      }),
+      { reason: 'bounce_hard' },
+    );
+    assert.deepEqual(
+      await db.owner.readOne({
+        text: 'SELECT subscriber_id, state FROM email_send WHERE id = $1',
+        values: [sendId],
+      }),
+      { subscriber_id: member.id, state: 'bounced' },
+    );
   } finally {
     await db.close();
   }

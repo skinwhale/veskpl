@@ -8,7 +8,7 @@ Status: authoritative for the target. Tickets E7-01 … E7-05, E4-07, E4-09.
 |---|---|---|
 | `verification_test` | E-mail step submitted | E7-02 |
 | `verification_reminder` | Copied ladder | E7-02 |
-| `welcome` | Member verified (referral link, how entries work) | E7-02 |
+| `welcome` | First e-mail verification, including confirmation of an inherited partner application (referral link, how entries work) | E4-02, E7-02 |
 | `giveaway_entry_receipt` | Entry accrued | E4-07 |
 | `giveaway_winner` | Winner selected | E4-09 |
 | Weekly update | Weekly, to verified members with marketing consent | E7-03 |

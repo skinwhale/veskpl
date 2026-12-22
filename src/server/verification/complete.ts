@@ -153,7 +153,7 @@ export async function completeVerificationInTransaction(
       dependencies.giveaway.settings,
     ).accrueForVerification(subscriberId);
   }
-  if (verifiedEvent !== null) {
+  if (fresh) {
     await producers.welcome(connection, subscriberId);
   }
   return { verified: verifiedEvent, referralConfirmed, giveawayMethods };

@@ -96,14 +96,28 @@ test('the application role completes verification and replay through the E3 tran
       fixture.applicationDatabase,
       { clock: () => now },
     );
+    const welcomeKeys = async () =>
+      (
+        await fixture.database.list<{ business_key: string }>(
+          {
+            text: "SELECT business_key FROM email_send WHERE subscriber_id = $1 AND template = 'welcome'",
+            values: [subscriberId],
+          },
+          2,
+        )
+      ).map(({ business_key }) => business_key);
+    assert.deepEqual(await welcomeKeys(), []);
     assert.equal(
       (await complete(tokenValue('application-role-completion-token'))).outcome,
       'verified',
     );
+    const welcome = await welcomeKeys();
+    assert.equal(welcome.length, 1);
     assert.equal(
       (await complete(tokenValue('application-role-completion-token'))).outcome,
       'already',
     );
+    assert.deepEqual(await welcomeKeys(), welcome);
 
     const subscriber = await fixture.database.readOne<{
       status: string;
