@@ -8,9 +8,16 @@ import test from 'node:test';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 
 import { POST as postMarketing } from '../src/pages/api/me/marketing.ts';
+import { createSignupRoute } from '../src/pages/api/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
+import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
@@ -254,14 +261,25 @@ test('pending wording version survives a copy change and becomes audited consent
         sent.push(mail.verificationUrl);
       },
     });
-    const input = (email: string, marketingOptInVersion: string | null) => ({
+    const tickedMember = await seedSteamMember(f.app, signupTime);
+    const untickedMember = await seedSteamMember(f.app, signupTime);
+    const input = (
+      steamId64: string,
+      email: string,
+      marketingOptInVersion: string | null,
+    ) => ({
+      steamId64,
       email,
       marketingOptInVersion,
       verificationUrl: (token: string) =>
-        `https://valstara.test/verify?token=${token}`,
+        `https://velskins.test/verify?token=${token}`,
     });
-    const ticked = await signup(input('ticked@example.test', 'v1'));
-    const unticked = await signup(input('unticked@example.test', null));
+    const ticked = await signup(
+      input(tickedMember.steam_id64, 'ticked@example.test', 'v1'),
+    );
+    const unticked = await signup(
+      input(untickedMember.steam_id64, 'unticked@example.test', null),
+    );
     assert.equal(ticked.kind, 'created');
     assert.equal(unticked.kind, 'created');
     if (ticked.kind !== 'created' || unticked.kind !== 'created')
@@ -283,13 +301,48 @@ test('pending wording version survives a copy change and becomes audited consent
       )?.count,
       '0',
     );
-    // Simulates a newly deployed wording version before the first mail is verified.
-    const repeat = await signup(input('ticked@example.test', 'v2'));
-    assert.equal(repeat.kind, 'existing');
+    const session = await seedSteamSession(
+      f.app,
+      tickedMember.steam_id64,
+      () => signupTime,
+    );
+    const subscribers = createSubscriberRepository(f.app);
+    const route = createSignupRoute({
+      isSignupEnabled: async () => true,
+      verifyTurnstile: async () => 'verified',
+      resolveSession: async () => session,
+      consumeIpRateLimit: async () => 'ok',
+      findMember: (steamId64) => subscribers.findSteamMember(steamId64),
+      signup,
+      flagChallengeTimeout: async () => undefined,
+      ipPrefixPepper: 's01-test-prefix-pepper',
+      clock: () => signupTime,
+      sleep: async () => undefined,
+    });
+    const repeat = await route({
+      clientAddress: '203.0.113.10',
+      cookies: session.cookies,
+      request: new Request('https://velskins.test/api/signup', {
+        method: 'POST',
+        headers: { Cookie: session.cookie },
+        body: new URLSearchParams({
+          csrf: session.csrf,
+          email: 'ticked@example.test',
+          marketing_opt_in: 'v4',
+          turnstile_token: 'valid-token',
+        }),
+      }),
+    } as never);
+    assert.equal(repeat.status, 200);
+    assert.deepEqual(await repeat.json(), {
+      status: 'pending',
+      message: signupCopy.pending,
+      maskedEmail: 't***@example.test',
+    });
     assert.equal(
       (await subscriberRow(f.owner, ticked.subscriber.id))
         ?.marketing_opt_in_pending_version,
-      'v2',
+      'v1',
     );
 
     const complete = createVerificationCompletionService(f.app, {
@@ -305,7 +358,7 @@ test('pending wording version survives a copy change and becomes audited consent
       tickedRow?.marketing_consent_at?.toISOString(),
       verificationTime.toISOString(),
     );
-    assert.equal(tickedRow?.marketing_consent_version, 'v2');
+    assert.equal(tickedRow?.marketing_consent_version, 'v1');
     assert.equal(tickedRow?.marketing_consent_source, 'signup');
     assert.equal(tickedRow?.marketing_opt_in_pending, false);
     assert.equal(tickedRow?.marketing_opt_in_pending_version, null);
@@ -337,13 +390,17 @@ test('pending wording version survives a copy change and becomes audited consent
     assert.deepEqual(audit, [
       {
         action: 'consent.marketing_granted',
-        detail: { source: 'signup', version: 'v2' },
+        detail: { source: 'signup', version: 'v1' },
         subject_id: ticked.subscriber.id,
       },
     ]);
     assert.equal((await complete(tickedToken)).outcome, 'already');
     assert.equal(
-      (await signup(input('ticked@example.test', 'v3'))).kind,
+      (
+        await signup(
+          input(tickedMember.steam_id64, 'ticked@example.test', 'v3'),
+        )
+      ).kind,
       'already_verified',
     );
     assert.deepEqual(
