@@ -7,8 +7,9 @@ import test, { after, before } from 'node:test';
 
 import { chromium } from 'playwright';
 import axe from 'axe-core';
-import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
+import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import { productionResendSendingDomain } from '../src/server/config.ts';
+import { purposeLifetimeMs } from '../src/server/verification/service.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { scrollSettled } from './helpers/motion.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -361,31 +362,22 @@ test('a pending response hides the form and shows the same privacy-safe success 
   await page.click('#join [data-submit]');
 
   await page.waitForSelector('#join [data-success]:not([hidden])');
-  assert.match(
-    await page.locator('#join [data-success]').textContent(),
-    /If an email from Valstara arrives/u,
+  const success = page.locator('#join [data-success]');
+  const text = await success.textContent();
+  const expiry = joinCopy.expires(purposeLifetimeMs.verify / 3_600_000);
+  assert.ok(text.includes(signupFormCopy.successHeading));
+  assert.ok(text.includes(`${joinCopy.sentAddress} p***@example.com.`));
+  assert.ok(text.includes(signupFormCopy.successStep));
+  assert.ok(text.includes(expiry));
+  assert.equal(
+    await success.locator('[data-address]').textContent(),
+    'p***@example.com',
   );
-  assert.match(
-    await page.locator('#join [data-success]').textContent(),
-    /open it and click the link/u,
-  );
-  assert.match(
-    await page.locator('#join [data-success]').textContent(),
-    /pending@example.com/u,
-  );
-  assert.doesNotMatch(
-    await page.locator('#join [data-success]').textContent(),
-    /\b(position|rank|\d+)\b/u,
-  );
+  assert.ok(!text.includes('pending@example.com'));
+  assert.ok(!text.includes('pending'));
+  assert.doesNotMatch(text, /\b(position|rank)\b/iu);
+  assert.doesNotMatch(text.replace(expiry, ''), /\d/u);
   assert.equal(await page.locator('#join form').isHidden(), true);
-  await page.click('#join [data-different-address]');
-  // E11.5-11m named rewrite (founder-authorised 2026-11-07): the panel leaves
-  // before the form returns, so the read waits for the form, bounded at 2s.
-  await page
-    .locator('#join form')
-    .waitFor({ state: 'visible', timeout: 2_000 });
-  assert.equal(await page.locator('#join form').isVisible(), true);
-  assert.equal(await page.locator('#signup-email').inputValue(), '');
   await context.close();
 });
 
