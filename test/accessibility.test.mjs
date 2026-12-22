@@ -12,7 +12,12 @@ import { signupFormCopy } from '../src/copy/join.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { attachPageSession } from './helpers/session-page.mjs';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 import { Pool } from 'pg';
+import { createPool } from '../src/server/db/pool.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
   assertShellLayout,
@@ -97,6 +102,9 @@ async function createDatabaseFixture() {
     [subscriberId, 'dashboard-accessibility@example.test'],
   );
   const session = await seedMemberSession(applicationUrl.toString());
+  await database.query(
+    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test:accessibility')",
+  );
   const partnerDashboard = await seedPartnerDashboard(
     database,
     subscriberId,
@@ -307,6 +315,40 @@ async function openSignedInPage(page) {
     databaseFixture.session.cookie,
   );
   await page.goto(`${browserOrigin}/me`, { waitUntil: 'load' });
+}
+
+async function openEmailStep(page) {
+  const database = createPool(databaseFixture.applicationUrl);
+  try {
+    const member = await seedSteamMember(database, new Date());
+    const { cookie } = await seedSteamSession(database, member.steam_id64);
+    // A fulfilled document and its assets need the same browser origin.
+    await page.route(`${browserOrigin}/**`, async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const headers = await request.allHeaders();
+      if (url.pathname === '/' || url.pathname === '/api/signup')
+        headers.cookie = cookie;
+      const response = await route.fetch({ headers, maxRedirects: 0 });
+      await route.fulfill({ response });
+    });
+  } finally {
+    await database.close();
+  }
+  const response = await page.goto(browserOrigin);
+  assert.equal(response.status(), 200);
+  assert.equal(
+    await page
+      .locator('#join velskins-join-block')
+      .getAttribute('data-join-state'),
+    'signed-in-no-email',
+  );
+}
+
+async function waitForJoinBlock(page) {
+  await page.waitForFunction(() =>
+    globalThis.customElements.get('velskins-join-block'),
+  );
 }
 
 test('every built page has zero WCAG 2.2 AA violations in both themes', async () => {
@@ -980,8 +1022,9 @@ async function tabTo(page, selector) {
   assert.fail(`Keyboard focus never reached ${selector}`);
 }
 
-test('keyboard-only signup and verification expose errors and reach verified state', async () => {
+test('keyboard-only signup and verification expose errors and reach verified state', async (t) => {
   const context = await browser.newContext();
+  t.after(() => context.close());
   await context.route('https://challenges.cloudflare.com/**', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: '' }),
   );
@@ -998,10 +1041,8 @@ test('keyboard-only signup and verification expose errors and reach verified sta
     };
   });
   const page = await context.newPage();
-  await page.goto(browserOrigin);
-  await page.evaluate(() =>
-    globalThis.customElements.whenDefined('valstara-signup-form'),
-  );
+  await openEmailStep(page);
+  await waitForJoinBlock(page);
 
   await tabTo(page, '#signup-email');
   assert.equal(
@@ -1091,21 +1132,24 @@ test('keyboard-only signup and verification expose errors and reach verified sta
     process.env.EMAIL_TOKEN_SECRET,
   );
 
-  await page.goto(`${browserOrigin}/verify?token=${encodeURIComponent(token)}`);
+  const verification = await browser.newContext({ javaScriptEnabled: false });
+  t.after(() => verification.close());
+  const verificationPage = await verification.newPage();
+  const url = `${browserOrigin}/verify?token=${encodeURIComponent(token)}`;
+  await verificationPage.goto(url);
   assert.match(
-    await page.locator('main').ariaSnapshot(),
+    await verificationPage.locator('main').ariaSnapshot(),
     /Confirm email address/u,
   );
-  await tabTo(page, 'form.verification-confirm button');
-  await page.keyboard.press('Enter');
-  await page.getByText('Your email address is verified.').waitFor();
+  await tabTo(verificationPage, 'form.verification-confirm button');
+  await verificationPage.keyboard.press('Enter');
+  await verificationPage.getByText('Your email address is verified.').waitFor();
   const verified = await databaseFixture.database.query(
     'SELECT status FROM subscriber WHERE email_normalised = $1',
     [email],
   );
   assert.equal(verified.rows[0].status, 'verified');
-  assert.match(await page.locator('main').ariaSnapshot(), /View your status/u);
-  await context.close();
+  assert.equal(verificationPage.url(), `${browserOrigin}/verify`);
 });
 
 function contrastRatio(first, second) {
@@ -1180,6 +1224,11 @@ test('signup and verification text clears AA contrast at rendered font sizes in 
   for (const colorScheme of themes) {
     const context = await browser.newContext({ colorScheme });
     const page = await context.newPage();
+    const verification = await browser.newContext({
+      colorScheme,
+      javaScriptEnabled: false,
+    });
+    const confirmationPage = await verification.newPage();
     await stubTurnstileScript(page);
     for (const [route, selectors] of [
       [
@@ -1206,25 +1255,23 @@ test('signup and verification text clears AA contrast at rendered font sizes in 
       ],
       [
         '/verify',
-        [
-          '.verification-invalid p',
-          '.verification-invalid label',
-          '.verification-invalid button',
-        ],
+        ['.verification-invalid p', '.verification-invalid a[href="/#join"]'],
       ],
     ]) {
-      await page.goto(`${browserOrigin}${route}`);
+      const rendered =
+        route === '/verify?token=audit' ? confirmationPage : page;
       if (route === '/') {
-        await page.evaluate(() =>
-          globalThis.customElements.whenDefined('valstara-signup-form'),
-        );
-        await page.locator('#join [data-submit]').click();
-        await page.locator('#signup-email-error:not([hidden])').waitFor();
+        await openEmailStep(rendered);
+        await waitForJoinBlock(rendered);
+        await rendered.locator('#join [data-submit]').click();
+        await rendered.locator('#signup-email-error:not([hidden])').waitFor();
+      } else {
+        await rendered.goto(`${browserOrigin}${route}`);
       }
       let lowestRatio = Infinity;
       let lowestSelector = '';
       for (const selector of selectors) {
-        const colors = await page
+        const colors = await rendered
           .locator(selector)
           .first()
           .evaluate((element) => {
@@ -1294,6 +1341,7 @@ test('signup and verification text clears AA contrast at rendered font sizes in 
         `# ${colorScheme} ${route}: lowest rendered text contrast ${lowestRatio.toFixed(2)}:1 (${lowestSelector})\n`,
       );
     }
+    await verification.close();
     await context.close();
   }
 });
@@ -1322,15 +1370,12 @@ test('the sticky bar is never a tab stop at 48rem and up, or without JavaScript'
     );
     const page = await context.newPage();
     try {
-      await page.goto(browserOrigin);
-      if (javaScriptEnabled)
-        await page.evaluate(() =>
-          globalThis.customElements.whenDefined('valstara-signup-form'),
-        );
+      await openEmailStep(page);
+      if (javaScriptEnabled) await waitForJoinBlock(page);
       await page.evaluate(() => {
         const controls = [
           ...globalThis.document.querySelectorAll(
-            '#join valstara-signup-form form input, #join valstara-signup-form form button',
+            '#join velskins-join-block form input, #join velskins-join-block form button',
           ),
         ].filter(
           (control) =>
@@ -1346,7 +1391,7 @@ test('the sticky bar is never a tab stop at 48rem and up, or without JavaScript'
         return {
           inIsland:
             document
-              .querySelector('#join valstara-signup-form')
+              .querySelector('#join velskins-join-block')
               ?.contains(active) ?? false,
           barShown: document.querySelector('[data-dock]')?.hidden === false,
         };
@@ -1384,16 +1429,14 @@ test('keyboard-only signup through the sticky bar exposes its error and reaches 
   });
   const page = await context.newPage();
   try {
-    await page.goto(browserOrigin);
-    await page.evaluate(() =>
-      globalThis.customElements.whenDefined('valstara-signup-form'),
-    );
+    await openEmailStep(page);
+    await waitForJoinBlock(page);
     const focusState = () =>
       page.evaluate(() => {
         const { document } = globalThis;
         const active = document.activeElement;
         const bar = document.querySelector('[data-dock]');
-        const form = document.querySelector('#join valstara-signup-form form');
+        const form = document.querySelector('#join velskins-join-block form');
         return {
           id: active?.id ?? '',
           inBar: bar.contains(active),
@@ -1411,14 +1454,6 @@ test('keyboard-only signup through the sticky bar exposes its error and reaches 
     // tab order right after the hero form. Tab from the hero form's last
     // control opens it with focus in its field, even with the hero in view.
     await page.locator('#signup-marketing').focus();
-    await page.keyboard.press('Tab');
-    assert.equal(
-      await page
-        .locator('#join .signup-referral > summary')
-        .evaluate((summary) => summary.matches(':focus-visible')),
-      true,
-      'Tab from marketing focuses the referral summary',
-    );
     await page.keyboard.press('Tab');
     let state = await focusState();
     assert.deepEqual(
