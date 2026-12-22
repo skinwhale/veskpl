@@ -7,6 +7,7 @@ import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
 
+import { joinCopy } from '../src/copy/join.ts';
 import { landingCopy } from '../src/copy/landing.ts';
 import { layoutCopy } from '../src/copy/layout.ts';
 import {
@@ -15,6 +16,7 @@ import {
   landingLaunchLine,
 } from '../src/server/referral/landing-presentation.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
+import { renderLanding } from './helpers/landing-render.mjs';
 import { entranceEnded, scrollSettled } from './helpers/motion.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import {
@@ -182,6 +184,7 @@ async function openLanding({
   javaScriptEnabled = true,
   motion = false,
   supported = true,
+  landingHtml,
 }) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -202,6 +205,10 @@ async function openLanding({
         body: withoutScrollTimelines(await response.text()),
       });
     });
+  if (landingHtml !== undefined)
+    await context.route(`${browserOrigin}/`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: landingHtml }),
+    );
   const page = await context.newPage();
   await page.goto(browserOrigin);
   await page.evaluate(() => globalThis.document.fonts.ready);
@@ -452,7 +459,7 @@ test('the landing closes with one form section above the footer, and the footer 
     assert.equal(await close.locator('form').count(), 1);
     assert.equal(
       await close
-        .getByRole('button', { name: closeCopy.action, exact: true })
+        .getByRole('button', { name: joinCopy.steam, exact: true })
         .count(),
       1,
     );
@@ -606,6 +613,10 @@ test('every FAQ item is closed on load, the count follows the flags, each opens 
 });
 
 test('primary coral appears four times at small widths and three times at medium and large widths', async () => {
+  const { body: landingHtml } = await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: true }],
+  });
   const expected = { 320: 4, 360: 4, 390: 4, 768: 3, 1024: 3, 1440: 3 };
   for (const colorScheme of themes) {
     for (const [width, count] of Object.entries(expected)) {
@@ -613,6 +624,7 @@ test('primary coral appears four times at small widths and three times at medium
         width: Number(width),
         height: 844,
         colorScheme,
+        landingHtml,
       });
       // Past the hero and short of the footer, where the small layout's
       // sticky bar shows.
@@ -651,7 +663,7 @@ test('primary coral appears four times at small widths and three times at medium
   }
 });
 
-test('the header Join scrolls up to #join and focuses the email field, and works as an anchor without JavaScript', async () => {
+test('the header Join scrolls up to #join and focuses the Steam button, and works as an anchor without JavaScript', async () => {
   for (const width of [1440, 390]) {
     const { context, page } = await openLanding({ width, motion: true });
     const action = page.locator('.site-header__join');
@@ -660,11 +672,11 @@ test('the header Join scrolls up to #join and focuses the email field, and works
     await scrollToEnd(page);
     await action.click();
     await page.waitForFunction(
-      () => globalThis.document.activeElement?.id === 'signup-email',
+      () => globalThis.document.activeElement?.id === 'signup-steam',
     );
     const inView = await page.evaluate(() => {
       const rect = globalThis.document
-        .querySelector('#signup-email')
+        .querySelector('#signup-steam')
         .getBoundingClientRect();
       return rect.top >= 0 && rect.bottom <= globalThis.innerHeight;
     });
@@ -703,7 +715,7 @@ test('the header Join waits for a delayed anchor scroll and focuses immediately 
   const { context, page } = await openLanding({ width: 390, motion: true });
   try {
     const action = page.locator('.site-header__join');
-    const email = page.locator('#signup-email');
+    const email = page.locator('#signup-steam');
     const emailState = () =>
       email.evaluate((field) => {
         const { top, bottom } = field.getBoundingClientRect();
@@ -736,7 +748,7 @@ test('the header Join waits for a delayed anchor scroll and focuses immediately 
       globalThis.location.hash = '#join';
     });
     await page.waitForFunction(
-      () => globalThis.document.activeElement?.id === 'signup-email',
+      () => globalThis.document.activeElement?.id === 'signup-steam',
     );
     assert.deepEqual(await emailState(), { focused: true, inView: true });
 
@@ -745,7 +757,7 @@ test('the header Join waits for a delayed anchor scroll and focuses immediately 
     // Activate the same link without Playwright scrolling it into view.
     await action.evaluate((link) => link.click());
     await page.waitForFunction(
-      () => globalThis.document.activeElement?.id === 'signup-email',
+      () => globalThis.document.activeElement?.id === 'signup-steam',
     );
     assert.deepEqual(await emailState(), { focused: true, inView: true });
   } finally {
@@ -762,7 +774,7 @@ test('the header Join ignores a wheel scrollend before the fragment reaches #joi
     await scrollSettled(page);
     const trace = await page.evaluateHandle(() => {
       const { document } = globalThis;
-      const email = document.querySelector('#signup-email');
+      const email = document.querySelector('#signup-steam');
       const events = [];
       // Make the wheel interrupt the smooth scroll even on Chromium builds
       // that coalesce the wheel and fragment into a single scroll sequence.
@@ -822,7 +834,7 @@ test('the header Join ignores a wheel scrollend before the fragment reaches #joi
       location.hash = '#join';
     });
     await page.waitForFunction(
-      () => globalThis.document.activeElement?.id === 'signup-email',
+      () => globalThis.document.activeElement?.id === 'signup-steam',
     );
 
     const events = await trace.jsonValue();
@@ -837,7 +849,7 @@ test('the header Join ignores a wheel scrollend before the fragment reaches #joi
   }
 });
 
-test('the header Join focuses the email after scrolling to #join on a short viewport', async () => {
+test('the header Join focuses the Steam button after scrolling to #join on a short viewport', async () => {
   for (const motion of [true, false]) {
     const { context, page } = await openLanding({
       width: 390,
@@ -853,7 +865,7 @@ test('the header Join focuses the email after scrolling to #join on a short view
       await page.waitForFunction((start) => globalThis.scrollY < start, from);
       await scrollSettled(page);
 
-      const state = await page.locator('#signup-email').evaluate((field) => ({
+      const state = await page.locator('#signup-steam').evaluate((field) => ({
         active: globalThis.document.activeElement?.id,
         bottom: field.getBoundingClientRect().bottom,
         viewport: globalThis.innerHeight,
@@ -870,7 +882,7 @@ test('the header Join focuses the email after scrolling to #join on a short view
         Math.abs(state.joinTop - state.headerHeight) <= tolerance,
         'focus must preserve the fragment scroll position',
       );
-      assert.equal(state.active, 'signup-email', motion ? 'smooth' : 'instant');
+      assert.equal(state.active, 'signup-steam', motion ? 'smooth' : 'instant');
     } finally {
       await context.close();
     }
@@ -1078,10 +1090,15 @@ test('the FAQ and close are at rest by 70% and at the page end at every design w
 });
 
 test('the sticky bar shows over the questions, and hides once the closing form comes into view', async () => {
+  const { body: landingHtml } = await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: true }],
+  });
   const { context, page } = await openLanding({
     width: 390,
     height: 844,
     motion: true,
+    landingHtml,
   });
   const dockShown = () =>
     page.evaluate(() =>

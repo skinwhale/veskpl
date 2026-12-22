@@ -18,11 +18,27 @@ import {
 import { runMigrations } from '../src/server/db/migration.ts';
 import { DatabaseUnavailableError } from '../src/server/db/errors.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
-import type { SignupOutcome } from '../src/server/subscriber/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { emailStepAnswer } from '../src/server/subscriber/native-answer.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+  signedInMember,
+  signupFixtureSession,
+} from './helpers/steam-member-fixture.ts';
+import {
+  createSignupService,
+  type SignupInput,
+  type SignupOutcome,
+} from '../src/server/subscriber/signup.ts';
+import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
+import type { VerificationTestMail } from '../src/server/subscriber/verification-mail.ts';
 
 const pendingSubscriber = {
-  created: true,
-  id: 'subscriber-id',
+  ...signedInMember,
+  email: 'person@example.test',
+  email_normalised: 'person@example.test',
   status: 'pending',
 } as const;
 
@@ -31,16 +47,25 @@ function makeRequest(
     email: 'person@example.test',
     turnstile_token: 'valid-token',
   },
+  accept?: string,
+  csrf = signupFixtureSession.csrf,
 ): Request {
-  return new Request('http://valstara.test/api/signup', {
+  return new Request('http://velskins.test/api/signup', {
     method: 'POST',
-    body: new URLSearchParams(fields),
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ csrf, ...fields }),
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(accept === undefined ? {} : { Accept: accept }),
+    },
   });
 }
 
-function routeContext(request: Request, clientAddress = '203.0.113.10') {
-  return { clientAddress, request } as never;
+function routeContext(
+  request: Request,
+  clientAddress = '203.0.113.10',
+  cookies?: Awaited<ReturnType<typeof seedSteamSession>>['cookies'],
+) {
+  return { clientAddress, request, cookies } as never;
 }
 
 function deps(
@@ -56,7 +81,8 @@ function deps(
     }),
     flagChallengeTimeout: async () => undefined,
     ipPrefixPepper: 'signup-route-test-pepper',
-    verifyReferralCapture: () => null,
+    resolveSession: async () => signupFixtureSession,
+    findMember: async () => signedInMember,
     monotonicClock: () => 500,
     sleep: async () => undefined,
     ...overrides,
@@ -96,7 +122,7 @@ test('legacy location fields are ignored and marketing opt-in never changes the 
   assert.equal(
     (received[1] as { marketingOptInVersion: string | null })
       .marketingOptInVersion,
-    'v3',
+    'v4',
   );
   assert.equal('country' in (received[1] as object), false);
   assert.equal('region' in (received[1] as object), false);
@@ -165,10 +191,22 @@ test('a form left open across a marketing copy version change keeps its shown ve
 
 // --- Order of operations ----------------------------------------------------
 
-test('the route runs Turnstile, then the flag, rate limit, and signup module, in that order', async () => {
+test('the waiting room, Turnstile, session, CSRF, flag and rate limit precede the e-mail step', async () => {
   const order: string[] = [];
   const route = createSignupRoute(
     deps({
+      async admit() {
+        order.push('waiting-room');
+        return () => {};
+      },
+      async resolveSession() {
+        order.push('session');
+        return signupFixtureSession;
+      },
+      async findMember() {
+        order.push('member');
+        return signedInMember;
+      },
       async isSignupEnabled() {
         order.push('flag');
         return true;
@@ -190,7 +228,23 @@ test('the route runs Turnstile, then the flag, rate limit, and signup module, in
 
   const response = await route(routeContext(makeRequest()));
   assert.equal(response.status, 200);
-  assert.deepEqual(order, ['turnstile', 'flag', 'rate-limit', 'signup']);
+  assert.deepEqual(order, [
+    'waiting-room',
+    'turnstile',
+    'session',
+    'flag',
+    'rate-limit',
+    'member',
+    'signup',
+  ]);
+
+  order.length = 0;
+  const invalidCsrf = await route(
+    routeContext(makeRequest(undefined, undefined, 'wrong')),
+  );
+  assert.equal(invalidCsrf.status, 403);
+  assert.equal((await invalidCsrf.json()).error.code, 'csrf_failed');
+  assert.deepEqual(order, ['waiting-room', 'turnstile', 'session']);
 });
 
 test('each rejected signup emits its closed reason code once, while flag-off emits none', async () => {
@@ -374,9 +428,10 @@ test('an already-verified repeat during a timeout is not flagged', async () => {
   const route = createSignupRoute(
     deps({
       verifyTurnstile: async () => 'unavailable',
-      signup: async () => ({
-        kind: 'already_verified',
-        subscriber: { created: false, id: 'verified-id', status: 'verified' },
+      findMember: async () => ({
+        ...pendingSubscriber,
+        status: 'verified',
+        verified_at: new Date('2026-12-01'),
       }),
       async flagChallengeTimeout() {
         flagCalled = true;
@@ -478,30 +533,6 @@ test('validation runs before the signup module — a missing email never reaches
   assert.equal(signupCalled, false);
 });
 
-test('a bad referral field still signs up without attribution data', async () => {
-  let receivedUtm: unknown = 'not-called';
-  const route = createSignupRoute(
-    deps({
-      verifyReferralCapture: () => null,
-      async signup(input) {
-        receivedUtm = input.utm;
-        return { kind: 'created', subscriber: pendingSubscriber };
-      },
-    }),
-  );
-  const response = await route(
-    routeContext(
-      makeRequest({
-        email: 'person@example.test',
-        referral_capture: 'tampered',
-        turnstile_token: 'valid-token',
-      }),
-    ),
-  );
-  assert.equal(response.status, 200);
-  assert.equal(receivedUtm, null);
-});
-
 // --- Flag off ---------------------------------------------------------------
 
 test('with signup.enabled off the route verifies Turnstile first, returns an honest paused response, and does no database work', async () => {
@@ -538,53 +569,15 @@ test('with signup.enabled off the route verifies Turnstile first, returns an hon
 
 // --- Error and success mapping, and the no-position rule --------------------
 
-test('unknown, pending, and verified addresses receive an identical accepted response with no membership signal', async () => {
-  const outcomes: SignupOutcome[] = [
-    { kind: 'created', subscriber: pendingSubscriber },
-    {
-      kind: 'existing',
-      subscriber: { created: false, id: 'pending-id', status: 'pending' },
-    },
-    {
-      kind: 'already_verified',
-      subscriber: { created: false, id: 'verified-id', status: 'verified' },
-    },
-  ];
-  const responses = await Promise.all(
-    outcomes.map((outcome) =>
-      createSignupRoute(deps({ signup: async () => outcome }))(
-        routeContext(makeRequest()),
-      ),
-    ),
-  );
-  const bodies = await Promise.all(
-    responses.map((response) => response.json()),
-  );
-
-  for (const response of responses) {
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'no-store');
-  }
-  for (const body of bodies) {
-    assert.deepEqual(body, bodies[0]);
-    assert.deepEqual(Object.keys(body).sort(), ['message', 'status']);
-    assert.equal(body.status, 'pending');
-    for (const forbidden of ['already_verified', 'position', 'count', 'rank']) {
-      assert.equal(forbidden in body, false);
-    }
-  }
-});
-
 test('unknown, pending, and verified outcomes share the real 500ms response boundary', async () => {
   const outcomes: SignupOutcome[] = [
     { kind: 'created', subscriber: pendingSubscriber },
     {
       kind: 'existing',
-      subscriber: { created: false, id: 'pending-id', status: 'pending' },
+      subscriber: pendingSubscriber,
     },
     {
       kind: 'already_verified',
-      subscriber: { created: false, id: 'verified-id', status: 'verified' },
     },
   ];
 
@@ -769,12 +762,23 @@ test('the default POST route verifies Turnstile and queues one mail without a di
   }) as typeof globalThis.fetch;
 
   try {
+    await database.execute({
+      text: "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test')",
+    });
+    const member = await seedSteamMember(database, new Date('2026-12-01'));
+    const session = await seedSteamSession(database, member.steam_id64);
     const response = await signupPost(
       routeContext(
-        makeRequest({
-          email: 'default-route@gmail.com',
-          turnstile_token: 'token',
-        }),
+        makeRequest(
+          {
+            email: 'default-route@gmail.com',
+            turnstile_token: 'token',
+          },
+          undefined,
+          session.csrf,
+        ),
+        '203.0.113.10',
+        session.cookies,
       ),
     );
     assert.equal(response.status, 200);
@@ -839,5 +843,543 @@ test('the default POST route verifies Turnstile and queues one mail without a di
     );
     await admin.execute({ text: `DROP DATABASE "${databaseName}"` });
     await admin.close();
+  }
+});
+
+const nativeAnswers = [
+  [undefined, '/'],
+  ['challenge_failed', '/?join=error-challenge'],
+  ['csrf_failed', '/?join=error-challenge'],
+  ['invalid_input', '/?join=error-rejected'],
+  ['invalid_email', '/?join=error-rejected'],
+  ['blocked_domain', '/?join=error-rejected'],
+  ['rate_limited', '/?join=error-rate-limited'],
+  ['unavailable', '/?join=error-unavailable'],
+  ['internal', '/?join=error-unavailable'],
+  ['session_required', '/'],
+] as const;
+
+test('the shared native answer maps every outcome and preserves Retry-After only for rate limiting', async () => {
+  for (const [code, location] of nativeAnswers) {
+    const json = Response.json(
+      { example: 'JSON unchanged' },
+      {
+        status: code === undefined ? 200 : signupErrorCatalogue[code],
+        headers: { 'Retry-After': '90' },
+      },
+    );
+    const response = emailStepAnswer(
+      makeRequest(undefined, 'text/html,application/xhtml+xml'),
+      json,
+      code,
+    );
+    assert.equal(response.status, 303, code);
+    assert.equal(response.headers.get('Location'), location, code);
+    assert.equal(
+      response.headers.get('Retry-After'),
+      code === 'rate_limited' ? '90' : null,
+    );
+    assert.equal(await response.text(), '');
+    assert.equal(emailStepAnswer(makeRequest(), json, code), json);
+    assert.equal(
+      emailStepAnswer(makeRequest(undefined, 'application/json'), json, code),
+      json,
+    );
+  }
+});
+
+test('native and JSON e-mail step requests apply the same outcomes', async () => {
+  const accepted = { status: 'pending', message: signupCopy.pending };
+  const broken = (error: Error) => async () => {
+    throw error;
+  };
+  const cases: {
+    code:
+      | keyof typeof signupErrorCatalogue
+      | 'accepted'
+      | 'pending-repeat'
+      | 'already-verified'
+      | 'paused';
+    fields?: Record<string, string>;
+    overrides?: Partial<SignupRouteDependencies>;
+    body?: Record<string, string>;
+    message?: string;
+  }[] = [
+    {
+      code: 'accepted',
+      body: { ...accepted, maskedEmail: 'p***@example.test' },
+    },
+    {
+      code: 'pending-repeat',
+      fields: {
+        turnstile_token: 'valid-token',
+        email: 'different@example.test',
+      },
+      overrides: { findMember: async () => pendingSubscriber },
+      body: { ...accepted, maskedEmail: 'p***@example.test' },
+    },
+    {
+      code: 'already-verified',
+      overrides: {
+        findMember: async () => ({
+          ...pendingSubscriber,
+          status: 'verified',
+          verified_at: new Date('2026-12-01'),
+        }),
+      },
+      body: accepted,
+    },
+    {
+      code: 'paused',
+      overrides: { isSignupEnabled: async () => false },
+      body: { status: 'paused', message: signupCopy.paused },
+    },
+    {
+      code: 'challenge_failed',
+      fields: { email: 'person@example.test' },
+      message: signupCopy.challengeFailed,
+    },
+    {
+      code: 'csrf_failed',
+      fields: { turnstile_token: 'valid-token', csrf: 'wrong' },
+      message: securityCopy.csrfFailed,
+    },
+    {
+      code: 'session_required',
+      overrides: { resolveSession: async () => null },
+      message: securityCopy.sessionRequired,
+    },
+    {
+      code: 'invalid_input',
+      fields: { turnstile_token: 'valid-token' },
+      message: signupCopy.invalidInput,
+    },
+    {
+      code: 'invalid_email',
+      overrides: { signup: async () => ({ kind: 'invalid_email' }) },
+      message: signupCopy.invalidEmail,
+    },
+    {
+      code: 'blocked_domain',
+      overrides: { signup: async () => ({ kind: 'blocked_domain' }) },
+      message: signupCopy.blockedDomain,
+    },
+    {
+      code: 'rate_limited',
+      overrides: {
+        consumeIpRateLimit: async () => ({ retryAfterSeconds: 90 }),
+      },
+      message: signupCopy.rateLimitedWait(2),
+    },
+    {
+      code: 'unavailable',
+      overrides: { signup: broken(new DatabaseUnavailableError('offline')) },
+      message: signupCopy.unavailable,
+    },
+    {
+      code: 'internal',
+      overrides: { signup: broken(new Error('failure')) },
+      message: signupCopy.internal,
+    },
+    ...['disqualified', 'unsubscribed'].map((status) => ({
+      code: 'invalid_input' as const,
+      fields: { turnstile_token: 'valid-token', email: 'not an address' },
+      overrides: { findMember: async () => ({ ...pendingSubscriber, status }) },
+      message: signupCopy.invalidInput,
+    })),
+  ];
+
+  for (const { code, fields, overrides, body, message } of cases) {
+    let work = 0;
+    const route = createSignupRoute(
+      deps({
+        async signup() {
+          work += 1;
+          return { kind: 'created', subscriber: pendingSubscriber };
+        },
+        flagChallengeTimeout: async () => assert.fail('Unexpected fraud flag'),
+        ...overrides,
+      }),
+    );
+    const native = await route(routeContext(makeRequest(fields, 'text/html')));
+    const json = await route(routeContext(makeRequest(fields)));
+    assert.equal(native.status, 303, code);
+    const expectedCode = Object.hasOwn(signupErrorCatalogue, code)
+      ? (code as keyof typeof signupErrorCatalogue)
+      : undefined;
+    assert.equal(
+      native.headers.get('Location'),
+      nativeAnswers.find(([value]) => value === expectedCode)?.[1],
+      code,
+    );
+    assert.equal(
+      json.status,
+      expectedCode === undefined ? 200 : signupErrorCatalogue[expectedCode],
+      code,
+    );
+    assert.deepEqual(
+      await json.json(),
+      body ?? { error: { code, message } },
+      code,
+    );
+    assert.equal(
+      native.headers.get('Retry-After'),
+      json.headers.get('Retry-After'),
+      code,
+    );
+    assert.equal(work, code === 'accepted' ? 2 : 0, code);
+  }
+});
+
+const defaultDatabaseUrl =
+  'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
+const applicationRolePassword =
+  process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
+
+interface DatabaseFixture {
+  readonly database: DatabasePool;
+  readonly applicationDatabase: DatabasePool;
+  dispose(): Promise<void>;
+}
+
+async function createSignupDatabaseFixture(): Promise<DatabaseFixture> {
+  const databaseName = `velskins_e302svc_${randomUUID().replaceAll('-', '')}`;
+  const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
+  const databaseUrl = new URL(adminUrl);
+  databaseUrl.pathname = `/${databaseName}`;
+  const applicationDatabaseUrl = new URL(databaseUrl);
+  applicationDatabaseUrl.username = 'velskins_app';
+  applicationDatabaseUrl.password = applicationRolePassword;
+  const admin = createPool(adminUrl.toString());
+
+  await admin.execute({ text: `CREATE DATABASE "${databaseName}"` });
+  const database = createPool(databaseUrl.toString());
+  await runMigrations(database, {
+    applicationRolePassword,
+    release: 'e3-02-service-test',
+  });
+  const applicationDatabase = createPool(applicationDatabaseUrl.toString());
+
+  return {
+    database,
+    applicationDatabase,
+    async dispose() {
+      await applicationDatabase.close();
+      await database.close();
+      await admin.list(
+        {
+          text: 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1',
+          values: [databaseName],
+        },
+        10,
+      );
+      await admin.execute({ text: `DROP DATABASE "${databaseName}"` });
+      await admin.close();
+    },
+  };
+}
+
+test('the Compose application role can complete the signup write path', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const signup = createSignupService(fixture.applicationDatabase, {
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async () => ({ flags: [] }),
+    clock: () => new Date('2026-09-10T12:00:00.000Z'),
+    async sendVerificationMail() {},
+  });
+
+  try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T11:59:00.000Z'),
+    );
+    assert.equal(
+      (await signup(inputFor(member, 'role@example.test'))).kind,
+      'created',
+    );
+    assert.equal(await rowCount(fixture.database, 'subscriber'), 1);
+    assert.equal(await rowCount(fixture.database, 'verification_token'), 1);
+    assert.equal(await rowCount(fixture.database, 'email_send'), 1);
+    await assert.rejects(
+      fixture.applicationDatabase.execute({
+        text: 'UPDATE subscriber SET email = $1 WHERE email_normalised = $2',
+        values: ['changed@example.test', 'role@example.test'],
+      }),
+      (error) =>
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P0001' &&
+        'message' in error &&
+        error.message === 'subscriber address changed outside the email step',
+    );
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+async function rowCount(
+  database: DatabasePool,
+  table: string,
+): Promise<number> {
+  const row = await database.readOne<{ count: string }>({
+    text: `SELECT count(*)::text AS count FROM ${table}`,
+  });
+  return Number(row?.count);
+}
+
+function inputFor(
+  member: { steam_id64: string },
+  email: string,
+  extra: Partial<SignupInput> = {},
+): SignupInput {
+  return {
+    email,
+    steamId64: member.steam_id64,
+    verificationUrl: (token) => `http://velskins.test/verify?token=${token}`,
+    ...extra,
+  };
+}
+
+test('the first e-mail submission makes the signed-in member pending, creates one token, one queued email, and sends once', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const sent: VerificationTestMail[] = [];
+  const signup = createSignupService(fixture.database, {
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async () => ({ flags: [] }),
+    clock: () => new Date('2026-09-06T12:00:00.000Z'),
+    async sendVerificationMail(mail) {
+      sent.push(mail);
+    },
+  });
+
+  try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T11:59:00.000Z'),
+    );
+    const outcome = await signup(inputFor(member, 'New.User@Example.test'));
+    assert.equal(outcome.kind, 'created');
+
+    const subscriber = await fixture.database.readOne<{
+      email: string;
+      email_normalised: string;
+      status: string;
+    }>({
+      text: 'SELECT email, email_normalised, status FROM subscriber',
+    });
+    assert.equal(subscriber?.status, 'pending');
+    assert.equal(subscriber?.email, 'New.User@Example.test'); // raw preserved
+    assert.equal(subscriber?.email_normalised, 'new.user@example.test');
+
+    assert.equal(await rowCount(fixture.database, 'verification_token'), 1);
+    assert.equal(await rowCount(fixture.database, 'email_send'), 1);
+    assert.equal(sent.length, 1);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('a repeat for a verified subscriber reports the internal already_verified outcome and sends nothing', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const sent: VerificationTestMail[] = [];
+  const signup = createSignupService(fixture.database, {
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async () => ({ flags: [] }),
+    clock: () => new Date('2026-09-06T12:00:00.000Z'),
+    async sendVerificationMail(mail) {
+      sent.push(mail);
+    },
+  });
+
+  try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T11:59:00.000Z'),
+    );
+    await signup(inputFor(member, 'member@example.test'));
+    await fixture.database.execute({
+      text: "UPDATE subscriber SET status = 'verified', verified_at = now() WHERE email_normalised = $1",
+      values: ['member@example.test'],
+    });
+
+    const outcome = await signup(inputFor(member, 'member@example.test'));
+    assert.equal(outcome.kind, 'already_verified');
+
+    // No second email was queued or sent for the verified row.
+    assert.equal(await rowCount(fixture.database, 'email_send'), 1);
+    assert.equal(sent.length, 1);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('a malformed e-mail is rejected with invalid_email and leaves the signed-in member unchanged', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const signup = createSignupService(fixture.database, {
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async () => ({ flags: [] }),
+    async sendVerificationMail() {
+      return undefined;
+    },
+  });
+
+  try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T11:59:00.000Z'),
+    );
+    const outcome = await signup(inputFor(member, 'not an email'));
+    assert.equal(outcome.kind, 'invalid_email');
+    assert.deepEqual(
+      await createSubscriberRepository(fixture.database).findSteamMember(
+        member.steam_id64,
+      ),
+      member,
+    );
+    assert.equal(await rowCount(fixture.database, 'email_send'), 0);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('a send failure never rolls back the committed subscriber, token or queued email', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const signup = createSignupService(fixture.database, {
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async () => ({ flags: [] }),
+    clock: () => new Date('2026-09-06T12:00:00.000Z'),
+    async sendVerificationMail() {
+      throw new Error('provider outage');
+    },
+  });
+
+  try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T11:59:00.000Z'),
+    );
+    // Mutating the implementation to send inside the write transaction would
+    // roll these rows back and fail this test.
+    const outcome = await signup(inputFor(member, 'committed@example.test'));
+    assert.equal(outcome.kind, 'created');
+    assert.equal(await rowCount(fixture.database, 'subscriber'), 1);
+    assert.equal(await rowCount(fixture.database, 'verification_token'), 1);
+    assert.equal(await rowCount(fixture.database, 'email_send'), 1);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('a concurrent double-submit produces one subscriber and exactly one email, against a real database', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const sent: VerificationTestMail[] = [];
+  const submitted: boolean[] = [];
+  const signup = createSignupService(fixture.database, {
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async () => ({ flags: [] }),
+    clock: () => new Date('2026-09-06T12:00:00.000Z'),
+    async sendVerificationMail(mail) {
+      sent.push(mail);
+    },
+    onCreated: ({ hasValidRef }) => submitted.push(hasValidRef),
+  });
+
+  try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T11:59:00.000Z'),
+    );
+    const outcomes = await Promise.all([
+      signup(inputFor(member, 'race@example.test')),
+      signup(inputFor(member, 'race@example.test')),
+    ]);
+
+    const kinds = outcomes.map((outcome) => outcome.kind).sort();
+    assert.deepEqual(kinds, ['created', 'existing']);
+    assert.equal(await rowCount(fixture.database, 'subscriber'), 1);
+    assert.equal(await rowCount(fixture.database, 'email_send'), 1);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(submitted, [false]);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('an already-owned address has the ordinary pending journey and never queues a verification e-mail', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const clock = () => new Date('2026-12-01T12:00:00.000Z');
+  try {
+    const owner = await seedSteamMember(fixture.database, clock());
+    const ordinary = await seedSteamMember(fixture.database, clock());
+    const refused = await seedSteamMember(fixture.database, clock());
+    const send: string[] = [];
+    const signup = createSignupService(fixture.applicationDatabase, {
+      addressPepper: 'signup-test-address-pepper',
+      clock,
+      screenEmailDomain: async () => ({ flags: [] }),
+      raiseFraudFlag: async () => undefined,
+      async sendVerificationMail(mail) {
+        send.push(mail.businessKey);
+      },
+    });
+    await signup(inputFor(owner, 'person@example.test'));
+    await fixture.database.execute({
+      text: "UPDATE subscriber SET status = 'verified', verified_at = $2 WHERE id = $1",
+      values: [owner.id, clock()],
+    });
+    const subscriber = createSubscriberRepository(fixture.applicationDatabase);
+    const post = (member: typeof owner, email: string) =>
+      createSignupRoute(
+        deps({
+          resolveSession: async () => ({
+            ...signupFixtureSession,
+            steamId64:
+              member.steam_id64 as typeof signupFixtureSession.steamId64,
+          }),
+          findMember: subscriber.findSteamMember,
+          signup,
+        }),
+      )(routeContext(makeRequest({ email, turnstile_token: 'valid-token' })));
+
+    const accepted = await post(ordinary, 'private@example.test');
+    const conflict = await post(refused, 'person@example.test');
+    for (const response of [accepted, conflict])
+      assert.equal(response.status, 200);
+    assert.deepEqual(await accepted.json(), await conflict.json());
+    const pending = await subscriber.findSteamMember(refused.steam_id64);
+    assert.equal(pending?.status, 'pending');
+    assert.equal(pending?.email_normalised, 'person@example.test');
+    assert.equal(pending?.admission_age_policy, '18_plus');
+    const repeat = await post(refused, 'different@example.test');
+    assert.deepEqual(await repeat.json(), {
+      status: 'pending',
+      message: signupCopy.pending,
+      maskedEmail: 'p***@example.test',
+    });
+    assert.deepEqual(
+      await subscriber.findSteamMember(refused.steam_id64),
+      pending,
+    );
+    assert.equal(send.length, 2);
+    for (const table of ['verification_token', 'email_send']) {
+      assert.equal(
+        await fixture.database.readOne({
+          text: `SELECT 1 FROM ${table} WHERE subscriber_id = $1`,
+          values: [refused.id],
+        }),
+        null,
+      );
+    }
+    const flags = await fixture.database.list(
+      {
+        text: 'SELECT kind FROM fraud_flag WHERE subscriber_id = $1',
+        values: [refused.id],
+      },
+      5,
+    );
+    assert.deepEqual(flags, [{ kind: 'verified_address_conflict' }]);
+  } finally {
+    await fixture.dispose();
   }
 });

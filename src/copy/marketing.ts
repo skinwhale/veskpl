@@ -6,6 +6,8 @@ export const marketingOptInWordingByVersion = {
   v2: "Yes, email me weekly updates and product news from Valstara. I'm 16 or over, and I can switch this off at any time.",
   // Founder, 2026-12-03.
   v3: 'Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime.',
+  // FOUNDER-INPUT P-017
+  v4: 'Placeholder: marketing e-mail consent wording to come.',
 } as const;
 
 export type MarketingOptInVersion = keyof typeof marketingOptInWordingByVersion;
@@ -17,14 +19,14 @@ export type MarketingOptInVersion = keyof typeof marketingOptInWordingByVersion;
  * from before an age-policy change, and the visitor loads the current form.
  */
 export const marketingOptInVersionsByAgePolicy = {
-  '18_plus': ['v1', 'v3'],
+  '18_plus': ['v1', 'v3', 'v4'],
   '13_plus': ['v2'],
 } as const satisfies Record<'18_plus' | '13_plus', MarketingOptInVersion[]>;
 
 /** Version of the wording displayed wherever marketing consent is requested. */
 export const marketingOptInCopy = {
-  version: 'v3',
-  wording: marketingOptInWordingByVersion.v3,
+  version: 'v4',
+  wording: marketingOptInWordingByVersion.v4,
 } as const;
 
 /**
