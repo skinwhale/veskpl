@@ -13,6 +13,10 @@ import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 
 const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
@@ -269,6 +273,12 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
 test('a direct signup without referral, purchase or marketing consent earns one base entry after verification', async () => {
   const f = await fixture();
   try {
+    const member = await seedSteamMember(f.app, fixedTime);
+    const session = await seedSteamSession(
+      f.app,
+      member.steam_id64,
+      () => fixedTime,
+    );
     let verificationUrl: string | null = null;
     const signup = createSignupService(f.app, {
       clock: () => fixedTime,
@@ -283,16 +293,19 @@ test('a direct signup without referral, purchase or marketing consent earns one 
       verifyTurnstile: async () => 'verified',
       consumeIpRateLimit: async () => 'ok',
       signup,
+      resolveSession: async () => session,
+      findMember: async () => member,
       flagChallengeTimeout: async () => undefined,
       ipPrefixPepper: 'e7-04-test-pepper',
       monotonicClock: () => 0,
       sleep: async () => undefined,
     });
-    const request = new Request('https://valstara.test/api/signup', {
+    const request = new Request('https://velskins.test/api/signup', {
       method: 'POST',
       body: new URLSearchParams({
         email: 'free-entry@example.test',
         turnstile_token: 'e7-04-test-challenge',
+        csrf: session.csrf,
       }),
     });
     const response = await route({

@@ -4,6 +4,8 @@ Status: authoritative. **Every row is testable.** Visitor-facing failure copy li
 
 The Valstara matrix's rows for signup, verification, e-mail, Turnstile, the waiting room, backups and the draw are **kept in behaviour** (see `../00-valstara-prelaunch-review.md` §4); the rows below are the Velskins changes and additions.
 
+For the e-mail step and resend, the waiting room runs before Turnstile. An unavailable provider still requires a valid session and CSRF token. Signup checks its flag before consuming a limit. Both routes use the strict per-prefix limit and flag successful fallback work. A missing or rejected token fails the challenge.
+
 ## Two properties
 
 - **A member row that reached PostgreSQL is safe.** E-mail, analytics, leaderboard and provider sync are downstream.

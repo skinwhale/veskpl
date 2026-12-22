@@ -90,7 +90,8 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
 | `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `docs/brand/tokens.md`, E3-02 (CI-131, retired `brand-typography.txt`) |
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
-| `docs/api/README.md` signup error codes and `docs/data/model.md` DSR export inventory | `signup-route.test.ts`, `dsr.test.ts` | `signup-error-codes.txt` and `subject-export-inventory.txt`, E4-02 (session-authenticated e-mail step and DSR extension) |
+| `docs/api/README.md` signup error codes | `signup.test.ts` | Live closed-code table for E4-02's session-authenticated e-mail step |
+| `docs/data/model.md` DSR export inventory | `dsr.test.ts` | `subject-export-inventory.txt` |
 | `docs/prerequisites/p4-rules-page-draft.md`, `docs/ops/launch-cutover.md` rules revisions and `docs/architecture/adr/026-global-giveaway-hong-kong-law.md` prize limits | `giveaway-rules.test.ts`, `e11-07-port-checklist.test.ts`, `e11-04-claims-audit.test.mjs` | `giveaway-approved-rules.txt`, `giveaway-cutover-versions.txt`, `giveaway-prize-limits.txt`, E4-07 (copies of the rules content and claims it replaces) |
 | `docs/data/model.md` subscriber fields and privacy inventory | `legal-pages.test.mjs` | `privacy-model-inventory.txt`, E5-16 (CI-112, removal of the copied privacy text) |
 | `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | `admin-csv-columns.txt`, E8-01 (CI-096) |

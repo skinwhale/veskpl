@@ -47,6 +47,7 @@ export interface VerificationCompletionDependencies {
   }) => void;
   readonly emailProducers?: TransactionalEmailProducers;
   readonly clock?: () => Date;
+  readonly addressPepper?: string;
   readonly referralEnabled?: boolean;
   readonly giveaway?: {
     flags: Pick<FlagService, 'isEnabled'>;
@@ -205,7 +206,7 @@ export function createVerificationCompletionService(
           await flagVerifiedAddressConflict(
             connection,
             subject.id,
-            verifiedAddressHash(address),
+            verifiedAddressHash(address, dependencies.addressPepper),
           );
           return {
             outcome: 'invalid' as const,

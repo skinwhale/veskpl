@@ -1160,7 +1160,7 @@ async function seed(database, fixtureUrl) {
 
   const verifyId = randomUUID();
   await database.query(
-    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64) VALUES ($1,$2,$2,'example.test','pending',$3)",
+    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,CURRENT_TIMESTAMP)",
     [verifyId, 'sheet-verify@example.test', '76561198000402010'],
   );
   tokens.verify = (
@@ -1208,13 +1208,13 @@ async function seed(database, fixtureUrl) {
     verified: '76561198000402012',
   };
   await database.query(
-    `INSERT INTO subscriber (steam_id64, status) VALUES ($1, 'signed_in')`,
-    [joinSteamIds.signedIn],
+    `INSERT INTO subscriber (id, steam_id64, status, admission_age_policy) VALUES ($1, $2, 'signed_in', NULL)`,
+    [randomUUID(), joinSteamIds.signedIn],
   );
   await database.query(
-    `INSERT INTO subscriber (steam_id64, status, email, email_normalised, email_domain, verified_at)
-    VALUES ($1, 'verified', 'sheet-join@example.test', 'sheet-join@example.test', 'example.test', $2)`,
-    [joinSteamIds.verified, new Date('2026-10-02T10:00:00Z')],
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at)
+    VALUES ($1, $2, 'verified', 'sheet-join@example.test', 'sheet-join@example.test', 'example.test', $3)`,
+    [randomUUID(), joinSteamIds.verified, new Date('2026-10-02T10:00:00Z')],
   );
   const pool = createPool(fixtureUrl);
   const joinCookies = {};

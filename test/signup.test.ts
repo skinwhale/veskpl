@@ -687,12 +687,7 @@ test('a database outage maps to unavailable, and an unexpected error maps to int
 
 test('every code the route can return is in the documented closed set with the same status', () => {
   const doc = readFileSync(
-    fileURLToPath(
-      new URL(
-        '../test/fixtures/legacy/signup-error-codes.txt',
-        import.meta.url,
-      ),
-    ),
+    fileURLToPath(new URL('../docs/api/README.md', import.meta.url)),
     'utf8',
   );
   const documented = new Map<string, number>();
@@ -1098,7 +1093,7 @@ test('the Compose application role can complete the signup write path', async ()
       'created',
     );
     assert.equal(await rowCount(fixture.database, 'subscriber'), 1);
-    assert.equal(await rowCount(fixture.database, 'verification_token'), 1);
+    assert.equal(await rowCount(fixture.database, 'verification_token'), 2);
     assert.equal(await rowCount(fixture.database, 'email_send'), 1);
     await assert.rejects(
       fixture.applicationDatabase.execute({
@@ -1141,7 +1136,7 @@ function inputFor(
   };
 }
 
-test('the first e-mail submission makes the signed-in member pending, creates one token, one queued email, and sends once', async () => {
+test('the first e-mail submission makes the signed-in member pending, creates a verify and unsubscribe token, queues one email, and sends once', async () => {
   const fixture = await createSignupDatabaseFixture();
   const sent: VerificationTestMail[] = [];
   const signup = createSignupService(fixture.database, {
@@ -1172,7 +1167,7 @@ test('the first e-mail submission makes the signed-in member pending, creates on
     assert.equal(subscriber?.email, 'New.User@Example.test'); // raw preserved
     assert.equal(subscriber?.email_normalised, 'new.user@example.test');
 
-    assert.equal(await rowCount(fixture.database, 'verification_token'), 1);
+    assert.equal(await rowCount(fixture.database, 'verification_token'), 2);
     assert.equal(await rowCount(fixture.database, 'email_send'), 1);
     assert.equal(sent.length, 1);
   } finally {
@@ -1264,7 +1259,7 @@ test('a send failure never rolls back the committed subscriber, token or queued 
     const outcome = await signup(inputFor(member, 'committed@example.test'));
     assert.equal(outcome.kind, 'created');
     assert.equal(await rowCount(fixture.database, 'subscriber'), 1);
-    assert.equal(await rowCount(fixture.database, 'verification_token'), 1);
+    assert.equal(await rowCount(fixture.database, 'verification_token'), 2);
     assert.equal(await rowCount(fixture.database, 'email_send'), 1);
   } finally {
     await fixture.dispose();

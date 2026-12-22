@@ -19,6 +19,10 @@ import { hashSessionToken } from '../src/server/session/token.ts';
 import { stateLifetimeMs } from '../src/server/steam/constants.ts';
 import { createSteamSignIn, steamRedirect } from '../src/server/steam/index.ts';
 import { createSteamOpenIdProvider } from '../src/server/steam/openid.ts';
+import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
+import { isVerifiedMember } from '../src/server/db/verified-member.ts';
+import { createSignupService } from '../src/server/subscriber/signup.ts';
+import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
 import {
   seedMemberSession,
@@ -177,7 +181,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   };
 }
 
-test('Steam request has exactly the six wire parameters, and a verified response creates only a fresh session', async (t) => {
+test('Steam request has exactly the six wire parameters, and its callback creates a fresh member and session', async (t) => {
   const f = await fixture(t);
   const previous = await seedMemberSession(f.database.app, f.clock());
   const { cookie, response, started, target } = await f.start(
@@ -213,7 +217,7 @@ test('Steam request has exactly the six wire parameters, and a verified response
     assert.equal(String(init?.body), expected.toString());
     return new Response(`ns:${ns}\nis_valid:true\n`);
   });
-  assertRedirect(await f.callback(callback, cookie), '/me');
+  assertRedirect(await f.callback(callback, cookie), '/');
   const token = readSessionCookie(cookie);
   assert.ok(token);
   assert.notEqual(token, preAuth);
@@ -229,7 +233,18 @@ test('Steam request has exactly the six wire parameters, and a verified response
       type: 'text',
     },
   );
-  for (const relation of ['subscriber', 'referral_edge', 'email_send']) {
+  assert.deepEqual(
+    await f.database.owner.readOne({
+      text: 'SELECT steam_id64, status, email, verified_at FROM subscriber',
+    }),
+    {
+      steam_id64: fixtureSteamId,
+      status: 'signed_in',
+      email: null,
+      verified_at: null,
+    },
+  );
+  for (const relation of ['referral_edge', 'email_send']) {
     assert.deepEqual(
       await f.database.owner.readOne({
         text: `SELECT count(*)::int AS count FROM ${relation}`,
@@ -237,6 +252,66 @@ test('Steam request has exactly the six wire parameters, and a verified response
       { count: 0 },
     );
   }
+});
+
+test('the Steam callback, e-mail step and verification make one verified member', async (t) => {
+  const f = await fixture(t);
+  const { cookie, target } = await f.start();
+  assert.ok(target);
+  assertRedirect(
+    await f.callback(assertion(target, f.clock().getTime()), cookie),
+    '/',
+  );
+
+  const subscribers = createSubscriberRepository(f.database.app);
+  const signedIn = await subscribers.findSteamMember(fixtureSteamId);
+  assert.ok(signedIn);
+  assert.equal(isVerifiedMember(signedIn), false);
+  let verificationToken: string | null = null;
+  const signup = createSignupService(f.database.app, {
+    clock: f.clock,
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async () => ({ flags: [] }),
+    sendVerificationMail: async ({ verificationUrl }) => {
+      verificationToken = new URL(verificationUrl).searchParams.get('token');
+    },
+  });
+  assert.equal(
+    (
+      await signup({
+        steamId64: fixtureSteamId,
+        email: 'Steam.Join+test@gmail.com',
+        verificationUrl: (token) => `${origin}/verify?token=${token}`,
+      })
+    ).kind,
+    'created',
+  );
+  const pending = await subscribers.findSteamMember(fixtureSteamId);
+  assert.ok(pending);
+  assert.equal(pending.id, signedIn.id);
+  assert.equal(pending.status, 'pending');
+  assert.equal(pending.email_normalised, 'steamjoin@gmail.com');
+  assert.equal(isVerifiedMember(pending), false);
+  assert.ok(verificationToken);
+
+  const complete = createVerificationCompletionService(f.database.app, {
+    clock: f.clock,
+  });
+  assert.equal((await complete(verificationToken)).outcome, 'verified');
+  assert.equal((await complete(verificationToken)).outcome, 'already');
+  const verified = await subscribers.findSteamMember(fixtureSteamId);
+  assert.ok(verified);
+  assert.equal(verified.id, signedIn.id);
+  assert.equal(verified.verified_at?.getTime(), f.clock().getTime());
+  assert.equal(isVerifiedMember(verified), true);
+  const next = await f.start(cookie);
+  assert.ok(next.target);
+  assertRedirect(
+    await f.callback(assertion(next.target, f.clock().getTime()), next.cookie),
+    '/me',
+  );
+  assert.deepEqual(await subscribers.findSteamMember(fixtureSteamId), verified);
+  assert.equal(await f.sessionCount(), 1);
 });
 
 test('forged Steam assertion creates no session and opens no outage', async (t) => {
@@ -267,7 +342,7 @@ test('a replay under concurrent verification creates one session in PostgreSQL',
   );
   assert.deepEqual(
     responses.map((response) => response.headers.get('location')).sort(),
-    [failure, '/me'],
+    ['/', failure].sort(),
   );
   assert.equal(f.providerCalls(), 2);
   assert.equal(await f.sessionCount(), 1);
@@ -288,7 +363,7 @@ test('state passes at 14:59 and fails at 15:00, and a nonce passes at five minut
   const nonceIssuedAt = f.clock().getTime() - 5 * 60_000;
   assertRedirect(
     await f.callback(assertion(fresh.target!, nonceIssuedAt), fresh.cookie),
-    '/me',
+    '/',
   );
   f.advance(1);
   assertRedirect(
@@ -486,7 +561,7 @@ test('deadline, network error and non-success answers raise one P2 and one concu
     f.advance(4_999);
     return new Response(`ns:${ns}\nis_valid:true\n`);
   });
-  assertRedirect(await callback('192.0.2.10'), '/me');
+  assertRedirect(await callback('192.0.2.10'), '/');
   f.advance(1);
   f.useFetch(async () => new Response('unexpected result'));
   const newOutage = await Promise.all([

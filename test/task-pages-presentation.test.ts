@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { dsrCopy } from '../src/copy/dsr.ts';
+import { securityCopy } from '../src/copy/security.ts';
 import {
   dsrExportResponse,
   dsrOutcomeStatus,
@@ -41,6 +42,12 @@ const apiResponses: Record<DsrPageOutcome, { status: number; body: unknown }> =
       status: 400,
       body: {
         error: { code: 'challenge_failed', message: dsrCopy.challengeFailed },
+      },
+    },
+    csrf_failed: {
+      status: 403,
+      body: {
+        error: { code: 'csrf_failed', message: securityCopy.csrfFailed },
       },
     },
   };
@@ -91,7 +98,7 @@ test('a confirmed export is the same NDJSON attachment from either caller', asyn
     assert.equal(response.headers.get('content-type'), 'application/x-ndjson');
     assert.equal(
       response.headers.get('content-disposition'),
-      'attachment; filename="valstara-data.ndjson"',
+      'attachment; filename="velskins-data.ndjson"',
     );
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
@@ -156,6 +163,13 @@ test('/dsr renders each outcome from the dsrCopy strings, as the canvas draws it
       state: 'check-failed',
       tone: 'error',
       message: dsrCopy.challengeFailed,
+      form: 'request',
+      icon: 'shield',
+    },
+    csrf_failed: {
+      state: 'invalid',
+      tone: 'info',
+      message: dsrCopy.invalid,
       form: 'request',
       icon: 'shield',
     },

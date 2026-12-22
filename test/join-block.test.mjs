@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer, request as proxyRequest } from 'node:http';
 import { promisify } from 'node:util';
 import test from 'node:test';
 
 import { landingCopy } from '../src/copy/landing.ts';
+import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
+import {
+  collectClientErrors,
+  serverErrorField,
+  signupErrorField,
+} from '../src/islands/join-block.ts';
+import { signupErrorCatalogue } from '../src/pages/api/signup.ts';
+
 import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import {
@@ -145,16 +154,38 @@ async function landing(
     reducedMotion: 'reduce',
   });
 
-  const origin = `http://host.docker.internal:${app.port}`;
+  let port = app.port;
   if (session !== undefined) {
-    await context.route(`${origin}/**`, async (route) => {
-      const response = await route.fetch({
-        headers: { ...route.request().headers(), Cookie: session.cookie },
-        maxRedirects: 0,
-      });
-      await route.fulfill({ response });
+    // Give the app the fixture session on every hop of a native redirect.
+    // The browser uses the same origin throughout and stores no cookie.
+    const proxy = createServer((incoming, outgoing) => {
+      const upstream = proxyRequest(
+        {
+          hostname: '127.0.0.1',
+          port: app.port,
+          path: incoming.url,
+          method: incoming.method,
+          headers: { ...incoming.headers, cookie: session.cookie },
+        },
+        (response) => {
+          outgoing.writeHead(response.statusCode, response.headers);
+          response.pipe(outgoing);
+        },
+      );
+      upstream.on('error', () => outgoing.writeHead(502).end());
+      incoming.pipe(upstream);
     });
+    proxy.listen(0, '0.0.0.0');
+    await once(proxy, 'listening');
+    port = proxy.address().port;
+    t.after(
+      () =>
+        new Promise((resolve, reject) =>
+          proxy.close((error) => (error ? reject(error) : resolve())),
+        ),
+    );
   }
+  const origin = `http://host.docker.internal:${port}`;
   if (!island)
     await context.route('**/_astro/JoinBlock.*.js', (route) => route.abort());
   await context.route('https://challenges.cloudflare.com/**', (route) =>
@@ -183,6 +214,9 @@ async function landing(
   const page = await context.newPage();
   const response = await page.goto(origin);
   assert.equal(response.status(), 200);
+  if (session !== undefined) {
+    assert.equal(response.headers()['cache-control'], 'private, no-store');
+  }
   const join = page.locator('#join velskins-join-block');
   return { context, page, join, origin, member, database };
 }
@@ -334,7 +368,12 @@ test('an interactive security check must complete before the form sends the toke
   });
   const requests = [];
   await page.route('**/api/signup', (route) => {
-    requests.push(route.request().postData());
+    const request = route.request();
+    requests.push(
+      new globalThis.Response(request.postDataBuffer(), {
+        headers: { 'Content-Type': request.headers()['content-type'] },
+      }).formData(),
+    );
     return route.fulfill({
       json: {
         status: 'pending',
@@ -359,10 +398,7 @@ test('an interactive security check must complete before the form sends the toke
   await challenge.click();
   await join.locator('[data-success]').waitFor();
   assert.equal(requests.length, 1);
-  assert.equal(
-    new globalThis.URLSearchParams(requests[0]).get('turnstile_token'),
-    'test-token',
-  );
+  assert.equal((await requests[0]).get('turnstile_token'), 'test-token');
 });
 
 test('both e-mail forms display an unticked v4 opt-in with the registered wording', async (t) => {
@@ -394,4 +430,154 @@ test('a disqualified member sees the signed-in e-mail state', async (t) => {
   );
   assert.equal(await join.locator('[name="email"]').count(), 1);
   assert.equal(await join.locator('[data-address]:visible').count(), 0);
+});
+
+test('when the address is already verified, the island reloads the server-rendered verified state', async (t) => {
+  const { database, join, member, origin, page } = await landing(t, {
+    memberStatus: 'signed_in',
+    turnstile: 'ready',
+  });
+  await join.locator('#signup-email').fill('join@gmail.com');
+  await database.execute({
+    text: `UPDATE subscriber SET status = 'pending', email = 'join@gmail.com',
+      email_normalised = 'join@gmail.com', email_domain = 'gmail.com',
+      email_submitted_at = CURRENT_TIMESTAMP, admission_age_policy = '18_plus'
+      WHERE id = $1`,
+    values: [member.id],
+  });
+  await database.execute({
+    text: "UPDATE subscriber SET status = 'verified', verified_at = CURRENT_TIMESTAMP WHERE id = $1",
+    values: [member.id],
+  });
+  const before = await membershipRows(database, member.id);
+  const answer = Promise.withResolvers();
+  await page.route('**/api/signup', async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    // The island navigates immediately, so read the response before Chromium
+    // discards the previous document's response body.
+    answer.resolve(await response.json());
+    await route.fulfill({ response });
+  });
+  const posted = page.waitForResponse(
+    (response) => response.url() === origin + '/api/signup',
+  );
+  await join
+    .getByRole('button', { name: joinCopy.submit, exact: true })
+    .click();
+  const response = await posted;
+  assert.equal(response.status(), 200);
+  assert.equal(response.request().isNavigationRequest(), false);
+  assert.deepEqual(await answer.promise, {
+    status: 'pending',
+    message: signupCopy.pending,
+  });
+  await page
+    .locator('#join velskins-join-block[data-join-state="verified"]')
+    .waitFor();
+  assert.equal(await join.innerText(), joinCopy.verified);
+  assert.equal(await join.locator('a, form').count(), 0);
+  assert.deepEqual(await membershipRows(database, member.id), before);
+});
+
+test('inline validation blocks exactly the empty required fields the server rejects', () => {
+  assert.deepEqual(collectClientErrors({ email: '' }), [
+    { field: 'email', message: signupFormCopy.emailRequired },
+  ]);
+  assert.deepEqual(collectClientErrors({ email: 'a@b.co' }), []);
+});
+
+test('inline validation never blocks an address the server would accept', () => {
+  // These all normalise to a valid subscriber (E3-01), so the island must not
+  // reject any of them on shape — it judges emptiness only, never format. If a
+  // format check were ever added here, this is the test that catches it.
+  const serverAcceptable = [
+    'user@gmail.com',
+    'u.s.e.r@gmail.com',
+    'user+tag@gmail.com',
+    'someone@sub.domain.example',
+    'MiXeD@Example.COM',
+  ];
+  for (const email of serverAcceptable) {
+    assert.deepEqual(
+      collectClientErrors({ email }),
+      [],
+      `${email} must not be blocked inline`,
+    );
+  }
+});
+
+test('every closed server error code maps to a rendering target', () => {
+  // The map and the route's closed code set cannot drift: a new code added to
+  // the route without a target here fails this test.
+  assert.deepEqual(
+    Object.keys(signupErrorField).sort(),
+    Object.keys(signupErrorCatalogue).sort(),
+  );
+
+  assert.equal(serverErrorField('invalid_email'), 'email');
+  assert.equal(serverErrorField('blocked_domain'), 'email');
+  assert.equal(serverErrorField('invalid_input'), 'form');
+  assert.equal(serverErrorField('challenge_failed'), 'form');
+  assert.equal(serverErrorField('rate_limited'), 'form');
+  assert.equal(serverErrorField('unavailable'), 'form');
+  assert.equal(serverErrorField('internal'), 'form');
+  // An unrecognised code is surfaced safely at form level, never dropped.
+  assert.equal(serverErrorField('something_new'), 'form');
+});
+
+// Pin retained form messages and the successor lines for the native JoinBlock.
+const stateTable = {
+  label: 'Email address',
+  placeholder: 'you@example.com',
+  submit: 'Send verification e-mail',
+  empty: 'Enter your email address.',
+  invalid: 'Enter a valid email address.',
+  blocked: 'Use a permanent email address to join the waitlist.',
+  checking: 'Completing the security check…',
+  submitting: 'Adding you to the waitlist…',
+  checkFailed: "We couldn't confirm that request. Please try again.",
+  network:
+    "We couldn't reach the waitlist just now — check your connection and try again.",
+  unavailable: "We can't take signups right now — try again in a few minutes.",
+  rateLimited: (minutes) =>
+    `Too many attempts — try again in ${minutes} minutes.`,
+  successHeading: 'Check your inbox',
+  successBody:
+    'Open the link to confirm your address, and check your spam or junk folder if the e-mail is missing.',
+  resend: 'Send the link again',
+  resent:
+    "If there's a pending signup for that email, we'll send a new confirmation link shortly.",
+  javaScript:
+    'Turn on JavaScript to complete the security check and send your e-mail address.',
+  pausedHeading: 'Signups are paused',
+  pausedBody:
+    "We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon.",
+};
+
+test('the JoinBlock’s form messages use the exact copy layer strings', () => {
+  assert.equal(landingCopy.form.label, stateTable.label);
+  assert.ok(!('hint' in landingCopy.form));
+  assert.equal(landingCopy.form.placeholder, stateTable.placeholder);
+  assert.equal(joinCopy.submit, stateTable.submit);
+  assert.equal(signupFormCopy.emailRequired, stateTable.empty);
+  assert.equal(signupCopy.invalidEmail, stateTable.invalid);
+  assert.equal(signupCopy.blockedDomain, stateTable.blocked);
+  assert.equal(signupFormCopy.challengePending, stateTable.checking);
+  assert.equal(signupFormCopy.submitting, stateTable.submitting);
+  assert.equal(signupCopy.challengeFailed, stateTable.checkFailed);
+  assert.equal(signupFormCopy.connection, stateTable.network);
+  assert.equal(signupCopy.unavailable, stateTable.unavailable);
+  // N is the server's wait; the copy only words it.
+  for (const minutes of [2, 5, 15])
+    assert.equal(
+      signupCopy.rateLimitedWait(minutes),
+      stateTable.rateLimited(minutes),
+    );
+  assert.equal(signupFormCopy.successHeading, stateTable.successHeading);
+  assert.equal(signupFormCopy.successStep, stateTable.successBody);
+  assert.equal(signupFormCopy.resendLink, stateTable.resend);
+  assert.equal(resendVerificationCopy.accepted, stateTable.resent);
+  assert.equal(signupFormCopy.javaScriptRequired, stateTable.javaScript);
+  assert.equal(landingCopy.paused.heading, stateTable.pausedHeading);
+  assert.equal(landingCopy.paused.body, stateTable.pausedBody);
 });

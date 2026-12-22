@@ -4,16 +4,161 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { POST as signupPost } from '../src/pages/api/signup.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import { withTransaction } from '../src/server/db/transaction.ts';
+import { lockVerifiedAddress } from '../src/server/db/verified-address.ts';
 import {
   createFraudService,
   duplicateIdentityEvidenceLimit,
   duplicateIdentityRuleVersion,
 } from '../src/server/fraud/service.ts';
-import { createSignupService } from '../src/server/subscriber/signup.ts';
+import {
+  createSignupService,
+  verificationSendWindowMs,
+} from '../src/server/subscriber/signup.ts';
+import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
+
+test('concurrent verification of a shared address leaves one Steam owner and one pending member', async () => {
+  const fixture = await createDatabaseFixture();
+  try {
+    const now = new Date('2026-12-02T12:00:00Z');
+    let submittedAt = new Date(now.getTime() - verificationSendWindowMs - 1);
+    const address = 'shared@gmail.com';
+    const tokens: string[] = [];
+    const signup = createSignupService(fixture.applicationDatabase, {
+      clock: () => submittedAt,
+      raiseFraudFlag: async () => undefined,
+      screenEmailDomain: async () => ({ flags: [] }),
+      sendVerificationMail: async ({ verificationUrl }) => {
+        const token = new URL(verificationUrl).searchParams.get('token');
+        assert.ok(token);
+        tokens.push(token);
+      },
+    });
+    const members = [];
+    for (const email of ['Shared@gmail.com', address]) {
+      const member = await seedSteamMember(
+        fixture.applicationDatabase,
+        submittedAt,
+      );
+      assert.equal(
+        (
+          await signup({
+            steamId64: member.steam_id64,
+            email,
+            verificationUrl: (token) =>
+              `https://velskins.test/verify?token=${token}`,
+          })
+        ).kind,
+        'created',
+      );
+      members.push(member);
+      submittedAt = now;
+    }
+    assert.equal(tokens.length, 2);
+
+    const complete = createVerificationCompletionService(
+      fixture.applicationDatabase,
+      {
+        addressPepper: 'verification-race-fixture-pepper',
+        clock: () => now,
+      },
+    );
+    let outcomes: ReturnType<typeof complete>[] = [];
+    let waiting = 0;
+    await withTransaction(fixture.database, async (connection) => {
+      await lockVerifiedAddress(connection, address);
+      outcomes = tokens.map((token) => complete(token));
+      // Observe both application transactions blocked on the same address lock
+      // before releasing it, so a sequential runner cannot satisfy the test.
+      for (let attempt = 0; attempt < 100 && waiting !== 2; attempt++) {
+        const result = await fixture.database.readOne<{ waiting: number }>({
+          text: `SELECT count(*)::int AS waiting FROM pg_locks
+            WHERE database = (SELECT oid FROM pg_database WHERE datname = current_database())
+              AND locktype = 'advisory' AND NOT granted`,
+        });
+        waiting = result?.waiting ?? 0;
+        if (waiting !== 2) await delay(10);
+      }
+    });
+    const results = await Promise.all(outcomes);
+    assert.equal(waiting, 2);
+    assert.deepEqual(results.map(({ outcome }) => outcome).sort(), [
+      'invalid',
+      'verified',
+    ]);
+    const winner =
+      members[results.findIndex(({ outcome }) => outcome === 'verified')]!;
+    const loser =
+      members[results.findIndex(({ outcome }) => outcome === 'invalid')]!;
+
+    assert.deepEqual(
+      await fixture.database.list(
+        {
+          text: `SELECT id, steam_id64, status, verified_at FROM subscriber
+            WHERE email_normalised = $1 ORDER BY status DESC`,
+          values: [address],
+        },
+        3,
+      ),
+      [
+        {
+          id: winner.id,
+          steam_id64: winner.steam_id64,
+          status: 'verified',
+          verified_at: now,
+        },
+        {
+          id: loser.id,
+          steam_id64: loser.steam_id64,
+          status: 'pending',
+          verified_at: null,
+        },
+      ],
+    );
+    assert.equal(
+      (await complete(tokens[members.indexOf(winner)]!)).outcome,
+      'already',
+    );
+    assert.equal(
+      (await complete(tokens[members.indexOf(loser)]!)).outcome,
+      'invalid',
+    );
+    assert.deepEqual(
+      await fixture.database.list(
+        {
+          text: `SELECT subscriber_id, kind, detail->>'reason' AS reason
+          FROM fraud_flag WHERE kind = 'verified_address_conflict'`,
+        },
+        3,
+      ),
+      [
+        {
+          subscriber_id: loser.id,
+          kind: 'verified_address_conflict',
+          reason: 'verified_address_conflict',
+        },
+      ],
+    );
+    await assert.rejects(
+      fixture.applicationDatabase.execute({
+        text: "UPDATE subscriber SET status = 'verified', verified_at = $2 WHERE id = $1",
+        values: [loser.id, now],
+      }),
+      { code: '23505', constraint: 'uq_subscriber_steam_verified_address' },
+    );
+  } finally {
+    await fixture.dispose();
+  }
+});
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -65,10 +210,11 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
   };
 }
 
-function signupRequest(email: string): Request {
-  return new Request('http://valstara.test/api/signup', {
+function signupRequest(email: string, csrf: string): Request {
+  return new Request('http://velskins.test/api/signup', {
     body: new URLSearchParams({
       email,
+      csrf,
       turnstile_token: 'duplicate-identity-route-token',
     }),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -76,8 +222,11 @@ function signupRequest(email: string): Request {
   });
 }
 
-function signupRouteContext(request: Request) {
-  return { clientAddress: '203.0.113.82', request } as never;
+function signupRouteContext(
+  request: Request,
+  cookies: Awaited<ReturnType<typeof seedSteamSession>>['cookies'],
+) {
+  return { clientAddress: '203.0.113.82', request, cookies } as never;
 }
 
 async function insertSubscriber(
@@ -124,9 +273,14 @@ test('a cross-domain normalised local-part match flags the new subscriber withou
       sendVerificationMail: async () => undefined,
     });
 
+    const member = await seedSteamMember(
+      fixture.applicationDatabase,
+      new Date('2026-12-01'),
+    );
     const outcome = await signup({
+      steamId64: member.steam_id64,
       email: 'SHARED+campaign@new.example',
-      verificationUrl: (token) => `https://valstara.test/verify?token=${token}`,
+      verificationUrl: (token) => `https://velskins.test/verify?token=${token}`,
     });
 
     assert.equal(outcome.kind, 'created');
@@ -168,8 +322,9 @@ test('a cross-domain normalised local-part match flags the new subscriber withou
     );
 
     const repeat = await signup({
+      steamId64: member.steam_id64,
       email: 'shared@new.example',
-      verificationUrl: (token) => `https://valstara.test/verify?token=${token}`,
+      verificationUrl: (token) => `https://velskins.test/verify?token=${token}`,
     });
     assert.equal(repeat.kind, 'existing');
     assert.equal(duplicateIdentityChecks, 1);
@@ -277,9 +432,14 @@ test('a duplicate-identity signal failure cannot reject the signup', async () =>
       screenEmailDomain: async () => ({ flags: [] }),
       sendVerificationMail: async () => undefined,
     });
+    const member = await seedSteamMember(
+      fixture.applicationDatabase,
+      new Date('2026-12-01'),
+    );
     const outcome = await signup({
+      steamId64: member.steam_id64,
       email: 'accepted@failure.example',
-      verificationUrl: () => 'https://valstara.test/verify',
+      verificationUrl: () => 'https://velskins.test/verify',
     });
 
     assert.equal(outcome.kind, 'created');
@@ -329,8 +489,20 @@ test('the default POST wiring flags a cross-domain duplicate identity on the new
 
   try {
     await insertSubscriber(fixture.database, `${localPart}@existing.example`);
-
-    const response = await signupPost(signupRouteContext(signupRequest(email)));
+    await fixture.database.execute({
+      text: "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test')",
+    });
+    const member = await seedSteamMember(
+      fixture.applicationDatabase,
+      new Date('2026-12-01'),
+    );
+    const session = await seedSteamSession(
+      fixture.applicationDatabase,
+      member.steam_id64,
+    );
+    const response = await signupPost(
+      signupRouteContext(signupRequest(email, session.csrf), session.cookies),
+    );
     assert.equal(response.status, 200);
     assert.equal((await response.json()).status, 'pending');
 

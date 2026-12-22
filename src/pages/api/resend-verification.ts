@@ -175,8 +175,8 @@ export function createResendVerificationRoute(
         if (rejectsEmailStep(member)) return reject('invalid_input');
         const address =
           member.status === 'pending' ? member.email_normalised : null;
-        if (address === null) return accept();
         if (
+          address !== null &&
           (await dependencies.consumeMemberAddressRateLimit(
             member.id,
             address,
@@ -191,6 +191,7 @@ export function createResendVerificationRoute(
 
         const resendWork = (async () => {
           if (
+            address === null ||
             (await dependencies.consumeAddressRateLimit(address, now)) !== 'ok'
           )
             return;

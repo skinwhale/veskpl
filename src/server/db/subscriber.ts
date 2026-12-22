@@ -115,7 +115,7 @@ export function createSubscriberRepository(
           admission_age_policy = COALESCE(admission_age_policy, $7),
           marketing_opt_in_pending = $8::text IS NOT NULL,
           marketing_opt_in_pending_version = $8,
-          giveaway_opt_in_at = COALESCE(giveaway_opt_in_at, CASE WHEN $9 THEN $5 END),
+          giveaway_opt_in_at = COALESCE(giveaway_opt_in_at, CASE WHEN $9 THEN $5::timestamptz END),
           giveaway_opt_in_source = COALESCE(giveaway_opt_in_source, CASE WHEN $9 THEN 'signup' END)
           WHERE id = $1 AND status = 'signed_in' AND steam_id64 IS NOT NULL`,
         values: [

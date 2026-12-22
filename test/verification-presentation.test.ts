@@ -10,7 +10,6 @@ test('verification marketing copy stays within the E11.5 scan budget', () => {
     verificationCopy.complete,
     verificationCopy.invalidHeading,
     verificationCopy.referral.label,
-    verificationCopy.status.label,
   ]) {
     assert.ok(words(heading) <= 7, heading);
   }

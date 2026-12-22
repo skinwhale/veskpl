@@ -117,10 +117,23 @@ async function handleRequest(
   if (context.isPrerendered && (path === '/404' || path === '/500'))
     return next();
 
+  const hasMemberCookie = hasSessionCookie(context.request);
   if (path === '/me' && (method === 'GET' || method === 'HEAD')) {
     const session = await resolvePageSession(context.cookies);
     context.locals.memberSession =
       session === null ? null : { csrf: session.csrf };
+  }
+  if (
+    path === '/' &&
+    hasMemberCookie &&
+    (method === 'GET' || method === 'HEAD')
+  ) {
+    const session = await resolvePageSession(context.cookies);
+    if (session !== null)
+      context.locals.landingSession = {
+        steamId64: session.steamId64,
+        csrf: session.csrf,
+      };
   }
 
   return configuredMiddleware()(context, () =>
@@ -129,7 +142,7 @@ async function handleRequest(
         method: context.request.method,
         url: context.url,
         locals: context.locals,
-        bypassLanding: hasSessionCookie(context.request),
+        bypassLanding: hasMemberCookie,
       },
       next,
     ),

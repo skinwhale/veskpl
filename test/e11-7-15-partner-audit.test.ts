@@ -95,7 +95,7 @@ test('the storage inventory has one entry, and the islands are three', async () 
   assert.deepEqual(islands, [
     'Countdown.astro',
     'Leaderboard.astro',
-    'SignupForm.astro',
+    'JoinBlock.astro',
   ]);
   // No partner page or route mounts an island or hydrates a component.
   async function sources(directory: string): Promise<string[]> {

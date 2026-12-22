@@ -10,10 +10,7 @@ import JoinBlock from '../islands/JoinBlock.astro';
 import { joinCopy } from '../copy/join.ts';
 import { createSubscriberRepository } from '../server/db/subscriber.ts';
 import { isVerifiedMember } from '../server/db/verified-member.ts';
-import {
-  getSessionDatabase,
-  resolvePageSession,
-} from '../server/session/runtime.ts';
+import { getSessionDatabase } from '../server/session/runtime.ts';
 import { hasSessionCookie } from '../server/session/cookie.ts';
 import { maskPendingEmail } from '../server/subscriber/member-email.ts';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -62,7 +59,7 @@ const signedReferralCapture = landingReferralField(
   flags,
 );
 const sessionBearing = hasSessionCookie(Astro.request);
-const session = sessionBearing ? await resolvePageSession(Astro.cookies) : null;
+const session = Astro.locals.landingSession ?? null;
 const member =
   session === null
     ? null

@@ -10,7 +10,7 @@ import {
   DatabaseUnavailableError,
   MigrationChecksumMismatchError,
 } from '../src/server/db/errors.ts';
-import { runMigrations } from '../src/server/db/migration.ts';
+import { loadMigrations, runMigrations } from '../src/server/db/migration.ts';
 import {
   createPool,
   normaliseDatabaseError,
@@ -129,6 +129,171 @@ function hasPostgresCode(code: string): (error: unknown) => boolean {
     'code' in error &&
     error.code === code;
 }
+
+test('0086 removes pre-Steam detachment credit and recounts without changing other edge fields or audit rows', async () => {
+  const fixture = await createDatabaseFixture();
+  const directory = await mkdtemp(join(tmpdir(), 'velskins-steam-migration-'));
+  const db = fixture.database;
+  const referrer = randomUUID();
+  const friend = randomUUID();
+  const edge = randomUUID();
+  const audit = randomUUID();
+  const now = new Date('2026-12-01T00:00:00Z');
+  const readEdge = () =>
+    db.readOne({
+      text: 'SELECT * FROM referral_edge WHERE id = $1',
+      values: [edge],
+    });
+  const readAudit = () =>
+    db.list({ text: 'SELECT * FROM audit_log ORDER BY id' }, 2);
+
+  try {
+    const migrationName = '0086-steam-membership.sql';
+    for (const migration of await loadMigrations()) {
+      if (migration.filename === migrationName) break;
+      await writeFile(join(directory, migration.filename), migration.sql);
+    }
+    await migrate(db, { directory, release: 'before-steam-membership' });
+    await insertSubscriber(db, referrer);
+    await insertSubscriber(db, friend);
+    await db.execute({
+      text: "UPDATE subscriber SET status = 'verified', verified_at = $3 WHERE id IN ($1, $2)",
+      values: [referrer, friend, now],
+    });
+    await db.execute({
+      text: 'UPDATE subscriber SET confirmed_referrals = 1 WHERE id = $1',
+      values: [referrer],
+    });
+    await db.execute({
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
+             VALUES ($1, $2, $3, 'confirmed', $4)`,
+      values: [edge, referrer, friend, now],
+    });
+    await withTransaction(db, async (connection) => {
+      await connection.execute({
+        text: 'INSERT INTO dsr_erasure (subscriber_id, requested_at, next_attempt_at) VALUES ($1, $2, $2)',
+        values: [friend, now],
+      });
+      await connection.execute({
+        text: "UPDATE subscriber SET status = 'erasure_pending' WHERE id = $1",
+        values: [friend],
+      });
+      await connection.execute({
+        text: 'UPDATE referral_edge SET referred_id = NULL WHERE id = $1',
+        values: [edge],
+      });
+      await connection.readOne({
+        text: 'SELECT erase_subscriber_identity($1)',
+        values: [friend],
+      });
+      await connection.execute({
+        text: 'INSERT INTO erasure_ledger (subscriber_id, erased_at) VALUES ($1, $2)',
+        values: [friend, now],
+      });
+      await connection.execute({
+        text: 'UPDATE dsr_erasure SET completed_at = $2 WHERE subscriber_id = $1',
+        values: [friend, now],
+      });
+      await connection.execute({
+        text: `INSERT INTO audit_log (id, actor, action, subject_type, detail)
+               VALUES ($1, 'migration-fixture', 'test.action', 'subscriber', '{}'::jsonb)`,
+        values: [audit],
+      });
+    });
+    const beforeEdge = await readEdge();
+    const beforeAudit = await readAudit();
+    assert.equal(beforeEdge?.referred_verified_on_detachment, true);
+    assert.equal(beforeEdge?.referred_id, null);
+    assert.equal(beforeAudit.length, 1);
+    assert.deepEqual(await migrate(db, { release: 'steam-membership' }), [
+      migrationName,
+    ]);
+    assert.deepEqual(await readEdge(), {
+      ...beforeEdge,
+      referred_verified_on_detachment: false,
+    });
+    assert.deepEqual(
+      await db.readOne({
+        text: 'SELECT confirmed_referrals FROM subscriber WHERE id = $1',
+        values: [referrer],
+      }),
+      { confirmed_referrals: 0 },
+    );
+    assert.deepEqual(await readAudit(), beforeAudit);
+    assert.deepEqual(
+      await db.list(
+        {
+          text: `SELECT c.conname, pg_get_constraintdef(c.oid) AS definition
+          FROM pg_constraint c
+          WHERE c.conrelid = 'brevo_contact_sync'::regclass AND c.contype IN ('p', 'f')
+          ORDER BY c.conname`,
+        },
+        3,
+      ),
+      [
+        {
+          conname: 'brevo_contact_sync_pkey',
+          definition: 'PRIMARY KEY (subscriber_id)',
+        },
+        {
+          conname: 'brevo_contact_sync_subscriber_id_fkey',
+          definition: 'FOREIGN KEY (subscriber_id) REFERENCES subscriber(id)',
+        },
+      ],
+    );
+    const columns = await db.list(
+      {
+        text: `SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
+        WHERE (table_name, column_name) IN (
+          ('brevo_contact_sync', 'subscriber_id'), ('dsr_erasure', 'verified_member_at_request'),
+          ('verification_token', 'dsr_co_subject_id')
+        ) ORDER BY table_name`,
+      },
+      4,
+    );
+    assert.deepEqual(columns, [
+      {
+        table_name: 'brevo_contact_sync',
+        column_name: 'subscriber_id',
+        data_type: 'uuid',
+        is_nullable: 'NO',
+      },
+      {
+        table_name: 'dsr_erasure',
+        column_name: 'verified_member_at_request',
+        data_type: 'boolean',
+        is_nullable: 'NO',
+      },
+      {
+        table_name: 'verification_token',
+        column_name: 'dsr_co_subject_id',
+        data_type: 'uuid',
+        is_nullable: 'YES',
+      },
+    ]);
+    await withTransaction(db, async (connection) => {
+      await connection.execute({
+        text: 'INSERT INTO dsr_erasure (subscriber_id, requested_at, next_attempt_at) VALUES ($1, $2, $2)',
+        values: [referrer, now],
+      });
+      await connection.execute({
+        text: "UPDATE subscriber SET status = 'erasure_pending' WHERE id = $1",
+        values: [referrer],
+      });
+    });
+    await assert.rejects(
+      db.execute({
+        text: 'UPDATE dsr_erasure SET verified_member_at_request = true WHERE subscriber_id = $1',
+        values: [referrer],
+      }),
+      /verified_member_at_request is write-once/u,
+    );
+  } finally {
+    await rm(directory, { force: true, recursive: true });
+    await db.close();
+    await fixture.dispose();
+  }
+});
 
 async function assertExactlyOneWriteSucceeds(
   writes: readonly [Promise<unknown>, Promise<unknown>],
@@ -320,6 +485,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0083-reject-retired-mail-tier.sql',
       '0084-referral-code-format.sql',
       '0085-steam-member-session.sql',
+      '0086-steam-membership.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -410,6 +576,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0083-reject-retired-mail-tier.sql',
         '0084-referral-code-format.sql',
         '0085-steam-member-session.sql',
+        '0086-steam-membership.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -566,7 +733,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 85);
+        assert.equal(appliedCount, 86);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -655,6 +822,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0083-reject-retired-mail-tier.sql',
             '0084-referral-code-format.sql',
             '0085-steam-member-session.sql',
+            '0086-steam-membership.sql',
           ],
         );
       } finally {
@@ -738,7 +906,6 @@ test('the named database constraints exist in the PostgreSQL catalogue', async (
             'uq_email_send_business_key',
             'uq_giveaway_entry_subscriber_method_source_edge',
             'uq_referral_edge_referred_id',
-            'uq_subscriber_email_normalised',
           ],
         ],
       },
@@ -759,11 +926,34 @@ test('the named database constraints exist in the PostgreSQL catalogue', async (
         conname: 'uq_referral_edge_referred_id',
         definition: 'UNIQUE (referred_id)',
       },
-      {
-        conname: 'uq_subscriber_email_normalised',
-        definition: 'UNIQUE (email_normalised)',
-      },
     ]);
+    assert.deepEqual(
+      await database.list(
+        {
+          text: `SELECT i.indexrelid::regclass::text AS name,
+        pg_get_indexdef(i.indexrelid, 1, true) AS key,
+        pg_get_expr(i.indpred, i.indrelid) AS predicate
+        FROM pg_index i WHERE i.indrelid = 'subscriber'::regclass
+          AND i.indisunique AND i.indpred IS NOT NULL
+          AND i.indexrelid::regclass::text IN (
+            'uq_subscriber_email_only_address', 'uq_subscriber_steam_verified_address'
+          ) ORDER BY name`,
+        },
+        3,
+      ),
+      [
+        {
+          name: 'uq_subscriber_email_only_address',
+          key: 'email_normalised',
+          predicate: '(steam_id64 IS NULL)',
+        },
+        {
+          name: 'uq_subscriber_steam_verified_address',
+          key: 'email_normalised',
+          predicate: '((steam_id64 IS NOT NULL) AND (verified_at IS NOT NULL))',
+        },
+      ],
+    );
   });
 });
 

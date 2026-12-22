@@ -135,14 +135,13 @@ BEGIN
 END;
 $$;
 UPDATE referral_edge SET referred_verified_on_detachment = false WHERE referred_verified_on_detachment;
-WITH counts AS (
+UPDATE subscriber s SET confirmed_referrals = COALESCE(counts.total, 0)
+FROM subscriber candidate LEFT JOIN (
   SELECT e.referrer_id, count(*)::integer AS total
   FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
   WHERE e.state = 'confirmed' AND e.voided_at IS NULL
     AND ((friend.status = 'verified' AND friend.steam_id64 IS NOT NULL AND friend.verified_at IS NOT NULL)
       OR (e.referred_id IS NULL AND e.referred_verified_on_detachment))
   GROUP BY e.referrer_id
-)
-UPDATE subscriber s SET confirmed_referrals = COALESCE(counts.total, 0)
-FROM subscriber candidate LEFT JOIN counts ON counts.referrer_id = candidate.id
+) counts ON counts.referrer_id = candidate.id
 WHERE s.id = candidate.id AND s.confirmed_referrals IS DISTINCT FROM COALESCE(counts.total, 0);

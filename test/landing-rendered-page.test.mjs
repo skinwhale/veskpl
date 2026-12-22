@@ -324,7 +324,7 @@ test('the landing page ships only the signup form island', async () => {
     script.content.includes('valstara-theme'),
   );
   const signupIsland = scripts.filter((script) =>
-    /SignupForm\.astro[^"']*\.js/u.test(script.attributes),
+    /JoinBlock\.astro[^"']*\.js/u.test(script.attributes),
   );
   const turnstileLoader = scripts.filter((script) =>
     script.attributes.includes('challenges.cloudflare.com/turnstile'),
