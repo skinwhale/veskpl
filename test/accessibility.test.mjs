@@ -1105,9 +1105,10 @@ test('keyboard-only signup and verification expose errors and reach verified sta
   await page.keyboard.press('Enter');
   await page.locator('#join [data-success]:not([hidden])').waitFor();
   assert.equal(await page.locator('#signup-email-error').isHidden(), true);
-  assert.match(
-    await page.locator('#join [data-success]').textContent(),
-    /email/u,
+  assert.ok(
+    (await page.locator('#join [data-success]').textContent()).includes(
+      signupFormCopy.successStep,
+    ),
   );
   assert.equal(
     await page.evaluate(() =>
