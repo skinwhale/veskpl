@@ -934,6 +934,16 @@ class VelskinsJoinBlock extends (typeof HTMLElement === 'undefined'
       for (const element of this.querySelectorAll('[data-enter]')) {
         element.removeAttribute('data-enter');
       }
+      const resendTemplate = this.querySelector<HTMLTemplateElement>(
+        'template[data-resend-template]',
+      );
+      if (resendTemplate) {
+        resendTemplate.replaceWith(resendTemplate.content.cloneNode(true));
+        this.querySelector('[data-resend-form]')?.addEventListener(
+          'submit',
+          this.#resend,
+        );
+      }
       // The 60 seconds count from the moment the panel appears.
       window.clearTimeout(this.#resendTimer);
       this.#resendTimer = window.setTimeout(() => {

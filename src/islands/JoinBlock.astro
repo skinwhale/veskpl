@@ -5,7 +5,8 @@ import Field from '../components/field.astro';
 import Icon from '../components/icon.astro';
 import Input from '../components/input.astro';
 import TextLink from '../components/text-link.astro';
-import NativeWidgets from './join-block-native-widgets.astro';
+import NativeWidgets from '../components/landing/join-block-native-widgets.astro';
+import ResendForm from '../components/landing/join-block-resend-form.astro';
 import { landingCopy } from '../copy/landing.ts';
 import { joinCopy, signupFormCopy } from '../copy/join.ts';
 import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from '../copy/security.ts';
@@ -351,26 +352,13 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
             <span data-message />
           </>
         </p>
-        <form
-          action="/api/resend-verification"
-          method="post"
-          class="signup-success__actions"
-          data-resend-form
-        >
-          <input name="csrf" type="hidden" value={csrf} />
-          <input name="turnstile_token" type="hidden" />
-          <div class="signup-turnstile" data-turnstile-container />
-          <Button
-            type="submit"
-            data-resend
-            data-join-first
-            variant="secondary"
-            hidden={!emailSent}
-          >
-            <Icon name="refresh" size="sm" />
-            {signupFormCopy.resendLink}
-          </Button>
-        </form>
+        {emailSent ? (
+          <ResendForm csrf={csrf} hidden={false} />
+        ) : (
+          <template data-resend-template>
+            <ResendForm csrf={csrf} hidden />
+          </template>
+        )}
       </section>
     )
   }

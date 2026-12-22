@@ -409,10 +409,19 @@ test('an interactive security check must complete before the form sends the toke
 });
 
 test('both e-mail forms display an unticked v4 opt-in with the registered wording', async (t) => {
-  const { page } = await landing(t, { memberStatus: 'signed_in' });
+  const { page } = await landing(t, {
+    memberStatus: 'signed_in',
+    javaScriptEnabled: false,
+  });
   const forms = page.locator('form[action="/api/signup"]');
   assert.equal(await forms.count(), 2);
-  for (const form of await forms.all()) {
+  assert.equal(
+    await page.locator('#join [name="country"], [name="region"]').count(),
+    0,
+  );
+  for (const scope of ['#join', '#join-close']) {
+    const form = page.locator(`${scope} form[action="/api/signup"]`);
+    assert.equal(await form.count(), 1, scope);
     assert.equal(
       await form.locator('[name="country"], [name="region"]').count(),
       0,
@@ -424,9 +433,32 @@ test('both e-mail forms display an unticked v4 opt-in with the registered wordin
     assert.equal(await box.count(), 1);
     assert.equal(await box.isChecked(), false);
     assert.equal(await box.inputValue(), 'v4');
+    const label = form.locator('.signup-email-field label');
+    assert.equal((await label.textContent()).trim(), 'Email address', scope);
+    assert.equal(
+      await form
+        .locator('.signup-email-field > .field__head')
+        .evaluate((head) => globalThis.getComputedStyle(head).clipPath),
+      'inset(50%)',
+      scope,
+    );
     assert.equal(await form.locator('.signup-age').count(), 0);
     assert.equal(await form.getByText('Optional', { exact: true }).count(), 0);
+    assert.doesNotMatch(
+      await form.textContent(),
+      /18 and over|Optional|We'll email you a link/u,
+      scope,
+    );
   }
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const ids = [...globalThis.document.querySelectorAll('[id]')].map(
+        (element) => element.id,
+      );
+      return ids.filter((id, index) => ids.indexOf(id) !== index);
+    }),
+    [],
+  );
 });
 
 test('the trust-facts wrapper renders only when its slot is filled', async (t) => {
@@ -544,6 +576,83 @@ test('when the address is already verified, the island reloads the server-render
   assert.equal(await join.innerText(), joinCopy.verified);
   assert.equal(await join.locator('a, form').count(), 0);
   assert.deepEqual(await membershipRows(database, member.id), before);
+});
+
+test('each server error code renders its message at the right target', async (t) => {
+  const cases = [
+    {
+      code: 'blocked_domain',
+      status: 400,
+      message: 'Use a permanent email address to join the waitlist.',
+      target: '#join [data-error-for="email"]',
+      invalidControl: '#signup-email',
+    },
+    {
+      code: 'invalid_email',
+      status: 400,
+      message: 'Enter a valid email address.',
+      target: '#join [data-error-for="email"]',
+      invalidControl: '#signup-email',
+    },
+    {
+      code: 'rate_limited',
+      status: 429,
+      message: 'Too many attempts — try again in a few minutes.',
+      target: '#join [data-form-error]',
+    },
+    {
+      code: 'challenge_failed',
+      status: 400,
+      message: "We couldn't confirm that request. Please try again.",
+      target: '#join [data-form-error]',
+    },
+  ];
+
+  for (const scenario of cases) {
+    await t.test(scenario.code, async (subtest) => {
+      const { page } = await landing(subtest, {
+        memberStatus: 'signed_in',
+        turnstile: 'ready',
+      });
+      const expectedMessage =
+        scenario.invalidControl === undefined
+          ? scenario.message
+          : joinCopy.error['error-rejected'];
+      await page.route('**/api/signup', (route) =>
+        route.fulfill({
+          status: scenario.status,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: { code: scenario.code, message: scenario.message },
+          }),
+        }),
+      );
+
+      await page.fill('#signup-email', 'err@example.com');
+      await page.click('#join [data-submit]');
+
+      await page.waitForSelector(`${scenario.target}:not([hidden])`);
+      assert.equal(
+        await page.locator(scenario.target).textContent(),
+        expectedMessage,
+        `${scenario.code} renders its copy at ${scenario.target}`,
+      );
+      if (scenario.invalidControl !== undefined) {
+        assert.equal(
+          await page
+            .locator(scenario.invalidControl)
+            .getAttribute('aria-invalid'),
+          'true',
+          `${scenario.code} marks its field invalid`,
+        );
+      }
+      // The submit re-enables so the visitor can correct and retry.
+      assert.equal(
+        await page.locator('#join [data-submit]').isDisabled(),
+        false,
+      );
+    });
+  }
 });
 
 test('inline validation blocks exactly the empty required fields the server rejects', () => {

@@ -8,9 +8,11 @@ import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import axe from 'axe-core';
 import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { scrollSettled } from './helpers/motion.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { renderLanding } from './helpers/landing-render.mjs';
 import { atRest } from '../scripts/design/layout-checks.mjs';
 import {
   containerOwnerArguments,
@@ -31,6 +33,7 @@ let browserServerError;
 let app;
 let browserOrigin;
 let browserServerEndpoint;
+let signedInLanding;
 
 async function startBrowserServer() {
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -100,10 +103,12 @@ async function startBrowserServer() {
 
 before(async () => {
   await ensureAppBuild();
-  // No reachable database is needed: the landing flag read fails safe to its
-  // registered default (signup on), so the form island renders. Most signup
-  // requests are intercepted in-browser; the no-JS case deliberately reaches
-  // the real route and is rejected at the empty-token boundary before DB work.
+  // Render the e-mail step with a session and its flag enabled. Serve that
+  // document at the suite's origin without putting a cookie into the browser.
+  ({ body: signedInLanding } = await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: true }],
+  }));
   app = await startAppServer({
     label: 'Signup-form rendered-page test',
     env: () => ({
@@ -122,7 +127,7 @@ before(async () => {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: 'send.valstara.com',
+      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'signup-form-turnstile-secret',
     }),
   });
@@ -201,7 +206,11 @@ async function openForm({
               } else if (mode === 'expired') {
                 options['expired-callback']();
               } else {
-                options.callback(token);
+                options.callback(
+                  element.closest('[data-resend-form]') === null
+                    ? token
+                    : `${token}-fresh`,
+                );
               }
             }, delay);
             return id;
@@ -220,83 +229,22 @@ async function openForm({
       { delay: turnstileDelay, mode: turnstileMode, token: turnstileToken },
     );
   }
+  await context.route(`${browserOrigin}/**`, async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET' && new URL(request.url()).pathname === '/') {
+      return route.fulfill({ contentType: 'text/html', body: signedInLanding });
+    }
+    return route.fulfill({ response: await route.fetch() });
+  });
   const page = await context.newPage();
   await page.goto(browserOrigin, { waitUntil: 'domcontentloaded' });
   if (javaScriptEnabled) {
     await page.evaluate(() =>
-      globalThis.customElements.whenDefined('valstara-signup-form'),
+      globalThis.customElements.whenDefined('velskins-join-block'),
     );
   }
   return { context, page };
 }
-
-test('each rendered form has no location field, an unticked versioned opt-in, and no age line, hint or Optional badge', async () => {
-  const { context, page } = await openForm({ javaScriptEnabled: false });
-  try {
-    assert.equal(
-      await page.locator('#join [name="country"], [name="region"]').count(),
-      0,
-    );
-    for (const scope of ['#join', '#join-close']) {
-      const form = page.locator(`${scope} valstara-signup-form form`);
-      assert.equal(await form.count(), 1, scope);
-      const optIn = form.locator('[name="marketing_opt_in"]');
-      assert.equal(await optIn.count(), 1, scope);
-      assert.equal(await optIn.isChecked(), false, scope);
-      assert.equal(await optIn.inputValue(), 'v3', scope);
-      assert.equal(
-        (await form.locator('label.signup-marketing').textContent()).trim(),
-        'Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime.',
-        scope,
-      );
-      // The label is read, not drawn.
-      const label = form.locator('.signup-email-field label');
-      assert.equal((await label.textContent()).trim(), 'Email address', scope);
-      assert.equal(
-        await form
-          .locator('.signup-email-field > .field__head')
-          .evaluate((head) => globalThis.getComputedStyle(head).clipPath),
-        'inset(50%)',
-        scope,
-      );
-      assert.equal(await form.locator('.signup-age').count(), 0, scope);
-      assert.doesNotMatch(
-        await form.textContent(),
-        /18 and over|Optional|We'll email you a link/u,
-        scope,
-      );
-    }
-    // Two forms share the page, so no id is used twice.
-    assert.deepEqual(
-      await page.evaluate(() => {
-        const ids = [...globalThis.document.querySelectorAll('[id]')].map(
-          (element) => element.id,
-        );
-        return ids.filter((id, index) => ids.indexOf(id) !== index);
-      }),
-      [],
-    );
-  } finally {
-    await context.close();
-  }
-});
-
-test('the no-JS form explains the requirement and the real route rejects its empty token', async () => {
-  const { context, page } = await openForm({ javaScriptEnabled: false });
-  assert.match(
-    await page.locator('#join noscript').textContent(),
-    /JavaScript is required/u,
-  );
-
-  await page.fill('#signup-email', 'nojs@gmail.com');
-  const responsePromise = page.waitForResponse('**/api/signup');
-  await page.click('#join [data-submit]');
-  const response = await responsePromise;
-  assert.equal(response.status(), 400);
-  assert.equal((await response.json()).error.code, 'challenge_failed');
-
-  await context.close();
-});
 
 test('submission waits for delayed Turnstile resolution and posts the resolved token', async () => {
   const { context, page } = await openForm({ turnstileDelay: null });
@@ -404,6 +352,7 @@ test('a pending response hides the form and shows the same privacy-safe success 
       body: JSON.stringify({
         status: 'pending',
         message: 'Check your inbox — confirm your email.',
+        maskedEmail: 'p***@example.com',
       }),
     }),
   );
@@ -438,72 +387,6 @@ test('a pending response hides the form and shows the same privacy-safe success 
   assert.equal(await page.locator('#join form').isVisible(), true);
   assert.equal(await page.locator('#signup-email').inputValue(), '');
   await context.close();
-});
-
-test('each server error code renders its message at the right target', async () => {
-  const cases = [
-    {
-      code: 'blocked_domain',
-      status: 400,
-      message: 'Use a permanent email address to join the waitlist.',
-      target: '#join [data-error-for="email"]',
-      invalidControl: '#signup-email',
-    },
-    {
-      code: 'invalid_email',
-      status: 400,
-      message: 'Enter a valid email address.',
-      target: '#join [data-error-for="email"]',
-      invalidControl: '#signup-email',
-    },
-    {
-      code: 'rate_limited',
-      status: 429,
-      message: 'Too many attempts — try again in a few minutes.',
-      target: '#join [data-form-error]',
-    },
-    {
-      code: 'challenge_failed',
-      status: 400,
-      message: "We couldn't confirm that request. Please try again.",
-      target: '#join [data-form-error]',
-    },
-  ];
-
-  for (const scenario of cases) {
-    const { context, page } = await openForm();
-    await page.route('**/api/signup', (route) =>
-      route.fulfill({
-        status: scenario.status,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          error: { code: scenario.code, message: scenario.message },
-        }),
-      }),
-    );
-
-    await page.fill('#signup-email', 'err@example.com');
-    await page.click('#join [data-submit]');
-
-    await page.waitForSelector(`${scenario.target}:not([hidden])`);
-    assert.equal(
-      await page.locator(scenario.target).textContent(),
-      scenario.message,
-      `${scenario.code} renders its copy at ${scenario.target}`,
-    );
-    if (scenario.invalidControl !== undefined) {
-      assert.equal(
-        await page
-          .locator(scenario.invalidControl)
-          .getAttribute('aria-invalid'),
-        'true',
-        `${scenario.code} marks its field invalid`,
-      );
-    }
-    // The submit re-enables so the visitor can correct and retry.
-    assert.equal(await page.locator('#join [data-submit]').isDisabled(), false);
-    await context.close();
-  }
 });
 
 // Founder decision 2026-11-07: a form notice describes the last attempt only,
@@ -635,9 +518,9 @@ test('dock is server-hidden, appears only after hero leaves, and carries one for
   });
   try {
     assert.equal(await page.locator('[data-dock]').isVisible(), false);
-    assert.equal(await page.locator('#join valstara-signup-form').count(), 1);
+    assert.equal(await page.locator('#join velskins-join-block').count(), 1);
     assert.equal(
-      await page.locator('#join valstara-signup-form form').count(),
+      await page.locator('#join velskins-join-block form').count(),
       1,
     );
     assert.equal(
@@ -702,7 +585,7 @@ test('dock and hero submit the same form body, including signed capture and opt-
         input.name = 'referral_capture';
         input.value = 'signed-capture';
         globalThis.document
-          .querySelector('#join valstara-signup-form form')
+          .querySelector('#join velskins-join-block form')
           .append(input);
       });
       await page.locator('#join [name="marketing_opt_in"]').check();
@@ -929,7 +812,11 @@ test('resend waits sixty seconds, uses a fresh token, and shows the route acknow
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'pending', message: 'generic' }),
+        body: JSON.stringify({
+          status: 'pending',
+          message: 'generic',
+          maskedEmail: 'r***@example.com',
+        }),
       });
     });
     await page.route('**/api/resend-verification', (route) => {
@@ -944,9 +831,15 @@ test('resend waits sixty seconds, uses a fresh token, and shows the route acknow
         }),
       });
     });
+    const resendForm = page.locator('#join [data-resend-form]');
+    const resendTemplate = page.locator('#join template[data-resend-template]');
+    assert.equal(await resendForm.count(), 0);
+    assert.equal(await resendTemplate.count(), 1);
     await page.fill('#signup-email', 'retry@example.com');
     await page.click('#join [data-submit]');
     await page.waitForSelector('#join [data-success]:not([hidden])');
+    assert.equal(await resendForm.count(), 1);
+    assert.equal(await resendTemplate.count(), 0);
     assert.equal(await page.locator('#join [data-resend]').isVisible(), false);
     assert.equal(await page.evaluate(() => globalThis.testResendDelay), 60_000);
     await page.evaluate(() => globalThis.testFireResend());
@@ -972,7 +865,7 @@ test('bar reports a field error and cross-entry double submit sends one request'
   try {
     await page.evaluate(() => {
       const form = globalThis.document.querySelector(
-        '#join valstara-signup-form form',
+        '#join velskins-join-block form',
       );
       // E11.5-11i named rewrite: a setup scroll is instant.
       globalThis.scrollTo({
@@ -1102,7 +995,7 @@ test('bar announces form errors without marking its email field invalid', async 
     try {
       await page.evaluate(() => {
         const form = globalThis.document.querySelector(
-          '#join valstara-signup-form form',
+          '#join velskins-join-block form',
         );
         globalThis.scrollTo(
           0,
@@ -1149,7 +1042,7 @@ test('visible dock does not cover focus while tabbing at small widths and passes
     try {
       await page.evaluate(() => {
         const form = globalThis.document.querySelector(
-          '#join valstara-signup-form form',
+          '#join velskins-join-block form',
         );
         globalThis.scrollTo(
           0,

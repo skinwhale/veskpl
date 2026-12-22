@@ -24,6 +24,8 @@ Status: authoritative for the target. Tickets E4-01, E4-02, E4-03, E2-05. ADR-00
 
 First sign-in records the accepted capture's campaign tags and whether it held an accepted referral code. Repeat sign-ins and e-mail submissions leave those fields intact. A pending member submitting another address sees the masked address already stored. The request changes no member fields, mail, token or fraud flag.
 
+The landing page renders the native resend form in the E-mail sent state. After an accepted island submission, the JoinBlock activates its inert resend template before starting the existing resend timer.
+
 Left and disqualified members keep their state at sign-in, go to `/me` and see the signed-in, no-e-mail JoinBlock on the landing page. With the e-mail step enabled, signup and resend reject their requests with `400 invalid_input`, or a native `303` to `/?join=error-rejected`. Signed-in or pending members can request erasure on `/dsr`. Leave returns `400 invalid_input` for them until they verify. Erasure begins by ending the member's sessions in the same transaction. The callback refuses to sign in a member whose erasure is pending.
 
 FOUNDER-INPUT P-015 keeps a Steam-only member until they give an e-mail, leave after verification, are erased, or the pre-launch database is deleted (PL-OQ-15 (d)). There is no member expiry job. The session expires and signing in again returns the visitor to the same member.
