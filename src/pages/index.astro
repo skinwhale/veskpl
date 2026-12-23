@@ -368,8 +368,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     text-wrap: balance;
   }
   /* The form, or the paused panel in its place, at most 560px wide. */
-  .landing-hero :global(velskins-join-block),
-  :global(.landing-paused) {
+  .landing-hero :global(velskins-join-block) {
     inline-size: 100%;
     max-inline-size: calc(var(--space-10) * 7);
     margin-block-start: var(--space-2);
@@ -445,7 +444,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     background-color: var(--bone-50-alpha-06);
     border-radius: var(--radius-control);
   }
-  :global(.landing-paused) h2 {
+  :global(.landing-paused h2) {
     margin: var(--space-0);
     text-wrap: balance;
     font-size: var(--step-4);
@@ -453,7 +452,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     line-height: var(--leading-4);
     letter-spacing: var(--tracking-display);
   }
-  .landing-hero :global(.landing-paused) p {
+  .landing-hero :global(.landing-paused p) {
     max-inline-size: calc(var(--space-8) * 8);
     margin: var(--space-1-5) var(--space-0) var(--space-0);
     color: var(--ash-300);
