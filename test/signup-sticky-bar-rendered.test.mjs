@@ -1227,10 +1227,7 @@ test('the visibility matrix: small widths only, never over the hero form or with
   const paused = await openPage({ html: signupsPausedPage, safeArea: 0 });
   try {
     assert.equal(await paused.page.locator('[data-dock]').count(), 0);
-    assert.equal(
-      await paused.page.locator('#join velskins-join-block').count(),
-      0,
-    );
+    assert.equal(await paused.page.locator('#join form').count(), 0);
     for (const fraction of [0.25, 0.5, 0.75]) {
       const docked = await paused.page.evaluate((share) => {
         globalThis.scrollTo(
