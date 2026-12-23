@@ -318,6 +318,8 @@ test('signup accepts a grant under the English wording version and refuses an un
 test('the member endpoint refuses marketing without opening a member session', async () => {
   const marketing = createMarketingRoute({
     resolveSession: async () => null,
+    hasMember: async () =>
+      assert.fail('The endpoint looked up a member without a session.'),
     change: async () =>
       assert.fail('The endpoint changed consent without a session.'),
     ipPrefixPepper: 'fixture-prefix-pepper',
@@ -340,6 +342,7 @@ test('the member endpoint records a grant under the English wording version and 
   const changes = [];
   const marketing = createMarketingRoute({
     resolveSession: async () => signupFixtureSession,
+    hasMember: async () => true,
     change: async (input) => {
       changes.push([input.marketing, input.version]);
       return 'accepted';

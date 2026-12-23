@@ -14,12 +14,16 @@ export function getSessionDatabase(): DatabasePool {
   return database;
 }
 
-export async function resolvePageSession(cookies: AstroCookies, touch = true) {
+export async function resolvePageSession(
+  cookies: AstroCookies,
+  touch = true,
+  sessionDatabase?: DatabasePool,
+) {
   const token = readSessionCookie(cookies);
   if (token === undefined) return null;
   try {
     return await createMemberSessionService(
-      getSessionDatabase(),
+      sessionDatabase ?? getSessionDatabase(),
       getCampaignSettings().session,
     ).resolve(token, touch);
   } catch (error) {

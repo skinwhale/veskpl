@@ -46,7 +46,7 @@ export async function submitMemberEmail(
   assert.equal(result.kind, 'created');
   const { token } = delivered;
   assert.ok(token, 'the e-mail step must issue a verification link');
-  return { id: member.id, email, token };
+  return { id: member.id, steamId64: member.steam_id64, email, token };
 }
 
 export async function verifyFixtureMember(

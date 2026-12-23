@@ -30,6 +30,16 @@ export type UnsubscribeOutcome =
 
 class RateLimitedError extends Error {}
 
+export async function hasLeaveMember(
+  database: DatabasePool,
+  steamId64: string,
+) {
+  return (
+    (await createSubscriberRepository(database).findSteamMember(steamId64)) !==
+    null
+  );
+}
+
 export function createUnsubscribeService(
   database: DatabasePool,
   dependencies: {

@@ -16,9 +16,11 @@ import {
   createMarketingService,
   type MarketingChangeInput,
   type MarketingChangeOutcome,
+  hasMarketingMember,
 } from '../../../server/subscriber/marketing.ts';
 export interface MarketingRouteDependencies {
   readonly resolveSession?: typeof resolvePageSession;
+  readonly hasMember: (steamId64: string) => Promise<boolean>;
   readonly change: (
     input: MarketingChangeInput,
   ) => Promise<MarketingChangeOutcome>;
@@ -89,19 +91,21 @@ export function createMarketingRoute(
     const formData = await request.formData().catch(() => null);
     if (!verifySessionCsrf(session.csrf, formData?.get('csrf')))
       return reject('csrf_failed');
-    const marketing = z
-      .enum(['on', 'off'])
-      .safeParse(formData?.get('marketing'));
-    const ageAffirmation = z
-      .literal('yes')
-      .nullable()
-      .safeParse(formData?.get('marketing_age_affirmed'));
-    if (!marketing.success || !ageAffirmation.success)
-      return reject('invalid_input');
-
-    const ipPrefixHash =
-      hashedIpPrefix(clientAddress, dependencies.ipPrefixPepper) ?? '';
     try {
+      if (!(await dependencies.hasMember(session.steamId64)))
+        return reject('session_required');
+      const marketing = z
+        .enum(['on', 'off'])
+        .safeParse(formData?.get('marketing'));
+      const ageAffirmation = z
+        .literal('yes')
+        .nullable()
+        .safeParse(formData?.get('marketing_age_affirmed'));
+      if (!marketing.success || !ageAffirmation.success)
+        return reject('invalid_input');
+
+      const ipPrefixHash =
+        hashedIpPrefix(clientAddress, dependencies.ipPrefixPepper) ?? '';
       const outcome = await dependencies.change({
         ipPrefixHash,
         marketing: marketing.data,
@@ -150,6 +154,7 @@ function defaultDependencies(): MarketingRouteDependencies {
   const config = getConfig();
   const analytics = createAnalyticsService();
   return {
+    hasMember: (steamId64) => hasMarketingMember(getDatabase(), steamId64),
     change: (input) =>
       createMarketingService(getDatabase(), {
         flags: getFlagService(),

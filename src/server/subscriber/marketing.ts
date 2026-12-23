@@ -49,6 +49,16 @@ export interface MarketingService {
   grantRequirement(subscriberId: string): Promise<MarketingGrantRequirement>;
 }
 
+export async function hasMarketingMember(
+  database: DatabasePool,
+  steamId64: string,
+) {
+  return (
+    (await createSubscriberRepository(database).findSteamMember(steamId64)) !==
+    null
+  );
+}
+
 export function createMarketingService(
   database: DatabasePool,
   dependencies: {

@@ -7,13 +7,17 @@ import { memberStatusCopy } from '../../../copy/member-status.ts';
 import { createAnalyticsService } from '../../../server/analytics/service.ts';
 import { getConfig, getP1AlertConfiguration } from '../../../server/config.ts';
 import { createPool, type DatabasePool } from '../../../server/db/pool.ts';
-import { createUnsubscribeService } from '../../../server/email/unsubscribe.ts';
+import {
+  createUnsubscribeService,
+  hasLeaveMember,
+} from '../../../server/email/unsubscribe.ts';
 import { getFlagService } from '../../../server/flags/app-service.ts';
 import { hashedIpPrefix } from '../../../server/ratelimit/ip-prefix.ts';
 import { createUnsubscribeOperatorTaskTransport } from '../../../server/verification-rate/p1-webhook.ts';
 
 export interface LeaveRouteDependencies {
   readonly resolveSession?: typeof resolvePageSession;
+  readonly hasMember: (steamId64: string) => Promise<boolean>;
   readonly isEnabled: () => Promise<boolean>;
   readonly apply: ReturnType<
     typeof createUnsubscribeService
@@ -46,19 +50,15 @@ export function createLeaveRoute(
       cookies,
       false,
     );
-    if (session === null)
-      return json(401, {
-        error: {
-          code: 'session_required',
-          message: securityCopy.sessionRequired,
-        },
-      });
+    if (session === null) return sessionRequired();
     const form = await request.formData().catch(() => null);
     if (!verifySessionCsrf(session.csrf, form?.get('csrf')))
       return json(403, {
         error: { code: 'csrf_failed', message: securityCopy.csrfFailed },
       });
     try {
+      if (!(await dependencies.hasMember(session.steamId64)))
+        return sessionRequired();
       if (!(await dependencies.isEnabled()))
         return json(503, {
           error: {
@@ -101,10 +101,20 @@ export function createLeaveRoute(
   };
 }
 
+function sessionRequired(): Response {
+  return json(401, {
+    error: {
+      code: 'session_required',
+      message: securityCopy.sessionRequired,
+    },
+  });
+}
+
 function defaultDependencies(): LeaveRouteDependencies {
   const config = getConfig();
   const analytics = createAnalyticsService();
   return {
+    hasMember: (steamId64) => hasLeaveMember(getDatabase(), steamId64),
     isEnabled: () => getFlagService().isEnabled('member.dashboard'),
     ipPrefixPepper: config.ipPrefixPepper,
     apply: (input) => {

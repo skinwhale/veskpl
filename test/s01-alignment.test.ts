@@ -7,17 +7,26 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 
-import { POST as postMarketing } from '../src/pages/api/me/marketing.ts';
+import { createMarketingRoute } from '../src/pages/api/me/marketing.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
 import { signupCopy } from '../src/copy/join.ts';
-import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { fixtureSteamId } from './helpers/member-session-fixture.ts';
 import {
   seedSteamMember,
   seedSteamSession,
+  submitMemberEmail,
+  verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
+import { resolvePageSession } from '../src/server/session/runtime.ts';
+import {
+  createMarketingService,
+  hasMarketingMember,
+  marketingIpLimit,
+} from '../src/server/subscriber/marketing.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
@@ -113,16 +122,42 @@ async function seedVerified(database: DatabasePool, label: string) {
   return id;
 }
 
+async function verifiedSteamMember(database: DatabasePool, label: string) {
+  const member = await submitMemberEmail(database, signupTime, {
+    email: `${label}@example.test`,
+  });
+  await verifyFixtureMember(database, verificationTime, member.token);
+  return member;
+}
+
 function routeContext(
-  session: { cookie: string; csrf: string } | null,
-  marketing: 'on' | 'off',
+  cookie: { name: string; value: string } | undefined,
+  marketing: string,
+  csrf = '',
 ) {
   const request = new Request('https://velskins.example/api/me/marketing', {
     method: 'POST',
-    headers: session === null ? {} : { Cookie: session.cookie },
-    body: new URLSearchParams({ csrf: session?.csrf ?? '', marketing }),
+    body: new URLSearchParams({ csrf, marketing }),
   });
-  return { request } as never;
+  return {
+    request,
+    cookies: { get: () => cookie },
+    clientAddress: '203.0.113.50',
+  } as never;
+}
+
+function marketingRoute(
+  database: DatabasePool,
+  service: ReturnType<typeof createMarketingService>,
+  ipPrefixPepper: string,
+) {
+  return createMarketingRoute({
+    resolveSession: (cookies, touch) =>
+      resolvePageSession(cookies, touch, database),
+    hasMember: (steamId64) => hasMarketingMember(database, steamId64),
+    change: service.change,
+    ipPrefixPepper,
+  });
 }
 
 test('S-01 migration removes location and AMOE and enforces both consent checks', async () => {
@@ -420,29 +455,73 @@ test('pending wording version survives a copy change and becomes audited consent
   }
 });
 
-test('marketing without a member returns 401 and leaves consent, waitlist, referrals and entries untouched', async () => {
+test('marketing route grants and withdraws consent without changing waitlist or entries', async () => {
   const f = await fixture();
   try {
-    const id = await seedVerified(f.owner, 'member');
-    const otherId = await seedVerified(f.owner, 'other');
+    const { id, steamId64 } = await verifiedSteamMember(f.app, 'member');
+    const { id: otherId } = await verifiedSteamMember(f.app, 'other');
     await f.owner.execute({
       text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
         VALUES ($1, $2, $3, 'confirmed')`,
       values: [randomUUID(), id, otherId],
     });
     await seedGiveawayEntryRows(f.owner, id, 3, { rulesVersion: 'v1' });
-    const session = await seedMemberSession(f.app, verificationTime);
-    const before = await subscriberRow(f.owner, id);
+    const session = await seedSteamSession(f.app, steamId64);
+    const flags = {
+      isEnabled: async (key: string) => key !== 'waitlist.age_13',
+    };
+    const withdrawalSources: string[] = [];
+    const service = createMarketingService(f.app, {
+      flags,
+      clock: () => verificationTime,
+      onWithdrawal: () => withdrawalSources.push('member_status'),
+    });
+    const route = marketingRoute(f.app, service, 's01-route-pepper');
+    const before = await f.owner.readOne<{
+      status: string;
+      referral_code: string;
+    }>({
+      text: 'SELECT status, referral_code FROM subscriber WHERE id = $1',
+      values: [id],
+    });
     const referralEdgesBefore = await f.owner.readOne<{ count: string }>({
       text: 'SELECT count(*)::text AS count FROM referral_edge WHERE referrer_id = $1',
       values: [id],
     });
-    for (const marketing of ['on', 'off', 'off'] as const) {
-      const response = await postMarketing(routeContext(session, marketing));
-      assert.equal(response.status, 401);
-      assert.equal((await response.json()).error.code, 'session_required');
-    }
-    assert.deepEqual(await subscriberRow(f.owner, id), before);
+    const responseOn = await route(
+      routeContext(session.cookies.get(), 'on', session.csrf),
+    );
+    assert.equal(responseOn.status, 200);
+    assert.equal(
+      (await subscriberRow(f.owner, id))?.marketing_consent_source,
+      'member_status',
+    );
+    assert.equal(
+      (await subscriberRow(f.owner, id))?.marketing_consent_version,
+      'v4',
+    );
+    const responseOff = await route(
+      routeContext(session.cookies.get(), 'off', session.csrf),
+    );
+    assert.equal(responseOff.status, 200);
+    assert.deepEqual(withdrawalSources, ['member_status']);
+    const responseOffAgain = await route(
+      routeContext(session.cookies.get(), 'off', session.csrf),
+    );
+    assert.equal(responseOffAgain.status, 200);
+    assert.deepEqual(withdrawalSources, ['member_status']);
+    assert.equal(
+      (await subscriberRow(f.owner, id))?.marketing_consent_at,
+      null,
+    );
+    const after = await f.owner.readOne<{
+      status: string;
+      referral_code: string;
+    }>({
+      text: 'SELECT status, referral_code FROM subscriber WHERE id = $1',
+      values: [id],
+    });
+    assert.deepEqual(after, before);
     assert.equal(
       (
         await f.owner.readOne<{ count: string }>({
@@ -470,62 +549,91 @@ test('marketing without a member returns 401 and leaves consent, waitlist, refer
     );
     assert.deepEqual(
       actions.map((row) => row.action),
-      [],
+      ['consent.marketing_granted', 'consent.marketing_withdrawn'],
     );
   } finally {
     await f.dispose();
   }
 });
 
-test('marketing without a member behaves identically with and without a live session', async () => {
+test('marketing route treats tampered and expired session cookies identically, requires a session and CSRF, and honors flag off', async () => {
   const f = await fixture();
   try {
-    const id = await seedVerified(f.owner, 'member-required');
-    const session = await seedMemberSession(f.app, verificationTime);
-    const signedIn = await postMarketing(routeContext(session, 'on'));
-    const signedOut = await postMarketing(routeContext(null, 'on'));
-    assert.equal(signedIn.status, 401);
+    const { id, steamId64 } = await verifiedSteamMember(f.app, 'session');
+    const session = await seedSteamSession(f.app, steamId64);
+    const expired = await seedSteamSession(
+      f.app,
+      steamId64,
+      () => verificationTime,
+    );
+    const orphan = await seedSteamSession(f.app, fixtureSteamId);
+    const tampered = {
+      ...session.cookies.get(),
+      value:
+        (session.token.startsWith('A') ? 'B' : 'A') + session.token.slice(1),
+    };
+    const before = await subscriberRow(f.owner, id);
+    let flagReads = 0;
+    const service = createMarketingService(f.app, {
+      flags: {
+        isEnabled: async () => {
+          flagReads += 1;
+          return false;
+        },
+      },
+      clock: () => verificationTime,
+    });
+    const route = marketingRoute(f.app, service, 's01-route-pepper');
+    const signedOut = await route(routeContext(undefined, 'on'));
     assert.equal(signedOut.status, 401);
-    assert.equal(
-      (await signedIn.clone().json()).error.code,
-      'session_required',
-    );
-    assert.deepEqual(await signedIn.json(), await signedOut.json());
-    assert.equal(
-      (await subscriberRow(f.owner, id))?.marketing_consent_at,
-      null,
-    );
-  } finally {
-    await f.dispose();
-  }
-});
-
-test('marketing without a member creates no rate limit or fraud records', async () => {
-  const f = await fixture();
-  try {
-    const id = await seedVerified(f.owner, 'limited');
-    const session = await seedMemberSession(f.app, verificationTime);
-    for (const marketing of ['on', 'off', 'on'] as const) {
-      const response = await postMarketing(routeContext(session, marketing));
+    const noSessionBody = await signedOut.text();
+    assert.deepEqual(JSON.parse(noSessionBody), {
+      error: {
+        code: 'session_required',
+        message: securityCopy.sessionRequired,
+      },
+    });
+    for (const [cookie, csrf, action] of [
+      [expired.cookies.get(), expired.csrf, 'on'],
+      [tampered, session.csrf, 'on'],
+      [orphan.cookies.get(), orphan.csrf, 'on'],
+      [orphan.cookies.get(), orphan.csrf, 'invalid'],
+    ] as const) {
+      const response = await route(routeContext(cookie, action, csrf));
       assert.equal(response.status, 401);
-      assert.equal((await response.json()).error.code, 'session_required');
+      assert.equal(await response.text(), noSessionBody);
     }
+    for (const csrf of ['', 'wrong']) {
+      const rejected = await route(
+        routeContext(session.cookies.get(), 'on', csrf),
+      );
+      assert.equal(rejected.status, 403);
+      assert.equal((await rejected.json()).error.code, 'csrf_failed');
+    }
+    assert.equal(flagReads, 0);
     assert.deepEqual(
       await f.owner.readOne({
-        text: 'SELECT count(*)::int AS count FROM rate_limit_bucket',
+        text: "SELECT count(*)::int AS count FROM rate_limit_bucket WHERE key LIKE 'marketing:%'",
       }),
       { count: 0 },
     );
-    assert.equal(
-      (
-        await f.owner.readOne<{ count: string }>({
-          text: `SELECT count(*)::text AS count FROM fraud_flag
-        WHERE subscriber_id = $1 AND kind = 'challenge_timeout'`,
-          values: [id],
-        })
-      )?.count,
-      '0',
+    assert.deepEqual(
+      await f.owner.readOne({
+        text: 'SELECT count(*)::int AS count FROM audit_log',
+      }),
+      { count: 0 },
     );
+    assert.deepEqual(await subscriberRow(f.owner, id), before);
+    assert.equal(
+      (await subscriberRow(f.owner, id))?.marketing_consent_at,
+      null,
+    );
+
+    const disabled = await route(
+      routeContext(session.cookies.get(), 'on', session.csrf),
+    );
+    assert.equal(disabled.status, 503);
+    assert.equal((await disabled.json()).error.code, 'unavailable');
     assert.equal(
       (await subscriberRow(f.owner, id))?.marketing_consent_at,
       null,
@@ -535,18 +643,65 @@ test('marketing without a member creates no rate limit or fraud records', async 
   }
 });
 
-test('marketing without a member never reaches the consent audit write', async () => {
+test('marketing route applies database-backed limits after session and CSRF checks', async () => {
   const f = await fixture();
   try {
-    const id = await seedVerified(f.owner, 'rollback');
-    const session = await seedMemberSession(f.app, verificationTime);
+    const { id, steamId64 } = await verifiedSteamMember(f.app, 'limited');
+    const session = await seedSteamSession(f.app, steamId64);
+    const service = createMarketingService(f.app, {
+      flags: { isEnabled: async (key: string) => key !== 'waitlist.age_13' },
+      clock: () => verificationTime,
+    });
+    const route = marketingRoute(f.app, service, 's01-limited-pepper');
+    const send = (marketing: 'on' | 'off') =>
+      route(routeContext(session.cookies.get(), marketing, session.csrf));
+    assert.equal((await route(routeContext(undefined, 'on'))).status, 401);
+    assert.equal(
+      (await route(routeContext(session.cookies.get(), 'on', 'wrong'))).status,
+      403,
+    );
+    assert.deepEqual(
+      await f.owner.readOne({
+        text: "SELECT count(*)::int AS count FROM rate_limit_bucket WHERE key LIKE 'marketing:%'",
+      }),
+      { count: 0 },
+    );
+
+    // Fill the regular bucket to leave room for the original grant and withdrawal.
+    for (let used = 0; used < marketingIpLimit - 2; used++) {
+      assert.equal((await send('off')).status, 200);
+    }
+    assert.equal((await send('on')).status, 200);
+    assert.equal((await send('off')).status, 200);
+    assert.equal((await send('on')).status, 429);
+    assert.equal(
+      (await subscriberRow(f.owner, id))?.marketing_consent_at,
+      null,
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('a consent audit failure rolls back a member preference change', async () => {
+  const f = await fixture();
+  try {
+    const { id, steamId64 } = await verifiedSteamMember(f.app, 'rollback');
+    const session = await seedSteamSession(f.app, steamId64);
     await f.owner.execute({
       text: `ALTER TABLE audit_log ADD CONSTRAINT reject_consent_audit
         CHECK (action NOT LIKE 'consent.%')`,
     });
-    const response = await postMarketing(routeContext(session, 'on'));
-    assert.equal(response.status, 401);
-    assert.equal((await response.json()).error.code, 'session_required');
+    const service = createMarketingService(f.app, {
+      flags: { isEnabled: async (key: string) => key !== 'waitlist.age_13' },
+      clock: () => verificationTime,
+    });
+    const route = marketingRoute(f.app, service, 's01-rollback-pepper');
+    assert.equal(
+      (await route(routeContext(session.cookies.get(), 'on', session.csrf)))
+        .status,
+      500,
+    );
     assert.equal(
       (await subscriberRow(f.owner, id))?.marketing_consent_at,
       null,
