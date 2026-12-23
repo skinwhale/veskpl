@@ -112,7 +112,7 @@ Three items with 1.5 px line icons: "We never ask for your Steam API key" · "Ve
 
 | State | Shows |
 |---|---|
-| Signed out | "Sign in with Steam" button (a plain form POST that starts OpenID; works without JavaScript) and the required phrases |
+| Signed out | "Sign in with Steam" button (a plain form POST that starts OpenID; works without JavaScript) and the required phrases; while `referral.enabled` is on, the collapsed typed referral-code field, prefilled from `?ref=` and posted with the button (CI-022, E4-05) |
 | Signed in, no e-mail | E-mail field, optional marketing checkbox (unticked), Turnstile, submit "Send verification e-mail" |
 | E-mail sent | "Check your inbox. We sent a link to {masked e-mail}. It expires in {hours} hours." + resend (rate-limited) |
 | Verified | "You are on the list." + entry count + referral link with copy button |
