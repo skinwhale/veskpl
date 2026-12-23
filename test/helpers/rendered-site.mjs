@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { DomUtils, parseDocument } from 'htmlparser2';
+import { DomUtils, ElementType, parseDocument } from 'htmlparser2';
 import { Pool } from 'pg';
 
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
@@ -208,13 +208,13 @@ export function readableText(node, excluded = () => false) {
       parts.push(current.data);
       return;
     }
-    if (DomUtils.isTag(current)) {
+    if (ElementType.isTag(current)) {
       if (hiddenText.has(current.name) || excluded(current)) return;
       // Block boundaries separate words that markup alone would run together.
       parts.push(' ');
     }
     for (const child of current.children ?? []) walk(child);
-    if (DomUtils.isTag(current)) parts.push(' ');
+    if (ElementType.isTag(current)) parts.push(' ');
   };
   walk(node);
   return parts.join('').replace(/\s+/gu, ' ').trim();
