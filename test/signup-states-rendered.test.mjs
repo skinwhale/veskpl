@@ -1251,6 +1251,7 @@ function centring(page) {
       );
     const middle = (rect) => rect.left + rect.width / 2;
     const offsets = [];
+    const emptyRows = [];
     const [panel] = shown('#join [data-success], .landing-paused');
     if (panel !== undefined) {
       const style = globalThis.getComputedStyle(panel);
@@ -1268,10 +1269,12 @@ function centring(page) {
         // text, so its children (or its text) must sit on the centre.
         const range = document.createRange();
         range.selectNodeContents(row);
-        offsets.push([
-          row.className || row.tagName,
-          middle(range.getBoundingClientRect()) - centre,
-        ]);
+        const name = row.className || row.tagName;
+        if (range.getClientRects().length === 0) {
+          emptyRows.push(name);
+          continue;
+        }
+        offsets.push([name, middle(range.getBoundingClientRect()) - centre]);
       }
     }
     const [error] = shown('#signup-email-error');
@@ -1286,7 +1289,7 @@ function centring(page) {
           ),
       ]);
     }
-    return offsets;
+    return { offsets, emptyRows };
   });
 }
 
@@ -1313,7 +1316,12 @@ test('every kind of state passes the layout checks within the hero at 1024, 768 
             [],
             `${where}: layout checks`,
           );
-          const offsets = await centring(page);
+          const { offsets, emptyRows } = await centring(page);
+          assert.deepEqual(
+            emptyRows,
+            number === '13' ? ['signup-success__actions'] : [],
+            `${where}: panel rows with no rendered content`,
+          );
           if (state.success || state.paused || state.field)
             assert.ok(offsets.length > 0, `${where}: centred rows measured`);
           for (const [row, offset] of offsets)
