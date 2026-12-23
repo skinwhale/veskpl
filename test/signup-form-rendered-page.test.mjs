@@ -296,6 +296,8 @@ test('submission waits for delayed Turnstile resolution and posts the resolved t
     body,
     /name="turnstile_token"\r\n\r\nrendered-page-turnstile-token/u,
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -318,6 +320,8 @@ for (const turnstileMode of ['expired', 'error']) {
     );
     assert.equal(requestSeen, false);
     assert.equal(await page.locator('#join [data-submit]').isEnabled(), true);
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   });
 }
@@ -343,6 +347,8 @@ test('a double click submits exactly once', async () => {
   await page.waitForResponse('**/api/signup');
 
   assert.equal(requestCount, 1, 'the second click is ignored while in flight');
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -383,6 +389,8 @@ test('a pending response hides the form and shows the same privacy-safe success 
     await page.locator('#join form[action="/api/signup"]').isHidden(),
     true,
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -432,6 +440,8 @@ test('a form notice clears when the visitor submits again', async () => {
     }),
   });
   await page.waitForSelector('#join [data-success]:not([hidden])');
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -469,6 +479,8 @@ test('the island carries a signed ref hidden field through unchanged', async () 
     signedRef,
     'the island never mutated the ref field',
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -499,6 +511,8 @@ test('the form flow sets no cookie and writes no storage', async () => {
     await page.evaluate(() => Object.keys(globalThis.sessionStorage)),
     [],
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -511,6 +525,7 @@ test('dock is server-hidden, appears only after hero leaves, and carries one for
     await noJs.page.locator('[data-dock]').getAttribute('hidden'),
     '',
   );
+  await noJs.context.unrouteAll({ behavior: 'wait' });
   await noJs.context.close();
 
   const { context, page } = await openForm({
@@ -568,6 +583,7 @@ test('dock is server-hidden, appears only after hero leaves, and carries one for
     await page.evaluate(() => globalThis.scrollTo(0, 800));
     assert.equal(await page.locator('[data-dock]').isVisible(), false);
   } finally {
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
@@ -629,6 +645,8 @@ test('dock and hero submit the same form body, including signed capture and opt-
         [],
       );
     } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
@@ -690,6 +708,8 @@ test('the closing form submits on its own, shows its own success panel and retir
       [],
     );
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
@@ -768,6 +788,8 @@ test('success is identical for unknown, pending and verified responses and shows
         false,
       );
     } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
@@ -826,6 +848,8 @@ test('resend waits sixty seconds, uses a fresh token, and shows the route acknow
     assert.notEqual(tokens[0], tokens[1]);
     assert.equal(tokens[1], 'rendered-page-turnstile-token-fresh');
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
@@ -939,6 +963,8 @@ test('bar reports a field error and cross-entry double submit sends one request'
       true,
     );
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
@@ -1005,6 +1031,8 @@ test('bar announces form errors without marking its email field invalid', async 
         `${scenario.code} is a form error, not an email error`,
       );
     } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
@@ -1083,6 +1111,7 @@ test('visible dock does not cover focus while tabbing at small widths and passes
         );
       }
     } finally {
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
@@ -1128,6 +1157,7 @@ test('DSR request loads only approved Turnstile; emailed confirmation is inert a
         query.includes('&t=') ? 1 : 0,
       );
     } finally {
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }

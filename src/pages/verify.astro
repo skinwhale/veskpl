@@ -379,8 +379,8 @@ const showConfirmation = !submitted && token !== '';
     it is the 12-column split: the text in columns 1–6 and its picture from
     column 7, top-aligned. The confirm and invalid states are a task card
     beside a drawn panel; the success state is the verified text beside the
-    referral card on its panel, then the status card. Below
-    64rem everything stacks, the text first.
+    referral card on its panel when enabled. Below 64rem everything
+    stacks, the text first.
   */
   /* The page sets its own rhythm: it takes back the shell's main padding,
      as the landing page does, so the grid sits on the shell's gutters and
@@ -758,21 +758,9 @@ const showConfirmation = !submitted && token !== '';
     margin-block-start: var(--space-1);
   }
 
-  /* ---- the status card ---- */
-  :global(.verification-status) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .verification-success :global(.verification-status__link) {
-    align-self: stretch;
-  }
-
   /* ---- motion and finish (E11.5-11q) ----
      The success tile fades in as its check draws. The heading, confirmation
-     line and referral card rise at full opacity. The status
-     card is at rest from first paint (E11.9 design rule 5). */
+     line and referral card rise at full opacity. */
   @media (prefers-reduced-motion: no-preference) {
     :global(.verification-check path) {
       stroke-dasharray: 1;
@@ -838,16 +826,6 @@ const showConfirmation = !submitted && token !== '';
     .verification-ref-row :global(.button) {
       inline-size: auto;
     }
-
-    :global(.verification-status) {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .verification-success :global(.verification-status__link) {
-      align-self: flex-start;
-    }
   }
 
   /* The split (design rule 2): text in columns 1–6, its picture from the
@@ -898,16 +876,9 @@ const showConfirmation = !submitted && token !== '';
       grid-row: 1;
     }
 
-    .verification-success > .verification-referral-panel,
-    .verification-success:not(.verification-success--referral)
-      > :global(.verification-status) {
+    .verification-success > .verification-referral-panel {
       grid-column: 7 / span 6;
       grid-row: 1;
-    }
-
-    :global(.verification-status) {
-      flex-direction: column;
-      align-items: stretch;
     }
   }
 

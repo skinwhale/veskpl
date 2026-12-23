@@ -24,9 +24,14 @@ import { securityCopy } from '../src/copy/security.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
 import { signupFormCopy } from '../src/copy/join.ts';
+import { createPool } from '../src/server/db/pool.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 
 // E11.8-06: the age statement, the boxes and the giveaway status on every
 // surface, served by the real built app. Off, every signup placement is the
@@ -53,6 +58,7 @@ let databaseName;
 let server;
 let appOptions;
 let session;
+let landingSession;
 
 before(async () => {
   await ensureAppBuild();
@@ -75,6 +81,13 @@ before(async () => {
   );
   database = new Pool({ connectionString: url.toString() });
   session = await seedMemberSession(url.toString());
+  const memberDatabase = createPool(url.toString());
+  try {
+    const member = await seedSteamMember(memberDatabase, new Date());
+    landingSession = await seedSteamSession(memberDatabase, member.steam_id64);
+  } finally {
+    await memberDatabase.close();
+  }
   appOptions = {
     label: 'E11.8-06 rendered',
     cwd: projectRoot,
@@ -185,9 +198,9 @@ async function assertMeWithoutMember() {
 }
 
 test('flag off: every signup placement states the 18+ age of the giveaway alone, with no giveaway box and no age field', async () => {
-  await setFlags({ 'giveaway.open': true });
+  await setFlags({ 'giveaway.open': true, 'signup.enabled': true });
   for (const path of signupPlacements) {
-    const html = await page(path);
+    const html = await page(path, server, landingSession.cookie);
     const lines = ageLines(html);
     assert.equal(lines.length, formLines(path), path);
     for (const line of lines) {
@@ -204,10 +217,10 @@ test('flag off: every signup placement states the 18+ age of the giveaway alone,
       0,
     );
     assert.ok(
-      fields.some((tag) => /name="marketing_opt_in"[^>]*value="v3"/u.test(tag)),
+      fields.some((tag) => /name="marketing_opt_in"[^>]*value="v4"/u.test(tag)),
     );
     assert.ok(
-      decode(html).includes(marketingOptInWordingByVersion.v3),
+      decode(html).includes(marketingOptInWordingByVersion.v4),
       `${path}: the 18+ marketing wording`,
     );
     assert.doesNotMatch(decode(html), /16 or over/u);
@@ -306,9 +319,13 @@ test('flag off: an application promises only a waitlist join when the published 
 });
 
 test('flag on: every signup placement says 13 and over, says the giveaway is 18 and over, and carries both unticked boxes and its policy', async () => {
-  await setFlags({ 'giveaway.open': true, 'waitlist.age_13': true });
+  await setFlags({
+    'giveaway.open': true,
+    'signup.enabled': true,
+    'waitlist.age_13': true,
+  });
   for (const path of signupPlacements) {
-    const html = await page(path);
+    const html = await page(path, server, landingSession.cookie);
     const lines = ageLines(html);
     assert.equal(lines.length, formLines(path), path);
     for (const line of lines) {
@@ -343,7 +360,7 @@ test('flag on: every signup placement says 13 and over, says the giveaway is 18 
     const text = decode(html);
     assert.ok(text.includes(thirteen.giveawayOptIn), `${path}: the box label`);
     assert.ok(text.includes(marketingOptInWordingByVersion.v2), path);
-    assert.ok(!text.includes(marketingOptInWordingByVersion.v3), path);
+    assert.ok(!text.includes(marketingOptInWordingByVersion.v4), path);
     assert.doesNotMatch(text, /Open to people aged 18 and over/u);
   }
   // The landing's giveaway card still says 18 and over.
