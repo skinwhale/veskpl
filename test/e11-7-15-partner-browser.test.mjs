@@ -464,15 +464,13 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
   const database = createPool(server.databaseUrl);
   let rendered;
   try {
-    const { dispatchRendered, digestPreview } = await renderAuditedEmails(
-      database,
-      {
+    const { dispatchRendered, digestPreview, partnerPreviews } =
+      await renderAuditedEmails(database, {
         baseUrl: server.local,
         tokenSecret: partnerAuditTokenSecret,
         actor: 'founder:e11-7-15-audit',
-      },
-    );
-    rendered = [...dispatchRendered, digestPreview];
+      });
+    rendered = [...dispatchRendered, digestPreview, ...partnerPreviews];
   } finally {
     await database.close();
   }
