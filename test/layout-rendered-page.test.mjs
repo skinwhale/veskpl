@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
@@ -26,6 +27,7 @@ import {
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+import { renderLanding } from './helpers/landing-render.mjs';
 
 const execFileAsync = promisify(execFile);
 const browserContainer = `velskins-layout-playwright-${process.pid}`;
@@ -507,13 +509,13 @@ test('the mobile menu keeps keyboard access to its links and the signup field wi
         true,
       );
       await trigger.press('Enter');
-      // The Tabs pass the section links and Join to the signup email.
+      // The Tabs pass the section links and Join to the Steam button.
       for (let stop = 0; stop < 5; stop += 1) {
         await page.keyboard.press('Tab');
       }
       await menu.waitFor();
       assert.equal(
-        await page.locator('#signup-email').evaluate((field) => {
+        await page.locator('#signup-steam').evaluate((field) => {
           const box = field.getBoundingClientRect();
           return (
             field.matches(':focus-visible') &&
@@ -524,7 +526,7 @@ test('the mobile menu keeps keyboard access to its links and the signup field wi
           );
         }),
         true,
-        `${width}: tabbing out of the open menu leaves the signup field visible`,
+        `${width}: tabbing out of the open menu leaves the Steam button visible`,
       );
     } finally {
       await context.close();
@@ -532,55 +534,100 @@ test('the mobile menu keeps keyboard access to its links and the signup field wi
   }
 });
 
-test('landing section clicks preserve the referral query, signed field and typed email', async (t) => {
-  const query = '?ref=ABCDEF123456&utm_source=launch';
-  const address = 'guest@example.com';
-  const targets = [
-    { surface: 'desktop', label: 'How to join', fragment: '#how' },
-    { surface: 'compact', label: 'How to join', fragment: '#how' },
-  ];
+const referralQuery = '?ref=ABCDEF123456&utm_source=launch';
+const referralLandingPath = `/${referralQuery}`;
+const landingViewports = [
+  { surface: 'desktop', width: 1440 },
+  { surface: 'compact', width: 390 },
+];
 
-  for (const { surface, label, fragment } of targets) {
-    await t.test(`${surface}: ${label}`, async () => {
+async function clickHowToJoin(page, surface) {
+  const header = page.getByRole('banner');
+  if (surface === 'compact') {
+    await header.getByRole('button', { name: 'Menu', exact: true }).click();
+  }
+  const link = header.getByRole('link', { name: 'How to join', exact: true });
+
+  let documentRequests = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      documentRequests += 1;
+    }
+  });
+  await link.click();
+  const url = new URL(page.url());
+  assert.equal(documentRequests, 0, 'no new document request');
+  assert.equal(url.hash, '#how');
+  assert.equal(url.search, referralQuery);
+}
+
+test('signed out, landing section clicks preserve the referral query and signed field', async (t) => {
+  for (const { surface, width } of landingViewports) {
+    await t.test(`${surface}: How to join`, async () => {
       const context = await browser.newContext({
-        viewport: { width: surface === 'compact' ? 390 : 1440, height: 900 },
+        viewport: { width, height: 900 },
         reducedMotion: 'reduce',
       });
       try {
         const page = await context.newPage();
         await stubTurnstileScript(page);
-        await page.goto(`${browserOrigin}/${query}`);
-        const email = page.locator('#signup-email');
+        await page.goto(`${browserOrigin}${referralLandingPath}`);
         const signedField = page.locator(
           '#join input[name="referral_capture"]',
         );
         const signed = await signedField.inputValue();
         assert.ok(signed, 'the server rendered a signed referral field');
+
+        await clickHowToJoin(page, surface);
+        assert.equal(await signedField.inputValue(), signed);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+});
+
+test('signed in, landing section clicks preserve the referral query and typed email', async (t) => {
+  const address = 'guest@example.com';
+  const { body } = await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: true }],
+    paths: [referralLandingPath],
+  });
+  const hostOrigin = `http://127.0.0.1:${app.port}`;
+
+  for (const { surface, width } of landingViewports) {
+    await t.test(`${surface}: How to join`, async () => {
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        reducedMotion: 'reduce',
+      });
+      try {
+        const page = await context.newPage();
+        await stubTurnstileScript(page);
+        // The fixture fetch authenticated the HTML, so the browser stays cookie-free.
+        await context.route(`${browserOrigin}/**`, async (route) => {
+          const url = new URL(route.request().url());
+          if (`${url.pathname}${url.search}` === referralLandingPath) {
+            return route.fulfill({
+              body,
+              contentType: 'text/html; charset=utf-8',
+            });
+          }
+          const response = await globalThis.fetch(
+            `${hostOrigin}${url.pathname}${url.search}`,
+          );
+          return route.fulfill({
+            status: response.status,
+            contentType: response.headers.get('content-type') ?? undefined,
+            body: Buffer.from(await response.arrayBuffer()),
+          });
+        });
+        await page.goto(`${browserOrigin}${referralLandingPath}`);
+        const email = page.locator('#signup-email');
         await email.fill(address);
 
-        const header = page.getByRole('banner');
-        if (surface === 'compact') {
-          await header
-            .getByRole('button', { name: 'Menu', exact: true })
-            .click();
-        }
-        const link = header.getByRole('link', { name: label, exact: true });
-
-        let documentRequests = 0;
-        page.on('request', (request) => {
-          if (
-            request.isNavigationRequest() &&
-            request.frame() === page.mainFrame()
-          ) {
-            documentRequests += 1;
-          }
-        });
-        await link.click();
-        const url = new URL(page.url());
-        assert.equal(documentRequests, 0, 'no new document request');
-        assert.equal(url.hash, fragment);
-        assert.equal(url.search, query);
-        assert.equal(await signedField.inputValue(), signed);
+        await clickHowToJoin(page, surface);
         assert.equal(await email.inputValue(), address);
       } finally {
         await context.close();
