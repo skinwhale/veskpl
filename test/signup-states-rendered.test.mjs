@@ -10,7 +10,9 @@ import axe from 'axe-core';
 
 import { landingCopy } from '../src/copy/landing.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
-import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
+import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
+import { maskPendingEmail } from '../src/server/subscriber/member-email.ts';
+import { purposeLifetimeMs } from '../src/server/verification/service.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
 import {
@@ -93,57 +95,62 @@ const selectors = {
 // spinner, success heading, tile and tile icon, and resend button and icon
 // on the approved fonts. It also re-read the success and paused heading, tile
 // and tile-icon boxes with display tracking. All other boxes use the earlier reading.
+// E4-02 items 101–104 re-read the submit, field and field-error boxes, error
+// icon x, and consent height. The rejected-address and noscript lines
+// remeasure their notices and the boxes below. The sent panel remeasures
+// the masked-address well and icon, the boxes below, and the remaining
+// action counts and placement after the expiry line and address-change removal.
 const frames = {
   1440: {
     '01': {
-      input: [[0, 0, 385, 48]],
-      button: [[393, 0, 167, 48]],
+      input: [[0, 0, 327.15625, 48]],
+      button: [[335.15625, 0, 224.84375, 48]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 40]],
+      consent: [[0, 116, 560, 32]],
     },
     '02': {
-      input: [[0, 0, 385, 48]],
-      button: [[393, 0, 167, 48]],
+      input: [[0, 0, 327.15625, 48]],
+      button: [[335.15625, 0, 224.84375, 48]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 40]],
+      consent: [[0, 116, 560, 32]],
     },
     '03': {
-      input: [[0, 0, 385, 48]],
-      button: [[393, 0, 167, 48]],
-      error: [[0, 56, 385, 20]],
-      errorIcon: [[96.09375, 56, 20, 20]],
+      input: [[0, 0, 327.15625, 48]],
+      button: [[335.15625, 0, 224.84375, 48]],
+      error: [[0, 56, 327.15625, 20]],
+      errorIcon: [[67.078125, 56, 20, 20]],
       micro: [[0, 88, 560, 40]],
-      consent: [[0, 144, 560, 40]],
+      consent: [[0, 144, 560, 32]],
     },
     '04': {
-      input: [[0, 0, 385, 48]],
-      button: [[393, 0, 167, 48]],
-      error: [[0, 56, 385, 20]],
-      errorIcon: [[89.59375, 56, 20, 20]],
-      micro: [[0, 88, 560, 40]],
-      consent: [[0, 144, 560, 40]],
+      input: [[0, 0, 327.15625, 48]],
+      button: [[335.15625, 0, 224.84375, 48]],
+      error: [[0, 56, 327.15625, 40]],
+      errorIcon: [[0, 56, 20, 20]],
+      micro: [[0, 108, 560, 40]],
+      consent: [[0, 164, 560, 32]],
     },
     '05': {
-      input: [[0, 0, 385, 48]],
-      button: [[393, 0, 167, 48]],
-      error: [[0, 56, 385, 20]],
-      errorIcon: [[15.59375, 56, 20, 20]],
-      micro: [[0, 88, 560, 40]],
-      consent: [[0, 144, 560, 40]],
+      input: [[0, 0, 327.15625, 48]],
+      button: [[335.15625, 0, 224.84375, 48]],
+      error: [[0, 56, 327.15625, 40]],
+      errorIcon: [[0, 56, 20, 20]],
+      micro: [[0, 108, 560, 40]],
+      consent: [[0, 164, 560, 32]],
     },
     '06': {
       input: [[0, 0, 241.875, 48]],
       button: [[249.875, 0, 310.125, 48]],
       spinner: [[273.875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 40]],
+      consent: [[0, 116, 560, 32]],
     },
     '07': {
       input: [[0, 0, 277.1875, 48]],
       button: [[285.1875, 0, 274.8125, 48]],
       spinner: [[309.1875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 40]],
+      consent: [[0, 116, 560, 32]],
     },
     '08': {
       input: [[0, 0, 241.875, 48]],
@@ -151,95 +158,88 @@ const frames = {
       spinner: [[273.875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
       check: [[130, 112, 300, 65]],
-      consent: [[0, 193, 560, 40]],
+      consent: [[0, 193, 560, 32]],
     },
     '09': {
       note: [[0, 0, 560, 52]],
       noteIcon: [[16, 16, 20, 20]],
       noteText: [[48, 16, 322, 20]],
-      input: [[0, 68, 385, 48]],
-      button: [[393, 68, 167, 48]],
+      input: [[0, 68, 327.15625, 48]],
+      button: [[335.15625, 68, 224.84375, 48]],
       micro: [[0, 128, 560, 40]],
-      consent: [[0, 184, 560, 40]],
+      consent: [[0, 184, 560, 32]],
     },
     10: {
       note: [[0, 0, 560, 72]],
       noteIcon: [[16, 16, 20, 20]],
       noteText: [[48, 16, 496, 40]],
-      input: [[0, 88, 385, 48]],
-      button: [[393, 88, 167, 48]],
+      input: [[0, 88, 327.15625, 48]],
+      button: [[335.15625, 88, 224.84375, 48]],
       micro: [[0, 148, 560, 40]],
-      consent: [[0, 204, 560, 40]],
+      consent: [[0, 204, 560, 32]],
     },
     11: {
       note: [[0, 0, 560, 52]],
       noteIcon: [[16, 16, 20, 20]],
       noteText: [[48, 16, 389, 20]],
-      input: [[0, 68, 385, 48]],
-      button: [[393, 68, 167, 48]],
+      input: [[0, 68, 327.15625, 48]],
+      button: [[335.15625, 68, 224.84375, 48]],
       micro: [[0, 128, 560, 40]],
-      consent: [[0, 184, 560, 40]],
+      consent: [[0, 184, 560, 32]],
     },
     12: {
       note: [[0, 0, 560, 52]],
       noteIcon: [[16, 16, 20, 20]],
       noteText: [[48, 16, 280, 20]],
-      input: [[0, 68, 385, 48]],
-      button: [[393, 68, 167, 48]],
+      input: [[0, 68, 327.15625, 48]],
+      button: [[335.15625, 68, 224.84375, 48]],
       micro: [[0, 128, 560, 40]],
-      consent: [[0, 184, 560, 40]],
+      consent: [[0, 184, 560, 32]],
     },
     13: {
-      panel: [[0, 0, 560, 329]],
+      panel: [[0, 0, 560, 305]],
       tile: [[153.296875, 32, 48, 48]],
       tileIcon: [[165.296875, 44, 24, 24]],
       heading: [[217.296875, 40, 189.40625, 32]],
-      address: [[164, 104, 232, 36]],
-      addressIcon: [[176, 114, 16, 16]],
+      address: [[116, 104, 328, 36]],
+      addressIcon: [[128, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
-      actionsRow: [[32, 224, 496, 73]],
-      actions: [[173.5, 249, 213, 48]],
+      actionsRow: [[32, 248, 496, 25]],
     },
     14: {
-      panel: [[0, 0, 560, 329]],
+      panel: [[0, 0, 560, 353]],
       tile: [[153.296875, 32, 48, 48]],
       tileIcon: [[165.296875, 44, 24, 24]],
       heading: [[217.296875, 40, 189.40625, 32]],
-      address: [[164, 104, 232, 36]],
-      addressIcon: [[176, 114, 16, 16]],
+      address: [[116, 104, 328, 36]],
+      addressIcon: [[128, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
-      actionsRow: [[32, 224, 496, 73]],
-      actions: [
-        [66, 249, 213, 48],
-        [288.5, 249, 205, 48],
-      ],
-      actionIcon: [[308.5, 265, 16, 16]],
+      actionsRow: [[32, 248, 496, 73]],
+      actions: [[177.5, 273, 205, 48]],
+      actionIcon: [[197.5, 289, 16, 16]],
     },
     15: {
-      panel: [[0, 0, 560, 385]],
+      panel: [[0, 0, 560, 409]],
       tile: [[153.296875, 32, 48, 48]],
       tileIcon: [[165.296875, 44, 24, 24]],
       heading: [[217.296875, 40, 189.40625, 32]],
-      address: [[164, 104, 232, 36]],
-      addressIcon: [[176, 114, 16, 16]],
+      address: [[116, 104, 328, 36]],
+      addressIcon: [[128, 114, 16, 16]],
       body: [[32, 152, 496, 48]],
-      actionsRow: [[32, 280, 496, 73]],
-      actions: [
-        [66, 305, 213, 48],
-        [288.5, 305, 205, 48],
-      ],
-      actionIcon: [[308.5, 321, 16, 16]],
-      resent: [[32, 216, 496, 40]],
-      resentIcon: [[32, 218, 16, 16]],
+      actionsRow: [[32, 304, 496, 73]],
+      actions: [[177.5, 329, 205, 48]],
+      actionIcon: [[197.5, 345, 16, 16]],
+      resent: [[32, 240, 496, 40]],
+      resentIcon: [[32, 242, 16, 16]],
     },
     16: {
-      note: [[0, 0, 560, 52]],
+      note: [[0, 0, 560, 72]],
       noteIcon: [[16, 16, 20, 20]],
-      noteText: [[48, 16, 469, 20]],
-      input: [[0, 68, 385, 48]],
-      button: [[393, 68, 167, 48]],
-      micro: [[0, 128, 560, 40]],
-      consent: [[0, 184, 560, 40]],
+      noteText: [[48, 16, 496, 40]],
+      input: [[0, 88, 327.15625, 48]],
+      button: [[335.15625, 88, 224.84375, 48]],
+      micro: [[0, 148, 560, 40]],
+      consent: [[0, 204, 560, 32]],
     },
     17: {
       panel: [[0, 0, 560, 172]],
@@ -272,11 +272,11 @@ const frames = {
     },
     '04': {
       input: [[0, 0, 342, 48]],
-      button: [[0, 88, 342, 48]],
-      error: [[0, 56, 342, 20]],
-      errorIcon: [[68, 56, 20, 20]],
-      micro: [[0, 148, 342, 52]],
-      consent: [[0, 204, 342, 40]],
+      button: [[0, 108, 342, 48]],
+      error: [[0, 56, 342, 40]],
+      errorIcon: [[0, 56, 20, 20]],
+      micro: [[0, 168, 342, 52]],
+      consent: [[0, 224, 342, 40]],
     },
     '05': {
       input: [[0, 0, 342, 48]],
@@ -349,43 +349,36 @@ const frames = {
       tile: [[44.296875, 24, 48, 48]],
       tileIcon: [[56.296875, 36, 24, 24]],
       heading: [[108.296875, 32, 189.40625, 32]],
-      address: [[55, 96, 232, 36]],
-      addressIcon: [[67, 106, 16, 16]],
-      body: [[24, 144, 294, 72]],
-      actionsRow: [[24, 240, 294, 69]],
-      actions: [[24, 265, 294, 44]],
+      address: [[24, 96, 294, 56]],
+      addressIcon: [[36, 116, 16, 16]],
+      body: [[24, 164, 294, 72]],
+      actionsRow: [[24, 284, 294, 25]],
     },
     14: {
-      panel: [[0, 0, 342, 385]],
+      panel: [[0, 0, 342, 377]],
       tile: [[44.296875, 24, 48, 48]],
       tileIcon: [[56.296875, 36, 24, 24]],
       heading: [[108.296875, 32, 189.40625, 32]],
-      address: [[55, 96, 232, 36]],
-      addressIcon: [[67, 106, 16, 16]],
-      body: [[24, 144, 294, 72]],
-      actionsRow: [[24, 240, 294, 121]],
-      actions: [
-        [24, 265, 294, 44],
-        [24, 317, 294, 44],
-      ],
-      actionIcon: [[97.5, 331, 16, 16]],
+      address: [[24, 96, 294, 56]],
+      addressIcon: [[36, 116, 16, 16]],
+      body: [[24, 164, 294, 72]],
+      actionsRow: [[24, 284, 294, 69]],
+      actions: [[24, 309, 294, 44]],
+      actionIcon: [[97.5, 323, 16, 16]],
     },
     15: {
-      panel: [[0, 0, 342, 441]],
+      panel: [[0, 0, 342, 433]],
       tile: [[44.296875, 24, 48, 48]],
       tileIcon: [[56.296875, 36, 24, 24]],
       heading: [[108.296875, 32, 189.40625, 32]],
-      address: [[55, 96, 232, 36]],
-      addressIcon: [[67, 106, 16, 16]],
-      body: [[24, 144, 294, 72]],
-      actionsRow: [[24, 296, 294, 121]],
-      actions: [
-        [24, 321, 294, 44],
-        [24, 373, 294, 44],
-      ],
-      actionIcon: [[97.5, 387, 16, 16]],
-      resent: [[24, 232, 294, 40]],
-      resentIcon: [[24, 234, 16, 16]],
+      address: [[24, 96, 294, 56]],
+      addressIcon: [[36, 116, 16, 16]],
+      body: [[24, 164, 294, 72]],
+      actionsRow: [[24, 340, 294, 69]],
+      actions: [[24, 365, 294, 44]],
+      actionIcon: [[97.5, 379, 16, 16]],
+      resent: [[24, 276, 294, 40]],
+      resentIcon: [[24, 278, 16, 16]],
     },
     16: {
       note: [[0, 0, 342, 72]],
@@ -423,7 +416,7 @@ const states = {
     name: 'inline error, invalid',
     value: 'alex.morgan@example',
     respond: [400, 'invalid_email', signupCopy.invalidEmail],
-    message: signupCopy.invalidEmail,
+    message: joinCopy.error['error-rejected'],
     field: true,
     focus: '#signup-email',
   },
@@ -431,7 +424,7 @@ const states = {
     name: 'blocked domain',
     value: 'alex@throwaway.example',
     respond: [400, 'blocked_domain', signupCopy.blockedDomain],
-    message: signupCopy.blockedDomain,
+    message: joinCopy.error['error-rejected'],
     field: true,
     focus: '#signup-email',
   },
@@ -595,10 +588,18 @@ before(async () => {
   // rows; the browser then loads that HTML at this app's origin, so its
   // stylesheets and island come from the same build.
   [giveawayOpenPage, signupsPausedPage] = [
-    (await renderLanding({ flags: [{ key: 'giveaway.open', enabled: true }] }))
-      .body,
     (
       await renderLanding({
+        signedIn: true,
+        flags: [
+          { key: 'signup.enabled', enabled: true },
+          { key: 'giveaway.open', enabled: true },
+        ],
+      })
+    ).body,
+    (
+      await renderLanding({
+        signedIn: true,
         flags: [{ key: 'signup.enabled', enabled: false }],
       })
     ).body,
@@ -738,7 +739,7 @@ async function openPage({
   await entranceEnded(page);
   if (javaScriptEnabled && island) {
     await page.evaluate(() =>
-      globalThis.customElements.whenDefined('valstara-signup-form'),
+      globalThis.customElements.whenDefined('velskins-join-block'),
     );
   }
   return { context, page };
@@ -771,7 +772,11 @@ async function reach(page, state) {
       const [status, code, message] = respond;
       return json(route, status, { error: { code, message } });
     }
-    return json(route, 200, { status: 'pending', message: signupCopy.pending });
+    return json(route, 200, {
+      status: 'pending',
+      message: signupCopy.pending,
+      maskedEmail: maskPendingEmail(typed),
+    });
   });
   await page.route('**/api/resend-verification', (route) =>
     json(route, 200, {
@@ -850,7 +855,7 @@ function measure(page) {
   return page.evaluate((entries) => {
     const { document } = globalThis;
     const base = document
-      .querySelector('#join :is(valstara-signup-form, .landing-paused)')
+      .querySelector('#join :is(velskins-join-block, .landing-paused)')
       .getBoundingClientRect();
     const boxes = {};
     for (const [key, selector] of Object.entries(entries)) {
@@ -1087,9 +1092,10 @@ async function assertDrawn(page, number, state, where, width) {
       1,
       where,
     );
-    // Never a position, count or rank: no digit but the visitor's own input.
+    // The expiry line is the only place that can give a number.
     const panelText = (await text(page, selectors.panel))[0];
-    assert.doesNotMatch(panelText.replace(typed, ''), /\d/u, where);
+    const expiry = joinCopy.expires(purposeLifetimeMs.verify / 3_600_000);
+    assert.doesNotMatch(panelText.replace(expiry, ''), /\d/u, where);
   }
   if (state.paused) {
     assert.deepEqual(
@@ -1109,7 +1115,11 @@ async function assertDrawn(page, number, state, where, width) {
       [signupFormCopy.successHeading],
       where,
     );
-    assert.deepEqual(await text(page, selectors.address), [typed], where);
+    assert.deepEqual(
+      (await text(page, selectors.address)).map((line) => line.trim()),
+      [`${joinCopy.sentAddress} ${maskPendingEmail(typed)}.`],
+      where,
+    );
     assert.deepEqual(
       await text(page, selectors.body),
       [signupFormCopy.successStep],
@@ -1117,10 +1127,7 @@ async function assertDrawn(page, number, state, where, width) {
     );
     assert.deepEqual(
       (await text(page, selectors.actions)).map((label) => label.trim()),
-      [
-        signupFormCopy.differentAddress,
-        ...(state.resend ? [signupFormCopy.resendLink] : []),
-      ],
+      state.resend ? [signupFormCopy.resendLink] : [],
       where,
     );
     assert.equal(css.address.font, '14px/20px 400', where);
@@ -1139,21 +1146,22 @@ async function assertDrawn(page, number, state, where, width) {
     assert.equal(css.actionsRow.border, `1px solid ${tokens.line}`, where);
     assert.equal(css.address.shadow, tokens.insetLine, where);
     assert.equal(css.address.radius, '8px', where);
-    // The secondary primitive: 16/24 and 20px padding from 48rem, 14/20
-    // and 16px padding below (founder-authorised 2026-10-29).
-    assert.equal(
-      css.actions.font,
-      width >= 768 ? '16px/24px 600' : '14px/20px 600',
-      where,
-    );
-    assert.equal(css.actions.padding, width >= 768 ? '20px' : '16px', where);
-    assert.equal(css.actions.background, 'rgba(0, 0, 0, 0)', where);
-    if (state.resend)
+    if (state.resend) {
+      // The secondary primitive: 16/24 and 20px padding from 48rem, 14/20
+      // and 16px padding below (founder-authorised 2026-10-29).
+      assert.equal(
+        css.actions.font,
+        width >= 768 ? '16px/24px 600' : '14px/20px 600',
+        where,
+      );
+      assert.equal(css.actions.padding, width >= 768 ? '20px' : '16px', where);
+      assert.equal(css.actions.background, 'rgba(0, 0, 0, 0)', where);
       assert.equal(
         await page.locator('#join [data-resend] .icon--refresh').count(),
         1,
         where,
       );
+    }
     if (state.resent) {
       assert.deepEqual(
         await text(page, selectors.resent),
@@ -1321,49 +1329,6 @@ test('every kind of state passes the layout checks within the hero at 1024, 768 
   }
 });
 
-// E11.5-11l: the hero entrance runs once per page load. A form shown again
-// by "Use a different address" stays at rest instead of entering again.
-test('after a signup, "Use a different address" shows the form at rest, with no second entrance', async () => {
-  for (const width of [1440, 390]) {
-    const { context, page } = await openPage({
-      html: giveawayOpenPage,
-      viewport: viewports[width],
-    });
-    try {
-      await reach(page, states[13]);
-      await page.locator('#join [data-different-address]').click();
-      await page.waitForSelector('#join valstara-signup-form form:visible');
-      const form = await page.evaluate(() => {
-        const element = globalThis.document.querySelector(
-          '#join valstara-signup-form form',
-        );
-        const island = element.closest('#join valstara-signup-form');
-        return {
-          entering: island.querySelectorAll('[data-enter]').length,
-          own: element.hasAttribute('data-enter'),
-          animations: [...island.querySelectorAll('*')].flatMap((node) =>
-            node
-              .getAnimations()
-              .filter(
-                (animation) =>
-                  animation instanceof globalThis.CSSAnimation &&
-                  animation.animationName.startsWith('motion-enter'),
-              ),
-          ).length,
-          translate: globalThis.getComputedStyle(element).translate,
-        };
-      });
-      assert.deepEqual(
-        form,
-        { entering: 0, own: false, animations: 0, translate: 'none' },
-        `${width}px`,
-      );
-    } finally {
-      await context.close();
-    }
-  }
-});
-
 // E11.5-11m: the state motion. Each entrance or exit is a CSS transition of
 // exactly its stated property, duration and start value, focus lands where
 // E11.5-11g says both as the transition starts and once it has ended, and
@@ -1402,7 +1367,7 @@ async function atRest(page, selector) {
 
 const rest = { opacity: '1', translate: 'none', scale: 'none' };
 
-test('form to success and back: the form fades out, the panel enters, and focus lands as E11.5-11g says', async () => {
+test('form to success: the form fades out, the panel enters, and focus lands as E11.5-11g says', async () => {
   for (const width of [1440, 390]) {
     const where = `${width}px`;
     const { context, page } = await openPage({
@@ -1413,7 +1378,7 @@ test('form to success and back: the form fades out, the panel enters, and focus 
       await recordStateMotion(page);
       const announcers = await page
         .locator(
-          '#join valstara-signup-form [role="status"], #join valstara-signup-form [role="alert"], #join valstara-signup-form [aria-live]',
+          '#join velskins-join-block [role="status"], #join velskins-join-block [role="alert"], #join velskins-join-block [aria-live]',
         )
         .count();
       await reach(page, states[13]);
@@ -1421,7 +1386,7 @@ test('form to success and back: the form fades out, the panel enters, and focus 
       // the entering panel: its transitions end within --duration-base.
       assert.deepEqual(await focusMotionIssues(page), [], where);
       await transitionsEnded(page);
-      let notes = await readStateMotion(page);
+      const notes = await readStateMotion(page);
       const leaving = note(notes, 'leaving', 'form');
       assert.deepEqual(
         on(leaving, 'form'),
@@ -1464,57 +1429,11 @@ test('form to success and back: the form fades out, the panel enters, and focus 
       assert.equal(
         await page
           .locator(
-            '#join valstara-signup-form [role="status"], #join valstara-signup-form [role="alert"], #join valstara-signup-form [aria-live]',
+            '#join velskins-join-block [role="status"], #join velskins-join-block [role="alert"], #join velskins-join-block [aria-live]',
           )
           .count(),
         announcers,
         `${where}: no live region added`,
-      );
-
-      // "Use a different address" reverses the sequence.
-      await page.evaluate(() => {
-        globalThis.stateMotion.length = 0;
-      });
-      await page.locator('#join [data-different-address]').click();
-      await page
-        .locator('#join form')
-        .waitFor({ state: 'visible', timeout: 2_000 });
-      assert.deepEqual(await focusMotionIssues(page), [], where);
-      await transitionsEnded(page);
-      notes = await readStateMotion(page);
-      const exit = note(notes, 'leaving', '[data-success]');
-      assert.deepEqual(
-        on(exit, '[data-success]'),
-        [
-          ['opacity', base, '1', '0'],
-          ['translate', base, 'none', '0px 12px'],
-        ],
-        `${where}: the panel fades out and sinks`,
-      );
-      assert.deepEqual(
-        on(exit, 'span.signup-success__tile'),
-        [['scale', base, 'none', '0.9']],
-        `${where}: the tile shrinks back`,
-      );
-      const back = note(notes, 'returning', 'form');
-      assert.ok(
-        back.t - exit.t >= base - 20,
-        `${where}: the form returns after the panel has left (${back.t - exit.t}ms)`,
-      );
-      assert.deepEqual(
-        on(back, 'form'),
-        [['opacity', fast, '0', '1']],
-        `${where}: the form fades back in over --duration-fast`,
-      );
-      assert.equal(back.focus, '#signup-email', `${where}: focus on return`);
-      assert.equal(
-        await page.evaluate(() => globalThis.document.activeElement?.id),
-        'signup-email',
-        `${where}: focus after the transition`,
-      );
-      assert.deepEqual(
-        await atRest(page, '#join valstara-signup-form form'),
-        rest,
       );
     } finally {
       await context.close();
@@ -1625,7 +1544,7 @@ test('the in-flight button cross-fades its label and its name is only ever the c
       await button.evaluate(
         (element) => globalThis.getComputedStyle(element, '::after').content,
       ),
-      `"${landingCopy.form.submit}" / ""`,
+      `"${joinCopy.submit}" / ""`,
     );
     assert.equal(await button.textContent(), signupFormCopy.challengePending);
     assert.equal(
@@ -1683,22 +1602,6 @@ test('with reduced motion the states swap at once: no transition runs and focus 
       const shown = note(notes, 'shown', '[data-success]');
       assert.equal(shown.t, leaving.t, `${where}: no wait before the panel`);
       assert.equal(shown.focus, '[data-success]', where);
-      // "Use a different address" brings the form back in the same task.
-      assert.deepEqual(
-        await page.evaluate(() => {
-          const { document } = globalThis;
-          document.querySelector('#join [data-different-address]').click();
-          return {
-            form: !document.querySelector('#join valstara-signup-form form')
-              .hidden,
-            panel: document.querySelector('#join [data-success]').hidden,
-            focus: document.activeElement?.id,
-            running: document.getAnimations().length,
-          };
-        }),
-        { form: true, panel: true, focus: 'signup-email', running: 0 },
-        where,
-      );
     } finally {
       await context.close();
     }

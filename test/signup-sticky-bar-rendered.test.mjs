@@ -9,9 +9,10 @@ import test, { after, before } from 'node:test';
 import axe from 'axe-core';
 
 import { landingCopy } from '../src/copy/landing.ts';
-import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
+import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
+import { maskPendingEmail } from '../src/server/subscriber/member-email.ts';
 import { renderLanding } from './helpers/landing-render.mjs';
 import { checkPageLayout } from '../scripts/design/layout-checks.mjs';
 import {
@@ -86,20 +87,24 @@ const selectors = {
 // lines; nothing below it moves.
 // E3-02 re-read the submitting spinner and confirmation text width on the
 // approved fonts. All other boxes use the earlier reading.
+// E4-02 item 101 re-read the field width and submit button width and x
+// from the submit label. Item 102's error-icon and consent remeasurement
+// affects the hero. Item 103 re-read the frame 4 bar and error heights
+// and the microline y after the neutral rejection gained a line.
 const frames = {
   2: {
     bar: [0, null, 390, 137],
-    input: [24, 13, 183, 48],
-    button: [215, 13, 151, 48],
+    input: [24, 13, 127, 48],
+    button: [159, 13, 207, 48],
     micro: [24, 67, 342, 36 + 12],
   },
   4: {
-    bar: [0, null, 390, 165],
-    input: [24, 13, 183, 48],
-    button: [215, 13, 151, 48],
-    error: [24, 69, 342, 20],
+    bar: [0, null, 390, 185],
+    input: [24, 13, 127, 48],
+    button: [159, 13, 207, 48],
+    error: [24, 69, 342, 40],
     errorIcon: [24, 69, 20, 20],
-    micro: [24, 95, 342, 36 + 12],
+    micro: [24, 115, 342, 36 + 12],
   },
   // E11.5-11m, rule-7 rewrite: in flight the field and the button each take
   // a full row (the final canvas, Sticky.dc.html frame 5, `is-busy`).
@@ -226,15 +231,27 @@ before(async () => {
   // rows; the browser then loads that HTML at this app's origin, so its
   // stylesheets and island come from the same build.
   [giveawayOpenPage, giveawayOffPage, signupsPausedPage] = [
-    (await renderLanding({ flags: [{ key: 'giveaway.open', enabled: true }] }))
-      .body,
     (
       await renderLanding({
-        flags: [{ key: 'giveaway.open', enabled: false }],
+        signedIn: true,
+        flags: [
+          { key: 'signup.enabled', enabled: true },
+          { key: 'giveaway.open', enabled: true },
+        ],
       })
     ).body,
     (
       await renderLanding({
+        signedIn: true,
+        flags: [
+          { key: 'signup.enabled', enabled: true },
+          { key: 'giveaway.open', enabled: false },
+        ],
+      })
+    ).body,
+    (
+      await renderLanding({
+        signedIn: true,
         flags: [{ key: 'signup.enabled', enabled: false }],
       })
     ).body,
@@ -348,7 +365,7 @@ async function openPage({
   await page.evaluate(() => globalThis.document.fonts.ready);
   if (javaScriptEnabled && html !== signupsPausedPage) {
     await page.evaluate(() =>
-      globalThis.customElements.whenDefined('valstara-signup-form'),
+      globalThis.customElements.whenDefined('velskins-join-block'),
     );
   }
   return { context, page };
@@ -371,7 +388,7 @@ const barShown = () => {
 async function scrollPastHero(page) {
   await page.evaluate(() => {
     const form = globalThis.document.querySelector(
-      '#join valstara-signup-form form',
+      '#join velskins-join-block form',
     );
     globalThis.scrollTo(
       0,
@@ -593,7 +610,7 @@ test('frame 1, hero in view: the bar stays hidden while the hero form is on scre
       // Scrolled until only the form's last pixel is on screen: still hidden.
       await page.evaluate(() => {
         const form = globalThis.document.querySelector(
-          '#join valstara-signup-form form',
+          '#join velskins-join-block form',
         );
         globalThis.scrollTo(
           0,
@@ -701,7 +718,7 @@ test('frame 2, scrolled past the hero: the bar slides in as drawn and the page r
       assert.equal(css.button.padding, '0px 16px 0px 16px', `${where}: 0 16`);
       assert.equal(
         await page.locator(selectors.button).textContent(),
-        landingCopy.form.submit,
+        joinCopy.submit,
       );
       assert.equal(css.input.font, '16px/24px 400', `${where}: field 16/24`);
       const micro = await assertMicroline(page, where);
@@ -838,7 +855,7 @@ test('frame 4, inline error: the bar grows upward with the field error linked to
       const { tokens, css } = await assertBarStyle(page, where);
       assert.equal(
         await page.locator('[data-dock-error] [data-message]').textContent(),
-        'Enter a valid email address.',
+        joinCopy.error['error-rejected'],
       );
       assert.equal(
         await page.locator(selectors.input).getAttribute('aria-invalid'),
@@ -976,7 +993,11 @@ test('frame 6, success: the bar collapses to one status row with no position, co
     try {
       await revealBar(page);
       await page.route('**/api/signup', (route) =>
-        json(route, 200, { status: 'pending', message: signupCopy.pending }),
+        json(route, 200, {
+          status: 'pending',
+          message: signupCopy.pending,
+          maskedEmail: maskPendingEmail('alex@example.com'),
+        }),
       );
       await page.locator(selectors.input).fill('alex@example.com');
       await page.locator(selectors.button).click();
@@ -1156,7 +1177,7 @@ test('the visibility matrix: small widths only, never over the hero form or with
               globalThis.requestAnimationFrame(resolve),
             ),
           );
-        const form = document.querySelector('#join valstara-signup-form form');
+        const form = document.querySelector('#join velskins-join-block form');
         const footer = document.querySelector('#join-close');
         const bar = document.querySelector('[data-dock]');
         const states = [];
@@ -1207,7 +1228,7 @@ test('the visibility matrix: small widths only, never over the hero form or with
   try {
     assert.equal(await paused.page.locator('[data-dock]').count(), 0);
     assert.equal(
-      await paused.page.locator('#join valstara-signup-form').count(),
+      await paused.page.locator('#join velskins-join-block').count(),
       0,
     );
     for (const fraction of [0.25, 0.5, 0.75]) {
@@ -1490,7 +1511,11 @@ test('the bar slides in over --duration-base and its growth and collapse only cr
       await transitionsEnded(page);
       await page.unroute('**/api/signup');
       await page.route('**/api/signup', (route) =>
-        json(route, 200, { status: 'pending', message: signupCopy.pending }),
+        json(route, 200, {
+          status: 'pending',
+          message: signupCopy.pending,
+          maskedEmail: maskPendingEmail('alex@example.com'),
+        }),
       );
       await page.locator(selectors.input).fill('alex@example.com');
       await page.locator(selectors.button).click();
@@ -1591,6 +1616,7 @@ test('with the bar visible, the page passes WCAG axe and the layout checks in bo
                 : json(route, 200, {
                     status: 'pending',
                     message: signupCopy.pending,
+                    maskedEmail: maskPendingEmail('alex@example.com'),
                   });
             });
             await page
