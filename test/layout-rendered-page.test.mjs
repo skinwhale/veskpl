@@ -244,15 +244,34 @@ test('the shell exposes one main landmark and a skip link as the first focusable
   await context.close();
 });
 
-test('the landing page ships only the signup form island', async () => {
+test('the landing page ships only the JoinBlock island', async () => {
+  const { body } = await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: true }],
+  });
+  const hostOrigin = `http://127.0.0.1:${app.port}`;
   const context = await browser.newContext();
   const page = await context.newPage();
   await stubTurnstileScript(page);
+  // The fixture fetch authenticated the HTML, so the browser stays cookie-free.
+  await context.route(`${browserOrigin}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/' && url.search === '') {
+      return route.fulfill({ body, contentType: 'text/html; charset=utf-8' });
+    }
+    const response = await globalThis.fetch(
+      `${hostOrigin}${url.pathname}${url.search}`,
+    );
+    return route.fulfill({
+      status: response.status,
+      contentType: response.headers.get('content-type') ?? undefined,
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
   await page.goto(browserOrigin);
 
-  // The landing page adds the signup form island (E3-05), the first-party
-  // page-view emitter (E10-01) and Cloudflare's Turnstile loader. Every script
-  // must fit an approved source.
+  // The landing page ships the JoinBlock, the first-party page-view emitter
+  // (E10-01), and the Turnstile loader and initializer for the protected form.
   const scripts = await page.locator('script').evaluateAll((elements) =>
     elements.map((element) => ({
       content: element.textContent ?? '',
@@ -264,10 +283,15 @@ test('the landing page ships only the signup form island', async () => {
     script.content.includes('valstara-theme'),
   );
   const signupIsland = scripts.filter((script) =>
-    /SignupForm\.astro[^"']*\.js/u.test(script.src),
+    /JoinBlock\.astro[^"']*\.js/u.test(script.src),
   );
   const turnstileLoader = scripts.filter((script) =>
     script.src.includes('challenges.cloudflare.com/turnstile'),
+  );
+  const nativeWidgets = scripts.filter(
+    (script) =>
+      /\bconst nativeWidgets = (?:true|false);/u.test(script.content) &&
+      script.content.includes('window.turnstile.render('),
   );
   const pageView = scripts.filter((script) => script.src === '/page-view.js');
   const structuredData = scripts.filter(
@@ -275,8 +299,16 @@ test('the landing page ships only the signup form island', async () => {
   );
 
   assert.equal(theme.length, 0, 'no theme script ships');
-  assert.equal(signupIsland.length, 1, 'exactly one signup form island ships');
+  assert.equal(signupIsland.length, 1, 'exactly one JoinBlock island ships');
   assert.equal(turnstileLoader.length, 1, 'the Turnstile loader ships once');
+  assert.deepEqual(
+    nativeWidgets.map(
+      (script) =>
+        /\bconst nativeWidgets = (true|false);/u.exec(script.content)?.[1],
+    ),
+    ['true'],
+    'one native widget initializer ships for the hero’s protected form',
+  );
   assert.equal(
     pageView.length,
     1,
@@ -293,6 +325,7 @@ test('the landing page ships only the signup form island', async () => {
     theme.length +
       signupIsland.length +
       turnstileLoader.length +
+      nativeWidgets.length +
       pageView.length +
       structuredData.length,
     'no other script ships (no third island)',
