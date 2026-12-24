@@ -126,10 +126,30 @@ try {
         if (request.url().endsWith('/analytics/api/send'))
           collectorRequests += 1;
       });
+      // Count the emitter in every document the tab loads, at
+      // DOMContentLoaded, so a page that navigates itself away after load is
+      // still measured on the document the visitor first received.
+      const documents = [];
+      await page.exposeBinding(
+        '__recordPageViewEmitters',
+        ({ frame }, url, emitterScripts) => {
+          if (frame === page.mainFrame())
+            documents.push({ url, emitterScripts });
+        },
+      );
+      await page.addInitScript(() => {
+        globalThis.document.addEventListener('DOMContentLoaded', () => {
+          globalThis.__recordPageViewEmitters(
+            globalThis.location.href,
+            globalThis.document.querySelectorAll('script[src="/page-view.js"]')
+              .length,
+          );
+        });
+      });
       // /verify submits its own confirmation form after load (E4-02 item 36).
       // Wait for that POST's page to finish loading before counting and
-      // closing, so the probe never races the page's own navigation and the
-      // count covers both the GET and the page the POST returns.
+      // closing, so the probe never races the page's own navigation. The
+      // emitter count is the GET /verify document's plus the POST's page's.
       const selfSubmitted = path.startsWith('/verify?')
         ? page.waitForRequest(
             (request) =>
@@ -150,11 +170,18 @@ try {
           timeout: 10_000,
         });
       }
+      if (!documents.some((document) => document.url === `${origin}${path}`))
+        throw new Error(`${path} was not measured at DOMContentLoaded`);
+      if (selfSubmitted && documents.length !== 2)
+        throw new Error(
+          `${path} measured ${documents.length} documents, expected the GET and the POST's page`,
+        );
       result.push({
         path,
-        emitterScripts: await page
-          .locator('script[src="/page-view.js"]')
-          .count(),
+        emitterScripts: documents.reduce(
+          (total, document) => total + document.emitterScripts,
+          0,
+        ),
         collectorRequests,
       });
       await page.close();
