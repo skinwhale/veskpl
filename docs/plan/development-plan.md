@@ -142,6 +142,8 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 3. **GATE-3 and GATE-4 are one gate, GATE-3, after E8.** It audits E5, E7-02 to E7-04 and E8-01, with the focus of both gates (§6). There is no GATE-4; GATE-5 keeps its number.
 4. **Nothing else changes:** every ticket's dependencies, the answered block and what GATE-5 audits stay as they are.
 
+**E7-01 starts only once E4-02 and E4-05 are done; it does not run beside them.** E7-01's founder decision 1 (2026-12-15) removes `send.valstara.com` and `mail.valstara.com` from every file under `src`, `infra`, `test` and `scripts` and from `.env.example`. On `main` at `dcdc182` these are 77 files. E4-02's branch changes 37 of them and adds the domain again in `test/helpers/partner-emails.ts`. E4-05 rewrites two of them (`test/landing-hero-rendered.test.mjs` and `test/typed-referral-signup.test.ts`, on its Tests line). Tickets that change the same files never run together (register order, above), so the dependency map does not put E7-01 beside E4-02 or E4-05. E7-01's grep then covers what those tickets leave. E7-01's register row, its **Depends on** line and GATE-2 do not change (item 4), and E6-01 is not affected by this paragraph *(decided by the tech lead: settled by the register-order paragraph of this section ("tickets that change the same files never run together") and E7-01's founder decision 1)*.
+
 **Schedule** (recommended; the go-live date is PL-OQ-02, recommended 2027-01-15):
 
 | Week | Dates | Work |
@@ -1837,12 +1839,13 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** one broadcast to verified members with marketing consent at launch.
 **Scope in:** template, audience query (verified, consent, not suppressed), batch-capped send command behind the flag.
 **Scope out:** deciding when to send (founder).
-**Files:** `src/server/email/launch-announcement.ts` (new), `scripts/send-launch-announcement.ts` (new).
+**Files:** `src/server/email/launch-announcement.ts` (new), `scripts/send-launch-announcement.ts` (new), `src/server/flags/registry.ts`, `docs/features/code-registry.md` and `scripts/design/full-contact-sheet.mjs` (its flag only, per the Build item below).
 **Build:** one e-mail per member (business key).
+- **E7-04 registers `email.launch_announcement` as E4-01 items 4 and 23 registered `auth.steam`.** `src/server/flags/registry.ts` gains `'email.launch_announcement': false` as its last entry. `docs/features/code-registry.md` gains, as its last row, the `email.launch_announcement` row of [`../features/README.md`](../features/README.md), copied as it stands. The test compares the registry's entries with the document's rows exactly, so the two stay in the same order. In `test/flags.test.ts`, 'the code registry declares exactly the … documented keys and defaults' counts one more key than the tickets before E7-04 leave. Only the expected `campaignFlagKeys.length` and the number in the test's name change. The row pattern, the boolean check, the exact comparison, the retired-flag check and every other assertion stay (E1-02 item 6 and its named test rewrite of 2026-12-16). If this change leaves the code registry identical to the Velskins flags table, E7-04 also does what E1-02 item 6 says for that case. `test/e11-5-12-contact-sheet-manifest.test.mjs` requires `flagAnalysis` in `scripts/design/full-contact-sheet.mjs` to list exactly the registered flags. So E7-04 adds one `'email.launch_announcement'` entry that says where the flag is read: the send command, which refuses while the flag is off. The entry does not start with `landing variant`, because the landing page does not read the flag. Nothing else in the script changes, and the manifest test and its assertions stay unchanged. Any other suite that fails only because the registry gained the flag stops for a decision *(decided by the tech lead: settled by this entry's **Flag:** line and Security, E1-02 item 6, E4-01 items 4 and 23, E4-11 item 6, E4-03's contact-sheet Build item and `AGENTS.md` §3 rule 14)*.
 **Security:** send needs an explicit command and the flag on.
 **Acceptance criteria:**
 - Audience excludes unverified, unconsented and suppressed members; a re-run sends nothing twice.
-**Tests:** `test/launch-announcement.test.ts` (new).
+**Tests:** `test/launch-announcement.test.ts` (new) · `test/flags.test.ts` (updated: the count and name only, per the Build item) · `test/e11-5-12-contact-sheet-manifest.test.mjs` (unchanged, must pass with the new `flagAnalysis` entry).
 **Docs:** [`../modules/email.md`](../modules/email.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
