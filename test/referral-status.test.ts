@@ -7,6 +7,7 @@ import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createFlagService } from '../src/server/flags/service.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { computeReferralStatus } from '../src/server/referral/status.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 import {
   submitMemberEmail,
@@ -18,6 +19,8 @@ const defaultDatabaseUrl =
 const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const now = new Date('2026-09-14T12:00:00.000Z');
+// The host the code under test reads (`site.canonicalHost`, E4-05).
+const host = getCampaignSettings().site.canonicalHost;
 
 interface DatabaseFixture {
   readonly applicationDatabase: DatabasePool;
@@ -91,7 +94,7 @@ test('the shared computation preserves the exact count', () => {
       confirmedReferrals: 12,
       giveawayEntries: 8,
       ownRank: 4,
-      referralLink: 'https://valstara.com/?ref=ABCDEF234567',
+      referralLink: `https://${host}/?ref=ABCDEF234567`,
       subscriberStatus: 'verified',
     },
   );
@@ -159,7 +162,7 @@ test('status returns the exact stored count', async () => {
       confirmedReferrals: 12,
       giveawayEntries: 8,
       ownRank: 3,
-      referralLink: 'https://valstara.com/?ref=ABCDEF234567',
+      referralLink: `https://${host}/?ref=ABCDEF234567`,
       subscriberStatus: 'verified',
     });
   } finally {

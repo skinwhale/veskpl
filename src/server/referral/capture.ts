@@ -69,6 +69,34 @@ export function submittedReferral(
   return { code: typed, method: 'code' };
 }
 
+/**
+ * The registry's code format (ADR-005). A code outside it cannot name an owner
+ * (the `referral_code_format` check), so Steam sign-in carries none.
+ */
+export const carriedReferralCodePattern = /^[A-HJ-NP-Z2-9]{6,16}$/u;
+
+export interface CarriedReferral {
+  readonly code: string;
+  readonly method: 'link' | 'code';
+}
+
+/**
+ * What `POST /auth/steam/start` carries into the OpenID state: the
+ * `submittedReferral` result, upper-cased, when it holds a code in the
+ * registry's format; otherwise nothing.
+ */
+export function carriedReferral(
+  form: FormData,
+  capture: ReferralCapture | null,
+): CarriedReferral | null {
+  const { code, method } = submittedReferral(form, capture);
+  if (code === null) return null;
+  const normalised = normaliseReferralCodeForLookup(code);
+  return carriedReferralCodePattern.test(normalised)
+    ? { code: normalised, method }
+    : null;
+}
+
 /** Server-only query capture and signed-form verification. */
 export function createReferralCaptureService(
   secret: string,

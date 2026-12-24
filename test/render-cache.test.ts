@@ -26,10 +26,15 @@ import { renderLanding } from './helpers/landing-render.mjs';
 
 const secret = 'landing-rendered-page-referral-secret';
 const at = new Date('2026-11-14T09:00:00.000Z');
+// The code defaults with referral switched on: its code default is off
+// (E4-05), and these cases exercise the referral field.
 const defaults: readonly Flag[] = campaignFlagKeys.map((key) => ({
-  enabled: campaignFlagRegistry[key],
+  enabled: key === 'referral.enabled' ? true : campaignFlagRegistry[key],
   key,
 }));
+const referralOn: readonly Flag[] = [
+  { key: 'referral.enabled', enabled: true },
+];
 interface RenderedPage {
   readonly body: string;
   readonly cacheControl: string | null;
@@ -39,10 +44,14 @@ interface RenderedPage {
 }
 
 /** The helper returns one page for one path and an array for several. */
-async function renderPages(
-  options: Parameters<typeof renderLanding>[0],
-): Promise<readonly RenderedPage[]> {
-  return (await renderLanding(options)) as RenderedPage[];
+async function renderPages(options: {
+  readonly paths: readonly string[];
+  readonly flags?: readonly Pick<Flag, 'key' | 'enabled'>[];
+}): Promise<readonly RenderedPage[]> {
+  // The JS helper's inferred option types read `flags` as `never[]`.
+  return (await renderLanding(
+    options as Parameters<typeof renderLanding>[0],
+  )) as RenderedPage[];
 }
 
 const fieldPattern =
@@ -138,7 +147,12 @@ test('a cached and an uncached render are identical apart from the signed field'
     '/leaderboard',
     '/leaderboard',
   ];
-  const responses = await renderPages({ paths });
+  // The referral landings render with referral on. The plain pages keep the
+  // code defaults, under which the landing is publicly cacheable.
+  const responses = [
+    ...(await renderPages({ paths: paths.slice(0, 2), flags: referralOn })),
+    ...(await renderPages({ paths: paths.slice(2) })),
+  ];
   for (let index = 0; index < paths.length; index += 2) {
     const uncached = responses[index];
     const cached = responses[index + 1];
@@ -208,6 +222,7 @@ test('requests with different codes each get their own valid field', async () =>
   // Rendered end to end too: two codes from one server, each verifying.
   const responses = await renderPages({
     paths: ['/?ref=ABCDEFGHJKMN', '/?ref=PQRSTUVWXYZ2'],
+    flags: referralOn,
   });
   const verifier = createReferralCaptureService(secret);
   assert.deepEqual(
@@ -270,7 +285,7 @@ test('a cache hit whose signed field differs in length arrives complete', async 
     `/?ref=${longCode}&utm_source=a-much-longer-utm-source`,
     '/?ref=AB',
   ];
-  const responses = await renderPages({ paths });
+  const responses = await renderPages({ paths, flags: referralOn });
   const verifier = createReferralCaptureService(secret);
   const expected = [
     { ref: 'A', utm: null },

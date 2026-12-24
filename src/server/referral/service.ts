@@ -32,6 +32,7 @@ import {
 } from './attribution-health.ts';
 
 const maximumCodeAttempts = 10;
+const attributableReferredStatuses = new Set(['signed_in', 'pending']);
 export const referralCounterRepairMaximumLimit = 1_000;
 
 export interface ReferralServiceDependencies {
@@ -70,8 +71,9 @@ export interface ReferralService {
 }
 
 /**
- * Referral operations used by E3-07's verification transaction. Attribution,
- * signed refs and confirmation live here.
+ * Referral operations. Attribution writes the first-touch edge at the friend's
+ * first Steam sign-in (E4-05); confirmation runs in the verification
+ * transaction once the friend is a verified member.
  */
 export function createReferralService(
   database: DatabaseConnection | DatabasePool,
@@ -156,6 +158,8 @@ function createReferralServiceWithRepository(
         }
         const referrerId = owner.referrer_id;
         const partnerCode = owner.owner_kind === 'partner' ? normalised : null;
+        // A member is keyed by its unique SteamID64, so a code its own member
+        // holds is a self-referral by SteamID64.
         const selfReferral = referrerId === referredId;
         if (selfReferral || !allowAttribution) {
           if (
@@ -177,9 +181,15 @@ function createReferralServiceWithRepository(
 
         // Verification takes the referred row before the referrer. Hold that
         // order here, then take the same referrer lock as confirms and voids.
+        // E4-05: the edge is written at the friend's first Steam sign-in
+        // (`signed_in`); a friend who has not yet verified may still carry it.
         const referred =
           await transactionalRepository.lockSubscriber(referredId);
-        if (referred?.status !== 'pending') return { kind: 'unattributed' };
+        if (
+          referred === null ||
+          !attributableReferredStatuses.has(referred.status)
+        )
+          return { kind: 'unattributed' };
         const referrer =
           await transactionalRepository.lockSubscriber(referrerId);
         if (

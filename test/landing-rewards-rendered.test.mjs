@@ -50,6 +50,8 @@ const geometry = {
 
 const giveawayOn = { key: 'giveaway.open', enabled: true };
 const referralOff = { key: 'referral.enabled', enabled: false };
+// Referral's code default is off (E4-05); the referral variants seed it on.
+const referralOn = { key: 'referral.enabled', enabled: true };
 const leaderboardOff = { key: 'leaderboard.public', enabled: false };
 const age13On = { key: 'waitlist.age_13', enabled: true };
 
@@ -59,13 +61,13 @@ const age13On = { key: 'waitlist.age_13', enabled: true };
 const variants = {
   A: {
     referral: true,
-    flags: [giveawayOn],
+    flags: [giveawayOn, referralOn],
     rows: ['giveaway'],
     leaderboard: true,
   },
   B: {
     referral: true,
-    flags: [],
+    flags: [referralOn],
     rows: [],
     leaderboard: true,
   },
@@ -77,7 +79,7 @@ const variants = {
   },
   D: {
     referral: true,
-    flags: [giveawayOn, leaderboardOff],
+    flags: [giveawayOn, leaderboardOff, referralOn],
     rows: ['giveaway'],
     leaderboard: false,
   },
@@ -89,7 +91,7 @@ const variants = {
   },
   F: {
     referral: true,
-    flags: [giveawayOn],
+    flags: [giveawayOn, referralOn],
     rows: ['giveaway'],
     leaderboard: true,
   },
@@ -101,7 +103,7 @@ const variants = {
   },
   H: {
     referral: true,
-    flags: [giveawayOn, age13On],
+    flags: [giveawayOn, age13On, referralOn],
     rows: ['giveaway'],
     leaderboard: true,
   },

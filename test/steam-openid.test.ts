@@ -106,6 +106,8 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
     database: database.app,
     flags: {
       isEnabled: async (key) => {
+        // The capture these cases carry needs referral on (E4-05 item 2).
+        if (key === 'referral.enabled') return true;
         assert.equal(key, 'auth.steam');
         return enabled;
       },

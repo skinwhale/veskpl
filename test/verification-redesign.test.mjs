@@ -120,6 +120,11 @@ async function fixture() {
         createHash('sha256').update(notYetToken).digest(),
       ],
     );
+    // Referral's code default is off (E4-05); these states show the
+    // referral card, so the fixture switches it on.
+    await database.query(
+      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('referral.enabled',true,'e11-5-07-test')",
+    );
     return {
       appUrl: appUrl.toString(),
       database,
@@ -685,7 +690,7 @@ test('verification states, exact figures, native actions and flags render access
       return response.text();
     }
     await data.database.query(
-      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('referral.enabled',false,'e11-5-07-test')",
+      "UPDATE campaign_flag SET enabled=false WHERE key='referral.enabled'",
     );
     await app.stop();
     app = await startVerificationApp(data);

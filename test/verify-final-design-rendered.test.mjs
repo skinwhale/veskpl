@@ -10,6 +10,7 @@ import axe from 'axe-core';
 import { Pool } from 'pg';
 
 import { verificationCopy } from '../src/copy/verification.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import {
@@ -32,6 +33,12 @@ import { connectBrowser } from './helpers/site-theme.mjs';
 // the redesign's own grid, measured on the live page at rest (a reduced-motion
 // context) with a 1px tolerance, in both themes. Behaviour assertions stay.
 
+// The shared link is the member's link on the host the app reads
+// (`site.canonicalHost`, E4-05).
+const sharedReferralLink = new RegExp(
+  `^https://${getCampaignSettings().site.canonicalHost.replaceAll('.', '\\.')}/\\?ref=[A-Z0-9]+$`,
+  'u',
+);
 const execFileAsync = promisify(execFile);
 const databaseUrl =
   process.env.TEST_DATABASE_URL ??
@@ -209,6 +216,9 @@ async function startBrowserServer() {
 before(async () => {
   await ensureAppBuild();
   fixture = await createFixture();
+  // Referral's code default is off (E4-05); the designed states show the
+  // referral card, and the flag-off matrix sets it per case.
+  await fixture.setFlag('referral.enabled', true);
   app = await startApp();
   origin = `http://host.docker.internal:${app.port}`;
   localOrigin = `http://127.0.0.1:${app.port}`;
@@ -642,7 +652,7 @@ test('the share button renders only where navigator.share exists, at any width, 
         .getAttribute('data-referral-url');
       assert.equal(shared.url, link);
       assert.equal(shared.title, verificationCopy.referral.label);
-      assert.match(shared.url, /^https:\/\/valstara\.com\/\?ref=[A-Z0-9]+$/u);
+      assert.match(shared.url, sharedReferralLink);
       assert.ok(
         hosts.every((host) => host === new URL(origin).host),
         hosts.join(' '),
