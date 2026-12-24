@@ -40,9 +40,35 @@ import { createPartnerReviewService } from '../src/server/partner/review.ts';
 
 import {
   createPartnerFixture,
-  insertPartner,
+  insertPartner as insertPartnerRow,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
+
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
+// E4-02 item 11: the export lists only partners whose member is verified
+// (Steam sign-in and a confirmed e-mail), so each partner's member joins
+// through the e-mail step and verifies before its partner row is written.
+async function insertPartner(
+  fixture: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1] = {},
+) {
+  const member = await submitMemberEmail(
+    fixture.app,
+    membershipInstant,
+    options.email === undefined ? {} : { email: options.email },
+  );
+  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
+  return insertPartnerRow(fixture, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
 
 const cliPath = fileURLToPath(
   new URL('../src/server/admin/cli.ts', import.meta.url),

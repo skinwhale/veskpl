@@ -48,6 +48,7 @@ interface RegisteredCode {
 async function createDatabaseFixture(
   beforeFormat?: (database: DatabasePool) => Promise<void>,
   queryTimeouts?: Parameters<typeof createPool>[1],
+  afterFormat?: (database: DatabasePool) => Promise<void>,
 ): Promise<DatabaseFixture> {
   const databaseName = `velskins_e401_${randomUUID().replaceAll('-', '')}`;
   const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
@@ -93,6 +94,32 @@ async function createDatabaseFixture(
           release: 'before-e4-04-test',
         });
         await beforeFormat(database);
+      } finally {
+        await rm(directory, { force: true, recursive: true });
+      }
+    }
+    if (afterFormat !== undefined) {
+      // E4-02 2026-12-24 item 116: stop after the format migration, before
+      // E4-02's one-time recount, so the case can read the row in between.
+      const directory = await mkdtemp(join(tmpdir(), 'velskins-e404-'));
+      try {
+        await cp(
+          fileURLToPath(
+            new URL('../src/server/db/migrations/', import.meta.url),
+          ),
+          directory,
+          {
+            filter: (source) =>
+              !source.endsWith('.sql') || basename(source) <= formatMigration,
+            recursive: true,
+          },
+        );
+        await runMigrations(database, {
+          applicationRolePassword,
+          directory,
+          release: 'e4-04-format-test',
+        });
+        await afterFormat(database);
       } finally {
         await rm(directory, { force: true, recursive: true });
       }
@@ -563,6 +590,7 @@ test(
   async (t) => {
     const legacyCode = 'old01';
     let memberId: string | undefined;
+    let formattedCode: string | undefined;
     const fixture = await createDatabaseFixture(
       async (database) => {
         memberId = await insertSubscriber(database, 'verified');
@@ -625,31 +653,45 @@ test(
         }
       },
       { statement_timeout: 5_000, query_timeout: 10_000 },
+      async (database) => {
+        // Right after the format migration, the concurrent write survived.
+        assert.ok(memberId);
+        const member = await database.readOne<{
+          referral_code: string;
+          confirmed_referrals: number;
+        }>({
+          text: 'SELECT referral_code, confirmed_referrals FROM subscriber WHERE id = $1',
+          values: [memberId],
+        });
+        assert.ok(member);
+        assert.equal(member.confirmed_referrals, 1);
+        assert.match(member.referral_code, codePattern);
+        formattedCode = member.referral_code;
+        assert.deepEqual(
+          await database.readOne({
+            text: `SELECT ledger.filename, c.convalidated
+                   FROM migration_ledger ledger
+                   CROSS JOIN pg_constraint c
+                   WHERE ledger.filename = $1
+                     AND c.conname = 'referral_code_format'
+                     AND c.conrelid = 'referral_code'::regclass`,
+            values: [formatMigration],
+          }),
+          { filename: formatMigration, convalidated: true },
+        );
+      },
     );
     t.after(() => fixture.dispose());
 
+    // After every migration, E4-02's one-time recount (items 41, 42 and 50)
+    // finds no edge behind the hand-set count.
     assert.ok(memberId);
-    const member = await fixture.database.readOne<{
-      referral_code: string;
-      confirmed_referrals: number;
-    }>({
-      text: 'SELECT referral_code, confirmed_referrals FROM subscriber WHERE id = $1',
-      values: [memberId],
-    });
-    assert.ok(member);
-    assert.equal(member.confirmed_referrals, 1);
-    assert.match(member.referral_code, codePattern);
     assert.deepEqual(
       await fixture.database.readOne({
-        text: `SELECT ledger.filename, c.convalidated
-               FROM migration_ledger ledger
-               CROSS JOIN pg_constraint c
-               WHERE ledger.filename = $1
-                 AND c.conname = 'referral_code_format'
-                 AND c.conrelid = 'referral_code'::regclass`,
-        values: [formatMigration],
+        text: 'SELECT referral_code, confirmed_referrals FROM subscriber WHERE id = $1',
+        values: [memberId],
       }),
-      { filename: formatMigration, convalidated: true },
+      { referral_code: formattedCode, confirmed_referrals: 0 },
     );
   },
 );

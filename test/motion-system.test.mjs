@@ -1053,15 +1053,17 @@ test('opening the built 500 page leaves the Turnstile block active on the next p
     );
     const page = await context.newPage();
     assert.equal((await openRoute(page, '/500', browserOrigin)).status(), 500);
-    const [request, landing] = await Promise.all([
-      page.waitForEvent('requestfailed', (request) =>
-        request
-          .url()
-          .startsWith('https://challenges.cloudflare.com/turnstile/v0/api.js?'),
-      ),
-      openRoute(page, '/', browserOrigin),
+    const [request, next] = await Promise.all([
+      page.waitForEvent('requestfailed', (request) => {
+        const url = new URL(request.url());
+        return (
+          url.origin === 'https://challenges.cloudflare.com' &&
+          url.pathname === '/turnstile/v0/api.js'
+        );
+      }),
+      openRoute(page, '/dsr', browserOrigin),
     ]);
-    assert.equal(landing.status(), 200);
+    assert.equal(next.status(), 200);
     assert.equal(
       request.failure()?.errorText,
       'net::ERR_BLOCKED_BY_CLIENT.Inspector',

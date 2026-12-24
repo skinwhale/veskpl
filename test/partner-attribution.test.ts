@@ -21,11 +21,14 @@ import { createVerificationMaintenanceScheduler } from '../src/server/subscriber
 
 import {
   createPartnerFixture,
-  insertMember,
-  insertPartner,
+  insertPartner as insertPartnerRow,
   partnerErasure,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const actor = 'founder:test';
 const clock = () => new Date('2026-11-22T10:00:00.000Z');
@@ -35,6 +38,36 @@ const contract = {
   reference: 'signfree-123',
 };
 const historyDay = '2026-11-10';
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
+// E4-02 2026-12-24 item 114: owners and friends are Steam members who sent
+// the e-mail step (item 82's way in). A pending member stays at the e-mail
+// step; a verified one is verified through the completion service.
+async function insertMember(
+  f: PartnerFixture,
+  options: {
+    readonly status?: 'pending' | 'verified';
+    readonly at?: Date;
+  } = {},
+) {
+  const at = options.at ?? membershipInstant;
+  const member = await submitMemberEmail(f.app, at);
+  if (options.status !== 'pending')
+    await verifyFixtureMember(f.app, at, member.token);
+  return { id: member.id, email: member.email };
+}
+
+async function insertPartner(
+  f: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1],
+) {
+  const member = await insertMember(f);
+  return insertPartnerRow(f, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
 
 interface Edge {
   id: string;
@@ -104,9 +137,15 @@ async function seedCounts(
   count: number,
   confirmedAt = new Date('2026-11-01T00:00:00Z'),
 ) {
+  // E4-02 2026-12-24 item 114: these count-only edges have no friend row, so
+  // they are seeded as retained credit (referred_id NULL with
+  // referred_verified_on_detachment), the one friendless edge that still
+  // counts under item 41.
   await f.owner.execute({
-    text: `INSERT INTO referral_edge(id,referrer_id,state,confirmed_at)
-      SELECT gen_random_uuid(), $1, 'confirmed', $2 FROM generate_series(1,$3)`,
+    text: `INSERT INTO referral_edge(id,referrer_id,state,confirmed_at,
+        referred_verified_on_detachment)
+      SELECT gen_random_uuid(), $1, 'confirmed', $2, true
+      FROM generate_series(1,$3)`,
     values: [referrerId, confirmedAt, count],
   });
 }

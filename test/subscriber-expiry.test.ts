@@ -10,6 +10,10 @@ import {
   unverifiedExpiryHorizonMs,
 } from '../src/server/subscriber/expiry.ts';
 import { createVerificationReminderJob } from '../src/server/subscriber/reminder.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -181,7 +185,10 @@ test('expired rows are excluded at the shared counted-status query layer and fro
 
   try {
     const expiredId = await insertSubscriber(fixture.database, old);
-    await insertSubscriber(fixture.database, old, 'verified');
+    // E4-02 item 11: only a verified member counts, so the counted row signs
+    // in with Steam and confirms its e-mail.
+    const member = await submitMemberEmail(fixture.applicationDatabase, old);
+    await verifyFixtureMember(fixture.applicationDatabase, old, member.token);
     const counted = createSubscriberMaintenanceRepository(fixture.database);
 
     assert.equal(await counted.countCountedSubscribers(), 1);

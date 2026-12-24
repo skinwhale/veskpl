@@ -21,6 +21,10 @@ import {
   containerOwnerArguments,
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const execFileAsync = promisify(execFile);
 // No fixed ports: the app server gets a reserved port below the kernel's
@@ -64,25 +68,27 @@ async function createDatabaseFixture() {
         },
       },
     );
-    await database.query(
-      `
-        INSERT INTO subscriber (
-          id, email, email_normalised, email_domain, status,
-          confirmed_referrals, verified_at
-        )
-        VALUES
-          ($1, $2, $2, 'example.com', 'verified', 7, $3),
-          ($4, $5, $5, 'example.com', 'verified', 3, $6)
-      `,
-      [
-        randomUUID(),
-        'leader-one@example.com',
-        new Date('2026-09-21T10:00:00.000Z'),
-        randomUUID(),
-        'leader-two@example.com',
-        new Date('2026-09-21T10:01:00.000Z'),
-      ],
-    );
+    // E4-02 (items 11, 16(b) and 41): only a verified member is ranked, so
+    // each leader signs in with Steam and confirms an e-mail through the
+    // e-mail step; the stored referral count stays the fixture's own.
+    const memberDatabase = createPool(databaseUrl.toString());
+    try {
+      for (const [email, referrals, verifiedAt] of [
+        ['leader-one@example.com', 7, new Date('2026-09-21T10:00:00.000Z')],
+        ['leader-two@example.com', 3, new Date('2026-09-21T10:01:00.000Z')],
+      ]) {
+        const member = await submitMemberEmail(memberDatabase, verifiedAt, {
+          email,
+        });
+        await verifyFixtureMember(memberDatabase, verifiedAt, member.token);
+        await database.query(
+          'UPDATE subscriber SET confirmed_referrals = $2 WHERE id = $1',
+          [member.id, referrals],
+        );
+      }
+    } finally {
+      await memberDatabase.close();
+    }
     const snapshotDatabase = createPool(databaseUrl.toString());
     try {
       await createSharedLeaderboardSnapshotStore(

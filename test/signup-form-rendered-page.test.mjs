@@ -237,7 +237,7 @@ async function openForm({
     if (request.method() === 'GET' && new URL(request.url()).pathname === '/') {
       return route.fulfill({ contentType: 'text/html', body: signedInLanding });
     }
-    return route.fulfill({ response: await route.fetch() });
+    return route.fallback();
   });
   const page = await context.newPage();
   await page.goto(browserOrigin, { waitUntil: 'domcontentloaded' });

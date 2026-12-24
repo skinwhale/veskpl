@@ -7,6 +7,8 @@ export async function seedGiveawayEntryRows(
   count: number,
   options: {
     readonly includeBase?: boolean;
+    /** Existing referred members to use instead of new e-mail-only rows. */
+    readonly referredIds?: readonly string[];
     readonly rulesVersion?: string;
     readonly voidedAt?: Date;
   } = {},
@@ -15,15 +17,27 @@ export async function seedGiveawayEntryRows(
   if (!Number.isInteger(count) || count < (includeBase ? 1 : 0)) {
     throw new RangeError('The entry fixture needs a non-negative row count.');
   }
+  const referredIds = options.referredIds ?? null;
+  if (
+    referredIds !== null &&
+    referredIds.length !== count - (includeBase ? 1 : 0)
+  ) {
+    throw new RangeError('The entry fixture needs one referred id per entry.');
+  }
   const result = await database.readOne<{ inserted: number }>({
     text: `WITH generated AS (
              SELECT gen_random_uuid() AS id
              FROM generate_series(1, $2::integer - CASE WHEN $5 THEN 1 ELSE 0 END)
-           ), referred AS (
+             WHERE $6::uuid[] IS NULL
+           ), created AS (
              INSERT INTO subscriber (id, email, email_normalised, email_domain, status)
              SELECT id, id::text || '@entry-fixture.test',
                     id::text || '@entry-fixture.test', 'entry-fixture.test', 'verified'
              FROM generated RETURNING id
+           ), referred AS (
+             SELECT id FROM created
+             UNION ALL
+             SELECT unnest($6::uuid[]) AS id
            ), flagged AS (
              INSERT INTO fraud_flag (id, subscriber_id, kind, detail, state)
              SELECT gen_random_uuid(), id, 'manual', '{}'::jsonb, 'open'
@@ -52,6 +66,7 @@ export async function seedGiveawayEntryRows(
       options.rulesVersion ?? 'fixture-v1',
       options.voidedAt ?? null,
       includeBase,
+      referredIds,
     ],
   });
   if (result?.inserted !== count) {

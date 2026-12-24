@@ -24,6 +24,10 @@ import {
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createReferralVoidService } from '../src/server/referral/void.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 // E11.7-02: the founder command line, run as its own process against a test
 // server that serves the real admin middleware and routes over a real
@@ -132,15 +136,15 @@ async function harness(): Promise<Harness> {
 }
 
 async function referral(owner: DatabasePool) {
-  const referrerId = randomUUID();
-  const referredId = randomUUID();
   const edgeId = randomUUID();
-  for (const id of [referrerId, referredId])
-    await owner.execute({
-      text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at)
-             VALUES ($1, $2, $2, 'cli.test', 'verified', $3)`,
-      values: [id, `${id}@cli.test`, instant],
-    });
+  // E4-02: both sides are Steam members whose e-mail is verified.
+  const ids: string[] = [];
+  for (let i = 0; i < 2; ++i) {
+    const member = await submitMemberEmail(owner, instant);
+    await verifyFixtureMember(owner, instant, member.token);
+    ids.push(member.id);
+  }
+  const [referrerId, referredId] = ids as [string, string];
   await owner.execute({
     text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
            VALUES ($1, $2, $3, 'confirmed', $4)`,
