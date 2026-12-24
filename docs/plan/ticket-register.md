@@ -39,7 +39,7 @@
 | 17 | E3-04 | The Velskins copy layer, forbidden words and required phrases | Epic E3 — Brand foundation | done | auto |
 | 18 | E3-05 | Interface primitives restyled to Crimson Ledger | Epic E3 — Brand foundation | done | auto |
 | 19 | E4-01 | Steam OpenID sign-in and the member session | Epic E4 — Content and flows | done | auto |
-| 20 | E4-02 | Membership keyed by SteamID64, with the e-mail step and double opt-in | Epic E4 — Content and flows | todo | auto |
+| 20 | E4-02 | Membership keyed by SteamID64, with the e-mail step and double opt-in | Epic E4 — Content and flows | done | auto |
 | 21 | E4-04 | Referral codes in the main platform's format | Epic E4 — Content and flows | done | auto |
 | 22 | E4-05 | Attribution by SteamID64: first touch, immutable | Epic E4 — Content and flows | todo | auto |
 | 23 | E4-10 | One launch date and the countdown | Epic E4 — Content and flows | done | auto |
