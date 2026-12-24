@@ -237,7 +237,14 @@ async function openForm({
     if (request.method() === 'GET' && new URL(request.url()).pathname === '/') {
       return route.fulfill({ contentType: 'text/html', body: signedInLanding });
     }
-    return route.fulfill({ response: await route.fetch() });
+    const response = await route.fetch();
+    return route.fulfill({ response }).catch((error) => {
+      if (
+        !(error instanceof Error) ||
+        !error.message.endsWith('Route is already handled!')
+      )
+        throw error;
+    });
   });
   const page = await context.newPage();
   await page.goto(browserOrigin, { waitUntil: 'domcontentloaded' });
