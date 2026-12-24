@@ -1,18 +1,24 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { createSignupRoute } from '../src/pages/api/signup.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import { withTransaction } from '../src/server/db/transaction.ts';
+import { createErasureService } from '../src/server/dsr/service.ts';
 import { createFlagService as createBaseFlagService } from '../src/server/flags/service.ts';
 import { createGiveawayAccrualService } from '../src/server/giveaway/accrue.ts';
 import { createGiveawayEntryReconciliationJob } from '../src/server/giveaway/reconcile.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+  submitMemberEmail,
+} from './helpers/steam-member-fixture.ts';
 
 const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
@@ -88,15 +94,25 @@ async function fixture(): Promise<{
 }
 
 async function subscriber(
-  database: DatabasePool,
+  f: Awaited<ReturnType<typeof fixture>>,
   status: string,
+  verifiedAt = fixedTime,
 ): Promise<string> {
+  if (status === 'verified') {
+    const member = await submitMemberEmail(f.app, verifiedAt);
+    const verify = createVerificationCompletionService(f.app, {
+      clock: () => verifiedAt,
+    });
+    assert.equal((await verify(member.token)).outcome, 'verified');
+    return member.id;
+  }
+
   const id = randomUUID();
   const email = `${id}@example.test`;
-  await database.execute({
-    text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at)
-           VALUES ($1, $2, $2, 'example.test', $3, CASE WHEN $3 = 'verified' THEN $4::timestamptz ELSE NULL END)`,
-    values: [id, email, status, fixedTime],
+  await f.owner.execute({
+    text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status)
+           VALUES ($1, $2, $2, 'example.test', $3)`,
+    values: [id, email, status],
   });
   return id;
 }
@@ -130,7 +146,7 @@ test('flag-off and every ineligible status accrue nothing', async () => {
       'disqualified',
       'verified',
     ]) {
-      const id = await subscriber(f.owner, status);
+      const id = await subscriber(f, status);
       await createGiveawayAccrualService(f.app, flags, () => firstRules).accrue(
         id,
         'base',
@@ -153,12 +169,34 @@ test('flag-off and every ineligible status accrue nothing', async () => {
       'bounced',
       'disqualified',
     ]) {
-      const id = await subscriber(f.owner, status);
+      const id = await subscriber(f, status);
       await createGiveawayAccrualService(f.app, flags, () => firstRules).accrue(
         id,
         'base',
       );
       assert.equal((await entries(f.owner, id)).length, 0, status);
+    }
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('I1: neither Steam alone nor an e-mail-only verified row earns a giveaway entry', async () => {
+  const f = await fixture();
+  try {
+    const flags = createFlagService(f.app);
+    const steamOnly = await seedSteamMember(f.app, fixedTime);
+    const emailOnly = randomUUID();
+    await f.owner.execute({
+      text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at)
+             VALUES ($1, 'mailbox@example.test', 'mailbox@example.test', 'example.test', 'verified', $2)`,
+      values: [emailOnly, fixedTime],
+    });
+    await flags.set('giveaway.open', true, 'e4-02-test');
+    const accrue = createGiveawayAccrualService(f.app, flags, () => firstRules);
+    for (const id of [steamOnly.id, emailOnly]) {
+      assert.equal(await accrue.accrue(id, 'base'), false);
+      assert.deepEqual(await entries(f.owner, id), []);
     }
   } finally {
     await f.dispose();
@@ -171,8 +209,8 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
     const eventMethods: string[] = [];
     const flags = createFlagService(f.app);
     await flags.set('giveaway.open', true, 'e7-03-test');
-    const referrer = await subscriber(f.owner, 'verified');
-    const referred = await subscriber(f.owner, 'verified');
+    const referrer = await subscriber(f, 'verified');
+    const referred = await subscriber(f, 'verified');
     const edgeId = randomUUID();
     await f.owner.execute({
       text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
@@ -233,7 +271,7 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
 
     // A new confirmed edge accrues under the new revision, but older rows and
     // the first-entry stamp stay unchanged.
-    const secondReferred = await subscriber(f.owner, 'verified');
+    const secondReferred = await subscriber(f, 'verified');
     const secondEdgeId = randomUUID();
     await f.owner.execute({
       text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
@@ -269,6 +307,12 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
 test('a direct signup without referral, purchase or marketing consent earns one base entry after verification', async () => {
   const f = await fixture();
   try {
+    const member = await seedSteamMember(f.app, fixedTime);
+    const session = await seedSteamSession(
+      f.app,
+      member.steam_id64,
+      () => fixedTime,
+    );
     let verificationUrl: string | null = null;
     const signup = createSignupService(f.app, {
       clock: () => fixedTime,
@@ -283,16 +327,19 @@ test('a direct signup without referral, purchase or marketing consent earns one 
       verifyTurnstile: async () => 'verified',
       consumeIpRateLimit: async () => 'ok',
       signup,
+      resolveSession: async () => session,
+      findMember: async () => member,
       flagChallengeTimeout: async () => undefined,
       ipPrefixPepper: 'e7-04-test-pepper',
       monotonicClock: () => 0,
       sleep: async () => undefined,
     });
-    const request = new Request('https://valstara.test/api/signup', {
+    const request = new Request('https://velskins.test/api/signup', {
       method: 'POST',
       body: new URLSearchParams({
         email: 'free-entry@example.test',
         turnstile_token: 'e7-04-test-challenge',
+        csrf: session.csrf,
       }),
     });
     const response = await route({
@@ -347,7 +394,7 @@ test('a direct signup without referral, purchase or marketing consent earns one 
 test('the validated database constraint rejects non-unit rows, including pre-existing rows', async () => {
   const f = await fixture();
   try {
-    const id = await subscriber(f.owner, 'verified');
+    const id = await subscriber(f, 'verified');
     const insert = (value: number) =>
       f.owner.execute({
         text: `INSERT INTO giveaway_entry
@@ -414,9 +461,9 @@ test('an unconfirmed or foreign edge cannot earn a referral entry; malformed rul
   try {
     const flags = createFlagService(f.app);
     await flags.set('giveaway.open', true, 'e7-03-test');
-    const referrer = await subscriber(f.owner, 'verified');
-    const other = await subscriber(f.owner, 'verified');
-    const referred = await subscriber(f.owner, 'verified');
+    const referrer = await subscriber(f, 'verified');
+    const other = await subscriber(f, 'verified');
+    const referred = await subscriber(f, 'verified');
     const edgeId = randomUUID();
     await f.owner.execute({
       text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
@@ -466,26 +513,13 @@ test('verification transaction credits the verified person and their referrer on
     const eventMethods: string[] = [];
     const flags = createFlagService(f.app);
     await flags.set('giveaway.open', true, 'e7-03-test');
-    const referrer = await subscriber(f.owner, 'verified');
-    const referred = await subscriber(f.owner, 'pending');
+    const referrer = await subscriber(f, 'verified');
+    const { id: referred, token } = await submitMemberEmail(f.app, fixedTime);
     const edgeId = randomUUID();
-    const tokenId = randomUUID();
-    const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET!);
     await f.owner.execute({
       text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
              VALUES ($1, $2, $3, 'attributed')`,
       values: [edgeId, referrer, referred],
-    });
-    await f.owner.execute({
-      text: `INSERT INTO verification_token
-               (id, subscriber_id, token_hash, purpose, expires_at)
-             VALUES ($1, $2, $3, 'verify', $4)`,
-      values: [
-        tokenId,
-        referred,
-        createHash('sha256').update(token).digest(),
-        new Date('2026-10-02T12:00:00.000Z'),
-      ],
     });
     const complete = createVerificationCompletionService(f.app, {
       clock: () => fixedTime,
@@ -505,23 +539,10 @@ test('verification transaction credits the verified person and their referrer on
     assert.equal(edge?.state, 'confirmed');
 
     await flags.set('giveaway.open', false, 'e7-03-test');
-    const later = await subscriber(f.owner, 'pending');
-    const laterTokenId = randomUUID();
-    const laterToken = deriveEmailToken(
-      laterTokenId,
-      process.env.EMAIL_TOKEN_SECRET!,
+    const { id: later, token: laterToken } = await submitMemberEmail(
+      f.app,
+      fixedTime,
     );
-    await f.owner.execute({
-      text: `INSERT INTO verification_token
-               (id, subscriber_id, token_hash, purpose, expires_at)
-             VALUES ($1, $2, $3, 'verify', $4)`,
-      values: [
-        laterTokenId,
-        later,
-        createHash('sha256').update(laterToken).digest(),
-        new Date('2026-10-02T12:00:00.000Z'),
-      ],
-    });
     assert.equal((await complete(laterToken)).outcome, 'verified');
     assert.equal((await entries(f.owner, later)).length, 0);
     await flags.set('giveaway.open', true, 'e7-03-test');
@@ -535,8 +556,8 @@ test('flag-on reconciliation restores missed entries, audits counts, and reruns 
   const f = await fixture();
   try {
     const eventMethods: string[] = [];
-    const referrer = await subscriber(f.owner, 'verified');
-    const referred = await subscriber(f.owner, 'verified');
+    const referrer = await subscriber(f, 'verified');
+    const referred = await subscriber(f, 'verified');
     const edgeId = randomUUID();
     await f.owner.execute({
       text: `INSERT INTO referral_edge
@@ -570,7 +591,7 @@ test('flag-on reconciliation restores missed entries, audits counts, and reruns 
     );
     assert.deepEqual(await job.run(10), { checked: 0, accrued: 0 });
     assert.equal((await entries(f.owner, referrer)).length, 2);
-    const laterMissed = await subscriber(f.owner, 'verified');
+    const laterMissed = await subscriber(f, 'verified');
     assert.deepEqual(await job.run(10), { checked: 1, accrued: 1 });
     assert.deepEqual(eventMethods.sort(), ['base', 'base', 'base', 'referral']);
     const laterRows = await entries(f.owner, laterMissed);
@@ -606,12 +627,76 @@ test('flag-on reconciliation restores missed entries, audits counts, and reruns 
   }
 });
 
+test('reconciliation keeps an existing referral entry and cannot mint one from a detached edge', async () => {
+  const f = await fixture();
+  try {
+    const referrer = await subscriber(f, 'verified');
+    const friendWithEntry = await subscriber(f, 'verified');
+    const friendWithoutEntry = await subscriber(f, 'verified');
+    const flags = createFlagService(f.app);
+    await flags.set('giveaway.open', true, 'e4-02-test');
+    const earned = randomUUID();
+    const missed = randomUUID();
+    await f.owner.execute({
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
+             VALUES ($1, $3, $4, 'confirmed', $6), ($2, $3, $5, 'confirmed', $6)`,
+      values: [
+        earned,
+        missed,
+        referrer,
+        friendWithEntry,
+        friendWithoutEntry,
+        fixedTime,
+      ],
+    });
+    const accrual = createGiveawayAccrualService(
+      f.app,
+      flags,
+      () => firstRules,
+    );
+    assert.equal(await accrual.accrue(referrer, 'referral', earned), true);
+    const before = await entries(f.owner, referrer);
+    assert.ok(before.some((entry) => entry.source_edge_id === earned));
+
+    const erasure = createErasureService(f.app, {
+      clock: () => fixedTime,
+      deleteContact: async () => undefined,
+      alerts: { send: async () => undefined },
+    });
+    for (const id of [friendWithEntry, friendWithoutEntry]) {
+      await withTransaction(f.app, (connection) =>
+        erasure.request(connection, id),
+      );
+    }
+    assert.equal(await erasure.run(), 2);
+    assert.deepEqual(
+      await f.owner.readOne({
+        text: `SELECT count(*)::int AS kept FROM referral_edge
+               WHERE referrer_id=$1 AND referred_id IS NULL AND referred_verified_on_detachment`,
+        values: [referrer],
+      }),
+      { kept: 2 },
+    );
+    const reconcile = createGiveawayEntryReconciliationJob(
+      f.app,
+      flags,
+      async () => secondRules,
+      undefined,
+      () => fixedTime,
+    );
+    assert.deepEqual(await reconcile.run(10), { checked: 0, accrued: 0 });
+    assert.deepEqual(await entries(f.owner, referrer), before);
+  } finally {
+    await f.dispose();
+  }
+});
+
 test('a later waitlist launch excludes earlier verification from direct and backfilled entries', async () => {
   const f = await fixture();
   try {
     const periodStart = new Date('2026-10-02T00:00:00.000Z');
-    const beforeLaunch = await subscriber(f.owner, 'verified');
-    const afterLaunch = await subscriber(f.owner, 'verified');
+    const beforeLaunch = await subscriber(f, 'verified');
+    const afterLaunch = await subscriber(f, 'verified');
     await f.owner.execute({
       text: 'UPDATE subscriber SET verified_at = $2 WHERE id = $1',
       values: [afterLaunch, new Date('2026-10-02T12:00:00.000Z')],
@@ -647,16 +732,12 @@ test('a later waitlist launch excludes earlier verification from direct and back
 test('reconciliation caps each run and excludes post-close and disqualified people', async () => {
   const f = await fixture();
   try {
-    const entitled = await subscriber(f.owner, 'verified');
-    const second = await subscriber(f.owner, 'verified');
-    const disqualified = await subscriber(f.owner, 'disqualified');
-    const late = await subscriber(f.owner, 'verified');
-    const lateEdgeReferred = await subscriber(f.owner, 'verified');
+    const entitled = await subscriber(f, 'verified');
+    const second = await subscriber(f, 'verified');
+    const disqualified = await subscriber(f, 'disqualified');
+    const late = await subscriber(f, 'verified', entriesClosed);
+    const lateEdgeReferred = await subscriber(f, 'verified', entriesClosed);
     const lateEdgeId = randomUUID();
-    await f.owner.execute({
-      text: `UPDATE subscriber SET verified_at = $2 WHERE id = $1`,
-      values: [lateEdgeReferred, entriesClosed],
-    });
     await f.owner.execute({
       text: `INSERT INTO referral_edge
                (id, referrer_id, referred_id, state, confirmed_at)
@@ -666,10 +747,6 @@ test('reconciliation caps each run and excludes post-close and disqualified peop
     await f.owner.execute({
       text: `UPDATE subscriber SET verified_at = $2 WHERE id = $1`,
       values: [disqualified, fixedTime],
-    });
-    await f.owner.execute({
-      text: `UPDATE subscriber SET verified_at = $2 WHERE id = $1`,
-      values: [late, entriesClosed],
     });
     const flags = createFlagService(f.app, {
       currentRules: async () => firstRules,
@@ -730,7 +807,7 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
   const f = await fixture();
   try {
     // Opening the flag drains the ledger, so the referrer holds a base entry.
-    const referrer = await subscriber(f.owner, 'verified');
+    const referrer = await subscriber(f, 'verified');
     const flags = createFlagService(f.app);
     await flags.set('giveaway.open', true, 'e11-8-05-test');
     async function referredPerson(): Promise<{
@@ -738,25 +815,15 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
       edgeId: string;
       token: string;
     }> {
-      const id = await subscriber(f.owner, 'pending');
+      const { id, token } = await submitMemberEmail(
+        f.app,
+        new Date('2027-08-31T12:00:00.000Z'),
+      );
       const edgeId = randomUUID();
-      const tokenId = randomUUID();
-      const token = deriveEmailToken(tokenId, process.env.EMAIL_TOKEN_SECRET!);
       await f.owner.execute({
         text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
                VALUES ($1, $2, $3, 'attributed')`,
         values: [edgeId, referrer, id],
-      });
-      await f.owner.execute({
-        text: `INSERT INTO verification_token
-                 (id, subscriber_id, token_hash, purpose, expires_at)
-               VALUES ($1, $2, $3, 'verify', $4)`,
-        values: [
-          tokenId,
-          id,
-          createHash('sha256').update(token).digest(),
-          new Date('2027-09-02T00:00:00.000Z'),
-        ],
       });
       return { id, edgeId, token };
     }

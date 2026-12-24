@@ -1,3 +1,10 @@
+import {
+  flagVerifiedAddressConflict,
+  hasOtherVerifiedOwner,
+  lockVerifiedAddress,
+} from '../db/verified-address.ts';
+import { verifiedAddressHash } from '../subscriber/signup.ts';
+import { hashEmailToken } from './token-derivation.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { createAuditService } from '../audit/service.ts';
 import { createReferralRepository } from '../db/referral.ts';
@@ -24,7 +31,6 @@ export interface VerificationCompletion {
   readonly outcome: ConsumeResult;
   readonly referralCode: string | null;
   readonly referralStatus: ReferralStatus | null;
-  readonly statusToken: string | null;
 }
 
 export interface VerificationCompletionDependencies {
@@ -41,6 +47,7 @@ export interface VerificationCompletionDependencies {
   }) => void;
   readonly emailProducers?: TransactionalEmailProducers;
   readonly clock?: () => Date;
+  readonly addressPepper?: string;
   readonly referralEnabled?: boolean;
   readonly giveaway?: {
     flags: Pick<FlagService, 'isEnabled'>;
@@ -110,9 +117,8 @@ export async function completeVerificationInTransaction(
       );
     }
     const source = await completion.sourceFacts(subscriberId);
-    if (source === null)
-      throw new Error('A verified subscriber has no source facts.');
-    verifiedEvent = { ...source, verifiedAt: verificationTime };
+    if (source !== null)
+      verifiedEvent = { ...source, verifiedAt: verificationTime };
     const consentVersion = await completion.promotePendingMarketingConsent(
       subscriberId,
       verificationTime,
@@ -137,7 +143,7 @@ export async function completeVerificationInTransaction(
   await dependencies.afterStep?.('referral-code');
   const referralConfirmed = await referral.confirm(subscriberId, clock());
   await dependencies.afterStep?.('referral-confirmed');
-  if (fresh && dependencies.giveaway !== undefined) {
+  if (verifiedEvent !== null && dependencies.giveaway !== undefined) {
     giveawayMethods = await createGiveawayAccrualServiceInTransaction(
       connection,
       dependencies.giveaway.flags,
@@ -155,8 +161,8 @@ export async function completeVerificationInTransaction(
 
 /**
  * The E3-07 completion boundary. A successful verification commits every
- * durable verification/referral mutation together. Replays do not repeat
- * those mutations, but receive a fresh bearer status token for the same page.
+ * durable verification/referral mutation together. Replays retain the same
+ * successful outcome without repeating fresh verification work.
  */
 export function createVerificationCompletionService(
   database: DatabasePool,
@@ -174,7 +180,6 @@ export function createVerificationCompletionService(
         outcome: 'invalid',
         referralCode: null,
         referralStatus: null,
-        statusToken: null,
       };
     }
 
@@ -187,6 +192,29 @@ export function createVerificationCompletionService(
     let referralConfirmed: 'confirmed' | null = null;
     let giveawayMethods: readonly ('base' | 'referral')[] = [];
     const result = await withTransaction(database, async (connection) => {
+      const completion = createVerificationCompletionRepository(connection);
+      const subject = await completion.addressForVerification(
+        hashEmailToken(token),
+      );
+      const address = subject?.email_normalised;
+      if (subject?.steam_id64 != null && address != null) {
+        await lockVerifiedAddress(connection, address);
+        if (
+          subject.status === 'pending' &&
+          (await hasOtherVerifiedOwner(connection, subject.id, address))
+        ) {
+          await flagVerifiedAddressConflict(
+            connection,
+            subject.id,
+            verifiedAddressHash(address, dependencies.addressPepper),
+          );
+          return {
+            outcome: 'invalid' as const,
+            referralCode: null,
+            referralStatus: null,
+          };
+        }
+      }
       const verification = createVerificationService(connection, { clock });
       const consumed = await verification.consumeForVerification(token);
       if (consumed.outcome === 'invalid' || consumed.outcome === 'expired') {
@@ -194,7 +222,6 @@ export function createVerificationCompletionService(
           outcome: consumed.outcome,
           referralCode: null,
           referralStatus: null,
-          statusToken: null,
         };
       }
       if (consumed.subscriberId === null) {
@@ -224,12 +251,10 @@ export function createVerificationCompletionService(
         );
       }
 
-      const status = await verification.issue(subscriberId, 'status');
       return {
         outcome: consumed.outcome,
         referralCode: referralEnabled ? subscriber.referral_code : null,
         referralStatus: await referral.status(subscriberId),
-        statusToken: status.token,
       };
     });
     if (

@@ -8,6 +8,10 @@ import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { createAwardService } from '../src/server/giveaway/award.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
 import {
   availableProducts,
@@ -99,15 +103,10 @@ async function fixture(): Promise<Fixture> {
 }
 
 async function person(owner: DatabasePool): Promise<string> {
-  const id = randomUUID();
-  const email = `${id}@example.test`;
-  await owner.execute({
-    text: `INSERT INTO subscriber
-             (id, email, email_normalised, email_domain, status, verified_at)
-           VALUES ($1, $2, $2, 'example.test', 'verified', $3)`,
-    values: [id, email, timestamp],
-  });
-  return id;
+  // E4-02: a Steam member whose e-mail is verified through the e-mail step.
+  const member = await submitMemberEmail(owner, timestamp);
+  await verifyFixtureMember(owner, timestamp, member.token);
+  return member.id;
 }
 
 async function publishedDraw(owner: DatabasePool, people: readonly string[]) {

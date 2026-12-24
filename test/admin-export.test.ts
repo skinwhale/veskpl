@@ -21,6 +21,7 @@ import {
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createAdminExportRoute } from '../src/pages/api/admin/export.csv.ts';
+import { seedSteamMember } from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -29,6 +30,7 @@ const applicationRolePassword =
 const credential = 'test-admin-credential-with-32-characters';
 const totpSecret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 const instant = new Date('2026-10-06T12:00:00.000Z');
+let nextSteamId = 76561198001004000n;
 
 interface Fixture {
   readonly owner: DatabasePool;
@@ -78,15 +80,16 @@ async function subscriber(
   options?: {
     readonly consent?: boolean;
     readonly source?: string;
+    readonly emailOnly?: boolean;
   },
 ): Promise<string> {
   const id = randomUUID();
   await owner.execute({
     text: `INSERT INTO subscriber (
       id, email, email_normalised, email_domain, status, referral_code, confirmed_referrals,
-      source, marketing_consent_at,
+      source, marketing_consent_at, steam_id64, verified_at,
       marketing_consent_version, marketing_consent_source) VALUES (
-      $1,$2,$2,'example.test',$3,$4,4,$5,$6,$7,$8
+      $1,$2,$2,'example.test',$3,$4,4,$5,$6,$7,$8,$9,$10
     )`,
     values: [
       id,
@@ -97,6 +100,8 @@ async function subscriber(
         : null,
       options?.source ?? 'referral',
       options?.consent ? instant : null,
+      options?.emailOnly === true ? null : String(nextSteamId++),
+      status === 'verified' ? instant : null,
       options?.consent ? 'v1' : null,
       options?.consent ? 'signup' : null,
     ],
@@ -217,6 +222,10 @@ test('the authenticated export reconciles the handoff set and records actor and 
       consent: true,
     });
     await subscriber(f.owner, 'no-consent@example.test', 'verified');
+    await subscriber(f.owner, 'email-only@example.test', 'verified', {
+      emailOnly: true,
+    });
+    await seedSteamMember(f.app, instant);
     await subscriber(f.owner, 'pending@example.test', 'pending');
     await subscriber(f.owner, 'expired@example.test', 'expired');
     await subscriber(f.owner, 'unsubscribed@example.test', 'unsubscribed');
@@ -246,6 +255,7 @@ test('the authenticated export reconciles the handoff set and records actor and 
     assert.match(csv, /no-consent@example\.test/u);
     for (const excluded of [
       'pending',
+      'email-only',
       'expired',
       'unsubscribed',
       'disqualified',
@@ -310,13 +320,14 @@ test('a large export streams in capped pages with bounded retained memory', asyn
   try {
     const rowCount = 20_000;
     await f.owner.execute({
-      text: `INSERT INTO subscriber(id,email,email_normalised,email_domain,status,source)
+      text: `INSERT INTO subscriber(id,email,email_normalised,email_domain,status,source,steam_id64,verified_at)
         SELECT md5(n::text)::uuid,
           'bulk-' || n || '@example.test',
           'bulk-' || n || '@example.test',
-          'example.test', 'verified', repeat('x',4096)
+          'example.test', 'verified', repeat('x',4096),
+          (76561198001005000::bigint + n)::text, $2
         FROM generate_series(1,$1::int) n`,
-      values: [rowCount],
+      values: [rowCount, instant],
     });
     const snapshot = await openAdminExportSnapshot(f.app);
     assert.equal(snapshot.rowCount, rowCount);

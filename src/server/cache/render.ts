@@ -104,7 +104,8 @@ export function landingReferralField(
   flags: readonly Flag[],
 ): string | null {
   const capture = service.capture(url);
-  return flagEnabled(flags, 'referral.enabled') &&
+  return flagEnabled(flags, 'auth.steam') &&
+    flagEnabled(flags, 'referral.enabled') &&
     (capture.ref !== null || capture.utm !== null)
     ? service.signRef(capture)
     : null;
@@ -125,6 +126,7 @@ function bindPrefill(body: string, code: string): string {
 }
 
 export interface RenderCacheRequest {
+  readonly bypassLanding?: boolean;
   readonly method: string;
   readonly url: URL;
   readonly locals: RenderCacheLocals;
@@ -183,6 +185,11 @@ export async function serveCachedRender(
     return response;
   }
   const route = cacheRoute(request.url);
+  if (
+    route === 'landing' &&
+    (request.bypassLanding || request.url.searchParams.has('join'))
+  )
+    return next();
   if (route === null && documentCache === undefined) return next();
 
   const flags = await dependencies.flags();

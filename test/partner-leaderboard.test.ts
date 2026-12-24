@@ -17,12 +17,54 @@ import {
 } from '../src/server/subscriber/maintenance.ts';
 import { exportSubjectPage } from '../src/server/db/dsr-export.ts';
 import { exportSubject } from '../src/server/dsr/export.ts';
+import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import {
   createPartnerFixture,
-  insertPartner,
-  insertReferral,
+  insertPartner as insertPartnerRow,
+  insertReferral as insertReferralRow,
   partnerErasure,
+  type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  seedSteamSession,
+  submitMemberEmail,
+} from './helpers/steam-member-fixture.ts';
+
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
+async function insertPartner(
+  fixture: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1],
+) {
+  const member = await submitMemberEmail(fixture.app, membershipInstant);
+  const complete = createVerificationCompletionService(fixture.app, {
+    clock: () => membershipInstant,
+  });
+  assert.equal((await complete(member.token)).outcome, 'verified');
+  return insertPartnerRow(fixture, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
+
+async function insertReferral(
+  fixture: PartnerFixture,
+  referrerId: string,
+  options?: Parameters<typeof insertReferralRow>[2],
+) {
+  const friend = await submitMemberEmail(fixture.app, membershipInstant);
+  if (options?.state !== 'attributed') {
+    const complete = createVerificationCompletionService(fixture.app, {
+      clock: () => membershipInstant,
+    });
+    assert.equal((await complete(friend.token)).outcome, 'verified');
+  }
+  return insertReferralRow(fixture, referrerId, {
+    ...options,
+    referredMember: friend,
+  });
+}
 
 test('leaderboard labels use only the current optional name and support Unicode initials', () => {
   assert.equal(partnerLeaderboardLabel(null, version, true), 'Partner');
@@ -249,19 +291,52 @@ test('scheduled snapshots rank confirmed signups in batches and retain the last 
 
   const erasure = partnerErasure(f, async () => {});
   const erasedReferrals = [confirmed, attributed, voided, unverified];
-  for (const referral of erasedReferrals) {
+  for (const referral of [confirmed, voided]) {
     const confirm = await erasure.signedConfirmation(referral.referredId);
     assert.deepEqual(await confirm(), { kind: 'pending' });
+  }
+  for (const referral of [attributed, unverified]) {
+    const member = await f.owner.readOne<{ steam_id64: string }>({
+      text: 'SELECT steam_id64 FROM subscriber WHERE id = $1',
+      values: [referral.referredId],
+    });
+    assert.ok(member);
+    const session = await seedSteamSession(f.app, member.steam_id64);
+    assert.deepEqual(await erasure.sessionConfirmation(session), {
+      kind: 'pending',
+    });
   }
   now = new Date(now.getTime() + hour);
   await scheduler.runCycle();
   assert.deepEqual(
     await readPartnerLeaderboard(f.app, viewer.id),
     {
-      ...refreshed,
       asOf: now.toISOString(),
+      ownRank: 102,
+      entries: [
+        { rank: 1, confirmedSignups: 3, label: 'Partner' },
+        { rank: 2, confirmedSignups: 1, label: 'Partner' },
+        { rank: 3, confirmedSignups: 0, label: 'Partner' },
+        { rank: 4, confirmedSignups: 0, label: 'Partner' },
+        { rank: 5, confirmedSignups: 0, label: 'Partner' },
+        { rank: 6, confirmedSignups: 0, label: 'Partner' },
+        { rank: 7, confirmedSignups: 0, label: 'Partner' },
+        { rank: 8, confirmedSignups: 0, label: 'Partner' },
+        { rank: 9, confirmedSignups: 0, label: 'Partner' },
+        { rank: 10, confirmedSignups: 0, label: 'Partner' },
+        { rank: 11, confirmedSignups: 0, label: 'Partner' },
+        { rank: 12, confirmedSignups: 0, label: 'Partner' },
+        { rank: 13, confirmedSignups: 0, label: 'Partner' },
+        { rank: 14, confirmedSignups: 0, label: 'Partner' },
+        { rank: 15, confirmedSignups: 0, label: 'Partner' },
+        { rank: 16, confirmedSignups: 0, label: 'Partner' },
+        { rank: 17, confirmedSignups: 0, label: 'Partner' },
+        { rank: 18, confirmedSignups: 0, label: 'Partner' },
+        { rank: 19, confirmedSignups: 0, label: 'Partner' },
+        { rank: 20, confirmedSignups: 0, label: 'Partner' },
+      ],
     },
-    'signed confirmation preserves only the confirmed, non-voided credit',
+    'signed confirmation excludes the confirmed credit while erasure is pending',
   );
   await erasure.fulfil();
   for (const referral of erasedReferrals) {

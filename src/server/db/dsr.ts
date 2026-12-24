@@ -1,3 +1,5 @@
+import { isVerifiedMember } from './verified-member.ts';
+import { createReferralRepository, recomputeReferrersOf } from './referral.ts';
 import type { DatabaseConnection } from './pool.ts';
 import { createPartnerIntakeRepository } from './partner-intake.ts';
 import { purgedPersonalFields } from './partner.ts';
@@ -6,6 +8,7 @@ export const dsrBatchSize = 100;
 export interface ErasureRow {
   subscriber_id: string;
   requested_at: Date;
+  verified_member_at_request: boolean;
   attempts: number;
   next_attempt_at: Date;
   escalated_at: Date | null;
@@ -15,6 +18,8 @@ export interface ErasureRow {
 export interface ErasureSubject {
   id: string;
   email_normalised: string | null;
+  steam_id64: string | null;
+  verified_at: Date | null;
   status: string;
   signup_ip_prefix_hash: Buffer | null;
 }
@@ -39,14 +44,42 @@ export function createDsrRepository(db: DatabaseConnection) {
     },
     subject(id: string) {
       return db.readOne<ErasureSubject>({
-        text: 'SELECT id, email_normalised, status, signup_ip_prefix_hash FROM subscriber WHERE id=$1 FOR UPDATE',
+        text: 'SELECT id, email_normalised, steam_id64, verified_at, status, signup_ip_prefix_hash FROM subscriber WHERE id=$1 FOR UPDATE',
         values: [id],
       });
     },
-    async find(email: string) {
+    resolveMailbox(email: string) {
+      return db.list<{ id: string }>(
+        {
+          text: `SELECT id FROM subscriber WHERE email_normalised=$1 AND verified_at IS NOT NULL
+          AND status NOT IN ('erasure_pending','erased') ORDER BY steam_id64 IS NULL, id FOR SHARE`,
+          values: [email],
+        },
+        2,
+      );
+    },
+    boundMailboxSubjects(
+      primaryId: string,
+      coSubjectId: string | null,
+      lock: boolean,
+    ) {
+      return db.list<{ id: string }>(
+        {
+          text: `SELECT s.id FROM subscriber s
+          WHERE (s.id=$1 OR s.id=$2) AND s.verified_at IS NOT NULL
+            AND s.status NOT IN ('erasure_pending','erased')
+            AND s.email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1)
+          ORDER BY s.id ${lock ? 'FOR UPDATE OF s' : ''}`,
+          values: [primaryId, coSubjectId],
+        },
+        2,
+      );
+    },
+    findSessionSubject(steamId64: string) {
       return db.readOne<{ id: string }>({
-        text: `SELECT id FROM subscriber WHERE email_normalised=$1 AND status NOT IN ('erasure_pending','erased') FOR SHARE`,
-        values: [email],
+        text: `SELECT id FROM subscriber WHERE steam_id64=$1
+          AND status NOT IN ('erasure_pending','erased')`,
+        values: [steamId64],
       });
     },
     pending(id: string) {
@@ -69,13 +102,22 @@ export function createDsrRepository(db: DatabaseConnection) {
         text: "SELECT pg_advisory_xact_lock(hashtext('velskins:leaderboard-publication'))",
       });
       await db.execute({
-        text: `INSERT INTO dsr_erasure(subscriber_id,requested_at,next_attempt_at) VALUES($1,$2,$2) ON CONFLICT DO NOTHING`,
+        text: `INSERT INTO dsr_erasure(subscriber_id,requested_at,next_attempt_at,verified_member_at_request)
+          SELECT id,$2,$2,${isVerifiedMember('subscriber')} FROM subscriber WHERE id=$1
+          ON CONFLICT DO NOTHING`,
         values: [id, now],
       });
       await db.execute({
         text: `UPDATE subscriber SET status='erasure_pending', marketing_consent_at=NULL,marketing_consent_version=NULL,marketing_consent_source=NULL,marketing_opt_in_pending=false,marketing_opt_in_pending_version=NULL WHERE id=$1 AND status <> 'erased'`,
         values: [id],
       });
+      const subject = await this.subject(id);
+      await recomputeReferrersOf(db, id);
+      await bounded(
+        `DELETE FROM member_session WHERE id IN
+          (SELECT id FROM member_session WHERE steam_id64=$1 LIMIT 100)`,
+        [subject?.steam_id64 ?? null],
+      );
       let after: string | null = null;
       for (;;) {
         const rows: readonly { id: string }[] = await db.list<{ id: string }>(
@@ -93,18 +135,20 @@ export function createDsrRepository(db: DatabaseConnection) {
         after = rows.at(-1)!.id;
       }
       await db.execute({
-        text: `DELETE FROM brevo_contact_sync WHERE email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1)`,
+        text: 'DELETE FROM brevo_contact_sync WHERE subscriber_id=$1',
         values: [id],
       });
-      const subject = await this.subject(id);
-      await purgePartnerIntake(subject?.email_normalised ?? null);
+      // FOUNDER-INPUT P-014: only an address this subject confirmed is owned.
+      const address =
+        subject?.verified_at == null ? null : subject.email_normalised;
+      await purgePartnerIntake(address);
       // Old request, signup and resend throttles may contain the address.
       // Remove those copies before the pending state becomes visible.
       await bounded(
         `DELETE FROM rate_limit_bucket WHERE key IN
           (SELECT key FROM rate_limit_bucket WHERE position(
-            (SELECT email_normalised FROM subscriber WHERE id=$1) in key)>0 LIMIT 100)`,
-        [id],
+            $1::text in key)>0 LIMIT 100)`,
+        [address],
       );
     },
     async retry(id: string, attempts: number, next: Date) {
@@ -146,7 +190,10 @@ export function createDsrRepository(db: DatabaseConnection) {
     },
     async erase(subject: ErasureSubject, now: Date, actor: string) {
       const id = subject.id;
-      await purgePartnerIntake(subject.email_normalised);
+      // FOUNDER-INPUT P-014: a pending address cannot affect another subject.
+      const address =
+        subject.verified_at === null ? null : subject.email_normalised;
+      await purgePartnerIntake(address);
       // Locking the entry ledger serialises this with snapshot commitment.
       let after: string | null = null;
       for (;;) {
@@ -195,12 +242,36 @@ export function createDsrRepository(db: DatabaseConnection) {
       );
       await bounded(
         `UPDATE fraud_flag SET detail='{}'::jsonb WHERE id IN (SELECT id FROM fraud_flag WHERE detail<>'{}'::jsonb AND (subscriber_id=$1 OR detail::text LIKE '%' || $1::text || '%' OR ($2::text IS NOT NULL AND detail->>'local_part'=split_part($2,'@',1))) LIMIT 100)`,
-        [id, subject.email_normalised],
+        [id, address],
       );
-      await bounded(
-        `UPDATE referral_edge SET referred_id=NULL, partner_id=NULL WHERE id IN (SELECT id FROM referral_edge WHERE referred_id=$1 LIMIT 100)`,
-        [id],
-      );
+      const counters = createReferralRepository(db);
+      for (;;) {
+        const edges = await db.list<{
+          id: string;
+          referrer_id: string | null;
+          counted: boolean;
+        }>(
+          {
+            text: `SELECT id, referrer_id, state='confirmed' AND voided_at IS NULL AS counted
+            FROM referral_edge WHERE referred_id=$1 ORDER BY id FOR UPDATE`,
+            values: [id],
+          },
+          dsrBatchSize,
+        );
+        if (edges.length === 0) break;
+        await db.execute({
+          text: 'UPDATE referral_edge SET referred_id=NULL, partner_id=NULL WHERE id=ANY($1::uuid[])',
+          values: [edges.map((edge) => edge.id)],
+        });
+        const referrers = new Set(
+          edges.filter((edge) => edge.counted).map((edge) => edge.referrer_id),
+        );
+        for (const referrer of [...referrers].sort()) {
+          if (referrer === null) continue;
+          await counters.lockSubscriber(referrer);
+          await counters.recomputeReferralCounter(referrer);
+        }
+      }
       await bounded(
         `UPDATE referral_edge SET referrer_id=NULL, referred_id=NULL, partner_id=NULL WHERE id IN (SELECT id FROM referral_edge WHERE referrer_id=$1 LIMIT 100)`,
         [id],
@@ -210,21 +281,17 @@ export function createDsrRepository(db: DatabaseConnection) {
         [id],
       );
       await db.execute({
-        text: 'DELETE FROM brevo_contact_sync WHERE email_normalised=$1',
-        values: [subject.email_normalised],
+        text: 'DELETE FROM brevo_contact_sync WHERE subscriber_id=$1',
+        values: [id],
       });
       await db.execute({
         text: 'DELETE FROM suppression WHERE email_normalised=$1',
-        values: [subject.email_normalised],
+        values: [address],
       });
       // Prefix buckets are shared; removing them reveals no other subject.
       await bounded(
         `DELETE FROM rate_limit_bucket WHERE key IN (SELECT key FROM rate_limit_bucket WHERE position($1::text in key)>0 OR ($2::text IS NOT NULL AND position($2 in key)>0) OR ($3::text IS NOT NULL AND position($3 in key)>0) LIMIT 100)`,
-        [
-          id,
-          subject.email_normalised,
-          subject.signup_ip_prefix_hash?.toString('hex') ?? null,
-        ],
+        [id, address, subject.signup_ip_prefix_hash?.toString('hex') ?? null],
       );
       await db.readOne({
         text: 'SELECT erase_subscriber_identity($1)',

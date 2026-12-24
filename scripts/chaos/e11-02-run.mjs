@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import pg from 'pg';
+import { productionResendSendingDomain } from '../../src/server/config.ts';
 import { leaderboardRefreshIntervalMilliseconds } from '../../src/server/leaderboard/snapshot.ts';
 
 const exec = promisify(execFile);
@@ -48,7 +49,7 @@ const env = {
   RESEND_KEY_MODE: 'test',
   RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
   RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-  RESEND_SENDING_DOMAIN: 'send.valstara.com',
+  RESEND_SENDING_DOMAIN: productionResendSendingDomain,
   RESEND_WEBHOOK_SECRET: 'whsec_bG9jYWwtb25seS1yZXNlbmQtd2ViaG9vay1rZXk=',
   BREVO_WEBHOOK_TOKEN: 'local-chaos-brevo-webhook-token-32-chars',
   TURNSTILE_SECRET_KEY: 'local-chaos-turnstile-secret',
@@ -74,6 +75,7 @@ const composeFiles = [
 const startedAt = () => Number(process.hrtime.bigint()) / 1_000_000;
 const timings = {};
 let database;
+let nextFixtureSteamId = 76561198001102000n;
 
 async function command(program, args, options = {}) {
   const result = await exec(program, args, {
@@ -142,15 +144,26 @@ async function siteRequest(path, method = 'GET', body = '', headers = {}) {
     request.end(body);
   });
 }
-async function signup(email, token = 'healthy-token', prefix = '198.51.100.7') {
+function signupMember() {
+  return oneShot('member-session', [String(nextFixtureSteamId++)]);
+}
+async function signup(
+  email,
+  token = 'healthy-token',
+  prefix = '198.51.100.7',
+  member,
+) {
+  const session = member ?? (await signupMember());
   const response = await siteRequest(
     '/api/signup',
     'POST',
     new globalThis.URLSearchParams({
+      csrf: session.csrf,
       email,
       turnstile_token: token,
     }).toString(),
     {
+      Cookie: `__Host-velskins_session=${session.token}`,
       'Content-Type': 'application/x-www-form-urlencoded',
       'X-Forwarded-For': prefix,
     },
@@ -271,26 +284,34 @@ try {
     throw error;
   });
   await connectDatabase();
+  await oneShot('email-step-on');
 
   await time('drill1_postgres_mid_signup', async () => {
-    // Hold this request after its subscriber INSERT has run but before the
+    const member = await signupMember();
+    const subscriberBefore = await sql('SELECT * FROM subscriber WHERE id=$1', [
+      member.id,
+    ]);
+    assert.equal(subscriberBefore.length, 1);
+    assert.equal(subscriberBefore[0].status, 'signed_in');
+    // Hold this request after its subscriber UPDATE has run but before the
     // transaction can commit. The waiting advisory lock makes the failure
     // point observable instead of guessing from a wall-clock delay.
-    await sql(`CREATE FUNCTION chaos_hold_subscriber_insert() RETURNS trigger
+    await sql(`CREATE FUNCTION chaos_hold_subscriber_update() RETURNS trigger
       LANGUAGE plpgsql AS $$ BEGIN
         IF NEW.email_normalised = 'chaos-db@gmail.com' THEN
           PERFORM pg_advisory_xact_lock(1102, 1);
         END IF;
         RETURN NEW;
       END; $$`);
-    await sql(`CREATE TRIGGER chaos_hold_subscriber_insert
-      AFTER INSERT ON subscriber FOR EACH ROW
-      EXECUTE FUNCTION chaos_hold_subscriber_insert()`);
+    await sql(`CREATE TRIGGER chaos_hold_subscriber_update
+      AFTER UPDATE ON subscriber FOR EACH ROW
+      EXECUTE FUNCTION chaos_hold_subscriber_update()`);
     await sql('SELECT pg_advisory_lock(1102, 1)');
     const request = signup(
       'chaos-db@gmail.com',
       'healthy-token',
       '198.51.101.7',
+      member,
     ).then(
       (outcome) => ({ outcome }),
       (error) => ({ error }),
@@ -300,9 +321,9 @@ try {
         WHERE usename = 'velskins_app'
           AND wait_event_type = 'Lock'
           AND wait_event = 'advisory'
-          AND query LIKE '%INSERT INTO subscriber%'`);
+          AND query LIKE '%UPDATE subscriber%'`);
       return rows.length > 0;
-    }, 'signup subscriber INSERT blocked after row write');
+    }, 'signup subscriber UPDATE blocked after row write');
     await compose('kill', '-s', 'SIGKILL', 'postgres');
     const completed = await request;
     if ('error' in completed) throw completed.error;
@@ -313,7 +334,20 @@ try {
     await database.end().catch(() => {});
     await connectDatabase();
     assert.equal(await countEmail('chaos-db@gmail.com'), 0);
-    return { response: outcome.status, insertReached: true, partialRows: 0 };
+    assert.deepEqual(
+      await sql('SELECT * FROM subscriber WHERE id=$1', [member.id]),
+      subscriberBefore,
+    );
+    for (const table of ['verification_token', 'email_send']) {
+      assert.deepEqual(
+        await sql(`SELECT id FROM ${table} WHERE subscriber_id=$1`, [
+          member.id,
+        ]),
+        [],
+        table,
+      );
+    }
+    return { response: outcome.status, writeReached: true, partialRows: 0 };
   });
 
   await time('drill2_resend_revoked', async () => {

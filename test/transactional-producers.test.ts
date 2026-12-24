@@ -17,6 +17,10 @@ import { createReferralService } from '../src/server/referral/service.ts';
 import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
@@ -93,6 +97,45 @@ async function subscriber(
   return id;
 }
 
+// E4-02 items 11, 27 and 41: giveaway entries accrue, and referrals count,
+// only for verified members (Steam sign-in and a confirmed e-mail), so these
+// members join through the e-mail step and, unless pending, verify.
+// The e-mail step queues its verification_test mail and an unsubscribe token;
+// both are removed so the producer assertions below start, as before, from an
+// empty queue for the member.
+async function joinedMember(database: DatabasePool) {
+  const joined = await submitMemberEmail(database, now);
+  const queued = await database.list<{ unsubscribe_token_id: string }>(
+    {
+      text: `SELECT unsubscribe_token_id FROM email_send
+        WHERE subscriber_id = $1 AND template = 'verification_test'`,
+      values: [joined.id],
+    },
+    10,
+  );
+  await database.execute({
+    text: `DELETE FROM email_send
+      WHERE subscriber_id = $1 AND template = 'verification_test'`,
+    values: [joined.id],
+  });
+  await database.execute({
+    text: 'DELETE FROM verification_token WHERE id = ANY($1::uuid[])',
+    values: [queued.map((row) => row.unsubscribe_token_id)],
+  });
+  return joined;
+}
+
+async function member(database: DatabasePool) {
+  const joined = await joinedMember(database);
+  await verifyFixtureMember(database, now, joined.token);
+  return joined.id;
+}
+
+async function pendingMember(database: DatabasePool) {
+  const joined = await joinedMember(database);
+  return { id: joined.id, token: joined.token };
+}
+
 async function verifyToken(database: DatabasePool, id: string) {
   const tokenId = randomUUID();
   const token = deriveEmailToken(tokenId, secret);
@@ -132,7 +175,7 @@ async function sendRows(database: DatabasePool, id: string) {
 }
 
 async function confirmedEdge(database: DatabasePool, referrerId: string) {
-  const referredId = await subscriber(database);
+  const referredId = await member(database);
   const edgeId = randomUUID();
   await database.execute({
     text: `INSERT INTO referral_edge
@@ -279,7 +322,7 @@ test('verification queues welcome once and renders shared status with member das
 test('first entry per rules version queues one receipt and the flag-off path queues none', async () => {
   const f = await fixture();
   try {
-    const id = await subscriber(f.owner);
+    const id = await member(f.owner);
     let enabled = false;
     const flags = {
       isEnabled: async (key: FlagKey) => key === 'giveaway.open' && enabled,
@@ -321,7 +364,7 @@ test('first entry per rules version queues one receipt and the flag-off path que
 test('enabling giveaway.open reconciles the first entry and queues its receipt once', async () => {
   const f = await fixture();
   try {
-    const id = await subscriber(f.owner);
+    const id = await member(f.owner);
     const flags = createFlagService(f.app, {
       currentRules: async () => rules,
       periodStart: now,
@@ -349,8 +392,7 @@ test('queue failure rolls back the status token but commits verification and ent
         throw new Error('injected_queue_failure');
       },
     });
-    const pendingId = await subscriber(f.owner, 'pending');
-    const token = await verifyToken(f.owner, pendingId);
+    const { id: pendingId, token } = await pendingMember(f.owner);
     const complete = createVerificationCompletionService(f.app, {
       clock,
       emailProducers: failing,
@@ -362,14 +404,8 @@ test('queue failure rolls back the status token but commits verification and ent
       values: [pendingId],
     });
     assert.equal(verified?.status, 'verified');
-    const verificationStatusTokens = await f.owner.readOne<{ count: string }>({
-      text: `SELECT count(*)::text AS count FROM verification_token
-        WHERE subscriber_id = $1 AND purpose = 'status'`,
-      values: [pendingId],
-    });
-    assert.equal(verificationStatusTokens?.count, '1');
 
-    const referrerId = await subscriber(f.owner);
+    const referrerId = await member(f.owner);
     for (let index = 0; index < 3; index += 1)
       await confirmedEdge(f.owner, referrerId);
 

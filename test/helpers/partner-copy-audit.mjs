@@ -74,6 +74,7 @@ const properNouns = new Set([
   'YouTube',
   'Instagram',
   'Discord',
+  'Steam',
   'Telegram',
   'WhatsApp',
   'X',

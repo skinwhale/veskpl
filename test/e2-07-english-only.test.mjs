@@ -7,15 +7,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 
 import { emailCopy } from '../src/copy/email.ts';
-import { securityCopy } from '../src/copy/security.ts';
-import { seedMemberSession } from './helpers/member-session-fixture.ts';
-import { signupCopy } from '../src/copy/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
+import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { createEmailService } from '../src/server/email/service.ts';
 import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
 import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 import {
   documentOf,
   elements,
@@ -48,7 +51,9 @@ test(
       turnstileFixture: true,
     });
     const owner = new Pool({ connectionString: app.ownerDatabaseUrl });
+    const database = createPool(app.databaseUrl);
     t.after(async () => {
+      await database.close();
       await owner.end();
       await app.dispose();
     });
@@ -56,13 +61,18 @@ test(
     const memberId = randomUUID();
     const snapshotId = randomUUID();
     const emailSecret = process.env.EMAIL_TOKEN_SECRET;
-    const session = await seedMemberSession(app.databaseUrl);
+    const steamId64 = '76561201000000001';
+    const session = await seedSteamSession(database, steamId64);
+    async function signedIn() {
+      const member = await seedSteamMember(database, new Date());
+      return seedSteamSession(database, member.steam_id64);
+    }
     await owner.query(
       `INSERT INTO subscriber
-      (id, email, email_normalised, email_domain, status, verified_at, referral_code)
+      (id, email, email_normalised, email_domain, status, verified_at, referral_code, steam_id64)
       VALUES ($1, 'english-member@example.test', 'english-member@example.test',
-              'example.test', 'verified', '2026-12-05Z', 'ENGLSH234567')`,
-      [memberId],
+              'example.test', 'verified', '2026-12-05Z', 'ENGLSH234567', $2)`,
+      [memberId, steamId64],
     );
     await owner.query(
       `INSERT INTO leaderboard_snapshot (id, as_of, entries)
@@ -108,26 +118,37 @@ test(
         const email = `e207-${randomUUID()}@gmail.com`;
         await owner.query(
           `INSERT INTO subscriber
-        (id, email, email_normalised, email_domain, status, verified_at, referral_code)
-        VALUES ($1, $2, $2, 'gmail.com', 'verified', '2026-12-05Z', 'ENGLSH234568')`,
+        (id, email, email_normalised, email_domain, status, verified_at, referral_code, steam_id64)
+        VALUES ($1, $2, $2, 'gmail.com', 'verified', '2026-12-05Z', 'ENGLSH234568',
+                '76561201000000002')`,
           [randomUUID(), email],
         );
-        const fields = { email };
-        const english = await post('/api/signup', fields);
+        const joining = await signedIn();
+        const fields = { email, csrf: joining.csrf };
+        const english = await post('/api/signup', fields, joining.cookie);
         assert.deepEqual(english, {
           status: 200,
           code: 'pending',
-          body: { status: 'pending', message: signupCopy.pending },
+          body: {
+            status: 'pending',
+            message: signupCopy.pending,
+            maskedEmail: 'e***@gmail.com',
+          },
         });
+        const stale = await signedIn();
         assert.deepEqual(
-          await post('/api/signup', { ...fields, language: 'de' }),
+          await post(
+            '/api/signup',
+            { email, csrf: stale.csrf, language: 'de' },
+            stale.cookie,
+          ),
           english,
         );
       },
     );
 
     await t.test(
-      'marketing without a member keeps the English status, code and body with a stale field',
+      'valid member marketing keeps the English status, code and body with a stale field',
       async () => {
         const path = '/api/me/marketing';
         const fields = { csrf: session.csrf, marketing: 'on' };
@@ -138,36 +159,35 @@ test(
               [memberId],
             )
           ).rows[0].marketing_consent_version;
-        const before = await consent();
         const english = await post(path, fields, session.cookie);
         assert.deepEqual(english, {
-          status: 401,
-          code: 'session_required',
+          status: 200,
+          code: 'accepted',
           body: {
-            error: {
-              code: 'session_required',
-              message: securityCopy.sessionRequired,
-            },
+            status: 'accepted',
+            message: memberStatusCopy.marketing.saved,
           },
         });
-        assert.equal(await consent(), before);
-        assert.deepEqual(
-          await post(path, { ...fields, marketing: 'off' }, session.cookie),
-          english,
+        const version = await consent();
+        assert.ok(version);
+        assert.equal(
+          (await post(path, { ...fields, marketing: 'off' }, session.cookie))
+            .status,
+          200,
         );
-        assert.equal(await consent(), before);
+        assert.equal(await consent(), null);
         assert.deepEqual(
           await post(path, { ...fields, language: 'de' }, session.cookie),
           english,
         );
-        assert.equal(await consent(), before);
+        assert.equal(await consent(), version);
       },
     );
 
     await t.test(
       'the built signup route queues an English verification e-mail',
       async () => {
-        const database = createPool(app.databaseUrl);
+        const joining = await signedIn();
         const email = `e207-${randomUUID()}@gmail.com`;
         const sendingDomain = 'send.example.test';
         const messages = [];
@@ -202,22 +222,24 @@ test(
           isBroadcastEnabled: async () => false,
           operatorTask: async ({ code }) => assert.fail(code),
         });
-        try {
-          assert.equal(
-            (await post('/api/signup', { email, language: 'de' })).status,
-            200,
-          );
-          assert.equal((await dispatcher.dispatch(1)).sent, 1);
-          assert.equal(messages.length, 1);
-          const [message] = messages;
-          assert.equal(message.to, email);
-          assert.equal(message.subject, emailCopy.verify.subject);
-          assert.match(message.html, /<html lang="en">/u);
-          assert.ok(message.text.startsWith(emailCopy.verify.firstLine));
-          assert.ok(message.text.includes(`${origin}/verify?token=`));
-        } finally {
-          await database.close();
-        }
+        assert.equal(
+          (
+            await post(
+              '/api/signup',
+              { email, csrf: joining.csrf, language: 'de' },
+              joining.cookie,
+            )
+          ).status,
+          200,
+        );
+        assert.equal((await dispatcher.dispatch(1)).sent, 1);
+        assert.equal(messages.length, 1);
+        const [message] = messages;
+        assert.equal(message.to, email);
+        assert.equal(message.subject, emailCopy.verify.subject);
+        assert.match(message.html, /<html lang="en">/u);
+        assert.ok(message.text.startsWith(emailCopy.verify.firstLine));
+        assert.ok(message.text.includes(`${origin}/verify?token=`));
       },
     );
 
@@ -253,6 +275,15 @@ test(
         const { routes } = await sourcePagePaths();
         const paths = [...routes, `/partners/dashboard?t=${partner.token}`];
         const pages = await fetchRoutes(app.port, paths);
+        const joining = await signedIn();
+        const landing = await globalThis.fetch(origin + '/', {
+          headers: { Cookie: joining.cookie },
+        });
+        pages.set('/ (signed in)', {
+          status: landing.status,
+          headers: landing.headers,
+          body: await landing.text(),
+        });
         const response = await globalThis.fetch(origin + '/me', {
           headers: { Cookie: session.cookie },
         });
@@ -286,7 +317,10 @@ test(
           forms += elements(document, (node) => node.name === 'form').length;
         }
         assert.ok(forms > 0);
-        assert.match(pages.get('/').body, /<form action="\/api\/signup"/u);
+        assert.match(
+          pages.get('/ (signed in)').body,
+          /<form action="\/api\/signup"/u,
+        );
         assert.match(
           pages.get('/me (signed in)').body,
           /action="\/auth\/sign-out"/u,

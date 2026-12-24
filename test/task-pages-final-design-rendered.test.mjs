@@ -827,7 +827,7 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
     assert.equal(download.headers()['content-type'], 'application/x-ndjson');
     assert.equal(
       download.headers()['content-disposition'],
-      'attachment; filename="valstara-data.ndjson"',
+      'attachment; filename="velskins-data.ndjson"',
     );
     assert.equal(download.headers()['cache-control'], 'private, no-store');
     const dataFile = await downloadedFile;

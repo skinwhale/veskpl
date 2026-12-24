@@ -12,6 +12,19 @@ import {
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createResendVerificationService } from '../src/server/subscriber/resend-verification.ts';
+import { signupCopy } from '../src/copy/join.ts';
+import { securityCopy } from '../src/copy/security.ts';
+
+import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
+import type { SteamMember } from '../src/server/db/subscriber.ts';
+import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
+import { normaliseEmail } from '../src/server/subscriber/normalise-email.ts';
+import type { SteamId64 } from '../src/server/steam/openid.ts';
+import {
+  seedSteamMember,
+  signedInMember,
+  signupFixtureSession,
+} from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -60,16 +73,57 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
   };
 }
 
-function makeRequest(email: string, token = 'valid-token'): Request {
-  return new Request('http://valstara.test/api/resend-verification', {
-    body: new URLSearchParams({ email, turnstile_token: token }),
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+const requests = new WeakMap<Request, SteamMember>();
+const members = new Map<string, SteamMember>();
+const steamIdsByEmail = new Map<string, string>();
+
+function pendingMember(email: string): SteamMember {
+  let steamId = steamIdsByEmail.get(email);
+  if (steamId === undefined) {
+    steamId = String(76561198000405000n + BigInt(steamIdsByEmail.size));
+    steamIdsByEmail.set(email, steamId);
+    members.set(steamId, {
+      ...signedInMember,
+      id: randomUUID(),
+      steam_id64: steamId,
+      status: 'pending',
+      email,
+      email_normalised: normaliseEmail(email)?.normalised ?? null,
+    });
+  }
+  return members.get(steamId)!;
+}
+
+function makeRequest(
+  email: string,
+  token = 'valid-token',
+  accept?: string,
+  member = email.startsWith('unknown@') ? signedInMember : pendingMember(email),
+  csrf = signupFixtureSession.csrf,
+): Request {
+  const request = new Request('http://velskins.test/api/resend-verification', {
+    body: new URLSearchParams({ email, turnstile_token: token, csrf }),
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(accept === undefined ? {} : { Accept: accept }),
+    },
     method: 'POST',
   });
+  members.set(member.steam_id64, member);
+  requests.set(request, member);
+  return request;
 }
 
 function routeContext(request: Request, clientAddress = '203.0.113.10') {
-  return { clientAddress, request } as never;
+  const member = requests.get(request);
+  return {
+    clientAddress,
+    request,
+    cookies: {
+      get: () =>
+        member === undefined ? undefined : { value: member.steam_id64 },
+    },
+  } as never;
 }
 
 function elapsedMilliseconds(startedAt: bigint): number {
@@ -81,6 +135,14 @@ function routeDependencies(
 ): ResendVerificationRouteDependencies {
   return {
     verifyTurnstile: async () => 'verified',
+    resolveSession: async (cookies) => {
+      const steamId64 = cookies.get('fixture')?.value;
+      return steamId64 === undefined
+        ? null
+        : { ...signupFixtureSession, steamId64: steamId64 as SteamId64 };
+    },
+    findMember: async (steamId64) => members.get(steamId64) ?? null,
+    consumeMemberAddressRateLimit: async () => 'ok',
     consumeAddressRateLimit: async () => 'ok',
     consumeIpRateLimit: async () => 'ok',
     resendVerification: async () => ({ pendingSubscriberId: null }),
@@ -109,14 +171,19 @@ test('known and unknown addresses have the same response, status, and padded tim
     routeDependencies({
       monotonicClock: () => elapsed,
       async resendVerification(input) {
-        elapsed += input.email === 'known@example.test' ? 30 : 5;
+        elapsed +=
+          input.member.email_normalised === 'known@example.test' ? 30 : 5;
         return {
           pendingSubscriberId:
-            input.email === 'known@example.test' ? 'subscriber-id' : null,
+            input.member.email_normalised === 'known@example.test'
+              ? 'subscriber-id'
+              : null,
         };
       },
       async sleep(milliseconds) {
-        elapsed += milliseconds;
+        const deadline = elapsed + milliseconds;
+        await Promise.resolve();
+        elapsed = Math.max(elapsed, deadline);
       },
     }),
   );
@@ -168,7 +235,7 @@ test('known resend-work errors and unknown addresses have the same accepted resp
   const route = createResendVerificationRoute(
     routeDependencies({
       async resendVerification(input) {
-        if (input.email === 'known@example.test') {
+        if (input.member.email_normalised === 'known@example.test') {
           throw new Error('private resend work failed');
         }
         return { pendingSubscriberId: null };
@@ -201,7 +268,7 @@ test('known work exceeding the response deadline has the same response timing as
   const route = createResendVerificationRoute(
     routeDependencies({
       async resendVerification(input) {
-        if (input.email === 'known@example.test') {
+        if (input.member.email_normalised === 'known@example.test') {
           await new Promise<void>((resolve) => {
             setTimeout(resolve, resendVerificationResponseTargetMs + 100);
           });
@@ -280,7 +347,7 @@ test('a malformed body returns challenge_failed before rate limits or resend wor
     }),
   );
   const malformed = new Request(
-    'http://valstara.test/api/resend-verification',
+    'http://velskins.test/api/resend-verification',
     {
       body: '{',
       headers: { 'Content-Type': 'application/json' },
@@ -321,7 +388,8 @@ test('both IP-prefix and normalised-address limits independently reject requests
   let receivedAddress: string | undefined;
   const addressLimited = createResendVerificationRoute(
     routeDependencies({
-      async consumeAddressRateLimit(address) {
+      async consumeMemberAddressRateLimit(id, address) {
+        assert.equal(id, pendingMember('User+tag@Gmail.com').id);
         receivedAddress = address;
         return 'rate_limited';
       },
@@ -400,6 +468,178 @@ test('a rejected Turnstile token stops the route before either rate limit', asyn
   assert.deepEqual(order, ['turnstile']);
 });
 
+test('a second pending member sharing an address is silently capped without consuming the first member’s visible limit', async () => {
+  const fixture = await createDatabaseFixture();
+  try {
+    const first = pendingMember('shared@example.test');
+    const second = {
+      ...first,
+      id: randomUUID(),
+      steam_id64: '76561198000405999',
+    };
+    const work: string[] = [];
+    const route = createResendVerificationRoute(
+      routeDependencies({
+        ...createResendVerificationRateLimits(
+          fixture.applicationDatabase,
+          'test-ip-prefix-pepper',
+        ),
+        clock: () => new Date('2026-12-01T10:00:00Z'),
+        async resendVerification({ member }) {
+          work.push(member.id);
+          return { pendingSubscriberId: member.id };
+        },
+      }),
+    );
+    const firstResponse = await route(
+      routeContext(
+        makeRequest('ignored@example.test', 'valid-token', undefined, first),
+      ),
+    );
+    const secondResponse = await route(
+      routeContext(
+        makeRequest('ignored@example.test', 'valid-token', undefined, second),
+      ),
+    );
+    assert.equal(firstResponse.status, 200);
+    assert.equal(secondResponse.status, 200);
+    assert.deepEqual(await secondResponse.json(), await firstResponse.json());
+    assert.deepEqual(work, [first.id]);
+    assert.equal(
+      (
+        await route(
+          routeContext(
+            makeRequest(
+              'ignored@example.test',
+              'valid-token',
+              undefined,
+              second,
+            ),
+          ),
+        )
+      ).status,
+      429,
+    );
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('native resend mirrors the JSON outcome and keeps address buckets untouched without a pending address', async () => {
+  const accepted = {
+    status: 'pending',
+    message: resendVerificationCopy.accepted,
+  };
+  const error = (code: string, message: string) => ({
+    error: { code, message },
+  });
+  const pending = pendingMember('person@example.test');
+  const cases = [
+    {
+      member: { ...pending, status: 'unsubscribed' as const },
+      status: 400,
+      body: error('invalid_input', signupCopy.invalidInput),
+      location: '/?join=error-rejected',
+    },
+    {
+      member: { ...pending, status: 'disqualified' as const },
+      status: 400,
+      body: error('invalid_input', signupCopy.invalidInput),
+      location: '/?join=error-rejected',
+    },
+    { member: signedInMember, status: 200, body: accepted, location: '/' },
+    {
+      member: { ...pending, status: 'verified' as const },
+      status: 200,
+      body: accepted,
+      location: '/',
+    },
+    {
+      member: pending,
+      status: 400,
+      body: error('challenge_failed', resendVerificationCopy.challengeFailed),
+      location: '/?join=error-challenge',
+      deps: { verifyTurnstile: async () => 'rejected' as const },
+    },
+    {
+      member: pending,
+      status: 401,
+      body: error('session_required', securityCopy.sessionRequired),
+      location: '/',
+      deps: { resolveSession: async () => null },
+    },
+    {
+      member: pending,
+      status: 403,
+      body: error('csrf_failed', securityCopy.csrfFailed),
+      location: '/?join=error-challenge',
+      csrf: 'invalid',
+    },
+    {
+      member: pending,
+      status: 429,
+      body: error('rate_limited', resendVerificationCopy.rateLimited),
+      location: '/?join=error-rate-limited',
+      deps: { consumeIpRateLimit: async () => 'rate_limited' as const },
+    },
+    {
+      member: pending,
+      status: 503,
+      body: error('unavailable', resendVerificationCopy.unavailable),
+      location: '/?join=error-unavailable',
+      deps: {
+        resolveSession: async () => {
+          throw new Error('fixture database unavailable');
+        },
+      },
+    },
+  ];
+  for (const item of cases) {
+    const work: string[] = [];
+    const route = createResendVerificationRoute(
+      routeDependencies({
+        ...deterministicTiming(),
+        ...item.deps,
+        consumeMemberAddressRateLimit: async () => {
+          work.push('member bucket');
+          return 'ok';
+        },
+        consumeAddressRateLimit: async () => {
+          work.push('address bucket');
+          return 'ok';
+        },
+        resendVerification: async () => {
+          work.push('mail');
+          return { pendingSubscriberId: null };
+        },
+      }),
+    );
+    const send = (accept?: string) =>
+      route(
+        routeContext(
+          makeRequest(
+            'not an address',
+            'valid-token',
+            accept,
+            item.member,
+            item.csrf,
+          ),
+        ),
+      );
+    const json = await send();
+    const native = await send('text/html');
+    assert.equal(json.status, item.status);
+    assert.deepEqual(await json.json(), item.body);
+    assert.equal(native.status, 303);
+    assert.equal(native.headers.get('Location'), item.location);
+    assert.equal(
+      native.headers.get('Retry-After'),
+      json.headers.get('Retry-After'),
+    );
+    assert.deepEqual(work, []);
+  }
+});
+
 test('a Turnstile timeout uses the strict IP limit and flags a pending row without changing the response', async () => {
   let strict: boolean | undefined;
   const flagged: string[] = [];
@@ -431,40 +671,91 @@ test('through the application role, only a pending subscriber receives a newly q
   const resendVerification = createResendVerificationService(
     fixture.applicationDatabase,
   );
-  const pendingId = randomUUID();
-  const verifiedId = randomUUID();
   const now = new Date('2026-09-09T12:00:00.000Z');
 
   try {
+    const pendingMember = await seedSteamMember(
+      fixture.applicationDatabase,
+      now,
+    );
+    const verifiedMember = await seedSteamMember(
+      fixture.applicationDatabase,
+      now,
+    );
+    const unknownMember = await seedSteamMember(
+      fixture.applicationDatabase,
+      now,
+    );
+    const pendingId = pendingMember.id;
+    const repository = createSubscriberRepository(fixture.applicationDatabase);
+    for (const [member, email] of [
+      [pendingMember, 'pending@example.test'],
+      [verifiedMember, 'verified@example.test'],
+    ] as const) {
+      await repository.acceptEmail(member, {
+        email,
+        emailNormalised: email,
+        emailDomain: 'example.test',
+        now,
+        agePolicy: '18_plus',
+        marketingVersion: null,
+        giveawayOptIn: false,
+        prefixHash: null,
+      });
+    }
     await fixture.database.execute({
-      text: `
-        INSERT INTO subscriber (id, email, email_normalised, email_domain, status)
-        VALUES
-          ($1, 'pending@example.test', 'pending@example.test', 'example.test', 'pending'),
-          ($2, 'verified@example.test', 'verified@example.test', 'example.test', 'verified')
-      `,
-      values: [pendingId, verifiedId],
+      text: "UPDATE subscriber SET status = 'verified', verified_at = $2 WHERE id = $1",
+      values: [verifiedMember.id, now],
     });
-
+    const verificationUrl = (token: string) =>
+      `http://velskins.test/verify?token=${token}`;
     const pending = await resendVerification({
-      email: 'pending@example.test',
+      member: {
+        ...pendingMember,
+        status: 'pending',
+        email_normalised: 'pending@example.test',
+      },
       now,
-      verificationUrl: (token) => `http://valstara.test/verify?token=${token}`,
+      verificationUrl,
     });
-    const verified = await resendVerification({
-      email: 'verified@example.test',
-      now,
-      verificationUrl: (token) => `http://valstara.test/verify?token=${token}`,
-    });
-    const unknown = await resendVerification({
-      email: 'unknown@example.test',
-      now,
-      verificationUrl: (token) => `http://valstara.test/verify?token=${token}`,
-    });
+    const route = createResendVerificationRoute(
+      routeDependencies({
+        findMember: (steamId64) => repository.findSteamMember(steamId64),
+        resendVerification,
+        ...deterministicTiming(),
+      }),
+    );
+    const [verified, unknown] = await Promise.all([
+      route(
+        routeContext(
+          makeRequest(
+            'ignored@example.test',
+            'valid-token',
+            undefined,
+            verifiedMember,
+          ),
+        ),
+      ),
+      route(
+        routeContext(
+          makeRequest(
+            'ignored@example.test',
+            'valid-token',
+            undefined,
+            unknownMember,
+          ),
+        ),
+      ),
+    ]);
+    for (const ignored of [verified, unknown]) {
+      assert.equal(ignored.status, 200);
+      assert.deepEqual(await ignored.json(), {
+        status: 'pending',
+        message: resendVerificationCopy.accepted,
+      });
+    }
 
     assert.deepEqual(pending, { pendingSubscriberId: pendingId });
-    assert.deepEqual(verified, { pendingSubscriberId: null });
-    assert.deepEqual(unknown, { pendingSubscriberId: null });
     const tokenCount = await fixture.database.readOne<{ count: string }>({
       text: 'SELECT count(*)::text AS count FROM verification_token',
     });

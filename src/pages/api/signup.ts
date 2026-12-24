@@ -1,4 +1,5 @@
-import type { APIRoute } from 'astro';
+import type { APIRoute, AstroCookies } from 'astro';
+import { z } from 'zod';
 import { createHmac, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { setTimeout as systemSleep } from 'node:timers/promises';
@@ -9,7 +10,8 @@ import {
 } from '../../copy/marketing.ts';
 import { sourceBucket } from '../../server/analytics/funnel.ts';
 import { createAnalyticsService } from '../../server/analytics/service.ts';
-import { signupCopy } from '../../copy/signup.ts';
+import { securityCopy } from '../../copy/security.ts';
+import { signupCopy } from '../../copy/join.ts';
 import { getConfig } from '../../server/config.ts';
 import { DatabaseUnavailableError } from '../../server/db/errors.ts';
 import { createFraudFlagRepository } from '../../server/db/fraud-flag.ts';
@@ -17,7 +19,6 @@ import { createPool, type DatabasePool } from '../../server/db/pool.ts';
 import { getFlagService } from '../../server/flags/app-service.ts';
 import {
   currentAgePolicy,
-  isAgePolicy,
   type AgePolicy,
 } from '../../server/giveaway/age-policy.ts';
 import {
@@ -25,11 +26,13 @@ import {
   type FraudService,
 } from '../../server/fraud/service.ts';
 import {
-  createReferralCaptureService,
-  submittedReferral,
-  type ReferralCapture,
-} from '../../server/referral/capture.ts';
-import { createReferralService } from '../../server/referral/service.ts';
+  createSubscriberRepository,
+  type SteamMember,
+} from '../../server/db/subscriber.ts';
+import { verifySessionCsrf } from '../../server/session/index.ts';
+import { resolvePageSession } from '../../server/session/runtime.ts';
+import { maskPendingEmail } from '../../server/subscriber/member-email.ts';
+import { emailStepAnswer } from '../../server/subscriber/native-answer.ts';
 import {
   type AdmissionGate,
   type AdmissionRelease,
@@ -40,6 +43,7 @@ import {
 import { consumeRateLimitWithWindow } from '../../server/ratelimit/consume.ts';
 import {
   createSignupService,
+  existingSignup,
   type SignupInput,
   type SignupOutcome,
 } from '../../server/subscriber/signup.ts';
@@ -72,6 +76,8 @@ export const signupErrorCatalogue = {
   rate_limited: 429,
   unavailable: 503,
   internal: 500,
+  session_required: 401,
+  csrf_failed: 403,
 } as const;
 
 export type SignupErrorCode = keyof typeof signupErrorCatalogue;
@@ -85,6 +91,8 @@ function errorMessages(): Record<SignupErrorCode, string> {
     rate_limited: signupCopy.rateLimited,
     unavailable: signupCopy.unavailable,
     internal: signupCopy.internal,
+    session_required: securityCopy.sessionRequired,
+    csrf_failed: securityCopy.csrfFailed,
   };
 }
 
@@ -109,9 +117,10 @@ export interface SignupRouteDependencies {
     strict: boolean,
   ) => Promise<'ok' | { readonly retryAfterSeconds: number }>;
   readonly signup: (input: SignupInput) => Promise<SignupOutcome>;
-  readonly verifyReferralCapture?: (
-    signed: string | null,
-  ) => ReferralCapture | null;
+  readonly resolveSession?: (
+    cookies: AstroCookies,
+  ) => ReturnType<typeof resolvePageSession>;
+  readonly findMember: (steamId64: string) => Promise<SteamMember | null>;
   readonly flagChallengeTimeout: (subscriberId: string) => Promise<void>;
   readonly ipPrefixPepper: string;
   readonly clock?: () => Date;
@@ -207,38 +216,25 @@ interface ValidBody {
   readonly giveawayOptIn: boolean;
 }
 
+const signupBody = z.object({
+  email: z.string().min(1).max(maxEmailLength),
+  marketingOptInVersion: z
+    .string()
+    .refine((value) => Object.hasOwn(marketingOptInWordingByVersion, value))
+    .nullable(),
+  formAgePolicy: z.enum(['18_plus', '13_plus']),
+  giveawayOptIn: z.literal('yes').nullable(),
+});
+
 function validateBody(formData: FormData): ValidBody | null {
-  const rawEmail = formData.get('email');
-  if (
-    typeof rawEmail !== 'string' ||
-    rawEmail === '' ||
-    rawEmail.length > maxEmailLength
-  ) {
-    return null;
-  }
-
-  const marketingOptIn = formData.get('marketing_opt_in');
-  if (
-    marketingOptIn !== null &&
-    (typeof marketingOptIn !== 'string' ||
-      !Object.hasOwn(marketingOptInWordingByVersion, marketingOptIn))
-  ) {
-    return null;
-  }
-
-  const agePolicy = formData.get('age_policy');
-  if (agePolicy !== null && !isAgePolicy(agePolicy)) return null;
-  const giveawayOptIn = formData.get('giveaway_opt_in');
-  if (giveawayOptIn !== null && giveawayOptIn !== 'yes') return null;
-
-  // The raw email keeps its exact form for normalisation (which rejects
-  // surrounding whitespace as a malformed address → invalid_email).
-  return {
-    email: rawEmail,
-    marketingOptInVersion: marketingOptIn,
-    formAgePolicy: agePolicy ?? '18_plus',
-    giveawayOptIn: giveawayOptIn === 'yes',
-  };
+  const body = signupBody.safeParse({
+    email: formData.get('email'),
+    marketingOptInVersion: formData.get('marketing_opt_in'),
+    formAgePolicy: formData.get('age_policy') ?? '18_plus',
+    giveawayOptIn: formData.get('giveaway_opt_in'),
+  });
+  if (!body.success) return null;
+  return { ...body.data, giveawayOptIn: body.data.giveawayOptIn === 'yes' };
 }
 
 /**
@@ -263,36 +259,25 @@ export function createSignupRoute(
     dependencies.monotonicClock ??
     (() => Number(process.hrtime.bigint() / 1_000_000n));
   const sleep = dependencies.sleep ?? systemSleep;
-  return async ({ clientAddress, request }) => {
-    const rejected = (reason: SignupErrorCode, retryAfterSeconds?: number) => {
-      try {
-        dependencies.onRejected?.(reason);
-      } catch {
-        /* Analytics is best-effort. */
-      }
-      return errorResponse(reason, retryAfterSeconds);
-    };
-    let formData: FormData;
-    try {
-      formData = await request.formData();
-    } catch {
-      return rejected('invalid_input');
-    }
-
-    // 0. E12-06: wait for a working slot (founder decision 2026-12-11). This
-    // comes before Turnstile, so a visitor turned away keeps an unused token,
-    // and a spike costs the box a waiting request, not a provider call.
-    // Turned away, the visitor is told to come back in a few minutes rather
-    // than seconds, so the crowd does not come straight back.
+  return async ({ clientAddress, request, cookies }) => {
     const release = await (
       dependencies.admit ?? (() => signupAdmissionGate().enter())
     )();
     if (release === null) {
-      return rejected('unavailable', signupAdmission.retryAfterSeconds);
+      try {
+        dependencies.onRejected?.('unavailable');
+      } catch {
+        // Analytics is best-effort.
+      }
+      return emailStepAnswer(
+        request,
+        errorResponse('unavailable', signupAdmission.retryAfterSeconds),
+        'unavailable',
+      );
     }
     let admitted: AdmittedResult;
     try {
-      admitted = await admittedWork(formData, clientAddress, request);
+      admitted = await admittedWork(clientAddress, request, cookies);
     } finally {
       release();
     }
@@ -308,21 +293,26 @@ export function createSignupRoute(
   };
 
   async function admittedWork(
-    formData: FormData,
     clientAddress: string | undefined,
     request: Request,
+    cookies: AstroCookies,
   ): Promise<AdmittedResult> {
     const rejected = (
       reason: SignupErrorCode,
       retryAfterSeconds?: number,
+      record = true,
     ): AdmittedResult => {
       try {
-        dependencies.onRejected?.(reason);
+        if (record) dependencies.onRejected?.(reason);
       } catch {
         /* Analytics is best-effort. */
       }
       return {
-        response: errorResponse(reason, retryAfterSeconds),
+        response: emailStepAnswer(
+          request,
+          errorResponse(reason, retryAfterSeconds),
+          reason,
+        ),
       };
     };
     const dependencyRejection = (error: unknown): AdmittedResult =>
@@ -334,6 +324,8 @@ export function createSignupRoute(
     // failed challenge; a rejected verdict fails closed. A provider timeout
     // does not reject a real person — it accepts under strict limits and flags
     // the row further down (ADR-006).
+    const formData = await request.formData().catch(() => null);
+    if (formData === null) return rejected('challenge_failed');
     const turnstileToken = formData.get('turnstile_token');
     const challenge =
       typeof turnstileToken === 'string' && turnstileToken !== ''
@@ -343,6 +335,18 @@ export function createSignupRoute(
       return rejected('challenge_failed');
     }
     const challengeTimedOut = challenge === 'unavailable';
+
+    let session;
+    try {
+      session = await (
+        dependencies.resolveSession ?? ((jar) => resolvePageSession(jar, false))
+      )(cookies);
+    } catch (error) {
+      return dependencyRejection(error);
+    }
+    if (session === null) return rejected('session_required');
+    if (!verifySessionCsrf(session.csrf, formData.get('csrf')))
+      return rejected('csrf_failed');
 
     // The flag lookup is deliberately after Turnstile: it can touch the flag
     // store, so doing it first would violate the challenge boundary on this
@@ -356,10 +360,13 @@ export function createSignupRoute(
     }
     if (!signupEnabled) {
       return {
-        response: jsonResponse(200, {
-          status: 'paused',
-          message: signupCopy.paused,
-        }),
+        response: emailStepAnswer(
+          request,
+          jsonResponse(200, {
+            status: 'paused',
+            message: signupCopy.paused,
+          }),
+        ),
       };
     }
 
@@ -381,7 +388,46 @@ export function createSignupRoute(
       return dependencyRejection(error);
     }
 
-    // 3. Validate the body shape.
+    const membershipWorkStartedAt = monotonicClock();
+    function accepted(outcome: SignupOutcome): AdmittedResult {
+      switch (outcome.kind) {
+        case 'invalid_input':
+        case 'session_required':
+          return rejected(outcome.kind, undefined, false);
+        case 'invalid_email':
+        case 'blocked_domain':
+          return rejected(outcome.kind);
+        case 'already_verified':
+        case 'existing':
+        case 'created': {
+          const email =
+            'subscriber' in outcome ? outcome.subscriber.email : null;
+          return {
+            response: emailStepAnswer(
+              request,
+              jsonResponse(200, {
+                status: 'pending',
+                message: signupCopy.pending,
+                ...(email === null
+                  ? {}
+                  : { maskedEmail: maskPendingEmail(email) }),
+              }),
+            ),
+            floorFrom: membershipWorkStartedAt,
+          };
+        }
+      }
+    }
+    try {
+      const existing = existingSignup(
+        await dependencies.findMember(session.steamId64),
+      );
+      if (existing !== null) return accepted(existing);
+    } catch (error) {
+      return dependencyRejection(error);
+    }
+
+    // Validate only submissions from members who can give a new address.
     const body = validateBody(formData);
     if (body === null) {
       return rejected('invalid_input');
@@ -404,43 +450,27 @@ export function createSignupRoute(
         /* Analytics is best-effort. */
       }
       return {
-        response: jsonResponse(signupErrorCatalogue.invalid_input, {
-          error: { code: 'invalid_input', message: signupCopy.formChanged },
-        }),
+        response: emailStepAnswer(
+          request,
+          jsonResponse(signupErrorCatalogue.invalid_input, {
+            error: { code: 'invalid_input', message: signupCopy.formChanged },
+          }),
+          'invalid_input',
+        ),
       };
     }
     if (!fitsAgePolicy(body, agePolicy)) {
       return rejected('invalid_input');
     }
-    // Bad attribution is deliberately equivalent to no attribution; it never
-    // costs the underlying signup.
-    const rawReferralCapture = formData.get('referral_capture');
-    const referralCapture =
-      dependencies.verifyReferralCapture?.(
-        typeof rawReferralCapture === 'string' ? rawReferralCapture : null,
-      ) ?? null;
-    const referral = submittedReferral(formData, referralCapture);
-
-    // Every syntactically valid request that can reveal subscriber membership
-    // shares the same minimum response boundary. Unknown, pending, and verified
-    // addresses therefore do not expose their different database/mail paths as
-    // a useful timing signal.
-    const membershipWorkStartedAt = monotonicClock();
-
-    // 5. Normalise + blocklist/MX screen + upsert + referral attribution +
-    // fraud signals + queue the verification mail (in the module).
     let outcome: SignupOutcome;
     try {
       outcome = await dependencies.signup({
+        steamId64: session.steamId64,
         email: body.email,
         marketingOptInVersion: body.marketingOptInVersion,
-        referralCode: referral.code,
-        referralMethod: referral.method,
-        hadSignedReferral: referralCapture?.ref != null,
         signupIpPrefixHash: prefixHash,
         agePolicy,
         giveawayOptIn: body.giveawayOptIn,
-        utm: referralCapture?.utm ?? null,
         verificationUrl: (token) => {
           const verificationUrl = new URL('/verify', request.url);
           verificationUrl.searchParams.set('token', token);
@@ -451,40 +481,14 @@ export function createSignupRoute(
       return dependencyRejection(error);
     }
 
-    if (outcome.kind === 'invalid_email') {
-      return rejected('invalid_email');
-    }
-    if (outcome.kind === 'blocked_domain') {
-      return rejected('blocked_domain');
-    }
-
-    // 6. Flag the row for review when the challenge timed out — the subscriber
-    // now exists (created, or an existing pending row). Best-effort: the row is
-    // already committed and safe, so a failed flag write never turns a real
-    // signup into an error (fallbacks.md — "a signup that reached PostgreSQL is
-    // safe").
-    if (challengeTimedOut && outcome.kind !== 'already_verified') {
+    if (challengeTimedOut && outcome.kind === 'created') {
       try {
         await dependencies.flagChallengeTimeout(outcome.subscriber.id);
       } catch {
-        // The review flag is metadata; losing it degrades the queue, it never
-        // touches the committed subscriber row.
+        // The committed address is independent of fraud review metadata.
       }
     }
-
-    // Created, existing pending, and already verified all receive the same
-    // accepted response, after the same response floor. Whether an address is
-    // on the list is disclosed only by email to that address, never through
-    // this public route.
-    return {
-      response: jsonResponse(200, {
-        status: 'pending',
-        message: outcome.referralUnavailable
-          ? signupCopy.referralUnavailable
-          : signupCopy.pending,
-      }),
-      floorFrom: membershipWorkStartedAt,
-    };
+    return accepted(outcome);
   }
 }
 
@@ -511,6 +515,7 @@ function defaultDependencies(): SignupRouteDependencies {
   const analytics = createAnalyticsService();
   return {
     onRejected: (reason) => {
+      if (reason === 'session_required' || reason === 'csrf_failed') return;
       void analytics
         .track('signup_rejected', { reason_code: reason })
         .catch(() => {});
@@ -547,10 +552,8 @@ function defaultDependencies(): SignupRouteDependencies {
         : 'ok';
     },
     ipPrefixPepper: config.ipPrefixPepper,
-    verifyReferralCapture: (signed) =>
-      createReferralCaptureService(config.referralSigningSecret).verifyRef(
-        signed,
-      ),
+    findMember: (steamId64) =>
+      createSubscriberRepository(getDatabase()).findSteamMember(steamId64),
     async flagChallengeTimeout(subscriberId) {
       await createFraudFlagRepository(getDatabase()).insertChallengeTimeoutFlag(
         {
@@ -561,20 +564,6 @@ function defaultDependencies(): SignupRouteDependencies {
     },
     signup: (input) =>
       createSignupService(getDatabase(), {
-        attributeReferral: (
-          referredId,
-          code,
-          allowAttribution,
-          method,
-          connection,
-        ) =>
-          createReferralService(connection).attribute(
-            referredId,
-            code,
-            allowAttribution,
-            method,
-          ),
-        isReferralEnabled: () => getFlagService().isEnabled('referral.enabled'),
         flagDuplicateIdentity: (subscriberId) =>
           getFraudService().flagDuplicateIdentity(subscriberId),
         flagIpVelocity: (subscriberId, prefixHash) =>

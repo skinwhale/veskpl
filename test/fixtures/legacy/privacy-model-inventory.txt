@@ -5,6 +5,7 @@
 | Column |
 |---|
 | `id` |
+| `steam_id64` |
 | `email` |
 | `email_normalised` |
 | `email_domain` |
@@ -25,6 +26,7 @@
 | `marketing_opt_in_pending` |
 | `marketing_opt_in_pending_version` |
 | `signup_ip_prefix_hash` |
+| `email_submitted_at` |
 | `verified_at` `unsubscribed_at` `expired_at` `disqualified_at` |
 | `disqualification_previous_status` |
 | `disqualified_by_flag_id` |

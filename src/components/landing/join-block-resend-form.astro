@@ -1,0 +1,33 @@
+---
+import Button from '../button.astro';
+import Icon from '../icon.astro';
+import { signupFormCopy } from '../../copy/join.ts';
+
+interface Props {
+  csrf?: string;
+  hidden: boolean;
+}
+
+const { csrf, hidden } = Astro.props;
+---
+
+<form
+  action="/api/resend-verification"
+  method="post"
+  class="signup-success__actions"
+  data-resend-form
+>
+  <input name="csrf" type="hidden" value={csrf} />
+  <input name="turnstile_token" type="hidden" />
+  <div class="signup-turnstile" data-turnstile-container></div>
+  <Button
+    type="submit"
+    data-resend
+    data-join-first
+    variant="secondary"
+    {hidden}
+  >
+    <Icon name="refresh" size="sm" />
+    {signupFormCopy.resendLink}
+  </Button>
+</form>

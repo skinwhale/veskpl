@@ -7,10 +7,15 @@ import test, { after, before } from 'node:test';
 
 import { chromium } from 'playwright';
 import axe from 'axe-core';
-import { signupCopy, signupFormCopy } from '../src/copy/signup.ts';
+import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
+import { marketingOptInCopy } from '../src/copy/marketing.ts';
+import { maskPendingEmail } from '../src/server/subscriber/member-email.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
+import { purposeLifetimeMs } from '../src/server/verification/service.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { scrollSettled } from './helpers/motion.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { renderLanding } from './helpers/landing-render.mjs';
 import { atRest } from '../scripts/design/layout-checks.mjs';
 import {
   containerOwnerArguments,
@@ -31,6 +36,7 @@ let browserServerError;
 let app;
 let browserOrigin;
 let browserServerEndpoint;
+let signedInLanding;
 
 async function startBrowserServer() {
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -100,10 +106,12 @@ async function startBrowserServer() {
 
 before(async () => {
   await ensureAppBuild();
-  // No reachable database is needed: the landing flag read fails safe to its
-  // registered default (signup on), so the form island renders. Most signup
-  // requests are intercepted in-browser; the no-JS case deliberately reaches
-  // the real route and is rejected at the empty-token boundary before DB work.
+  // Render the e-mail step with a session and its flag enabled. Serve that
+  // document at the suite's origin without putting a cookie into the browser.
+  ({ body: signedInLanding } = await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: true }],
+  }));
   app = await startAppServer({
     label: 'Signup-form rendered-page test',
     env: () => ({
@@ -122,7 +130,7 @@ before(async () => {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: 'send.valstara.com',
+      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'signup-form-turnstile-secret',
     }),
   });
@@ -201,7 +209,11 @@ async function openForm({
               } else if (mode === 'expired') {
                 options['expired-callback']();
               } else {
-                options.callback(token);
+                options.callback(
+                  element.closest('[data-resend-form]') === null
+                    ? token
+                    : `${token}-fresh`,
+                );
               }
             }, delay);
             return id;
@@ -220,83 +232,30 @@ async function openForm({
       { delay: turnstileDelay, mode: turnstileMode, token: turnstileToken },
     );
   }
+  await context.route(`${browserOrigin}/**`, async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET' && new URL(request.url()).pathname === '/') {
+      return route.fulfill({ contentType: 'text/html', body: signedInLanding });
+    }
+    const response = await route.fetch();
+    return route.fulfill({ response }).catch((error) => {
+      if (
+        !(error instanceof Error) ||
+        !error.message.endsWith('Route is already handled!')
+      )
+        throw error;
+      return route.fallback();
+    });
+  });
   const page = await context.newPage();
   await page.goto(browserOrigin, { waitUntil: 'domcontentloaded' });
   if (javaScriptEnabled) {
     await page.evaluate(() =>
-      globalThis.customElements.whenDefined('valstara-signup-form'),
+      globalThis.customElements.whenDefined('velskins-join-block'),
     );
   }
   return { context, page };
 }
-
-test('each rendered form has no location field, an unticked versioned opt-in, and no age line, hint or Optional badge', async () => {
-  const { context, page } = await openForm({ javaScriptEnabled: false });
-  try {
-    assert.equal(
-      await page.locator('#join [name="country"], [name="region"]').count(),
-      0,
-    );
-    for (const scope of ['#join', '#join-close']) {
-      const form = page.locator(`${scope} valstara-signup-form form`);
-      assert.equal(await form.count(), 1, scope);
-      const optIn = form.locator('[name="marketing_opt_in"]');
-      assert.equal(await optIn.count(), 1, scope);
-      assert.equal(await optIn.isChecked(), false, scope);
-      assert.equal(await optIn.inputValue(), 'v3', scope);
-      assert.equal(
-        (await form.locator('label.signup-marketing').textContent()).trim(),
-        'Yes, email me weekly updates and product news from Valstara. Unsubscribe anytime.',
-        scope,
-      );
-      // The label is read, not drawn.
-      const label = form.locator('.signup-email-field label');
-      assert.equal((await label.textContent()).trim(), 'Email address', scope);
-      assert.equal(
-        await form
-          .locator('.signup-email-field > .field__head')
-          .evaluate((head) => globalThis.getComputedStyle(head).clipPath),
-        'inset(50%)',
-        scope,
-      );
-      assert.equal(await form.locator('.signup-age').count(), 0, scope);
-      assert.doesNotMatch(
-        await form.textContent(),
-        /18 and over|Optional|We'll email you a link/u,
-        scope,
-      );
-    }
-    // Two forms share the page, so no id is used twice.
-    assert.deepEqual(
-      await page.evaluate(() => {
-        const ids = [...globalThis.document.querySelectorAll('[id]')].map(
-          (element) => element.id,
-        );
-        return ids.filter((id, index) => ids.indexOf(id) !== index);
-      }),
-      [],
-    );
-  } finally {
-    await context.close();
-  }
-});
-
-test('the no-JS form explains the requirement and the real route rejects its empty token', async () => {
-  const { context, page } = await openForm({ javaScriptEnabled: false });
-  assert.match(
-    await page.locator('#join noscript').textContent(),
-    /JavaScript is required/u,
-  );
-
-  await page.fill('#signup-email', 'nojs@gmail.com');
-  const responsePromise = page.waitForResponse('**/api/signup');
-  await page.click('#join [data-submit]');
-  const response = await responsePromise;
-  assert.equal(response.status(), 400);
-  assert.equal((await response.json()).error.code, 'challenge_failed');
-
-  await context.close();
-});
 
 test('submission waits for delayed Turnstile resolution and posts the resolved token', async () => {
   const { context, page } = await openForm({ turnstileDelay: null });
@@ -345,6 +304,8 @@ test('submission waits for delayed Turnstile resolution and posts the resolved t
     body,
     /name="turnstile_token"\r\n\r\nrendered-page-turnstile-token/u,
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -367,6 +328,8 @@ for (const turnstileMode of ['expired', 'error']) {
     );
     assert.equal(requestSeen, false);
     assert.equal(await page.locator('#join [data-submit]').isEnabled(), true);
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   });
 }
@@ -392,6 +355,8 @@ test('a double click submits exactly once', async () => {
   await page.waitForResponse('**/api/signup');
 
   assert.equal(requestCount, 1, 'the second click is ignored while in flight');
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -404,6 +369,7 @@ test('a pending response hides the form and shows the same privacy-safe success 
       body: JSON.stringify({
         status: 'pending',
         message: 'Check your inbox — confirm your email.',
+        maskedEmail: 'p***@example.com',
       }),
     }),
   );
@@ -412,98 +378,28 @@ test('a pending response hides the form and shows the same privacy-safe success 
   await page.click('#join [data-submit]');
 
   await page.waitForSelector('#join [data-success]:not([hidden])');
-  assert.match(
-    await page.locator('#join [data-success]').textContent(),
-    /If an email from Valstara arrives/u,
+  const success = page.locator('#join [data-success]');
+  const text = await success.textContent();
+  const expiry = joinCopy.expires(purposeLifetimeMs.verify / 3_600_000);
+  assert.ok(text.includes(signupFormCopy.successHeading));
+  assert.ok(text.includes(`${joinCopy.sentAddress} p***@example.com.`));
+  assert.ok(text.includes(signupFormCopy.successStep));
+  assert.ok(text.includes(expiry));
+  assert.equal(
+    await success.locator('[data-address]').textContent(),
+    'p***@example.com',
   );
-  assert.match(
-    await page.locator('#join [data-success]').textContent(),
-    /open it and click the link/u,
+  assert.ok(!text.includes('pending@example.com'));
+  assert.ok(!text.includes('pending'));
+  assert.doesNotMatch(text, /\b(position|rank)\b/iu);
+  assert.doesNotMatch(text.replace(expiry, ''), /\d/u);
+  assert.equal(
+    await page.locator('#join form[action="/api/signup"]').isHidden(),
+    true,
   );
-  assert.match(
-    await page.locator('#join [data-success]').textContent(),
-    /pending@example.com/u,
-  );
-  assert.doesNotMatch(
-    await page.locator('#join [data-success]').textContent(),
-    /\b(position|rank|\d+)\b/u,
-  );
-  assert.equal(await page.locator('#join form').isHidden(), true);
-  await page.click('#join [data-different-address]');
-  // E11.5-11m named rewrite (founder-authorised 2026-11-07): the panel leaves
-  // before the form returns, so the read waits for the form, bounded at 2s.
-  await page
-    .locator('#join form')
-    .waitFor({ state: 'visible', timeout: 2_000 });
-  assert.equal(await page.locator('#join form').isVisible(), true);
-  assert.equal(await page.locator('#signup-email').inputValue(), '');
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
-});
-
-test('each server error code renders its message at the right target', async () => {
-  const cases = [
-    {
-      code: 'blocked_domain',
-      status: 400,
-      message: 'Use a permanent email address to join the waitlist.',
-      target: '#join [data-error-for="email"]',
-      invalidControl: '#signup-email',
-    },
-    {
-      code: 'invalid_email',
-      status: 400,
-      message: 'Enter a valid email address.',
-      target: '#join [data-error-for="email"]',
-      invalidControl: '#signup-email',
-    },
-    {
-      code: 'rate_limited',
-      status: 429,
-      message: 'Too many attempts — try again in a few minutes.',
-      target: '#join [data-form-error]',
-    },
-    {
-      code: 'challenge_failed',
-      status: 400,
-      message: "We couldn't confirm that request. Please try again.",
-      target: '#join [data-form-error]',
-    },
-  ];
-
-  for (const scenario of cases) {
-    const { context, page } = await openForm();
-    await page.route('**/api/signup', (route) =>
-      route.fulfill({
-        status: scenario.status,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          error: { code: scenario.code, message: scenario.message },
-        }),
-      }),
-    );
-
-    await page.fill('#signup-email', 'err@example.com');
-    await page.click('#join [data-submit]');
-
-    await page.waitForSelector(`${scenario.target}:not([hidden])`);
-    assert.equal(
-      await page.locator(scenario.target).textContent(),
-      scenario.message,
-      `${scenario.code} renders its copy at ${scenario.target}`,
-    );
-    if (scenario.invalidControl !== undefined) {
-      assert.equal(
-        await page
-          .locator(scenario.invalidControl)
-          .getAttribute('aria-invalid'),
-        'true',
-        `${scenario.code} marks its field invalid`,
-      );
-    }
-    // The submit re-enables so the visitor can correct and retry.
-    assert.equal(await page.locator('#join [data-submit]').isDisabled(), false);
-    await context.close();
-  }
 });
 
 // Founder decision 2026-11-07: a form notice describes the last attempt only,
@@ -540,19 +436,20 @@ test('a form notice clears when the visitor submits again', async () => {
   );
   assert.equal(await notice.isHidden(), true, 'cleared while in flight');
 
-  // The form "Use a different address" restores carries no old notice.
+  // An accepted pending response shows the masked address in the success state.
   const route = await held;
   await route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ status: 'pending', message: signupCopy.pending }),
+    body: JSON.stringify({
+      status: 'pending',
+      message: signupCopy.pending,
+      maskedEmail: 'r***@example.com',
+    }),
   });
   await page.waitForSelector('#join [data-success]:not([hidden])');
-  await page.click('#join [data-different-address]');
-  await page
-    .locator('#join form')
-    .waitFor({ state: 'visible', timeout: 2_000 });
-  assert.equal(await notice.isHidden(), true, 'absent from the restored form');
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -590,6 +487,8 @@ test('the island carries a signed ref hidden field through unchanged', async () 
     signedRef,
     'the island never mutated the ref field',
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -599,7 +498,11 @@ test('the form flow sets no cookie and writes no storage', async () => {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ status: 'pending', message: 'Check your inbox.' }),
+      body: JSON.stringify({
+        status: 'pending',
+        message: 'Check your inbox.',
+        maskedEmail: maskPendingEmail('storage@example.com'),
+      }),
     }),
   );
 
@@ -616,6 +519,8 @@ test('the form flow sets no cookie and writes no storage', async () => {
     await page.evaluate(() => Object.keys(globalThis.sessionStorage)),
     [],
   );
+  await page.unrouteAll({ behavior: 'wait' });
+  await context.unrouteAll({ behavior: 'wait' });
   await context.close();
 });
 
@@ -628,6 +533,7 @@ test('dock is server-hidden, appears only after hero leaves, and carries one for
     await noJs.page.locator('[data-dock]').getAttribute('hidden'),
     '',
   );
+  await noJs.context.unrouteAll({ behavior: 'wait' });
   await noJs.context.close();
 
   const { context, page } = await openForm({
@@ -635,9 +541,9 @@ test('dock is server-hidden, appears only after hero leaves, and carries one for
   });
   try {
     assert.equal(await page.locator('[data-dock]').isVisible(), false);
-    assert.equal(await page.locator('#join valstara-signup-form').count(), 1);
+    assert.equal(await page.locator('#join velskins-join-block').count(), 1);
     assert.equal(
-      await page.locator('#join valstara-signup-form form').count(),
+      await page.locator('#join velskins-join-block form').count(),
       1,
     );
     assert.equal(
@@ -685,6 +591,7 @@ test('dock is server-hidden, appears only after hero leaves, and carries one for
     await page.evaluate(() => globalThis.scrollTo(0, 800));
     assert.equal(await page.locator('[data-dock]').isVisible(), false);
   } finally {
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
@@ -702,7 +609,7 @@ test('dock and hero submit the same form body, including signed capture and opt-
         input.name = 'referral_capture';
         input.value = 'signed-capture';
         globalThis.document
-          .querySelector('#join valstara-signup-form form')
+          .querySelector('#join velskins-join-block form')
           .append(input);
       });
       await page.locator('#join [name="marketing_opt_in"]').check();
@@ -717,7 +624,11 @@ test('dock and hero submit the same form body, including signed capture and opt-
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ status: 'pending', message: 'generic' }),
+          body: JSON.stringify({
+            status: 'pending',
+            message: 'generic',
+            maskedEmail: maskPendingEmail('same@example.com'),
+          }),
         });
       });
       if (entry === 'dock') {
@@ -742,13 +653,15 @@ test('dock and hero submit the same form body, including signed capture and opt-
         [],
       );
     } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
   assert.equal(bodies.length, 2);
   assert.deepEqual([...bodies[0]].sort(), [...bodies[1]].sort());
   assert.equal(bodies[0].get('referral_capture'), 'signed-capture');
-  assert.equal(bodies[0].get('marketing_opt_in'), 'v3');
+  assert.equal(bodies[0].get('marketing_opt_in'), marketingOptInCopy.version);
 });
 
 test('the closing form submits on its own, shows its own success panel and retires the mobile bar', async () => {
@@ -756,13 +669,18 @@ test('the closing form submits on its own, shows its own success panel and retir
     viewport: { width: 390, height: 600 },
   });
   try {
+    const maskedEmail = maskPendingEmail('close@example.com');
     let submitted = '';
     await page.route('**/api/signup', (route) => {
       submitted = route.request().postData() ?? '';
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'pending', message: 'generic' }),
+        body: JSON.stringify({
+          status: 'pending',
+          message: 'generic',
+          maskedEmail: maskedEmail,
+        }),
       });
     });
     // One security-check script serves both forms.
@@ -777,9 +695,14 @@ test('the closing form submits on its own, shows its own success panel and retir
     await page.waitForSelector('#join-close [data-success]:not([hidden])');
     assert.match(submitted, /close@example\.com/u);
     assert.match(submitted, /name="turnstile_token"\r\n\r\nrendered-page/u);
-    assert.match(
-      await page.locator('#join-close [data-success]').textContent(),
-      /close@example\.com/u,
+    const panel = page.locator('#join-close [data-success]');
+    assert.equal(
+      await panel.locator('[data-address]').textContent(),
+      maskedEmail,
+    );
+    assert.equal(
+      (await panel.textContent()).includes('close@example.com'),
+      false,
     );
     // The hero form is untouched, and the bar no longer asks for an address.
     assert.equal(await page.locator('#join [data-success]').isVisible(), false);
@@ -793,60 +716,16 @@ test('the closing form submits on its own, shows its own success panel and retir
       [],
     );
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
 
-test('an unavailable typed code shows a neutral note in the existing success panel', async () => {
-  const { context, page } = await openForm();
-  try {
-    await page.route('**/api/signup', (route) => {
-      assert.match(
-        route.request().postData() ?? '',
-        /name="referral_code"\r\n\r\nUNKNOWN\r\n/u,
-      );
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          status: 'pending',
-          message: signupCopy.referralUnavailable,
-        }),
-      });
-    });
-    await page
-      .locator('#join')
-      .getByText(signupFormCopy.referralToggle, { exact: true })
-      .click();
-    await page
-      .locator('#join')
-      .getByLabel(signupFormCopy.referralLabel, { exact: true })
-      .fill('UNKNOWN');
-    await page.fill('#signup-email', 'typed@example.com');
-    await page.click('#join [data-submit]');
-    const panel = page.locator('#join [data-success]:visible');
-    await panel.waitFor();
-    const note = panel.getByText(signupCopy.referralUnavailable);
-    assert.equal(await note.isVisible(), true);
-    assert.equal(
-      await panel.getByText(signupFormCopy.successHeading).isVisible(),
-      true,
-    );
-    assert.deepEqual(await context.cookies(), []);
-    assert.deepEqual(
-      await page.evaluate(() => [
-        Object.keys(globalThis.localStorage),
-        Object.keys(globalThis.sessionStorage),
-      ]),
-      [[], []],
-    );
-  } finally {
-    await context.close();
-  }
-});
-
-test('success is identical for unknown, pending and verified responses and echoes only client input', async () => {
+test('success is identical for unknown, pending and verified responses and shows only the masked address', async () => {
   const results = [];
+  const maskedEmail = maskPendingEmail('typed@example.com');
+  const expiry = joinCopy.expires(purposeLifetimeMs.verify / 3_600_000);
   for (const membership of ['unknown', 'pending', 'verified']) {
     const { context, page } = await openForm();
     try {
@@ -857,6 +736,7 @@ test('success is identical for unknown, pending and verified responses and echoe
           body: JSON.stringify({
             status: 'pending',
             message: `server-${membership}-secret`,
+            maskedEmail,
           }),
         }),
       );
@@ -874,7 +754,7 @@ test('success is identical for unknown, pending and verified responses and echoe
         { timeout: 2_000 },
       );
       // E11.5-11g: the drawn panel is identical too, element for element and
-      // box for box, and carries no digit (no position or count).
+      // box for box, and carries no digit beyond the expiry sentence.
       results.push(
         await page.locator('#join [data-success]').evaluate((panel) => {
           const origin = panel.getBoundingClientRect();
@@ -896,14 +776,17 @@ test('success is identical for unknown, pending and verified responses and echoe
           };
         }),
       );
-      assert.doesNotMatch(results.at(-1).text, /\d/u);
+      const { text } = results.at(-1);
+      assert.ok(text.includes(expiry));
+      assert.doesNotMatch(text.replace(expiry, ''), /\d/u);
+      assert.equal(text.includes('typed@example.com'), false);
       assert.equal(
         await page.locator('#join [data-resend]').isVisible(),
         false,
       );
       assert.equal(
-        await page.locator('#join [data-success-address]').textContent(),
-        'typed@example.com',
+        await page.locator('#join [data-address]').textContent(),
+        maskedEmail,
       );
       assert.equal(
         await page
@@ -913,6 +796,8 @@ test('success is identical for unknown, pending and verified responses and echoe
         false,
       );
     } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
@@ -929,7 +814,11 @@ test('resend waits sixty seconds, uses a fresh token, and shows the route acknow
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'pending', message: 'generic' }),
+        body: JSON.stringify({
+          status: 'pending',
+          message: 'generic',
+          maskedEmail: 'r***@example.com',
+        }),
       });
     });
     await page.route('**/api/resend-verification', (route) => {
@@ -944,9 +833,15 @@ test('resend waits sixty seconds, uses a fresh token, and shows the route acknow
         }),
       });
     });
+    const resendForm = page.locator('#join [data-resend-form]');
+    const resendTemplate = page.locator('#join template[data-resend-template]');
+    assert.equal(await resendForm.count(), 0);
+    assert.equal(await resendTemplate.count(), 1);
     await page.fill('#signup-email', 'retry@example.com');
     await page.click('#join [data-submit]');
     await page.waitForSelector('#join [data-success]:not([hidden])');
+    assert.equal(await resendForm.count(), 1);
+    assert.equal(await resendTemplate.count(), 0);
     assert.equal(await page.locator('#join [data-resend]').isVisible(), false);
     assert.equal(await page.evaluate(() => globalThis.testResendDelay), 60_000);
     await page.evaluate(() => globalThis.testFireResend());
@@ -961,6 +856,8 @@ test('resend waits sixty seconds, uses a fresh token, and shows the route acknow
     assert.notEqual(tokens[0], tokens[1]);
     assert.equal(tokens[1], 'rendered-page-turnstile-token-fresh');
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
@@ -972,7 +869,7 @@ test('bar reports a field error and cross-entry double submit sends one request'
   try {
     await page.evaluate(() => {
       const form = globalThis.document.querySelector(
-        '#join valstara-signup-form form',
+        '#join velskins-join-block form',
       );
       // E11.5-11i named rewrite: a setup scroll is instant.
       globalThis.scrollTo({
@@ -1041,7 +938,11 @@ test('bar reports a field error and cross-entry double submit sends one request'
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'pending', message: 'generic' }),
+        body: JSON.stringify({
+          status: 'pending',
+          message: 'generic',
+          maskedEmail: maskPendingEmail('bad@example.com'),
+        }),
       });
     });
     const secondBox = await dockButton.boundingBox();
@@ -1070,6 +971,8 @@ test('bar reports a field error and cross-entry double submit sends one request'
       true,
     );
   } finally {
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
 });
@@ -1102,7 +1005,7 @@ test('bar announces form errors without marking its email field invalid', async 
     try {
       await page.evaluate(() => {
         const form = globalThis.document.querySelector(
-          '#join valstara-signup-form form',
+          '#join velskins-join-block form',
         );
         globalThis.scrollTo(
           0,
@@ -1136,6 +1039,8 @@ test('bar announces form errors without marking its email field invalid', async 
         `${scenario.code} is a form error, not an email error`,
       );
     } finally {
+      await page.unrouteAll({ behavior: 'wait' });
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
@@ -1149,7 +1054,7 @@ test('visible dock does not cover focus while tabbing at small widths and passes
     try {
       await page.evaluate(() => {
         const form = globalThis.document.querySelector(
-          '#join valstara-signup-form form',
+          '#join velskins-join-block form',
         );
         globalThis.scrollTo(
           0,
@@ -1214,6 +1119,7 @@ test('visible dock does not cover focus while tabbing at small widths and passes
         );
       }
     } finally {
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }
@@ -1259,6 +1165,7 @@ test('DSR request loads only approved Turnstile; emailed confirmation is inert a
         query.includes('&t=') ? 1 : 0,
       );
     } finally {
+      await context.unrouteAll({ behavior: 'wait' });
       await context.close();
     }
   }

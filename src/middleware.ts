@@ -8,6 +8,7 @@ import { createAdminAuthMiddleware } from './server/admin-auth/middleware.ts';
 import { serveRender } from './server/cache/render-runtime.ts';
 import { getConfig, getRelease } from './server/config.ts';
 import { withReleaseHeader } from './server/release-header.ts';
+import { hasSessionCookie } from './server/session/cookie.ts';
 import { resolvePageSession } from './server/session/runtime.ts';
 import { ensureMaintenanceWatchdog } from './server/subscriber/heartbeat-runtime.ts';
 
@@ -113,10 +114,23 @@ async function handleRequest(
   if (context.isPrerendered && (path === '/404' || path === '/500'))
     return next();
 
+  const hasMemberCookie = hasSessionCookie(context.request);
   if (path === '/me' && (method === 'GET' || method === 'HEAD')) {
     const session = await resolvePageSession(context.cookies);
     context.locals.memberSession =
       session === null ? null : { csrf: session.csrf };
+  }
+  if (
+    path === '/' &&
+    hasMemberCookie &&
+    (method === 'GET' || method === 'HEAD')
+  ) {
+    const session = await resolvePageSession(context.cookies);
+    if (session !== null)
+      context.locals.landingSession = {
+        steamId64: session.steamId64,
+        csrf: session.csrf,
+      };
   }
 
   return configuredMiddleware()(context, () =>
@@ -125,6 +139,7 @@ async function handleRequest(
         method: context.request.method,
         url: context.url,
         locals: context.locals,
+        bypassLanding: hasMemberCookie,
       },
       next,
     ),

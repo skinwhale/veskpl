@@ -508,13 +508,18 @@ async function insertMembers(
   count: number,
 ): Promise<string[]> {
   const ids = Array.from({ length: count }, () => randomUUID()).sort();
-  for (const id of ids)
+  for (const [index, id] of ids.entries())
     await owner.execute({
       text: `INSERT INTO subscriber
-        (id, email, email_normalised, email_domain, status, verified_at,
+        (id, email, email_normalised, email_domain, status, verified_at, steam_id64,
          marketing_consent_at, marketing_consent_version, marketing_consent_source)
-        VALUES ($1, $2, $2, 'example.test', 'verified', $3, $3, 'v1', 'signup')`,
-      values: [id, `${id}@example.test`, new Date('2026-09-30T00:00:00Z')],
+        VALUES ($1, $2, $2, 'example.test', 'verified', $3, $4, $3, 'v1', 'signup')`,
+      values: [
+        id,
+        `${id}@example.test`,
+        new Date('2026-09-30T00:00:00Z'),
+        String(76561198000500000n + BigInt(index)),
+      ],
     });
   return ids;
 }

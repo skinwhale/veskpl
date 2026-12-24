@@ -386,14 +386,15 @@ test('the database rejects a tick without a signup, rewrites of the box or the a
         values: [id],
       }),
     );
-    // The application role cannot rewrite the admission policy at all.
+    // The write-once trigger rejects a rewrite by the application role.
     await assert.rejects(
       f.app.execute({
         text: `UPDATE subscriber SET admission_age_policy = '13_plus' WHERE id = $1`,
         values: [id],
       }),
-      /permission denied/u,
+      { message: 'subscriber.admission_age_policy is write-once' },
     );
+    assert.equal((await row())?.admission_age_policy, '18_plus');
     await f.app.execute({
       text: `UPDATE subscriber SET giveaway_opt_in_at = $2,
                giveaway_opt_in_source = 'signup' WHERE id = $1`,

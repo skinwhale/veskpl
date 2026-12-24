@@ -1,5 +1,8 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
-import { countedSubscriberStatus } from './subscriber-maintenance.ts';
 
 // E11.8-02: the per-platform signup report, as one aggregate query over the
 // signups created in a range
@@ -76,12 +79,12 @@ export function createSourceReportRepository(
             WITH signup AS (
               SELECT
                 s.id,
-                s.status,
+                 ${isVerifiedMember('s')} AS verified,
                 s.utm IS NULL AS without_utm,
                 s.signup_had_ref,
-                lower(btrim(s.utm->>'source', $9) COLLATE "C") COLLATE "default" AS source,
-                lower(btrim(s.utm->>'medium', $9) COLLATE "C") COLLATE "default" AS medium,
-                lower(btrim(s.utm->>'campaign', $9) COLLATE "C") COLLATE "default" AS campaign
+                lower(btrim(s.utm->>'source', $8) COLLATE "C") COLLATE "default" AS source,
+                lower(btrim(s.utm->>'medium', $8) COLLATE "C") COLLATE "default" AS medium,
+                lower(btrim(s.utm->>'campaign', $8) COLLATE "C") COLLATE "default" AS campaign
               FROM subscriber s
               WHERE s.created_at >= $1 AND s.created_at < $2
                 AND s.status NOT IN ('erasure_pending', 'erased')
@@ -89,7 +92,7 @@ export function createSourceReportRepository(
             classified AS (
               SELECT
                 sg.id,
-                sg.status,
+                sg.verified,
                 sg.without_utm,
                 CASE WHEN sg.without_utm THEN sg.signup_had_ref END
                   AS signed_ref,
@@ -120,16 +123,14 @@ export function createSourceReportRepository(
               c.medium,
               c.campaign,
               count(*)::integer AS signups,
-              count(*) FILTER (WHERE c.status = $8)::integer
+              count(*) FILTER (WHERE c.verified)::integer
                 AS verified_signups,
               COALESCE(sum(r.confirmed), 0)::integer AS confirmed_referrals
             FROM classified c
             LEFT JOIN LATERAL (
               SELECT count(*) AS confirmed
-              FROM referral_edge e
-              WHERE e.referrer_id = c.id
-                AND e.state = 'confirmed'
-                AND e.voided_at IS NULL
+              FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
+              WHERE e.referrer_id = c.id AND ${confirmedReferralCredit('e', 'friend')}
             ) r ON true
             GROUP BY c.without_utm, c.signed_ref, c.source, c.medium, c.campaign
             ORDER BY c.without_utm, signups DESC,
@@ -144,7 +145,6 @@ export function createSourceReportRepository(
             [...query.campaigns],
             query.labels.other,
             query.labels.notSet,
-            countedSubscriberStatus,
             utmTrimmedCharacters,
           ],
         },

@@ -26,6 +26,10 @@ import {
 } from '../src/server/referral/void.ts';
 
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const now = new Date('2026-10-20T12:00:00.000Z');
 const periodStart = new Date('2026-10-01T00:00:00.000Z');
@@ -85,22 +89,19 @@ async function subscriber(
     readonly verifiedAt?: Date;
   } = {},
 ): Promise<string> {
-  const id = randomUUID();
+  // E4-02: a Steam member whose e-mail is verified through the e-mail step;
+  // the inherited status, code and verification time are then set as before.
+  const verifiedAt = options.verifiedAt ?? new Date('2026-10-05T00:00:00.000Z');
+  const member = await submitMemberEmail(database, verifiedAt);
+  await verifyFixtureMember(database, verifiedAt, member.token);
+  const { id } = member;
   const code = options.code
     ? `V${id.replaceAll('-', '').slice(0, 11).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`
     : null;
   await database.execute({
-    text: `INSERT INTO subscriber
-             (id, email, email_normalised, email_domain, status, referral_code,
-              verified_at)
-           VALUES ($1, $2, $2, 'void.test', $3, $4, $5)`,
-    values: [
-      id,
-      `${id}@void.test`,
-      options.status ?? 'verified',
-      code,
-      options.verifiedAt ?? new Date('2026-10-05T00:00:00.000Z'),
-    ],
+    text: `UPDATE subscriber SET status = $2, referral_code = $3, verified_at = $4
+           WHERE id = $1`,
+    values: [id, options.status ?? 'verified', code, verifiedAt],
   });
   return id;
 }
@@ -836,13 +837,20 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
     ['two', 3],
     ['three', 2],
   ] as const) {
-    const id = randomUUID();
-    await f.owner.execute({
-      text: `INSERT INTO subscriber (id, email, email_normalised, email_domain, status)
-             VALUES ($1, $2, $2, 'draw.test', 'verified')`,
-      values: [id, `${label}@draw.test`],
+    // E4-02: each entrant and each referred friend is a Steam member whose
+    // e-mail is verified through the e-mail step.
+    const member = await submitMemberEmail(f.owner, now, {
+      email: `${label}@draw.test`,
     });
-    await seedGiveawayEntryRows(f.owner, id, count);
+    await verifyFixtureMember(f.owner, now, member.token);
+    const { id } = member;
+    const referredIds: string[] = [];
+    for (let index = 1; index < count; index += 1) {
+      const friend = await submitMemberEmail(f.owner, now);
+      await verifyFixtureMember(f.owner, now, friend.token);
+      referredIds.push(friend.id);
+    }
+    await seedGiveawayEntryRows(f.owner, id, count, { referredIds });
     entrants.push(id);
   }
   const edgesOfOne = await f.owner.list<{ id: string; referred_id: string }>(

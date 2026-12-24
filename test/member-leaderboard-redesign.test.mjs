@@ -38,6 +38,10 @@ import {
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const executeFile = promisify(execFile);
 const databaseUrl =
@@ -73,46 +77,56 @@ async function fixture() {
         },
       },
     );
-    const ids = {
-      member: randomUUID(),
-      fresh: randomUUID(),
-      left: randomUUID(),
-      leader: randomUUID(),
-      runnerUp: randomUUID(),
-    };
-    const verified = (id, email, code, referrals, verifiedAt) =>
-      database.query(
-        "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals) VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5)",
-        [id, email, verifiedAt, code, referrals],
+    const ids = { left: randomUUID() };
+    // E4-02 (items 11, 16(b) and 41): only a verified member counts, so each
+    // ranked person signs in with Steam and confirms an e-mail through the
+    // e-mail step. The stored referral count and code stay the fixture's own.
+    const memberPool = createPool(fixtureUrl.toString());
+    const verified = async (key, email, code, referrals, verifiedAt) => {
+      try {
+        const member = await submitMemberEmail(memberPool, verifiedAt, {
+          email,
+        });
+        await verifyFixtureMember(memberPool, verifiedAt, member.token);
+        ids[key] = member.id;
+      } catch (error) {
+        await memberPool.close();
+        throw error;
+      }
+      await database.query(
+        'UPDATE subscriber SET referral_code = $2, confirmed_referrals = $3 WHERE id = $1',
+        [ids[key], code, referrals],
       );
+    };
     await verified(
-      ids.member,
+      'member',
       'member-design@example.test',
       'MEMBER234567',
       2,
       new Date('2026-10-02T10:00:00Z'),
     );
     await verified(
-      ids.fresh,
+      'fresh',
       'fresh-design@example.test',
       'FRESH2345678',
       0,
       new Date('2026-10-02T10:01:00Z'),
     );
     await verified(
-      ids.leader,
+      'leader',
       'leader-design@example.test',
       'LEADER234567',
       5,
       new Date('2026-10-02T09:00:00Z'),
     );
     await verified(
-      ids.runnerUp,
+      'runnerUp',
       'runner-design@example.test',
       'RUNNER234567',
       2,
       new Date('2026-10-02T11:00:00Z'),
     );
+    await memberPool.close();
     await database.query(
       "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,unsubscribed_at,referral_code) VALUES ($1,$2,$2,'example.test','unsubscribed',$3,$3,'LEFT23456789')",
       [ids.left, 'left-design@example.test', new Date('2026-10-02T12:00:00Z')],

@@ -21,13 +21,65 @@ import {
 
 import {
   createPartnerFixture,
-  insertPartner,
-  insertReferral,
+  insertPartner as insertPartnerRow,
+  insertReferral as insertReferralRow,
   partnerErasure,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const actor = 'admin.operator';
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
+// E4-02 items 11 and 41, as item 82 does: the export lists only partners whose
+// member is verified (Steam sign-in and a confirmed e-mail), and counts only
+// referrals of verified friends. Each partner's member and each friend joins
+// through the e-mail step and, unless the referral is only attributed,
+// verifies.
+async function insertPartner(
+  fixture: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1] = {},
+) {
+  const member = await submitMemberEmail(
+    fixture.app,
+    membershipInstant,
+    options.email === undefined ? {} : { email: options.email },
+  );
+  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
+  if (options.marketing === true)
+    await fixture.owner.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2,
+        marketing_consent_version = 'v1', marketing_consent_source = 'signup'
+        WHERE id = $1`,
+      values: [member.id, membershipInstant],
+    });
+  return insertPartnerRow(fixture, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
+
+async function insertReferral(
+  fixture: PartnerFixture,
+  referrerId: string,
+  options: Parameters<typeof insertReferralRow>[2] = {},
+) {
+  const friend = await submitMemberEmail(
+    fixture.app,
+    membershipInstant,
+    options.email === undefined ? {} : { email: options.email },
+  );
+  if (options.state !== 'attributed')
+    await verifyFixtureMember(fixture.app, membershipInstant, friend.token);
+  return insertReferralRow(fixture, referrerId, {
+    ...options,
+    referredMember: friend,
+  });
+}
 
 async function withFixture(
   run: (fixture: PartnerFixture) => Promise<void>,
@@ -258,11 +310,14 @@ test("the export's paging: it streams pages of at most 500 rows from one snapsho
     const total = 1_007;
     const at = new Date('2026-11-01T09:00:00.000Z');
     await fixture.owner.execute({
+      // Verified members (item 11): each carries a text SteamID64.
       text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
-          status, created_at, verified_at, referral_code)
+          status, created_at, verified_at, referral_code, steam_id64,
+          email_submitted_at)
         SELECT gen_random_uuid(), 'page' || n || '@example.test',
           'page' || n || '@example.test', 'example.test', 'verified',
-          $1, $1, 'G' || translate(lpad(n::text, 11, '0'), '0123456789', 'ABCDEFGHJK')
+          $1, $1, 'G' || translate(lpad(n::text, 11, '0'), '0123456789', 'ABCDEFGHJK'),
+          '76561198' || lpad(n::text, 9, '0'), $1
         FROM generate_series(1, $2::int) AS n`,
       values: [at, total],
     });

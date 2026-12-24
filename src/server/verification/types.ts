@@ -40,4 +40,5 @@ export interface VerificationCompletionConsumeResult {
   readonly subscriberId: string | null;
   /** The consumed token's id, for `verified` and `already`; otherwise null. */
   readonly tokenId?: string | null;
+  readonly dsrCoSubjectId?: string;
 }

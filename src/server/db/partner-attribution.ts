@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 interface CodeOwner {
@@ -22,7 +26,7 @@ interface RetroactiveEdge extends PartnerWork {
 
 const eligiblePartner = `
   p.status = 'active' AND p.personal_data_purged_at IS NULL
-  AND s.status = 'verified'
+  AND ${isVerifiedMember('s')}
 `;
 
 const partnerCode = `
@@ -36,8 +40,7 @@ const retroactiveEdges = `
   JOIN partner p ON p.subscriber_id = s.id
   ${partnerCode}
   WHERE ${eligiblePartner} AND c.active
-    AND e.partner_id IS NULL AND e.state = 'confirmed' AND e.voided_at IS NULL
-    AND friend.status = 'verified'
+    AND e.partner_id IS NULL AND ${confirmedReferralCredit('e', 'friend')}
     AND EXISTS (
       SELECT 1 FROM audit_log approval
       WHERE approval.subject_type = 'partner' AND approval.action = 'partner.approved'

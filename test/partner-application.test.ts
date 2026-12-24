@@ -57,6 +57,8 @@ import { consumeRateLimit } from '../src/server/ratelimit/consume.ts';
 import { createUnverifiedExpiryJob } from '../src/server/subscriber/expiry.ts';
 import { createFinalReminderJob } from '../src/server/subscriber/final-reminder.ts';
 import { createRecordedPurgeJob } from '../src/server/subscriber/purge-run.ts';
+import { submitMemberEmail } from './helpers/steam-member-fixture.ts';
+import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { createVerificationReminderJob } from '../src/server/subscriber/reminder.ts';
 import type { TurnstileOutcome } from '../src/server/turnstile/verify.ts';
 import {
@@ -710,7 +712,6 @@ test('confirmation creates or links a member: new, existing pending, existing ve
     assert.equal(applied?.status, 'applied');
     assert.notEqual(applied?.applied_at, null);
     assert.deepEqual((await templates(fixture, created!.id)).sort(), [
-      'giveaway_entry_receipt',
       'partner_application_confirm',
       'partner_application_received',
       'welcome',
@@ -719,10 +720,10 @@ test('confirmation creates or links a member: new, existing pending, existing ve
       text: 'SELECT method FROM giveaway_entry WHERE subscriber_id = $1',
       values: [created!.id],
     });
-    assert.equal(entry?.method, 'base');
+    assert.equal(entry, null);
     // A replay is the same success and repeats nothing.
     assert.deepEqual(await confirm(token, 'prefix-a'), { kind: 'confirmed' });
-    assert.equal((await templates(fixture, created!.id)).length, 4);
+    assert.equal((await templates(fixture, created!.id)).length, 3);
     const keys = await fixture.owner.list<{ business_key: string }>(
       {
         text: `SELECT business_key FROM email_send WHERE template LIKE 'partner_%'
@@ -948,6 +949,10 @@ test('the DSR export carries the member’s applications, and erasure clears eve
       }),
       '192.0.2.50',
     );
+    const token = await confirmationToken(fixture, 'dsr@example.test');
+    assert.deepEqual(await confirmation(fixture)(token, 'prefix-dsr'), {
+      kind: 'confirmed',
+    });
     const subject = await subscriberRow(fixture, 'dsr@example.test');
     assert.ok(subject);
     assert.equal(subjectExportTables.partner, 'subscriber_id=$1');
@@ -1274,6 +1279,86 @@ test('a concurrent double submission creates one subscriber, one application and
     await fixture.dispose();
   }
 });
+
+test('repeat partner intake reuses its e-mail-only row', async (t) => {
+  const f = await createFixture();
+  t.after(() => f.dispose());
+  const handler = realHandler(f);
+  const email = 'repeat-intake@example.test';
+  const submit = () =>
+    handler(applicationForm({ email_address: email }), '192.0.2.90');
+  assert.deepEqual(await submit(), { kind: 'accepted' });
+  const row = await f.owner.readOne({
+    text: 'SELECT id, steam_id64 FROM subscriber WHERE email_normalised=$1',
+    values: [email],
+  });
+  assert.ok(row);
+  assert.equal(row.steam_id64, null);
+  assert.deepEqual(await submit(), { kind: 'accepted' });
+  assert.deepEqual(
+    await f.owner.list(
+      {
+        text: 'SELECT id, steam_id64 FROM subscriber WHERE email_normalised=$1',
+        values: [email],
+      },
+      10,
+    ),
+    [row],
+  );
+});
+
+for (const status of ['verified', 'pending'] as const) {
+  test(`partner intake uses its own subscriber when the same address is ${status} on Steam`, async (t) => {
+    const f = await createFixture();
+    t.after(() => f.dispose());
+    const email = 'shared-intake@example.test';
+    const member = await submitMemberEmail(f.app, submittedAt, { email });
+    if (status === 'verified') {
+      const complete = createVerificationCompletionService(f.app, {
+        clock: () => submittedAt,
+      });
+      assert.equal((await complete(member.token)).outcome, 'verified');
+    }
+    const steamRow = () =>
+      f.owner.readOne({
+        text: 'SELECT * FROM subscriber WHERE id=$1',
+        values: [member.id],
+      });
+    const before = await steamRow();
+    assert.equal(before?.status, status);
+    const handler = realHandler(f);
+    assert.deepEqual(
+      await handler(applicationForm({ email_address: email }), '192.0.2.91'),
+      { kind: 'accepted' },
+    );
+    const token = await confirmationToken(f, email);
+    assert.deepEqual(await confirmation(f)(token, 'shared-intake'), {
+      kind: 'confirmed',
+    });
+    assert.deepEqual(await steamRow(), before);
+    const owner = await f.owner.readOne({
+      text: `SELECT s.id, s.steam_id64, s.status, p.subscriber_id, v.subscriber_id AS token_subject
+           FROM partner p
+           JOIN subscriber s ON s.id=p.subscriber_id
+           JOIN verification_token v ON v.id=p.confirmation_token_id
+           WHERE s.email_normalised=$1`,
+      values: [email],
+    });
+    assert.ok(owner);
+    assert.notEqual(owner.id, member.id);
+    assert.equal(owner.steam_id64, null);
+    assert.equal(owner.status, 'verified');
+    assert.equal(owner.token_subject, owner.id);
+    assert.equal((await partnerRows(f, member.id)).length, 0);
+    assert.equal(
+      await f.owner.readOne({
+        text: "SELECT id FROM verification_token WHERE subscriber_id=$1 AND purpose='partner_application'",
+        values: [member.id],
+      }),
+      null,
+    );
+  });
+}
 
 test('partner intake survives restart, retries four times, and purges expired work', async () => {
   const f = await createFixture();

@@ -1,3 +1,4 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 import type { UtmParameters } from '../referral/capture.ts';
 
@@ -8,6 +9,12 @@ export interface VerificationCompletionRepository {
     hasRef: boolean;
   } | null>;
   lockFreshCompletion(): Promise<void>;
+  addressForVerification(tokenHash: Buffer): Promise<{
+    readonly id: string;
+    readonly steam_id64: string | null;
+    readonly status: string;
+    readonly email_normalised: string | null;
+  } | null>;
   markVerified(subscriberId: string, now: Date): Promise<number>;
   promotePendingMarketingConsent(
     subscriberId: string,
@@ -19,6 +26,14 @@ export function createVerificationCompletionRepository(
   database: DatabaseConnection,
 ): VerificationCompletionRepository {
   return {
+    addressForVerification(tokenHash) {
+      return database.readOne({
+        text: `SELECT s.id, s.steam_id64, s.email_normalised, s.status
+          FROM verification_token t JOIN subscriber s ON s.id = t.subscriber_id
+          WHERE t.token_hash = $1 AND t.purpose = 'verify'`,
+        values: [tokenHash],
+      });
+    },
     async sourceFacts(subscriberId) {
       const row = await database.readOne<{
         created_at: Date;
@@ -26,7 +41,7 @@ export function createVerificationCompletionRepository(
         signup_had_ref: boolean;
       }>({
         text: `SELECT created_at, utm, signup_had_ref
-               FROM subscriber WHERE id = $1`,
+               FROM subscriber WHERE id = $1 AND ${isVerifiedMember('subscriber')}`,
         values: [subscriberId],
       });
       return row === null

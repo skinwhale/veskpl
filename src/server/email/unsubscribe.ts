@@ -1,3 +1,5 @@
+import { createSubscriberRepository } from '../db/subscriber.ts';
+import { isVerifiedMember } from '../db/verified-member.ts';
 import { createGiveawayDrawRepository } from '../db/giveaway-draw.ts';
 import { randomUUID } from 'node:crypto';
 
@@ -24,9 +26,19 @@ const subscriberLimit = 5;
 
 export type UnsubscribeAction = 'message_unsubscribe' | 'leave_waitlist';
 export type UnsubscribeOutcome =
-  'accepted' | 'already' | 'invalid' | 'rate_limited';
+  'accepted' | 'already' | 'invalid' | 'unconfirmed' | 'rate_limited';
 
 class RateLimitedError extends Error {}
+
+export async function hasLeaveMember(
+  database: DatabasePool,
+  steamId64: string,
+) {
+  return (
+    (await createSubscriberRepository(database).findSteamMember(steamId64)) !==
+    null
+  );
+}
 
 export function createUnsubscribeService(
   database: DatabasePool,
@@ -45,6 +57,80 @@ export function createUnsubscribeService(
 ) {
   const clock = dependencies.clock ?? (() => new Date());
   return {
+    async leaveWithSession(input: {
+      readonly steamId64: string;
+      readonly ipPrefixHash: string;
+      readonly requestId?: string;
+    }): Promise<UnsubscribeOutcome> {
+      if (input.ipPrefixHash === '') return 'rate_limited';
+      try {
+        const outcome = await withTransaction(database, async (connection) => {
+          const now = clock();
+          const limits = createRateLimitBucketRepository(connection);
+          const threshold = new Date(now.getTime() - windowMs);
+          if (
+            (await limits.consume(
+              `unsubscribe:status:ip:${input.ipPrefixHash}`,
+              now,
+              threshold,
+            )) > 5
+          )
+            return 'rate_limited';
+          await createGiveawayDrawRepository(connection).lockEntryLedger();
+          const person = await createSubscriberRepository(
+            connection,
+          ).findSteamMember(input.steamId64, true);
+          if (person === null) return 'invalid';
+          if (
+            (await limits.consume(
+              `unsubscribe:status:subscriber:${person.id}`,
+              now,
+              threshold,
+            )) > subscriberLimit
+          )
+            return 'rate_limited';
+          if (person.status === 'unsubscribed') return 'already';
+          if (!isVerifiedMember(person) || person.email_normalised === null)
+            return 'unconfirmed';
+          const repository = createUnsubscribeRepository(connection);
+          await repository.withdrawMarketing(person.id, now);
+          await repository.leaveWaitlist(person.id, now);
+          await repository.suppress(
+            person.email_normalised,
+            'member_status',
+            now,
+          );
+          await createAuditService(connection).record({
+            action: 'subscriber.unsubscribed',
+            actor: 'subscriber',
+            detail: { source_template: 'member_status', email_send_id: null },
+            requestId: input.requestId,
+            subjectId: person.id,
+            subjectType: 'subscriber',
+          });
+          return 'accepted';
+        });
+        if (outcome === 'accepted') {
+          try {
+            dependencies.onEffectiveChange?.('member_status');
+          } catch {
+            // Analytics are best-effort after commit.
+          }
+        }
+        return outcome;
+      } catch (error) {
+        await dependencies
+          .onFailure({
+            unsubscribeTokenId: null,
+            emailSendId: null,
+            tokenSha256: '',
+            requestedAction: 'leave_waitlist',
+            occurredAt: clock(),
+          })
+          .catch(() => {});
+        throw error;
+      }
+    },
     async applyById(input: {
       readonly unsubscribeTokenId: string;
       readonly actor: string;

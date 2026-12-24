@@ -41,10 +41,13 @@ import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { emailTokenSecret } from '../src/server/verification/token-derivation.ts';
 import {
   createPartnerFixture,
-  insertMember,
-  insertPartner,
+  insertPartner as insertPartnerRow,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
@@ -54,7 +57,51 @@ const clock = () => now;
 const contract = { date: '2026-11-24', version: 'partner-v1', reference: null };
 const limit = partnerNotificationMailBatchLimit;
 
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
 let fixture: PartnerFixture;
+
+// E4-02 2026-12-24 item 114 (and D-156 step 6 for the invite cases): every
+// member, partner owner and friend is a Steam member who sent the e-mail
+// step (item 82's way in); a pending one stays at the e-mail step, a verified
+// one is verified through the completion service. Marketing consent is the
+// consent the suite's members always started with.
+async function insertMember(
+  f: PartnerFixture,
+  options: {
+    readonly status?: 'pending' | 'verified';
+    readonly marketing?: boolean;
+  } = {},
+): Promise<{ id: string; email: string }> {
+  const member = await submitMemberEmail(f.app, membershipInstant);
+  if (options.status !== 'pending')
+    await verifyFixtureMember(f.app, membershipInstant, member.token);
+  if (options.marketing === true)
+    await f.owner.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2,
+        marketing_consent_version = 'v1', marketing_consent_source = 'signup'
+        WHERE id = $1`,
+      values: [member.id, membershipInstant],
+    });
+  return { id: member.id, email: member.email };
+}
+
+async function insertPartner(
+  f: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1],
+) {
+  if (options?.subscriberId !== undefined) return insertPartnerRow(f, options);
+  const member = await insertMember(f, {
+    ...(options?.marketing === undefined
+      ? {}
+      : { marketing: options.marketing }),
+  });
+  return insertPartnerRow(f, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
 
 before(async () => {
   fixture = await createPartnerFixture('partner-notification-mail');

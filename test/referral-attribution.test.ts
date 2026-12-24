@@ -9,6 +9,7 @@ import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
+import { seedSteamMember } from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -109,9 +110,9 @@ async function insertSubscriber(
   await database.execute({
     text: `
       INSERT INTO subscriber (
-        id, email, email_normalised, email_domain, status, referral_code, verified_at
+        id, email, email_normalised, email_domain, status, referral_code, verified_at, steam_id64
       )
-      VALUES ($1, $2, $3, 'example.test', $4, $5, $6)
+      VALUES ($1, $2, $3, 'example.test', $4, $5, $6, $7)
     `,
     values: [
       id,
@@ -120,10 +121,13 @@ async function insertSubscriber(
       status,
       values.code ?? null,
       status === 'verified' ? new Date('2026-09-12T12:00:00.000Z') : null,
+      String(nextFixtureSteamId++),
     ],
   });
   return id;
 }
+
+let nextFixtureSteamId = 76561198000407000n;
 
 async function edgeCount(
   database: DatabasePool,
@@ -209,31 +213,27 @@ test('self-referral is flagged while the repeat signup remains accepted and has 
       code: 'ABCDEFGHJKMN',
       status: 'verified',
     });
+    const member = await fixture.database.readOne<{ steam_id64: string }>({
+      text: 'SELECT steam_id64 FROM subscriber WHERE id=$1',
+      values: [subscriberId],
+    });
+    assert.ok(member);
+    await createReferralService(fixture.applicationDatabase).attribute(
+      subscriberId,
+      'ABCDEFGHJKMN',
+    );
     const signup = createSignupService(fixture.applicationDatabase, {
       raiseFraudFlag: async () => undefined,
       screenEmailDomain: async () => ({ flags: [] }),
-      attributeReferral: (
-        referredId,
-        code,
-        allowAttribution,
-        _method,
-        connection,
-      ) =>
-        createReferralService(connection).attribute(
-          referredId,
-          code,
-          allowAttribution,
-        ),
-      isReferralEnabled: async () => true,
       async sendVerificationMail() {
         return undefined;
       },
     });
 
     const result = await signup({
+      steamId64: member.steam_id64,
       email: `${subscriberId}@example.test`,
-      referralCode: 'ABCDEFGHJKMN',
-      verificationUrl: (token) => `https://valstara.test/verify?token=${token}`,
+      verificationUrl: (token) => `https://velskins.test/verify?token=${token}`,
     });
 
     assert.equal(result.kind, 'already_verified');
@@ -269,25 +269,30 @@ test('self-referral is flagged while the repeat signup remains accepted and has 
 test('unknown codes and disabled attribution leave a signup unattributed', async () => {
   const fixture = await createDatabaseFixture();
   try {
-    const attributed: string[] = [];
+    const member = await seedSteamMember(
+      fixture.applicationDatabase,
+      new Date('2026-09-12T12:00:00Z'),
+      { ref: 'UNKNWN234567', utm: null },
+    );
+    const referrals = createReferralService(fixture.applicationDatabase);
+    assert.deepEqual(
+      await referrals.attribute(member.id, 'UNKNWN234567', false),
+      { kind: 'unattributed' },
+    );
     const signup = createSignupService(fixture.applicationDatabase, {
       raiseFraudFlag: async () => undefined,
       screenEmailDomain: async () => ({ flags: [] }),
-      attributeReferral: async (_referredId, code) => {
-        attributed.push(code);
-      },
-      isReferralEnabled: async () => false,
       async sendVerificationMail() {
         return undefined;
       },
     });
     const result = await signup({
+      steamId64: member.steam_id64,
       email: 'flag-off@example.test',
-      referralCode: 'UNKNOWNCODE1',
-      verificationUrl: (token) => `https://valstara.test/verify?token=${token}`,
+      verificationUrl: (token) => `https://velskins.test/verify?token=${token}`,
     });
     assert.equal(result.kind, 'created');
-    assert.deepEqual(attributed, []);
+    assert.equal(await edgeCount(fixture.database, member.id), 0);
     const capture = await fixture.database.readOne<{
       id: string;
       signup_had_ref: boolean;

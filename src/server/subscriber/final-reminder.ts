@@ -23,10 +23,10 @@ export function createFinalReminderJob(
             if (
               !(await createSubscriberMaintenanceRepository(
                 connection,
-              ).lockFinalReminderCandidate(row.id))
+              ).lockFinalReminderCandidate(row))
             )
               return false;
-            const businessKey = `verify-reminder-final:${row.id}`;
+            const businessKey = `verify-reminder-final:${row.subscriber_id}${row.submission_suffix}`;
             if (
               await createEmailRepository(connection).findByBusinessKey(
                 businessKey,
@@ -35,10 +35,10 @@ export function createFinalReminderJob(
               return false;
             const token = await createVerificationService(connection, {
               clock,
-            }).issue(row.id, 'verify');
+            }).issue(row.subscriber_id, 'verify');
             return createEmailQueue(database, clock).queue(
               {
-                subscriberId: row.id,
+                subscriberId: row.subscriber_id,
                 businessKey,
                 template: 'verification_reminder',
                 provider: 'resend',
@@ -52,7 +52,7 @@ export function createFinalReminderJob(
       return {
         scanned: rows.length,
         queued,
-        afterId: rows.at(-1)?.id ?? afterId,
+        afterId: rows.at(-1)?.subscriber_id ?? afterId,
       };
     },
   };

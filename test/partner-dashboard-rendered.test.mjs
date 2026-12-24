@@ -28,6 +28,10 @@ import {
 } from './helpers/container-owner.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const executeFile = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -55,21 +59,30 @@ const decode = (value) =>
     .replaceAll('&#39;', "'")
     .replaceAll('&quot;', '"')
     .replaceAll('&amp;', '&');
+async function verifiedMember(email, at) {
+  const now = new Date(at);
+  const pool = createPool(appUrl);
+  try {
+    const member = await submitMemberEmail(pool, now, { email });
+    await verifyFixtureMember(pool, now, member.token);
+    return member.id;
+  } finally {
+    await pool.close();
+  }
+}
+
 async function seedPartner(
   code,
   status,
   { partnerType = 'creator', confirmed = 0 } = {},
 ) {
-  const subscriberId = randomUUID();
   const partnerId = randomUUID();
   const linkId = randomUUID();
   const email = `${code.toLowerCase()}@example.test`;
-  await database.query(
-    `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
-      created_at, verified_at, referral_code)
-     VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-01Z', '2026-11-01Z', $3)`,
-    [subscriberId, email, `M${code}`.slice(0, 12)],
-  );
+  // E4-02 2026-12-24 item 114: the owner and every friend are Steam members
+  // who sent the e-mail step and verified it through the completion service
+  // (item 82's way in); the partner and referral rows follow for them.
+  const subscriberId = await verifiedMember(email, '2026-11-01T00:00:00Z');
   await database.query(
     `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
       submitted_at, applied_at, full_name, country_of_residence, partner_type,
@@ -94,23 +107,11 @@ async function seedPartner(
   }
   // Confirmed, non-voided partner referrals: the dashboard's count.
   for (let index = 0; index < confirmed; index += 1) {
-    const referredId = randomUUID();
     const referred = `f${index}-${email}`;
+    const referredId = await verifiedMember(referred, '2026-11-03T00:00:00Z');
     await database.query(
-      `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
-        created_at, verified_at, referral_code, referred_by_id)
-       VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-03Z',
-        '2026-11-03Z', $3, $4)`,
-      [
-        referredId,
-        referred,
-        `F${String(index)
-          .padStart(2, '0')
-          .replace(/\d/gu, (digit) =>
-            'ABCDEFGHJK'.charAt(Number(digit)),
-          )}${code}`.slice(0, 12),
-        subscriberId,
-      ],
+      'UPDATE subscriber SET referred_by_id = $2 WHERE id = $1',
+      [referredId, subscriberId],
     );
     await database.query(
       `INSERT INTO referral_edge (id, referrer_id, referred_id, state, created_at, confirmed_at, partner_id, signup_confirmed_count)

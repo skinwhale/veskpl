@@ -1,4 +1,4 @@
-import { signupCopy, signupFormCopy } from './signup.ts';
+import { signupCopy, signupFormCopy } from './join.ts';
 
 // E11.7-05: the partner programme's customer-visible copy. Partner-facing copy
 // is sentence case, with no exclamation marks, and never uses the brief's

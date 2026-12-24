@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { signupCopy } from '../src/copy/signup.ts';
+import { signupCopy } from '../src/copy/join.ts';
 import {
   createSignupRoute,
   type SignupRouteDependencies,
@@ -14,6 +14,10 @@ import {
   signupAdmission,
 } from '../src/server/ratelimit/admission.ts';
 import type { SignupOutcome } from '../src/server/subscriber/signup.ts';
+import {
+  signedInMember,
+  signupFixtureSession,
+} from './helpers/steam-member-fixture.ts';
 
 // E12-06: the signup waiting room (founder decision 2026-12-11). The gate is
 // driven by a fake timer, so a test decides exactly when a wait runs out.
@@ -198,12 +202,19 @@ test('turned-away requests are logged at most once a minute, with only a count',
   );
 });
 
+const pendingMember = {
+  ...signedInMember,
+  status: 'pending',
+  email: 'person@example.test',
+} as const;
+
 function makeRequest(extra: Record<string, string> = {}): Request {
-  return new Request('http://valstara.test/api/signup', {
+  return new Request('http://velskins.test/api/signup', {
     method: 'POST',
     body: new URLSearchParams({
       email: 'person@example.test',
       turnstile_token: 'valid-token',
+      csrf: signupFixtureSession.csrf,
       ...extra,
     }),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -223,11 +234,12 @@ function deps(
     consumeIpRateLimit: async () => 'ok',
     signup: async (): Promise<SignupOutcome> => ({
       kind: 'created',
-      subscriber: { created: true, id: 'subscriber-id', status: 'pending' },
+      subscriber: pendingMember,
     }),
     flagChallengeTimeout: async () => undefined,
     ipPrefixPepper: 'signup-admission-test-pepper',
-    verifyReferralCapture: () => null,
+    resolveSession: async () => signupFixtureSession,
+    findMember: async () => signedInMember,
     monotonicClock: () => 500,
     sleep: async () => undefined,
     ...overrides,
@@ -281,7 +293,7 @@ test('an admitted signup frees its slot before the response floor, and on every 
         events.push('signup');
         return {
           kind: 'created',
-          subscriber: { created: true, id: 'id', status: 'pending' },
+          subscriber: pendingMember,
         };
       },
       monotonicClock: (() => {
@@ -337,7 +349,7 @@ test('through the route, no more signups work at once than the gate allows, and 
         inFlight -= 1;
         return {
           kind: 'created',
-          subscriber: { created: true, id: 'id', status: 'pending' },
+          subscriber: pendingMember,
         };
       },
     }),

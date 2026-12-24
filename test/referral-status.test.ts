@@ -8,6 +8,10 @@ import { createFlagService } from '../src/server/flags/service.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { computeReferralStatus } from '../src/server/referral/status.ts';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -63,23 +67,18 @@ async function insertSubscriber(
   status: 'pending' | 'verified',
   referralCode = 'ABCDEF234567',
 ): Promise<string> {
-  const id = randomUUID();
+  // E4-02: a member signs in with Steam, sends the e-mail step and, when
+  // verified, confirms it; the stored count and code are then set as before.
+  const member = await submitMemberEmail(database, now);
+  if (status === 'pending') return member.id;
+  await verifyFixtureMember(database, now, member.token);
   await database.execute({
-    text: `
-      INSERT INTO subscriber (
-        id, email, email_normalised, email_domain, status, referral_code,
-        confirmed_referrals, verified_at) VALUES ($1, $2, $2, 'example.test', $3, $4, $5, $6)
-    `,
-    values: [
-      id,
-      `${id}@example.test`,
-      status,
-      status === 'verified' ? referralCode : null,
-      status === 'verified' ? 12 : 0,
-      status === 'verified' ? now : null,
-    ],
+    text: `UPDATE subscriber
+           SET referral_code = $2, confirmed_referrals = 12, verified_at = $3
+           WHERE id = $1`,
+    values: [member.id, referralCode, now],
   });
-  return id;
+  return member.id;
 }
 
 test('the shared computation preserves the exact count', () => {

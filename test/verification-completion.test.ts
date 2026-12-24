@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 
+import { openAdminExportSnapshot } from '../src/server/db/admin-export.ts';
+import { createGiveawayEntryRepository } from '../src/server/db/giveaway-entry.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import { createRankingRepository } from '../src/server/db/ranking.ts';
+import { createReferralRepository } from '../src/server/db/referral.ts';
+import { createWeeklyCampaignRepository } from '../src/server/db/weekly-campaign.ts';
 import { createStrandedReferralReconciliationJob } from '../src/server/referral/reconcile-stranded.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { sourceBucket } from '../src/server/analytics/funnel.ts';
@@ -15,6 +20,7 @@ import {
   type StartedAppServer,
 } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { seedSteamMember } from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -90,14 +96,28 @@ test('the application role completes verification and replay through the E3 tran
       fixture.applicationDatabase,
       { clock: () => now },
     );
+    const welcomeKeys = async () =>
+      (
+        await fixture.database.list<{ business_key: string }>(
+          {
+            text: "SELECT business_key FROM email_send WHERE subscriber_id = $1 AND template = 'welcome'",
+            values: [subscriberId],
+          },
+          2,
+        )
+      ).map(({ business_key }) => business_key);
+    assert.deepEqual(await welcomeKeys(), []);
     assert.equal(
       (await complete(tokenValue('application-role-completion-token'))).outcome,
       'verified',
     );
+    const welcome = await welcomeKeys();
+    assert.equal(welcome.length, 1);
     assert.equal(
       (await complete(tokenValue('application-role-completion-token'))).outcome,
       'already',
     );
+    assert.deepEqual(await welcomeKeys(), welcome);
 
     const subscriber = await fixture.database.readOne<{
       status: string;
@@ -108,6 +128,33 @@ test('the application role completes verification and replay through the E3 tran
     });
     assert.equal(subscriber?.status, 'verified');
     assert.notEqual(subscriber?.verified_at, null);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('expired, unknown and empty verification links leave the member pending', async () => {
+  const fixture = await createDatabaseFixture();
+  try {
+    const id = await insertSubscriber(fixture.database, 'pending');
+    const token = tokenValue('expired-completion-token');
+    await seedVerificationToken(fixture.database, id, token);
+    const expiresAt = new Date('2026-09-15T12:00:00.000Z');
+    const complete = createVerificationCompletionService(
+      fixture.applicationDatabase,
+      { clock: () => expiresAt },
+    );
+    assert.equal((await complete(token)).outcome, 'expired');
+    assert.equal(
+      (await complete('no-such-verification-token')).outcome,
+      'invalid',
+    );
+    assert.equal((await complete('')).outcome, 'invalid');
+    const row = await fixture.database.readOne({
+      text: 'SELECT s.status, t.consumed_at FROM subscriber s JOIN verification_token t ON s.id=t.subscriber_id WHERE s.id=$1',
+      values: [id],
+    });
+    assert.deepEqual(row, { status: 'pending', consumed_at: null });
   } finally {
     await fixture.dispose();
   }
@@ -192,9 +239,6 @@ test('submit, verify and refer reconstruct from server transition events alone',
         assert.ok(token);
         tokens.push(token);
       },
-      attributeReferral: (id, code, allowed, _method, connection) =>
-        createReferralService(connection).attribute(id, code, allowed),
-      isReferralEnabled: async () => true,
       onCreated: ({ utm, hasValidRef, marketingOptIn }) =>
         events.push({
           name: 'signup_submitted',
@@ -206,14 +250,27 @@ test('submit, verify and refer reconstruct from server transition events alone',
         }),
     });
     const verificationUrl = (token: string) =>
-      `https://valstara.test/verify?token=${token}`;
+      `https://velskins.test/verify?token=${token}`;
 
+    const direct = await seedSteamMember(fixture.applicationDatabase, now);
     assert.equal(
-      (await signup({ email: 'referrer@example.test', verificationUrl })).kind,
+      (
+        await signup({
+          steamId64: direct.steam_id64,
+          email: 'referrer@example.test',
+          verificationUrl,
+        })
+      ).kind,
       'created',
     );
     assert.equal(
-      (await signup({ email: 'referrer@example.test', verificationUrl })).kind,
+      (
+        await signup({
+          steamId64: direct.steam_id64,
+          email: 'referrer@example.test',
+          verificationUrl,
+        })
+      ).kind,
       'existing',
     );
     await fixture.database.execute({
@@ -230,11 +287,16 @@ test('submit, verify and refer reconstruct from server transition events alone',
     await postVerification(tokens[0]!);
     await waitForEventCount(2);
 
+    const referred = await seedSteamMember(fixture.applicationDatabase, now, {
+      ref: referrer.referral_code,
+      utm: null,
+    });
+    await seedAttributedEdge(fixture.database, direct.id, referred.id);
     assert.equal(
       (
         await signup({
           email: 'referred@example.test',
-          referralCode: referrer.referral_code,
+          steamId64: referred.steam_id64,
           verificationUrl,
         })
       ).kind,
@@ -294,8 +356,25 @@ test('submit, verify and refer reconstruct from server transition events alone',
 async function insertSubscriber(
   database: DatabasePool,
   status: 'pending' | 'verified',
+  emailOnly = false,
 ): Promise<string> {
   const id = randomUUID();
+  const member = emailOnly ? null : await seedSteamMember(database, now);
+  if (member !== null) {
+    await database.execute({
+      text: `UPDATE subscriber SET email = $2, email_normalised = $2,
+        email_domain = 'example.test', status = 'pending', email_submitted_at = $3,
+        admission_age_policy = '18_plus' WHERE id = $1`,
+      values: [member.id, `${id}@example.test`, now],
+    });
+    if (status === 'verified') {
+      await database.execute({
+        text: "UPDATE subscriber SET status = 'verified', verified_at = $2 WHERE id = $1",
+        values: [member.id, now],
+      });
+    }
+    return member.id;
+  }
   await database.execute({
     text: `
       INSERT INTO subscriber (
@@ -387,7 +466,6 @@ test('verification commits the referral completion together', async () => {
       result.referralCode ?? '',
       /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$/u,
     );
-    assert.notEqual(result.statusToken, null);
 
     const edge = await fixture.database.readOne<{
       state: string;
@@ -406,6 +484,127 @@ test('verification commits the referral completion together', async () => {
     assert.deepEqual(referrer, {
       confirmed_referrals: 3,
     });
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('I1: neither a confirmed mailbox without Steam nor Steam without a confirmed mailbox earns referral credit', async () => {
+  const fixture = await createDatabaseFixture();
+  try {
+    const attributedReferrer = await insertSubscriber(
+      fixture.database,
+      'verified',
+    );
+    const confirmedReferrer = await insertSubscriber(
+      fixture.database,
+      'verified',
+    );
+    const emailOnly = await insertSubscriber(fixture.database, 'pending', true);
+    const steamOnly = await seedSteamMember(fixture.database, now);
+    for (const friend of [emailOnly, steamOnly.id]) {
+      await seedAttributedEdge(fixture.database, attributedReferrer, friend);
+    }
+    const token = tokenValue('email-only-i1-verification');
+    await seedVerificationToken(fixture.database, emailOnly, token);
+    const complete = createVerificationCompletionService(
+      fixture.applicationDatabase,
+      { clock: () => now },
+    );
+    assert.equal((await complete(token)).outcome, 'verified');
+    assert.equal(
+      await createStrandedReferralReconciliationJob(
+        fixture.applicationDatabase,
+        {
+          clock: () => now,
+        },
+      ).run(10),
+      0,
+    );
+    assert.deepEqual(
+      await fixture.database.list(
+        {
+          text: 'SELECT state FROM referral_edge WHERE referrer_id = $1',
+          values: [attributedReferrer],
+        },
+        3,
+      ),
+      [{ state: 'attributed' }, { state: 'attributed' }],
+    );
+
+    const emailOnlyWithCredit = await insertSubscriber(
+      fixture.database,
+      'verified',
+      true,
+    );
+    const steamOnlyWithCredit = await seedSteamMember(fixture.database, now);
+    for (const friend of [emailOnlyWithCredit, steamOnlyWithCredit.id]) {
+      await fixture.database.execute({
+        text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, confirmed_at)
+          VALUES ($1, $2, $3, 'confirmed', $4)`,
+        values: [randomUUID(), confirmedReferrer, friend, now],
+      });
+    }
+    const repository = createReferralRepository(fixture.applicationDatabase);
+    assert.equal(await repository.countConfirmedEdges(confirmedReferrer), 0);
+    await fixture.database.execute({
+      text: 'UPDATE subscriber SET confirmed_referrals = 2 WHERE id = $1',
+      values: [confirmedReferrer],
+    });
+    assert.equal(
+      await repository.recomputeReferralCounter(confirmedReferrer),
+      true,
+    );
+    assert.deepEqual(
+      await fixture.database.readOne({
+        text: 'SELECT confirmed_referrals FROM subscriber WHERE id = $1',
+        values: [confirmedReferrer],
+      }),
+      { confirmed_referrals: 0 },
+    );
+
+    const verifiedIds = [attributedReferrer, confirmedReferrer].sort();
+    await fixture.database.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2,
+        marketing_consent_version = 'v1', marketing_consent_source = 'signup'
+        WHERE id = ANY($1::uuid[])`,
+      values: [[...verifiedIds, emailOnly, emailOnlyWithCredit], now],
+    });
+    const ranking = createRankingRepository(fixture.applicationDatabase);
+    const weekly = createWeeklyCampaignRepository(fixture.applicationDatabase);
+    const giveaway = createGiveawayEntryRepository(fixture.applicationDatabase);
+    assert.deepEqual(
+      (await ranking.listLeaderboardCandidates(10))
+        .map((member) => member.subscriber_id)
+        .sort(),
+      verifiedIds,
+    );
+    assert.deepEqual(
+      (await weekly.eligible('2026-W37', 10)).map(({ id }) => id),
+      verifiedIds,
+    );
+    assert.deepEqual(
+      (
+        await giveaway.missingEntitlements(
+          new Date('2026-09-08T00:00:00Z'),
+          new Date('2026-09-09T00:00:00Z'),
+          10,
+        )
+      )
+        .map(({ method, subscriberId }) => ({ method, subscriberId }))
+        .sort((a, b) => a.subscriberId.localeCompare(b.subscriberId)),
+      verifiedIds.map((subscriberId) => ({ method: 'base', subscriberId })),
+    );
+    const snapshot = await openAdminExportSnapshot(fixture.applicationDatabase);
+    try {
+      assert.equal(snapshot.rowCount, 2);
+      assert.deepEqual(
+        (await snapshot.page(null, 10)).map(({ id }) => id),
+        verifiedIds,
+      );
+    } finally {
+      await snapshot.close();
+    }
   } finally {
     await fixture.dispose();
   }

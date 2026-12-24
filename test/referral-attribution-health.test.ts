@@ -18,6 +18,11 @@ import {
   runReferralAttributionCheck,
 } from '../src/server/referral/attribution-health.ts';
 
+import {
+  seedSteamMember,
+  signupFixtureSession,
+} from './helpers/steam-member-fixture.ts';
+
 const measuredAt = new Date('2026-10-06T12:00:00.000Z');
 const configuration: ReferralAttributionConfiguration = {
   baselineDays: 7,
@@ -171,7 +176,6 @@ test('real database attribution health counts edge rows, not signup ref hints', 
     }
     const result = await createReferralService(applicationDatabase, {
       attributionConfiguration: { ...configuration, minimumSignups: 1 },
-      isReferralEnabled: async () => true,
       clock: () => measuredAt,
     }).attributionHealth();
     assert.deepEqual(result.current, { signups: 2, attributed: 1, share: 0.5 });
@@ -183,8 +187,8 @@ test('real database attribution health counts edge rows, not signup ref hints', 
     assert.equal(result.state, 'healthy');
     assert.doesNotMatch(JSON.stringify(result), new RegExp(referrer, 'u'));
 
-    // The same server-side capture and route path used by ?ref= must write
-    // an edge. This catches a broken handoff between signing and attribution.
+    // The e-mail step preserves the existing aggregate even when a caller
+    // submits a valid signed capture with the form.
     await database.execute({
       text: `UPDATE subscriber SET status = 'verified', referral_code = $2,
         verified_at = $3 WHERE id = $1`,
@@ -194,34 +198,26 @@ test('real database attribution health counts edge rows, not signup ref hints', 
       clock: () => measuredAt,
     });
     const signed = capture.signRef(
-      capture.capture(new URL('https://valstara.test/?ref=ABCDEFGHJKMN')),
+      capture.capture(new URL('https://velskins.test/?ref=ABCDEFGHJKMN')),
     );
     assert.equal(capture.verifyRef(signed)?.ref, 'ABCDEFGHJKMN');
+    const member = await seedSteamMember(applicationDatabase, measuredAt);
     const signup = createSignupService(applicationDatabase, {
       clock: () => measuredAt,
-      isReferralEnabled: async () => true,
       raiseFraudFlag: async () => undefined,
       screenEmailDomain: async () => ({ flags: [] }),
       sendVerificationMail: async () => undefined,
-      attributeReferral: (
-        referredId,
-        code,
-        allowAttribution,
-        _method,
-        connection,
-      ) =>
-        createReferralService(connection).attribute(
-          referredId,
-          code,
-          allowAttribution,
-        ),
     });
     const route = createSignupRoute({
       isSignupEnabled: async () => true,
       verifyTurnstile: async () => 'verified',
       consumeIpRateLimit: async () => 'ok',
       signup,
-      verifyReferralCapture: (value) => capture.verifyRef(value),
+      resolveSession: async () => ({
+        ...signupFixtureSession,
+        steamId64: member.steam_id64,
+      }),
+      findMember: async () => member,
       flagChallengeTimeout: async () => undefined,
       ipPrefixPepper: 'e10-05-prefix-pepper',
       clock: () => measuredAt,
@@ -230,12 +226,13 @@ test('real database attribution health counts edge rows, not signup ref hints', 
     });
     const response = await route({
       clientAddress: '203.0.113.10',
-      request: new Request('https://valstara.test/api/signup', {
+      request: new Request('https://velskins.test/api/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           email: 'from-ref@example.test',
           turnstile_token: 'verified',
+          csrf: signupFixtureSession.csrf,
           referral_capture: signed,
         }),
       }),
@@ -244,11 +241,17 @@ test('real database attribution health counts edge rows, not signup ref hints', 
     const edge = await database.readOne<{ count: string }>({
       text: `SELECT COUNT(*)::text AS count FROM referral_edge e
         JOIN subscriber s ON s.id = e.referred_id
-        WHERE s.email_normalised = 'from-ref@example.test'
-          AND e.referrer_id = $1`,
-      values: [referrer],
+        WHERE s.id = $1`,
+      values: [member.id],
     });
-    assert.equal(edge?.count, '1');
+    assert.equal(edge?.count, '0');
+    assert.deepEqual(
+      await createReferralService(applicationDatabase, {
+        attributionConfiguration: { ...configuration, minimumSignups: 1 },
+        clock: () => measuredAt,
+      }).attributionHealth(),
+      result,
+    );
 
     await database.execute({
       text: `INSERT INTO campaign_flag (key, enabled, updated_by)

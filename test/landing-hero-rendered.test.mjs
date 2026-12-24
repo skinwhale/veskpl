@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Buffer } from 'node:buffer';
-import { fileURLToPath, URLSearchParams } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
 
 import { landingCopy } from '../src/copy/landing.ts';
-import { signupFormCopy } from '../src/copy/signup.ts';
+import { signupFormCopy } from '../src/copy/join.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
 import { entranceEnded } from './helpers/motion.mjs';
@@ -49,7 +49,8 @@ let browserServerError;
 let giveawayOpenPage;
 let signupsPausedPage;
 let referralsOffPage;
-let referralsOnPage;
+let defaultPage;
+let referredPages;
 
 async function startBrowserServer() {
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -148,22 +149,30 @@ before(async () => {
   // rows; the browser then loads that HTML at this app's origin, so its
   // stylesheets and island come from the same build.
   const referralsOff = { key: 'referral.enabled', enabled: false };
-  [giveawayOpenPage, signupsPausedPage, referralsOffPage, referralsOnPage] = [
-    (
-      await renderLanding({
-        flags: [{ key: 'giveaway.open', enabled: true }, referralsOff],
-      })
-    ).body,
-    (
-      await renderLanding({
-        flags: [{ key: 'signup.enabled', enabled: false }],
-      })
-    ).body,
-    (await renderLanding({ flags: [referralsOff] })).body,
-    (await renderLanding()).body,
-  ];
-  // No reachable database: every flag falls back to its registered default
-  // (signup on, giveaway off).
+  const signupOn = { key: 'signup.enabled', enabled: true };
+  const referralPaths = ['/?ref=MAYA', '/?ref=OTHER'];
+  const [defaultLanding, ...referredLandings] = await renderLanding({
+    signedIn: true,
+    flags: [signupOn],
+    paths: ['/', ...referralPaths],
+  });
+  defaultPage = defaultLanding;
+  referredPages = new Map(
+    referralPaths.map((path, index) => [path, referredLandings[index]]),
+  );
+  giveawayOpenPage = await renderLanding({
+    signedIn: true,
+    flags: [signupOn, { key: 'giveaway.open', enabled: true }, referralsOff],
+  });
+  signupsPausedPage = await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: false }],
+  });
+  referralsOffPage = await renderLanding({
+    signedIn: true,
+    flags: [signupOn, referralsOff],
+  });
+  // The browser's app serves the fixture's assets without a database or session.
   app = await startAppServer({
     label: 'Landing hero test',
     env: () => ({
@@ -207,12 +216,35 @@ after(async () => {
   await app?.stop();
 });
 
-// Opens the landing page, or a flag variant's HTML served at the app origin.
+// The browser uses the app's origin and assets. The fixture fetch has already
+// authenticated the HTML, so the browser needs no session cookie.
+async function serveHero(context, landingForPath) {
+  await context.route(`${browserOrigin}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/') {
+      return route.fulfill({
+        body: landingForPath(`${url.pathname}${url.search}`).body,
+        contentType: 'text/html; charset=utf-8',
+      });
+    }
+    if (route.request().method() !== 'GET')
+      return route.fulfill({ status: 204 });
+    const response = await globalThis.fetch(
+      `${hostOrigin}${url.pathname}${url.search}`,
+    );
+    return route.fulfill({
+      status: response.status,
+      contentType: response.headers.get('content-type') ?? undefined,
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+}
+
 async function openHero({
   width,
   height = 900,
   colorScheme = 'light',
-  html,
+  html = defaultPage,
   reducedMotion,
 }) {
   const context = await browser.newContext({
@@ -223,29 +255,7 @@ async function openHero({
   await context.route('https://challenges.cloudflare.com/**', (route) =>
     route.abort(),
   );
-  if (html !== undefined) {
-    // A document fulfilled by the test cannot load unrouted subresources in
-    // the connected browser, so its same-origin requests are answered from
-    // the running app server (as openRoute does for the built 500 page).
-    await context.route(`${browserOrigin}/**`, async (route) => {
-      const url = new URL(route.request().url());
-      if (url.pathname === '/')
-        return route.fulfill({
-          body: html,
-          contentType: 'text/html; charset=utf-8',
-        });
-      if (route.request().method() !== 'GET')
-        return route.fulfill({ status: 204 });
-      const response = await globalThis.fetch(
-        `${hostOrigin}${url.pathname}${url.search}`,
-      );
-      return route.fulfill({
-        status: response.status,
-        contentType: response.headers.get('content-type') ?? undefined,
-        body: Buffer.from(await response.arrayBuffer()),
-      });
-    });
-  }
+  await serveHero(context, () => html);
   const page = await context.newPage();
   await page.goto(browserOrigin);
   await page.evaluate(() => globalThis.document.fonts.ready);
@@ -295,13 +305,12 @@ function measureHero(page) {
       container: pick('#join [data-design-container]'),
       h1: pick('#landing-title'),
       h1Style: style('#landing-title'),
-      form: pick('#join valstara-signup-form'),
-      card: pick('#join valstara-signup-form form'),
+      form: pick('#join velskins-join-block'),
+      card: pick('#join form[action="/api/signup"]'),
       input: pick('#signup-email'),
       submit: pick('#join [data-submit]'),
       submitStyle: style('#join [data-submit]'),
       micro: pick('#join form > .signup-age'),
-      consent: pick('#join .signup-marketing'),
       note: pick('.landing-hero__note'),
       noteStyle: style('.landing-hero__note'),
     };
@@ -449,6 +458,7 @@ test('the Turnstile slot sits 12px under the button only while Cloudflare shows 
           contentType: 'text/javascript',
         }),
       );
+      await serveHero(context, () => defaultPage);
       const page = await context.newPage();
       await page.goto(browserOrigin);
       const slot = () =>
@@ -516,6 +526,7 @@ test('the open Turnstile widget fits the form card at every design width', async
     await context.route('https://challenges.cloudflare.com/**', (route) =>
       route.fulfill({ body: turnstileStandIn, contentType: 'text/javascript' }),
     );
+    await serveHero(context, () => defaultPage);
     const page = await context.newPage();
     await page.goto(browserOrigin);
     await page.locator('#signup-email').fill('a');
@@ -583,7 +594,7 @@ test('the giveaway line stands under the button with the giveaway open, and no a
     assert.equal(await link.textContent(), signupFormCopy.giveawayRulesLink);
     const order = await open.page.evaluate(() => {
       const form = globalThis.document.querySelector(
-        '#join valstara-signup-form form',
+        '#join form[action="/api/signup"]',
       );
       const at = (selector) =>
         form.querySelector(selector).getBoundingClientRect().top;
@@ -608,7 +619,10 @@ test('with signups paused the panel replaces the form, and no closing form shows
       height: width === 1440 ? 900 : 844,
       html: signupsPausedPage,
     });
-    assert.equal(await page.locator('#join valstara-signup-form').count(), 0);
+    assert.equal(
+      await page.locator('#join form[action="/api/signup"]').count(),
+      0,
+    );
     assert.equal(await page.locator('input[name="email"]').count(), 0);
     assert.equal(await page.locator('.landing-facts').count(), 0);
     assert.equal(
@@ -688,7 +702,7 @@ async function heroAxeViolations(page) {
 
 test('the hero and its flag variants pass WCAG axe in both themes', async () => {
   for (const [variant, html] of [
-    ['default', undefined],
+    ['default', defaultPage],
     ['giveaway open', giveawayOpenPage],
     ['signups paused', signupsPausedPage],
   ]) {
@@ -727,31 +741,15 @@ function measureTextColumn(page) {
         rect.height,
       ];
     };
-    // The tokens as this theme resolves them, through a probe element.
-    const probe = document.createElement('div');
-    document.body.append(probe);
-    const resolve = (property, value) => {
-      probe.style.setProperty(property, value);
-      return getComputedStyle(probe).getPropertyValue(property);
-    };
-    const tokens = {
-      midnight: resolve('color', 'var(--ink-900)'),
-      shadowMock: resolve('box-shadow', 'var(--shadow-mock)'),
-      focusOutline: resolve(
-        'outline',
-        'var(--focus-width) solid var(--crimson-rose-400)',
-      ),
-    };
-    probe.remove();
     const form = getComputedStyle(
-      document.querySelector('#join valstara-signup-form form'),
+      document.querySelector('#join form[action="/api/signup"]'),
     );
     return {
       top:
         base.top -
         document.querySelector('body > header').getBoundingClientRect().bottom,
       h1: box('#landing-title'),
-      form: box('#join valstara-signup-form form'),
+      form: box('#join form[action="/api/signup"]'),
       input: box('#signup-email'),
       button: box('#join [data-submit]'),
       consent: box('#join label.signup-marketing'),
@@ -764,7 +762,6 @@ function measureTextColumn(page) {
           .textWrapStyle,
         heroAlign: getComputedStyle(document.querySelector('#join')).textAlign,
       },
-      tokens,
       scrollWidth: document.documentElement.scrollWidth,
     };
   });
@@ -792,167 +789,20 @@ test('the form stands on the hero ground, in both themes', async () => {
   }
 });
 
-test('the enabled referral disclosure fits the hero collapsed and expanded at all five canvas widths in both themes', async () => {
-  for (const colorScheme of themes) {
-    for (const width of heroWidths) {
-      const options = { width, colorScheme, reducedMotion: 'reduce' };
-      const off = await openHero({ ...options, html: referralsOffPage });
-      const baseline = await measureHero(off.page);
-      await off.context.close();
-      const { context, page } = await openHero({
-        ...options,
-        html: referralsOnPage,
-      });
-      try {
-        const summary = page.locator('#join .signup-referral > summary');
-        const disclosure = page.locator('#join .signup-referral');
-        const field = page.getByRole('textbox', {
-          name: signupFormCopy.referralLabel,
-          exact: true,
-        });
-        await page.addScriptTag({ content: axe.source });
-
-        for (const expanded of [false, true]) {
-          const where = `${width}px, ${colorScheme}, ${expanded ? 'expanded' : 'collapsed'}`;
-          const column = await measureTextColumn(page);
-          const hero = await measureHero(page);
-          const box = await summary.boundingBox();
-          const scroll = await page.evaluate(() => globalThis.scrollY);
-          // --space-1, --tap-min, then (when open) --space-1 + the
-          // Field label's --leading-1, --space-1 and --control-height.
-          const extra = 8 + 44 + (expanded ? 8 + 20 + 8 + 48 : 0);
-          // S-02 (founder, 2026-12-08): the note no longer names the
-          // referral way in, but the early-access banner above the header
-          // does; below 64rem it is in flow, so a longer banner moves the
-          // whole hero down by its extra lines.
-          const bannerShift = hero.hero.top - baseline.hero.top;
-          near(
-            hero.card.height,
-            baseline.card.height + extra,
-            `form height, ${where}`,
-          );
-          near(box.x, hero.card.left, `summary alignment, ${where}`);
-          near(box.width, hero.card.width, `summary width, ${where}`);
-          near(box.height, 44, `summary target, ${where}`);
-          near(
-            box.y + scroll - hero.consent.bottom,
-            8,
-            `space below the marketing field, ${where}`,
-          );
-          const last = expanded ? await field.boundingBox() : box;
-          near(
-            hero.card.bottom - last.y - last.height - scroll,
-            0,
-            `the form ends at its last control, ${where}`,
-          );
-          near(hero.card.width, baseline.card.width, `form width, ${where}`);
-          near(
-            hero.note.top,
-            baseline.note.top + bannerShift,
-            `note position, ${where}`,
-          );
-          assert.ok(
-            column.scrollWidth <= width,
-            `no horizontal overflow, ${where}`,
-          );
-          if (expanded) {
-            const label = await page
-              .locator('label[for="signup-referral"]')
-              .boundingBox();
-            const input = await field.boundingBox();
-            near(label.x, box.x, `label alignment, ${where}`);
-            near(
-              label.y - box.y - box.height,
-              8,
-              `space above label, ${where}`,
-            );
-            near(input.x, box.x, `input alignment, ${where}`);
-            near(input.width, box.width, `input width, ${where}`);
-            near(
-              input.y - label.y - label.height,
-              8,
-              `spacing inside Field, ${where}`,
-            );
-            near(input.height, 48, `input target, ${where}`);
-          } else {
-            assert.equal(
-              await field.count(),
-              0,
-              `collapsed field excluded, ${where}`,
-            );
-          }
-          assert.deepEqual(await checkRegionLayout(page, ['#join']), [], where);
-          assert.deepEqual(await heroAxeViolations(page), [], where);
-
-          await page.locator('#signup-marketing').focus();
-          await page.keyboard.press('Tab');
-          assert.equal(
-            await summary.evaluate((node) => node.matches(':focus-visible')),
-            true,
-            where,
-          );
-          assert.equal(
-            await summary.evaluate(
-              (node) => globalThis.getComputedStyle(node).outline,
-            ),
-            column.tokens.focusOutline,
-            `visible summary focus outline, ${where}`,
-          );
-          await page.keyboard.press(expanded ? 'Space' : 'Enter');
-          assert.equal(
-            await disclosure.evaluate((node) => node.open),
-            !expanded,
-            where,
-          );
-          if (!expanded) {
-            await page.keyboard.press('Tab');
-            assert.equal(
-              await field.evaluate((node) => node.matches(':focus-visible')),
-              true,
-              where,
-            );
-            assert.notEqual(
-              await field.evaluate(
-                (node) => globalThis.getComputedStyle(node).boxShadow,
-              ),
-              'none',
-              where,
-            );
-            await page.keyboard.press('Shift+Tab');
-            assert.equal(
-              await summary.evaluate((node) => node.matches(':focus-visible')),
-              true,
-              where,
-            );
-          }
-        }
-      } finally {
-        await context.close();
-      }
-    }
-  }
-});
-
-test('the cached hero prefills each request and the no-JS native POST reaches the real Turnstile rejection', async () => {
+test('the cached hero sets no cookie on each request and, with JavaScript off, shows the security-check notice', async () => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   try {
     await context.route('https://challenges.cloudflare.com/**', (route) =>
       route.abort(),
     );
+    await serveHero(context, (path) => referredPages.get(path));
     const page = await context.newPage();
     for (const code of ['MAYA', 'OTHER']) {
-      const landing = await page.goto(`${browserOrigin}/?ref=${code}`);
+      const path = `/?ref=${code}`;
+      const landing = await page.goto(`${browserOrigin}${path}`);
       assert.ok(landing?.ok());
-      assert.equal((await landing.allHeaders())['set-cookie'], undefined);
-      assert.equal(
-        await page.locator('#join input[name="referral_prefill"]').inputValue(),
-        code,
-      );
-      assert.equal(await page.locator('#signup-referral').inputValue(), code);
-      assert.equal(
-        await page.locator('#join .signup-referral').getAttribute('open'),
-        null,
-      );
+      // Read the app's original header before serving the HTML without cookies.
+      assert.equal(referredPages.get(path).setCookie ?? undefined, undefined);
     }
     const notice = page.locator('#join noscript > .signup-notice');
     assert.equal(await notice.isVisible(), true);
@@ -961,33 +811,8 @@ test('the cached hero prefills each request and the no-JS native POST reaches th
       signupFormCopy.javaScriptRequired,
     );
     assert.equal(await page.locator('[data-dock]').isHidden(), true);
-    // The form's CSS entrance moves the disclosure even with JavaScript off.
     await page.evaluate(() => globalThis.document.fonts.ready);
     await entranceEnded(page);
-    await page
-      .locator('#join')
-      .getByText(signupFormCopy.referralToggle, { exact: true })
-      .click();
-    await page
-      .locator('#join')
-      .getByLabel(signupFormCopy.referralLabel, { exact: true })
-      .fill('TYPED');
-    await page.locator('#signup-email').fill('no-script@example.test');
-    const [response] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.url() === `${browserOrigin}/api/signup` &&
-          response.request().method() === 'POST',
-      ),
-      page.locator('#join [data-submit]').click(),
-    ]);
-    const submitted = new URLSearchParams(response.request().postData());
-    assert.equal(submitted.get('referral_code'), 'TYPED');
-    assert.equal(submitted.get('referral_prefill'), 'OTHER');
-    assert.ok(submitted.get('referral_capture'));
-    assert.equal(submitted.get('turnstile_token'), '');
-    assert.equal(response.status(), 400);
-    assert.equal((await response.json()).error.code, 'challenge_failed');
   } finally {
     await context.close();
   }
@@ -1014,6 +839,7 @@ test('the paused panel takes the form’s place, centred and at most 560px wide'
 // loads, so every entrance is still at its first frame when the test reads
 // it, however long the load takes. The test then sets each animation's time.
 async function frozenPage(context) {
+  await serveHero(context, () => defaultPage);
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   await session.send('Animation.enable');
@@ -1037,7 +863,7 @@ function heroEntrance(page, time = 0) {
     document.head.append(hold);
     const watched = {
       h1: '#landing-title',
-      form: '#join valstara-signup-form form',
+      form: '#join form[action="/api/signup"]',
       input: '#signup-email',
       button: '#join [data-submit]',
       consent: '.signup-consent',
@@ -1235,6 +1061,7 @@ test('with reduced motion the hero renders at rest, with no entrance, in the sam
       await context.route('https://challenges.cloudflare.com/**', (route) =>
         route.abort(),
       );
+      await serveHero(context, () => defaultPage);
       const page = await context.newPage();
       await page.goto(browserOrigin);
       const where = `${width}px, ${colorScheme}`;

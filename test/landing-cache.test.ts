@@ -21,7 +21,9 @@ test('landing cache generation is stable and any non-default flag state bypasses
   assert.equal(landingFlagGeneration([...defaults]), firstGeneration);
 
   const flagged = defaults.map((flag) =>
-    flag.key === 'signup.enabled' ? { ...flag, enabled: false } : flag,
+    flag.key === 'signup.enabled'
+      ? { ...flag, enabled: !campaignFlagRegistry['signup.enabled'] }
+      : flag,
   );
   assert.equal(hasNonDefaultFlagState(flagged), true);
   assert.notEqual(landingFlagGeneration(flagged), firstGeneration);

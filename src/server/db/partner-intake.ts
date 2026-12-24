@@ -77,7 +77,8 @@ export function createPartnerIntakeRepository(db: DatabaseConnection) {
     },
     async lockSubject(email: string) {
       return db.readOne<{ id: string; status: string }>({
-        text: 'SELECT id, status FROM subscriber WHERE email_normalised = $1 FOR UPDATE',
+        text: `SELECT id, status FROM subscriber
+          WHERE email_normalised = $1 AND steam_id64 IS NULL FOR UPDATE`,
         values: [email],
       });
     },

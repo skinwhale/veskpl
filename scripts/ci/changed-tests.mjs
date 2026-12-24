@@ -9,8 +9,8 @@ const projectRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 // The rendered-page privacy suites (`npm run test:privacy`) and the axe suite
 // (`npm run test:a11y`). Any change that can reach the browser runs them.
 export const browserSuites = [
-  'test/e1-11-rendered-page.test.mjs',
-  'test/signup-form-rendered-page.test.mjs',
+  'test/verification-scanner-rendered.test.mjs',
+  'test/join-block.test.mjs',
   'test/accessibility.test.mjs',
 ];
 

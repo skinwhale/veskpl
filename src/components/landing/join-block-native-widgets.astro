@@ -1,0 +1,50 @@
+---
+interface Props {
+  variant: 'hero' | 'close';
+  protectedForm: boolean;
+}
+
+const { variant, protectedForm } = Astro.props;
+---
+
+<script
+  is:inline
+  define:vars={{ nativeWidgets: variant === 'hero' && protectedForm }}
+>
+  // A native form needs the security widget even with the JoinBlock script absent.
+  if (nativeWidgets)
+    window.addEventListener(
+      'load',
+      () => {
+        if (customElements.get('velskins-join-block') || !window.turnstile)
+          return;
+        for (const slot of document.querySelectorAll(
+          'velskins-join-block [data-turnstile-container]',
+        )) {
+          if (slot.closest('[hidden]')) continue;
+          const form = slot.closest('form');
+          const token = form?.querySelector('[name="turnstile_token"]');
+          window.turnstile.render(slot, {
+            sitekey: slot.closest('velskins-join-block').dataset.sitekey,
+            appearance: 'interaction-only',
+            size: 'compact',
+            'response-field': false,
+            'before-interactive-callback': () =>
+              slot.setAttribute('data-open', ''),
+            'after-interactive-callback': () =>
+              slot.removeAttribute('data-open'),
+            callback: (value) => {
+              if (token) token.value = value;
+            },
+            'expired-callback': () => {
+              if (token) token.value = '';
+            },
+            'error-callback': () => {
+              if (token) token.value = '';
+            },
+          });
+        }
+      },
+      { once: true },
+    );
+</script>

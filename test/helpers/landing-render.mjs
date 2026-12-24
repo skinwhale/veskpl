@@ -4,6 +4,10 @@ import { promisify } from 'node:util';
 import { Pool } from 'pg';
 
 import { startAppServer } from './listen-port.mjs';
+import { createPool } from '../../src/server/db/pool.ts';
+import { createSubscriberRepository } from '../../src/server/db/subscriber.ts';
+import { createMemberSessionService } from '../../src/server/session/index.ts';
+import { getCampaignSettings } from '../../src/server/settings/index.ts';
 
 const executeFile = promisify(execFile);
 
@@ -85,11 +89,12 @@ async function createDatabaseFixture() {
   };
 }
 
-async function fetchLanding(port, path = '/') {
+async function fetchLanding(port, path, sessionCookie) {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
       const response = await globalThis.fetch(
         `http://127.0.0.1:${port}${path}`,
+        sessionCookie ? { headers: { Cookie: sessionCookie } } : undefined,
       );
       if (response.ok) {
         const body = await response.text();
@@ -113,29 +118,51 @@ async function fetchLanding(port, path = '/') {
 // first flag read already reflects them (its in-process cache starts empty).
 // `paths` fetches one or more paths from the same running server. The single
 // path is returned unwrapped so the common case reads as before.
-export async function renderLanding({ flags = [], paths = ['/'], root } = {}) {
+export async function renderLanding({
+  flags = [],
+  paths = ['/'],
+  root,
+  signedIn = false,
+} = {}) {
   const fixture = await createDatabaseFixture();
-  for (const { key, enabled } of flags) {
-    await fixture.database.query(
-      `INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ($1, $2, $3)`,
-      [key, enabled, 'landing-rendered-page-test'],
-    );
-  }
   let app;
   try {
+    for (const { key, enabled } of flags) {
+      await fixture.database.query(
+        `INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ($1, $2, $3)`,
+        [key, enabled, 'landing-rendered-page-test'],
+      );
+    }
+    let sessionCookie;
+    if (signedIn) {
+      const database = createPool(fixture.databaseUrl);
+      try {
+        const steamId64 = '76561198000402001';
+        await createSubscriberRepository(database).createSteamMember(
+          steamId64,
+          null,
+          new Date(),
+        );
+        const { token } = await createMemberSessionService(
+          database,
+          getCampaignSettings().session,
+        ).create(steamId64);
+        sessionCookie = `__Host-velskins_session=${token}`;
+      } finally {
+        await database.close();
+      }
+    }
     app = await startServer(fixture.databaseUrl, root);
-  } catch (error) {
-    await fixture.dispose();
-    throw error;
-  }
-  try {
     const responses = [];
     for (const path of paths) {
-      responses.push(await fetchLanding(app.port, path));
+      responses.push(await fetchLanding(app.port, path, sessionCookie));
     }
     return paths.length === 1 ? responses[0] : responses;
   } catch (error) {
-    if (app.server.exitCode !== null || app.server.signalCode !== null) {
+    if (
+      app &&
+      (app.server.exitCode !== null || app.server.signalCode !== null)
+    ) {
       throw new Error(
         `Landing test server exited (code ${app.server.exitCode}, signal ${app.server.signalCode}): ${app.output()}`,
         { cause: error },
@@ -144,7 +171,7 @@ export async function renderLanding({ flags = [], paths = ['/'], root } = {}) {
     throw error;
   } finally {
     try {
-      await app.stop();
+      await app?.stop();
     } finally {
       await fixture.dispose();
     }

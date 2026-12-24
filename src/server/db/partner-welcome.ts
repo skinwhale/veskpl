@@ -1,3 +1,4 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 // E11.7-11 (D-057): the partner welcome's candidates. A partner is due once
@@ -16,7 +17,7 @@ export interface WelcomeRecipient {
 }
 
 const eligible = `p.status = 'active' AND p.personal_data_purged_at IS NULL
-  AND s.status = 'verified' AND c.active`;
+  AND ${isVerifiedMember('s')} AND c.active`;
 
 const owner = `FROM partner p
   JOIN subscriber s ON s.id = p.subscriber_id

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getConfig, getP1AlertConfiguration } from '../config.ts';
 import { createOpenIdNonceRepository } from '../db/openid-nonce.ts';
 import type { DatabasePool } from '../db/pool.ts';
+import { createSubscriberRepository } from '../db/subscriber.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { getFlagService } from '../flags/app-service.ts';
 import type { FlagService } from '../flags/types.ts';
@@ -180,18 +181,37 @@ export function createSteamSignIn(options: SteamFlowOptions) {
               finished,
               verified.expiresAt,
             );
-            return fresh
-              ? createMemberSessionService(
-                  connection,
-                  options.settings,
-                  () => finished,
-                ).create(verified.steamId64)
-              : null;
+            if (!fresh) return null;
+            const members = createSubscriberRepository(connection);
+            await members.createSteamMember(
+              verified.steamId64,
+              contents.capture,
+              finished,
+            );
+            const member = await members.findSteamMember(
+              verified.steamId64,
+              true,
+            );
+            if (member === null)
+              throw new Error('Steam member could not be read.');
+            if (member.status === 'erasure_pending') return null;
+            const session = await createMemberSessionService(
+              connection,
+              options.settings,
+              () => finished,
+            ).create(verified.steamId64);
+            return {
+              ...session,
+              location:
+                member.status === 'signed_in' || member.status === 'pending'
+                  ? '/'
+                  : '/me',
+            };
           },
         );
         if (session === null) return failed();
         setSessionCookie(input.cookies, session.token, session.maxAgeSeconds);
-        return '/me';
+        return session.location;
       } catch {
         return unavailable();
       }

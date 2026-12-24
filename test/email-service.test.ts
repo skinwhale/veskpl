@@ -17,6 +17,10 @@ import {
 import type { QueuedEmailRow } from '../src/server/db/email.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const adminDatabaseUrl =
   process.env.TEST_DATABASE_URL ??
@@ -112,28 +116,44 @@ async function fixture(): Promise<Fixture> {
   };
 }
 
+// E4-02 item 11: dispatch re-checks that the recipient is a verified member
+// (Steam sign-in and a confirmed e-mail), so each person joins through the
+// e-mail step and, unless pending, verifies. The e-mail step queues its own
+// verification_test mail and an unsubscribe token; both are removed so every
+// case starts, as before, from an empty queue.
 async function subscriber(
   db: DatabasePool,
   consent = false,
   status: 'pending' | 'verified' = 'verified',
 ): Promise<string> {
-  const id = randomUUID();
-  const address = `${id}@example.test`;
+  const member = await submitMemberEmail(db, now);
+  if (status === 'verified') await verifyFixtureMember(db, now, member.token);
+  const queued = await db.list<{ unsubscribe_token_id: string }>(
+    {
+      text: `SELECT unsubscribe_token_id FROM email_send
+        WHERE subscriber_id = $1 AND template = 'verification_test'`,
+      values: [member.id],
+    },
+    10,
+  );
   await db.execute({
-    text: `INSERT INTO subscriber
-    (id, email, email_normalised, email_domain, status,
-     marketing_consent_at, marketing_consent_version, marketing_consent_source)
-    VALUES ($1, $2, $2, 'example.test', $3, $4, $5, $6)`,
-    values: [
-      id,
-      address,
-      status,
-      consent ? now : null,
-      consent ? 'fixture-v1' : null,
-      consent ? 'signup' : null,
-    ],
+    text: `DELETE FROM email_send
+      WHERE subscriber_id = $1 AND template = 'verification_test'`,
+    values: [member.id],
   });
-  return id;
+  await db.execute({
+    text: 'DELETE FROM verification_token WHERE id = ANY($1::uuid[])',
+    values: [queued.map((row) => row.unsubscribe_token_id)],
+  });
+  if (consent)
+    await db.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2,
+        marketing_consent_version = 'fixture-v1',
+        marketing_consent_source = 'signup'
+      WHERE id = $1`,
+      values: [member.id, now],
+    });
+  return member.id;
 }
 
 function harness(

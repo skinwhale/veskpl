@@ -31,12 +31,33 @@ import {
 import { emailTokenSecret } from '../src/server/verification/token-derivation.ts';
 import {
   createPartnerFixture,
-  insertPartner,
+  insertPartner as insertPartnerRow,
   type InsertedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const actor = 'founder:test';
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
+// E4-02 2026-12-24 item 114: the partner owner is a Steam member who sent the
+// e-mail step and verified it through the completion service (item 82's way
+// in), then the partner row is written for that member.
+async function insertPartner(
+  f: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1],
+) {
+  const member = await submitMemberEmail(f.app, membershipInstant);
+  await verifyFixtureMember(f.app, membershipInstant, member.token);
+  return insertPartnerRow(f, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
 const secret = emailTokenSecret();
 const origin = 'https://valstara.com';
 const now = new Date('2026-11-24T10:00:00.000Z');

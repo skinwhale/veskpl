@@ -1,5 +1,5 @@
 export const campaignFlagRegistry = Object.freeze({
-  'signup.enabled': true,
+  'signup.enabled': false,
   'referral.enabled': true,
   'leaderboard.public': true,
   'giveaway.open': false,

@@ -15,6 +15,10 @@ import type {
   SignupInput,
   SignupOutcome,
 } from '../src/server/subscriber/signup.ts';
+import {
+  signedInMember,
+  signupFixtureSession,
+} from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -22,10 +26,11 @@ const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 
 function request(): Request {
-  return new Request('http://valstara.test/api/signup', {
+  return new Request('http://velskins.test/api/signup', {
     body: new URLSearchParams({
       email: 'person@example.test',
       turnstile_token: 'valid-token',
+      csrf: signupFixtureSession.csrf,
     }),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     method: 'POST',
@@ -78,11 +83,17 @@ test('E5-03 keeps a full address out of downstream outputs and logs', async () =
       ipPrefixPepper: 'ip-velocity-test-pepper',
       isSignupEnabled: async () => true,
       monotonicClock: () => 500,
+      resolveSession: async () => signupFixtureSession,
+      findMember: async () => signedInMember,
       signup: async (input): Promise<SignupOutcome> => {
         signupInputs.push(input);
         return {
           kind: 'created',
-          subscriber: { created: true, id: 'subscriber-id', status: 'pending' },
+          subscriber: {
+            ...signedInMember,
+            status: 'pending',
+            email: 'person@example.test',
+          },
         };
       },
       sleep: async () => undefined,

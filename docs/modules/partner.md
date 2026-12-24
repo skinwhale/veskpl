@@ -6,6 +6,8 @@ Status: authoritative for the target; PL-OQ-17 answered 2026-12-20. Tickets E2-0
 
 Partner kinds `creator`, `community`, `vendor`; application intake without sign-in (the PL-OQ-17 fields and the no-gambling confirmation) with Turnstile; admin review lifecycle (approve with a kind and a code set by the founder, reject, contract sent/signed, pause, terminate, reactivate, change kind, note — kept); partner code (contract format, set and changed by the founder, unique without regard to case); the per-partner sign-up link that links the partner's Steam account, once; dashboard by Steam sign-in (link, code, completed referrals, status); digest and announcements; retention of rejected applications (kept purge).
 
+Until E4-06, inherited application intake selects only e-mail-only subscriber rows, and dashboard-link recovery selects only the subscriber who owns a partner record. A Steam member who shares the address is outside both lookups.
+
 ## Invariants
 
 1. Commission terms are stated from `partners.commissionBps` (20 % of the seller fee, BP §8.5); this site pays nothing.

@@ -224,7 +224,7 @@ test('current giveaway claims match the approved rules and prize limits', async 
     join(rulesDirectory, `${currentVersion}.md`),
     'utf8',
   );
-  const signup = await readFile(join(root, 'src/copy/signup.ts'), 'utf8');
+  const signup = await readFile(join(root, 'src/copy/join.ts'), 'utf8');
   const award = await readFile(
     join(root, 'src/copy/giveaway-award.ts'),
     'utf8',

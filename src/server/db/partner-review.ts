@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type {
   DatabaseClient,
   DatabaseConnection,
@@ -297,7 +301,7 @@ export function createPartnerReviewRepository(
       const row = await database.readOne<PartnerReferralSummary>({
         text: `
           SELECT
-            count(*) FILTER (WHERE e.state = 'confirmed' AND e.voided_at IS NULL)::int
+            count(*) FILTER (WHERE ${confirmedReferralCredit('e', 'friend')})::int
               AS confirmed,
             count(*) FILTER (WHERE e.state = 'attributed' AND e.voided_at IS NULL)::int
               AS pending,
@@ -307,7 +311,7 @@ export function createPartnerReviewRepository(
               WHERE f.subscriber_id = e.referred_id AND f.state = 'open'
             ))::int AS flagged,
             GREATEST(max(e.created_at), max(e.confirmed_at)) AS last_activity_at
-          FROM referral_edge e
+          FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
           WHERE e.referrer_id = $1
         `,
         values: [subscriberId],
@@ -377,7 +381,7 @@ const contractedPartnerRows = `
   ${partnerCodeJoin}
   WHERE p.status IN ('active', 'paused', 'terminated')
     AND p.personal_data_purged_at IS NULL
-    AND s.verified_at IS NOT NULL
+    AND ${isVerifiedMember('s')}
     AND s.status NOT IN ('erasure_pending', 'erased')
     AND NOT EXISTS (
       SELECT 1 FROM suppression x WHERE x.email_normalised = s.email_normalised
@@ -388,9 +392,9 @@ const contractedPartnerColumns = `
   p.partner_type, c.code,
   to_char(p.contract_signed_at, 'YYYY-MM-DD') AS contract_signed_at,
   p.contract_version,
-  (SELECT count(*) FROM referral_edge e
+  (SELECT count(*) FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
     WHERE e.referrer_id = p.subscriber_id
-      AND e.state = 'confirmed' AND e.voided_at IS NULL
+      AND ${confirmedReferralCredit('e', 'friend')}
   )::int AS confirmed_referrals,
   (SELECT count(*) FROM referral_edge e
     WHERE e.referrer_id = p.subscriber_id

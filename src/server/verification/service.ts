@@ -41,7 +41,11 @@ export interface IssuedToken {
 }
 
 export interface VerificationService {
-  issue(subscriberId: string, purpose: TokenPurpose): Promise<IssuedToken>;
+  issue(
+    subscriberId: string,
+    purpose: TokenPurpose,
+    dsrCoSubjectId?: string | null,
+  ): Promise<IssuedToken>;
   consume(token: string, purpose: TokenPurpose): Promise<ConsumeResult>;
   consumeForVerification(
     token: string,
@@ -98,7 +102,7 @@ function createVerificationServiceWithRepository(
   secret: string,
 ): VerificationService {
   return {
-    async issue(subscriberId, purpose) {
+    async issue(subscriberId, purpose, dsrCoSubjectId) {
       const id = randomUUID();
       const token = deriveEmailToken(id, secret);
       const expiresAt = new Date(
@@ -110,6 +114,7 @@ function createVerificationServiceWithRepository(
         id,
         purpose,
         subscriberId,
+        dsrCoSubjectId: dsrCoSubjectId ?? null,
         tokenHash: hashEmailToken(token),
       });
 
@@ -172,6 +177,9 @@ async function consumeWithSubscriber(
       outcome: 'verified',
       subscriberId: existing.subscriber_id,
       tokenId: existing.id,
+      ...(existing.dsr_co_subject_id == null
+        ? {}
+        : { dsrCoSubjectId: existing.dsr_co_subject_id }),
     };
   }
   // Status links are reusable bearer credentials, but never beyond expiry.
@@ -184,6 +192,9 @@ async function consumeWithSubscriber(
       outcome: 'already',
       subscriberId: existing.subscriber_id,
       tokenId: existing.id,
+      ...(existing.dsr_co_subject_id == null
+        ? {}
+        : { dsrCoSubjectId: existing.dsr_co_subject_id }),
     };
   }
   if (existing.expires_at <= now) {

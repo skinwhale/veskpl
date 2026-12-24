@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -46,8 +47,15 @@ test('the edge check asks for HTML, as Cloudflare injects its beacon only into H
 test('the cache rule makes extensionless HTML follow the origin, with the default key', () => {
   assert.equal(
     cacheRule.expression,
-    '(http.host eq "velskins.test" and http.request.uri.path.extension eq "")',
+    '(http.host eq "velskins.test" and http.request.uri.path.extension eq "" and not http.cookie contains "__Host-velskins_session=")',
   );
+  assert.ok(
+    readFileSync(
+      new URL('../src/server/session/cookie.ts', import.meta.url),
+      'utf8',
+    ).includes("cookies.get('__Host-velskins_session')"),
+  );
+
   assert.deepEqual(cacheRule.action_parameters, {
     cache: true,
     edge_ttl: { mode: 'bypass_by_default' },

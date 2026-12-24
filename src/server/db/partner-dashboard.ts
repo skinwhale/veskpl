@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 interface DashboardOwner {
@@ -50,11 +54,15 @@ const currentLink = `FROM partner p
 export function createPartnerDashboardRepository(database: DatabaseConnection) {
   return {
     // Lock in subscriber -> partner order, as activation and erasure do.
+    // Only the subscriber who owns a partner record can recover its link: a
+    // member who merely shares the address is never selected (E4-02).
     lockSubscriberForRecovery(address: string) {
       return database.readOne<{ id: string }>({
-        text: `SELECT id FROM subscriber
-          WHERE email_normalised = $1
-            AND status NOT IN ('erasure_pending', 'erased') FOR UPDATE`,
+        text: `SELECT s.id FROM subscriber s
+          WHERE s.email_normalised = $1
+            AND s.status NOT IN ('erasure_pending', 'erased')
+            AND EXISTS (SELECT 1 FROM partner p WHERE p.subscriber_id = s.id)
+          ORDER BY s.id FOR UPDATE OF s`,
         values: [address],
       });
     },
@@ -83,17 +91,18 @@ export function createPartnerDashboardRepository(database: DatabaseConnection) {
               p.contract_signed_at::text, p.contract_version,
               p.display_name, p.display_name_disclosure_version,
               p.show_on_leaderboard, p.nonessential_email_enabled,
-              (c.active AND s.status = 'verified') AS active_code,
+              (c.active AND ${isVerifiedMember('s')}) AS active_code,
               t.id AS link_id, t.expires_at
             ${currentLink}
             JOIN referral_code c ON c.owner_kind = 'partner' AND c.owner_id = p.id
             WHERE ${eligible} AND t.token_hash = $1 AND t.expires_at > $2
           ), owned AS (
-            SELECT e.state, e.voided_at, e.created_at, e.referred_id
+            SELECT e.state, e.voided_at, e.created_at, e.referred_id, e.referred_verified_on_detachment
             FROM referral_edge e JOIN owner o ON o.subscriber_id = e.referrer_id
           ), confirmed AS (
-            SELECT created_at, referred_id FROM owned
-            WHERE state = 'confirmed' AND voided_at IS NULL
+            SELECT e.created_at, e.referred_id FROM owned e
+            LEFT JOIN subscriber friend ON friend.id = e.referred_id
+            WHERE ${confirmedReferralCredit('e', 'friend')}
           ), weeks AS (
             SELECT date_trunc('week', created_at AT TIME ZONE 'UTC')::date::text AS week,
               count(*)::int AS count

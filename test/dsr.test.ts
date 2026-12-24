@@ -21,6 +21,7 @@ import {
   runErasureJob,
 } from '../src/server/dsr/service.ts';
 import { createDsrHandler } from '../src/server/dsr/http.ts';
+import { dsrCopy } from '../src/copy/dsr.ts';
 import {
   completeErasureCommand,
   exportErasureLedgerCommand,
@@ -32,11 +33,17 @@ import { createEmailQueue } from '../src/server/email/queue.ts';
 import { createEmailService } from '../src/server/email/service.ts';
 import { createBrevoContactSyncJob } from '../src/server/email/brevo-sync.ts';
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
+import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
+import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import { seedSteamSession } from './helpers/steam-member-fixture.ts';
 import { dsrRenderers } from '../src/server/dsr/templates.ts';
 import { exportSubject } from '../src/server/dsr/export.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
+import { recordPartnerIntake } from '../src/server/partner/intake.ts';
+
+let nextSteamId = 76561198000409000n;
 
 async function fixture() {
   const url = new URL(
@@ -72,11 +79,12 @@ async function fixture() {
 async function person(db: DatabasePool, label: string = randomUUID()) {
   const id = randomUUID(),
     email = `${label}@example.test`;
+  const steamId64 = String(nextSteamId++);
   await db.execute({
-    text: `INSERT INTO subscriber(id,email,email_normalised,email_domain,status,verified_at,marketing_consent_at,marketing_consent_source,marketing_consent_version) VALUES($1,$2,$2,'example.test','verified',$3,$3,'signup','v1')`,
-    values: [id, email, new Date('2026-10-01')],
+    text: `INSERT INTO subscriber(id,email,email_normalised,email_domain,status,verified_at,marketing_consent_at,marketing_consent_source,marketing_consent_version,steam_id64) VALUES($1,$2,$2,'example.test','verified',$3,$3,'signup','v1',$4)`,
+    values: [id, email, new Date('2026-10-01'), steamId64],
   });
-  return { id, email };
+  return { id, email, steamId64 };
 }
 function environment(db: DatabasePool) {
   const time = { now: new Date('2026-10-02T12:00:00Z') };
@@ -824,6 +832,458 @@ test('signed-link request response equivalence, purpose isolation, bounded compl
   );
 });
 
+test('fulfilling the primary erasure purges both link purposes and a fresh link exports only the surviving mailbox subject', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const primary = await person(f.owner, 'shared-mailbox');
+  const survivor = randomUUID();
+  await f.owner.execute({
+    text: `INSERT INTO subscriber
+      (id,email,email_normalised,email_domain,status,verified_at)
+      VALUES ($1,$2,$2,'example.test','verified',$3)`,
+    values: [survivor, primary.email, new Date('2026-10-01')],
+  });
+  const e = environment(f.app);
+  const handler = createDsrHandler(f.app, {
+    ...e.dependencies,
+    challenge: async () => 'verified',
+    erasure: e.service,
+  });
+  const post = (
+    operation: 'export' | 'delete',
+    fields: Record<string, string>,
+    prefix: string,
+  ) =>
+    handler(
+      operation,
+      new Request(`https://velskins.test/api/dsr/${operation}`, {
+        method: 'POST',
+        body: new URLSearchParams(fields),
+      }),
+      prefix,
+    );
+  const latestLink = (purpose: 'dsr_export' | 'dsr_delete', subject: string) =>
+    f.owner.readOne<{ id: string; dsr_co_subject_id: string | null }>({
+      text: 'SELECT id, dsr_co_subject_id FROM verification_token WHERE subscriber_id=$1 AND purpose=$2',
+      values: [subject, purpose],
+    });
+  const issue = async (operation: 'export' | 'delete') => {
+    const response = await post(
+      operation,
+      { email: primary.email, turnstile_token: 'verified' },
+      'shared-mailbox-issue',
+    );
+    assert.equal(response.status, 200);
+  };
+  const token = (id: string) =>
+    deriveEmailToken(id, process.env.EMAIL_TOKEN_SECRET!);
+
+  await issue('export');
+  await issue('delete');
+  const exported = await latestLink('dsr_export', primary.id);
+  const deleted = await latestLink('dsr_delete', primary.id);
+  assert.equal(exported?.dsr_co_subject_id, survivor);
+  assert.equal(deleted?.dsr_co_subject_id, survivor);
+  assert.ok(exported && deleted);
+
+  const session = await seedSteamSession(
+    f.app,
+    primary.steamId64,
+    e.dependencies.clock,
+  );
+  await request(f.app, e.service, primary.id);
+  assert.equal(
+    await f.owner.readOne({
+      text: 'SELECT id FROM member_session WHERE id=$1',
+      values: [session.id],
+    }),
+    null,
+  );
+  assert.equal(await e.service.run(), 1);
+  assert.equal(await latestLink('dsr_export', primary.id), null);
+  assert.equal(await latestLink('dsr_delete', primary.id), null);
+
+  const oldExport = await post(
+    'export',
+    { token: token(exported.id) },
+    'purged-export',
+  );
+  assert.equal(oldExport.status, 400);
+  assert.deepEqual(await oldExport.json(), {
+    error: { code: 'invalid_input', message: dsrCopy.invalid },
+  });
+  const oldDelete = await post(
+    'delete',
+    { token: token(deleted.id) },
+    'purged-delete',
+  );
+  assert.equal(oldDelete.status, 200);
+  assert.deepEqual(await oldDelete.json(), { message: dsrCopy.pending });
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: `SELECT (SELECT status FROM subscriber WHERE id=$1) AS primary_status,
+               (SELECT status FROM subscriber WHERE id=$2) AS survivor_status,
+               (SELECT count(*)::int FROM dsr_erasure WHERE subscriber_id=$2) AS survivor_erasures`,
+      values: [primary.id, survivor],
+    }),
+    {
+      primary_status: 'erased',
+      survivor_status: 'verified',
+      survivor_erasures: 0,
+    },
+  );
+
+  await issue('export');
+  const fresh = await latestLink('dsr_export', survivor);
+  assert.ok(fresh);
+  assert.equal(fresh.dsr_co_subject_id, null);
+  const response = await post(
+    'export',
+    { token: token(fresh.id) },
+    'survivor-export',
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    (await response.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((row) => row.table === 'subscriber')
+      .map((row) => row.data.id),
+    [survivor],
+  );
+});
+
+async function sharedMailbox(
+  f: Awaited<ReturnType<typeof fixture>>,
+  confirmed: boolean,
+) {
+  const primary = await person(f.owner, 'bound-mailbox');
+  const coSubject = randomUUID();
+  const e = environment(f.app);
+  await f.owner.execute({
+    text: `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at)
+      VALUES ($1,$2,$2,'example.test',$3,$4)`,
+    values: [
+      coSubject,
+      primary.email,
+      confirmed ? 'verified' : 'pending',
+      confirmed ? e.time.now : null,
+    ],
+  });
+  const handler = createDsrHandler(f.app, {
+    ...e.dependencies,
+    challenge: async () => 'verified',
+    erasure: e.service,
+  });
+  const post = (
+    operation: 'export' | 'delete',
+    fields: Record<string, string>,
+  ) =>
+    handler(
+      operation,
+      new Request(`https://velskins.test/api/dsr/${operation}`, {
+        method: 'POST',
+        body: new URLSearchParams(fields),
+      }),
+      'bound-mailbox',
+    );
+  const issue = async (
+    operation: 'export' | 'delete',
+    expectedCoSubject: string | null,
+  ) => {
+    const response = await post(operation, {
+      email: primary.email,
+      turnstile_token: 'ok',
+    });
+    assert.equal(response.status, 200);
+    const binding = await f.owner.readOne<{
+      id: string;
+      dsr_co_subject_id: string | null;
+    }>({
+      text: 'SELECT id, dsr_co_subject_id FROM verification_token WHERE subscriber_id=$1 AND purpose=$2',
+      values: [primary.id, `dsr_${operation}`],
+    });
+    assert.ok(binding);
+    assert.equal(binding.dsr_co_subject_id, expectedCoSubject);
+    return deriveEmailToken(binding.id, process.env.EMAIL_TOKEN_SECRET!);
+  };
+  const exportedIds = async (token: string) => {
+    const response = await post('export', { token });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'application/x-ndjson');
+    return (await response.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((row) => row.table === 'subscriber')
+      .map((row) => row.data.id as string)
+      .sort();
+  };
+  const erase = async (token: string) => {
+    const response = await post('delete', { token });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { message: dsrCopy.pending });
+  };
+  const erasures = () =>
+    f.owner.list<{ subscriber_id: string }>(
+      {
+        text: 'SELECT subscriber_id FROM dsr_erasure ORDER BY subscriber_id',
+      },
+      3,
+    );
+  return { primary, coSubject, e, issue, exportedIds, erase, erasures };
+}
+
+test('a live mailbox binding exports both verified subjects and starts erasure for each', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const mailbox = await sharedMailbox(f, true);
+  const [first, second] = [mailbox.primary.id, mailbox.coSubject].sort();
+  const exportToken = await mailbox.issue('export', mailbox.coSubject);
+  const deleteToken = await mailbox.issue('delete', mailbox.coSubject);
+  assert.deepEqual(await mailbox.exportedIds(exportToken), [first, second]);
+  await mailbox.erase(deleteToken);
+  assert.deepEqual(await mailbox.erasures(), [
+    { subscriber_id: first },
+    { subscriber_id: second },
+  ]);
+  for (const id of [first, second])
+    assert.equal(
+      (await createDsrRepository(f.app).subject(id))?.status,
+      'erasure_pending',
+    );
+});
+
+test('a mailbox link does not gain a subject who confirms after issuance', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const mailbox = await sharedMailbox(f, false);
+  const exportToken = await mailbox.issue('export', null);
+  const deleteToken = await mailbox.issue('delete', null);
+  const confirmation = await createVerificationService(f.app, {
+    clock: mailbox.e.dependencies.clock,
+  }).issue(mailbox.coSubject, 'verify');
+  assert.equal(
+    (
+      await createVerificationCompletionService(f.app, {
+        clock: mailbox.e.dependencies.clock,
+      })(confirmation.token)
+    ).outcome,
+    'verified',
+  );
+
+  assert.deepEqual(await mailbox.exportedIds(exportToken), [
+    mailbox.primary.id,
+  ]);
+  await mailbox.erase(deleteToken);
+  assert.deepEqual(await mailbox.erasures(), [
+    { subscriber_id: mailbox.primary.id },
+  ]);
+  assert.equal(
+    (await createDsrRepository(f.app).subject(mailbox.coSubject))?.status,
+    'verified',
+  );
+});
+
+test('a mailbox link skips an ineligible primary and acts on the eligible co-subject', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const mailbox = await sharedMailbox(f, true);
+  const exportToken = await mailbox.issue('export', mailbox.coSubject);
+  const deleteToken = await mailbox.issue('delete', mailbox.coSubject);
+  await request(f.app, mailbox.e.service, mailbox.primary.id);
+  const before = await f.owner.readOne({
+    text: 'SELECT * FROM dsr_erasure WHERE subscriber_id=$1',
+    values: [mailbox.primary.id],
+  });
+  mailbox.e.time.now = new Date(mailbox.e.time.now.getTime() + 1_000);
+
+  assert.deepEqual(await mailbox.exportedIds(exportToken), [mailbox.coSubject]);
+  await mailbox.erase(deleteToken);
+  assert.equal(
+    (await createDsrRepository(f.app).subject(mailbox.coSubject))?.status,
+    'erasure_pending',
+  );
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT * FROM dsr_erasure WHERE subscriber_id=$1',
+      values: [mailbox.primary.id],
+    }),
+    before,
+  );
+});
+
+test('the app can bind a DSR co-subject only at issuance and the database rejects invalid bindings', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const { primary, coSubject, e } = await sharedMailbox(f, true);
+  const tokens = createVerificationService(f.app, {
+    clock: e.dependencies.clock,
+  });
+  const issued = await tokens.issue(primary.id, 'dsr_export', coSubject);
+  await assert.rejects(
+    f.app.execute({
+      text: 'UPDATE verification_token SET dsr_co_subject_id=NULL WHERE id=$1',
+      values: [issued.id],
+    }),
+    /permission denied .*verification_token/u,
+  );
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT dsr_co_subject_id FROM verification_token WHERE id=$1',
+      values: [issued.id],
+    }),
+    { dsr_co_subject_id: coSubject },
+  );
+  for (const [purpose, boundId] of [
+    ['verify', coSubject],
+    ['dsr_delete', primary.id],
+  ]) {
+    await assert.rejects(
+      f.app.execute({
+        text: `INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at,dsr_co_subject_id)
+          VALUES ($1,$2,$3,$4,$5,$6)`,
+        values: [
+          randomUUID(),
+          primary.id,
+          createHash('sha256').update(randomUUID()).digest(),
+          purpose,
+          new Date(e.time.now.getTime() + 60_000),
+          boundId,
+        ],
+      }),
+      /verification_token_dsr_co_subject/u,
+    );
+  }
+});
+
+test('erasing a pending Steam member leaves the verified owner and shared-address records intact', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const owner = await person(f.owner, 'pending-erasure-isolation');
+  const pending = randomUUID();
+  await f.owner.execute({
+    text: `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64)
+      VALUES ($1,$2,$2,'example.test','pending',$3)`,
+    values: [pending, owner.email, String(nextSteamId++)],
+  });
+  const e = environment(f.app);
+  await recordPartnerIntake(
+    f.app,
+    {
+      kind: 'recovery',
+      email: owner.email,
+      challengeTimedOut: false,
+    },
+    e.time.now,
+    process.env.EMAIL_TOKEN_SECRET!,
+  );
+  await f.owner.execute({
+    text: `INSERT INTO suppression (email_normalised,reason,source) VALUES ($1,'manual','test')`,
+    values: [owner.email],
+  });
+  await f.owner.execute({
+    text: `INSERT INTO brevo_contact_sync(subscriber_id,email_normalised,email,listed,synced_at)
+      VALUES ($1,$2,$2,true,$3)`,
+    values: [owner.id, owner.email, e.time.now],
+  });
+  await f.owner.execute({
+    text: `INSERT INTO email_send(id,subscriber_id,template,provider,business_key,state)
+      VALUES ($1,$2,'verification','resend',$3,'sent')`,
+    values: [randomUUID(), owner.id, `legacy-address:${owner.email}`],
+  });
+  await f.owner.execute({
+    text: 'INSERT INTO rate_limit_bucket(key,window_start,count) VALUES ($1,$2,3)',
+    values: [`resend-verification:address:${owner.email}`, e.time.now],
+  });
+  const snapshot = () =>
+    f.owner.readOne<Record<string, object>>({
+      text: `SELECT
+      (SELECT to_jsonb(s) FROM subscriber s WHERE id=$1) AS owner,
+      (SELECT to_jsonb(b) FROM brevo_contact_sync b WHERE subscriber_id=$1) AS brevo,
+      (SELECT to_jsonb(s) FROM suppression s WHERE email_normalised=$2) AS suppression,
+      (SELECT to_jsonb(p) FROM partner_form_intake p WHERE email_normalised=$2) AS intake,
+      (SELECT to_jsonb(e) FROM email_send e WHERE business_key='legacy-address:'||$2) AS send,
+      (SELECT to_jsonb(r) FROM rate_limit_bucket r WHERE key='resend-verification:address:'||$2) AS bucket`,
+      values: [owner.id, owner.email],
+    });
+  const before = await snapshot();
+  assert.ok(
+    before?.owner &&
+      before.brevo &&
+      before.suppression &&
+      before.intake &&
+      before.send &&
+      before.bucket,
+  );
+
+  await request(f.app, e.service, pending);
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(await e.service.run(), 1);
+  assert.equal(
+    (await createDsrRepository(f.app).subject(pending))?.status,
+    'erased',
+  );
+  assert.deepEqual(e.calls, []);
+  assert.deepEqual(await snapshot(), before);
+});
+
+test('a session export includes only its own member-specific resend bucket at a shared address', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const owner = await person(f.owner, 'shared-resend-export');
+  const pending = randomUUID();
+  await f.owner.execute({
+    text: `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64)
+      VALUES ($1,$2,$2,'example.test','pending',$3)`,
+    values: [pending, owner.email, String(nextSteamId++)],
+  });
+  const e = environment(f.app);
+  const ownKey = `resend-verification:member:${owner.id}:${owner.email}`;
+  const otherKey = `resend-verification:member:${pending}:${owner.email}`;
+  const sharedKey = `resend-verification:address:${owner.email}`;
+  await f.owner.execute({
+    text: 'INSERT INTO rate_limit_bucket(key,window_start,count) VALUES ($1,$4,1),($2,$4,3),($3,$4,4)',
+    values: [ownKey, otherKey, sharedKey, e.time.now],
+  });
+  const session = await seedSteamSession(
+    f.app,
+    owner.steamId64,
+    e.dependencies.clock,
+  );
+  const handler = createDsrHandler(f.app, {
+    ...e.dependencies,
+    challenge: async () => assert.fail('session export uses CSRF'),
+    erasure: e.service,
+  });
+  const response = await handler(
+    'export',
+    new Request('https://velskins.test/api/dsr/export', {
+      method: 'POST',
+      body: new URLSearchParams({ csrf: session.csrf }),
+    }),
+    'shared-resend-export',
+    session,
+  );
+  assert.equal(response.status, 200);
+  const exportText = await response.text();
+  const buckets = exportText
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+    .filter((row) => row.table === 'rate_limit_bucket')
+    .map(({ data }) => [data.key, data.count]);
+  assert.ok(!exportText.includes(pending), 'no other member UUID is exported');
+  assert.deepEqual(
+    buckets.filter(([key]) => key.startsWith('resend-verification:')).sort(),
+    [
+      [ownKey, 1],
+      [sharedKey, 4],
+    ].sort(),
+  );
+});
+
 test('export covers each modelled subject table and never includes the other referral subject', async (t) => {
   const f = await fixture();
   t.after(() => f.close());
@@ -994,7 +1454,8 @@ test('pending commit waits for an in-flight Brevo upsert and restart cannot upse
     for (let attempt = 0; attempt < 100; attempt++) {
       const waiting = await f.owner.readOne({
         text: `SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
-          AND wait_event_type='Lock' AND query LIKE 'SELECT id, email_normalised, status%'`,
+          AND wait_event_type='Lock'
+          AND query LIKE 'SELECT id, email_normalised, steam_id64, verified_at, status, signup_ip_prefix_hash FROM subscriber WHERE id=$1 FOR UPDATE%'`,
       });
       if (waiting) {
         blocked = true;

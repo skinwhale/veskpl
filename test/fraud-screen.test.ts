@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { seedSteamMember } from './helpers/steam-member-fixture.ts';
 import { promisify } from 'node:util';
 
 import { runMigrations } from '../src/server/db/migration.ts';
@@ -336,9 +337,14 @@ test('the timeout path completes signup and persists a no_mx review flag', async
       sendVerificationMail: async () => undefined,
     });
 
+    const member = await seedSteamMember(
+      fixture.applicationDatabase,
+      new Date('2026-12-01'),
+    );
     const outcome = await signup({
+      steamId64: member.steam_id64,
       email: 'person@slow.example',
-      verificationUrl: (token) => `https://valstara.test/verify?token=${token}`,
+      verificationUrl: (token) => `https://velskins.test/verify?token=${token}`,
     });
     assert.equal(outcome.kind, 'created');
     assert.deepEqual(

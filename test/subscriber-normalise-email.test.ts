@@ -15,6 +15,10 @@ import {
   type SqlStatement,
 } from '../src/server/db/pool.ts';
 import { normaliseEmail } from '../src/server/subscriber/normalise-email.ts';
+import {
+  seedSteamMember,
+  signedInMember,
+} from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -140,20 +144,18 @@ test('the signup call site normalises before its uniqueness check', () => {
   const flow = signupSource.slice(flowStart);
 
   const normaliseCall = flow.indexOf('normaliseEmail(');
-  const uniquenessCall = flow.indexOf('upsertSubscriber(');
+  const uniquenessCall = flow.indexOf('lockVerifiedAddress(');
   assert.notEqual(normaliseCall, -1, 'the flow must call normaliseEmail');
   assert.notEqual(
     uniquenessCall,
     -1,
-    'the flow must reach the uniqueness upsert',
+    'the flow must acquire the verified-address lock',
   );
   assert.ok(
     normaliseCall < uniquenessCall,
     'normalisation must run before the uniqueness check',
   );
 
-  // The uniqueness check lives only inside upsertSubscriber, which receives an
-  // already-normalised value — no ON CONFLICT / findByNormalised precedes it.
   assert.doesNotMatch(
     flow.slice(0, normaliseCall),
     /ON CONFLICT|email_normalised|findByNormalised/,
@@ -163,9 +165,7 @@ test('the signup call site normalises before its uniqueness check', () => {
 
 // A recording pool captures the exact statements the signup flow issues, in
 // order, so the call-site ordering can be asserted behaviourally rather than by
-// scanning source text for today's SQL idioms. Every write "succeeds" so the
-// flow proceeds through its uniqueness insert; the rate-limit counter reads as
-// one attempt.
+// scanning source text alone. The member starts signed in without an address.
 interface RecordedStatement {
   readonly text: string;
   readonly values: readonly unknown[];
@@ -185,6 +185,9 @@ function createRecordingPool(recorded: RecordedStatement[]): DatabasePool {
     statement: SqlStatement,
   ): Promise<Row | null> => {
     record(statement);
+    if (/FROM subscriber WHERE steam_id64 =/i.test(statement.text)) {
+      return signedInMember as unknown as Row;
+    }
     if (/FROM rate_limit_bucket/i.test(statement.text)) {
       return { count: 1 } as unknown as Row;
     }
@@ -229,31 +232,47 @@ test('the signup call site binds the normalised key before it touches the unique
   // the value bound to the uniqueness key reveals whether normalisation ran
   // first. Raw local part 'u.s.e.r+promo' normalises to 'user'.
   const result = await signup({
+    steamId64: signedInMember.steam_id64,
     email: 'u.s.e.r+promo@gmail.com',
-    verificationUrl: (token) => `http://valstara.test/verify?token=${token}`,
+    verificationUrl: (token) => `http://velskins.test/verify?token=${token}`,
   });
   assert.equal(result.kind, 'created');
 
-  // The uniqueness rule is the `subscriber` table's UNIQUE email_normalised.
-  // Find the first statement that touches that table, however the check is
-  // spelled and whichever helper issues it (\bsubscriber\b matches the table
-  // but not the subscriber_id columns of later inserts).
-  const firstSubscriberTouch = recorded.find((statement) =>
-    /\bsubscriber\b/i.test(statement.text),
+  const firstAddressOperation = recorded.findIndex(
+    ({ text, values }) =>
+      /\bemail_normalised\b/i.test(text) ||
+      (/\bpg_advisory_xact_lock\b/i.test(text) &&
+        values.some(
+          (value) =>
+            typeof value === 'string' &&
+            value.startsWith('velskins:verified-address:'),
+        )),
+  );
+  assert.notEqual(
+    firstAddressOperation,
+    -1,
+    'the flow must reach the address uniqueness check',
   );
   assert.ok(
-    firstSubscriberTouch,
-    'the flow must reach the subscriber uniqueness structure',
+    recorded[firstAddressOperation]!.values.some(
+      (value) =>
+        value === 'user@gmail.com' ||
+        value === 'velskins:verified-address:user@gmail.com',
+    ),
+    'the first address operation must use the normalised key',
   );
-
-  // By the time the subscriber table is first touched, the bound values must
-  // already carry the NORMALISED key. A uniqueness read on the raw email before
-  // normalisation would bind 'u.s.e.r+promo@gmail.com' as the lookup here and
-  // fail this assertion — with no dependence on today's SQL idioms or helper
-  // names.
-  assert.ok(
-    firstSubscriberTouch.values.includes('user@gmail.com'),
-    'normalisation must run before the subscriber uniqueness structure is touched',
+  assert.equal(
+    recorded
+      .slice(0, firstAddressOperation + 1)
+      .some(({ values }) =>
+        values.some(
+          (value) =>
+            typeof value === 'string' &&
+            value.includes('u.s.e.r+promo@gmail.com'),
+        ),
+      ),
+    false,
+    'no statement may bind the raw address before or at the uniqueness check',
   );
 });
 
@@ -307,6 +326,10 @@ test('the three Gmail variants collide on one subscriber row', async () => {
   });
 
   try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T12:00:00.000Z'),
+    );
     const results = [];
     for (const raw of [
       'user+tag@gmail.com',
@@ -315,9 +338,10 @@ test('the three Gmail variants collide on one subscriber row', async () => {
     ]) {
       results.push(
         await signup({
+          steamId64: member.steam_id64,
           email: raw,
           verificationUrl: (token) =>
-            `http://valstara.test/verify?token=${token}`,
+            `http://velskins.test/verify?token=${token}`,
         }),
       );
     }
@@ -357,13 +381,18 @@ test('a non-Gmail dotted address is stored as a distinct row', async () => {
   });
 
   try {
+    const now = new Date('2026-09-06T12:00:00.000Z');
+    const dottedMember = await seedSteamMember(fixture.database, now);
+    const undottedMember = await seedSteamMember(fixture.database, now);
     const dotted = await signup({
+      steamId64: dottedMember.steam_id64,
       email: 'u.s.e.r@example.com',
-      verificationUrl: (token) => `http://valstara.test/verify?token=${token}`,
+      verificationUrl: (token) => `http://velskins.test/verify?token=${token}`,
     });
     const undotted = await signup({
+      steamId64: undottedMember.steam_id64,
       email: 'user@example.com',
-      verificationUrl: (token) => `http://valstara.test/verify?token=${token}`,
+      verificationUrl: (token) => `http://velskins.test/verify?token=${token}`,
     });
 
     assert.equal(dotted.kind, 'created');

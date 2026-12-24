@@ -87,16 +87,21 @@ import { createVerificationService } from '../src/server/verification/service.ts
 
 import {
   createPartnerFixture,
-  insertPartner,
+  insertPartner as insertPartnerRow,
   type InsertedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
 const origin = 'https://valstara.com';
 const instant = new Date('2026-12-01T09:00:00.000Z');
 const clock = () => instant;
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
 
 let fixture: PartnerFixture;
 let directory: string;
@@ -146,6 +151,34 @@ async function announcement(
   const id = `2026-12-01-news-${randomUUID().slice(0, 8)}`;
   await writeFile(join(directory, `${id}.md`), announcementSource(options));
   return id;
+}
+
+/**
+ * Every partner owner is a verified Steam member (items 82, 114 and 125):
+ * the Steam create-if-absent member, the e-mail step and the verification
+ * completion service, before its partner row is written.
+ */
+async function insertPartner(
+  fixture: PartnerFixture,
+  options: Parameters<typeof insertPartnerRow>[1] = {},
+): Promise<InsertedPartner> {
+  const member = await submitMemberEmail(fixture.app, membershipInstant);
+  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
+  if (options.marketing === true) {
+    // The fixture starts with existing consent, as insertMember gave it, so
+    // the audit can isolate the announcement's unsubscribe event.
+    await fixture.owner.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2,
+        marketing_consent_version = 'v1', marketing_consent_source = 'signup'
+        WHERE id = $1`,
+      values: [member.id, membershipInstant],
+    });
+  }
+  return insertPartnerRow(fixture, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
 }
 
 async function setFlag(key: FlagKey, on: boolean) {

@@ -12,6 +12,12 @@ import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { inPool } from './helpers/rendered-site.mjs';
+import { createPool } from '../src/server/db/pool.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import {
@@ -57,15 +63,15 @@ const protectedPages = new Set([
   '/partners/apply',
 ]);
 
-function expectedProtectedFormCount(url) {
+function expectedProtectedFormCount(url, sessionCookie) {
   // The landing page has two signup forms: the hero's, and the closing
   // section's (founder, 2026-12-03), each with its own Turnstile widget.
-  if (url.pathname === '/') return 2;
+  if (url.pathname === '/') return sessionCookie === undefined ? 0 : 2;
   if (url.pathname === '/dsr') return url.searchParams.has('t') ? 0 : 1;
   // The emailed link's confirmation is token-authenticated, with no widget.
   if (url.pathname === '/partners/apply')
     return url.searchParams.has('token') ? 0 : 1;
-  if (url.pathname === '/verify') return url.searchParams.has('token') ? 0 : 1;
+  if (url.pathname === '/verify') return 0;
   if (url.pathname === '/me') return 0;
   if (url.pathname === '/giveaway/award') {
     return url.searchParams.has('award') &&
@@ -324,7 +330,7 @@ async function withServer(databaseUrl, run, cwd = undefined) {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: 'send.valstara.com',
+      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'privacy-test-turnstile-secret',
       HOST: '0.0.0.0',
     }),
@@ -350,7 +356,9 @@ async function crawl(
 ) {
   const pageUrl = new URL(`http://valstara.test${path}`);
   const pathname = pageUrl.pathname;
-  const expectedForms = serverError ? 0 : expectedProtectedFormCount(pageUrl);
+  const expectedForms = serverError
+    ? 0
+    : expectedProtectedFormCount(pageUrl, sessionCookie);
   const page = await browser.newPage();
   const requests = [];
   const turnstileResponses = [];
@@ -509,10 +517,10 @@ async function crawl(
       expectedForms,
       `${path} protected-form count`,
     );
-    if (pathname === '/') {
+    if (pathname === '/' && expectedForms > 0) {
       await page.waitForFunction(
         () =>
-          globalThis.document.querySelector('valstara-signup-form form')
+          globalThis.document.querySelector('velskins-join-block form')
             ?.noValidate,
       );
       await page.locator('#signup-email').fill('privacy-probe@example.test');
@@ -527,9 +535,7 @@ async function crawl(
       const siteKeys = await protectedForms.evaluateAll((forms) =>
         forms.map(
           (form) =>
-            form
-              .closest('valstara-signup-form')
-              ?.getAttribute('data-sitekey') ??
+            form.closest('velskins-join-block')?.getAttribute('data-sitekey') ??
             form.querySelector('.cf-turnstile')?.getAttribute('data-sitekey'),
         ),
       );
@@ -706,7 +712,11 @@ async function crawl(
       html.includes('class="cf-turnstile"') ||
       html.includes('data-turnstile-container');
     if (pathname === '/') {
-      assert.ok(hasTurnstileForm, 'the signup page has a protected form');
+      assert.equal(
+        hasTurnstileForm,
+        sessionCookie !== undefined,
+        'only the signed-in landing has protected forms',
+      );
     }
     assert.equal(
       hasTurnstileForm,
@@ -817,6 +827,19 @@ test(
       await withDatabase(async (database, databaseUrl) => {
         const tokens = await seedEmailLinkedPages(database);
         const session = await seedMemberSession(databaseUrl);
+        const appDatabase = createPool(databaseUrl);
+        let joinSession;
+        try {
+          const member = await seedSteamMember(appDatabase, new Date());
+          joinSession = await seedSteamSession(appDatabase, member.steam_id64);
+          await database.query(
+            `INSERT INTO campaign_flag (key, enabled, updated_by)
+             VALUES ('signup.enabled', true, 'privacy-audit')
+             ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled`,
+          );
+        } finally {
+          await appDatabase.close();
+        }
         const emailLinked = [
           '/verify?token=invalid',
           `/verify?token=${encodeURIComponent(tokens.verify)}`,
@@ -865,6 +888,9 @@ test(
           const observations = [];
           for (const path of paths)
             observations.push(await crawl(remote.browser, origin, path));
+          await crawl(remote.browser, origin, '/', undefined, {
+            sessionCookie: joinSession.cookie,
+          });
           await crawl(remote.browser, origin, '/me', undefined, {
             sessionCookie: session.cookie,
           });
@@ -929,32 +955,47 @@ test(
             assert.equal(response.headers.get('cache-control'), 'no-store');
             assert.equal(response.headers.get('set-cookie'), null);
           }
-          // Each path once, with whether its dashboard is paused.
-          const paused = new Map([
-            ...states.map((state) => [
-              state.redirectsTo ?? state.path,
-              state.paused ?? false,
-            ]),
-            ...manifest.verifyReplays.map((entry) => [entry.path, false]),
-          ]);
-          const paths = [...paused.keys()];
-          assert.ok(paths.length >= 30, `${paths.length} partner paths`);
+          // Each path or seeded member once; each short link keeps its probe.
+          const visits = states.map((state) => ({
+            path: state.redirectsTo ?? state.path,
+            paused: state.paused ?? false,
+            steamId64: state.steamId64,
+          }));
+          visits.push(
+            ...manifest.verifyReplays.map((entry) => ({
+              path: entry.path,
+              paused: false,
+              steamId64: undefined,
+            })),
+          );
+          assert.ok(visits.length >= 30, `${visits.length} partner paths`);
           assert.ok(
-            [...paused.values()].includes(true),
+            visits.some((visit) => visit.paused),
             'a paused dashboard is crawled',
           );
-          const observed = await inPool(paths, 4, (path) =>
-            crawl(remote.browser, origin, path, undefined, {
-              notFound: false,
-            }),
-          );
-          assert.equal(observed.length, paths.length);
+          const sessionDatabase = createPool(databaseUrl);
+          let observed;
+          try {
+            observed = await inPool(visits, 4, async ({ path, steamId64 }) => {
+              const session =
+                steamId64 === undefined
+                  ? undefined
+                  : await seedSteamSession(sessionDatabase, steamId64);
+              return crawl(remote.browser, origin, path, undefined, {
+                notFound: false,
+                sessionCookie: session?.cookie,
+              });
+            });
+          } finally {
+            await sessionDatabase.close();
+          }
+          assert.equal(observed.length, visits.length);
           for (const [index, result] of observed.entries())
             assert.ok(
               result.offOrigin.every(
                 (url) => new URL(url).hostname === turnstileHost,
               ),
-              `${paths[index]} made a third-party request beyond Turnstile`,
+              `${visits[index].path} made a third-party request beyond Turnstile`,
             );
         });
       });

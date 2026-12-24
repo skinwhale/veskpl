@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,7 @@ import {
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+import { renderLanding } from './helpers/landing-render.mjs';
 
 const execFileAsync = promisify(execFile);
 const browserContainer = `velskins-landing-playwright-${process.pid}`;
@@ -37,6 +39,7 @@ let browserServer;
 let browserServerEndpoint;
 let browserServerError;
 let hostOrigin;
+let signedInLanding;
 
 async function startBrowserServer() {
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -133,8 +136,7 @@ before(async () => {
   await ensureAppBuild();
   // A reserved port below the kernel's ephemeral range; only a lost bind
   // race is retried (test/helpers/listen-port.mjs).
-  // No reachable database: the flag read fails safe to its registered default
-  // (signup on), so the form renders and this test never depends on a fixture.
+  // The signed-out cases use the flag registry's defaults without a database.
   app = await startAppServer({
     label: 'Landing theme test',
     env: () => ({
@@ -185,6 +187,31 @@ async function pageBackground(page) {
   );
 }
 
+async function serveSignedInLanding(page) {
+  signedInLanding ??= await renderLanding({
+    signedIn: true,
+    flags: [{ key: 'signup.enabled', enabled: true }],
+  });
+  // The app-side fetch authenticates the HTML. The browser needs no cookie.
+  await page.route(`${browserOrigin}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/' && url.search === '') {
+      return route.fulfill({
+        body: signedInLanding.body,
+        contentType: 'text/html; charset=utf-8',
+      });
+    }
+    const response = await globalThis.fetch(
+      `${hostOrigin}${url.pathname}${url.search}`,
+    );
+    return route.fulfill({
+      status: response.status,
+      contentType: response.headers.get('content-type') ?? undefined,
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+}
+
 test('the landing page renders every section, under a light and a dark browser preference, at both extremes', async () => {
   const backgroundsByTheme = {};
 
@@ -193,6 +220,7 @@ test('the landing page renders every section, under a light and a dark browser p
     const page = await context.newPage();
 
     await stubTurnstileScript(page);
+    await serveSignedInLanding(page);
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(browserOrigin);
@@ -219,7 +247,7 @@ test('the landing page renders every section, under a light and a dark browser p
       await secondFaq.locator('summary').click();
       assert.equal(await secondFaq.getAttribute('open'), '');
 
-      // The signup form is present, in the hero and at the end (the flag fell back to its default).
+      // The signed-in visitor has an e-mail field in the hero and at the end.
       assert.equal(await page.locator('form input[name="email"]').count(), 2);
 
       // No horizontal overflow at either extreme, in either theme.
@@ -300,6 +328,7 @@ test('the landing hero keeps its positioning, email field and submit visible abo
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     await stubTurnstileScript(page);
+    await serveSignedInLanding(page);
     await page.goto(browserOrigin);
     for (const selector of [
       '#landing-title',
@@ -322,9 +351,10 @@ test('header Join retains the signup email focus from below the hero', async () 
   try {
     const page = await context.newPage();
     await stubTurnstileScript(page);
+    await serveSignedInLanding(page);
     await page.goto(browserOrigin);
     await page.evaluate(() =>
-      globalThis.customElements.whenDefined('valstara-signup-form'),
+      globalThis.customElements.whenDefined('velskins-join-block'),
     );
     await page.locator('#faq').scrollIntoViewIfNeeded();
     await page.locator('header a[href="#join"]').press('Enter');
@@ -349,9 +379,10 @@ test('header Join retains the signup email focus from below the hero', async () 
         await page.route('https://challenges.cloudflare.com/**', (route) =>
           route.abort(),
         );
+        await serveSignedInLanding(page);
         await page.goto(browserOrigin);
         await page.evaluate(() =>
-          globalThis.customElements.whenDefined('valstara-signup-form'),
+          globalThis.customElements.whenDefined('velskins-join-block'),
         );
         await page.locator('#faq').scrollIntoViewIfNeeded();
         await page
@@ -413,9 +444,10 @@ test('the header Join focuses the hero email with the island and remains an anch
   const context = await browser.newContext();
   const page = await context.newPage();
   await stubTurnstileScript(page);
+  await serveSignedInLanding(page);
   await page.goto(browserOrigin);
   await page.evaluate(() =>
-    globalThis.customElements.whenDefined('valstara-signup-form'),
+    globalThis.customElements.whenDefined('velskins-join-block'),
   );
   await page.locator('.site-header__join').click();
   await page.waitForFunction(

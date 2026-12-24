@@ -13,8 +13,6 @@
 // - receives a Set-Cookie, ends with any cookie in the browser, or ends with
 //   anything stored beyond the theme key and Turnstile's `cf.turnstile.u`
 //   (founder decision 2026-12-11 on Turnstile's challenge path).
-// The landing's signup field is typed into so Turnstile's widget runs too;
-// whether Cloudflare issues and accepts that automated token is reported.
 import { execFile } from 'node:child_process';
 import { readFile, realpath } from 'node:fs/promises';
 import console from 'node:console';
@@ -249,48 +247,6 @@ async function crawl(browser, path, policy) {
       .catch(() => {});
     const html = (await response?.text()) ?? '';
     const protectedForms = await page.locator(protectedFormSelector).count();
-    let turnstileToken = null;
-    let turnstileVerification = null;
-    if (path === '/' && protectedForms > 0) {
-      // Start the hero form's Turnstile widget, as a visitor typing does.
-      await page.locator('#signup-email').fill('privacy-probe@example.test');
-      await page
-        .waitForFunction(
-          () =>
-            (globalThis.document.querySelector(
-              '#join input[name="turnstile_token"]',
-            )?.value ?? '') !== '',
-          undefined,
-          { timeout: 30_000 },
-        )
-        .then(() => {
-          turnstileToken = 'issued';
-        })
-        .catch(() => {
-          turnstileToken = 'not issued within 30 s';
-        });
-      await page.waitForTimeout(3000);
-      if (turnstileToken === 'issued') {
-        // Prove the production secret verifies a real widget token: submit
-        // it with an address that is not one. Turnstile runs first, so a
-        // verified token reaches validation and is refused there, and no
-        // subscriber row is ever written.
-        turnstileVerification = await page.evaluate(async () => {
-          const token = globalThis.document.querySelector(
-            '#join input[name="turnstile_token"]',
-          ).value;
-          const response = await globalThis.fetch('/api/signup', {
-            method: 'POST',
-            body: new globalThis.URLSearchParams({
-              email: 'not-an-email-address',
-              turnstile_token: token,
-            }),
-          });
-          const body = await response.json().catch(() => ({}));
-          return `${response.status} ${body.error?.code ?? body.status}`;
-        });
-      }
-    }
     const cookies = await context.cookies();
     // What each frame has left in its (partitioned) storage at the end of
     // the visit. An opaque-origin frame has no storage and throws.
@@ -326,8 +282,6 @@ async function crawl(browser, path, policy) {
       status: response?.status(),
       protectedForms,
       hosts,
-      turnstileToken,
-      turnstileVerification,
       findings,
     };
   } finally {
@@ -385,7 +339,6 @@ async function main() {
   const offOrigin = [
     ...new Set(results.flatMap((result) => result.hosts ?? [])),
   ].sort();
-  const landing = results.find((result) => result.path === '/');
   console.log(
     JSON.stringify(
       {
@@ -402,18 +355,14 @@ async function main() {
         pagesWithProtectedForms: results.filter(
           (result) => result.protectedForms > 0,
         ).length,
-        landingTurnstileToken: landing?.turnstileToken ?? null,
-        landingTurnstileVerification: landing?.turnstileVerification ?? null,
         failedPages: failed.length,
       },
       null,
       2,
     ),
   );
-  // The Turnstile outcome is reported, not required. Cloudflare may refuse
-  // or withhold a token for an automated browser, which is its bot defence
-  // working; server-side verification of a real token is proved by a human
-  // signup (docs/testing/e12-05-cloudflare.md).
+  // At go-live a person proves server-side verification of a real token
+  // by signing in with Steam and sending the e-mail step (E10-06).
   return failed.length === 0 ? 0 : 1;
 }
 

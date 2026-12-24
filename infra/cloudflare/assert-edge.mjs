@@ -254,6 +254,21 @@ async function runChecks() {
 
   // 3. The landing-cache contract.
   await assertCachedTwice('/ (ref-less, default flags)', '/');
+  const sessionProbe = `/?e12_05_probe=${randomBytes(6).toString('hex')}`;
+  await get(sessionProbe);
+  const warm = await get(sessionProbe);
+  const headers = {
+    Cookie: `__Host-velskins_session=${randomBytes(32).toString('base64url')}`,
+  };
+  const firstSession = await get(sessionProbe, { headers });
+  const secondSession = await get(sessionProbe, { headers });
+  check(
+    'landing requests carrying a session cookie bypass a warm cache key',
+    warm.cache === 'HIT' &&
+      firstSession.cache !== 'HIT' &&
+      secondSession.cache !== 'HIT',
+    `${warm.cache} → ${firstSession.cache} → ${secondSession.cache}`,
+  );
   const spoofed = `/?e12_05_probe=${randomBytes(6).toString('hex')}`;
   await get(spoofed, {
     headers: { 'accept-language': 'de-DE', 'cf-ipcountry': 'DE' },

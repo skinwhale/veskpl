@@ -3,6 +3,7 @@ export const verificationCopy = {
     body: 'Confirm your email address',
     next: 'Next, we will show your place and referral link.',
     submit: 'Confirm email address',
+    pending: 'Confirming your e-mail address…',
   },
   complete: 'Your email address is verified.',
   completeNext:
@@ -11,7 +12,7 @@ export const verificationCopy = {
   invalid: 'This verification link is not available.',
   invalidHeading: 'Request a new link',
   meta: {
-    description: 'Confirm your Valstara waitlist email address.',
+    description: 'Confirm your Velskins waitlist e-mail address.',
     title: 'Verify your email',
   },
   referral: {
@@ -24,13 +25,8 @@ export const verificationCopy = {
     share: 'Share link',
   },
   resend: {
-    emailLabel: 'Email address',
     javaScriptRequired:
       'JavaScript is required to complete the security check and request a new link.',
-    submit: 'Request a new link',
   },
-  status: {
-    label: 'Your waitlist status',
-    link: 'View your status',
-  },
+  requestLink: 'Go to the waitlist to request a new link',
 } as const;

@@ -18,8 +18,13 @@ import {
 } from '../scripts/design/layout-checks.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { securityCopy } from '../src/copy/security.ts';
+import { createPool } from '../src/server/db/pool.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { attachPageSession } from './helpers/session-page.mjs';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -72,6 +77,7 @@ let admin;
 let databaseName;
 let checkedPaths;
 let memberSession;
+let landingSession;
 let memberFixtureUrl;
 
 async function startBrowserServer() {
@@ -161,11 +167,24 @@ before(async () => {
   await database.query(
     `INSERT INTO campaign_flag (key, enabled, updated_by)
      VALUES ('waitlist.age_13', true, 'e11-8-06-test'),
-            ('giveaway.open', true, 'e11-8-06-test')`,
+            ('giveaway.open', true, 'e11-8-06-test'),
+            ('signup.enabled', true, 'e11-8-06-test')`,
   );
   memberFixtureUrl = databaseUrl;
   memberSession = await seedMemberSession(databaseUrl);
   await database.end();
+  const memberDatabase = createPool(databaseUrl);
+  try {
+    const clock = () => new Date('2026-11-27T00:00:00.000Z');
+    const member = await seedSteamMember(memberDatabase, clock());
+    landingSession = await seedSteamSession(
+      memberDatabase,
+      member.steam_id64,
+      clock,
+    );
+  } finally {
+    await memberDatabase.close();
+  }
   checkedPaths = ['/', '/me'];
   server = await startAppServer({
     label: 'E11.8-06 browser checks',
@@ -216,6 +235,21 @@ async function stubTurnstile(context) {
   );
 }
 
+async function attachLandingSession(page) {
+  // Send the session only on the app-side document fetch. The browser
+  // receives the rendered landing without setting a cookie.
+  await page.route(`${origin}/**`, async (route) => {
+    const request = route.request();
+    const response =
+      request.isNavigationRequest() && new URL(request.url()).pathname === '/'
+        ? await route.fetch({
+            headers: { ...request.headers(), Cookie: landingSession.cookie },
+          })
+        : await route.fetch();
+    await route.fulfill({ response });
+  });
+}
+
 test('privacy: with the flag on, the 13+ form and /me set no cookie, store nothing and request nothing off-origin but Turnstile', async () => {
   for (const path of checkedPaths) {
     const context = await browser.newContext();
@@ -229,6 +263,7 @@ test('privacy: with the flag on, the 13+ form and /me set no cookie, store nothi
           `http://127.0.0.1:${server.port}`,
           memberSession.cookie,
         );
+      else await attachLandingSession(page);
       const offOrigin = [];
       const setCookies = [];
       page.on('request', (request) => {
@@ -338,6 +373,7 @@ test('accessibility: zero WCAG 2.2 AA violations on every placement and /me with
             `http://127.0.0.1:${server.port}`,
             memberSession.cookie,
           );
+        else await attachLandingSession(page);
         for (const width of designWidths) {
           await page.setViewportSize({ width, height: 900 });
           const response = await page.goto(`${origin}${path}`, {
@@ -381,6 +417,7 @@ test('layout: the final-design checks pass on every placement and /me with the f
             `http://127.0.0.1:${server.port}`,
             memberSession.cookie,
           );
+        else await attachLandingSession(page);
         for (const width of designWidths) {
           await page.setViewportSize({ width, height: 900 });
           const response = await page.goto(`${origin}${path}`, {

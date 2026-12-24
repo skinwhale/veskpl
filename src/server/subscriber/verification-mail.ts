@@ -1,3 +1,8 @@
+import {
+  hasOtherVerifiedOwner,
+  lockVerifiedAddress,
+} from '../db/verified-address.ts';
+import { createSubscriberRepository } from '../db/subscriber.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createEmailQueue } from '../email/queue.ts';
@@ -21,8 +26,18 @@ export async function queueVerificationMail(
   subscriberId: string,
   verificationUrl: (token: string) => string,
   now: Date,
-): Promise<VerificationTestMail> {
+  address: string,
+): Promise<VerificationTestMail | null> {
   return withTransaction(database, async (connection) => {
+    await lockVerifiedAddress(connection, address);
+    if (
+      !(await createSubscriberRepository(connection).lockPendingAddress(
+        subscriberId,
+        address,
+      )) ||
+      (await hasOtherVerifiedOwner(connection, subscriberId, address))
+    )
+      return null;
     const issued = await createVerificationService(connection, {
       clock: () => now,
     }).issue(subscriberId, 'verify');

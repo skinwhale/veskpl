@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createMemberSessionService } from '../src/server/session/index.ts';
@@ -80,6 +81,10 @@ test(
         HOST: '127.0.0.1',
         IP_PREFIX_PEPPER: randomBytes(32).toString('hex'),
         NODE_ENV: 'test',
+        // E4-02 2026-12-24 item 118: the leave route builds its alert
+        // transport before it answers a signed_in member.
+        P1_ALERT_WEBHOOK_TOKEN: 'local-only-alert-token',
+        P1_ALERT_WEBHOOK_URL: 'http://127.0.0.1:9/local-only-alert-sink',
         REFERRAL_SIGNING_SECRET: randomBytes(32).toString('hex'),
         RESEND_API_KEY: 'fixture-key',
         RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
@@ -186,25 +191,43 @@ test(
       cookie: preAuth,
     });
     assert.equal(callback.status, 303);
-    assert.equal(callback.headers.get('location'), '/me');
+    // E4-02 2026-12-24 item 118: item 7 sends the new signed_in member to /.
+    assert.equal(callback.headers.get('location'), '/');
     const signedIn = sessionCookie(callback, { maxAge: 30 * 86_400 });
     assert.notEqual(signedIn, preAuth);
     await renderAll(signedIn, true);
 
     const page = await request('/me', { cookie: signedIn });
     const csrf = csrfFrom(await page.text());
-    for (const route of ['leave', 'marketing', 'giveaway']) {
+    // E4-02 2026-12-24 item 118: each route answers this signed_in member as
+    // items 38 and 108 (leave, marketing) and E4-01 item 22 (giveaway) say.
+    const expectedAnswers = {
+      leave: [
+        400,
+        {
+          code: 'invalid_input',
+          message: memberStatusCopy.leave.needsVerifiedEmail,
+        },
+      ],
+      marketing: [
+        400,
+        {
+          code: 'invalid_input',
+          message: memberStatusCopy.marketing.invalidInput,
+        },
+      ],
+      giveaway: [
+        401,
+        { code: 'session_required', message: securityCopy.sessionRequired },
+      ],
+    };
+    for (const [route, [status, error]] of Object.entries(expectedAnswers)) {
       const rejected = await request(`/api/me/${route}`, {
         cookie: signedIn,
         body: new globalThis.URLSearchParams({ csrf }),
       });
-      assert.equal(rejected.status, 401);
-      assert.deepEqual(await rejected.json(), {
-        error: {
-          code: 'session_required',
-          message: securityCopy.sessionRequired,
-        },
-      });
+      assert.equal(rejected.status, status, route);
+      assert.deepEqual(await rejected.json(), { error }, route);
       assert.deepEqual(rejected.headers.getSetCookie(), []);
     }
     const missing = await request('/auth/sign-out', {

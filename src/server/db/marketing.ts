@@ -1,8 +1,9 @@
+import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export interface MarketingPreferenceRow {
   readonly marketing_consent_at: Date | null;
-  readonly status: string;
+  readonly verified: boolean;
   /** E11.8-06: the age policy the member joined under. */
   readonly admission_age_policy: '18_plus' | '13_plus' | null;
 }
@@ -22,12 +23,9 @@ export function createMarketingRepository(
   return {
     findPreference(subscriberId, lock = false) {
       return database.readOne<MarketingPreferenceRow>({
-        text: lock
-          ? `SELECT status, marketing_consent_at, admission_age_policy
-             FROM (SELECT status, marketing_consent_at, admission_age_policy
-                   FROM subscriber WHERE id = $1 FOR UPDATE) AS locked`
-          : `SELECT status, marketing_consent_at, admission_age_policy
-             FROM subscriber WHERE id = $1`,
+        text: `SELECT ${isVerifiedMember('subscriber')} AS verified,
+          marketing_consent_at, admission_age_policy FROM subscriber
+          WHERE id=$1 ${lock ? 'FOR UPDATE' : ''}`,
         values: [subscriberId],
       });
     },
@@ -39,7 +37,7 @@ export function createMarketingRepository(
               marketing_consent_version = $2,
               marketing_consent_source = 'member_status',
               updated_at = $3
-          WHERE id = $1 AND status = 'verified' AND marketing_consent_at IS NULL
+          WHERE id = $1 AND ${isVerifiedMember('subscriber')} AND marketing_consent_at IS NULL
         `,
         values: [subscriberId, version, now],
       });
@@ -52,7 +50,7 @@ export function createMarketingRepository(
               marketing_consent_version = NULL,
               marketing_consent_source = NULL,
               updated_at = $2
-          WHERE id = $1 AND status = 'verified' AND marketing_consent_at IS NOT NULL
+          WHERE id = $1 AND ${isVerifiedMember('subscriber')} AND marketing_consent_at IS NOT NULL
         `,
         values: [subscriberId, now],
       });

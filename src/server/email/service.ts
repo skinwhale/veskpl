@@ -1,3 +1,8 @@
+import {
+  hasOtherVerifiedOwner,
+  lockVerifiedAddress,
+} from '../db/verified-address.ts';
+import { isVerifiedMember } from '../db/verified-member.ts';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import { createEmailRepository, type QueuedEmailRow } from '../db/email.ts';
@@ -47,6 +52,8 @@ export interface EmailProvider {
 /** What dispatch knows about the recipient when it asks a renderer. */
 export interface DispatchRecipient {
   readonly status: string;
+  readonly steam_id64: string | null;
+  readonly verified_at: Date | null;
   readonly marketing_consent_at: Date | null;
 }
 
@@ -197,8 +204,7 @@ function dispatchConsent(
     return renderer.dispatchConsent({ connection, subscriberId, recipient });
   return Promise.resolve(
     renderer.kind === 'transactional' ||
-      (recipient.status === 'verified' &&
-        recipient.marketing_consent_at !== null),
+      (isVerifiedMember(recipient) && recipient.marketing_consent_at !== null),
   );
 }
 
@@ -408,6 +414,14 @@ export function createEmailService(
       const repo = createEmailRepository(connection);
       // Lock in subscriber, suppression, then email order. Consent updates
       // and suppression writes can commit during rendering, before this lock.
+      const verification =
+        candidate.template === 'verification_test' ||
+        candidate.template === 'verification_reminder';
+      if (verification && initialRecipient !== null)
+        await lockVerifiedAddress(
+          connection,
+          initialRecipient.email_normalised,
+        );
       const recipient = await repo.lockRecipient(candidate.subscriber_id);
       const row = await repo.lockDue(
         candidate.id,
@@ -424,6 +438,13 @@ export function createEmailService(
         recipient === null ||
         recipient.suppressed ||
         recipient.email !== outgoing.message.to ||
+        (verification &&
+          (recipient.status !== 'pending' ||
+            (await hasOtherVerifiedOwner(
+              connection,
+              row.subscriber_id,
+              recipient.email_normalised,
+            )))) ||
         !(await dispatchConsent(
           renderer,
           connection,

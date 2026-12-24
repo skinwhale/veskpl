@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 import test, { before } from 'node:test';
 
 import { landingCopy } from '../src/copy/landing.ts';
-import { signupFormCopy } from '../src/copy/signup.ts';
+import { joinCopy, signupFormCopy } from '../src/copy/join.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
 import {
   landingFaq,
@@ -54,7 +54,10 @@ before(async () => {
 });
 
 test('with signup.enabled on, the landing page renders the signup form and every section', async () => {
-  const { body, setCookie } = await renderLanding({ flags: [signupOn] });
+  const { body, setCookie } = await renderLanding({
+    flags: [signupOn],
+    signedIn: true,
+  });
 
   // The form posts to the signup route with no extra attributes, so the E1-11
   // slice's contract holds and E3-05 can later hydrate exactly this element.
@@ -73,7 +76,7 @@ test('with signup.enabled on, the landing page renders the signup form and every
   // The note stands above both forms, and the launch date beside the second.
   assert.equal(body.split(landingHeroNote()).length - 1, 2);
   assert.ok(rendersCopy(body, landingLaunchLine()));
-  assert.ok(rendersCopy(body, landingCopy.form.submit));
+  assert.ok(rendersCopy(body, joinCopy.submit));
   assert.ok(rendersCopy(body, landingCopy.how.heading));
   assert.ok(rendersCopy(body, landingCopy.rewards.heading));
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
@@ -262,7 +265,10 @@ test(
 );
 
 test('with signup.enabled off, an honest paused message replaces the form', async () => {
-  const { body, setCookie } = await renderLanding({ flags: [signupOff] });
+  const { body, setCookie } = await renderLanding({
+    flags: [signupOff],
+    signedIn: true,
+  });
 
   // The form is gone — not present-but-broken — so nothing can fail on submit.
   assert.ok(!/<form action="\/api\/signup"/u.test(body));
@@ -282,9 +288,10 @@ test('with signup.enabled off, an honest paused message replaces the form', asyn
 test('free-entry disclosure appears beside the signup action when the giveaway is open', async () => {
   const open = await renderLanding({
     flags: [signupOn, { enabled: true, key: 'giveaway.open' }],
+    signedIn: true,
   });
   const disclosure = open.body.indexOf(signupFormCopy.freeEntryDisclosure);
-  const button = open.body.lastIndexOf(landingCopy.form.submit, disclosure);
+  const button = open.body.lastIndexOf(joinCopy.submit, disclosure);
   const rulesLink = open.body.indexOf('href="/giveaway/rules"', disclosure);
   assert.ok(button >= 0);
   assert.ok(disclosure > button);
@@ -298,7 +305,7 @@ test('free-entry disclosure appears beside the signup action when the giveaway i
   assert.ok(rendersCopy(open.body, signupFormCopy.giveawayRulesLink));
   assert.equal(open.setCookie, null);
 
-  const closed = await renderLanding({ flags: [signupOn] });
+  const closed = await renderLanding({ flags: [signupOn], signedIn: true });
   assert.ok(!closed.body.includes(signupFormCopy.freeEntryDisclosure));
 });
 
@@ -311,11 +318,11 @@ test('there is no separate AMOE POST route', async () => {
   );
 });
 
-test('the landing page ships only the signup form island', async () => {
-  // The built landing page carries the signup form (E3-05), the first-party
+test('the landing page ships only the JoinBlock island', async () => {
+  // The built landing page carries the JoinBlock, the first-party
   // page-view emitter (E10-01) and Cloudflare's Turnstile loader. The script
   // inventory also includes the structured data block.
-  const { body } = await renderLanding({ flags: [signupOn] });
+  const { body } = await renderLanding({ flags: [signupOn], signedIn: true });
 
   const scripts = [
     ...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu),
@@ -324,10 +331,15 @@ test('the landing page ships only the signup form island', async () => {
     script.content.includes('valstara-theme'),
   );
   const signupIsland = scripts.filter((script) =>
-    /SignupForm\.astro[^"']*\.js/u.test(script.attributes),
+    /JoinBlock\.astro[^"']*\.js/u.test(script.attributes),
   );
   const turnstileLoader = scripts.filter((script) =>
     script.attributes.includes('challenges.cloudflare.com/turnstile'),
+  );
+  const nativeWidgets = scripts.filter(
+    (script) =>
+      /\bconst nativeWidgets = (?:true|false);/u.test(script.content) &&
+      script.content.includes('window.turnstile.render('),
   );
   const pageView = scripts.filter((script) =>
     script.attributes.includes('src="/page-view.js"'),
@@ -337,8 +349,16 @@ test('the landing page ships only the signup form island', async () => {
   );
 
   assert.equal(theme.length, 0, 'no theme script ships');
-  assert.equal(signupIsland.length, 1, 'exactly one signup form island ships');
+  assert.equal(signupIsland.length, 1, 'exactly one JoinBlock island ships');
   assert.equal(turnstileLoader.length, 1, 'the Turnstile loader ships once');
+  assert.deepEqual(
+    nativeWidgets.map(
+      (script) =>
+        /\bconst nativeWidgets = (true|false);/u.exec(script.content)?.[1],
+    ),
+    ['true'],
+    'one native widget initializer ships for the hero’s protected form',
+  );
   assert.equal(
     pageView.length,
     1,
@@ -355,6 +375,7 @@ test('the landing page ships only the signup form island', async () => {
     theme.length +
       signupIsland.length +
       turnstileLoader.length +
+      nativeWidgets.length +
       pageView.length +
       structuredData.length,
     'no other script ships (no third island)',
@@ -385,20 +406,27 @@ test('the landing cache header follows flag state and a ref, from the rendered p
     flags: [{ enabled: true, key: 'giveaway.open' }],
   });
   assert.equal(flagged.cacheControl, 'private, no-store');
-  assert.match(flagged.body, /<form action="\/api\/signup" method="post">/u);
+  const signedIn = await renderLanding({
+    flags: [signupOn, { enabled: true, key: 'giveaway.open' }],
+    signedIn: true,
+  });
+  assert.match(signedIn.body, /<form action="\/api\/signup" method="post">/u);
 });
 
 test('referral.enabled off omits the signed attribution field without pausing signup', async () => {
-  const { body } = await renderLanding({
+  const inputs = {
     flags: [signupOn, { enabled: false, key: 'referral.enabled' }],
     paths: ['/?ref=ABCDEF123456&utm_source=newsletter'],
-  });
+  };
+  const { body } = await renderLanding({ ...inputs, signedIn: true });
+  const signedOut = await renderLanding(inputs);
   assert.equal(
     body.split('<form action="/api/signup" method="post">').length - 1,
     2,
     'the hero form and the closing form',
   );
   assert.doesNotMatch(body, /name="referral_capture"/u);
+  assert.doesNotMatch(signedOut.body, /name="referral_capture"/u);
 });
 
 test('a landing ?ref= request renders a valid server-signed form field', async () => {

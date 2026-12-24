@@ -6,7 +6,13 @@ import FaqSection from '../components/landing/faq-section.astro';
 import StepsSection from '../components/landing/steps-section.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
 import { landingCopy } from '../copy/landing.ts';
-import SignupForm from '../islands/SignupForm.astro';
+import JoinBlock from '../islands/JoinBlock.astro';
+import { joinCopy } from '../copy/join.ts';
+import { createSubscriberRepository } from '../server/db/subscriber.ts';
+import { isVerifiedMember } from '../server/db/verified-member.ts';
+import { getSessionDatabase } from '../server/session/runtime.ts';
+import { hasSessionCookie } from '../server/session/cookie.ts';
+import { maskPendingEmail } from '../server/subscriber/member-email.ts';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {
   hasNonDefaultFlagState,
@@ -25,10 +31,7 @@ import {
   landingHeroNote,
   landingLaunchLine,
 } from '../server/referral/landing-presentation.ts';
-import {
-  createReferralCaptureService,
-  referralPrefill,
-} from '../server/referral/capture.ts';
+import { createReferralCaptureService } from '../server/referral/capture.ts';
 
 const flags = await getFlagService().list();
 const enabled = (key: keyof typeof campaignFlagRegistry) =>
@@ -55,20 +58,58 @@ const signedReferralCapture = landingReferralField(
   Astro.url,
   flags,
 );
-const prefill =
-  signupEnabled && referralEnabled
-    ? referralPrefill(Astro.url.searchParams.get('ref'))
+const sessionBearing = hasSessionCookie(Astro.request);
+const session = Astro.locals.landingSession ?? null;
+const member =
+  session === null
+    ? null
+    : await createSubscriberRepository(getSessionDatabase()).findSteamMember(
+        session.steamId64,
+      );
+const emailStepPaused =
+  member !== null &&
+  !isVerifiedMember(member) &&
+  member.status !== 'pending' &&
+  !signupEnabled;
+const state =
+  member === null
+    ? enabled('auth.steam')
+      ? 'signed-out'
+      : 'sign-in-paused'
+    : isVerifiedMember(member)
+      ? 'verified'
+      : member.status === 'pending'
+        ? 'email-sent'
+        : emailStepPaused
+          ? 'email-paused'
+          : 'signed-in-no-email';
+const redirectError = Astro.url.searchParams.get('join');
+const error =
+  redirectError !== null && Object.hasOwn(joinCopy.error, redirectError)
+    ? joinCopy.error[redirectError as keyof typeof joinCopy.error]
     : undefined;
+const joinProps = {
+  state,
+  signedReferralCapture,
+  giveawayEnabled,
+  ageThirteen,
+  ...(session === null ? {} : { csrf: session.csrf }),
+  ...(state === 'email-sent' && member?.email != null
+    ? { maskedEmail: maskPendingEmail(member.email) }
+    : {}),
+} as const;
 const flagGeneration = landingFlagGeneration(flags);
-// The origin render cache (G7-1-I4) stores this render under the generation
-// it was rendered for, and substitutes each request's own signed field.
-Astro.locals.renderCache = {
-  generation: flagGeneration,
-  field: signedReferralCapture,
-  ...(prefill === undefined ? {} : { prefill }),
-};
-const hasReferralQuery = Astro.url.searchParams.has('ref');
-const bypassLandingCache = hasReferralQuery || hasNonDefaultFlagState(flags);
+if (!sessionBearing && !Astro.url.searchParams.has('join')) {
+  Astro.locals.renderCache = {
+    generation: flagGeneration,
+    field: state === 'signed-out' ? signedReferralCapture : null,
+  };
+}
+const bypassLandingCache =
+  sessionBearing ||
+  Astro.url.searchParams.has('join') ||
+  Astro.url.searchParams.has('ref') ||
+  hasNonDefaultFlagState(flags);
 Astro.response.headers.set(
   'Cache-Control',
   bypassLandingCache ? 'private, no-store' : 'public, max-age=0, s-maxage=10',
@@ -113,35 +154,14 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
             {landingCopy.hero.headingWithoutOffers}
           </h1>
           {
-            signupEnabled ? (
-              <>
-                <p
-                  class="landing-hero__note"
-                  data-enter
-                  style="--enter-index: 2"
-                >
-                  <Icon name="check-circle" size="sm" />
-                  <span>{heroNote}</span>
-                </p>
-                <SignupForm
-                  signedReferralCapture={signedReferralCapture}
-                  referralPrefill={prefill}
-                  giveawayEnabled={giveawayEnabled}
-                  ageThirteen={ageThirteen}
-                />
-              </>
-            ) : (
-              <div class="landing-paused" role="status">
-                <div class="landing-paused__head">
-                  <span class="landing-paused__tile">
-                    <Icon name="pause" size="md" />
-                  </span>
-                  <h2>{landingCopy.paused.heading}</h2>
-                </div>
-                <p>{landingCopy.paused.body}</p>
-              </div>
+            !emailStepPaused && (
+              <p class="landing-hero__note" data-enter style="--enter-index: 2">
+                <Icon name="check-circle" size="sm" />
+                <span>{heroNote}</span>
+              </p>
             )
           }
+          <JoinBlock {...joinProps} {...error === undefined ? {} : { error }} />
         </div>
       </Container>
     </section>
@@ -153,19 +173,13 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     <FaqSection items={faqItems} />
 
     {
-      signupEnabled && (
+      !emailStepPaused && (
         <CloseSection
           heading={landingCopy.final.headingWithoutOffers}
           launch={landingLaunchLine()}
           note={heroNote}
         >
-          <SignupForm
-            variant="close"
-            signedReferralCapture={signedReferralCapture}
-            referralPrefill={prefill}
-            giveawayEnabled={giveawayEnabled}
-            ageThirteen={ageThirteen}
-          />
+          <JoinBlock variant="close" {...joinProps} />
         </CloseSection>
       )
     }
@@ -359,8 +373,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     text-wrap: balance;
   }
   /* The form, or the paused panel in its place, at most 560px wide. */
-  .landing-hero :global(valstara-signup-form),
-  .landing-paused {
+  .landing-hero :global(velskins-join-block) {
     inline-size: 100%;
     max-inline-size: calc(var(--space-10) * 7);
     margin-block-start: var(--space-2);
@@ -397,7 +410,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     color: var(--ash-300);
   }
 
-  .landing-hero .landing-hero__note + :global(valstara-signup-form) {
+  .landing-hero .landing-hero__note + :global(velskins-join-block) {
     margin-block-start: var(--space-1);
   }
   /*
@@ -409,7 +422,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     16/24 ink-600 body, at most 32rem wide. Since E11.9-05 it is centred,
     as the success panel is.
   */
-  .landing-paused {
+  :global(.landing-paused) {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -420,12 +433,12 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-2);
   }
-  .landing-paused__head {
+  :global(.landing-paused__head) {
     display: flex;
     gap: var(--space-2);
     align-items: center;
   }
-  .landing-paused__tile {
+  :global(.landing-paused__tile) {
     display: flex;
     flex: none;
     align-items: center;
@@ -436,7 +449,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     background-color: var(--bone-50-alpha-06);
     border-radius: var(--radius-control);
   }
-  .landing-paused h2 {
+  :global(.landing-paused h2) {
     margin: var(--space-0);
     text-wrap: balance;
     font-size: var(--step-4);
@@ -444,7 +457,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     line-height: var(--leading-4);
     letter-spacing: var(--tracking-display);
   }
-  .landing-hero .landing-paused p {
+  .landing-hero :global(.landing-paused p) {
     max-inline-size: calc(var(--space-8) * 8);
     margin: var(--space-1-5) var(--space-0) var(--space-0);
     color: var(--ash-300);
@@ -459,7 +472,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     .landing-hero .landing-hero__note {
       margin-block-start: var(--space-5);
     }
-    .landing-paused {
+    :global(.landing-paused) {
       padding: var(--space-4);
     }
   }

@@ -68,7 +68,7 @@ export const recordedSettings = Object.freeze([
 // cookie. Files with an extension keep Cloudflare's default static caching.
 export const cacheRule = Object.freeze({
   description: `${rulePrefix} HTML follows the origin Cache-Control; none means no cache`,
-  expression: `(http.host eq "${zoneName}" and http.request.uri.path.extension eq "")`,
+  expression: `(http.host eq "${zoneName}" and http.request.uri.path.extension eq "" and not http.cookie contains "__Host-velskins_session=")`,
   action: 'set_cache_settings',
   action_parameters: {
     cache: true,

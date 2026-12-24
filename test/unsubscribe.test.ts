@@ -3,8 +3,17 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { createUnsubscribeRoute } from '../src/pages/api/unsubscribe.ts';
-import { POST as postLeave } from '../src/pages/api/me/leave.ts';
-import { seedMemberSession } from './helpers/member-session-fixture.ts';
+import { createLeaveRoute } from '../src/pages/api/me/leave.ts';
+import { memberStatusCopy } from '../src/copy/member-status.ts';
+import { securityCopy } from '../src/copy/security.ts';
+import { resolvePageSession } from '../src/server/session/runtime.ts';
+import { fixtureSteamId } from './helpers/member-session-fixture.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import {
@@ -12,7 +21,10 @@ import {
   type EmailProvider,
   type TemplateRenderer,
 } from '../src/server/email/service.ts';
-import { createUnsubscribeService } from '../src/server/email/unsubscribe.ts';
+import {
+  createUnsubscribeService,
+  hasLeaveMember,
+} from '../src/server/email/unsubscribe.ts';
 import { createGiveawayEligibilityService } from '../src/server/giveaway/eligibility.ts';
 import {
   deriveEmailToken,
@@ -952,61 +964,262 @@ test('E6-06 CLI resolves a hash and requires the explicit leave action for statu
   }
 });
 
-test('E6-06 leave without a member makes no suppression, fraud or audit write', async () => {
+function leaveContext(
+  session: Awaited<ReturnType<typeof seedSteamSession>> | null,
+  csrf = session?.csrf ?? '',
+) {
+  return {
+    clientAddress: '192.0.2.1',
+    cookies: session?.cookies ?? { get: () => undefined },
+    request: new Request('https://velskins.example/api/me/leave', {
+      method: 'POST',
+      body: new URLSearchParams({ csrf }),
+    }),
+  } as never;
+}
+
+test('E6-06 member leave checks the session and CSRF, suppresses, and recounts referrals', async () => {
   const f = await fixture();
   try {
-    const id = await subscriber(f.owner, true);
-    const session = await seedMemberSession(f.app, now);
-    for (const active of [null, session, session]) {
-      const request = new Request('https://velskins.example/api/me/leave', {
-        method: 'POST',
-        headers: active ? { Cookie: active.cookie } : {},
-        body: new URLSearchParams({ csrf: active?.csrf ?? '' }),
-      });
-      const response = await postLeave({ request } as never);
-      assert.equal(response.status, 401);
-      assert.equal((await response.json()).error.code, 'session_required');
-    }
-    assert.equal(
-      await f.owner.readOne({
-        text: 'SELECT 1 FROM suppression WHERE email_normalised = (SELECT email_normalised FROM subscriber WHERE id = $1)',
-        values: [id],
-      }),
-      null,
-    );
-    const flags = await f.owner.readOne<{ count: string }>({
-      text: 'SELECT COUNT(*)::text AS count FROM fraud_flag WHERE subscriber_id = $1',
-      values: [id],
+    const member = await submitMemberEmail(f.app, now, {
+      marketingOptInVersion: 'v1',
     });
-    assert.equal(flags?.count, '0');
+    await verifyFixtureMember(f.app, now, member.token);
+    const referrer = await submitMemberEmail(f.app, now);
+    await verifyFixtureMember(f.app, now, referrer.token);
+    await f.owner.execute({
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+        VALUES ($1, $2, $3, 'confirmed')`,
+      values: [randomUUID(), referrer.id, member.id],
+    });
+    await f.owner.execute({
+      text: 'UPDATE subscriber SET confirmed_referrals = 1 WHERE id = $1',
+      values: [referrer.id],
+    });
+    const session = await seedSteamSession(f.app, member.steamId64);
+    const unsubscribe = service(f.app);
+    let worked = 0;
+    const dependencies = {
+      resolveSession: (
+        cookies: Parameters<typeof resolvePageSession>[0],
+        touch?: boolean,
+      ) => resolvePageSession(cookies, touch, f.app),
+      hasMember: (steamId64: string) => hasLeaveMember(f.app, steamId64),
+      isEnabled: async () => {
+        worked += 1;
+        return true;
+      },
+      apply: async (
+        input: Parameters<typeof unsubscribe.leaveWithSession>[0],
+      ) => {
+        worked += 1;
+        return unsubscribe.leaveWithSession(input);
+      },
+      ipPrefixPepper: 'test-pepper',
+    };
+    const route = createLeaveRoute(dependencies);
+    const missing = await route(leaveContext(null));
+    assert.equal(missing.status, 401);
+    assert.equal((await missing.json()).error.code, 'session_required');
+    const badCsrf = await route(leaveContext(session, 'wrong'));
+    assert.equal(badCsrf.status, 403);
+    assert.equal((await badCsrf.json()).error.code, 'csrf_failed');
+    assert.equal(worked, 0);
+
+    const disabled = createLeaveRoute({
+      ...dependencies,
+      isEnabled: async () => false,
+      apply: async () => assert.fail('Flag-off must not apply suppression.'),
+    });
+    assert.equal((await disabled(leaveContext(session))).status, 503);
+
+    const count = () =>
+      f.owner.readOne({
+        text: 'SELECT confirmed_referrals FROM subscriber WHERE id = $1',
+        values: [referrer.id],
+      });
+    assert.deepEqual(await count(), { confirmed_referrals: 1 });
+    assert.equal((await route(leaveContext(session))).status, 200);
+    assert.equal(worked, 2);
+    assert.deepEqual(await count(), { confirmed_referrals: 0 });
+    const suppression = await f.owner.readOne({
+      text: 'SELECT 1 FROM suppression WHERE email_normalised = (SELECT email_normalised FROM subscriber WHERE id = $1)',
+      values: [member.id],
+    });
+    assert.ok(suppression);
+    assert.equal((await route(leaveContext(session))).status, 200);
     const audit = await f.owner.readOne<{ count: string }>({
       text: "SELECT COUNT(*)::text AS count FROM audit_log WHERE subject_id = $1::text AND action = 'subscriber.unsubscribed'",
-      values: [id],
+      values: [member.id],
     });
-    assert.equal(audit?.count, '0');
+    assert.equal(audit?.count, '1');
     const subject = await f.owner.readOne<{ status: string }>({
       text: 'SELECT status FROM subscriber WHERE id = $1',
-      values: [id],
+      values: [member.id],
     });
-    assert.equal(subject?.status, 'verified');
+    assert.equal(subject?.status, 'unsubscribed');
   } finally {
     await f.close();
   }
 });
 
-test('E6-06 leave without a member returns a closed error without accessing the request', async () => {
-  const response = await postLeave(
-    new Proxy(
-      {},
-      {
-        get() {
-          assert.fail('Leave accessed request state without a member.');
-        },
+test('E6-06 member leave returns closed errors for invalid sessions, limits and write failures', async () => {
+  const f = await fixture();
+  try {
+    const member = await submitMemberEmail(f.app, now);
+    await verifyFixtureMember(f.app, now, member.token);
+    const session = await seedSteamSession(f.app, member.steamId64);
+    const unsubscribe = service(f.app);
+    const rejected = createLeaveRoute({
+      resolveSession: (cookies, touch) =>
+        resolvePageSession(cookies, touch, f.app),
+      hasMember: async () => assert.fail('A missing session must stop work.'),
+      isEnabled: async () => assert.fail('A missing session must stop work.'),
+      apply: async () => assert.fail('A missing session must stop work.'),
+      ipPrefixPepper: 'test-pepper',
+    });
+    const rejectedResponse = await rejected(leaveContext(null));
+    assert.equal(rejectedResponse.status, 401);
+    assert.equal(
+      (await rejectedResponse.json()).error.code,
+      'session_required',
+    );
+
+    const dependencies = {
+      resolveSession: (
+        cookies: Parameters<typeof resolvePageSession>[0],
+        touch?: boolean,
+      ) => resolvePageSession(cookies, touch, f.app),
+      hasMember: (steamId64: string) => hasLeaveMember(f.app, steamId64),
+      isEnabled: async () => true,
+      apply: unsubscribe.leaveWithSession,
+      ipPrefixPepper: 'test-pepper',
+    };
+    const route = createLeaveRoute(dependencies);
+    for (let used = 0; used < 5; used++) {
+      assert.equal((await route(leaveContext(session))).status, 200);
+    }
+    const limited = await route(leaveContext(session));
+    assert.equal(limited.status, 429);
+    assert.equal((await limited.json()).error.code, 'rate_limited');
+
+    const failed = createLeaveRoute({
+      ...dependencies,
+      apply: async () => {
+        throw new Error('private database detail');
       },
-    ) as never,
-  );
-  assert.equal(response.status, 401);
-  assert.equal((await response.json()).error.code, 'session_required');
+    });
+    const failedResponse = await failed(leaveContext(session));
+    assert.equal(failedResponse.status, 503);
+    const failedBody = await failedResponse.text();
+    assert.match(failedBody, /"code":"unavailable"/u);
+    assert.doesNotMatch(failedBody, /private database detail/u);
+  } finally {
+    await f.close();
+  }
+});
+
+test('leave refuses a signed-in or pending member without changing their data', async () => {
+  const f = await fixture();
+  try {
+    const signedIn = await seedSteamMember(f.app, now);
+    const pending = await submitMemberEmail(f.app, now);
+    const writes = () =>
+      f.owner.readOne({
+        text: `SELECT (SELECT count(*)::int FROM suppression) AS suppression,
+        (SELECT count(*)::int FROM audit_log) AS audit,
+        (SELECT count(*)::int FROM email_send) AS mail`,
+      });
+    const beforeWrites = await writes();
+    const unsubscribe = service(f.app);
+    const route = createLeaveRoute({
+      resolveSession: (cookies, touch) =>
+        resolvePageSession(cookies, touch, f.app),
+      hasMember: (steamId64: string) => hasLeaveMember(f.app, steamId64),
+      isEnabled: async () => true,
+      apply: unsubscribe.leaveWithSession,
+      ipPrefixPepper: 'test-pepper',
+    });
+    for (const [id, steamId64] of [
+      [signedIn.id, signedIn.steam_id64],
+      [pending.id, pending.steamId64],
+    ] as const) {
+      const subject = () =>
+        f.owner.readOne({
+          text: 'SELECT * FROM subscriber WHERE id = $1',
+          values: [id],
+        });
+      const before = await subject();
+      const response = await route(
+        leaveContext(await seedSteamSession(f.app, steamId64)),
+      );
+      assert.equal(response.status, 400);
+      assert.deepEqual(await response.json(), {
+        error: {
+          code: 'invalid_input',
+          message: memberStatusCopy.leave.needsVerifiedEmail,
+        },
+      });
+      assert.deepEqual(await subject(), before);
+    }
+    assert.deepEqual(await writes(), beforeWrites);
+  } finally {
+    await f.close();
+  }
+});
+
+test('leave gives an orphan session the signed-out answer without flags, buckets or writes', async () => {
+  const f = await fixture();
+  try {
+    const member = await submitMemberEmail(f.app, now, {
+      marketingOptInVersion: 'v1',
+    });
+    await verifyFixtureMember(f.app, now, member.token);
+    const subject = () =>
+      f.owner.readOne({
+        text: 'SELECT * FROM subscriber WHERE id = $1',
+        values: [member.id],
+      });
+    const before = await subject();
+    const writes = () =>
+      f.owner.readOne({
+        text: `SELECT (SELECT count(*)::int FROM suppression) AS suppression,
+        (SELECT count(*)::int FROM audit_log) AS audit,
+        (SELECT count(*)::int FROM fraud_flag) AS fraud,
+        (SELECT count(*)::int FROM email_send) AS mail,
+        (SELECT count(*)::int FROM rate_limit_bucket
+          WHERE key LIKE 'unsubscribe:%') AS buckets`,
+      });
+    const beforeWrites = await writes();
+    const session = await seedSteamSession(f.app, fixtureSteamId);
+    const unsubscribe = service(f.app);
+    const route = createLeaveRoute({
+      resolveSession: (cookies, touch) =>
+        resolvePageSession(cookies, touch, f.app),
+      hasMember: (steamId64: string) => hasLeaveMember(f.app, steamId64),
+      isEnabled: async () =>
+        assert.fail('An orphan session must not read flags.'),
+      apply: unsubscribe.leaveWithSession,
+      ipPrefixPepper: 'test-pepper',
+    });
+    const signedOut = await route(leaveContext(null));
+    const orphan = await route(leaveContext(session));
+    assert.equal(signedOut.status, 401);
+    assert.equal(orphan.status, 401);
+    const body = await signedOut.text();
+    assert.deepEqual(JSON.parse(body), {
+      error: {
+        code: 'session_required',
+        message: securityCopy.sessionRequired,
+      },
+    });
+    assert.equal(await orphan.text(), body);
+    assert.deepEqual(await subject(), before);
+    assert.deepEqual(await writes(), beforeWrites);
+    assert.equal(beforeWrites?.buckets, 0);
+  } finally {
+    await f.close();
+  }
 });
 
 test('E6-06 dispatch fails closed if the suppression lookup errors', async () => {

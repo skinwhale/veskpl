@@ -77,8 +77,8 @@ test('E6-02 is one of the ADR-004 islands and has no personal-rank path', async 
     .sort();
   assert.deepEqual(islands, [
     'Countdown.astro',
+    'JoinBlock.astro',
     'Leaderboard.astro',
-    'SignupForm.astro',
   ]);
 
   const [component, page] = await Promise.all([

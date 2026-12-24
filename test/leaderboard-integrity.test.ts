@@ -10,6 +10,10 @@ import {
 } from '../src/server/referral/ranking.ts';
 import { createLeaderboardSnapshotCache } from '../src/server/leaderboard/snapshot.ts';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -76,20 +80,25 @@ async function insertSubscriber(
     readonly voidedEntries?: number;
   },
 ): Promise<RankedSubscriberFixture> {
-  const id = randomUUID();
   const status = input.status ?? 'verified';
   const email = `${input.label}@ranking.example`;
+  // E4-02: every row is a Steam member that sent the e-mail step; all but
+  // the pending one confirmed it, and the stored count and status are then
+  // set as the inherited fixture set them.
+  const member = await submitMemberEmail(database, input.verifiedAt, {
+    email,
+  });
+  const { id } = member;
+  if (status !== 'pending')
+    await verifyFixtureMember(database, input.verifiedAt, member.token);
   await database.execute({
     text: `
-      INSERT INTO subscriber (
-        id, email, email_normalised, email_domain, status,
-        confirmed_referrals, verified_at
-      )
-      VALUES ($1, $2, $2, 'ranking.example', $3, $4, $5)
+      UPDATE subscriber
+      SET status = $2, confirmed_referrals = $3, verified_at = $4
+      WHERE id = $1
     `,
     values: [
       id,
-      email,
       status,
       input.confirmedReferrals,
       status === 'pending' ? null : input.verifiedAt,

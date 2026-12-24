@@ -9,6 +9,8 @@ const snapshotIds = `SELECT id FROM leaderboard_snapshot WHERE EXISTS
     (SELECT 1 FROM jsonb_array_elements(entries) item WHERE item->>'display_handle'=${handle})`;
 export const subjectExportTables = {
   subscriber: 'id=$1',
+  member_session:
+    'steam_id64=(SELECT steam_id64 FROM subscriber WHERE id=$1::uuid)',
   verification_token: 'subscriber_id=$1',
   referral_edge: 'referrer_id=$1 OR referred_id=$1',
   // E11.7-01: the member's code in the shared registry, and since E11.7-06
@@ -22,7 +24,7 @@ export const subjectExportTables = {
   // field and the member link, so an erased subject has none here.
   partner: 'subscriber_id=$1',
   partner_form_intake:
-    'email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1::uuid)',
+    'email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1::uuid AND verified_at IS NOT NULL AND steam_id64 IS NULL)',
   partner_leaderboard_rank:
     'partner_id IN (SELECT id FROM partner WHERE subscriber_id=$1::uuid)',
   giveaway_entry: 'subscriber_id=$1',
@@ -41,13 +43,15 @@ export const subjectExportTables = {
   leaderboard_served_snapshot: `snapshot_id IN (${snapshotIds})`,
   weekly_campaign_run: `snapshot_id IN (${snapshotIds})`,
   suppression:
-    'email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1::uuid)',
-  brevo_contact_sync:
-    'email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1::uuid)',
+    'email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1::uuid AND verified_at IS NOT NULL)',
+  brevo_contact_sync: 'subscriber_id=$1',
   dsr_erasure: 'subscriber_id=$1',
   erasure_ledger: 'subscriber_id=$1',
-  rate_limit_bucket:
-    'position($1::text in key)>0 OR position((SELECT email_normalised FROM subscriber WHERE id=$1::uuid) in key)>0',
+  rate_limit_bucket: `CASE WHEN starts_with(key, 'resend-verification:member:')
+      THEN split_part(key, ':', 3) = $1::text
+      ELSE position($1::text in key)>0 OR position(
+        (SELECT email_normalised FROM subscriber WHERE id=$1::uuid AND verified_at IS NOT NULL) in key)>0
+      END`,
   giveaway_draw:
     'id IN (SELECT draw_id FROM giveaway_draw_snapshot_row WHERE subscriber_id=$1::uuid)',
   audit_log: `subject_id=$1::text OR subject_id IN (

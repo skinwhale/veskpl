@@ -24,7 +24,6 @@ import {
   entriesClosed,
   entriesOf,
   insertEdge,
-  insertMember,
   insertToken,
   laterTime,
   legacyRules,
@@ -32,11 +31,52 @@ import {
   testSettings,
   verifyTime,
   type AgeFixture,
+  type MemberInput,
 } from './helpers/waitlist-age-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 // E11.8-06: entering the giveaway later from /me (POST /api/me/giveaway).
 // Turnstile first, audited, exactly the entries a tick at signup would have
 // earned, nothing else changed, idempotent, and refused after entries close.
+
+/**
+ * E4-02: a Steam member who sent the e-mail step with the given age facts.
+ * A 'verified' member then confirms it, with no giveaway accrual, as the
+ * inherited fixture's verified row had no entry.
+ */
+async function insertMember(
+  f: AgeFixture,
+  input: MemberInput = {},
+): Promise<{ id: string; token: string }> {
+  const agePolicy = input.admission ?? '18_plus';
+  const member = await submitMemberEmail(f.app, input.createdAt ?? signupTime, {
+    agePolicy,
+    giveawayOptIn: input.optIn === 'signup',
+  });
+  if (
+    input.optIn !== undefined &&
+    !(input.optIn === 'signup' && agePolicy === '13_plus')
+  ) {
+    await f.owner.execute({
+      text: 'UPDATE subscriber SET giveaway_opt_in_at=$2, giveaway_opt_in_source=$3 WHERE id=$1',
+      values: [
+        member.id,
+        input.optInAt ?? input.createdAt ?? signupTime,
+        input.optIn,
+      ],
+    });
+  }
+  if ((input.status ?? 'verified') === 'verified') {
+    const complete = createVerificationCompletionService(f.app, {
+      clock: () => input.verifiedAt ?? verifyTime,
+    });
+    assert.equal((await complete(member.token)).outcome, 'verified');
+  }
+  return { id: member.id, token: member.token };
+}
 
 async function flagsOn(f: AgeFixture): Promise<FlagService> {
   const flags = f.flags();
@@ -159,31 +199,26 @@ test('entering grants exactly the entries a tick at signup earns, is audited, ch
       },
     });
     const build = async (tickedAtSignup: boolean) => {
-      const member = await insertMember(f.owner, {
+      const pending = await insertMember(f, {
         status: 'pending',
         admission: '13_plus',
         ...(tickedAtSignup ? { optIn: 'signup' as const } : {}),
       });
-      assert.equal(
-        (await complete(await insertToken(f.owner, member))).outcome,
-        'verified',
-      );
-      const ticked = await insertMember(f.owner, {
+      const member = pending.id;
+      assert.equal((await complete(pending.token)).outcome, 'verified');
+      const ticked = await insertMember(f, {
         status: 'pending',
         admission: '13_plus',
         optIn: 'signup',
       });
-      const skipped = await insertMember(f.owner, {
+      const skipped = await insertMember(f, {
         status: 'pending',
         admission: '13_plus',
       });
-      await insertEdge(f.owner, member, ticked);
-      await insertEdge(f.owner, member, skipped);
+      await insertEdge(f.owner, member, ticked.id);
+      await insertEdge(f.owner, member, skipped.id);
       for (const referred of [ticked, skipped])
-        assert.equal(
-          (await complete(await insertToken(f.owner, referred))).outcome,
-          'verified',
-        );
+        assert.equal((await complete(referred.token)).outcome, 'verified');
       return member;
     };
     const atSignup = await build(true);
@@ -266,7 +301,7 @@ test('concurrent first submissions record the box once and grant each entry once
   const f = await ageFixture('e11-8-06-me-concurrent');
   try {
     const flags = await flagsOn(f);
-    const member = await insertMember(f.owner, { admission: '13_plus' });
+    const { id: member } = await insertMember(f, { admission: '13_plus' });
     const token = await insertToken(f.owner, member, 'status');
     const entry = service(f, flags);
     assert.equal(await flags.isEnabled('waitlist.age_13'), true);
@@ -285,26 +320,33 @@ test('a successful entry credits referrals beyond the batch cap with the opt-in 
   const f = await ageFixture('e11-8-06-me-referral-batches');
   try {
     const flags = await flagsOn(f);
-    const member = await insertMember(f.owner, { admission: '13_plus' });
+    const { id: member } = await insertMember(f, { admission: '13_plus' });
     const token = await insertToken(f.owner, member, 'status');
     const referrals = memberEntryReferralLimit + 1;
+    // E4-02: every referred friend is a Steam member whose e-mail, with the
+    // box ticked at 13+, is verified through the e-mail step.
+    const referredIds: string[] = [];
+    for (let n = 1; n <= referrals; n += 1) {
+      const friend = await submitMemberEmail(f.app, signupTime, {
+        email: `bulk-${n}@example.test`,
+        agePolicy: '13_plus',
+        giveawayOptIn: true,
+      });
+      await verifyFixtureMember(f.app, verifyTime, friend.token);
+      referredIds.push(friend.id);
+    }
     const seeded = await f.owner.readOne<{ count: number }>({
       text: `WITH referred AS (
-               INSERT INTO subscriber (id, email, email_normalised, email_domain,
-                 status, referred_by_id, created_at, verified_at, admission_age_policy,
-                 giveaway_opt_in_at, giveaway_opt_in_source)
-               SELECT gen_random_uuid(), email, email, 'example.test', 'verified', $1,
-                 $2, $3, '13_plus', $2, 'signup'
-               FROM (SELECT 'bulk-' || n || '@example.test' AS email
-                     FROM generate_series(1, $4::int) n) addresses
+               UPDATE subscriber SET referred_by_id = $1
+               WHERE id = ANY($3::uuid[])
                RETURNING id
              ), edges AS (
                INSERT INTO referral_edge (id, referrer_id, referred_id, state,
                  confirmed_at)
-               SELECT gen_random_uuid(), $1, id, 'confirmed', $3 FROM referred
+               SELECT gen_random_uuid(), $1, id, 'confirmed', $2 FROM referred
                RETURNING id
              ) SELECT count(*)::int AS count FROM edges`,
-      values: [member, signupTime, verifyTime, referrals],
+      values: [member, verifyTime, referredIds],
     });
     assert.equal(seeded?.count, referrals);
     const countStamps = () =>
@@ -409,7 +451,7 @@ test('a challenge-timeout replay leaves member state alone and still consumes bo
   const f = await ageFixture('e11-8-06-me-timeout-replay');
   try {
     const flags = await flagsOn(f);
-    const member = await insertMember(f.owner, { admission: '13_plus' });
+    const { id: member } = await insertMember(f, { admission: '13_plus' });
     const token = await insertToken(f.owner, member, 'status');
     const entry = service(f, flags);
     assert.equal(await entry.enter(input(token)), 'accepted');
@@ -438,7 +480,7 @@ test('a challenge-timeout replay leaves member state alone and still consumes bo
       });
     assert.equal(await fraudFlag(member), null);
 
-    const newMember = await insertMember(f.owner, { admission: '13_plus' });
+    const { id: newMember } = await insertMember(f, { admission: '13_plus' });
     const newToken = await insertToken(f.owner, newMember, 'status');
     assert.equal(
       await entry.enter({
@@ -457,7 +499,7 @@ test('after entries close the box is not offered and the route refuses with the 
   const f = await ageFixture('e11-8-06-me-closed');
   try {
     const flags = await flagsOn(f);
-    const member = await insertMember(f.owner, { admission: '13_plus' });
+    const { id: member } = await insertMember(f, { admission: '13_plus' });
     const token = await insertToken(f.owner, member, 'status');
     const closed = service(f, flags, entriesClosed);
     assert.deepEqual(await closed.view(member), {
@@ -502,7 +544,7 @@ test('the route answers saved, invalid input, rate limited and paused from the c
   const f = await ageFixture('e11-8-06-me-route');
   try {
     const flags = await flagsOn(f);
-    const member = await insertMember(f.owner, { admission: '13_plus' });
+    const { id: member } = await insertMember(f, { admission: '13_plus' });
     const token = await insertToken(f.owner, member, 'status');
     const entry = service(f, flags);
     const route = createGiveawayEntryRoute({
@@ -571,7 +613,7 @@ test('the route answers saved, invalid input, rate limited and paused from the c
 test('flag off: the route reports paused and writes nothing, with waitlist.age_13, giveaway.open or member.dashboard off', async () => {
   const f = await ageFixture('e11-8-06-me-flag-off');
   try {
-    const member = await insertMember(f.owner, { admission: '13_plus' });
+    const { id: member } = await insertMember(f, { admission: '13_plus' });
     const token = await insertToken(f.owner, member, 'status');
     for (const off of [
       'waitlist.age_13',

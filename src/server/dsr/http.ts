@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { securityCopy } from '../../copy/security.ts';
+import { verifySessionCsrf } from '../session/index.ts';
+import { createGiveawayAwardRepository } from '../db/giveaway-award.ts';
 import { dsrCopy } from '../../copy/dsr.ts';
 import { createAuditService } from '../audit/service.ts';
 import { createDsrRepository } from '../db/dsr.ts';
@@ -20,6 +23,7 @@ export type DsrOutcome =
   | { readonly kind: 'accepted' }
   | { readonly kind: 'pending' }
   | { readonly kind: 'export_used' }
+  | { readonly kind: 'csrf_failed' }
   | { readonly kind: 'invalid' }
   | { readonly kind: 'unavailable' }
   | { readonly kind: 'rate_limited' }
@@ -59,11 +63,17 @@ export function createDsrService(
     operation: DsrOperation,
     form: FormData,
     ipHash: string,
+    session: {
+      readonly steamId64: string;
+      readonly csrf: string;
+    } | null = null,
   ): Promise<DsrOutcome> => {
     const value = form.get('token');
     const token = typeof value === 'string' ? value : '';
     const now = deps.clock();
-    if (!form.has('token')) {
+    if (session !== null && !verifySessionCsrf(session.csrf, form.get('csrf')))
+      return { kind: 'csrf_failed' };
+    if (session === null && !form.has('token')) {
       const challenge = form.get('turnstile_token');
       if (typeof challenge !== 'string') return { kind: 'challenge_failed' };
       const checked = await deps.challenge(challenge);
@@ -83,10 +93,13 @@ export function createDsrService(
         )
           return { kind: 'rate_limited' };
         const work = withTransaction(database, async (connection) => {
-          const subject =
+          // FOUNDER-INPUT P-014: bind only addresses confirmed at issuance.
+          const [subject, coSubject] =
             email === null
-              ? null
-              : await createDsrRepository(connection).find(email.normalised);
+              ? []
+              : await createDsrRepository(connection).resolveMailbox(
+                  email.normalised,
+                );
           await createAuditService(connection).record({
             action: 'dsr.requested',
             actor: 'requester',
@@ -94,10 +107,10 @@ export function createDsrService(
             subjectId: subject?.id ?? 'unknown',
             detail: { operation, stage: 'link_requested' },
           });
-          if (subject === null) return;
+          if (subject === undefined) return;
           const issued = await createVerificationService(connection, {
             clock: deps.clock,
-          }).issue(subject.id, `dsr_${operation}`);
+          }).issue(subject.id, `dsr_${operation}`, coSubject?.id);
           await createEmailQueue(database, deps.clock).queue(
             {
               subscriberId: subject.id,
@@ -141,11 +154,13 @@ export function createDsrService(
             ? 'BEGIN ISOLATION LEVEL REPEATABLE READ'
             : 'BEGIN',
       });
-      const consumed = await createVerificationService(connection, {
-        clock: deps.clock,
-      }).consumeForPurpose(token, `dsr_${operation}`);
-      // Every confirmation attempt spends the IP bucket after token lookup,
-      // including invalid, expired, wrong-purpose and replayed links.
+      const repository = createDsrRepository(connection);
+      const consumed =
+        session === null
+          ? await createVerificationService(connection, {
+              clock: deps.clock,
+            }).consumeForPurpose(token, `dsr_${operation}`)
+          : null;
       if (
         !ipHash ||
         (await consumeRateLimit(
@@ -158,22 +173,25 @@ export function createDsrService(
         await connection.execute({ text: 'ROLLBACK' });
         return { kind: 'rate_limited' };
       }
-      if (consumed.outcome !== 'verified' || consumed.subscriberId === null) {
+      const primary =
+        session === null
+          ? (consumed?.subscriberId ?? null)
+          : ((await repository.findSessionSubject(session.steamId64))?.id ??
+            null);
+      if (
+        primary === null ||
+        (consumed !== null && consumed.outcome !== 'verified')
+      ) {
         await connection.execute({ text: 'COMMIT' });
-        // Replay never repeats a write or returns another copy of the export.
-        return operation === 'delete'
-          ? { kind: 'pending' }
-          : consumed.outcome === 'already'
-            ? { kind: 'export_used' }
-            : { kind: 'invalid' };
+        if (session === null && operation === 'delete')
+          return { kind: 'pending' };
+        if (consumed?.outcome === 'already') return { kind: 'export_used' };
+        return { kind: 'invalid' };
       }
-      const id = consumed.subscriberId;
-      // Independent rate transaction persists a rejected subject attempt, while
-      // rolling back token consumption keeps a rate-limited link usable later.
       if (
         (await consumeRateLimit(
           database,
-          `dsr:confirm:subject:${id}`,
+          `dsr:confirm:subject:${primary}`,
           windowMs,
           now,
         )) > 5
@@ -182,19 +200,42 @@ export function createDsrService(
         return { kind: 'rate_limited' };
       }
       if (operation === 'delete') {
-        await deps.erasure.request(connection, id);
+        await repository.lockDraw();
+        await createGiveawayAwardRepository(connection).lockFlow();
+      }
+      // FOUNDER-INPUT P-014: recheck the subjects bound by this token only.
+      const subjects =
+        session !== null
+          ? [{ id: primary }]
+          : await repository.boundMailboxSubjects(
+              primary,
+              consumed?.dsrCoSubjectId ?? null,
+              operation === 'delete',
+            );
+      if (subjects.length === 0) {
         await connection.execute({ text: 'COMMIT' });
-        redactLeaderboardSubject(id);
+        return { kind: operation === 'delete' ? 'pending' : 'invalid' };
+      }
+      if (operation === 'delete') {
+        for (const { id } of subjects)
+          await deps.erasure.request(connection, id);
+        await connection.execute({ text: 'COMMIT' });
+        for (const { id } of subjects) redactLeaderboardSubject(id);
         return { kind: 'pending' };
       }
-      await createAuditService(connection).record({
-        action: 'dsr.requested',
-        actor: 'subscriber',
-        subjectType: 'subscriber',
-        subjectId: id,
-        detail: { operation, stage: 'confirmed' },
-      });
-      const iterator = exportSubject(connection, id);
+      for (const { id } of subjects) {
+        await createAuditService(connection).record({
+          action: 'dsr.requested',
+          actor: 'subscriber',
+          subjectType: 'subscriber',
+          subjectId: id,
+          detail: { operation, stage: 'confirmed' },
+        });
+      }
+      async function* exportSubjects() {
+        for (const { id } of subjects) yield* exportSubject(connection, id);
+      }
+      const iterator = exportSubjects();
       const encoder = new TextEncoder();
       let closed = false;
       async function close(commit: boolean) {
@@ -211,13 +252,15 @@ export function createDsrService(
           try {
             const item = await iterator.next();
             if (item.done) {
-              await createAuditService(connection).record({
-                action: 'dsr.fulfilled',
-                actor: 'subscriber',
-                subjectType: 'subscriber',
-                subjectId: id,
-                detail: { operation },
-              });
+              for (const { id } of subjects) {
+                await createAuditService(connection).record({
+                  action: 'dsr.fulfilled',
+                  actor: 'subscriber',
+                  subjectType: 'subscriber',
+                  subjectId: id,
+                  detail: { operation },
+                });
+              }
               await close(true);
               controller.close();
             } else controller.enqueue(encoder.encode(item.value));
@@ -248,6 +291,7 @@ export const dsrOutcomeStatus = {
   pending: 200,
   export_used: 200,
   invalid: 400,
+  csrf_failed: 403,
   unavailable: 503,
   rate_limited: 429,
   challenge_failed: 400,
@@ -259,7 +303,7 @@ export function dsrExportResponse(body: ReadableStream<Uint8Array>): Response {
     headers: {
       ...headers,
       'Content-Type': 'application/x-ndjson',
-      'Content-Disposition': 'attachment; filename="valstara-data.ndjson"',
+      'Content-Disposition': 'attachment; filename="velskins-data.ndjson"',
     },
   });
 }
@@ -275,6 +319,8 @@ export function dsrResponse(outcome: DsrOutcome): Response {
       return response(dsrCopy.pending);
     case 'export_used':
       return response(dsrCopy.exportUsed);
+    case 'csrf_failed':
+      return response(securityCopy.csrfFailed, 403, 'csrf_failed');
     case 'invalid':
       return response(
         dsrCopy.invalid,
@@ -311,12 +357,17 @@ export function createDsrHandler(
     operation: DsrOperation,
     request: Request,
     ipHash: string,
+    session: {
+      readonly steamId64: string;
+      readonly csrf: string;
+    } | null = null,
   ): Promise<Response> =>
     dsrResponse(
       await run(
         operation,
         await request.formData().catch(() => new FormData()),
         ipHash,
+        session,
       ),
     );
 }

@@ -90,7 +90,8 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
 | `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `docs/brand/tokens.md`, E3-02 (CI-131, retired `brand-typography.txt`) |
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
-| `docs/api/README.md` signup error codes and `docs/data/model.md` DSR export inventory | `signup-route.test.ts`, `dsr.test.ts` | `signup-error-codes.txt` and `subject-export-inventory.txt`, E4-02 (session-authenticated e-mail step and DSR extension) |
+| `docs/api/README.md` signup error codes | `signup.test.ts` | Live closed-code table for E4-02's session-authenticated e-mail step |
+| `docs/data/model.md` DSR export inventory | `dsr.test.ts` | `subject-export-inventory.txt` |
 | `docs/prerequisites/p4-rules-page-draft.md`, `docs/ops/launch-cutover.md` rules revisions and `docs/architecture/adr/026-global-giveaway-hong-kong-law.md` prize limits | `giveaway-rules.test.ts`, `e11-07-port-checklist.test.ts`, `e11-04-claims-audit.test.mjs` | `giveaway-approved-rules.txt`, `giveaway-cutover-versions.txt`, `giveaway-prize-limits.txt`, E4-07 (copies of the rules content and claims it replaces) |
 | `docs/data/model.md` subscriber fields and privacy inventory | `legal-pages.test.mjs` | `privacy-model-inventory.txt`, E5-16 (CI-112, removal of the copied privacy text) |
 | `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | `admin-csv-columns.txt`, E8-01 (CI-096) |
@@ -106,7 +107,7 @@ The inventory found these additional references in tests and scripts:
 - `docs/brand/page-design.md`, `docs/brand/identity-guidelines.md` and `docs/design/final-ui` still appear in comments explaining the prior design. The selector test also uses `docs/brand/page-design.md` as a synthetic changed path.
 - `docs/features/price-index.md`, `docs/features/price-index-source-findings.md`, `docs/testing/e11-5-design-qa.md`, `docs/testing/e11-6-price-pages-audit.md`, `docs/testing/e11-7-partner-programme-audit.md` and `docs/testing/e12-05-cloudflare.md` are citations in comments describing test provenance.
 - `docs/ops/runbook.md` appears in a template-proof script comment.
-- `docs/testing/e11-02-results.json` is an output written by the chaos script. `docs/ci-secret-fixture.md` is planted by the security test in a disposable repository. The selector also plants `docs/brand/tokens.md` in its own disposable repository.
+- `docs/testing/e11-02-results.json` is an output written by the chaos script. Its first drill holds the signed-in e-mail step at the subscriber's pending-address update, then stops PostgreSQL and checks that the existing member, tokens and mail queue are unchanged. `docs/ci-secret-fixture.md` is planted by the security test in a disposable repository. The selector also plants `docs/brand/tokens.md` in its own disposable repository.
 
 ### E1-02 verification on the renamed stack
 

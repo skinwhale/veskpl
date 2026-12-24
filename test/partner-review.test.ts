@@ -28,14 +28,42 @@ import {
   createPartnerFixture,
   insertMember,
   insertPartner,
-  insertReferral,
+  insertReferral as insertReferralRow,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const now = new Date('2026-11-22T12:00:00.000Z');
 const actor = 'admin.operator';
 const clock = () => now;
+
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
+// E4-02 items 11 and 41: a referral counts only when the referred friend is a
+// verified member (Steam sign-in and a confirmed e-mail), so each friend joins
+// through the e-mail step and, unless the referral is only attributed,
+// verifies.
+async function insertReferral(
+  fixture: PartnerFixture,
+  referrerId: string,
+  options: Parameters<typeof insertReferralRow>[2] = {},
+) {
+  const friend = await submitMemberEmail(
+    fixture.app,
+    membershipInstant,
+    options.email === undefined ? {} : { email: options.email },
+  );
+  if (options.state !== 'attributed')
+    await verifyFixtureMember(fixture.app, membershipInstant, friend.token);
+  return insertReferralRow(fixture, referrerId, {
+    ...options,
+    referredMember: friend,
+  });
+}
 
 async function withFixture(
   run: (fixture: PartnerFixture) => Promise<void>,

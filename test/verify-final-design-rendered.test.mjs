@@ -10,7 +10,6 @@ import axe from 'axe-core';
 import { Pool } from 'pg';
 
 import { verificationCopy } from '../src/copy/verification.ts';
-import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import {
@@ -235,6 +234,7 @@ after(async () => {
 async function successHtml(token) {
   const response = await globalThis.fetch(`${localOrigin}/verify`, {
     method: 'POST',
+    redirect: 'manual',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       Origin: localOrigin,
@@ -254,8 +254,7 @@ const withoutScrollTimelines = (text) =>
 // `motion` allows motion (otherwise the page is at rest, design rule 12);
 // `share` gives the browser navigator.share; `clipboard` gives it a clipboard
 // that accepts ('ok') or none at all (the default on this http origin, so a
-// copy fails); `resend` answers that route in the browser with
-// a given response; `supported: false` renders without scroll-driven
+// copy fails); `supported: false` renders without scroll-driven
 // animations; `frozen` stops the animation clock before the page loads.
 async function openVerify({
   state = 'success',
@@ -267,7 +266,6 @@ async function openVerify({
   javaScriptEnabled = true,
   share = false,
   clipboard = null,
-  resend = null,
   supported = true,
   frozen = false,
   init = null,
@@ -309,12 +307,6 @@ async function openVerify({
         body: supported ? html : withoutScrollTimelines(html),
         contentType: 'text/html; charset=utf-8',
       });
-    if (url.pathname === '/api/resend-verification' && resend !== null)
-      return route.fulfill({
-        status: resend.status,
-        contentType: 'application/json; charset=utf-8',
-        body: JSON.stringify(resend.body),
-      });
     // Every same-origin resource is served through the route: a document
     // the route fulfils counts as public to Chromium's Private Network
     // Access, which would otherwise block its stylesheets and fonts on this
@@ -344,11 +336,6 @@ async function openVerify({
   return { context, page };
 }
 
-const acceptedResponse = {
-  status: 200,
-  body: { status: 'pending', message: resendVerificationCopy.accepted },
-};
-
 // Drives an opened page into one of the canvas's states.
 async function enterState(page, state) {
   if (state === 'copied') {
@@ -361,30 +348,22 @@ async function enterState(page, state) {
     await page.locator('[data-copy-referral]').click();
     await page.getByText(verificationCopy.referral.copyFailed).waitFor();
   }
-  if (state === 'invalid-sent') {
-    await page
-      .locator('#resend-email')
-      .fill('alexandra.konstantinidou@example.com');
-    await page.locator('[data-resend-submit]').click();
-    await page.locator('[data-resend-result="success"]').waitFor();
-  }
 }
 
 // How each canvas state is opened.
 const stateOptions = {
-  confirm: { state: 'confirm' },
+  confirm: { state: 'confirm', javaScriptEnabled: false },
   success: {},
   copied: { clipboard: 'ok' },
   failed: {},
   invalid: { state: 'invalid' },
-  'invalid-sent': { state: 'invalid', resend: acceptedResponse },
   'invalid-nojs': { state: 'invalid', javaScriptEnabled: false },
 };
 
 // The page's layout, read at the top of the page: the shell's and the page's
 // containers, the content's distance below the header, each top-level block
 // of the state (the task card and its picture, or the verified text, the
-// referral panel and the status card), the referral card's inset
+// and the referral panel), the referral card's inset
 // on its panel, the headings' type and the wave line's box.
 function measureLayout(page) {
   return page.evaluate(() => {
@@ -406,7 +385,6 @@ function measureLayout(page) {
       ['.verification-picture', 'picture'],
       ['.verification-hero', 'hero'],
       ['.verification-referral-panel', 'referral'],
-      ['.verification-status', 'status'],
     ];
     const grid = document.querySelector(
       '.verification-success, .verification-task',
@@ -496,7 +474,7 @@ function layoutIssues(layout, label) {
     if (!['start', 'left'].includes(heading.align))
       issues.push(`${label} heading is aligned ${heading.align}`);
   }
-  const known = ['task', 'picture', 'hero', 'referral', 'status'];
+  const known = ['task', 'picture', 'hero', 'referral'];
   const unknown = layout.blocks.filter(({ name }) => !known.includes(name));
   if (unknown.length > 0)
     issues.push(
@@ -509,7 +487,6 @@ function layoutIssues(layout, label) {
     const column = (containerWidth - 11 * gutter) / 12;
     const half = 6 * column + 5 * gutter;
     const split = left + half + gutter;
-    const rowGap = 24;
     const place = (name, side, top) => {
       const block = byName[name];
       if (block === undefined) return;
@@ -524,22 +501,8 @@ function layoutIssues(layout, label) {
       if (byName.picture === undefined) issues.push(`${label} no picture`);
       else near(byName.picture.h, byName.task.h, 'picture height');
     } else {
-      // Two split rows: the text beside its picture (the referral panel,
-      // else the status card), then what is left, under
-      // the taller of the two above.
-      const { referral, status } = byName;
-      const right = referral !== undefined ? 'referral' : 'status';
       place('hero', 'left', top);
-      place(right, 'right', top);
-      const secondTop =
-        Math.max(
-          ...['hero', right]
-            .filter((name) => byName[name] !== undefined)
-            .map((name) => byName[name].bottom),
-        ) + rowGap;
-      if (right !== 'status' && status) {
-        place('status', 'left', secondTop);
-      }
+      place('referral', 'right', top);
     }
   } else {
     const gap = width >= 768 ? 24 : 16;
@@ -612,7 +575,7 @@ test('the flag-off matrix: referral off has no referral card, each on the redesi
       await restartApp();
       const html = await successHtml(fixture.subscribers.main.token);
       assert.equal(/data-referral-card/u.test(html), referral, `${state} card`);
-      assert.match(html, /\/me\?t=/u);
+      assert.match(html, /class="verification-success[\s"]/u);
       assert.equal(
         html.includes(verificationCopy.completeNext),
         referral,
@@ -908,9 +871,6 @@ test('the success entrance: tile and check, heading and line, then the referral 
               '.verification-hero h1, .verification-hero p, [data-referral-card] h2, .verification-linkbox',
             ),
           ].map(opacity),
-          status: document
-            .querySelector('.verification-status')
-            .hasAttribute('data-reveal'),
           reveals: document.querySelectorAll('[data-reveal]').length,
         };
       });
@@ -949,79 +909,10 @@ test('the success entrance: tile and check, heading and line, then the referral 
       assert.equal(Number.parseFloat(entrance.check.offset), 1);
       assert.ok(entrance.check.end <= 600);
       // Named rewrite (founder-authorised 2026-12-01, D-109): design rule 5
-      // removes the scroll reveals, so neither card carries data-reveal and
-      // the page renders none.
-      assert.equal(entrance.status, false);
+      // removes the scroll reveals, so the page renders none.
       assert.equal(entrance.reveals, 0);
     } finally {
       await context.close();
-    }
-  }
-});
-
-// Named rewrite (founder-authorised 2026-12-01, D-109): the cards no longer
-// reveal on scroll (design rule 5), so each is selected by name, must exist
-// without data-reveal, and is checked at rest at both points.
-test('the status card is at rest at 70% of the viewport height and at the page end, with no data-reveal, at every design width', async () => {
-  for (const width of designWidths) {
-    for (const theme of designThemes) {
-      const { context, page } = await openVerify({
-        width,
-        theme,
-        motion: true,
-      });
-      try {
-        const issues = await page.evaluate(async () => {
-          const { document, getComputedStyle } = globalThis;
-          const frame = () =>
-            new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
-          const problems = [];
-          const cards = ['.verification-status'].map((selector) => [
-            selector,
-            document.querySelector(selector),
-          ]);
-          const atRest = (selector, element, where) => {
-            const style = getComputedStyle(element);
-            if (
-              style.opacity !== '1' ||
-              !['none', '0px', '0px 0px'].includes(style.translate) ||
-              !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(style.transform)
-            )
-              problems.push(
-                `${selector} ${where}: ${style.opacity} ${style.translate} ${style.transform}`,
-              );
-          };
-          for (const [selector, element] of cards) {
-            if (element === null) {
-              problems.push(`${selector} is missing`);
-              continue;
-            }
-            if (element.hasAttribute('data-reveal'))
-              problems.push(`${selector} carries data-reveal`);
-            const top =
-              element.getBoundingClientRect().top + globalThis.scrollY;
-            globalThis.scrollTo({
-              top: Math.max(0, top - globalThis.innerHeight * 0.7),
-              behavior: 'instant',
-            });
-            await frame();
-            await frame();
-            atRest(selector, element, 'at 70%');
-          }
-          globalThis.scrollTo({
-            top: document.documentElement.scrollHeight,
-            behavior: 'instant',
-          });
-          await frame();
-          await frame();
-          for (const [selector, element] of cards)
-            if (element !== null) atRest(selector, element, 'at the end');
-          return problems;
-        });
-        assert.deepEqual(issues, [], `${width} ${theme}`);
-      } finally {
-        await context.close();
-      }
     }
   }
 });
@@ -1141,132 +1032,30 @@ test('under reduced motion nothing moves, and without scroll-driven animations o
   }
 });
 
-test('the invalid card asks for a new link in the card: the button waits for JavaScript, the route answers in place, and an error says so', async () => {
-  // Without JavaScript the security check cannot run: the button is
-  // disabled and the notice says why (founder decision 2026-11-10).
-  const noScript = await openVerify({
-    state: 'invalid',
-    javaScriptEnabled: false,
-  });
-  try {
-    assert.equal(
-      await noScript.page.locator('[data-resend-submit]').isDisabled(),
-      true,
-    );
-    // Read by selector: Playwright's text engine skips <noscript>.
-    const notice = noScript.page.locator('noscript .verification-notice');
-    assert.equal(await notice.isVisible(), true);
-    assert.equal(
-      (await notice.textContent()).trim(),
-      verificationCopy.resend.javaScriptRequired,
-    );
-    assert.equal(
-      await noScript.page
-        .locator('form[data-resend-form]')
-        .getAttribute('action'),
-      '/api/resend-verification',
-    );
-    assert.equal(
-      await noScript.page
-        .locator('form[data-resend-form]')
-        .getAttribute('method'),
-      'post',
-    );
-  } finally {
-    await noScript.context.close();
-  }
-
-  // With JavaScript the request posts the form's own fields to the
-  // unchanged route and shows its message, the same for any address.
-  const rendered = [];
-  for (const address of ['known@example.test', 'unknown@example.test']) {
+test('the invalid card links to the JoinBlock with or without JavaScript', async () => {
+  for (const javaScriptEnabled of [false, true]) {
     const { context, page } = await openVerify({
       state: 'invalid',
-      resend: acceptedResponse,
+      javaScriptEnabled,
     });
-    const posts = [];
-    page.on('request', (request) => {
-      if (new URL(request.url()).pathname === '/api/resend-verification')
-        posts.push({
-          method: request.method(),
-          body: request.postData() ?? '',
-        });
-    });
-    const navigations = [];
-    page.on('framenavigated', (frame) => navigations.push(frame.url()));
     try {
-      assert.equal(
-        await page.locator('[data-resend-submit]').isDisabled(),
-        false,
-      );
+      const link = page.getByRole('link', {
+        name: verificationCopy.requestLink,
+        exact: true,
+      });
+      assert.equal(await link.isVisible(), true);
+      assert.equal(await link.getAttribute('href'), '/#join');
       assert.equal(
         await page
-          .getByText(verificationCopy.resend.javaScriptRequired)
-          .isVisible(),
-        false,
-      );
-      await page.locator('#resend-email').fill(address);
-      await page.locator('[data-resend-submit]').click();
-      await page.locator('[data-resend-result="success"]').waitFor();
-      assert.equal(posts.length, 1);
-      assert.equal(posts[0].method, 'POST');
-      assert.ok(
-        posts[0].body.includes(`name="email"\r\n\r\n${address}\r\n`),
-        posts[0].body,
-      );
-      assert.equal(navigations.length, 0);
-      assert.equal(
-        await page.locator('[data-resend-status]').textContent(),
-        resendVerificationCopy.accepted,
-      );
-      rendered.push(
-        await page
-          .locator('[data-resend-result]')
-          .evaluate((element) => element.outerHTML),
-      );
-      assert.equal(
-        await page.locator('[data-resend-submit]').isDisabled(),
-        false,
+          .locator(
+            'form[action="/api/resend-verification"], [data-turnstile-container], script[src*="challenges.cloudflare.com"]',
+          )
+          .count(),
+        0,
       );
     } finally {
       await context.close();
     }
-  }
-  assert.equal(rendered[0], rendered[1]);
-
-  // The real route, unmocked: with no security-check token it answers with
-  // its challenge failure, which the card shows as an error notice.
-  const { context, page } = await openVerify({ state: 'invalid' });
-  try {
-    await page.locator('#resend-email').fill('nobody@example.test');
-    await page.locator('[data-resend-submit]').click();
-    await page.locator('[data-resend-result="error"]').waitFor();
-    assert.equal(
-      await page.locator('[data-resend-status]').textContent(),
-      resendVerificationCopy.challengeFailed,
-    );
-    const notice = await page
-      .locator('[data-resend-result]')
-      .evaluate((element) => ({
-        shadow: globalThis.getComputedStyle(element).boxShadow,
-        icon: [...element.querySelectorAll('svg')]
-          .filter((svg) => globalThis.getComputedStyle(svg).display !== 'none')
-          .map((svg) => svg.getAttribute('class')),
-      }));
-    assert.match(notice.shadow, /inset/u);
-    assert.equal(notice.icon.length, 1);
-    assert.match(notice.icon[0], /icon--alert-circle/u);
-    // A failed request leaves the stated network message, never a vendor body.
-    await page.route('**/api/resend-verification', (route) => route.abort());
-    await page.locator('[data-resend-submit]').click();
-    await page.waitForFunction(
-      (message) =>
-        globalThis.document.querySelector('[data-resend-status]')
-          .textContent === message,
-      resendVerificationCopy.unavailable,
-    );
-  } finally {
-    await context.close();
   }
 });
 
@@ -1297,8 +1086,6 @@ test('/verify stays in the enforced layout-check set, and every state passes the
 
 async function axeViolations(page) {
   await entranceEnded(page);
-  // Evaluated rather than added as a script tag, so it also runs where the
-  // page itself has JavaScript disabled.
   await page.evaluate(axe.source);
   return page.evaluate(async () =>
     (
@@ -1312,20 +1099,103 @@ async function axeViolations(page) {
   );
 }
 
+async function axeViolationsWithoutPageScripts(page, theme, motion) {
+  const url = page.url();
+  const html = await page.content();
+  const stylesheets = (page) =>
+    page.evaluate(() =>
+      Array.from(globalThis.document.styleSheets, (sheet) => [
+        sheet.href,
+        sheet.cssRules.length,
+      ]),
+    );
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    colorScheme: theme,
+    reducedMotion: motion ? 'no-preference' : 'reduce',
+  });
+  try {
+    const auditPage = await context.newPage();
+    const posts = [];
+    const failedAssets = [];
+    // Chromium assigns the fulfilled document a synthetic network address.
+    // Read its assets from the original app through the browser's request
+    // context so the audit uses the same resource bytes at the same URLs.
+    const origin = new URL(url).origin;
+    await auditPage.route(
+      (requestUrl) =>
+        requestUrl.origin === origin && requestUrl.pathname !== '/verify',
+      async (route) => {
+        const request = route.request();
+        if (
+          request.method() !== 'GET' ||
+          !['stylesheet', 'font', 'image', 'xhr'].includes(
+            request.resourceType(),
+          )
+        ) {
+          await route.continue();
+          return;
+        }
+        const response = await route.fetch();
+        if (!response.ok())
+          failedAssets.push([
+            new URL(request.url()).pathname,
+            response.status(),
+          ]);
+        await route.fulfill({ response });
+      },
+    );
+    await auditPage.route(
+      (requestUrl) => requestUrl.pathname === '/verify',
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'POST') {
+          posts.push('POST /verify');
+          await route.abort();
+        } else if (request.isNavigationRequest() && request.url() === url) {
+          await route.fulfill({
+            headers: { 'Content-Security-Policy': "script-src 'none'" },
+            contentType: 'text/html',
+            body: html,
+          });
+        } else {
+          await route.continue();
+        }
+      },
+    );
+    await auditPage.goto(url);
+    // The enabled parser treats noscript markup as text. Restore its
+    // parsed children from the captured page before measuring the manual form.
+    await auditPage.evaluate(async (html) => {
+      const parsed = new globalThis.DOMParser().parseFromString(
+        html,
+        'text/html',
+      );
+      const fallback = parsed.querySelectorAll('noscript');
+      for (const [index, element] of globalThis.document
+        .querySelectorAll('noscript')
+        .entries())
+        element.replaceChildren(...fallback[index].childNodes);
+      await globalThis.document.fonts.ready;
+    }, html);
+    assert.deepEqual(await stylesheets(auditPage), await stylesheets(page));
+    const violations = await axeViolations(auditPage);
+    assert.deepEqual(posts, [], 'axe must not send POST /verify');
+    assert.deepEqual(failedAssets, [], 'axe must load the app’s assets');
+    return violations;
+  } finally {
+    await context.close();
+  }
+}
+
 test('every /verify state passes WCAG axe in both themes, at rest and once the motion is over', async () => {
   const issues = [];
   for (const width of [1440, 390])
     for (const theme of designThemes)
       for (const motion of [false, true])
         for (const [state, options] of Object.entries(stateOptions)) {
-          // axe needs the page's own timers, which do not run with
-          // JavaScript disabled. The no-JavaScript card is read on a page
-          // with JavaScript, with its <noscript> content in place and the
-          // button disabled, exactly as a browser without it parses them.
-          const noScript = state === 'invalid-nojs';
           const { context, page } = await openVerify({
             ...options,
-            javaScriptEnabled: true,
             width,
             theme,
             motion,
@@ -1333,17 +1203,11 @@ test('every /verify state passes WCAG axe in both themes, at rest and once the m
           });
           try {
             await enterState(page, state);
-            if (noScript)
-              await page.evaluate(() => {
-                const { document } = globalThis;
-                const element = document.querySelector('noscript');
-                const parsed = document.createElement('template');
-                parsed.innerHTML = element.textContent;
-                element.replaceWith(parsed.content);
-                document.querySelector('[data-resend-submit]').disabled = true;
-              });
             if (motion) await page.waitForTimeout(400);
-            const found = await axeViolations(page);
+            const found =
+              options.javaScriptEnabled === false
+                ? await axeViolationsWithoutPageScripts(page, theme, motion)
+                : await axeViolations(page);
             issues.push(
               ...found.map(
                 (id) =>
@@ -1400,7 +1264,10 @@ test('the page loads nothing off-origin beyond the existing Turnstile script, se
 
 test('the success page never shows another subscriber', async () => {
   const { token } = fixture.subscribers.saved;
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const context = await browser.newContext({
+    reducedMotion: 'reduce',
+    javaScriptEnabled: false,
+  });
   await context.route('https://challenges.cloudflare.com/**', (route) =>
     route.abort(),
   );

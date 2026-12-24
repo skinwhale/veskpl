@@ -60,10 +60,7 @@ const browserContainer = `valstara-e11-7-15-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const islandElements = new Set([
-  'valstara-signup-form',
-  'valstara-leaderboard',
-]);
+const islandElements = new Set(['velskins-join-block', 'valstara-leaderboard']);
 
 let server;
 let browser;
@@ -158,7 +155,8 @@ async function eachState(visit) {
     for (const phase of flagPhases(states)) {
       await server.setFlags({ 'partners.enabled': true, ...phase.flags });
       for (const state of phase.states) {
-        const document = state.post ? await server.document(state) : null;
+        const document =
+          state.post || state.steamId64 ? await server.document(state) : null;
         results.push(...((await visit(state, document)) ?? []));
       }
     }
@@ -223,6 +221,18 @@ async function openState(state, document, { colorScheme, width, init }) {
       `${landed.pathname}${landed.search}`,
       state.redirectsTo,
       `${state.state} redirects`,
+    );
+  }
+  if (state.steamId64 !== undefined) {
+    assert.equal(await page.locator('form').count(), 1, state.state);
+    assert.equal(
+      await page
+        .locator(
+          'form[method="post"][action="/auth/sign-out"] input[name="csrf"]',
+        )
+        .count(),
+      1,
+      state.state,
     );
   }
   await entranceEnded(page);
@@ -454,11 +464,13 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
   const database = createPool(server.databaseUrl);
   let rendered;
   try {
-    rendered = await renderAuditedEmails(database, {
-      baseUrl: server.local,
-      tokenSecret: partnerAuditTokenSecret,
-      actor: 'founder:e11-7-15-audit',
-    });
+    const { dispatchRendered, digestPreview, partnerPreviews } =
+      await renderAuditedEmails(database, {
+        baseUrl: server.local,
+        tokenSecret: partnerAuditTokenSecret,
+        actor: 'founder:e11-7-15-audit',
+      });
+    rendered = [...dispatchRendered, digestPreview, ...partnerPreviews];
   } finally {
     await database.close();
   }

@@ -40,6 +40,11 @@ export function partnerErasure(
     challenge: async () => assertUnexpected('Turnstile on a signed request'),
   });
   return {
+    sessionConfirmation(session: { steamId64: string; csrf: string }) {
+      const form = new FormData();
+      form.set('csrf', session.csrf);
+      return execute('delete', form, `test-${session.steamId64}`, session);
+    },
     async signedConfirmation(id: string) {
       const { token } = await createVerificationService(fixture.app, {
         clock,
@@ -240,13 +245,16 @@ export async function insertReferral(
     readonly createdAt?: Date;
     readonly confirmedAt?: Date | null;
     readonly email?: string;
+    readonly referredMember?: { readonly id: string; readonly email: string };
   } = {},
 ): Promise<{ referredId: string; email: string; edgeId: string }> {
   const state = options.state ?? 'confirmed';
-  const member = await insertMember(fixture, {
-    ...(options.email === undefined ? {} : { email: options.email }),
-    status: state === 'attributed' ? 'pending' : 'verified',
-  });
+  const member =
+    options.referredMember ??
+    (await insertMember(fixture, {
+      ...(options.email === undefined ? {} : { email: options.email }),
+      status: state === 'attributed' ? 'pending' : 'verified',
+    }));
   const edgeId = randomUUID();
   const createdAt = options.createdAt ?? new Date('2026-11-05T10:00:00.000Z');
   const confirmedAt =

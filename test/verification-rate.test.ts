@@ -12,6 +12,7 @@ const defaultDatabaseUrl =
 const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const measuredAt = new Date('2026-09-16T12:00:00.000Z');
+let nextSteamId = 76561198000310000n;
 
 const configuration: VerificationRateConfiguration = {
   baselineDays: 7,
@@ -85,9 +86,10 @@ async function insertSubscribers(
     await database.execute({
       text: `
         INSERT INTO subscriber (
-          id, email, email_normalised, email_domain, status, created_at, verified_at
+          id, email, email_normalised, email_domain, status, created_at,
+          verified_at, steam_id64, email_submitted_at
         )
-        VALUES ($1, $2, $2, $3, $4, $5, $6)
+        VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $5)
       `,
       values: [
         id,
@@ -96,6 +98,7 @@ async function insertSubscribers(
         isVerified ? 'verified' : 'pending',
         createdAt,
         isVerified ? createdAt : null,
+        String(nextSteamId++),
       ],
     });
   }

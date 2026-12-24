@@ -129,7 +129,7 @@ test('each entry opens the page it says it covers, with a unique, filename-safe 
   assert.ok(!routes.includes('/not-a-page'));
 });
 
-test('the landing page is captured in every combination of the five flags it reads', () => {
+test('the landing page is captured in every combination of the six flags it reads', () => {
   // Every registered flag is analysed, and the landing variants are exactly
   // the flags the analysis names as landing variants.
   assert.deepEqual(
@@ -160,49 +160,16 @@ test('the landing page is captured in every combination of the five flags it rea
   assert.equal(combinations.size, 2 ** landingFlags.length);
 });
 
-test('all 17 signup states, and every sticky-bar state at the widths the bar exists', () => {
-  assert.deepEqual(labelsOf('signup'), [
-    'signup-01-idle',
-    'signup-02-focused',
-    'signup-03-inline-error-empty',
-    'signup-04-inline-error-invalid',
-    'signup-05-blocked-domain',
-    'signup-06-security-check-in-progress',
-    'signup-07-submitting',
-    'signup-08-security-check-visible',
-    'signup-09-check-failed',
-    'signup-10-network-error',
-    'signup-11-unavailable',
-    'signup-12-rate-limited',
-    'signup-13-success-first-60-seconds',
-    'signup-14-success-after-60-seconds',
-    'signup-15-success-re-sent',
-    'signup-16-javascript-disabled',
-    'signup-17-signups-paused',
+test('all five JoinBlock states, and every sticky-bar state at the widths the bar exists', () => {
+  assert.deepEqual(labelsOf('join'), [
+    'join-signed-out',
+    'join-signed-in-no-email',
+    'join-email-sent',
+    'join-verified',
+    'join-error',
   ]);
-  for (const entry of manifest.filter((item) => item.kind === 'signup'))
+  for (const entry of manifest.filter((item) => item.kind === 'join'))
     assert.equal(entry.widths, undefined, `${entry.label} at every width`);
-  const signup = Object.fromEntries(
-    manifest
-      .filter((entry) => entry.kind === 'signup')
-      .map((entry) => [entry.label, entry]),
-  );
-  assert.equal(
-    signup['signup-16-javascript-disabled'].javaScriptEnabled,
-    false,
-  );
-  assert.equal(
-    signup['signup-17-signups-paused'].flags['signup.enabled'],
-    false,
-  );
-  assert.equal(
-    signup['signup-06-security-check-in-progress'].turnstile,
-    'pending',
-  );
-  assert.equal(
-    signup['signup-08-security-check-visible'].turnstile,
-    'interactive',
-  );
 
   // The bar shows below 48rem only (the sticky-bar suite's visibility matrix).
   assert.deepEqual(dockWidths, [320, 360, 390]);
@@ -236,9 +203,6 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'verify-success-copy-failed',
     'verify-success-referral-off',
     'verify-invalid',
-    'verify-invalid-new-link-sent',
-    'verify-invalid-new-link-check-failed',
-    'verify-invalid-new-link-network-error',
     'verify-invalid-javascript-disabled',
   ]);
   assert.deepEqual(labelsOf('me'), [

@@ -256,7 +256,7 @@ export function recordStateMotion(page, { pauseOn = null } = {}) {
         }
       }
     });
-    observer.observe(document.querySelector('valstara-signup-form'), {
+    observer.observe(document.querySelector('velskins-join-block'), {
       subtree: true,
       childList: true,
       attributes: true,

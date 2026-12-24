@@ -56,6 +56,7 @@ const tableRoutes = ['/privacy', '/privacy/storage'];
 // decision): both lose their draft notices, and the privacy notice gains its
 // recipients, international transfers, rights and complaint sections.
 // E2-08 re-records the privacy notice and the storage page: the theme-preference entry goes (ADR-010) and the count becomes singular (P-001, confirmed by the founder on 2026-12-19).
+// E4-02 re-records the privacy notice: it gains the Steam-ID row (items 113 and 117).
 const recordedContent = new Map([
   [
     'src/content/.gitkeep',
@@ -83,7 +84,7 @@ const recordedContent = new Map([
   ],
   [
     'src/content/privacy.md',
-    'bda5e4c95b2d85338e077efcf7aac466d4931c5aeda93d9a0bf74a95a9e2d23f',
+    '90fc0e139ff1c233681ff7943746382fe4e7ce45dce0171a6d7bd1b7d1e36016',
   ],
   [
     'src/content/terms.md',

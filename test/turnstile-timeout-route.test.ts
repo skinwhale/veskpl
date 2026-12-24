@@ -3,28 +3,18 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { POST as signupPost } from '../src/pages/api/signup.ts';
+import { productionResendSendingDomain } from '../src/server/config.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import {
+  seedSteamMember,
+  seedSteamSession,
+} from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
 const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
-
-function makeRequest(email: string): Request {
-  return new Request('http://valstara.test/api/signup', {
-    body: new URLSearchParams({
-      email,
-      turnstile_token: 'a-token',
-    }),
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    method: 'POST',
-  });
-}
-
-function routeContext(request: Request) {
-  return { clientAddress: '203.0.113.55', request } as never;
-}
 
 // End-to-end through the default wiring: when siteverify is unreachable the
 // signup is accepted, the mail still queues, and the row is flagged for review
@@ -55,7 +45,7 @@ test('unavailable Turnstile accepts under strict limits, flags rows, and alerts 
   process.env.RESEND_KEY_MODE = 'test';
   process.env.RESEND_RSEND_CNAME_EXPECTED_TARGET = 'rsend-euw1.forge.rmta.net';
   process.env.RESEND_SEND_CNAME_EXPECTED_TARGET = 'send.forge.rmta.net';
-  process.env.RESEND_SENDING_DOMAIN = 'send.valstara.com';
+  process.env.RESEND_SENDING_DOMAIN = productionResendSendingDomain;
   process.env.P1_ALERT_WEBHOOK_TOKEN = 'local-only-turnstile-alert-token';
   process.env.P1_ALERT_WEBHOOK_URL = 'https://alerts.example.test/turnstile';
 
@@ -83,8 +73,29 @@ test('unavailable Turnstile accepts under strict limits, flags rows, and alerts 
   }) as typeof globalThis.fetch;
 
   try {
+    await database.execute({
+      text: "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test')",
+    });
+    async function submitEmail(email: string) {
+      const member = await seedSteamMember(database, new Date('2026-12-02'));
+      const session = await seedSteamSession(database, member.steam_id64);
+      return signupPost({
+        clientAddress: '203.0.113.55',
+        cookies: session.cookies,
+        request: new Request('http://velskins.test/api/signup', {
+          body: new URLSearchParams({
+            csrf: session.csrf,
+            email,
+            turnstile_token: 'a-token',
+          }),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          method: 'POST',
+        }),
+      } as never);
+    }
+
     const email = 'timeout-signup@gmail.com';
-    const response = await signupPost(routeContext(makeRequest(email)));
+    const response = await submitEmail(email);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).status, 'pending');
 
@@ -123,9 +134,7 @@ test('unavailable Turnstile accepts under strict limits, flags rows, and alerts 
 
     mode = 'secret';
     const secretEmail = 'secret-fault@gmail.com';
-    const secretResponse = await signupPost(
-      routeContext(makeRequest(secretEmail)),
-    );
+    const secretResponse = await submitEmail(secretEmail);
     assert.equal(secretResponse.status, 200);
     const secretSubscriber = await database.readOne<{ id: string }>({
       text: 'SELECT id FROM subscriber WHERE email_normalised = $1',
@@ -151,9 +160,7 @@ test('unavailable Turnstile accepts under strict limits, flags rows, and alerts 
     );
 
     mode = 'healthy';
-    const healthyResponse = await signupPost(
-      routeContext(makeRequest('restored@gmail.com')),
-    );
+    const healthyResponse = await submitEmail('restored@gmail.com');
     assert.equal(healthyResponse.status, 200);
     const healthySubscriber = await database.readOne<{ id: string }>({
       text: 'SELECT id FROM subscriber WHERE email_normalised = $1',

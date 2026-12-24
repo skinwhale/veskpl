@@ -5,8 +5,8 @@
 // - The storage inventory has one entry, and the islands are three.
 // - The reward-gating enumeration, re-run over the seeded programme: no
 //   coupon is settled, only the cheap confirmation reward settles.
-// - Every new and changed email template, rendered from the seeded database
-//   through the dispatch path, follows the copy rules, links only to the
+// - Every new and changed email template, including the digest preview,
+//   follows the copy rules, links only to the
 //   site, loads nothing from elsewhere and names no other person.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -17,7 +17,11 @@ import { promisify } from 'node:util';
 
 import { emailPreviewRenderers } from '../scripts/design/email-previews.ts';
 import { siteOrigin } from '../src/server/seo.ts';
-import { partnerDigestTemplate } from '../src/server/partner/config.ts';
+import {
+  partnerDigestTemplate,
+  partnerFirstSignupTemplate,
+  partnerWelcomeTemplate,
+} from '../src/server/partner/config.ts';
 
 import {
   copyIssues,
@@ -94,8 +98,8 @@ test('the storage inventory has one entry, and the islands are three', async () 
     .sort();
   assert.deepEqual(islands, [
     'Countdown.astro',
+    'JoinBlock.astro',
     'Leaderboard.astro',
-    'SignupForm.astro',
   ]);
   // No partner page or route mounts an island or hydrates a component.
   async function sources(directory: string): Promise<string[]> {
@@ -145,14 +149,22 @@ const visible = (html: string) =>
   );
 
 test('every new and changed email renders from the seeded programme through the dispatch path, under the copy rules', async () => {
-  const messages = await renderAuditedEmails(fixture.app, {
-    baseUrl,
-    tokenSecret,
-    actor,
-  });
+  const { dispatchRendered, digestPreview, partnerPreviews } =
+    await renderAuditedEmails(fixture.app, {
+      baseUrl,
+      tokenSecret,
+      actor,
+    });
   assert.deepEqual(
-    [...new Set(messages.map(({ row }) => row.template))].sort(),
-    [...auditedTemplates].sort(),
+    [...new Set(dispatchRendered.map(({ row }) => row.template))].sort(),
+    auditedTemplates
+      .filter(
+        (template) =>
+          template !== partnerDigestTemplate &&
+          template !== partnerWelcomeTemplate &&
+          template !== partnerFirstSignupTemplate,
+      )
+      .sort(),
   );
   // Each audited template is on the review sheet's preview set too.
   const previews = emailPreviewRenderers('https://valstara.com');
@@ -169,7 +181,11 @@ test('every new and changed email renders from the seeded programme through the 
   const legacyWelcomeReferralOrigin = 'https://valstara.com';
   const problems: string[] = [];
   const rendered = new Map<string, number>();
-  for (const { row, message } of messages) {
+  for (const { row, message } of [
+    ...dispatchRendered,
+    digestPreview,
+    ...partnerPreviews,
+  ]) {
     rendered.set(row.template, (rendered.get(row.template) ?? 0) + 1);
     const label = `${row.template} ${row.id}`;
     assert.ok(message.html, `${label}: an HTML part`);
@@ -211,10 +227,7 @@ test('every new and changed email renders from the seeded programme through the 
   assert.ok(rendered.get('welcome')! > 100, 'every welcome of the seed');
 
   // The digest names its founder note and counts only, never a person.
-  const digest = messages.find(
-    ({ row }) => row.template === partnerDigestTemplate,
-  )!.message;
-  assert.ok(digest.text.includes(auditDigestNote));
+  assert.ok(digestPreview.message.text.includes(auditDigestNote));
 });
 
 test('the copy check catches each planted problem, and passes the site’s own forms', () => {

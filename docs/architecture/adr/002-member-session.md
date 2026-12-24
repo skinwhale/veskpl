@@ -8,7 +8,7 @@
 
 **Sign-in binding.** The same cookie carries a fresh 256-bit pre-authentication value for up to 15 minutes. Start ends any previous session first. The middleware's same-origin form guard is start's CSRF control, and `SameSite=Lax` keeps the cookie off a cross-site POST. The callback compares the cookie's SHA-256 hash in constant time against the signed state and issues a fresh session token after verification. The pre-authentication value has no session row. Sign-out checks a per-session CSRF token before ending the session.
 
-**Consequences.** `src/server/session/`; middleware resolves the member; `/me` and `/api/me/*` use the session; privacy tests updated; DSR export and erasure include sessions.
+**Consequences.** The session module reads the cookie and middleware resolves it for member pages. The landing render receives only the Steam identity and CSRF value from the resolved session. Any request that carries the session cookie bypasses the shared landing caches and gets `private, no-store`. `/me` and `/api/me/*` use the session. Data requests include session records and starting erasure ends the subject's sessions.
 
 **Sources.** TD §17 (sessions: hashed tokens, HttpOnly, Secure, SameSite=Lax) · mock-up 06.
 **Open parts.** Whether a cookie notice is needed is a legal matter (PL-OQ-14); the technical position is above.

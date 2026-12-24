@@ -8,6 +8,12 @@ import { createVerificationCompletionService } from '../src/server/verification/
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { createFinalReminderJob } from '../src/server/subscriber/final-reminder.ts';
 import {
+  createUnverifiedExpiryJob,
+  unverifiedExpiryHorizonMs,
+} from '../src/server/subscriber/expiry.ts';
+import { createSignupService } from '../src/server/subscriber/signup.ts';
+import { seedSteamMember } from './helpers/steam-member-fixture.ts';
+import {
   createVerificationReminderJob,
   verificationReminderBusinessKey,
 } from '../src/server/subscriber/reminder.ts';
@@ -187,6 +193,62 @@ test('the clock-injected ladder queues exactly one reminder at each of +1h, +24h
   } finally {
     await fixture.dispose();
   }
+});
+
+test('both reminder jobs deduplicate within a submission and queue again after expiry and a new address', async (t) => {
+  const f = await createDatabaseFixture();
+  t.after(f.dispose);
+  let now = baseTime;
+  const clock = () => now;
+  const member = await seedSteamMember(f.applicationDatabase, now);
+  const signup = createSignupService(f.applicationDatabase, {
+    clock,
+    screenEmailDomain: async () => ({ flags: [] }),
+    raiseFraudFlag: async () => undefined,
+    sendVerificationMail: async () => undefined,
+  });
+  const submit = (email: string) =>
+    signup({
+      email,
+      steamId64: member.steam_id64,
+      verificationUrl: (token) => `https://velskins.test/verify?token=${token}`,
+    });
+  const ladder = createVerificationReminderJob(f.applicationDatabase, {
+    clock,
+  });
+  const final = createFinalReminderJob(f.applicationDatabase, clock);
+  const runLadder = async (submittedAt: Date) => {
+    for (const hours of [1, 24, 72]) {
+      now = new Date(submittedAt.getTime() + hours * HOUR_MS - 1);
+      assert.deepEqual(await ladder.run(10), { queued: 0, scanned: 0 });
+      now = new Date(now.getTime() + 1);
+      const runs = await Promise.all([ladder.run(10), ladder.run(10)]);
+      assert.equal(
+        runs.reduce((count, run) => count + run.queued, 0),
+        1,
+        `+${hours}h`,
+      );
+      assert.deepEqual(await ladder.run(10), { queued: 0, scanned: 0 });
+    }
+    assert.equal((await final.run(null, 10)).queued, 1);
+    assert.equal((await final.run(null, 10)).queued, 0);
+  };
+  assert.equal((await submit('first-reminders@example.test')).kind, 'created');
+  await runLadder(baseTime);
+  const firstKeys = await reminderKeys(f.database, member.id);
+  assert.equal(firstKeys.length, 4);
+
+  now = new Date(baseTime.getTime() + unverifiedExpiryHorizonMs + 1);
+  assert.equal(
+    await createUnverifiedExpiryJob(f.applicationDatabase, { clock }).run(10),
+    1,
+  );
+  const second = now;
+  assert.equal((await submit('second-reminders@example.test')).kind, 'created');
+  await runLadder(second);
+  const keys = await reminderKeys(f.database, member.id);
+  assert.equal(keys.length, 8);
+  assert.ok(firstKeys.every((key) => keys.includes(key)));
 });
 
 test('the ladder stops immediately when the subscriber verifies', async () => {

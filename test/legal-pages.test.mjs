@@ -20,6 +20,7 @@ const appPassword =
 
 const subscriberPolicyCategory = {
   id: 'Waitlist status',
+  steam_id64: 'Steam ID',
   email: 'Email address',
   email_normalised: 'Email address',
   email_domain: 'Email address',
@@ -40,6 +41,7 @@ const subscriberPolicyCategory = {
   marketing_opt_in_pending: 'Optional marketing choice',
   marketing_opt_in_pending_version: 'Optional marketing choice',
   signup_ip_prefix_hash: 'Truncated, hashed IP prefix',
+  email_submitted_at: 'Waitlist status',
   verified_at: 'Waitlist status',
   unsubscribed_at: 'Waitlist status',
   expired_at: 'Waitlist status',
@@ -63,6 +65,7 @@ const relatedPolicyFields = {
       'expires_at',
       'consumed_at',
       'created_at',
+      'dsr_co_subject_id',
     ],
   },
   referral_edge: {
@@ -234,6 +237,7 @@ const relatedPolicyFields = {
       'escalated_at',
       'deadline_alerted_at',
       'completed_at',
+      'verified_member_at_request',
     ],
   },
   erasure_ledger: {
@@ -250,6 +254,7 @@ const relatedPolicyFields = {
   },
   brevo_contact_sync: {
     'Optional marketing choice': [
+      'subscriber_id',
       'email_normalised',
       'email',
       'listed',

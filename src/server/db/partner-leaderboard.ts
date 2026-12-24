@@ -1,3 +1,7 @@
+import {
+  confirmedReferralCredit,
+  isVerifiedMember,
+} from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 interface RankedPartner {
@@ -13,7 +17,7 @@ interface CurrentRank extends RankedPartner {
 }
 
 const eligible = `p.status = 'active' AND p.personal_data_purged_at IS NULL
-  AND s.status = 'verified' AND NOT EXISTS (
+  AND ${isVerifiedMember('s')} AND NOT EXISTS (
     SELECT 1 FROM fraud_flag f WHERE f.subscriber_id = s.id AND f.state <> 'dismissed'
   )`;
 
@@ -47,11 +51,7 @@ export function createPartnerLeaderboardRepository(db: DatabaseConnection) {
           CROSS JOIN LATERAL (
             SELECT count(*)::int AS confirmed_signups
             FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
-            WHERE e.referrer_id = s.id AND e.state = 'confirmed' AND e.voided_at IS NULL
-              AND (
-                friend.verified_at IS NOT NULL
-                OR (e.referred_id IS NULL AND e.referred_verified_on_detachment)
-              )
+            WHERE e.referrer_id = s.id AND ${confirmedReferralCredit('e', 'friend')}
           ) totals
           WHERE ${eligible}
           ORDER BY totals.confirmed_signups DESC, s.verified_at ASC NULLS LAST, p.id`,

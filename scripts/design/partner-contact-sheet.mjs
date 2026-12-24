@@ -199,7 +199,7 @@ async function main() {
         entries.push(
           sheetEntry(
             state,
-            state.post ? await server.document(state) : null,
+            state.post || state.steamId64 ? await server.document(state) : null,
             origin,
           ),
         );
@@ -214,16 +214,20 @@ async function main() {
     }
     await server.setFlags({ 'partners.enabled': true });
 
-    // The emails, from the same seeded database, through the dispatch path.
+    // The dispatch emails and the previews for templates absent from the seed.
     const database = createPool(server.databaseUrl);
     cleanups.push(() => database.close());
-    const emails = chooseEmails(
+    const { dispatchRendered, digestPreview, partnerPreviews } =
       await renderAuditedEmails(database, {
         baseUrl: server.local,
         tokenSecret: partnerAuditTokenSecret,
         actor: 'founder:e11-7-15-contact-sheet',
-      }),
-    );
+      });
+    const emails = chooseEmails([
+      ...dispatchRendered,
+      digestPreview,
+      ...partnerPreviews,
+    ]);
     const emailCaptures = await captureEmails(
       browserServer.endpoint,
       join(directory, 'emails'),

@@ -12,8 +12,8 @@
 //   confirmed referrals), with pending referrals, voids and an un-void;
 // - partners of each type and in each lifecycle status, from an unconfirmed
 //   application to an active, a paused, a terminated and a rejected partner;
-// - partner referrals by `/r/{CODE}` link and by typed code, with
-//   retroactive attribution, pending and voided partner referrals, and the leaderboard.
+// - attempts through partner short links and typed codes, which cannot
+//   attribute a friend until the partner has a verified Steam member.
 //
 // The clock is the wall clock, strictly increasing, because the database
 // stamps creation times itself (`subscriber.created_at`, `audit_log.at`) and
@@ -28,6 +28,7 @@ import { pathToFileURL } from 'node:url';
 import { createPartnerDashboardRepository } from '../src/server/db/partner-dashboard.ts';
 import { createPartnerSeedRepository } from '../src/server/db/partner-seed.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import { createEmailQueue } from '../src/server/email/queue.ts';
 import { createFlagService } from '../src/server/flags/service.ts';
@@ -102,6 +103,7 @@ export interface SeedManifest {
   readonly members: readonly (SeedLink & {
     readonly key: string;
     readonly code: string;
+    readonly steamId64: string;
   })[];
   readonly partners: readonly {
     readonly key: string;
@@ -112,15 +114,21 @@ export interface SeedManifest {
     readonly dashboardPath: string | null;
     readonly shortLinkPath: string | null;
   }[];
-  readonly friends: readonly (SeedLink & { readonly key: string })[];
+  readonly friends: readonly (SeedLink & {
+    readonly key: string;
+    readonly steamId64: string;
+  })[];
   readonly verifyReplays: readonly (SeedLink & { readonly key: string })[];
 }
 
-interface Verified {
+interface Pending {
   readonly id: string;
   readonly email: string;
   readonly verifyToken: string;
-  readonly statusToken: string;
+  readonly steamId64: string;
+}
+
+interface Verified extends Pending {
   readonly code: string;
 }
 
@@ -143,26 +151,13 @@ export async function seedPartnerProgramme(
   const voids = createReferralVoidService(database, clock);
   const codeRules = createPartnerCodeRules(database);
   const seedRepository = createPartnerSeedRepository(database);
+  const subscribers = createSubscriberRepository(database);
+  const referrals = createReferralService(database, { clock });
   const prefix = () => randomBytes(16).toString('hex');
 
   const pendingTokens = new Map<string, string>();
   const signup = createSignupService(database, {
     clock,
-    // Attribution commits with the signup row, as the signup route wires it.
-    attributeReferral: (
-      referredId,
-      code,
-      allowAttribution,
-      method,
-      connection,
-    ) =>
-      createReferralService(connection, { clock }).attribute(
-        referredId,
-        code,
-        allowAttribution,
-        method,
-      ),
-    isReferralEnabled: () => flags.isEnabled('referral.enabled'),
     raiseFraudFlag: async () => undefined,
     // Sample addresses use a reserved domain with no mail exchanger, so the
     // live MX screen is not consulted.
@@ -182,23 +177,15 @@ export async function seedPartnerProgramme(
   };
 
   /** A signup as the form makes it; returns the emailed verify token. */
-  async function signUp(
-    role: string,
-    referral: {
-      readonly code: string;
-      readonly method: 'link' | 'code';
-    } | null,
-    marketing = false,
-  ): Promise<{ id: string; email: string; verifyToken: string }> {
+  async function signUp(role: string, marketing = false): Promise<Pending> {
     const email = address(role);
+    const steamId64 = `7656119${String(sequence).padStart(10, '0')}`;
+    await subscribers.createSteamMember(steamId64, null, clock());
     pendingTokens.clear();
     const outcome = await signup({
+      steamId64,
       email,
       marketingOptInVersion: marketing ? 'v1' : null,
-      referralCode: referral?.code ?? null,
-      referralMethod: referral?.method ?? 'link',
-      hadSignedReferral: referral !== null,
-      utm: null,
       signupIpPrefixHash: null,
       // The service hands the token to this callback; the queued mail keeps
       // only its id.
@@ -214,31 +201,22 @@ export async function seedPartnerProgramme(
     const [verifyToken] = [...pendingTokens.values()];
     if (verifyToken === undefined)
       throw new Error('A sample signup queued no verification link.');
-    return { id: outcome.subscriber.id, email, verifyToken };
+    return { id: outcome.subscriber.id, email, verifyToken, steamId64 };
   }
 
-  async function verify(pending: {
-    id: string;
-    email: string;
-    verifyToken: string;
-  }): Promise<Verified> {
+  async function verify(pending: Pending): Promise<Verified> {
     const completed = await complete(pending.verifyToken);
-    if (
-      completed.outcome !== 'verified' ||
-      completed.statusToken === null ||
-      completed.referralCode === null
-    ) {
+    if (completed.outcome !== 'verified' || completed.referralCode === null) {
       throw new Error(`A sample verification ended ${completed.outcome}.`);
     }
     return {
       ...pending,
-      statusToken: completed.statusToken,
       code: completed.referralCode,
     };
   }
 
   const member = async (role: string, marketing = false) =>
-    verify(await signUp(role, null, marketing));
+    verify(await signUp(role, marketing));
 
   /**
    * A friend who signs up through `code` and, unless pending, verifies. A
@@ -264,10 +242,20 @@ export async function seedPartnerProgramme(
         'ref',
       );
     }
-    const pending = await signUp(
-      'friend',
-      referralCode === null ? null : { code: referralCode, method },
-    );
+    const pending = await signUp('friend');
+    if (referralCode !== null && settings.partnerLink === true) {
+      if ((await referrals.lookupCode(referralCode)) !== null)
+        throw new Error('A partner application unexpectedly owns a live code.');
+    } else if (referralCode !== null) {
+      const attributed = await referrals.attribute(
+        pending.id,
+        referralCode,
+        true,
+        method,
+      );
+      if (attributed.kind !== 'attributed')
+        throw new Error(`A sample member referral ended ${attributed.kind}.`);
+    }
     if (settings.pending === true) return { id: pending.id, verified: null };
     const verified = await verify(pending);
     return { id: verified.id, verified };
@@ -437,13 +425,13 @@ export async function seedPartnerProgramme(
   // ---------------------------------------------------------------------------
   // The run.
   const members: SeedManifest['members'][number][] = [];
-  const statusPath = (token: string) => `/me?t=${encodeURIComponent(token)}`;
   const recordMember = (key: string, label: string, verified: Verified) =>
     members.push({
       key,
       label,
       code: verified.code,
-      path: statusPath(verified.statusToken),
+      path: '/me',
+      steamId64: verified.steamId64,
     });
 
   const early = [];
@@ -506,8 +494,8 @@ export async function seedPartnerProgramme(
   const verifyReplays: SeedManifest['verifyReplays'][number][] = [];
   const live: { key: string; partnerId: string; subscriberId: string }[] = [];
 
-  // The active creator: a member who referred three friends before applying,
-  // so activation attributes those retroactively, then 41 partner friends,
+  // The creator's three earlier referrals remain on the Steam member.
+  // Applying with the same address does not attach that member to the partner.
   const creator = await member('partner');
   const retroactive = await friends(creator.code, 3);
   const creatorApplication = await apply(
@@ -527,34 +515,37 @@ export async function seedPartnerProgramme(
     );
   await friend(creatorCode, { partnerLink: true, pending: true });
   await friend(creatorCode, { partnerLink: true, pending: true });
-  await voidReferral(creatorFriends[5]!.id, 'Sample void: repeated signup');
-  await voidReferral(creatorFriends[6]!.id, 'Sample void: repeated signup');
   live.push({ key: 'active-creator', ...creatorApplication });
   friendLinks.push(
     {
       key: 'partner-friend-retroactive',
       label: 'Referred before the partner was approved: retroactive perks',
-      path: statusPath(retroactive[0]!.verified!.statusToken),
+      path: '/me',
+      steamId64: retroactive[0]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-10',
       label: 'Joined through a partner at 10%',
-      path: statusPath(creatorFriends[0]!.verified!.statusToken),
+      path: '/me',
+      steamId64: creatorFriends[0]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-15',
       label: 'Joined through a partner at 15%',
-      path: statusPath(creatorFriends[25]!.verified!.statusToken),
+      path: '/me',
+      steamId64: creatorFriends[25]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-20',
       label: 'Joined through a partner at 20%',
-      path: statusPath(creatorFriends[40]!.verified!.statusToken),
+      path: '/me',
+      steamId64: creatorFriends[40]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-voided',
       label: 'A voided partner referral: no perks',
-      path: statusPath(creatorFriends[5]!.verified!.statusToken),
+      path: '/me',
+      steamId64: creatorFriends[5]!.verified!.steamId64,
     },
   );
   verifyReplays.push(
@@ -581,15 +572,12 @@ export async function seedPartnerProgramme(
     secondStandardApplication.partnerId,
   );
   const secondStandardFriends = await friends(secondStandardCode, 4, true);
-  await voidReferral(
-    secondStandardFriends[3]!.id,
-    'Sample void: own second address',
-  );
   live.push({ key: 'active-standard-second', ...secondStandardApplication });
   friendLinks.push({
     key: 'standard-friend',
     label: 'Joined through a standard partner',
-    path: statusPath(secondStandardFriends[0]!.verified!.statusToken),
+    path: '/me',
+    steamId64: secondStandardFriends[0]!.verified!.steamId64,
   });
 
   // The active standard partner.
@@ -844,10 +832,10 @@ async function main(): Promise<void> {
     const lines = [
       'Partner programme sample data seeded. Local links (this machine only):',
       ...manifest.members.map(
-        (entry) => `  member  ${entry.label}: ${baseUrl}${entry.path}`,
+        (entry) => `  member  ${entry.label}: ${entry.steamId64}`,
       ),
       ...manifest.friends.map(
-        (entry) => `  friend  ${entry.label}: ${baseUrl}${entry.path}`,
+        (entry) => `  friend  ${entry.label}: ${entry.steamId64}`,
       ),
       ...manifest.partners.map((entry) =>
         entry.dashboardPath === null

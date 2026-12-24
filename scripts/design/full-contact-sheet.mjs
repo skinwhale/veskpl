@@ -26,14 +26,14 @@ import { chromium } from 'playwright';
 import { Pool } from 'pg';
 
 import { memberStatusCopy } from '../../src/copy/member-status.ts';
-import { resendVerificationCopy } from '../../src/copy/resend-verification.ts';
-import { signupCopy, signupFormCopy } from '../../src/copy/signup.ts';
+import { signupCopy, signupFormCopy } from '../../src/copy/join.ts';
 import { verificationCopy } from '../../src/copy/verification.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { createPool } from '../../src/server/db/pool.ts';
 import { campaignFlagRegistry } from '../../src/server/flags/registry.ts';
 import { flagCacheTtlMilliseconds } from '../../src/server/flags/service.ts';
 import { deriveEmailToken } from '../../src/server/verification/token-derivation.ts';
+import { seedSteamSession } from '../../test/helpers/steam-member-fixture.ts';
 import { seedGiveawayEntryRows } from '../../test/helpers/giveaway-entry-rows.ts';
 import {
   publishedPort,
@@ -88,17 +88,18 @@ const localEnvironment = Object.freeze({
 // ---------------------------------------------------------------------------
 // The flags.
 //
-// The landing page reads five campaign flags (src/pages/index.astro), and
+// The landing page reads six campaign flags (src/pages/index.astro), and
 // each changes what it renders, independently of the others:
 // - signup.enabled: the signup form card, or the paused panel in its place
 //   (and, with it, the mobile sticky bar);
 // - referral.enabled: the referral reward card, and the rewards footer row;
 // - giveaway.open: the giveaway reward card, and the form's giveaway
-//   microline and consent wording (SignupForm's giveawayEnabled);
+//   microline and consent wording (JoinBlock's giveawayEnabled);
 // - leaderboard.public: the leaderboard link in the rewards footer, which
 //   also keeps that row when referral is off;
 // - waitlist.age_13: the joining age, marketing wording, and giveaway box.
-// The landing is captured in all thirty-two combinations. The remaining
+// - auth.steam: the Steam sign-in button or the sign-in-paused state.
+// The landing is captured in all sixty-four combinations. The remaining
 // flags are covered where they change a page or affect a server process.
 export const landingFlags = Object.freeze([
   'signup.enabled',
@@ -106,6 +107,7 @@ export const landingFlags = Object.freeze([
   'giveaway.open',
   'leaderboard.public',
   'waitlist.age_13',
+  'auth.steam',
 ]);
 export const flagAnalysis = Object.freeze({
   'signup.enabled':
@@ -121,7 +123,7 @@ export const flagAnalysis = Object.freeze({
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
   'auth.steam':
-    'Steam sign-in routes redirect to /?join=error-paused when the flag is off',
+    'landing variant: the signed-out JoinBlock shows its Steam button or its sign-in-paused state. Steam sign-in routes redirect to /?join=error-paused when the flag is off',
   'comparison.enabled':
     'server-side comparison engine only until the landing comparison is rendered',
   'email.broadcast': 'not read by any page; server-side email jobs only',
@@ -177,14 +179,6 @@ function installTurnstile(mode) {
   };
 }
 
-// The resend control appears after 60 seconds; the stand-in clock runs that
-// one timer in 100ms so the after-60-seconds states can be reached.
-function accelerateResend() {
-  const original = globalThis.setTimeout.bind(globalThis);
-  globalThis.setTimeout = (callback, delay, ...args) =>
-    original(callback, delay === 60_000 ? 100 : delay, ...args);
-}
-
 // The boards draw Share link below 1024px, where navigator.share usually
 // exists; the build shows it wherever navigator.share exists.
 function shareBelow1024() {
@@ -220,15 +214,15 @@ function rejectingClipboard() {
 
 const json = (status, body) => ({ status, body });
 const signupAnswer = {
-  pending: json(200, { status: 'pending', message: signupCopy.pending }),
+  pending: json(200, {
+    status: 'pending',
+    message: signupCopy.pending,
+    maskedEmail: 'a***@example.com',
+  }),
   invalid: json(400, {
     error: { code: 'invalid_email', message: signupCopy.invalidEmail },
   }),
 };
-const resendAccepted = json(200, {
-  status: 'pending',
-  message: resendVerificationCopy.accepted,
-});
 // The canvas's sample leaderboard (Leaderboard.dc.html renderVals).
 const sampleHandles = [
   'k7Qx2LmP9aZb',
@@ -262,122 +256,6 @@ const waitFor = (selector) => async (page) => {
   await page.locator(selector).first().waitFor();
 };
 
-const typed = 'alex.morgan@example.com';
-
-// The 17 signup states of E11.5-11g, reached as test/signup-states-rendered
-// reaches them (its `states` and `reach`).
-const signupStates = [
-  ['01', 'idle', {}],
-  ['02', 'focused', { focusOnly: 'alex.morgan@exa' }],
-  ['03', 'inline-error-empty', { value: '', field: true }],
-  [
-    '04',
-    'inline-error-invalid',
-    { value: 'alex.morgan@example', answer: signupAnswer.invalid, field: true },
-  ],
-  [
-    '05',
-    'blocked-domain',
-    {
-      value: 'alex@throwaway.example',
-      answer: json(400, {
-        error: { code: 'blocked_domain', message: signupCopy.blockedDomain },
-      }),
-      field: true,
-    },
-  ],
-  [
-    '06',
-    'security-check-in-progress',
-    { turnstile: 'pending', label: signupFormCopy.challengePending },
-  ],
-  ['07', 'submitting', { answer: 'hold', label: signupFormCopy.submitting }],
-  [
-    '08',
-    'security-check-visible',
-    { turnstile: 'interactive', label: signupFormCopy.challengePending },
-  ],
-  [
-    '09',
-    'check-failed',
-    {
-      answer: json(400, {
-        error: {
-          code: 'challenge_failed',
-          message: signupCopy.challengeFailed,
-        },
-      }),
-      notice: true,
-    },
-  ],
-  ['10', 'network-error', { answer: 'abort', notice: true }],
-  [
-    '11',
-    'unavailable',
-    {
-      answer: json(503, {
-        error: { code: 'unavailable', message: signupCopy.unavailable },
-      }),
-      notice: true,
-    },
-  ],
-  [
-    '12',
-    'rate-limited',
-    {
-      answer: json(429, {
-        error: { code: 'rate_limited', message: signupCopy.rateLimitedWait(5) },
-      }),
-      notice: true,
-    },
-  ],
-  ['13', 'success-first-60-seconds', { success: true }],
-  ['14', 'success-after-60-seconds', { success: true, resend: true }],
-  ['15', 'success-re-sent', { success: true, resend: true, resent: true }],
-  ['16', 'javascript-disabled', { javaScriptEnabled: false }],
-  ['17', 'signups-paused', { paused: true }],
-];
-
-async function reachSignupState(page, state) {
-  await page.evaluate(() =>
-    globalThis.customElements.whenDefined('valstara-signup-form'),
-  );
-  if (state.focusOnly !== undefined) {
-    await page.locator('#signup-email').focus();
-    await page.keyboard.type(state.focusOnly);
-    return;
-  }
-  if (
-    state.value === undefined &&
-    state.answer === undefined &&
-    state.turnstile === undefined &&
-    !state.success
-  )
-    return;
-  await page.locator('#signup-email').fill(state.value ?? typed);
-  await page.locator('[data-submit]').click();
-  if (state.field) await page.waitForSelector('#signup-email-error:visible');
-  else if (state.notice)
-    await page.waitForSelector('[data-form-error]:visible');
-  else if (state.label !== undefined) {
-    await page.waitForFunction(
-      (label) =>
-        globalThis.document.querySelector('[data-submit-label]')
-          ?.textContent === label,
-      state.label,
-    );
-    if (state.turnstile === 'interactive')
-      await page.waitForSelector('.signup-turnstile[data-open] > *');
-  } else if (state.success) {
-    await page.waitForSelector('[data-success]:visible');
-    if (state.resend) await page.waitForSelector('[data-resend]:visible');
-    if (state.resent) {
-      await page.locator('[data-resend]').click();
-      await page.waitForSelector('[data-resend-status]:visible');
-    }
-  }
-}
-
 // The mobile sticky bar (E11.5-11h, test/signup-sticky-bar-rendered): it
 // exists below 48rem only, so its states are captured at the design widths
 // below 768, over the viewport it is fixed to.
@@ -390,10 +268,10 @@ const barShown = () => {
 };
 async function revealBar(page) {
   await page.evaluate(() =>
-    globalThis.customElements.whenDefined('valstara-signup-form'),
+    globalThis.customElements.whenDefined('velskins-join-block'),
   );
   await page.evaluate(() => {
-    const form = globalThis.document.querySelector('valstara-signup-form form');
+    const form = globalThis.document.querySelector('velskins-join-block form');
     globalThis.scrollTo({
       top: form.getBoundingClientRect().bottom + globalThis.scrollY + 20,
       behavior: 'instant',
@@ -520,55 +398,100 @@ function landingEntries() {
       for (const giveaway of [true, false])
         for (const leaderboard of [true, false])
           for (const age13 of [false, true])
-            entries.push({
-              label: `landing-signup-${on(signup)}-referral-${on(referral)}-giveaway-${on(giveaway)}-leaderboard-${on(leaderboard)}${age13 ? '-age-13' : ''}`,
-              kind: 'landing-flag',
-              covers: '/',
-              path: '/',
-              flags: {
-                'signup.enabled': signup,
-                'referral.enabled': referral,
-                'giveaway.open': giveaway,
-                'leaderboard.public': leaderboard,
-                'waitlist.age_13': age13,
-              },
-              turnstile: 'success',
-              run: signup
-                ? async (page) => {
-                    await page.evaluate(() =>
-                      globalThis.customElements.whenDefined(
-                        'valstara-signup-form',
-                      ),
-                    );
-                  }
-                : undefined,
-              record: signup && referral && giveaway && leaderboard && !age13,
-            });
+            for (const steam of [true, false])
+              entries.push({
+                label: `landing-signup-${on(signup)}-referral-${on(referral)}-giveaway-${on(giveaway)}-leaderboard-${on(leaderboard)}${age13 ? '-age-13' : ''}${steam ? '' : '-steam-off'}`,
+                kind: 'landing-flag',
+                covers: '/',
+                path: '/',
+                flags: {
+                  'signup.enabled': signup,
+                  'referral.enabled': referral,
+                  'giveaway.open': giveaway,
+                  'leaderboard.public': leaderboard,
+                  'waitlist.age_13': age13,
+                  'auth.steam': steam,
+                },
+                turnstile: 'success',
+                run: signup
+                  ? async (page) => {
+                      await page.evaluate(() =>
+                        globalThis.customElements.whenDefined(
+                          'velskins-join-block',
+                        ),
+                      );
+                    }
+                  : undefined,
+                record:
+                  signup &&
+                  referral &&
+                  giveaway &&
+                  leaderboard &&
+                  !age13 &&
+                  steam,
+              });
   return entries;
 }
 
-function signupEntries() {
-  return signupStates.map(([number, name, state]) => ({
-    label: `signup-${number}-${name}`,
-    kind: 'signup',
+function joinEntries() {
+  return [
+    'signed-out',
+    'signed-in-no-email',
+    'email-sent',
+    'verified',
+    'error',
+  ].map((state) => ({
+    label: `join-${state}`,
+    kind: 'join',
     covers: '/',
     path: '/',
-    // The frames draw the giveaway open; state 17 is signups paused, as the
-    // suite renders it.
-    flags: state.paused
-      ? { 'signup.enabled': false }
-      : { 'giveaway.open': true },
-    turnstile: state.turnstile ?? 'success',
-    javaScriptEnabled: state.javaScriptEnabled,
-    init: state.resend ? [accelerateResend] : [],
-    answers: {
-      '/api/signup': state.answer ?? signupAnswer.pending,
-      '/api/resend-verification': resendAccepted,
+    flags: {
+      'auth.steam': true,
+      'signup.enabled': true,
+      'giveaway.open': true,
     },
-    run:
-      state.paused || state.javaScriptEnabled === false
+    document:
+      state === 'signed-out'
         ? undefined
-        : (page) => reachSignupState(page, state),
+        : async (context) =>
+            textOf(
+              await context.get(
+                '/',
+                context.joinCookies[
+                  state === 'verified' ? 'verified' : 'signedIn'
+                ],
+              ),
+            ),
+    turnstile:
+      state === 'signed-out' || state === 'verified' ? undefined : 'success',
+    answers:
+      state === 'email-sent' || state === 'error'
+        ? {
+            '/api/signup':
+              state === 'email-sent'
+                ? signupAnswer.pending
+                : signupAnswer.invalid,
+          }
+        : undefined,
+    run: async (page) => {
+      const join = page.locator('#join velskins-join-block');
+      if (state === 'email-sent' || state === 'error') {
+        await page.evaluate(() =>
+          globalThis.customElements.whenDefined('velskins-join-block'),
+        );
+        await join.locator('#signup-email').fill('alex@example.com');
+        await join.locator('[data-submit]').click();
+        await join
+          .locator(
+            state === 'email-sent' ? '[data-success]' : '#signup-email-error',
+          )
+          .waitFor();
+      } else {
+        await page
+          .locator(`#join velskins-join-block[data-join-state="${state}"]`)
+          .waitFor();
+      }
+    },
   }));
 }
 
@@ -578,7 +501,9 @@ function dockEntries() {
     kind: 'signup-sticky',
     covers: '/',
     path: '/',
-    flags: { 'giveaway.open': state.giveaway ?? true },
+    flags: { 'signup.enabled': true, 'giveaway.open': state.giveaway ?? true },
+    document: async (context) =>
+      textOf(await context.get('/', context.joinCookies.signedIn)),
     widths: dockWidths,
     fullPage: false,
     turnstile: state.turnstile ?? 'success',
@@ -610,6 +535,7 @@ function verifyEntries() {
   return [
     {
       label: 'verify-confirm',
+      javaScriptEnabled: false,
       kind: 'verify',
       covers: '/verify',
       path: (context) =>
@@ -636,38 +562,6 @@ function verifyEntries() {
       flags: { 'referral.enabled': false },
     }),
     invalid('verify-invalid'),
-    invalid('verify-invalid-new-link-sent', {
-      answers: { '/api/resend-verification': resendAccepted },
-      run: async (page) => {
-        await page
-          .locator('#resend-email')
-          .fill('alexandra.konstantinidou@example.com');
-        await page.locator('[data-resend-submit]').click();
-        await page.locator('[data-resend-result="success"]').waitFor();
-      },
-    }),
-    // The real route, unanswered: with no security-check token it answers
-    // with its challenge failure.
-    invalid('verify-invalid-new-link-check-failed', {
-      run: async (page) => {
-        await page.locator('#resend-email').fill('nobody@example.test');
-        await page.locator('[data-resend-submit]').click();
-        await page.locator('[data-resend-result="error"]').waitFor();
-      },
-    }),
-    invalid('verify-invalid-new-link-network-error', {
-      answers: { '/api/resend-verification': 'abort' },
-      run: async (page) => {
-        await page.locator('#resend-email').fill('nobody@example.test');
-        await page.locator('[data-resend-submit]').click();
-        await page.waitForFunction(
-          (message) =>
-            globalThis.document.querySelector('[data-resend-status]')
-              ?.textContent === message,
-          resendVerificationCopy.unavailable,
-        );
-      },
-    }),
     invalid('verify-invalid-javascript-disabled', {
       javaScriptEnabled: false,
     }),
@@ -1138,7 +1032,7 @@ function errorEntries() {
 export function buildManifest({ rulesRoutes }) {
   return [
     ...landingEntries(),
-    ...signupEntries(),
+    ...joinEntries(),
     ...dockEntries(),
     ...verifyEntries(),
     ...memberEntries(),
@@ -1266,8 +1160,8 @@ async function seed(database, fixtureUrl) {
 
   const verifyId = randomUUID();
   await database.query(
-    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status) VALUES ($1,$2,$2,'example.test','pending')",
-    [verifyId, 'sheet-verify@example.test'],
+    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,CURRENT_TIMESTAMP)",
+    [verifyId, 'sheet-verify@example.test', '76561198000402010'],
   );
   tokens.verify = (
     await insertToken(database, verifyId, 'verify', future)
@@ -1309,8 +1203,24 @@ async function seed(database, fixtureUrl) {
       new Date('2026-10-02T12:00:00Z'),
     ],
   );
+  const joinSteamIds = {
+    signedIn: '76561198000402011',
+    verified: '76561198000402012',
+  };
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, admission_age_policy) VALUES ($1, $2, 'signed_in', NULL)`,
+    [randomUUID(), joinSteamIds.signedIn],
+  );
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at)
+    VALUES ($1, $2, 'verified', 'sheet-join@example.test', 'sheet-join@example.test', 'example.test', $3)`,
+    [randomUUID(), joinSteamIds.verified, new Date('2026-10-02T10:00:00Z')],
+  );
   const pool = createPool(fixtureUrl);
+  const joinCookies = {};
   try {
+    for (const [key, steamId64] of Object.entries(joinSteamIds))
+      joinCookies[key] = (await seedSteamSession(pool, steamId64)).cookie;
     await seedGiveawayEntryRows(pool, ids.main, 5, { rulesVersion: '2026-09' });
     await seedGiveawayEntryRows(pool, ids.off, 5, { rulesVersion: '2026-09' });
     await seedGiveawayEntryRows(pool, ids.zero, 1, { rulesVersion: '2026-09' });
@@ -1412,7 +1322,7 @@ async function seed(database, fixtureUrl) {
     "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z')",
     [drawId, awardId, task.replaced],
   );
-  return { tokens, awardId };
+  return { tokens, awardId, joinCookies };
 }
 
 // Turnstile's siteverify, stubbed inside the app process as the task suite
@@ -1659,7 +1569,12 @@ function requestContext(local, database, seeded) {
     database,
     tokens: seeded.tokens,
     awardId: seeded.awardId,
-    get: (path) => globalThis.fetch(`${local}${path}`),
+    joinCookies: seeded.joinCookies,
+    get: (path, cookie) =>
+      globalThis.fetch(
+        `${local}${path}`,
+        cookie === undefined ? undefined : { headers: { Cookie: cookie } },
+      ),
     post: (path, fields) =>
       globalThis.fetch(`${local}${path}`, {
         method: 'POST',
