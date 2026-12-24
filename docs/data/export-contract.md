@@ -32,6 +32,12 @@ PrelaunchAttributionLine = z.object({
 
 `SteamId64Schema` is used but not defined in the main documents; the main glossary describes a SteamID64 as a 17-digit string. E6-01 copies the two line schemas character for character, records the snapshot's SHA-256, and defines `SteamId64Schema` as `^[0-9]{17}$` from the main glossary; PL-OQ-09 (g) asks the main platform's owner to confirm it, and E6-02 adjusts it if the answer differs.
 
+Snapshot SHA-256: `525c0e4a5683f365ccf731bd2184e7b9d3828ec88f505df78703a334490cfb54` (`referrals-partners-campaigns.md`, 2026-12-15), recorded in the header comment of `src/server/export/contract.ts`. `test/export-contract.test.ts` compares the two declarations in `contract.ts`, and this hash, against the block above everywhere, and against the snapshot's §2.1 block and file hash wherever the local-only `docs/sources/` folder exists; in CI, where it does not, that part is reported as skipped (E6-01, D-155).
+
+## Validator
+
+`npm run export:validate -- <dir>` (`scripts/validate-export.ts`, `src/server/export/validate.ts`, E6-01) checks `partners.jsonl` against `PrelaunchPartnerLine` and `attributions.jsonl` against `PrelaunchAttributionLine`, every line, reading each file as a stream. A line is invalid when it is blank, ends with `\r\n`, is not UTF-8 (or the file starts with a byte order mark), is not JSON, or fails its schema; the last line must end with `\n`; a missing file is invalid. Each problem is printed to standard error as `invalid_input <file>:<line>: <field>: <rule>`, naming the field and rule, never the value. Exit 0: every line valid; 1: at least one invalid line; 2: usage. Other files in the directory are not checked until E6-02 adds its own lines' schemas. Fixtures: `test/fixtures/export/` (fake SteamID64s below the real account range).
+
 ## Mapping from this site
 
 | Field | From | Status |

@@ -16,6 +16,7 @@
     "ci:security-red-paths": "node --test test/security-gates.test.mjs",
     "db:migrate": "tsx src/server/db/run-migrations.ts",
     "email:apply-unsubscribe": "tsx scripts/apply-unsubscribe.ts",
+    "export:validate": "tsx scripts/validate-export.ts",
     "dev": "astro dev",
     "format": "prettier --check .",
     "fraud:allow-domain": "tsx scripts/allow-domain.ts",

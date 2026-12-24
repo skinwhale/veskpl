@@ -1,0 +1,10 @@
+# AGENTS.md — `src/server/export`
+
+Module rules. Spec: [`docs/data/export-contract.md`](../../../docs/data/export-contract.md), [ADR-012](../../../docs/architecture/adr/012-export-contract.md). Human review required.
+
+1. `contract.ts` holds the main platform's `PrelaunchPartnerLine` and `PrelaunchAttributionLine` character for character. Never reformat or edit them (they carry `// prettier-ignore`); they change only with a refreshed main-platform snapshot, its SHA-256 in the header comment and in `docs/data/export-contract.md`, in the same change.
+2. `SteamId64Schema` is a plain string matching `^[0-9]{17}$` (PL-OQ-09 g); a SteamID64 is never a JS `number`.
+3. The validator checks every line and reports every invalid one by file and 1-based line number, with `invalid_input` from the closed code set. Its messages name the field and the rule, never the value.
+4. Files are read as streams, one line at a time; nothing loads a whole export into memory.
+5. This module issues no SQL (reads for an export go through `src/server/db`) and writes nothing into the main platform.
+6. Fixtures use fake SteamID64s below the real account range (`76561197960265728`) and invented names; no real person's data.

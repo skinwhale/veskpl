@@ -60,6 +60,7 @@
   "test/email-service.test.ts": 5,
   "test/email-webhook-provider.test.ts": 0.2,
   "test/email-webhook.test.ts": 1.4,
+  "test/export-contract.test.ts": 0.8,
   "test/flags-cli.test.ts": 2.3,
   "test/flags.test.ts": 2.6,
   "test/fonts.test.mjs": 1.2,
