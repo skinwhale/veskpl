@@ -22,11 +22,25 @@ Member generation uses Node's cryptographic random source and creates 12-charact
 Migration `0084-referral-code-format.sql` replaces each issued code outside the format with a unique, randomly generated 12-character code and updates the member mirror. It preserves registry owners, active states, creation times and attribution edges. Replaced links stop resolving. Requested partner codes remain application history and must pass the current rules at approval.
 The migration takes its locks without waiting and is rerun if a concurrent write holds a conflicting lock.
 
+## Attribution at Steam sign-in (E4-05)
+
+`/r/{CODE}` redirects a live partner code to `/?ref={CODE}` (`src/server/partner/short-link.ts`). The landing signs the `?ref=` code and UTM tags into the `referral_capture` field of the signed-out JoinBlock. While `signup.enabled` and `referral.enabled` are on, the JoinBlock also shows the collapsed typed-code field (`referral_code`), prefilled from `?ref=`, and the hidden `referral_prefill`. The origin render cache stores empty prefill values and binds each request's own.
+
+`POST /auth/steam/start` reads the three fields from its one parsed form. `verifyRef` checks the capture, and `submittedReferral` decides between the signed link and a typed code. An untouched prefill keeps the link, a changed field is a typed code, and a cleared field carries none. The OpenID state keeps the capture's `ref` and `utm` unchanged. It also gains the submitted code and its method (`link` or `code`), upper-cased, when the code matches the registry format. A code outside the format can name no owner, so it is not carried.
+
+The callback writes the edge in its nonce, member and session transaction, on the same connection. It writes only when `createSteamMember` created the member in this call and `referral.enabled` is on. This makes the edge first touch. A later code, or a code arriving for a member who already exists (who has had a session), writes nothing, and the callback logs `{"event":"referral_ignored","reason":"existing_member"}` with no personal data. When two first sign-ins for one SteamID64 race, the unique `subscriber.steam_id64` lets one INSERT create the member, and only that sign-in writes. `uq_referral_edge_referred_id` independently keeps one edge per referred member.
+
+The edge write (`attribute`) accepts a referred member who has not verified yet (`signed_in` or `pending`). It writes nothing for an unknown, inactive or malformed code, an erased referrer or an inactive partner, and nothing is shown. A member is keyed by its unique SteamID64, so a code held by the referred member itself is a self-referral by SteamID64. It writes no edge and raises the `self_referral` fraud flag. Migration `0087-referral-edge-write-once.sql` makes an edge's `referrer_id` and `referred_id` write-once. The only later change is erasure detaching an endpoint to NULL.
+
+With `referral.enabled` off, no new attribution starts or completes. The landing signs no capture and shows no typed field or prefill. Start carries no capture and no code. The callback writes no edge, even from a state issued while the flag was on. Existing edges still confirm when the friend becomes a verified member, and counts keep deriving from the confirmed edges. `/r/{CODE}` keeps its answer.
+
+The member's referral link is `https://{site.canonicalHost}/?ref={code}` (`referralLandingUrl` in `src/server/referral/status.ts`). The JoinBlock's Verified state shows it to its own member as a selectable, read-only field while `referral.enabled` is on. The welcome e-mail and `/verify` use the same link.
+
 ## Removed
 
 Tiers, milestones, coupons, welcome discounts, retained entitlements, reward gating, access windows (E2-03).
 
-E2-03 keeps the existing confirmed, non-voided edge predicate for `/me` and admin counts. Confirmation and void/unvoid recalculate the cached count while holding the referrer lock. Fresh verification retains its transaction lock while it confirms referrals and accrues giveaway entries. The bounded repair job derives counts from the same edges. From E4-02, confirmation and these counts use `isVerifiedMember` (Steam and e-mail eligibility), so no count includes a row that is not a verified member (E4-02 item 42). E4-05 keeps that condition when it rewrites attribution and confirmation for the Steam sign-in.
+E2-03 keeps the existing confirmed, non-voided edge predicate for `/me` and admin counts. Confirmation and void/unvoid recalculate the cached count while holding the referrer lock. Fresh verification retains its transaction lock while it confirms referrals and accrues giveaway entries. The bounded repair job derives counts from the same edges. From E4-02, confirmation and these counts use `isVerifiedMember` (Steam and e-mail eligibility), so no count includes a row that is not a verified member (E4-02 item 42). E4-05 keeps that condition: an edge written at Steam sign-in stays `attributed` until the friend is a verified member.
 
 When the verification page or the stranded-referral reconciliation job confirms an edge, that caller tracks one `referral_confirmed` event with an empty payload after the transaction commits.
 

@@ -16,6 +16,10 @@ import { giveawayEntriesOpen } from '../server/giveaway/member-entry.ts';
 
 interface Props {
   signedReferralCapture: string | null;
+  /** The typed code's `?ref=` prefill; set only while the field shows (E4-05). */
+  readonly referralPrefill?: string | undefined;
+  /** The member's own referral link, in the Verified state (E4-05). */
+  readonly referralLink?: string | undefined;
   readonly state:
     | 'signed-out'
     | 'sign-in-paused'
@@ -38,6 +42,8 @@ interface Props {
 
 const {
   signedReferralCapture,
+  referralPrefill,
+  referralLink,
   giveawayEnabled,
   state,
   csrf,
@@ -107,6 +113,31 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
         </Button>
         <p>{STEAM_API_KEY_WARNING}</p>
         <p>{VERIFY_EXACT_URL}</p>
+        {referralPrefill !== undefined && (
+          <details class="signup-referral">
+            <summary>{signupFormCopy.referralToggle}</summary>
+            <Field
+              controlId={`${prefix}-referral`}
+              label={signupFormCopy.referralLabel}
+            >
+              <Input
+                id={`${prefix}-referral`}
+                class="signup-referral__input"
+                name="referral_code"
+                type="text"
+                value={referralPrefill}
+                maxlength={16}
+                autocomplete="off"
+                spellcheck={false}
+              />
+            </Field>
+            <input
+              name="referral_prefill"
+              type="hidden"
+              value={referralPrefill}
+            />
+          </details>
+        )}
       </form>
     )
   }
@@ -125,6 +156,30 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
     )
   }
   {state === 'verified' && <p role="status">{joinCopy.verified}</p>}
+  {
+    /*
+    The member's own referral link (design spec §4.4, E4-05): a selectable
+    field, the copy-link button's fallback (§6). E5-08 adds the button.
+  */
+  }
+  {
+    state === 'verified' && referralLink !== undefined && (
+      <Field
+        controlId={`${prefix}-referral-link`}
+        label={joinCopy.referralLink}
+        class="join-referral-link"
+      >
+        <Input
+          id={`${prefix}-referral-link`}
+          class="join-referral-link__input"
+          type="text"
+          value={referralLink}
+          readonly
+          spellcheck={false}
+        />
+      </Field>
+    )
+  }
   {
     /*
     The form states from StatesDesktop.dc.html and StatesPhone.dc.html
@@ -801,6 +856,16 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
   }
 
   velskins-join-block .signup-referral__input {
+    font-family: var(--font-mono);
+  }
+
+  /* The Verified state's referral link: the whole link, selectable, 16px
+     under the line (E4-05). */
+  velskins-join-block .join-referral-link {
+    margin-block-start: var(--space-2);
+  }
+
+  velskins-join-block .join-referral-link__input {
     font-family: var(--font-mono);
   }
 

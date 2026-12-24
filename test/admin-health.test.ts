@@ -284,6 +284,12 @@ test('production health sources read the local database and show never-run purge
         VALUES ($1, $2, '[]'::jsonb)`,
       values: [randomUUID(), new Date(at.getTime() - 300_000)],
     });
+    // The attribution monitor runs while referral is on; its code default
+    // is off (E4-05).
+    await database.execute({
+      text: `INSERT INTO campaign_flag (key, enabled, updated_by)
+        VALUES ('referral.enabled', true, 'admin-health-test')`,
+    });
     app = createPool(appUrl.toString());
     const configuration = {
       verificationRate: {

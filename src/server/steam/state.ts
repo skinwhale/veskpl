@@ -7,7 +7,11 @@ import {
 } from 'node:crypto';
 import { z } from 'zod';
 
-import { captureUtm } from '../referral/capture.ts';
+import {
+  captureUtm,
+  carriedReferralCodePattern,
+  type CarriedReferral,
+} from '../referral/capture.ts';
 import { equalDigest } from '../session/token.ts';
 import { stateLifetimeMs } from './constants.ts';
 
@@ -31,8 +35,16 @@ const captureSchema = z
     return JSON.stringify(captureUtm(query)) === JSON.stringify(utm);
   });
 
+// E4-05: the referral the start form submitted (`submittedReferral`), in the
+// registry's code format. A state without one has no `referral` key.
+const referralSchema = z.strictObject({
+  code: z.string().regex(carriedReferralCodePattern),
+  method: z.enum(['link', 'code']),
+});
+
 const stateSchema = z.strictObject({
   capture: captureSchema.nullable(),
+  referral: referralSchema.optional(),
   bindingHash: z.string().regex(/^[0-9a-f]{64}$/u),
   iat: z.int(),
   exp: z.int(),
@@ -86,6 +98,7 @@ export function createOpenIdState(secret: string) {
   return {
     issue(
       capture: z.input<typeof captureSchema> | null,
+      referral: CarriedReferral | null,
       bindingHash: Buffer,
       now: Date,
     ) {
@@ -93,6 +106,9 @@ export function createOpenIdState(secret: string) {
       const packed = encryption.encrypt(
         JSON.stringify({
           capture,
+          ...(referral === null
+            ? {}
+            : { referral: referralSchema.parse(referral) }),
           bindingHash: bindingHash.toString('hex'),
           iat,
           exp: iat + stateLifetimeMs,

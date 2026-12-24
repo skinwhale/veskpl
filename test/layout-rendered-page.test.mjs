@@ -595,6 +595,12 @@ async function clickHowToJoin(page, surface) {
 }
 
 test('signed out, landing section clicks preserve the referral query and signed field', async (t) => {
+  const { body } = await renderLanding({
+    flags: [{ key: 'referral.enabled', enabled: true }],
+    paths: [referralLandingPath],
+  });
+  const hostOrigin = `http://127.0.0.1:${app.port}`;
+
   for (const { surface, width } of landingViewports) {
     await t.test(`${surface}: How to join`, async () => {
       const context = await browser.newContext({
@@ -604,6 +610,23 @@ test('signed out, landing section clicks preserve the referral query and signed 
       try {
         const page = await context.newPage();
         await stubTurnstileScript(page);
+        await context.route(`${browserOrigin}/**`, async (route) => {
+          const url = new URL(route.request().url());
+          if (`${url.pathname}${url.search}` === referralLandingPath) {
+            return route.fulfill({
+              body,
+              contentType: 'text/html; charset=utf-8',
+            });
+          }
+          const response = await globalThis.fetch(
+            `${hostOrigin}${url.pathname}${url.search}`,
+          );
+          return route.fulfill({
+            status: response.status,
+            contentType: response.headers.get('content-type') ?? undefined,
+            body: Buffer.from(await response.arrayBuffer()),
+          });
+        });
         await page.goto(`${browserOrigin}${referralLandingPath}`);
         const signedField = page.locator(
           '#join input[name="referral_capture"]',

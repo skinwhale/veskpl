@@ -22,6 +22,10 @@ import {
   seedSteamMember,
   signupFixtureSession,
 } from './helpers/steam-member-fixture.ts';
+import {
+  createSteamSignInFixture,
+  freshSteamId64,
+} from './helpers/steam-sign-in.ts';
 
 const measuredAt = new Date('2026-10-06T12:00:00.000Z');
 const configuration: ReferralAttributionConfiguration = {
@@ -174,8 +178,10 @@ test('real database attribution health counts edge rows, not signup ref hints', 
         values: [randomUUID(), referrer, referred],
       });
     }
+    // Referral is off by default (E4-05); the monitor runs while it is on.
     const result = await createReferralService(applicationDatabase, {
       attributionConfiguration: { ...configuration, minimumSignups: 1 },
+      isReferralEnabled: async () => true,
       clock: () => measuredAt,
     }).attributionHealth();
     assert.deepEqual(result.current, { signups: 2, attributed: 1, share: 0.5 });
@@ -248,10 +254,36 @@ test('real database attribution health counts edge rows, not signup ref hints', 
     assert.deepEqual(
       await createReferralService(applicationDatabase, {
         attributionConfiguration: { ...configuration, minimumSignups: 1 },
+        isReferralEnabled: async () => true,
         clock: () => measuredAt,
       }).attributionHealth(),
       result,
     );
+
+    // The same server-side capture used by ?ref=, carried through Steam
+    // sign-in, must write an edge (E4-05). This catches a broken handoff
+    // between signing and attribution.
+    const friend = freshSteamId64();
+    assert.equal(
+      await createSteamSignInFixture({
+        database: applicationDatabase,
+        secret: 'e10-05-capture-secret',
+        clock: () => measuredAt,
+        isEnabled: async (key) => {
+          assert.equal(key, 'referral.enabled');
+          return true;
+        },
+      }).signIn(friend, { referral_capture: signed }),
+      '/',
+    );
+    const steamEdge = await database.readOne<{ count: string }>({
+      text: `SELECT COUNT(*)::text AS count FROM referral_edge e
+        JOIN subscriber s ON s.id = e.referred_id
+        WHERE s.steam_id64 = $1
+          AND e.referrer_id = $2`,
+      values: [friend, referrer],
+    });
+    assert.equal(steamEdge?.count, '1');
 
     await database.execute({
       text: `INSERT INTO campaign_flag (key, enabled, updated_by)

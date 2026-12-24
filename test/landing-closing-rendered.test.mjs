@@ -58,7 +58,7 @@ const frameCopy = {
 };
 
 // This suite's app has no reachable database, so every flag is at its
-// registered default: referral.enabled on and giveaway.open off. The page
+// registered default: referral.enabled off and giveaway.open off. The page
 // renders the questions for exactly those states (four).
 const renderedFaq = landingFaq({
   giveawayOpen: false,

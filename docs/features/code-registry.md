@@ -6,7 +6,7 @@ This transitional table records the defaults currently declared in code. The [fe
 | Flag | Default | Feature | Notes |
 |---|---|---|---|
 | `signup.enabled` | off | `signup.md` | The kill switch. Off yields an honest paused message, never a broken form |
-| `referral.enabled` | on | `referral.md` | Off stops new attribution; existing edges are untouched |
+| `referral.enabled` | **off** | `referral.md` | Off stops new attribution; existing edges are untouched. Off, the landing signs no capture and shows no typed code, Steam sign-in carries no referral, the callback writes no edge and the Verified state shows no link (E4-05) |
 | `leaderboard.public` | on | `leaderboard.md` | **Off during a credibility incident.** The weekly-email top-10 is the fallback surface |
 | `giveaway.open` | **off** | `giveaway.md` | **Stays off until the global rules page is published (ADR-026) and Resend's tier is upgraded** (Brevo's tier no longer gates it, founder 2026-12-12) |
 | `member.dashboard` | on | `member-status.md` | Off falls back to the status summary in email only — this is cut-list item 3 |

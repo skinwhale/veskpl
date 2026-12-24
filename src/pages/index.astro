@@ -31,7 +31,12 @@ import {
   landingHeroNote,
   landingLaunchLine,
 } from '../server/referral/landing-presentation.ts';
-import { createReferralCaptureService } from '../server/referral/capture.ts';
+import {
+  createReferralCaptureService,
+  referralPrefill,
+} from '../server/referral/capture.ts';
+import { createReferralRepository } from '../server/db/referral.ts';
+import { referralLandingUrl } from '../server/referral/status.ts';
 
 const flags = await getFlagService().list();
 const enabled = (key: keyof typeof campaignFlagRegistry) =>
@@ -88,9 +93,23 @@ const error =
   redirectError !== null && Object.hasOwn(joinCopy.error, redirectError)
     ? joinCopy.error[redirectError as keyof typeof joinCopy.error]
     : undefined;
+// E4-05: the typed code and its prefill show only signed out, with signup
+// and referral on; the member's own link only in the Verified state.
+const prefill =
+  state === 'signed-out' && signupEnabled && referralEnabled
+    ? referralPrefill(Astro.url.searchParams.get('ref'))
+    : undefined;
+const ownReferralCode =
+  state === 'verified' && referralEnabled && member !== null
+    ? await createReferralRepository(getSessionDatabase()).findCode(member.id)
+    : null;
 const joinProps = {
   state,
   signedReferralCapture,
+  referralPrefill: prefill,
+  ...(ownReferralCode === null
+    ? {}
+    : { referralLink: referralLandingUrl(ownReferralCode) }),
   giveawayEnabled,
   ageThirteen,
   ...(session === null ? {} : { csrf: session.csrf }),
@@ -100,9 +119,12 @@ const joinProps = {
 } as const;
 const flagGeneration = landingFlagGeneration(flags);
 if (!sessionBearing && !Astro.url.searchParams.has('join')) {
+  // The origin render cache (G7-1-I4) substitutes each request's own signed
+  // field and prefill.
   Astro.locals.renderCache = {
     generation: flagGeneration,
     field: state === 'signed-out' ? signedReferralCapture : null,
+    ...(prefill === undefined ? {} : { prefill }),
   };
 }
 const bypassLandingCache =

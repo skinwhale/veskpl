@@ -430,7 +430,9 @@ test('referral.enabled off omits the signed attribution field without pausing si
 });
 
 test('a landing ?ref= request renders a valid server-signed form field', async () => {
+  // Referral's code default is off (E4-05); the landing signs only while on.
   const { body } = await renderLanding({
+    flags: [{ key: 'referral.enabled', enabled: true }],
     paths: ['/?ref=ABCDEFGHJKMN&utm_source=newsletter'],
   });
   const signed =

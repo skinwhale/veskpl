@@ -3,12 +3,17 @@ import { z } from 'zod';
 
 import { getConfig, getP1AlertConfiguration } from '../config.ts';
 import { createOpenIdNonceRepository } from '../db/openid-nonce.ts';
-import type { DatabasePool } from '../db/pool.ts';
+import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { createSubscriberRepository } from '../db/subscriber.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { getFlagService } from '../flags/app-service.ts';
 import type { FlagService } from '../flags/types.ts';
-import { createReferralCaptureService } from '../referral/capture.ts';
+import {
+  carriedReferral,
+  createReferralCaptureService,
+  type CarriedReferral,
+} from '../referral/capture.ts';
+import { createReferralService } from '../referral/service.ts';
 import { readSessionCookie, setSessionCookie } from '../session/cookie.ts';
 import { createMemberSessionService } from '../session/index.ts';
 import { createAuthRateLimit } from '../session/rate-limit.ts';
@@ -55,9 +60,35 @@ interface SteamRouteInput {
   readonly clientAddress: string;
 }
 
+/**
+ * Writes the friend's first-touch edge on the callback's transaction
+ * connection (E4-05). Its result is never shown: an unknown, inactive or
+ * self-referring code simply writes no edge.
+ */
+export type SteamReferralAttribution = (
+  connection: DatabaseConnection,
+  referredId: string,
+  referral: CarriedReferral,
+  now: Date,
+) => Promise<unknown>;
+
+const attributeFirstTouch: SteamReferralAttribution = (
+  connection,
+  referredId,
+  referral,
+  now,
+) =>
+  createReferralService(connection, { clock: () => now }).attribute(
+    referredId,
+    referral.code,
+    true,
+    referral.method,
+  );
+
 interface SteamFlowOptions {
   readonly database: DatabasePool;
   readonly flags: Pick<FlagService, 'isEnabled'>;
+  readonly attributeReferral?: SteamReferralAttribution;
   readonly provider: SteamOpenIdProvider;
   readonly referralSecret: string;
   readonly ipPrefixPepper: string;
@@ -68,6 +99,7 @@ interface SteamFlowOptions {
 
 export function createSteamSignIn(options: SteamFlowOptions) {
   const clock = options.clock ?? (() => new Date());
+  const attributeReferral = options.attributeReferral ?? attributeFirstTouch;
   const rateLimit = createAuthRateLimit(
     options.database,
     options.ipPrefixPepper,
@@ -123,13 +155,25 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           formType === null
             ? null
             : await input.request.formData().catch(() => null);
+        // With `referral.enabled` off, start carries no capture and no
+        // typed code (E4-05).
+        const referralOn =
+          form !== null && (await options.flags.isEnabled('referral.enabled'));
         const field = referralFormField.safeParse(
           form?.get('referral_capture'),
         );
-        const accepted = capture.verifyRef(field.data ?? null);
+        const accepted = referralOn
+          ? capture.verifyRef(field.data ?? null)
+          : null;
+        const referral = referralOn ? carriedReferral(form, accepted) : null;
         await sessions.end(readSessionCookie(input.cookies));
         const token = newSessionToken();
-        const signed = state.issue(accepted, hashSessionToken(token), clock());
+        const signed = state.issue(
+          accepted,
+          referral,
+          hashSessionToken(token),
+          clock(),
+        );
         const location = options.provider.start(signed);
         setSessionCookie(input.cookies, token, stateLifetimeMs / 1_000);
         return location;
@@ -183,7 +227,7 @@ export function createSteamSignIn(options: SteamFlowOptions) {
             );
             if (!fresh) return null;
             const members = createSubscriberRepository(connection);
-            await members.createSteamMember(
+            const created = await members.createSteamMember(
               verified.steamId64,
               contents.capture,
               finished,
@@ -195,6 +239,26 @@ export function createSteamSignIn(options: SteamFlowOptions) {
             if (member === null)
               throw new Error('Steam member could not be read.');
             if (member.status === 'erasure_pending') return null;
+            // First touch: only the sign-in that created the member writes
+            // its edge, and only while referral is on (E4-05).
+            const referral = contents.referral;
+            if (referral !== undefined) {
+              if (!created) {
+                process.stderr.write(
+                  JSON.stringify({
+                    event: 'referral_ignored',
+                    reason: 'existing_member',
+                  }) + '\n',
+                );
+              } else if (await options.flags.isEnabled('referral.enabled')) {
+                await attributeReferral(
+                  connection,
+                  member.id,
+                  referral,
+                  finished,
+                );
+              }
+            }
             const session = await createMemberSessionService(
               connection,
               options.settings,

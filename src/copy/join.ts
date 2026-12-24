@@ -40,6 +40,9 @@ export const signupFormCopy = {
   connection:
     "We couldn't reach the waitlist just now — check your connection and try again.",
   emailRequired: 'Enter your email address.',
+  // The signed-out form's typed referral code (CI-022, E4-05).
+  referralToggle: 'Have a referral code?',
+  referralLabel: 'Referral code',
   marketing: marketingOptInCopy,
   // Beside the form while the giveaway is open.
   giveawayAgeStatement: 'The giveaway is for people aged 18 and over.',
@@ -68,6 +71,8 @@ export const joinCopy = {
   steam: 'Sign in with Steam',
   submit: 'Send verification e-mail',
   verified: 'You are on the list.',
+  // The Verified state's selectable referral link (design spec §4.4, E4-05).
+  referralLink: 'Your referral link',
   signInPaused: 'Steam sign-in is paused. Try again later.',
   sentAddress: 'We sent a link to',
   expires: (hours: number) => `It expires in ${hours} hours.`,

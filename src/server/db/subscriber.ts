@@ -38,11 +38,12 @@ export interface SteamMember {
 }
 
 export interface SubscriberRepository {
+  /** True only when this call's INSERT created the member (E4-05). */
   createSteamMember(
     steamId64: string,
     capture: { utm: UtmParameters | null; ref: string | null } | null,
     now: Date,
-  ): Promise<void>;
+  ): Promise<boolean>;
   findSteamMember(
     steamId64: string,
     lock?: boolean,
@@ -84,7 +85,7 @@ export function createSubscriberRepository(
 ): SubscriberRepository {
   return {
     async createSteamMember(steamId64, capture, now) {
-      await database.execute({
+      const inserted = await database.execute({
         text: `INSERT INTO subscriber
           (id, steam_id64, status, admission_age_policy, utm, signup_had_ref,
             created_at, updated_at)
@@ -98,6 +99,7 @@ export function createSubscriberRepository(
           now,
         ],
       });
+      return inserted === 1;
     },
     findSteamMember(steamId64, lock = false) {
       return database.readOne<SteamMember>({

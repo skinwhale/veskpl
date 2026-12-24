@@ -51,6 +51,9 @@ let signupsPausedPage;
 let referralsOffPage;
 let defaultPage;
 let referredPages;
+let signedOutPage;
+let signedOutReferralPage;
+let signedOutReferredPages;
 
 async function startBrowserServer() {
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -172,6 +175,23 @@ before(async () => {
     signedIn: true,
     flags: [signupOn, referralsOff],
   });
+  // E4-05: the signed-out JoinBlock carries the typed referral code while
+  // signup and referral are on. The referred landings come from one server,
+  // so the second is the origin render cache's body with its own prefill.
+  const referralsOn = { key: 'referral.enabled', enabled: true };
+  signedOutPage = await renderLanding({ flags: [signupOn, referralsOff] });
+  const [signedOutReferralLanding, ...signedOutReferredLandings] =
+    await renderLanding({
+      flags: [signupOn, referralsOn],
+      paths: ['/', ...referralPaths],
+    });
+  signedOutReferralPage = signedOutReferralLanding;
+  signedOutReferredPages = new Map(
+    referralPaths.map((path, index) => [
+      path,
+      signedOutReferredLandings[index],
+    ]),
+  );
   // The browser's app serves the fixture's assets without a database or session.
   app = await startAppServer({
     label: 'Landing hero test',
@@ -311,6 +331,8 @@ function measureHero(page) {
       submit: pick('#join [data-submit]'),
       submitStyle: style('#join [data-submit]'),
       micro: pick('#join form > .signup-age'),
+      signedOut: pick('#join form[action="/auth/steam/start"]'),
+      phrase: pick('#join form[action="/auth/steam/start"] > p:last-of-type'),
       note: pick('.landing-hero__note'),
       noteStyle: style('.landing-hero__note'),
     };
@@ -813,6 +835,223 @@ test('the cached hero sets no cookie on each request and, with JavaScript off, s
     assert.equal(await page.locator('[data-dock]').isHidden(), true);
     await page.evaluate(() => globalThis.document.fonts.ready);
     await entranceEnded(page);
+  } finally {
+    await context.close();
+  }
+});
+
+// The focus outline token as the page's theme resolves it.
+function focusOutlineToken(page) {
+  return page.evaluate(() => {
+    const { document, getComputedStyle } = globalThis;
+    const probe = document.createElement('div');
+    document.body.append(probe);
+    probe.style.setProperty(
+      'outline',
+      'var(--focus-width) solid var(--crimson-rose-400)',
+    );
+    const outline = getComputedStyle(probe).getPropertyValue('outline');
+    probe.remove();
+    return outline;
+  });
+}
+
+// E4-05 restores E4-02's removed disclosure checks on the signed-out
+// JoinBlock, the Steam sign-in form, at the same strictness.
+test('the enabled referral disclosure fits the signed-out hero collapsed and expanded at all five canvas widths in both themes', async () => {
+  for (const colorScheme of themes) {
+    for (const width of heroWidths) {
+      const options = { width, colorScheme, reducedMotion: 'reduce' };
+      const off = await openHero({ ...options, html: signedOutPage });
+      assert.equal(await off.page.locator('.signup-referral').count(), 0);
+      const baseline = await measureHero(off.page);
+      await off.context.close();
+      const { context, page } = await openHero({
+        ...options,
+        html: signedOutReferralPage,
+      });
+      try {
+        const summary = page.locator('#join .signup-referral > summary');
+        const disclosure = page.locator('#join .signup-referral');
+        const field = page.getByRole('textbox', {
+          name: signupFormCopy.referralLabel,
+          exact: true,
+        });
+        const focusOutline = await focusOutlineToken(page);
+        await page.addScriptTag({ content: axe.source });
+
+        for (const expanded of [false, true]) {
+          const where = `${width}px, ${colorScheme}, ${expanded ? 'expanded' : 'collapsed'}`;
+          const scrollWidth = await page.evaluate(
+            () => globalThis.document.documentElement.scrollWidth,
+          );
+          const hero = await measureHero(page);
+          const box = await summary.boundingBox();
+          const scroll = await page.evaluate(() => globalThis.scrollY);
+          // --space-1, --tap-min, then (when open) --space-1 + the
+          // Field label's --leading-1, --space-1 and --control-height.
+          const extra = 8 + 44 + (expanded ? 8 + 20 + 8 + 48 : 0);
+          // A banner above the header in flow moves the whole hero down.
+          const bannerShift = hero.hero.top - baseline.hero.top;
+          near(
+            hero.signedOut.height,
+            baseline.signedOut.height + extra,
+            `form height, ${where}`,
+          );
+          near(box.x, hero.signedOut.left, `summary alignment, ${where}`);
+          near(box.width, hero.signedOut.width, `summary width, ${where}`);
+          near(box.height, 44, `summary target, ${where}`);
+          near(
+            box.y + scroll - hero.phrase.bottom,
+            8,
+            `space below the required phrases, ${where}`,
+          );
+          const last = expanded ? await field.boundingBox() : box;
+          near(
+            hero.signedOut.bottom - last.y - last.height - scroll,
+            0,
+            `the form ends at its last control, ${where}`,
+          );
+          near(
+            hero.signedOut.width,
+            baseline.signedOut.width,
+            `form width, ${where}`,
+          );
+          near(
+            hero.note.top,
+            baseline.note.top + bannerShift,
+            `note position, ${where}`,
+          );
+          assert.ok(scrollWidth <= width, `no horizontal overflow, ${where}`);
+          if (expanded) {
+            const label = await page
+              .locator('label[for="signup-referral"]')
+              .boundingBox();
+            const input = await field.boundingBox();
+            near(label.x, box.x, `label alignment, ${where}`);
+            near(
+              label.y - box.y - box.height,
+              8,
+              `space above label, ${where}`,
+            );
+            near(input.x, box.x, `input alignment, ${where}`);
+            near(input.width, box.width, `input width, ${where}`);
+            near(
+              input.y - label.y - label.height,
+              8,
+              `spacing inside Field, ${where}`,
+            );
+            near(input.height, 48, `input target, ${where}`);
+          } else {
+            assert.equal(
+              await field.count(),
+              0,
+              `collapsed field excluded, ${where}`,
+            );
+          }
+          assert.deepEqual(await checkRegionLayout(page, ['#join']), [], where);
+          assert.deepEqual(await heroAxeViolations(page), [], where);
+
+          await page.locator('#signup-steam').focus();
+          await page.keyboard.press('Tab');
+          assert.equal(
+            await summary.evaluate((node) => node.matches(':focus-visible')),
+            true,
+            where,
+          );
+          assert.equal(
+            await summary.evaluate(
+              (node) => globalThis.getComputedStyle(node).outline,
+            ),
+            focusOutline,
+            `visible summary focus outline, ${where}`,
+          );
+          await page.keyboard.press(expanded ? 'Space' : 'Enter');
+          assert.equal(
+            await disclosure.evaluate((node) => node.open),
+            !expanded,
+            where,
+          );
+          if (!expanded) {
+            await page.keyboard.press('Tab');
+            assert.equal(
+              await field.evaluate((node) => node.matches(':focus-visible')),
+              true,
+              where,
+            );
+            assert.notEqual(
+              await field.evaluate(
+                (node) => globalThis.getComputedStyle(node).boxShadow,
+              ),
+              'none',
+              where,
+            );
+            await page.keyboard.press('Shift+Tab');
+            assert.equal(
+              await summary.evaluate((node) => node.matches(':focus-visible')),
+              true,
+              where,
+            );
+          }
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  }
+});
+
+test('the cached signed-out hero prefills each request and the no-JS native POST carries the typed code to Steam sign-in', async () => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    await context.route('https://challenges.cloudflare.com/**', (route) =>
+      route.abort(),
+    );
+    await serveHero(context, (path) => signedOutReferredPages.get(path));
+    const page = await context.newPage();
+    for (const code of ['MAYA', 'OTHER']) {
+      const path = `/?ref=${code}`;
+      const landing = await page.goto(`${browserOrigin}${path}`);
+      assert.ok(landing?.ok());
+      // Read the app's original header before serving the HTML without cookies.
+      assert.equal(
+        signedOutReferredPages.get(path).setCookie ?? undefined,
+        undefined,
+      );
+      assert.equal(
+        await page.locator('#join input[name="referral_prefill"]').inputValue(),
+        code,
+      );
+      assert.equal(await page.locator('#signup-referral').inputValue(), code);
+      assert.equal(
+        await page.locator('#join .signup-referral').getAttribute('open'),
+        null,
+      );
+    }
+    // The form's CSS entrance moves the disclosure even with JavaScript off.
+    await page.evaluate(() => globalThis.document.fonts.ready);
+    await entranceEnded(page);
+    await page
+      .locator('#join')
+      .getByText(signupFormCopy.referralToggle, { exact: true })
+      .click();
+    await page
+      .locator('#join')
+      .getByLabel(signupFormCopy.referralLabel, { exact: true })
+      .fill('TYPED');
+    const [request] = await Promise.all([
+      page.waitForRequest(
+        (request) =>
+          request.url() === `${browserOrigin}/auth/steam/start` &&
+          request.method() === 'POST',
+      ),
+      page.locator('#signup-steam').click(),
+    ]);
+    assert.equal(request.isNavigationRequest(), true);
+    const submitted = new globalThis.URLSearchParams(request.postData());
+    assert.equal(submitted.get('referral_code'), 'TYPED');
+    assert.equal(submitted.get('referral_prefill'), 'OTHER');
+    assert.ok(submitted.get('referral_capture'));
   } finally {
     await context.close();
   }

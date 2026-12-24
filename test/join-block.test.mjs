@@ -22,6 +22,8 @@ import { signupErrorCatalogue } from '../src/pages/api/signup.ts';
 import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createPool } from '../src/server/db/pool.ts';
+import { createReferralService } from '../src/server/referral/service.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -110,6 +112,7 @@ async function landing(
     javaScriptEnabled = true,
     island = true,
     turnstile = 'none',
+    path = '/',
   } = {},
 ) {
   const currentBrowser = await browserForTests();
@@ -137,6 +140,22 @@ async function landing(
   let session;
   if (memberStatus) {
     member = await seedSteamMember(database, new Date('2026-12-01T12:00:00Z'));
+    if (memberStatus === 'verified') {
+      await database.execute({
+        text: `UPDATE subscriber
+          SET status = 'pending', email = 'join@gmail.com',
+              email_normalised = 'join@gmail.com', email_domain = 'gmail.com',
+              email_submitted_at = now(), admission_age_policy = '18_plus'
+          WHERE id = $1`,
+        values: [member.id],
+      });
+      await database.execute({
+        text: `UPDATE subscriber SET status = 'verified', verified_at = now()
+          WHERE id = $1`,
+        values: [member.id],
+      });
+      await createReferralService(database).generateCode(member.id);
+    }
     if (memberStatus === 'disqualified') {
       await database.execute({
         text: `UPDATE subscriber
@@ -219,7 +238,7 @@ async function landing(
     }),
   );
   const page = await context.newPage();
-  const response = await page.goto(origin);
+  const response = await page.goto(origin + path);
   assert.equal(response.status(), 200);
   if (session !== undefined) {
     assert.equal(response.headers()['cache-control'], 'private, no-store');
@@ -263,6 +282,121 @@ test('signed out with all JavaScript off, Steam sign-in uses a native form', asy
   assert.equal(request.method(), 'POST');
   assert.equal(request.isNavigationRequest(), true);
   assert.match(request.headers().accept, /text\/html/u);
+});
+
+test('signed out with referral on, the collapsed typed code is prefilled from ?ref= and posted with the Steam button', async (t) => {
+  const { page, join } = await landing(t, {
+    flags: {
+      'auth.steam': true,
+      'signup.enabled': true,
+      'referral.enabled': true,
+    },
+    path: '/?ref=mayask',
+  });
+  const form = join.locator('form[action="/auth/steam/start"]');
+  const disclosure = form.locator('details.signup-referral');
+  assert.equal(await disclosure.count(), 1);
+  assert.equal(await disclosure.getAttribute('open'), null);
+  assert.equal(
+    await disclosure.locator('summary').innerText(),
+    signupFormCopy.referralToggle,
+  );
+  assert.equal(
+    await form.locator('input[name="referral_prefill"]').inputValue(),
+    'MAYASK',
+  );
+  assert.equal(
+    await form.locator('input[name="referral_prefill"]').getAttribute('type'),
+    'hidden',
+  );
+  assert.ok(
+    await form.locator('input[name="referral_capture"]').getAttribute('value'),
+  );
+  await disclosure.locator('summary').click();
+  const field = form.getByLabel(signupFormCopy.referralLabel, { exact: true });
+  assert.equal(await field.getAttribute('id'), 'signup-referral');
+  assert.equal(await field.getAttribute('name'), 'referral_code');
+  assert.equal(await field.inputValue(), 'MAYASK');
+  await field.fill('TYPED');
+  await page.route('**/auth/steam/start', (route) =>
+    route.fulfill({ status: 200, body: 'Steam start reached' }),
+  );
+  const requested = page.waitForRequest('**/auth/steam/start');
+  await join.getByRole('button', { name: joinCopy.steam, exact: true }).click();
+  const posted = new globalThis.URLSearchParams(
+    (await requested).postData() ?? '',
+  );
+  assert.equal(posted.get('referral_code'), 'TYPED');
+  assert.equal(posted.get('referral_prefill'), 'MAYASK');
+  assert.ok(posted.get('referral_capture'));
+});
+
+test('with referral or the e-mail step off, the signed-out form carries no typed code and no prefill', async (t) => {
+  for (const [label, flags] of [
+    ['referral off', { 'signup.enabled': true, 'referral.enabled': false }],
+    ['e-mail step off', { 'signup.enabled': false, 'referral.enabled': true }],
+  ]) {
+    await t.test(label, async (t) => {
+      const { join } = await landing(t, {
+        flags: { 'auth.steam': true, ...flags },
+        path: '/?ref=MAYASK',
+      });
+      assert.equal(await join.getAttribute('data-join-state'), 'signed-out');
+      const form = join.locator('form[action="/auth/steam/start"]');
+      assert.equal(await form.count(), 1);
+      for (const selector of [
+        'details',
+        '[name="referral_code"]',
+        '[name="referral_prefill"]',
+      ])
+        assert.equal(await form.locator(selector).count(), 0, selector);
+      // With referral off, the landing signs no capture at all.
+      assert.equal(
+        await form.locator('[name="referral_capture"]').count(),
+        flags['referral.enabled'] ? 1 : 0,
+      );
+    });
+  }
+});
+
+test('the Verified state shows the member their own referral link only while referral is on', async (t) => {
+  for (const referral of [true, false]) {
+    await t.test(referral ? 'on' : 'off', async (t) => {
+      const { join, member, database } = await landing(t, {
+        flags: { 'referral.enabled': referral },
+        memberStatus: 'verified',
+      });
+      assert.equal(await join.getAttribute('data-join-state'), 'verified');
+      assert.equal(
+        await join.getByRole('status').innerText(),
+        joinCopy.verified,
+      );
+      const link = join.getByLabel(joinCopy.referralLink, { exact: true });
+      if (!referral) {
+        assert.equal(await link.count(), 0);
+        assert.equal(await join.locator('input').count(), 0);
+        return;
+      }
+      const code = await createReferralService(database).getReferralCode(
+        member.id,
+      );
+      assert.ok(code);
+      assert.equal(
+        await link.inputValue(),
+        `https://${getCampaignSettings().site.canonicalHost}/?ref=${code}`,
+      );
+      assert.equal(await link.getAttribute('readonly'), '');
+      assert.equal(await join.locator('a, form').count(), 0);
+      await link.focus();
+      await link.selectText();
+      assert.equal(
+        await link.evaluate((node) =>
+          node.value.slice(node.selectionStart, node.selectionEnd),
+        ),
+        await link.inputValue(),
+      );
+    });
+  }
 });
 
 test('the Steam flag off pauses sign-in without rendering a Steam start form', async (t) => {

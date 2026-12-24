@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -349,7 +350,38 @@ test('Steps uses the brand tokens for its discs, cards and illustrations in both
 });
 
 test('Steps renders the join and confirm cards with referrals on and off', async () => {
-  const { context, page } = await openLanding({ width: 1440 });
+  const { body: referralOnBody } = await renderLanding({
+    flags: [{ key: 'referral.enabled', enabled: true }],
+  });
+  const hostOrigin = `http://127.0.0.1:${app.port}`;
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+  });
+  await context.route('https://challenges.cloudflare.com/**', (route) =>
+    route.abort(),
+  );
+  await context.route(`${browserOrigin}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (`${url.pathname}${url.search}` === '/') {
+      return route.fulfill({
+        body: referralOnBody,
+        contentType: 'text/html; charset=utf-8',
+      });
+    }
+    const response = await globalThis.fetch(
+      `${hostOrigin}${url.pathname}${url.search}`,
+    );
+    return route.fulfill({
+      status: response.status,
+      contentType: response.headers.get('content-type') ?? undefined,
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+  const page = await context.newPage();
+  await page.goto(browserOrigin);
+  await page.evaluate(() => globalThis.document.fonts.ready);
   const steps = page.locator('#how');
   assert.equal(
     await steps
