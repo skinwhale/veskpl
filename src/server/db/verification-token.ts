@@ -56,6 +56,27 @@ export function createVerificationTokenRepository(
 ): VerificationTokenRepository {
   return {
     async insert(input) {
+      const values = [
+        input.id,
+        input.subscriberId,
+        input.tokenHash,
+        input.purpose,
+        input.expiresAt,
+      ];
+      // The co-subject column (item 64) is named only when a DSR link binds
+      // one; every other token leaves it to its NULL default.
+      if (input.dsrCoSubjectId === undefined || input.dsrCoSubjectId === null) {
+        await database.execute({
+          text: `
+            INSERT INTO verification_token (
+              id, subscriber_id, token_hash, purpose, expires_at
+            )
+            VALUES ($1, $2, $3, $4, $5)
+          `,
+          values,
+        });
+        return;
+      }
       await database.execute({
         text: `
           INSERT INTO verification_token (
@@ -63,14 +84,7 @@ export function createVerificationTokenRepository(
           )
           VALUES ($1, $2, $3, $4, $5, $6)
         `,
-        values: [
-          input.id,
-          input.subscriberId,
-          input.tokenHash,
-          input.purpose,
-          input.expiresAt,
-          input.dsrCoSubjectId ?? null,
-        ],
+        values: [...values, input.dsrCoSubjectId],
       });
     },
 

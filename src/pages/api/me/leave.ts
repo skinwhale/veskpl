@@ -83,7 +83,7 @@ export function createLeaveRoute(
         return json(400, {
           error: {
             code: 'invalid_input',
-            message: memberStatusCopy.leave.confirmFirst,
+            message: memberStatusCopy.leave.needsVerifiedEmail,
           },
         });
       return json(200, {

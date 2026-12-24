@@ -87,7 +87,7 @@ export const memberStatusCopy = {
     heading: 'Your data',
   },
   leave: {
-    confirmFirst:
+    needsVerifiedEmail:
       'You can leave once you confirm your e-mail, or remove your data now with a request at /dsr.',
     heading: 'Leave the waitlist',
     body: 'This stops all Valstara email to this address.',

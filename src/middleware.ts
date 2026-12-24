@@ -55,9 +55,6 @@ const privateNativeFormPaths = new Set([
   '/partners/apply',
   '/dsr',
   '/giveaway/award',
-  '/verify',
-  '/api/signup',
-  '/api/resend-verification',
 ]);
 
 export const onRequest = defineMiddleware(async (context, next) => {

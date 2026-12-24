@@ -1157,7 +1157,7 @@ test('leave refuses a signed-in or pending member without changing their data', 
       assert.deepEqual(await response.json(), {
         error: {
           code: 'invalid_input',
-          message: memberStatusCopy.leave.confirmFirst,
+          message: memberStatusCopy.leave.needsVerifiedEmail,
         },
       });
       assert.deepEqual(await subject(), before);
