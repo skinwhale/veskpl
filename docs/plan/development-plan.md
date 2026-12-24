@@ -125,10 +125,10 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 | 2 Remove what Velskins does not use | E2 | 8 | GATE-1 |
 | 3 Brand foundation | E3 | 5 | GATE-2 (with E4) |
 | 4 Content and flows | E4 | 12 | GATE-2 |
-| 5 Front-end redesign, page by page | E5 | 16 | GATE-3 |
-| 6 Export contract | E6 | 3 | GATE-4 (with E7, E8) |
-| 7 E-mails | E7 | 5 | GATE-4 |
-| 8 Admin | E8 | 3 | GATE-4 |
+| 5 Front-end redesign, page by page | E5 | 16 | GATE-3 (with E6, E7, E8) |
+| 6 Export contract | E6 | 3 | GATE-3; E6-01 GATE-2 |
+| 7 E-mails | E7 | 5 | GATE-3; E7-01 GATE-2 |
+| 8 Admin | E8 | 3 | GATE-3 |
 | 9 Analytics and SEO | E9 | 2 | GATE-5 |
 | 10 Hardening and go-live | E10 | 7 | GATE-5 |
 
@@ -136,13 +136,19 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 
 **E2-07 runs before E3-04** (founder decision D-066 item 2, 2026-12-20, the authorisation register rule 6 requires). PL-OQ-04 was answered after GATE-1, so E2-07 first sat in the answered block. It now sits in the register directly before E3-04, so that E3-04 and the later copy tickets change English sources with no installed translation left. GATE-2 stays where it is and audits E2-07 together with E3 and E4; GATE-5 no longer covers it. E2-05 stays in the answered block *(decided by the tech lead: settled by founder decision D-066 item 2 and [`ticket-register.md`](ticket-register.md) rules 2 and 6)*.
 
+**E6-01 and E7-01 run before GATE-2, and one gate audits E5 to E8** (founder decision 2026-12-24, the authorisation register rule 6 requires). Work ran one ticket at a time, although two lanes were free, because GATE-2 and GATE-3 held tickets that wait for nothing they audit.
+1. **E6-01 and E7-01 sit directly before GATE-2.** They depend only on finished tickets, so they run beside E4-02 and E4-05. GATE-2 stays, and audits them together with E3, E4 and E2-07.
+2. **E7-02, E7-03, E7-04 and E8-01 sit directly before GATE-3**, after the E5 tickets, and run beside them as soon as their own dependencies are done.
+3. **GATE-3 and GATE-4 are one gate, GATE-3, after E8.** It audits E5, E7-02 to E7-04 and E8-01, with the focus of both gates (§6). There is no GATE-4; GATE-5 keeps its number.
+4. **Nothing else changes:** every ticket's dependencies, the answered block and what GATE-5 audits stay as they are.
+
 **Schedule** (recommended; the go-live date is PL-OQ-02, recommended 2027-01-15):
 
 | Week | Dates | Work |
 |---|---|---|
 | 1 | 2026-12-18 – 12-24 | E1, E2 (unblocked), GATE-1 |
-| 2 | 2026-12-28 – 2027-01-03 | E3, E4 (unblocked), GATE-2 |
-| 3 | 2027-01-04 – 01-10 | E5 (unblocked), E6-01, E7 (unblocked), E8-01, E9, GATE-3, GATE-4 |
+| 2 | 2026-12-28 – 2027-01-03 | E3, E4 (unblocked), E6-01, E7-01, GATE-2 |
+| 3 | 2027-01-04 – 01-10 | E5 (unblocked), E7-02 to E7-04, E8-01, GATE-3, E9 |
 | 4 | 2027-01-11 – 01-15 | Answered tickets, E10 audits, GATE-5, E10-06, E10-07, go-live |
 
 Dependencies inside a group are on each ticket's **Depends on** line.
@@ -158,12 +164,11 @@ A gate runs after the listed epics, in a fresh session on `main`, with `03-integ
 | Gate | After | Model |
 |---|---|---|
 | 1 | E1 + E2 | Opus 5.5 — High |
-| 2 | E3 + E4, and E2-07 (D-066 item 2) | Opus 5.5 — High |
-| 3 | E5 | Opus 5.5 — High |
-| 4 | E6 + E7 + E8 | Opus 5.5 — High |
+| 2 | E3 + E4, E2-07 (D-066 item 2), E6-01 and E7-01 (§5) | Opus 5.5 — High |
+| 3 | E5, E7-02 to E7-04 and E8-01 (§5; it takes over GATE-4) | Opus 5.5 — High |
 | 5 | E9 + E10 and every ticket answered after its group's gate | Opus 5.5 — High |
 
-Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, tests, docs), the renamed stack collides with nothing; **2** Steam identity, sessions, attribution, the brand layer, the comparison arithmetic, the language layer's removal (E2-07); **3** every page against the design spec and BG, a Taste report on every UI ticket, no mock-up sample data, accessibility and privacy; **4** the export against the contract, e-mail suppression and senders, admin authorisation; **5** the whole site as it will go live.
+Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, tests, docs), the renamed stack collides with nothing; **2** Steam identity, sessions, attribution, the brand layer, the comparison arithmetic, the language layer's removal (E2-07), the export contract's schemas and validator (E6-01), e-mail senders and suppression (E7-01); **3** every page against the design spec and BG, a Taste report on every UI ticket, no mock-up sample data, accessibility and privacy, the admin export against the contract, the e-mail templates and that suppression stops them, admin authorisation; **5** the whole site as it will go live.
 
 **Founder decisions (2026-12-19, D-065):**
 1. **GATE-1 does not wait for the founder's local provider test values; the credentialed full-stack check (QA finding G1-1-I4) stays open as a follow-up in the founder's name, and G1-1-I4 alone is not a NO-GO.** The GATE-1 run-1 fix-and-verify reports G1-1-I4 as open, with the Compose interpolation failure as its evidence. It neither creates nor fills `infra/compose/.env`, and changes neither the Compose file, `npm run test:stack` nor any gate to pass without it. The first gate or fix session that finds `infra/compose/.env` present runs `docker compose -f infra/compose/docker-compose.yml up -d` and `npm run test:stack` and reports the result; the values are provisioned at the latest under E10-06, as `infra/ENV.md` says *(decided by the tech lead under the founder's standing rule of 2026-12-02)*.
@@ -591,7 +596,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 - The `waitlist.age_13` flag and the age columns are gone.
 **Tests:** the age-only cases and `test/helpers/waitlist-age-fixture.ts` are deleted; suites that also test other behaviour lose only their age cases, each named in the PR as a test rewrite. A test asserts that signup and the partner application accept a submission with no age field and refuse one that sends it.
 **Founder decisions (2026-12-21):**
-1. **E2-05 starts from the age suites and the signup code as E4-01 and E4-02 leave them, and depends on both.** Four of the suites this entry's Tests line removes age cases from are `test/waitlist-age-rendered.test.mjs`, `test/waitlist-age-browser.test.mjs`, `test/me-marketing-age.test.ts` and `test/s01-alignment.test.ts`. E4-01 rewrites all four as far as the session replaces the `t` credential. It replaces each assertion that needs a member, the age boxes on `/me` among them, and leaves the age boxes unrestored for this entry (E4-01 item 3). E4-02 restores the `POST /api/me/marketing` and `POST /api/me/leave` assertions in `test/me-marketing-age.test.ts` and `test/s01-alignment.test.ts` with the session in place of `t` (E4-02 item 4). E4-02 also rewrites `src/pages/api/signup.ts` as the e-mail step and replaces `src/islands/signup-form.ts` with `src/islands/join-block.ts` and `src/copy/signup.ts` with `src/copy/join.ts` (E4-02's Scope in and Files), all of which this entry's Files line names. E2-05 therefore takes these suites and files as E4-01 and E4-02 leave them. It removes only the age cases and age assertions still in them, and restores none of the assertions E4-01 replaced. Any age part in the files that replaced `signup-form.ts` and `src/copy/signup.ts` falls under this entry's Files line ("every other file that reads an age field or the flag"). The register already runs E2-05 after GATE-4, and so after both tickets. This item makes that order part of this entry, not only of its row position *(decided by the tech lead: settled by E4-01 item 3, E4-02 item 4, E4-02's Scope in and Files, this entry's Files and Tests lines, and the register order)*.
+1. **E2-05 starts from the age suites and the signup code as E4-01 and E4-02 leave them, and depends on both.** Four of the suites this entry's Tests line removes age cases from are `test/waitlist-age-rendered.test.mjs`, `test/waitlist-age-browser.test.mjs`, `test/me-marketing-age.test.ts` and `test/s01-alignment.test.ts`. E4-01 rewrites all four as far as the session replaces the `t` credential. It replaces each assertion that needs a member, the age boxes on `/me` among them, and leaves the age boxes unrestored for this entry (E4-01 item 3). E4-02 restores the `POST /api/me/marketing` and `POST /api/me/leave` assertions in `test/me-marketing-age.test.ts` and `test/s01-alignment.test.ts` with the session in place of `t` (E4-02 item 4). E4-02 also rewrites `src/pages/api/signup.ts` as the e-mail step and replaces `src/islands/signup-form.ts` with `src/islands/join-block.ts` and `src/copy/signup.ts` with `src/copy/join.ts` (E4-02's Scope in and Files), all of which this entry's Files line names. E2-05 therefore takes these suites and files as E4-01 and E4-02 leave them. It removes only the age cases and age assertions still in them, and restores none of the assertions E4-01 replaced. Any age part in the files that replaced `signup-form.ts` and `src/copy/signup.ts` falls under this entry's Files line ("every other file that reads an age field or the flag"). The register already runs E2-05 after GATE-3, and so after both tickets. This item makes that order part of this entry, not only of its row position *(decided by the tech lead: settled by E4-01 item 3, E4-02 item 4, E4-02's Scope in and Files, this entry's Files and Tests lines, and the register order)*.
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../data/model.md`](../data/model.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -1128,7 +1133,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Depends on:** E4-01, E4-02 · **Blocked by:** —
 **References:** [BG §7.4] · main OQ-21 (answered 2026-12-19) · [`../verification/VF-02-steam-profile-and-limited-accounts.md`](../verification/VF-02-steam-profile-and-limited-accounts.md) · CI-011, CI-194
 **Goal:** the site shows the member's Steam persona and avatar, refuses to join a Steam account that has no community profile, fixes Giveaway eligibility at joining from the limited-account check, and lets a limited member re-check later, using Velskins' own key only.
-**Scope in:** `SteamProfileProvider` in `src/server/steam/`: persona, avatar URL and `profilestate` from `ISteamUser/GetPlayerSummaries/v2`, ban flags from `ISteamUser/GetPlayerBans/v1`, the limited flag from the community XML page (VF-02); fetch at sign-in and at most once per `steam.profileRefreshHours`; avatar proxied and cached on the origin, never hot-linked from a page view; persona and avatar in the signed-in header and on `/me` (design spec §4.1, §5), in place of the "Signed in" that E5-01 and E5-14 show until this ticket is done. E4-03 runs after GATE-4 (register order), so it adds them to the header, `/me` and the join block as E5-01, E5-14 and E4-02 left them, with the existing tokens, primitives and copy layer, and restyles nothing *(decided by the tech lead: settled by this entry's Goal, design spec §4.1 and §5, E5-14's Scope in and the register order)*; the joining gate between Steam sign-in (E4-01) and the e-mail step (E4-02), with its copy; storage on `subscriber`; the limited member's notice and re-check on `/me` (decision 3, amended 2026-12-20): "Not eligible for giveaways", Steam's instructions and a re-check button, `POST /api/me/steam-recheck`; `contact.email` set to `support@velskins.com` in `config/campaign.json`.
+**Scope in:** `SteamProfileProvider` in `src/server/steam/`: persona, avatar URL and `profilestate` from `ISteamUser/GetPlayerSummaries/v2`, ban flags from `ISteamUser/GetPlayerBans/v1`, the limited flag from the community XML page (VF-02); fetch at sign-in and at most once per `steam.profileRefreshHours`; avatar proxied and cached on the origin, never hot-linked from a page view; persona and avatar in the signed-in header and on `/me` (design spec §4.1, §5), in place of the "Signed in" that E5-01 and E5-14 show until this ticket is done. E4-03 runs after GATE-3 (register order), so it adds them to the header, `/me` and the join block as E5-01, E5-14 and E4-02 left them, with the existing tokens, primitives and copy layer, and restyles nothing *(decided by the tech lead: settled by this entry's Goal, design spec §4.1 and §5, E5-14's Scope in and the register order)*; the joining gate between Steam sign-in (E4-01) and the e-mail step (E4-02), with its copy; storage on `subscriber`; the limited member's notice and re-check on `/me` (decision 3, amended 2026-12-20): "Not eligible for giveaways", Steam's instructions and a re-check button, `POST /api/me/steam-recheck`; `contact.email` set to `support@velskins.com` in `config/campaign.json`.
 **Scope out:** using the eligibility for entries (E4-07, E4-08); the winner review (E4-09).
 **Files:** `src/server/steam/profile.ts`, `src/server/db/subscriber.ts`, migration, `src/pages/images/avatar/[id].ts` (new), `src/layouts/BaseLayout.astro` (signed-in header), `src/pages/me.astro` (persona, avatar, the limited notice and re-check), `src/pages/api/me/steam-recheck.ts` (new), `src/islands/JoinBlock.astro`, `src/islands/join-block.ts`, `src/copy/join.ts`, `config/campaign.json`, `scripts/design/full-contact-sheet.mjs` (its flag and the captures of the states it adds only, per the Build item below).
 **Build:** per the founder decisions below and VF-02's "What E4-03 should do".
