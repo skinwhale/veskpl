@@ -159,7 +159,7 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
     const member = await seedSteamMember(appDatabase, now);
     const session = await seedSteamSession(appDatabase, member.steam_id64);
     await fixture.database.query(
-      "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'scanner-test')",
+      "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'scanner-test'), ('referral.enabled', true, 'scanner-test')",
     );
     const { id: subscriberId, token } = await submitMemberEmail(
       appDatabase,
