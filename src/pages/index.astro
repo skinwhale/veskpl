@@ -66,6 +66,11 @@ const member =
     : await createSubscriberRepository(getSessionDatabase()).findSteamMember(
         session.steamId64,
       );
+const emailStepPaused =
+  member !== null &&
+  !isVerifiedMember(member) &&
+  member.status !== 'pending' &&
+  !signupEnabled;
 const state =
   member === null
     ? enabled('auth.steam')
@@ -73,11 +78,11 @@ const state =
       : 'sign-in-paused'
     : isVerifiedMember(member)
       ? 'verified'
-      : member.status === 'pending' && member.email !== null
+      : member.status === 'pending'
         ? 'email-sent'
-        : signupEnabled
-          ? 'signed-in-no-email'
-          : 'email-paused';
+        : emailStepPaused
+          ? 'email-paused'
+          : 'signed-in-no-email';
 const redirectError = Astro.url.searchParams.get('join');
 const error =
   redirectError !== null && Object.hasOwn(joinCopy.error, redirectError)
@@ -149,7 +154,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
             {landingCopy.hero.headingWithoutOffers}
           </h1>
           {
-            state !== 'email-paused' && (
+            !emailStepPaused && (
               <p class="landing-hero__note" data-enter style="--enter-index: 2">
                 <Icon name="check-circle" size="sm" />
                 <span>{heroNote}</span>
@@ -168,7 +173,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     <FaqSection items={faqItems} />
 
     {
-      state !== 'email-paused' && (
+      !emailStepPaused && (
         <CloseSection
           heading={landingCopy.final.headingWithoutOffers}
           launch={landingLaunchLine()}

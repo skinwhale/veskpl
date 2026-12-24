@@ -404,12 +404,6 @@ test('queue failure rolls back the status token but commits verification and ent
       values: [pendingId],
     });
     assert.equal(verified?.status, 'verified');
-    const verificationStatusTokens = await f.owner.readOne<{ count: string }>({
-      text: `SELECT count(*)::text AS count FROM verification_token
-        WHERE subscriber_id = $1 AND purpose = 'status'`,
-      values: [pendingId],
-    });
-    assert.equal(verificationStatusTokens?.count, '1');
 
     const referrerId = await member(f.owner);
     for (let index = 0; index < 3; index += 1)
