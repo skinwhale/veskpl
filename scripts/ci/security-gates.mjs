@@ -1,5 +1,5 @@
 import { parse, teardown } from '@astrojs/compiler';
-import { DomUtils, parseDocument } from 'htmlparser2';
+import { ElementType, parseDocument } from 'htmlparser2';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { glob, lstat, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -543,7 +543,7 @@ function decodedHtmlCopy(html) {
   const textParts = [];
   const attributeValues = [];
   function collect(node) {
-    if (DomUtils.isTag(node)) {
+    if (ElementType.isTag(node)) {
       const hasInputCaption =
         node.name === 'input' &&
         inputCaptionTypes.has(node.attribs.type?.toLowerCase());
@@ -558,12 +558,12 @@ function decodedHtmlCopy(html) {
         }
       }
     }
-    if (DomUtils.isText(node)) {
+    if (node.type === ElementType.Text) {
       textParts.push(node.data);
       return;
     }
     if (
-      !DomUtils.hasChildren(node) ||
+      !Object.hasOwn(node, 'children') ||
       node.type === 'script' ||
       node.type === 'style' ||
       node.name === 'template'
