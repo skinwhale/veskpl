@@ -30,6 +30,10 @@ import { deriveEmailToken } from '../src/server/verification/token-derivation.ts
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
 import { insertPartner } from './helpers/partner-review-fixture.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 
@@ -71,6 +75,20 @@ const visibleText = (html) =>
       .replace(/<[^>]+>/gu, ' ')
       .replace(/\s+/gu, ' '),
   );
+
+// Every partner owner and referred friend is a verified Steam member (items
+// 82, 114 and 125): the Steam create-if-absent member, the e-mail step and
+// the verification completion service, before its partner, dashboard and
+// referral rows are written.
+async function verifiedMember(pool, now, email) {
+  const member = await submitMemberEmail(
+    pool,
+    now,
+    email === undefined ? {} : { email },
+  );
+  await verifyFixtureMember(pool, now, member.token);
+  return member;
+}
 
 let admin;
 let database;
@@ -444,26 +462,37 @@ test('a refused code returns the form with the typed values and the alternatives
 });
 
 test('dashboard recovery is Turnstile-first and returns the same rendered acknowledgement for eligible and unknown addresses', async () => {
-  const subscriberId = randomUUID();
   const address = 'rendereddashboard@gmail.com';
-  await database.query(
-    `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at, referral_code)
-      VALUES ($1, $2, $2, 'gmail.com', 'verified', CURRENT_TIMESTAMP, 'DBVEAWER2345')`,
-    [subscriberId, address],
-  );
+  const referredEmail = 'dashboard-referred@example.test';
+  const memberPool = createPool(appUrl);
+  let subscriberId;
+  let referredId;
+  try {
+    subscriberId = (
+      await verifiedMember(
+        memberPool,
+        new Date('2026-11-01T10:00:00Z'),
+        address,
+      )
+    ).id;
+    referredId = (
+      await verifiedMember(
+        memberPool,
+        new Date('2026-11-05T10:01:00Z'),
+        referredEmail,
+      )
+    ).id;
+  } finally {
+    await memberPool.close();
+  }
   const original = await seedPartnerDashboard(
     database,
     subscriberId,
     process.env.EMAIL_TOKEN_SECRET,
   );
-  const referredId = randomUUID();
-  const referredEmail = 'dashboard-referred@example.test';
   await database.query(
-    `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
-      verified_at, referral_code, referred_by_id)
-     VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-05T10:01:00Z',
-      'DBFRENDX2345', $3)`,
-    [referredId, referredEmail, subscriberId],
+    'UPDATE subscriber SET referred_by_id = $2 WHERE id = $1',
+    [referredId, subscriberId],
   );
   await database.query(
     `INSERT INTO referral_edge (id, referrer_id, referred_id, state,
@@ -482,11 +511,17 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   const rankingPool = createPool(appUrl);
   let otherPartner;
   try {
+    const otherOwner = await verifiedMember(
+      rankingPool,
+      new Date('2026-11-01T10:00:00Z'),
+    );
     otherPartner = await insertPartner(
       { owner },
       {
         status: 'active',
         fullName: 'Private Application Name',
+        subscriberId: otherOwner.id,
+        email: otherOwner.email,
       },
     );
     await owner.execute({
@@ -673,24 +708,35 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
 // signups and the leaderboard's confirmed signups, so a count past 999 reads
 // "1,200" in both tables, never "1200".
 test('the dashboard groups weekly and leaderboard counts of 1,000 or more', async () => {
-  const subscriberId = randomUUID();
-  await database.query(
-    `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at, referral_code)
-      VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-01T00:00:00Z', 'FEGVEAWER2345')`,
-    [subscriberId, 'figures-partner@example.test'],
-  );
+  const memberPool = createPool(appUrl);
+  let subscriberId;
+  try {
+    subscriberId = (
+      await verifiedMember(
+        memberPool,
+        new Date('2026-11-01T00:00:00Z'),
+        'figures-partner@example.test',
+      )
+    ).id;
+  } finally {
+    await memberPool.close();
+  }
   const { partnerId, token } = await seedPartnerDashboard(
     database,
     subscriberId,
     process.env.EMAIL_TOKEN_SECRET,
     'FEGURES2345',
   );
+  // Item 125's one departure from item 82's way in: the 1,200 friends stay
+  // one bulk insert and gain only a text SteamID64 and email_submitted_at,
+  // as test/partner-export.test.ts's bulk members do.
   await database.query(
     `INSERT INTO subscriber (id, email, email_normalised, email_domain, status,
-      verified_at, referral_code, referred_by_id)
+      verified_at, referral_code, referred_by_id, steam_id64, email_submitted_at)
      SELECT gen_random_uuid(), 'figures-' || n || '@example.test',
       'figures-' || n || '@example.test', 'example.test', 'verified',
-      '2026-11-17T10:01:00Z', 'FEGFRENDX' || translate(n::text, '0123456789', 'ABCDEFGHJK'), $1
+      '2026-11-17T10:01:00Z', 'FEGFRENDX' || translate(n::text, '0123456789', 'ABCDEFGHJK'), $1,
+      '76561198' || lpad(n::text, 9, '0'), '2026-11-17T10:01:00Z'
      FROM generate_series(1, 1200) n`,
     [subscriberId],
   );
