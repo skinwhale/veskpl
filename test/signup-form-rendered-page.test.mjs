@@ -244,6 +244,7 @@ async function openForm({
         !error.message.endsWith('Route is already handled!')
       )
         throw error;
+      return route.fallback();
     });
   });
   const page = await context.newPage();
