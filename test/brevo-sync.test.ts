@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
@@ -21,7 +25,9 @@ const appPassword =
 const now = new Date('2026-09-29T12:00:00.000Z');
 let nextSteamId = 76561198000405000n;
 
-async function fixture(): Promise<{
+async function fixture(
+  beforeSteamMembership?: (owner: DatabasePool) => Promise<void>,
+): Promise<{
   owner: DatabasePool;
   app: DatabasePool;
   close(): Promise<void>;
@@ -35,6 +41,26 @@ async function fixture(): Promise<{
   appUrl.username = 'velskins_app';
   appUrl.password = appPassword;
   const owner = createPool(ownerUrl.toString());
+  if (beforeSteamMembership !== undefined) {
+    const directory = await mkdtemp(join(tmpdir(), 'brevo-migration-'));
+    try {
+      const migrations = fileURLToPath(
+        new URL('../src/server/db/migrations/', import.meta.url),
+      );
+      await cp(migrations, directory, {
+        recursive: true,
+        filter: (path) => path === migrations || basename(path) < '0086-',
+      });
+      await runMigrations(owner, {
+        directory,
+        applicationRolePassword: appPassword,
+        release: 'before-steam-membership',
+      });
+      await beforeSteamMembership(owner);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
   await runMigrations(owner, {
     applicationRolePassword: appPassword,
     release: 'e8-05-test',
@@ -127,6 +153,72 @@ test('Brevo sync records only the verified member when a pending member shares t
     ),
     [{ subscriber_id: owner, email_normalised: email, listed: true }],
   );
+});
+
+test('Brevo sync reconciles migrated e-mail-only listings and keeps an eligible shared Steam contact', async (t) => {
+  const legacyOnly = 'legacy-only@example.test';
+  const shared = 'legacy-shared@example.test';
+  const legacyOnlyId = randomUUID();
+  const sharedLegacyId = randomUUID();
+  const f = await fixture(async (owner) => {
+    for (const [id, email] of [
+      [legacyOnlyId, legacyOnly],
+      [sharedLegacyId, shared],
+    ]) {
+      await owner.execute({
+        text: `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,
+          marketing_consent_at,marketing_consent_version,marketing_consent_source)
+          VALUES ($1,$2,$2,'example.test','verified',$3,$3,'v1','signup')`,
+        values: [id, email, now],
+      });
+      await owner.execute({
+        text: `INSERT INTO brevo_contact_sync (email_normalised,email,listed,synced_at)
+          VALUES ($1,$1,true,$2)`,
+        values: [email, now],
+      });
+    }
+  });
+  t.after(() => f.close());
+  const cache = () =>
+    f.owner.list(
+      {
+        text: 'SELECT subscriber_id,email_normalised,listed FROM brevo_contact_sync ORDER BY email_normalised',
+      },
+      5,
+    );
+  assert.deepEqual(await cache(), [
+    { subscriber_id: legacyOnlyId, email_normalised: legacyOnly, listed: true },
+    { subscriber_id: sharedLegacyId, email_normalised: shared, listed: true },
+  ]);
+  const steamId = await addSubscriber(f.owner, shared);
+  const contacts = new Set([legacyOnly, shared]);
+  const removed: string[] = [];
+  const added: string[] = [];
+  const job = createBrevoContactSyncJob(
+    f.app,
+    { isEnabled: async () => true },
+    {
+      upsertContact: async (address) => {
+        added.push(address);
+        contacts.add(address);
+      },
+      removeContact: async (address) => {
+        removed.push(address);
+        contacts.delete(address);
+      },
+    },
+    () => now,
+  );
+  assert.deepEqual(await job.run(1), { synced: 1, paused: false });
+  assert.deepEqual(removed, [legacyOnly]);
+  assert.deepEqual(await job.run(10), { synced: 2, paused: false });
+  assert.deepEqual(removed, [legacyOnly]);
+  assert.deepEqual(added, [shared]);
+  assert.deepEqual([...contacts], [shared]);
+  assert.deepEqual(await cache(), [
+    { subscriber_id: steamId, email_normalised: shared, listed: true },
+  ]);
+  assert.deepEqual(await job.run(10), { synced: 0, paused: false });
 });
 
 test('Brevo sync is capped, idempotent, resumable and removes withdrawn contacts', async () => {

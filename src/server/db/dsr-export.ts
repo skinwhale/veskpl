@@ -47,8 +47,11 @@ export const subjectExportTables = {
   brevo_contact_sync: 'subscriber_id=$1',
   dsr_erasure: 'subscriber_id=$1',
   erasure_ledger: 'subscriber_id=$1',
-  rate_limit_bucket:
-    'position($1::text in key)>0 OR position((SELECT email_normalised FROM subscriber WHERE id=$1::uuid AND verified_at IS NOT NULL) in key)>0',
+  rate_limit_bucket: `CASE WHEN starts_with(key, 'resend-verification:member:')
+      THEN split_part(key, ':', 3) = $1::text
+      ELSE position($1::text in key)>0 OR position(
+        (SELECT email_normalised FROM subscriber WHERE id=$1::uuid AND verified_at IS NOT NULL) in key)>0
+      END`,
   giveaway_draw:
     'id IN (SELECT draw_id FROM giveaway_draw_snapshot_row WHERE subscriber_id=$1::uuid)',
   audit_log: `subject_id=$1::text OR subject_id IN (

@@ -1153,6 +1153,7 @@ test('the first e-mail submission makes the signed-in member pending, creates a 
       fixture.database,
       new Date('2026-09-06T11:59:00.000Z'),
     );
+    assert.equal(member.admission_age_policy, null);
     const outcome = await signup(inputFor(member, 'New.User@Example.test'));
     assert.equal(outcome.kind, 'created');
 
@@ -1166,6 +1167,21 @@ test('the first e-mail submission makes the signed-in member pending, creates a 
     assert.equal(subscriber?.status, 'pending');
     assert.equal(subscriber?.email, 'New.User@Example.test'); // raw preserved
     assert.equal(subscriber?.email_normalised, 'new.user@example.test');
+    await assert.rejects(
+      fixture.applicationDatabase.execute({
+        text: "UPDATE subscriber SET admission_age_policy='13_plus' WHERE id=$1",
+        values: [member.id],
+      }),
+      /subscriber\.admission_age_policy is write-once/u,
+    );
+    assert.equal(
+      (
+        await createSubscriberRepository(
+          fixture.applicationDatabase,
+        ).findSteamMember(member.steam_id64)
+      )?.admission_age_policy,
+      '18_plus',
+    );
 
     assert.equal(await rowCount(fixture.database, 'verification_token'), 2);
     assert.equal(await rowCount(fixture.database, 'email_send'), 1);

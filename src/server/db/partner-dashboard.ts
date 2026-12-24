@@ -54,11 +54,15 @@ const currentLink = `FROM partner p
 export function createPartnerDashboardRepository(database: DatabaseConnection) {
   return {
     // Lock in subscriber -> partner order, as activation and erasure do.
+    // Only the subscriber who owns a partner record can recover its link: a
+    // member who merely shares the address is never selected (E4-02).
     lockSubscriberForRecovery(address: string) {
       return database.readOne<{ id: string }>({
-        text: `SELECT id FROM subscriber
-          WHERE email_normalised = $1
-            AND status NOT IN ('erasure_pending', 'erased') FOR UPDATE`,
+        text: `SELECT s.id FROM subscriber s
+          WHERE s.email_normalised = $1
+            AND s.status NOT IN ('erasure_pending', 'erased')
+            AND EXISTS (SELECT 1 FROM partner p WHERE p.subscriber_id = s.id)
+          ORDER BY s.id FOR UPDATE OF s`,
         values: [address],
       });
     },

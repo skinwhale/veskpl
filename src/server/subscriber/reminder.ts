@@ -27,8 +27,9 @@ export interface VerificationReminderDependencies {
 export function verificationReminderBusinessKey(
   subscriberId: string,
   offsetHours: VerificationReminderOffsetHours,
+  submissionSuffix = '',
 ): string {
-  return `verify-reminder:${subscriberId}:${offsetHours}h`;
+  return `verify-reminder:${subscriberId}:${offsetHours}h${submissionSuffix}`;
 }
 
 export function createVerificationReminderJob(
@@ -58,12 +59,13 @@ function createVerificationReminderJobWithRepository(
             if (
               !(await createSubscriberMaintenanceRepository(
                 connection,
-              ).lockPendingSubscriber(reminder.subscriber_id))
+              ).lockPendingSubscriber(reminder))
             )
               return false;
             const businessKey = verificationReminderBusinessKey(
               reminder.subscriber_id,
               reminder.offset_hours,
+              reminder.submission_suffix,
             );
             if (
               await createEmailRepository(connection).findByBusinessKey(

@@ -20,6 +20,8 @@ import { stateLifetimeMs } from '../src/server/steam/constants.ts';
 import { createSteamSignIn, steamRedirect } from '../src/server/steam/index.ts';
 import { createSteamOpenIdProvider } from '../src/server/steam/openid.ts';
 import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
+import { withTransaction } from '../src/server/db/transaction.ts';
+import { createErasureService } from '../src/server/dsr/service.ts';
 import { isVerifiedMember } from '../src/server/db/verified-member.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
@@ -312,6 +314,57 @@ test('the Steam callback, e-mail step and verification make one verified member'
   );
   assert.deepEqual(await subscribers.findSteamMember(fixtureSteamId), verified);
   assert.equal(await f.sessionCount(), 1);
+});
+
+test('beginning erasure ends all Steam sessions and the next valid callback cannot create one', async (t) => {
+  const f = await fixture(t);
+  const initial = await f.start();
+  assert.ok(initial.target);
+  assertRedirect(
+    await f.callback(
+      assertion(initial.target, f.clock().getTime()),
+      initial.cookie,
+    ),
+    '/',
+  );
+  await seedMemberSession(f.database.app, f.clock());
+  assert.equal(await f.sessionCount(), 2);
+  const subscribers = createSubscriberRepository(f.database.app);
+  const member = await subscribers.findSteamMember(fixtureSteamId);
+  assert.ok(member);
+  const erasure = createErasureService(f.database.app, {
+    clock: f.clock,
+    deleteContact: async () => assert.fail('erasure has only begun'),
+    alerts: { send: async () => assert.fail('unexpected erasure alert') },
+  });
+  await withTransaction(f.database.app, (connection) =>
+    erasure.request(connection, member.id),
+  );
+  assert.equal(await f.sessionCount(), 0);
+  const before = await f.database.owner.readOne({
+    text: 'SELECT * FROM subscriber WHERE id=$1',
+    values: [member.id],
+  });
+  assert.equal(before?.status, 'erasure_pending');
+
+  const retry = await f.start();
+  assert.ok(retry.target);
+  assertRedirect(
+    await f.callback(
+      assertion(retry.target, f.clock().getTime()),
+      retry.cookie,
+    ),
+    failure,
+  );
+  assert.equal(f.providerCalls(), 2);
+  assert.equal(await f.sessionCount(), 0);
+  assert.deepEqual(
+    await f.database.owner.readOne({
+      text: 'SELECT * FROM subscriber WHERE id=$1',
+      values: [member.id],
+    }),
+    before,
+  );
 });
 
 test('forged Steam assertion creates no session and opens no outage', async (t) => {

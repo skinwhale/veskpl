@@ -906,6 +906,7 @@ test('the named database constraints exist in the PostgreSQL catalogue', async (
             'uq_email_send_business_key',
             'uq_giveaway_entry_subscriber_method_source_edge',
             'uq_referral_edge_referred_id',
+            'verification_token_dsr_co_subject',
           ],
         ],
       },
@@ -925,6 +926,11 @@ test('the named database constraints exist in the PostgreSQL catalogue', async (
       {
         conname: 'uq_referral_edge_referred_id',
         definition: 'UNIQUE (referred_id)',
+      },
+      {
+        conname: 'verification_token_dsr_co_subject',
+        definition:
+          "CHECK (((dsr_co_subject_id IS NULL) OR ((purpose = ANY (ARRAY['dsr_export'::text, 'dsr_delete'::text])) AND (dsr_co_subject_id <> subscriber_id))))",
       },
     ]);
     assert.deepEqual(

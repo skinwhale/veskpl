@@ -9,10 +9,19 @@ export const countedSubscriberStatus = 'verified';
 
 export type VerificationReminderOffsetHours = 1 | 24 | 72;
 
-export interface DueVerificationReminder {
-  readonly offset_hours: VerificationReminderOffsetHours;
+interface PendingReminderSubmission {
   readonly subscriber_id: string;
+  readonly submission_suffix: string;
 }
+
+export interface DueVerificationReminder extends PendingReminderSubmission {
+  readonly offset_hours: VerificationReminderOffsetHours;
+}
+
+// Keep the existing business keys until the first expiry. After that, the
+// preceding expiry identifies the pending submission without using its address.
+const submissionSuffix = `COALESCE(':' || extract(epoch FROM
+  CASE WHEN subscriber.steam_id64 IS NOT NULL THEN subscriber.expired_at END)::text, '')`;
 
 export interface SubscriberMaintenanceRepository {
   countCountedSubscribers(): Promise<number>;
@@ -21,12 +30,16 @@ export interface SubscriberMaintenanceRepository {
     now: Date,
     limit: number,
   ): Promise<readonly DueVerificationReminder[]>;
-  lockPendingSubscriber(subscriberId: string): Promise<boolean>;
+  lockPendingSubscriber(
+    submission: PendingReminderSubmission,
+  ): Promise<boolean>;
   listFinalReminderCandidates(
     afterId: string | null,
     limit: number,
-  ): Promise<readonly { id: string }[]>;
-  lockFinalReminderCandidate(subscriberId: string): Promise<boolean>;
+  ): Promise<readonly PendingReminderSubmission[]>;
+  lockFinalReminderCandidate(
+    submission: PendingReminderSubmission,
+  ): Promise<boolean>;
 }
 
 export function createSubscriberMaintenanceRepository(
@@ -72,12 +85,13 @@ export function createSubscriberMaintenanceRepository(
       return database.list<DueVerificationReminder>(
         {
           text: `
-            SELECT subscriber.id AS subscriber_id, reminder.offset_hours
+            SELECT subscriber.id AS subscriber_id, reminder.offset_hours,
+              ${submissionSuffix} AS submission_suffix
             FROM subscriber
             CROSS JOIN (VALUES (1), (24), (72)) AS reminder(offset_hours)
             LEFT JOIN email_send
               ON email_send.business_key =
-                'verify-reminder:' || subscriber.id::text || ':' || reminder.offset_hours::text || 'h'
+                'verify-reminder:' || subscriber.id::text || ':' || reminder.offset_hours::text || 'h' || ${submissionSuffix}
             WHERE subscriber.status = 'pending'
               AND COALESCE(subscriber.email_submitted_at, subscriber.created_at) <=
                 $1::timestamptz - make_interval(hours => reminder.offset_hours)
@@ -98,7 +112,10 @@ export function createSubscriberMaintenanceRepository(
       );
     },
 
-    async lockPendingSubscriber(subscriberId) {
+    async lockPendingSubscriber({
+      subscriber_id: subscriberId,
+      submission_suffix: suffix,
+    }) {
       const address = await database.readOne<{ email_normalised: string }>({
         text: `SELECT email_normalised FROM subscriber WHERE id=$1 AND status='pending'`,
         values: [subscriberId],
@@ -106,8 +123,9 @@ export function createSubscriberMaintenanceRepository(
       if (address === null) return false;
       await lockVerifiedAddress(database, address.email_normalised);
       const row = await database.readOne({
-        text: `SELECT id FROM subscriber WHERE id=$1 AND status='pending' AND email_normalised=$2 FOR UPDATE`,
-        values: [subscriberId, address.email_normalised],
+        text: `SELECT id FROM subscriber WHERE id=$1 AND status='pending' AND email_normalised=$2
+          AND ${submissionSuffix} = $3 FOR UPDATE`,
+        values: [subscriberId, address.email_normalised, suffix],
       });
       return (
         row !== null &&
@@ -122,29 +140,30 @@ export function createSubscriberMaintenanceRepository(
       assertBatchLimit(limit);
       if (limit > 500)
         throw new RangeError('Final reminder batch exceeds 500.');
-      return database.list<{ id: string }>(
+      return database.list<PendingReminderSubmission>(
         {
-          text: `SELECT s.id FROM subscriber s
-            WHERE s.status = 'pending'
-              AND ($1::uuid IS NULL OR s.id > $1::uuid)
-              AND NOT EXISTS (SELECT 1 FROM suppression p WHERE p.email_normalised = s.email_normalised)
+          text: `SELECT subscriber.id AS subscriber_id, ${submissionSuffix} AS submission_suffix
+            FROM subscriber
+            WHERE subscriber.status = 'pending'
+              AND ($1::uuid IS NULL OR subscriber.id > $1::uuid)
+              AND NOT EXISTS (SELECT 1 FROM suppression p WHERE p.email_normalised = subscriber.email_normalised)
               AND NOT EXISTS (SELECT 1 FROM email_send e
-                WHERE e.business_key = 'verify-reminder-final:' || s.id::text)
+                WHERE e.business_key = 'verify-reminder-final:' || subscriber.id::text || ${submissionSuffix})
               AND NOT EXISTS (SELECT 1 FROM partner p
-                WHERE p.subscriber_id = s.id AND p.created_subscriber)
-            ORDER BY s.id`,
+                WHERE p.subscriber_id = subscriber.id AND p.created_subscriber)
+            ORDER BY subscriber.id`,
           values: [afterId],
         },
         limit,
       );
     },
-    async lockFinalReminderCandidate(subscriberId) {
-      if (!(await this.lockPendingSubscriber(subscriberId))) return false;
+    async lockFinalReminderCandidate(submission) {
+      if (!(await this.lockPendingSubscriber(submission))) return false;
       const row = await database.readOne<{ eligible: boolean }>({
         text: `SELECT s.status = 'pending' AND NOT EXISTS
           (SELECT 1 FROM suppression p WHERE p.email_normalised = s.email_normalised)
           AS eligible FROM subscriber s WHERE s.id = $1 FOR UPDATE OF s`,
-        values: [subscriberId],
+        values: [submission.subscriber_id],
       });
       return row?.eligible === true;
     },

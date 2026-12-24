@@ -20,7 +20,7 @@ Status: authoritative for the target. Tickets E4-01, E4-02, E4-03, E2-05. ADR-00
 
 ## States of a member
 
-`signed_in` (SteamID64 known, no e-mail) → `pending` (e-mail given, unverified) → `verified` → `left` (or erased by DSR). Expiry returns `pending` to `signed_in` and clears the address and pending marketing consent per the copied ladder. FOUNDER-INPUT P-016 records the admission policy on the first accepted e-mail step, including a refused address, and keeps that policy and the giveaway tick at expiry.
+`signed_in` (SteamID64 known, no e-mail) → `pending` (e-mail given, unverified) → `verified` → `left` (or erased by DSR). Expiry returns `pending` to `signed_in` and clears the address and pending marketing consent per the copied ladder. FOUNDER-INPUT P-016 records the admission policy on the first accepted e-mail step, including a refused address, and keeps that policy and the giveaway tick at expiry. Scheduled and final reminders deduplicate within each pending submission. After expiry, a new submission starts its own ladder.
 
 First sign-in records the accepted capture's campaign tags and whether it held an accepted referral code. Repeat sign-ins and e-mail submissions leave those fields intact. A pending member submitting another address sees the masked address already stored. The request changes no member fields, mail, token or fraud flag.
 

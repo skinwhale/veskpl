@@ -5,6 +5,7 @@ import {
   maxBrevoSyncBatch,
 } from '../db/brevo-contact-sync.ts';
 import { withTransaction } from '../db/transaction.ts';
+import { lockVerifiedAddress } from '../db/verified-address.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import type { FlagService } from '../flags/types.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
@@ -33,6 +34,18 @@ export function createBrevoContactSyncJob(
       for (const candidate of candidates) {
         await withTransaction(database, async (connection) => {
           const locked = createBrevoContactSyncRepository(connection);
+          const address = candidate.email_normalised;
+          await lockVerifiedAddress(connection, address);
+          if (candidate.legacy_listing) {
+            if (
+              !(await locked.hasLegacyListing(candidate.subscriber_id, address))
+            )
+              return;
+            if (!(await locked.hasEligibleOwner(address)))
+              await provider.removeContact(address);
+            await locked.retireLegacyListing(candidate.subscriber_id);
+            return;
+          }
           const current = await locked.current(candidate.subscriber_id);
           if (current === null) return;
           if (current.eligible)

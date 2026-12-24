@@ -8,6 +8,10 @@ import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
 import type { DatabasePool } from '../src/server/db/pool.ts';
 import type { AgePolicy } from '../src/server/giveaway/age-policy.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
+import {
+  createUnverifiedExpiryJob,
+  unverifiedExpiryHorizonMs,
+} from '../src/server/subscriber/expiry.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 
 import {
@@ -30,13 +34,17 @@ import {
 // join; and after rollback an 18+ form changes no pending consent on a row
 // admitted at 13 (D-084 Q2).
 
-function route(f: AgeFixture, policy?: () => AgePolicy) {
+function route(
+  f: AgeFixture,
+  policy?: () => AgePolicy,
+  clock = () => signupTime,
+) {
   const sessions = new Map<
     string,
     Awaited<ReturnType<typeof seedSteamSession>>
   >();
   const signup = createSignupService(f.app, {
-    clock: () => signupTime,
+    clock,
     raiseFraudFlag: async () => undefined,
     screenEmailDomain: async () => ({ flags: [] }),
     sendVerificationMail: async () => undefined,
@@ -55,13 +63,10 @@ function route(f: AgeFixture, policy?: () => AgePolicy) {
     monotonicClock: () => 0,
     sleep: async () => undefined,
   });
-  async function signIn() {
-    const member = await seedSteamMember(f.app, signupTime);
-    const session = await seedSteamSession(
-      f.app,
-      member.steam_id64,
-      () => signupTime,
-    );
+  async function signIn(existingSteamId64?: string) {
+    const steamId64 =
+      existingSteamId64 ?? (await seedSteamMember(f.app, clock())).steam_id64;
+    const session = await seedSteamSession(f.app, steamId64, clock);
     sessions.set(session.token, session);
     return session;
   }
@@ -343,6 +348,81 @@ test('the two boxes are independent and neither is needed to join; the 16+ versi
   } finally {
     await f.dispose();
   }
+});
+
+test('expiry clears pending marketing consent and the next address preserves first admission and giveaway opt-in', async (t) => {
+  const f = await ageFixture('e4-02-age-expiry');
+  t.after(f.dispose);
+  let now = signupTime;
+  let policy: AgePolicy = '13_plus';
+  const clock = () => now;
+  const handler = route(f, () => policy, clock);
+  const session = await handler.signIn();
+  const state = () =>
+    f.owner.readOne({
+      text: `SELECT status,email,email_normalised,email_domain,email_submitted_at,
+      admission_age_policy,giveaway_opt_in_at,giveaway_opt_in_source,
+      marketing_opt_in_pending,marketing_opt_in_pending_version,marketing_consent_at
+      FROM subscriber WHERE steam_id64=$1`,
+      values: [session.steamId64],
+    });
+  const initial = await state();
+  assert.equal(initial?.status, 'signed_in');
+  assert.equal(initial.admission_age_policy, null);
+  assert.deepEqual(
+    await handler.post(
+      {
+        email: 'first@example.test',
+        age_policy: '13_plus',
+        giveaway_opt_in: 'yes',
+        marketing_opt_in: 'v2',
+      },
+      session,
+    ),
+    accepted('f***@example.test'),
+  );
+  const pending = await state();
+  assert.equal(pending?.admission_age_policy, '13_plus');
+  assert.deepEqual(pending.giveaway_opt_in_at, signupTime);
+  assert.equal(pending.giveaway_opt_in_source, 'signup');
+  assert.equal(pending.marketing_opt_in_pending, true);
+  assert.equal(pending.marketing_opt_in_pending_version, 'v2');
+
+  now = new Date(signupTime.getTime() + unverifiedExpiryHorizonMs + 1);
+  assert.equal(await createUnverifiedExpiryJob(f.app, { clock }).run(10), 1);
+  const expired = {
+    ...pending,
+    status: 'signed_in',
+    email: null,
+    email_normalised: null,
+    email_domain: null,
+    email_submitted_at: null,
+    marketing_opt_in_pending: false,
+    marketing_opt_in_pending_version: null,
+    marketing_consent_at: null,
+  };
+  assert.deepEqual(await state(), expired);
+
+  policy = '18_plus';
+  const signedBackIn = await handler.signIn(session.steamId64);
+  assert.deepEqual(
+    await handler.post(
+      {
+        email: 'second@example.test',
+        age_policy: '18_plus',
+      },
+      signedBackIn,
+    ),
+    accepted('s***@example.test'),
+  );
+  assert.deepEqual(await state(), {
+    ...expired,
+    status: 'pending',
+    email: 'second@example.test',
+    email_normalised: 'second@example.test',
+    email_domain: 'example.test',
+    email_submitted_at: now,
+  });
 });
 
 test('after rollback, a fresh 18+ form leaves the pending consent of a row admitted at 13 unchanged, and its earlier 16+ opt-in is promoted as usual (D-084 Q2)', async () => {

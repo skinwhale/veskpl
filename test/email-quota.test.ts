@@ -47,8 +47,10 @@ test('E8-09 counts accepted sends and seeds, exports health, and deduplicates al
     const subscriberId = randomUUID();
     await owner.execute({
       text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
-        status, marketing_consent_at, marketing_consent_version, marketing_consent_source) VALUES
-        ($1, 'quota@example.test', 'quota@example.test', 'example.test', 'verified', $2, 'test', 'signup')`,
+        status, marketing_consent_at, marketing_consent_version, marketing_consent_source,
+        steam_id64, email_submitted_at, verified_at) VALUES
+        ($1, 'quota@example.test', 'quota@example.test', 'example.test', 'verified', $2, 'test', 'signup',
+          '76561198000809000', $2, $2)`,
       values: [subscriberId, fixedNow],
     });
     const day = new Date('2026-09-29T23:59:59.000Z');
@@ -135,9 +137,15 @@ test('E8-09 counts accepted sends and seeds, exports health, and deduplicates al
       const id = randomUUID();
       await owner.execute({
         text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
-          status, marketing_consent_at, marketing_consent_version, marketing_consent_source)
-          VALUES ($1, $2, $2, 'example.test', 'verified', $3, 'test', 'signup')`,
-        values: [id, `quota-${index}@example.test`, fixedNow],
+          status, marketing_consent_at, marketing_consent_version, marketing_consent_source,
+          steam_id64, email_submitted_at, verified_at)
+          VALUES ($1, $2, $2, 'example.test', 'verified', $3, 'test', 'signup', $4, $3, $3)`,
+        values: [
+          id,
+          `quota-${index}@example.test`,
+          fixedNow,
+          String(76561198000809001n + BigInt(index)),
+        ],
       });
     }
     const projected = createEmailQuotaService(

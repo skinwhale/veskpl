@@ -16,6 +16,12 @@ import {
   createPartnerRecoveryProcessor,
 } from '../src/server/partner/dashboard-recovery.ts';
 import { createPartnerIntakeJob } from '../src/server/partner/intake.ts';
+import { createPartnerDashboardRepository } from '../src/server/db/partner-dashboard.ts';
+import { createPartnerIntakeRepository } from '../src/server/db/partner-intake.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 import { createPartnerLeaderboardJob } from '../src/server/partner/leaderboard.ts';
 import { createPartnerApplicationPurgeJob } from '../src/server/partner/retention.ts';
 import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
@@ -27,7 +33,7 @@ import {
 import {
   createPartnerFixture,
   insertPartner,
-  insertReferral,
+  insertReferral as insertReferralRow,
   partnerErasure,
   type InsertedPartner,
   type PartnerFixture,
@@ -46,6 +52,39 @@ before(async () => {
 after(async () => {
   await fixture?.dispose();
 });
+
+const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
+
+// Referred friends count only as verified Steam members (E4-02 items 11 and
+// 41); partner owners stay e-mail-only rows until E4-06 links Steam.
+async function insertReferral(
+  fixture: PartnerFixture,
+  referrerId: string,
+  options?: Parameters<typeof insertReferralRow>[2],
+) {
+  const friend = await submitMemberEmail(fixture.app, membershipInstant);
+  if (options?.state !== 'attributed')
+    await verifyFixtureMember(fixture.app, membershipInstant, friend.token);
+  return insertReferralRow(fixture, referrerId, {
+    ...options,
+    referredMember: friend,
+  });
+}
+
+// The partner board ranks only verified members (E4-02 item 11), so its
+// owners here are verified Steam members, as in the partner leaderboard suite.
+async function insertMemberPartner(
+  fixture: PartnerFixture,
+  options: Parameters<typeof insertPartner>[1],
+) {
+  const member = await submitMemberEmail(fixture.app, membershipInstant);
+  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
+  return insertPartner(fixture, {
+    ...options,
+    subscriberId: member.id,
+    email: member.email,
+  });
+}
 
 function form(fields: Record<string, string>) {
   const result = new FormData();
@@ -246,6 +285,53 @@ test('a new 30-day link cancels the old bearer and its settings token; expiry an
     invalid,
   );
   assert.equal((await settingsRow(partner.id))?.display_name, null);
+});
+
+test('partner recovery and the intake worker never select a Steam member who only shares the address', async () => {
+  const state = scenario();
+  const email = 'shared-partner-recovery@example.test';
+  const member = await submitMemberEmail(fixture.app, state.clock(), { email });
+  await verifyFixtureMember(fixture.app, state.clock(), member.token);
+  const intake = createPartnerIntakeRepository(fixture.app);
+  const recovery = createPartnerDashboardRepository(fixture.app);
+  assert.equal(await intake.lockSubject(email), null);
+  assert.equal(await recovery.lockSubscriberForRecovery(email), null);
+
+  const partner = await insertPartner(fixture, { status: 'active', email });
+  assert.equal((await intake.lockSubject(email))?.id, partner.subscriberId);
+  assert.equal(
+    (await recovery.lockSubscriberForRecovery(email))?.id,
+    partner.subscriberId,
+  );
+  const memberRow = () =>
+    fixture.owner.readOne({
+      text: 'SELECT * FROM subscriber WHERE id=$1',
+      values: [member.id],
+    });
+  const before = await memberRow();
+  const link = await requestLink(state, partner);
+  assert.deepEqual(
+    await fixture.owner.list(
+      {
+        text: `SELECT id,subscriber_id FROM verification_token
+      WHERE subscriber_id IN ($1,$2) AND purpose='partner_dashboard'`,
+        values: [member.id, partner.subscriberId],
+      },
+      3,
+    ),
+    [{ id: link.id, subscriber_id: partner.subscriberId }],
+  );
+  assert.deepEqual(
+    await fixture.owner.list(
+      {
+        text: 'SELECT subscriber_id FROM email_send WHERE business_key=$1',
+        values: [`partner-dashboard-link:${link.id}`],
+      },
+      3,
+    ),
+    [{ subscriber_id: partner.subscriberId }],
+  );
+  assert.deepEqual(await memberRow(), before);
 });
 
 test('active and paused partners can recover, read and save; termination ends all three', async () => {
@@ -669,12 +755,12 @@ test('saved settings enter subject export and erasure clears settings and both t
 
 test('legacy names stay private through email-only saves, then qualify and withdraw against the retained board', async () => {
   const state = scenario();
-  const viewer = await insertPartner(fixture, { status: 'active' });
-  const first = await insertPartner(fixture, {
+  const viewer = await insertMemberPartner(fixture, { status: 'active' });
+  const first = await insertMemberPartner(fixture, {
     status: 'active',
     fullName: 'Application Alpha',
   });
-  const second = await insertPartner(fixture, {
+  const second = await insertMemberPartner(fixture, {
     status: 'active',
     fullName: 'Application Beta',
   });
@@ -852,7 +938,7 @@ test('legacy names stay private through email-only saves, then qualify and withd
 
 test('a replacement for an earlier name qualifies under the current wording on the cached board', async () => {
   const state = scenario();
-  const partner = await insertPartner(fixture, { status: 'active' });
+  const partner = await insertMemberPartner(fixture, { status: 'active' });
   await insertReferral(fixture, partner.subscriberId);
   await fixture.owner.execute({
     text: "UPDATE partner SET display_name = 'Earlier Name', show_on_leaderboard = true WHERE id = $1",
