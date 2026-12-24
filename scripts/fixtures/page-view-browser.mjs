@@ -126,10 +126,30 @@ try {
         if (request.url().endsWith('/analytics/api/send'))
           collectorRequests += 1;
       });
+      // /verify submits its own confirmation form after load (E4-02 item 36).
+      // Wait for that POST's page to finish loading before counting and
+      // closing, so the probe never races the page's own navigation and the
+      // count covers both the GET and the page the POST returns.
+      const selfSubmitted = path.startsWith('/verify?')
+        ? page.waitForRequest(
+            (request) =>
+              request.isNavigationRequest() &&
+              request.method() === 'POST' &&
+              new URL(request.url()).pathname === '/verify',
+            { timeout: 10_000 },
+          )
+        : null;
       await page.goto(`${origin}${path}`, {
         waitUntil: 'load',
         timeout: 10_000,
       });
+      if (selfSubmitted) {
+        await selfSubmitted;
+        await page.waitForURL(`${origin}/verify`, {
+          waitUntil: 'load',
+          timeout: 10_000,
+        });
+      }
       result.push({
         path,
         emitterScripts: await page
