@@ -44,7 +44,7 @@
 | 22 | E4-05 | Attribution by SteamID64: first touch, immutable | Epic E4 — Content and flows | todo | auto |
 | 23 | E4-10 | One launch date and the countdown | Epic E4 — Content and flows | done | auto |
 | 24 | E4-11 | The comparison engine: net payout by marketplace and price | Epic E4 — Content and flows | done | auto |
-| 25 | E6-01 | Contract schemas, validator and fixtures | Epic E6 — Export contract | todo | auto |
+| 25 | E6-01 | Contract schemas, validator and fixtures | Epic E6 — Export contract | done | auto |
 | 26 | E7-01 | E-mail layout, senders and suppression, rebranded | Epic E7 — E-mails | todo | auto |
 | 27 | GATE-2 | QA gate 2 — E3 + E4 + E6-01 + E7-01 | E3 + E4 + E6-01 + E7-01 | todo | auto |
 | 28 | E5-01 | Shell: header, navigation and footer | Epic E5 — Front-end redesign, page by page | todo | auto |
