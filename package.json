@@ -56,7 +56,7 @@
     "eslint": "10.9.1",
     "eslint-plugin-astro": "3.1.0",
     "fast-check": "4.5.3",
-    "htmlparser2": "10.1.0",
+    "htmlparser2": "12.0.0",
     "playwright": "1.62.1",
     "prettier": "3.9.6",
     "prettier-plugin-astro": "0.14.1",
@@ -66,8 +66,11 @@
     "typescript-eslint": "8.68.0"
   },
   "overrides": {
+    "css-select": "7.0.0",
     "css-what": "8.1.0",
+    "dom-serializer": "3.2.0",
     "glob": "14.0.7",
+    "htmlparser2": "$htmlparser2",
     "minimatch": "11.0.10"
   }
 }
