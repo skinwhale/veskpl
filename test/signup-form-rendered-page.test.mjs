@@ -1177,7 +1177,10 @@ test('DSR request loads only approved Turnstile; emailed confirmation is inert a
         })),
         { local: [], session: [] },
       );
-      assert.equal(await page.locator('form').getAttribute('method'), 'post');
+      assert.equal(
+        await page.locator('main form').getAttribute('method'),
+        'post',
+      );
       assert.equal(
         await page.locator('[name="token"]').count(),
         query.includes('&t=') ? 1 : 0,

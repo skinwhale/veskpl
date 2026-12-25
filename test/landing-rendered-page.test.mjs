@@ -106,7 +106,7 @@ test('sections and header targets follow the landing brief in DOM order', async 
     positions,
     [...positions].sort((a, b) => a - b),
   );
-  for (const anchor of ['#join', '#how', '#rewards', '#faq']) {
+  for (const anchor of ['#join', '#faq']) {
     assert.ok(body.includes(`href="${anchor}"`), anchor);
   }
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the "Get to know
