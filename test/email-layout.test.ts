@@ -15,11 +15,12 @@ import { partnersCopy } from '../src/copy/partners.ts';
 import {
   emailThemeFromCss,
   renderEmailDocument,
+  senderAddress,
   type EmailDocument,
 } from '../src/server/email/template-layout.ts';
-import { senderName, transactionalDomain } from './helpers/sending-domains.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
-const baseUrl = 'https://valstara.test';
+const baseUrl = 'https://site.example.test';
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const previews = await renderEmailPreviews(baseUrl);
 
@@ -157,7 +158,7 @@ const document: EmailDocument = {
 
 function renderFixture(css: string, supportEmail?: string | null) {
   return renderEmailDocument({
-    from: `${senderName} <hello@${transactionalDomain}>`,
+    from: senderAddress(transactionalDomain),
     to: 'reader@example.test',
     document,
     unsubscribePageUrl: `${baseUrl}/unsubscribe?t=unsubscribe-signature`,
@@ -492,6 +493,26 @@ test('E11.5-11 the footer carries the support address only while contact.email i
     `Secondary: ${baseUrl}/privacy`,
     unsubscribeLine,
   ]);
+});
+
+test('E7-01 the rendered layout and the chrome of every template carry no Valstara string', () => {
+  const valstara = /valstara/iu;
+  for (const supportEmail of [fixtureSupportEmail, null]) {
+    const message = renderFixture(tokensCss, supportEmail);
+    assert.doesNotMatch(message.from, valstara);
+    assert.doesNotMatch(html(message), valstara);
+    assert.doesNotMatch(message.text, valstara);
+  }
+  // Template body copy owned by E7-02, E7-03, E4-07 and E4-09 is not the
+  // layout's; the From line, the wordmark and the footer are.
+  for (const { template, message } of previews) {
+    const markup = html(message);
+    assert.doesNotMatch(message.from, valstara, template);
+    assert.ok(markup.includes(`>${emailCopy.wordmark}</td>`), template);
+    assert.doesNotMatch(emailCopy.wordmark, valstara);
+    assert.doesNotMatch(footerOf(markup), valstara, template);
+    assert.doesNotMatch(message.text.split('\n\n').at(-1) ?? '', valstara, template);
+  }
 });
 
 test('E11.5-11 the layout reads the one token palette and declares itself dark only', () => {
