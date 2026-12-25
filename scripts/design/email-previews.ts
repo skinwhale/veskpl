@@ -17,6 +17,7 @@ import type {
   TemplateRenderer,
 } from '../../src/server/email/service.ts';
 import { createTransactionalRenderers } from '../../src/server/email/transactional-templates.ts';
+import { createLaunchAnnouncementTemplate } from '../../src/server/email/launch-announcement.ts';
 import { createWeeklyTemplate } from '../../src/server/email/weekly-template.ts';
 import { getCampaignSettings } from '../../src/server/settings/index.ts';
 
@@ -52,7 +53,17 @@ const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     snapshot_id: 'snapshot-id',
     status_token_id: 'status-id',
   },
+  launch_announcement: { status_token_id: 'status-id' },
 };
+
+// E7-04 (item 6): the configured marketplace address, or a reserved test
+// address while site.marketplaceUrl is empty (P-022), read when called.
+export function previewMarketplaceUrl(): string {
+  return (
+    getCampaignSettings().site.marketplaceUrl ??
+    'https://marketplace.example.test/'
+  );
+}
 
 /** Every registered template, keyed by its queue identifier. */
 export function emailPreviewRenderers(
@@ -98,6 +109,15 @@ export function emailPreviewRenderers(
       welcomeCode: async () => 'DASHBOARD2345',
     }),
     ['partner_invite', partnerInviteRenderer(origin, broadcastDomain)],
+    // E7-04: the configured marketplace address, or a reserved test address
+    // while site.marketplaceUrl is empty (P-022).
+    [
+      'launch_announcement',
+      createLaunchAnnouncementTemplate({
+        sendingDomain: broadcastDomain,
+        marketplaceUrl: previewMarketplaceUrl,
+      }),
+    ],
     // E11.7-13's digest, registered on the broadcast domain (E11.7-15
     // audit finding E1: it was missing here, so no sheet or layout check
     // rendered it). The founder's note is the content file's once written.

@@ -135,6 +135,8 @@ export const flagAnalysis = Object.freeze({
     'not read by any page; the founder command and the partner announcement email only (E11.7-16)',
   'email.weekly_note':
     "not read by any page; the maintenance worker's weekly update only (the founder note, E11.8-03)",
+  'email.launch_announcement':
+    'not read by any page; the launch announcement send command only, which refuses while the flag is off (E7-04)',
 });
 
 const on = (value) => (value ? 'on' : 'off');

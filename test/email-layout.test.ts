@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import {
   emailPreviewRenderers,
+  previewMarketplaceUrl,
   previewRulesVersion,
   renderEmailPreviews,
 } from '../scripts/design/email-previews.ts';
@@ -43,6 +44,7 @@ const preheaders: Readonly<Record<string, string>> = {
   // E11.7-15 (audit finding E1): the digest was missing from the previews.
   partner_digest: partnersCopy.email.digest.preheader,
   weekly_campaign_update: emailCopy.weekly.preheader,
+  launch_announcement: emailCopy.launch.preheader,
 };
 
 // The rules page for the fixture's own rules version, so the test does not
@@ -69,6 +71,7 @@ const mainActions: Readonly<Record<string, string>> = {
   // The digest's button is the dashboard replacement request.
   partner_digest: '/partners/apply',
   weekly_campaign_update: '/me',
+  launch_announcement: new URL(previewMarketplaceUrl()).pathname,
 };
 
 const firstPartyPaths = new Set([
@@ -202,13 +205,31 @@ test('E11.5-11 every template has no var(, no image and no remote URL beyond its
       /\b(?:src|srcset|background|poster|action|data)\s*=|url\(|@import/iu,
       `${template}: resource reference`,
     );
+    // E7-04 (item 6): the launch button alone may open the exact
+    // configured marketplace address, once, as its v-button link.
+    const offSite =
+      template === 'launch_announcement' ? previewMarketplaceUrl() : null;
+    if (offSite !== null) {
+      assert.notEqual(new URL(offSite).origin, baseUrl, template);
+      assert.equal(markup.split(offSite).length, 2, `${template}: once`);
+      assert.equal(
+        decode(
+          /<td class="v-button"[^>]*><a href="([^"]+)"/u.exec(markup)?.[1] ??
+            '',
+        ),
+        offSite,
+        `${template}: the marketplace link is the button`,
+      );
+    }
     for (const [url] of markup.matchAll(/[a-z][\w+.-]*:\/\/[^\s"'<>)]+/giu)) {
+      if (offSite !== null && decode(url) === offSite) continue;
       assert.equal(new URL(decode(url)).origin, baseUrl, `${template}: ${url}`);
     }
     assert.doesNotMatch(markup, /=\s*"\/\//u, `${template}: protocol-relative`);
     const links = hrefs(markup);
     assert.ok(links.length >= 2, template);
     for (const link of links) {
+      if (offSite !== null && link === offSite) continue;
       const url = new URL(link);
       assert.equal(url.origin, baseUrl, `${template}: ${link}`);
       // A wrapped or rewritten link would leave this closed set of routes.
@@ -361,8 +382,8 @@ test('E11.5-11 every template carries its hidden preheader from the copy layer',
   // "approved" and "rejected" emails. E11.7-09 adds dashboard recovery, and
   // E11.7-11 the partner welcome. E11.7-12 adds the first-signup email and
   // the auto-invite. E11.7-15 adds E11.7-13's digest, which the previews
-  // had left out.
-  assert.equal(new Set(Object.values(preheaders)).size, 17);
+  // had left out. E7-04 adds the launch announcement.
+  assert.equal(new Set(Object.values(preheaders)).size, 18);
 });
 
 test('E11.5-11 the layout is at most 600px wide and its one button is at least 44px tall', () => {

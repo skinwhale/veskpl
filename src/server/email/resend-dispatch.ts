@@ -29,6 +29,10 @@ import { createTransactionalRenderers } from './transactional-templates.ts';
 import { createWeeklyNoteService } from './weekly-note.ts';
 import { createWeeklyTemplate } from './weekly-template.ts';
 import {
+  createLaunchAnnouncementTemplate,
+  launchAnnouncementTemplate,
+} from './launch-announcement.ts';
+import {
   createEmailService,
   maxDispatchBatch,
   type TemplateRenderer,
@@ -112,6 +116,16 @@ export function createResendDispatcher(
                     isEnabled:
                       broadcast.isWeeklyNoteEnabled ?? (async () => false),
                   }),
+                }),
+              ] as const,
+              // E7-04: the launch announcement, a broadcast whose button
+              // opens site.marketplaceUrl, read at render time.
+              [
+                launchAnnouncementTemplate,
+                createLaunchAnnouncementTemplate({
+                  sendingDomain: brevo.sendingDomain,
+                  marketplaceUrl: () =>
+                    getCampaignSettings().site.marketplaceUrl,
                 }),
               ] as const,
               // E11.7-12: the auto-invite is a marketing broadcast.

@@ -44,6 +44,7 @@ export const auditActions = [
   'report.sources_counted',
   'giveaway.opted_in',
   'subscriber.looked_up',
+  'email.launch_announcement_queued',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];
