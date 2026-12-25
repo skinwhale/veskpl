@@ -197,7 +197,7 @@ test('health view includes every named metric and projects away IDs, secrets and
     request: new Request('https://valstara.test/api/admin/health', {
       headers: {
         Authorization: `Bearer ${credential}`,
-        'X-Valstara-TOTP': generateTotp(totpSecret, at),
+        'X-Velskins-TOTP': generateTotp(totpSecret, at),
       },
     }),
     url: new URL('https://valstara.test/api/admin/health'),

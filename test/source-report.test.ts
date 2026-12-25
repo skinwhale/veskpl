@@ -1340,7 +1340,7 @@ test('authentication and audit: the route and the command are refused without th
     const response = await fetch(new URL(path, server.origin), {
       headers: {
         Authorization: `Bearer ${key}`,
-        ...(totp === null ? {} : { 'X-Valstara-TOTP': totp }),
+        ...(totp === null ? {} : { 'X-Velskins-TOTP': totp }),
       },
     });
     assert.equal(response.status, 401);

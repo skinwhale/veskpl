@@ -109,6 +109,11 @@ async function harness(): Promise<Harness> {
   const exportRoute = createPartnerExportRoute(exporter);
   const middleware = createAdminAuthMiddleware(
     createAdminAuthenticator({ credential, totpSecret }, () => instant),
+    // E8-01 item 13: an admitting write limiter and a loopback address.
+    {
+      limiter: async () => ({ kind: 'admitted' }),
+      clientAddress: () => '127.0.0.1',
+    },
   );
 
   function resolve(
@@ -274,7 +279,7 @@ test('authentication refusal: every partner command refuses without the authenti
           headers: {
             Authorization: `Bearer ${credential}`,
             'Content-Type': 'application/json',
-            ...(totp === null ? {} : { 'X-Valstara-TOTP': totp }),
+            ...(totp === null ? {} : { 'X-Velskins-TOTP': totp }),
           },
           ...(method.method === 'POST' ? { body: '{}' } : {}),
         });

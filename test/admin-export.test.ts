@@ -81,6 +81,7 @@ async function subscriber(
     readonly consent?: boolean;
     readonly source?: string;
     readonly emailOnly?: boolean;
+    readonly steamId64?: string;
   },
 ): Promise<string> {
   const id = randomUUID();
@@ -100,7 +101,9 @@ async function subscriber(
         : null,
       options?.source ?? 'referral',
       options?.consent ? instant : null,
-      options?.emailOnly === true ? null : String(nextSteamId++),
+      options?.emailOnly === true
+        ? null
+        : (options?.steamId64 ?? String(nextSteamId++)),
       status === 'verified' ? instant : null,
       options?.consent ? 'v1' : null,
       options?.consent ? 'signup' : null,
@@ -113,7 +116,7 @@ function authRequest(): Request {
   return new Request('http://localhost:4321/api/admin/export.csv', {
     headers: {
       Authorization: `Bearer ${credential}`,
-      'X-Valstara-TOTP': generateTotp(totpSecret, instant),
+      'X-Velskins-TOTP': generateTotp(totpSecret, instant),
     },
   });
 }
@@ -140,15 +143,15 @@ test('CSV columns match the documented handoff payload and encode nullable and q
   );
   assert.equal(
     csvHeader(),
-    'email,email_normalised,referral_code,confirmed_referrals,source,marketing_consent_at,marketing_consent_version,marketing_consent_source\r\n',
+    'email,email_normalised,referral_code,confirmed_referrals,source,marketing_consent_at,marketing_consent_version,marketing_consent_source,steam_id64\r\n',
   );
   const model = await readFile(
-    new URL('../test/fixtures/legacy/admin-csv-columns.txt', import.meta.url),
+    new URL('../docs/api/README.md', import.meta.url),
     'utf8',
   );
   const payloadTable = model
     .split('**Per-row payload:**')[1]
-    ?.split('**E10-04 admin CSV encoding.**')[0];
+    ?.split('**Admin CSV encoding.**')[0];
   assert.ok(payloadTable);
   const fields = payloadTable
     .split('\n')
@@ -170,8 +173,9 @@ test('CSV columns match the documented handoff payload and encode nullable and q
       marketing_consent_at: instant,
       marketing_consent_version: 'v1',
       marketing_consent_source: 'signup',
+      steam_id64: '76561198001004999',
     }),
-    'case@example.test,case@example.test,REFCXDE,4,"source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup\r\n',
+    'case@example.test,case@example.test,REFCXDE,4,"source,""quoted""",2026-10-06T12:00:00.000Z,v1,signup,76561198001004999\r\n',
   );
 });
 
@@ -220,8 +224,11 @@ test('the authenticated export reconciles the handoff set and records actor and 
   try {
     await subscriber(f.owner, 'included@example.test', 'verified', {
       consent: true,
+      steamId64: '76561198001004901',
     });
-    await subscriber(f.owner, 'no-consent@example.test', 'verified');
+    await subscriber(f.owner, 'no-consent@example.test', 'verified', {
+      steamId64: '76561198001004902',
+    });
     await subscriber(f.owner, 'email-only@example.test', 'verified', {
       emailOnly: true,
     });
@@ -264,8 +271,11 @@ test('the authenticated export reconciles the handoff set and records actor and 
       assert.doesNotMatch(csv, new RegExp(`${excluded}@example\\.test`, 'u'));
     }
     assert.doesNotMatch(csvHeader(), /(?:^|,)(?:ip|token|country)(?:,|\r)/iu);
-    assert.match(csv, /2026-10-06T12:00:00\.000Z,v1,signup\r\n/u);
-    assert.match(csv, /,,,\r\n/u);
+    assert.match(
+      csv,
+      /2026-10-06T12:00:00\.000Z,v1,signup,76561198001004901\r\n/u,
+    );
+    assert.match(csv, /,,,76561198001004902\r\n/u);
 
     const audits = await f.owner.list<{
       actor: string;

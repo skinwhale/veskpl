@@ -81,6 +81,12 @@ export const adminRouteRegistry = defineAdminRouteRegistry([
     pathname: '/api/admin/referrals/unvoid',
     methods: [{ method: 'POST', audit: 'required' }],
   },
+  // E8-01: the member lookup reads one member, and every lookup is audited.
+  {
+    source: 'src/pages/api/admin/members/lookup.ts',
+    pathname: '/api/admin/members/lookup',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
   // E11.7-06: the partner review, contract and lifecycle commands. The two
   // reads are audited too (D-052 Q4d), so every method is `required`.
   {

@@ -5,9 +5,13 @@ import { getConfig } from '../../../../server/config.ts';
 import { createPool, type DatabasePool } from '../../../../server/db/pool.ts';
 import {
   createReferralVoidService,
+  createReferredSteamId64Resolver,
   type ReferralVoidService,
 } from '../../../../server/referral/void.ts';
-import { createReferralVoidHandler } from '../../../../server/referral/void-http.ts';
+import {
+  createReferralVoidHandler,
+  type ReferredSteamId64Resolver,
+} from '../../../../server/referral/void-http.ts';
 
 let database: DatabasePool | undefined;
 
@@ -16,15 +20,22 @@ function getDatabase(): DatabasePool {
   return database;
 }
 
-// E11.7-02: POST { subscriber_id, reason } un-voids the referral of that referred
-// subscriber, audited with the authenticated actor (docs/api/README.md).
+// E11.7-02, E8-01: POST { steam_id64, reason } un-voids the referral of the
+// referred member with that SteamID64, audited with the authenticated actor
+// (docs/api/README.md).
 export function createUnvoidReferralRoute(
   service: ReferralVoidService,
+  resolveReferred: ReferredSteamId64Resolver,
 ): APIRoute {
-  const handle = createReferralVoidHandler(service, 'unvoid');
+  const handle = createReferralVoidHandler(service, resolveReferred, 'unvoid');
   return ({ locals, request }) =>
     handle({ actor: requireAdminActor(locals), request });
 }
 
-export const POST: APIRoute = (context) =>
-  createUnvoidReferralRoute(createReferralVoidService(getDatabase()))(context);
+export const POST: APIRoute = (context) => {
+  const pool = getDatabase();
+  return createUnvoidReferralRoute(
+    createReferralVoidService(pool),
+    createReferredSteamId64Resolver(pool),
+  )(context);
+};

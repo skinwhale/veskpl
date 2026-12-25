@@ -56,7 +56,7 @@
 | 34 | E7-02 | Verification, reminder and welcome e-mails | Epic E7 — E-mails | done | auto |
 | 35 | E7-03 | The weekly campaign update | Epic E7 — E-mails | todo | auto |
 | 36 | E7-04 | The launch announcement e-mail | Epic E7 — E-mails | todo | auto |
-| 37 | E8-01 | Admin for members, referrals and exports | Epic E8 — Admin | todo | auto |
+| 37 | E8-01 | Admin for members, referrals and exports | Epic E8 — Admin | done | auto |
 | 38 | GATE-3 | QA gate 3 — E5 + E7 + E8 | E5 + E7 + E8 | todo | auto |
 | 39 | E9-01 | Funnel analytics for the Velskins joining flow | Epic E9 — Analytics and SEO | todo | auto |
 | 40 | E9-02 | Titles, sitemaps, social cards and `llms.txt` | Epic E9 — Analytics and SEO | todo | auto |
