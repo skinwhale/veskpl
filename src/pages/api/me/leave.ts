@@ -13,6 +13,10 @@ import {
 } from '../../../server/email/unsubscribe.ts';
 import { getFlagService } from '../../../server/flags/app-service.ts';
 import { hashedIpPrefix } from '../../../server/ratelimit/ip-prefix.ts';
+import {
+  meAnswer,
+  type MeAnswerCode,
+} from '../../../server/subscriber/me-answer.ts';
 import { createUnsubscribeOperatorTaskTransport } from '../../../server/verification-rate/p1-webhook.ts';
 
 export interface LeaveRouteDependencies {
@@ -45,7 +49,26 @@ function json(status: number, body: Record<string, unknown>): Response {
 export function createLeaveRoute(
   dependencies: LeaveRouteDependencies,
 ): APIRoute {
-  return async ({ clientAddress, request, cookies }) => {
+  // E5-14: a native form submission gets its 303 back to /me; JSON answers
+  // are unchanged.
+  return async (context) => {
+    const response = await answer(context);
+    const code = response.ok
+      ? undefined
+      : ((
+          (await response
+            .clone()
+            .json()
+            .catch(() => null)) as { error?: { code?: MeAnswerCode } } | null
+        )?.error?.code ?? 'internal');
+    return meAnswer('leave', context.request, response, code);
+  };
+
+  async function answer({
+    clientAddress,
+    request,
+    cookies,
+  }: Parameters<APIRoute>[0]): Promise<Response> {
     let session;
     try {
       session = await (dependencies.resolveSession ?? resolvePageSession)(
@@ -98,7 +121,7 @@ export function createLeaveRoute(
     } catch {
       return unavailable();
     }
-  };
+  }
 }
 
 function unavailable(): Response {

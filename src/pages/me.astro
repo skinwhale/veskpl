@@ -2,30 +2,681 @@
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
 import Container from '../components/container.astro';
+import Field from '../components/field.astro';
+import Icon, { type IconName } from '../components/icon.astro';
+import Input from '../components/input.astro';
+import Pill from '../components/pill.astro';
+import TextLink from '../components/text-link.astro';
 import { memberStatusCopy } from '../copy/member-status.ts';
-import { securityCopy } from '../copy/security.ts';
+import {
+  STEAM_API_KEY_WARNING,
+  VERIFY_EXACT_URL,
+  securityCopy,
+} from '../copy/security.ts';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { createMarketingRepository } from '../server/db/marketing.ts';
+import { createReferralRepository } from '../server/db/referral.ts';
+import { createSubscriberRepository } from '../server/db/subscriber.ts';
+import { isVerifiedMember } from '../server/db/verified-member.ts';
+import { getFlagService } from '../server/flags/app-service.ts';
+import { referralLandingUrl } from '../server/referral/status.ts';
+import {
+  memberPageQuery,
+  memberPageState,
+} from '../server/referral/status-presentation.ts';
+import {
+  getSessionDatabase,
+  resolveRenderSession,
+} from '../server/session/runtime.ts';
+import { maskPendingEmail } from '../server/subscriber/member-email.ts';
 
+// The member page (E5-14, design spec §5). Server-rendered, no island and no
+// script: every action is a native form that posts with the session's CSRF
+// token, and every route answers a native submission with a 303 back here
+// (founder decision 4 of 2026-12-26). The page shows only the session
+// member's own data.
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-const session = Astro.locals.memberSession;
-const heading = session ? securityCopy.signedIn : securityCopy.signedOut;
+const flags = getFlagService();
+const dashboardEnabled = await flags.isEnabled('member.dashboard');
+const session =
+  Astro.locals.memberSession == null
+    ? null
+    : await resolveRenderSession(Astro.cookies, false);
+// With the flag off the page reads no member data (CI-059).
+const member =
+  session === null || !dashboardEnabled
+    ? null
+    : await createSubscriberRepository(getSessionDatabase()).findSteamMember(
+        session.steamId64,
+      );
+const state = memberPageState({
+  signedIn: session !== null,
+  dashboardEnabled,
+  member:
+    member === null
+      ? null
+      : { status: member.status, verified: isVerifiedMember(member) },
+});
+const query = memberPageQuery(Astro.url.searchParams);
+const steamSignIn =
+  state === 'signed-out' && (await flags.isEnabled('auth.steam'));
+
+const verified = state === 'verified' && member !== null ? member : null;
+const referralEnabled =
+  verified !== null && (await flags.isEnabled('referral.enabled'));
+const referrals = createReferralRepository(getSessionDatabase());
+const referralCode =
+  referralEnabled && verified !== null
+    ? await referrals.findCode(verified.id)
+    : null;
+const completedReferrals =
+  verified === null ? null : await referrals.countConfirmedEdges(verified.id);
+const marketingPreference =
+  verified === null
+    ? null
+    : await createMarketingRepository(getSessionDatabase()).findPreference(
+        verified.id,
+      );
+const marketingOn =
+  marketingPreference?.verified === true &&
+  marketingPreference.marketing_consent_at !== null;
+
+const confirmingLeave = verified !== null && query.leave === 'confirm';
+const maskedEmail =
+  (state === 'verified' || state === 'email-pending') && member?.email != null
+    ? maskPendingEmail(member.email)
+    : null;
+const emailCopy = memberStatusCopy.email;
+const email: {
+  readonly variant: 'verified' | 'pending' | 'neutral';
+  readonly label: string;
+  readonly body: string | null;
+} =
+  state === 'verified'
+    ? { variant: 'verified', label: emailCopy.verified, body: null }
+    : state === 'email-pending'
+      ? {
+          variant: 'pending',
+          label: emailCopy.pending,
+          body: emailCopy.pendingBody,
+        }
+      : { variant: 'neutral', label: emailCopy.none, body: emailCopy.noneBody };
+
+const notice: { tone: 'success' | 'error'; message: string } | null =
+  query.marketing === 'saved' && verified !== null
+    ? { tone: 'success', message: memberStatusCopy.marketing.saved }
+    : query.marketing === 'error' && verified !== null
+      ? { tone: 'error', message: memberStatusCopy.marketing.error }
+      : query.leave === 'error' && verified !== null
+        ? { tone: 'error', message: memberStatusCopy.leave.error }
+        : null;
+
+// The page's heading is the session's: "Signed in" where E4-03 puts the
+// persona, or "Signed out". A state that replaces the member's details
+// (leaving, left, disqualified, unavailable) is the card's second heading.
+const heading =
+  state === 'signed-out' ? securityCopy.signedOut : securityCopy.signedIn;
+const step: {
+  readonly heading: string;
+  readonly line: string;
+  readonly icon: IconName;
+} | null = confirmingLeave
+  ? {
+      heading: memberStatusCopy.leave.stepHeading,
+      line: memberStatusCopy.leave.body,
+      icon: 'x',
+    }
+  : state === 'unavailable'
+    ? {
+        heading: memberStatusCopy.disabled.heading,
+        line: memberStatusCopy.disabled.body,
+        icon: 'pause',
+      }
+    : state === 'left'
+      ? {
+          heading: memberStatusCopy.left.heading,
+          line: memberStatusCopy.left.body,
+          icon: 'x',
+        }
+      : state === 'disqualified'
+        ? {
+            heading: memberStatusCopy.disqualified.heading,
+            line: memberStatusCopy.disqualified.body,
+            icon: 'alert-circle',
+          }
+        : null;
+const line =
+  state === 'signed-out'
+    ? steamSignIn
+      ? memberStatusCopy.page.signedOutLine
+      : memberStatusCopy.page.signInPaused
+    : step !== null
+      ? null
+      : member === null
+        ? memberStatusCopy.page.noMemberLine
+        : memberStatusCopy.page.memberLine;
+const pictureIcon: IconName = step?.icon ?? 'person';
+const pageState = confirmingLeave ? 'leave-confirm' : state;
+// The data-request links show to every member, signed-in or pending
+// members included (docs/modules/identity.md).
+const showsData = state !== 'signed-out' && state !== 'unavailable';
 ---
 
 <BaseLayout
   title={memberStatusCopy.meta.title}
   description={memberStatusCopy.meta.description}
 >
-  <Container>
-    <Card>
-      <h1>{heading}</h1>
-      {
-        session && (
-          <form method="post" action="/auth/sign-out">
-            <input type="hidden" name="csrf" value={session.csrf} />
-            <Button type="submit">{securityCopy.signOut}</Button>
-          </form>
-        )
-      }
-    </Card>
-  </Container>
+  <div class="me-page">
+    <Container class="me-container">
+      <div class="me">
+        <Card
+          class="me-card"
+          aria-labelledby="me-title"
+          data-me-state={pageState}
+        >
+          <div class="me-head">
+            <span
+              class:list={[
+                'me-tile',
+                state === 'signed-out' || step !== null
+                  ? 'me-tile--neutral'
+                  : null,
+              ]}
+              aria-hidden="true"
+            >
+              <Icon name="person" size="md" />
+            </span>
+            <h1 id="me-title">{heading}</h1>
+          </div>
+          {line !== null && <p class="me-line">{line}</p>}
+          {
+            notice !== null && (
+              <div class="me-notice" data-tone={notice.tone}>
+                <Icon
+                  name={
+                    notice.tone === 'success' ? 'check-circle' : 'alert-circle'
+                  }
+                  size="base"
+                  class="me-notice__icon"
+                />
+                <p role="status">{notice.message}</p>
+              </div>
+            )
+          }
+          {
+            step !== null && (
+              <section class="me-step" aria-labelledby="me-step-title">
+                <h2 id="me-step-title">{step.heading}</h2>
+                <p>{step.line}</p>
+              </section>
+            )
+          }
+          {
+            state === 'signed-out' && steamSignIn && (
+              <form class="me-sign-in" action="/auth/steam/start" method="post">
+                <Button type="submit">{memberStatusCopy.page.signIn}</Button>
+                <p class="me-note">{STEAM_API_KEY_WARNING}</p>
+                <p class="me-note">{VERIFY_EXACT_URL}</p>
+              </form>
+            )
+          }
+          {
+            confirmingLeave && session !== null && (
+              <form
+                class="me-actions"
+                action="/api/me/leave"
+                method="post"
+                data-me-leave-form
+              >
+                <input type="hidden" name="csrf" value={session.csrf} />
+                <Button type="submit">{memberStatusCopy.leave.submit}</Button>
+                <Button variant="secondary" href="/me">
+                  {memberStatusCopy.leave.cancel}
+                </Button>
+              </form>
+            )
+          }
+          {
+            !confirmingLeave &&
+              (state === 'signed-in-no-email' ||
+                state === 'email-pending' ||
+                state === 'verified') && (
+                <section
+                  class="me-block"
+                  aria-labelledby="me-email-title"
+                  data-me-email
+                >
+                  <h2 id="me-email-title">{emailCopy.heading}</h2>
+                  <p class="me-row">
+                    <Pill variant={email.variant}>{email.label}</Pill>
+                    {maskedEmail !== null && (
+                      <span class="me-value">{maskedEmail}</span>
+                    )}
+                  </p>
+                  {email.body !== null && <p>{email.body}</p>}
+                  {state !== 'verified' && (
+                    <TextLink href="/#join" arrow data-me-join-link>
+                      {emailCopy.joinLink}
+                    </TextLink>
+                  )}
+                </section>
+              )
+          }
+          {
+            !confirmingLeave && verified !== null && (
+              <section
+                class="me-block"
+                aria-labelledby="me-referral-title"
+                data-me-referral
+              >
+                <h2 id="me-referral-title">
+                  {memberStatusCopy.referral.heading}
+                </h2>
+                {/*
+                  The copy button's fallback, a read-only selectable field
+                  (design spec §4.8, §6). E5-08 adds the CopyLink island.
+                */}
+                {referralCode !== null && (
+                  <Field
+                    controlId="me-referral-link"
+                    label={memberStatusCopy.referral.linkLabel}
+                  >
+                    <Input
+                      id="me-referral-link"
+                      class="me-referral-link"
+                      type="text"
+                      value={referralLandingUrl(referralCode)}
+                      readonly
+                      spellcheck={false}
+                      data-me-referral-link
+                    />
+                  </Field>
+                )}
+                <p class="me-row me-row--fact">
+                  <span>{memberStatusCopy.completedReferrals}</span>
+                  <span class="me-value" data-me-completed-referrals>
+                    {String(completedReferrals ?? 0)}
+                  </span>
+                </p>
+              </section>
+            )
+          }
+          {
+            !confirmingLeave && verified !== null && session !== null && (
+              <section
+                class="me-block"
+                aria-labelledby="me-marketing-title"
+                data-me-marketing
+              >
+                <h2 id="me-marketing-title">
+                  {memberStatusCopy.marketing.heading}
+                </h2>
+                <p>{memberStatusCopy.marketing.wording}</p>
+                <p class="me-row me-row--fact">
+                  <span>{memberStatusCopy.marketing.state}</span>
+                  <span
+                    class="me-value"
+                    data-me-marketing-state={marketingOn ? 'on' : 'off'}
+                  >
+                    {marketingOn
+                      ? memberStatusCopy.marketing.enabled
+                      : memberStatusCopy.marketing.disabled}
+                  </span>
+                </p>
+                <form action="/api/me/marketing" method="post">
+                  <input type="hidden" name="csrf" value={session.csrf} />
+                  <input
+                    type="hidden"
+                    name="marketing"
+                    value={marketingOn ? 'off' : 'on'}
+                  />
+                  <Button type="submit" variant="secondary">
+                    {marketingOn
+                      ? memberStatusCopy.marketing.turnOff
+                      : memberStatusCopy.marketing.turnOn}
+                  </Button>
+                </form>
+              </section>
+            )
+          }
+          {
+            !confirmingLeave && showsData && (
+              <section
+                class="me-block"
+                aria-labelledby="me-data-title"
+                data-me-data
+              >
+                <h2 id="me-data-title">
+                  {memberStatusCopy.dataRights.heading}
+                </h2>
+                <ul class="me-links">
+                  <li>
+                    <TextLink href="/dsr?operation=export" arrow>
+                      {memberStatusCopy.dataRights.export}
+                    </TextLink>
+                  </li>
+                  <li>
+                    <TextLink href="/dsr?operation=delete" arrow>
+                      {memberStatusCopy.dataRights.erase}
+                    </TextLink>
+                  </li>
+                </ul>
+              </section>
+            )
+          }
+          {
+            !confirmingLeave && verified !== null && (
+              <section
+                class="me-block"
+                aria-labelledby="me-leave-title"
+                data-me-leave
+              >
+                <h2 id="me-leave-title">{memberStatusCopy.leave.heading}</h2>
+                <p>{memberStatusCopy.leave.body}</p>
+                <Button variant="secondary" href="/me?leave=confirm">
+                  {memberStatusCopy.leave.start}
+                </Button>
+              </section>
+            )
+          }
+          {
+            !confirmingLeave && session !== null && (
+              <form
+                class="me-block me-sign-out"
+                action="/auth/sign-out"
+                method="post"
+                data-me-sign-out
+              >
+                <input type="hidden" name="csrf" value={session.csrf} />
+                <Button type="submit" variant="ghost">
+                  {securityCopy.signOut}
+                </Button>
+              </form>
+            )
+          }
+        </Card>
+        <div class="me-picture" aria-hidden="true">
+          <span class="me-picture__tile">
+            <Icon name={pictureIcon} />
+          </span>
+        </div>
+      </div>
+    </Container>
+  </div>
 </BaseLayout>
+
+<style>
+  /* The member page (E5-14): one card on the shell's 1280px container with
+     24px gutters, the task-card geometry of /verify, /dsr and /unsubscribe
+     (E11.9-17): full width below 48rem, at most 40rem to 64rem, and from
+     64rem the card in columns 1–6 beside its picture in columns 7–12. No
+     entrance motion: the page is at rest from its first frame (E4-01's
+     session page, design spec §3.4). */
+  .me-page {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-inline: calc(-1 * var(--space-3));
+    margin-block-start: calc(-1 * var(--space-4));
+  }
+
+  /* The card keeps a clear gap above the footer's ground. */
+  .me-page :global(.me-container) {
+    padding-block: var(--space-4);
+  }
+
+  .me {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .me > :global(.me-card) {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    padding: var(--space-3);
+  }
+
+  .me-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-items: flex-start;
+  }
+
+  .me-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-16);
+    border-radius: var(--radius-control);
+  }
+
+  .me-tile--neutral {
+    background-color: var(--bone-50-alpha-06);
+  }
+
+  .me-head h1 {
+    min-inline-size: 0;
+    margin: 0;
+    padding-block: var(--space-0) var(--space-0-5);
+    color: var(--bone-50);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .me-line,
+  .me-card p {
+    margin: 0;
+    color: var(--ash-300);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+  }
+
+  .me-notice {
+    display: flex;
+    gap: var(--space-1);
+    align-items: flex-start;
+    padding: var(--space-1-5) var(--space-2);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-06);
+    border-radius: var(--radius-control);
+  }
+
+  .me-notice[data-tone='success'] {
+    background-color: var(--teal-400-alpha-28);
+  }
+
+  .me-notice[data-tone='error'] {
+    background-color: var(--rose-400-alpha-24);
+  }
+
+  .me-notice :global(.me-notice__icon) {
+    flex: none;
+    margin-block-start: calc((var(--leading-2) - var(--icon-base)) / 2);
+  }
+
+  .me-notice[data-tone='success'] :global(.me-notice__icon) {
+    color: var(--teal-400);
+  }
+
+  .me-notice[data-tone='error'] :global(.me-notice__icon) {
+    color: var(--rose-400);
+  }
+
+  .me-card .me-notice p {
+    color: var(--bone-50);
+  }
+
+  .me-step,
+  .me-block {
+    display: grid;
+    gap: var(--space-1-5);
+    min-inline-size: 0;
+    margin: 0;
+  }
+
+  .me-block {
+    padding-block-start: var(--space-3);
+    border-block-start: var(--border-thin) solid var(--ink-600);
+  }
+
+  .me-step h2,
+  .me-block h2 {
+    margin: 0;
+    color: var(--bone-50);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    letter-spacing: var(--tracking-display);
+  }
+
+  .me-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1-5);
+    align-items: center;
+  }
+
+  /* The status chip starts on the card's text edge, as every heading does. */
+  .me-row :global(.pill) {
+    padding-inline-start: var(--space-0);
+  }
+
+  .me-row--fact {
+    justify-content: space-between;
+  }
+
+  .me-card .me-value {
+    color: var(--bone-50);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .me-card :global(.me-referral-link) {
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+  }
+
+  /* Each link is a 44px target, so the rows need no further gap. */
+  .me-links {
+    display: grid;
+    gap: var(--space-0);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .me-links :global(.text-link) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap-min);
+  }
+
+  .me-sign-in,
+  .me-actions {
+    display: grid;
+    gap: var(--space-1-5);
+    margin: 0;
+  }
+
+  .me-card .me-note {
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  /* Every action is the 48px control height, full width below 48rem. */
+  .me-card :global(.button) {
+    inline-size: 100%;
+    min-block-size: var(--control-height);
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  .me-sign-out :global(.button) {
+    justify-self: start;
+  }
+
+  .me-picture {
+    display: none;
+  }
+
+  @media (min-width: 48rem) {
+    .me-page :global(.me-container) {
+      padding-block: var(--space-6);
+    }
+
+    .me > :global(.me-card) {
+      max-inline-size: calc(var(--space-10) * 8);
+      padding: var(--space-5);
+    }
+
+    .me-card :global(.button) {
+      inline-size: auto;
+      justify-self: start;
+    }
+
+    .me-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1-5);
+      align-items: center;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .me-page :global(.me-container) {
+      padding-block: var(--space-8);
+    }
+
+    .me {
+      grid-template-columns: repeat(var(--grid-columns-wide), minmax(0, 1fr));
+      column-gap: var(--grid-gap-wide);
+      align-items: start;
+    }
+
+    .me > :global(.me-card) {
+      grid-column: 1 / span 6;
+      max-inline-size: none;
+    }
+
+    .me-picture {
+      display: grid;
+      grid-column: 7 / span 6;
+      place-items: center;
+      align-self: stretch;
+      min-block-size: calc(var(--space-10) * 2);
+      background-image: var(--panel-ground);
+      border-radius: var(--radius-card);
+    }
+
+    .me-picture__tile {
+      display: grid;
+      place-items: center;
+      inline-size: calc(var(--space-10) + var(--space-4));
+      block-size: calc(var(--space-10) + var(--space-4));
+      color: var(--bone-50);
+      background-color: var(--ink-800);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-mock);
+    }
+
+    .me-picture__tile :global(.icon) {
+      inline-size: var(--space-6);
+      block-size: var(--space-6);
+    }
+  }
+</style>

@@ -25,7 +25,6 @@ import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { Pool } from 'pg';
 
-import { memberStatusCopy } from '../../src/copy/member-status.ts';
 import { signupCopy, signupFormCopy } from '../../src/copy/join.ts';
 import { verificationCopy } from '../../src/copy/verification.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
@@ -34,7 +33,6 @@ import { campaignFlagRegistry } from '../../src/server/flags/registry.ts';
 import { flagCacheTtlMilliseconds } from '../../src/server/flags/service.ts';
 import { deriveEmailToken } from '../../src/server/verification/token-derivation.ts';
 import { seedSteamSession } from '../../test/helpers/steam-member-fixture.ts';
-import { seedGiveawayEntryRows } from '../../test/helpers/giveaway-entry-rows.ts';
 import {
   publishedPort,
   reserveListenPort,
@@ -186,9 +184,6 @@ function installTurnstile(mode) {
 function shareBelow1024() {
   if (globalThis.innerWidth < 1024)
     globalThis.navigator.share = async () => undefined;
-}
-function shareEverywhere() {
-  globalThis.navigator.share = async () => undefined;
 }
 function acceptingClipboard() {
   Object.defineProperty(globalThis.navigator, 'clipboard', {
@@ -372,7 +367,6 @@ async function reachDockState(page, state) {
 // and `fullPage`. `record` marks the one entry per route recorded for the
 // motion review.
 
-const mePath = (token) => `/me?t=${encodeURIComponent(token)}`;
 const awardPath = (context, token = context.tokens.winnerStatus) =>
   `/giveaway/award?award=${context.awardId}&t=${encodeURIComponent(token)}`;
 const exportPath = '/dsr?operation=export';
@@ -571,92 +565,63 @@ function verifyEntries() {
 }
 
 function memberEntries() {
-  const me = (label, token, extra = {}) => ({
-    label,
-    kind: 'me',
-    covers: '/me',
-    path: (context) => mePath(context.tokens[token]),
-    ...extra,
-  });
-  const dashboard = async (page) => {
-    await waitFor('[data-member-dashboard]')(page);
+  // E5-14 (founder decision 1 of 2026-12-26): one capture per state of the
+  // member page, each reached through a session created for its fixture
+  // SteamID64. member.dashboard is on except in its own flag-off capture.
+  const me = (label, member, extra = {}) => {
+    const path = extra.path ?? '/me';
+    return {
+      label,
+      kind: 'me',
+      covers: '/me',
+      path,
+      flags: { 'member.dashboard': true, ...extra.flags },
+      document:
+        member === undefined
+          ? undefined
+          : async (context) =>
+              textOf(await context.get(path, context.meCookies[member])),
+      run: waitFor(`[data-me-state="${extra.state}"]`),
+      ...(extra.record ? { record: true } : {}),
+    };
   };
   return [
-    me('me-dashboard', 'main', {
-      init: [shareBelow1024],
-      run: dashboard,
+    me('me-signed-out', undefined, { state: 'signed-out' }),
+    me('me-signed-in-no-email', 'signedIn', { state: 'signed-in-no-email' }),
+    me('me-email-pending', 'pending', { state: 'email-pending' }),
+    me('me-verified', 'verified', {
+      state: 'verified',
+      flags: { 'referral.enabled': true },
       record: true,
     }),
-    me('me-zero', 'zero', { init: [shareBelow1024], run: dashboard }),
-    me('me-no-giveaway-entries', 'fresh', {
-      init: [shareBelow1024],
-      run: waitFor('[data-member-dashboard]'),
+    me('me-verified-referrals-off', 'verified', {
+      state: 'verified',
+      flags: { 'referral.enabled': false },
     }),
-    {
-      ...me('me-preferences-saved', 'off', {
-        init: [shareBelow1024],
-      }),
-      path: (context) => `${mePath(context.tokens.off)}#marketing-saved`,
-      run: async (page) => {
-        await waitFor('[data-marketing-result][data-result="success"]')(page);
-      },
-    },
-    me('me-marketing-error', 'main', {
-      answers: {
-        '/api/me/marketing': json(503, {
-          error: {
-            code: 'unavailable',
-            message: memberStatusCopy.marketing.unavailable,
-          },
-        }),
-      },
-      run: async (page) => {
-        await waitFor('[data-member-dashboard]')(page);
-        await page.locator('[data-marketing-switch]').click();
-        await page
-          .locator('[data-marketing-result][data-result="error"]')
-          .waitFor();
-      },
+    me('me-marketing-saved', 'verified', {
+      state: 'verified',
+      path: '/me?marketing=saved',
+      flags: { 'referral.enabled': true },
     }),
-    me('me-copy-failed', 'main', {
-      init: [rejectingClipboard],
-      run: async (page) => {
-        await waitFor('[data-member-dashboard]')(page);
-        await page.locator('[data-copy-referral]').click();
-        await page.locator('[data-copy-result="failed"]').waitFor();
-      },
+    me('me-marketing-error', 'verified', {
+      state: 'verified',
+      path: '/me?marketing=error',
+      flags: { 'referral.enabled': true },
     }),
-    me('me-share-available', 'main', {
-      init: [shareEverywhere],
-      run: waitFor('.member-native-share'),
+    me('me-leave-confirm', 'verified', {
+      state: 'leave-confirm',
+      path: '/me?leave=confirm',
     }),
-    me('me-recovery', 'expired', { run: waitFor('.member-task__card') }),
-    me('me-recovery-javascript-disabled', 'expired', {
-      javaScriptEnabled: false,
+    me('me-leave-error', 'verified', {
+      state: 'verified',
+      path: '/me?leave=error',
+      flags: { 'referral.enabled': true },
     }),
-    me('me-recovery-sent', 'expired', {
-      document: async (context) =>
-        textOf(
-          await context.post(mePath(context.tokens.expired), {
-            turnstile_token: 'sheet-turnstile-token',
-          }),
-        ),
-      run: waitFor('.member-task__card'),
-    }),
-    me('me-recovery-check-failed', 'expired', {
-      status: 400,
-      document: async (context) =>
-        textOf(
-          await context.post(mePath(context.tokens.expired), {
-            turnstile_token: 'turnstile-reject',
-          }),
-        ),
-      run: waitFor('.member-task__card'),
-    }),
-    me('me-left-waitlist', 'left', { run: waitFor('.member-task__card') }),
-    me('me-dashboard-unavailable', 'main', {
+    me('me-left-waitlist', 'left', { state: 'left' }),
+    me('me-disqualified', 'disqualified', { state: 'disqualified' }),
+    me('me-dashboard-unavailable', 'verified', {
+      state: 'unavailable',
       flags: { 'member.dashboard': false },
-      run: waitFor('[data-member-state="disabled"]'),
     }),
   ];
 }
@@ -1154,8 +1119,9 @@ async function insertToken(database, subscriberId, purpose, expiresAt) {
 }
 
 // The suites' fixtures, in one database: a pending subscriber for /verify
-// (E11.5-11q), the canvas's sample members for /me (E11.5-11r), and the task
-// pages' subscribers, tokens and published draw (E11.5-11t).
+// (E11.5-11q), the JoinBlock and /me members with their sessions (E4-02,
+// E5-14), and the task pages' subscribers, tokens and published draw
+// (E11.5-11t).
 async function seed(database, fixtureUrl) {
   const future = new Date('2099-01-01T00:00:00Z');
   const tokens = {};
@@ -1169,42 +1135,6 @@ async function seed(database, fixtureUrl) {
     await insertToken(database, verifyId, 'verify', future)
   ).token;
 
-  const ids = {
-    main: randomUUID(),
-    zero: randomUUID(),
-    fresh: randomUUID(),
-    off: randomUUID(),
-    left: randomUUID(),
-    other: randomUUID(),
-  };
-  const verified = (id, label, code, referrals, marketing) =>
-    database.query(
-      `INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,referral_code,confirmed_referrals,marketing_consent_at,marketing_consent_version,marketing_consent_source)
-       VALUES ($1,$2,$2,'example.test','verified',$3,$4,$5,$6,$7,$8)`,
-      [
-        id,
-        `sheet-member-${label}@example.test`,
-        new Date('2026-10-02T10:00:00Z'),
-        code,
-        referrals,
-        marketing ? new Date('2026-10-02T10:05:00Z') : null,
-        marketing ? 'v1' : null,
-        marketing ? 'member_status' : null,
-      ],
-    );
-  await verified(ids.main, 'main', 'K7QX2MPR9AZB', 4, true);
-  await verified(ids.zero, 'zero', 'ZERX23456789', 0, true);
-  await verified(ids.fresh, 'fresh', 'FRESH2345678', 0, false);
-  await verified(ids.off, 'off', 'PFFX23456789', 4, false);
-  await verified(ids.other, 'other', 'PTHER2345678', 9, true);
-  await database.query(
-    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,verified_at,unsubscribed_at,referral_code) VALUES ($1,$2,$2,'example.test','unsubscribed',$3,$3,'LEFT23456789')",
-    [
-      ids.left,
-      'sheet-member-left@example.test',
-      new Date('2026-10-02T12:00:00Z'),
-    ],
-  );
   const joinSteamIds = {
     signedIn: '76561198000402011',
     verified: '76561198000402012',
@@ -1218,29 +1148,64 @@ async function seed(database, fixtureUrl) {
     VALUES ($1, $2, 'verified', 'sheet-join@example.test', 'sheet-join@example.test', 'example.test', $3)`,
     [randomUUID(), joinSteamIds.verified, new Date('2026-10-02T10:00:00Z')],
   );
+  // E5-14: the /me members, each reached through a session for its own
+  // fixture SteamID64 (founder decision 1 of 2026-12-26).
+  const meSteamIds = {
+    signedIn: '76561198000402021',
+    pending: '76561198000402022',
+    verified: '76561198000402023',
+    left: '76561198000402024',
+    disqualified: '76561198000402025',
+  };
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status) VALUES ($1, $2, 'signed_in')`,
+    [randomUUID(), meSteamIds.signedIn],
+  );
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, email_submitted_at)
+    VALUES ($1, $2, 'pending', 'sheet-me-pending@example.test', 'sheet-me-pending@example.test', 'example.test', $3)`,
+    [randomUUID(), meSteamIds.pending, new Date('2026-10-02T10:00:00Z')],
+  );
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at, referral_code, marketing_consent_at, marketing_consent_version, marketing_consent_source)
+    VALUES ($1, $2, 'verified', 'sheet-me-verified@example.test', 'sheet-me-verified@example.test', 'example.test', $3, 'MEVRF2345678', $3, 'v1', 'member_status')`,
+    [randomUUID(), meSteamIds.verified, new Date('2026-10-02T10:00:00Z')],
+  );
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at, unsubscribed_at, referral_code)
+    VALUES ($1, $2, 'unsubscribed', 'sheet-me-left@example.test', 'sheet-me-left@example.test', 'example.test', $3, $3, 'MELFT2345678')`,
+    [randomUUID(), meSteamIds.left, new Date('2026-10-02T12:00:00Z')],
+  );
+  // A disqualification always carries a recorded human actor: the upheld
+  // fraud flag's reviewer.
+  const disqualifiedId = randomUUID();
+  const disqualifyingFlag = randomUUID();
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at, referral_code)
+    VALUES ($1, $2, 'verified', 'sheet-me-disqualified@example.test', 'sheet-me-disqualified@example.test', 'example.test', $3, 'MEDSQ2345678')`,
+    [disqualifiedId, meSteamIds.disqualified, new Date('2026-10-02T10:00:00Z')],
+  );
+  await database.query(
+    `INSERT INTO fraud_flag (id, subscriber_id, kind, detail, state, reviewed_by, reviewed_at)
+    VALUES ($1, $2, 'manual', '{}'::jsonb, 'upheld', 'operator:contact-sheet', $3)`,
+    [disqualifyingFlag, disqualifiedId, new Date('2026-10-03T10:00:00Z')],
+  );
+  await database.query(
+    `UPDATE subscriber SET status = 'disqualified', disqualification_previous_status = 'verified',
+      disqualified_by_flag_id = $2, disqualified_at = $3 WHERE id = $1`,
+    [disqualifiedId, disqualifyingFlag, new Date('2026-10-03T10:00:00Z')],
+  );
   const pool = createPool(fixtureUrl);
   const joinCookies = {};
+  const meCookies = {};
   try {
     for (const [key, steamId64] of Object.entries(joinSteamIds))
       joinCookies[key] = (await seedSteamSession(pool, steamId64)).cookie;
-    await seedGiveawayEntryRows(pool, ids.main, 5, { rulesVersion: '2026-09' });
-    await seedGiveawayEntryRows(pool, ids.off, 5, { rulesVersion: '2026-09' });
-    await seedGiveawayEntryRows(pool, ids.zero, 1, { rulesVersion: '2026-09' });
+    for (const [key, steamId64] of Object.entries(meSteamIds))
+      meCookies[key] = (await seedSteamSession(pool, steamId64)).cookie;
   } finally {
     await pool.close();
   }
-  for (const label of ['main', 'zero', 'fresh', 'off', 'left', 'other'])
-    tokens[label] = (
-      await insertToken(database, ids[label], 'status', future)
-    ).token;
-  tokens.expired = (
-    await insertToken(
-      database,
-      ids.main,
-      'status',
-      new Date('2000-01-01T00:00:00Z'),
-    )
-  ).token;
 
   const rulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
   const task = {
@@ -1324,7 +1289,7 @@ async function seed(database, fixtureUrl) {
     "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z')",
     [drawId, awardId, task.replaced],
   );
-  return { tokens, awardId, joinCookies };
+  return { tokens, awardId, joinCookies, meCookies };
 }
 
 // Turnstile's siteverify, stubbed inside the app process as the task suite
@@ -1571,6 +1536,7 @@ function requestContext(local, database, seeded) {
     tokens: seeded.tokens,
     awardId: seeded.awardId,
     joinCookies: seeded.joinCookies,
+    meCookies: seeded.meCookies,
     get: (path, cookie) =>
       globalThis.fetch(
         `${local}${path}`,

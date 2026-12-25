@@ -2,6 +2,29 @@ import { marketingOptInCopy, marketingOptInSixteenCopy } from './marketing.ts';
 import { signupFormCopy } from './join.ts';
 
 export const memberStatusCopy = {
+  // E5-14: the member page /me (design spec §5).
+  page: {
+    signedOutLine: 'Sign in with Steam to see your waitlist details.',
+    signIn: 'Sign in with Steam',
+    signInPaused: 'Steam sign-in is paused right now. Please try again later.',
+    memberLine: 'Your waitlist details and choices.',
+    noMemberLine:
+      'Join the waitlist from the home page to see your details here.',
+  },
+  email: {
+    heading: 'Your e-mail',
+    verified: 'Confirmed',
+    pending: 'Waiting for confirmation',
+    none: 'No e-mail added yet',
+    pendingBody: 'Open the link we sent to confirm this address.',
+    noneBody: 'Add an e-mail to finish joining the waitlist.',
+    joinLink: 'Finish joining on the home page',
+  },
+  completedReferrals: 'Completed referrals',
+  disqualified: {
+    heading: 'Not taking part',
+    body: 'After a review, this account no longer takes part in the waitlist, its referrals or its giveaways.',
+  },
   authenticated: {
     body: 'This private page shows the waitlist details attached to this link.',
     confirmedReferrals: 'Confirmed referrals',
@@ -36,6 +59,8 @@ export const memberStatusCopy = {
     wording: marketingOptInCopy.wording,
     turnOn: 'Turn on marketing email',
     turnOff: 'Turn off marketing email',
+    state: 'Marketing email is',
+    error: 'We could not save that preference. Please try again.',
     saved: 'Your marketing email preference is updated.',
     paused: 'This preference is unavailable right now. Please try again later.',
     invalidInput: 'Choose an email preference and try again.',
@@ -85,13 +110,19 @@ export const memberStatusCopy = {
   },
   dataRights: {
     heading: 'Your data',
+    export: 'Download your data',
+    erase: 'Erase your data',
   },
   leave: {
     needsVerifiedEmail:
       'You can leave once you confirm your e-mail, or remove your data now with a request at /dsr.',
     heading: 'Leave the waitlist',
-    body: 'This stops all Valstara email to this address.',
+    body: 'This stops all Velskins email to this address.',
     submit: 'Leave the waitlist and stop all email',
+    start: 'Leave the waitlist',
+    stepHeading: 'Leave the waitlist?',
+    cancel: 'Keep my place',
+    error: 'Your choice was not saved. Please try again.',
     saved: 'You have left the waitlist. We will not email this address again.',
     invalidInput: 'This request could not be used.',
     challengeFailed:
@@ -110,7 +141,7 @@ export const memberStatusCopy = {
     heading: 'Member page unavailable',
   },
   meta: {
-    description: 'View your Valstara waitlist status.',
+    description: 'View your Velskins waitlist details.',
     title: 'Your waitlist status',
   },
   recovery: {
