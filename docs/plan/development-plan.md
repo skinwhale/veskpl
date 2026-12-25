@@ -1673,7 +1673,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the three steps and the JoinBlock in its section.
 **Scope in:** steps, badges, the JoinBlock in the order the answer fixes; removal of `steps-section.astro` if still present.
 **Scope out:** the JoinBlock's behaviour (E4-02).
-**Files:** `src/components/landing/how-joining.astro` (new), `src/components/landing/steps.astro` (new), `src/copy/landing.ts`.
+**Files:** `src/components/landing/how-joining.astro` (new), `src/components/landing/steps.astro` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section, and to drop `steps-section.astro` as Scope in says) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answer.
 **Security:** —
 **Acceptance criteria:**
@@ -1692,7 +1692,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the six cards with sourced claims.
 **Scope in:** cards and chips per the answer; source comments on every claim.
 **Scope out:** —
-**Files:** `src/components/landing/traders.astro` (new), `src/copy/landing.ts`.
+**Files:** `src/components/landing/traders.astro` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answer.
 **Security:** —
 **Acceptance criteria:**
@@ -1711,7 +1711,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the compact two-panel comparison.
 **Scope in:** price presets and field, Velskins panel, competitor select, difference line, source and date line, footnote, no-JavaScript form fallback, `Comparison` island.
 **Scope out:** data.
-**Files:** `src/components/landing/comparison.astro`, `src/islands/Comparison.astro`, `src/islands/comparison.ts` (new), `src/copy/landing.ts`.
+**Files:** `src/components/landing/comparison.astro`, `src/islands/Comparison.astro`, `src/islands/comparison.ts` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec.
 **Security:** the source link opens only on click; nothing is fetched from a competitor.
 **Acceptance criteria:**
@@ -1730,7 +1730,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the Giveaway 1 prize and entries, clearly a draw.
 **Scope in:** prize card, entries checklist (also on `/me`), states, rules link; for a member with `steam_limited = true`, "Not eligible for giveaways" and every entry action greyed out (PL-OQ-12).
 **Scope out:** —
-**Files:** `src/components/landing/giveaway-1.astro`, `src/components/landing/prize-card.astro`, `src/components/landing/entries.astro` (new), `src/pages/me.astro`, `src/copy/giveaway.ts`.
+**Files:** `src/components/landing/giveaway-1.astro`, `src/components/landing/prize-card.astro`, `src/components/landing/entries.astro` (new), `src/pages/me.astro`, `src/copy/giveaway.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answers.
 **Security:** entries shown only to their member.
 **Acceptance criteria:**
@@ -1749,7 +1749,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the member's referral link and the Giveaway 2 announcement.
 **Scope in:** referral card states, `CopyLink` island, Giveaway 2 card with image and rules, "meter starts at launch"; the `CopyLink` island also goes on the referral link that E4-05 puts in the JoinBlock's Verified state (design spec §4.4; E4-02 item 5), and `src/islands/JoinBlock.astro` joins this entry's Files and `test/join-block.test.mjs` (extended) its Tests line for that only *(decided by the tech lead: settled by design spec §4.4 and §6, E4-02 item 5 and E4-05's JoinBlock item)*.
 **Scope out:** the meter (main platform).
-**Files:** `src/components/landing/referrals.astro`, `src/islands/CopyLink.astro`, `src/islands/copy-link.ts` (new), `src/copy/landing.ts`.
+**Files:** `src/components/landing/referrals.astro`, `src/islands/CopyLink.astro`, `src/islands/copy-link.ts` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answers.
 **Security:** the link shown only to its member.
 **Acceptance criteria:**
@@ -1768,7 +1768,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** a competition section nobody confuses with Giveaway 1, with the full top-10 ladder and the leaderboard beside the first prize.
 **Scope in:** ladder from settings, the "joining does not enter you" line, leaderboard table (`Leaderboard` island kept), `/leaderboard` page.
 **Scope out:** —
-**Files:** `src/components/landing/competition.astro` (new), `src/islands/Leaderboard.astro`, `src/pages/leaderboard.astro`, `src/layouts/leaderboard-paused.astro`, `src/copy/leaderboard.ts`.
+**Files:** `src/components/landing/competition.astro` (new), `src/islands/Leaderboard.astro`, `src/pages/leaderboard.astro`, `src/layouts/leaderboard-paused.astro`, `src/copy/leaderboard.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answers.
 **Security:** public response per E4-12.
 **Acceptance criteria:**
@@ -1787,7 +1787,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the two partner cards.
 **Scope in:** creator/community and vendor cards with the answered claims.
 **Scope out:** —
-**Files:** `src/components/landing/partners.astro` (new), `src/copy/landing.ts`.
+**Files:** `src/components/landing/partners.astro` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answers.
 **Security:** —
 **Acceptance criteria:**
@@ -1806,7 +1806,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the five steps of a trade, with the release wording OQ-07 fixes.
 **Scope in:** step list, example status bars labelled as examples, no date.
 **Scope out:** —
-**Files:** `src/components/landing/trading.astro` (new), `src/copy/landing.ts`.
+**Files:** `src/components/landing/trading.astro` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answer.
 **Security:** —
 **Acceptance criteria:**
@@ -1844,7 +1844,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Goal:** the closing panel with the compact JoinBlock.
 **Scope in:** panel, heading, JoinBlock compact form, phrases; removal of `close-section.astro`.
 **Scope out:** —
-**Files:** `src/components/landing/closing.astro` (new), `src/copy/landing.ts`.
+**Files:** `src/components/landing/closing.astro` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the panel, and to drop `close-section.astro` as Scope in says) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answer.
 **Security:** —
 **Acceptance criteria:**
@@ -1867,6 +1867,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Build:** per the design spec.
 - **E5-14 owns the contact sheet's `/me` captures.** `scripts/design/full-contact-sheet.mjs` captures `/me` in thirteen states, `me-dashboard` to `me-dashboard-unavailable`, and reaches them through status tokens. 'every /verify, /me, leaderboard, task and error state is on the sheet' in `test/e11-5-12-contact-sheet-manifest.test.mjs` pins that list exactly. The same test captures `me-dashboard-unavailable` with `member.dashboard` off, and 'clipboard failure captures deny a write even where the browser permits it' names `me-copy-failed`. E4-01 left these captures as they were and handed them to E5-14 as leftovers (E4-01 item 23), because the status link is gone (E4-01 item 3, E4-02 item 3). E5-14 replaces them with one capture per state of `/me` in design spec §5, as this ticket builds the page, reached with a member session. The manifest pins the new list exactly. A flag-off state stays captured with its flag off, and a copy-failure state stays in the clipboard test. Every other capture, flag entry and manifest assertion stays. Before the work starts, E5-14's decision step names each label it removes, renames or adds, and the manifest assertions it rewrites. The script joins this entry's Files, and the manifest test its Tests line, for this only *(decided by the tech lead: settled by this entry's Scope in and Files, design spec §5, E4-01 items 3 and 23, E4-02 item 3, and `AGENTS.md` §5 and §7)*.
 - **Until this ticket merges, the full contact sheet cannot be regenerated whole.** From E4-01 on, the thirteen `me-*` captures cannot be produced: they reach `/me` through status tokens and wait for dashboard and recovery states that E4-01 removed (E4-01 items 3, 4 and 23). The browser-free manifest test still passes, because it checks the label lists, not the screenshots. No CI job and no npm script runs `scripts/design/full-contact-sheet.mjs`, so nothing automatic reports the failing captures. A ticket that runs before this one and runs the sheet produces its own captures only, and its PR lists the `me-*` failures as follow-ups for this ticket. This ticket produces the `/me` captures it pins with a run of the script, and its PR says so *(decided by the tech lead: settled by E4-01 items 3, 4 and 23, the Build item above, the register order, and [`../engineering/ci-cd.md`](../engineering/ci-cd.md) (the PR and main pipelines and the local checks, none of which runs the script))*.
+- **E5-14 changes `presentReferralStatus` only in ways its other callers do not see.** The function in `src/server/referral/status-presentation.ts` (this entry's Files) also gives the welcome e-mail its facts: `src/server/email/transactional-templates.ts` calls it, and that file is E7-02's. 'E8-03 welcome uses the shared referral presentation' in `test/transactional-templates.test.ts` pins its `fields` list (E4-01 item 17), and `test/member-leaderboard-copy.test.ts` and `test/transactional-producers.test.ts` import it too; none of these is on this entry's Files or Tests line. So the function's name, its argument and every value it returns today stay as they are, and the `fields` list keeps its entries in its order. `/me` may add to what the function returns, or build what else it needs in its own files. A change those callers would see stops for a decision. E7-02 has no dependency on this ticket, so either may run first; the dependency map keeps the two apart, and whichever runs second starts from the function the first one leaves *(decided by the tech lead: settled by this entry's Files and Tests, E7-02's Files, E4-01 item 17, the register-order paragraph of §5 and `AGENTS.md` §3 rule 20 and §5)*.
 **Security:** session and CSRF on every write; shows only the member's own data.
 **Acceptance criteria:**
 - Each action works and is audited; another member's data is never reachable (test with two sessions).
@@ -2025,6 +2026,7 @@ Item numbers continue from the 2026-12-15 block.
 **Scope out:** giveaway e-mails (E4-07, E4-09); partner e-mails (E7-05).
 **Files:** `src/server/email/transactional-templates.ts`, `transactional-template-data.ts`, `src/copy/email.ts`.
 **Build:** per BG; required phrases where relevant.
+- **E7-02 calls `presentReferralStatus` and does not change it.** The function is in `src/server/referral/status-presentation.ts`, which is on E5-14's Files line, not this entry's. The welcome e-mail renders its facts from the function as E7-02 finds it, whether or not E5-14 has run (E5-14's Build item on the function). If E7-02's welcome needs something the function does not give, E7-02 builds it in its own files (`transactional-template-data.ts`, `transactional-templates.ts`); a change to the function itself stops for a decision *(decided by the tech lead: settled by this entry's Files, E5-14's Files and Build, CI-079 and `AGENTS.md` §3 rule 20 and §5)*.
 **Security:** no personal data beyond the recipient's own.
 **Acceptance criteria:**
 - Each template renders with fixture data; the forbidden-word scan passes; no removed template remains.
@@ -2042,7 +2044,7 @@ Item numbers continue from the 2026-12-15 block.
 **Goal:** the weekly update tells members how long until launch, their entries and campaign news.
 **Scope in:** weekly template, data (countdown from `launch.at` or "July 2027", referral count; entries once E4-07 is done, hidden before), founder note option.
 **Scope out:** —
-**Files:** `src/server/email/weekly-*.ts`, `src/content/` weekly notes, `scripts/ci/weekly-notes-check.ts`.
+**Files:** `src/server/email/weekly-*.ts`, `src/content/` weekly notes, `scripts/ci/weekly-notes-check.ts`, `src/copy/email.ts` (the weekly template's copy, `emailCopy.weekly`) *(decided by the tech lead: settled by `AGENTS.md` §2 rule 7 (all prose lives in `src/copy/` or `src/content/`) and E7-02's Files, which list the same file for its templates' copy)*.
 **Build:** per BG.
 **Security:** suppression re-check kept.
 **Acceptance criteria:**
@@ -2059,7 +2061,7 @@ Item numbers continue from the 2026-12-15 block.
 **Goal:** one broadcast to verified members with marketing consent at launch.
 **Scope in:** template, audience query (verified, consent, not suppressed), batch-capped send command behind the flag.
 **Scope out:** deciding when to send (founder).
-**Files:** `src/server/email/launch-announcement.ts` (new), `scripts/send-launch-announcement.ts` (new), `src/server/flags/registry.ts`, `docs/features/code-registry.md` and `scripts/design/full-contact-sheet.mjs` (its flag only, per the Build item below).
+**Files:** `src/server/email/launch-announcement.ts` (new), `scripts/send-launch-announcement.ts` (new), `src/server/flags/registry.ts`, `docs/features/code-registry.md` and `scripts/design/full-contact-sheet.mjs` (its flag only, per the Build item below), `src/copy/email.ts` (the template's copy) *(decided by the tech lead: settled by `AGENTS.md` §2 rule 7 (all prose lives in `src/copy/` or `src/content/`) and E7-02's Files, which list the same file for its templates' copy)*.
 **Build:** one e-mail per member (business key).
 - **E7-04 registers `email.launch_announcement` as E4-01 items 4 and 23 registered `auth.steam`.** `src/server/flags/registry.ts` gains `'email.launch_announcement': false` as its last entry. `docs/features/code-registry.md` gains, as its last row, the `email.launch_announcement` row of [`../features/README.md`](../features/README.md), copied as it stands. The test compares the registry's entries with the document's rows exactly, so the two stay in the same order. In `test/flags.test.ts`, 'the code registry declares exactly the … documented keys and defaults' counts one more key than the tickets before E7-04 leave. Only the expected `campaignFlagKeys.length` and the number in the test's name change. The row pattern, the boolean check, the exact comparison, the retired-flag check and every other assertion stay (E1-02 item 6 and its named test rewrite of 2026-12-16). If this change leaves the code registry identical to the Velskins flags table, E7-04 also does what E1-02 item 6 says for that case. `test/e11-5-12-contact-sheet-manifest.test.mjs` requires `flagAnalysis` in `scripts/design/full-contact-sheet.mjs` to list exactly the registered flags. So E7-04 adds one `'email.launch_announcement'` entry that says where the flag is read: the send command, which refuses while the flag is off. The entry does not start with `landing variant`, because the landing page does not read the flag. Nothing else in the script changes, and the manifest test and its assertions stay unchanged. Any other suite that fails only because the registry gained the flag stops for a decision *(decided by the tech lead: settled by this entry's **Flag:** line and Security, E1-02 item 6, E4-01 items 4 and 23, E4-11 item 6, E4-03's contact-sheet Build item and `AGENTS.md` §3 rule 14)*.
 **Security:** send needs an explicit command and the flag on.
