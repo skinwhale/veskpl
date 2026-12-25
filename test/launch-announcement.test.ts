@@ -198,6 +198,14 @@ test('E7-04 audience excludes unverified, unconsented and suppressed members; a 
         VALUES ($1, 'manual', 'test')`,
       values: [suppressed.email],
     });
+    // The unverified member consents too, so only the verified-member
+    // predicate keeps it out of the audience.
+    await owner.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2,
+        marketing_consent_version = 'v1', marketing_consent_source = 'signup'
+        WHERE id = $1`,
+      values: [unverified.id, joined],
+    });
     const now = new Date('2027-07-15T12:00:00Z');
     const clock = () => now;
     const email = queueService(app, clock);
