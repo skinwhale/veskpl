@@ -124,6 +124,7 @@
   "approvedPaths": [
     "dist/client/**/*.html",
     "src/components/accordion.astro",
+    "src/components/brand-lockup.astro",
     "src/components/button.astro",
     "src/components/card.astro",
     "src/components/checkbox.astro",
