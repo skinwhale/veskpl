@@ -16,6 +16,13 @@ Status: authoritative for the target. Tickets E7-01 … E7-05, E4-07, E4-09.
 | Partner welcome / review | Partner lifecycle | E4-06 |
 | Partner digest / announcements | Schedules | E7-05 |
 
+### The three joining e-mails (E7-02)
+
+- **`verification_test` and `verification_reminder`** carry one button, the `/verify?token=…` link; no status link.
+- **`welcome`** carries, in order: its two paragraphs; the member's four facts from `presentReferralStatus` (status, confirmed referrals, rank, giveaway entries), always; the how-entries block when it applies; the button, always a plain `/me` on the site origin with no token, labelled `emailCopy.status`; and the member's referral link, labelled `emailCopy.referral`, only while `referral.enabled` is on (absent from the HTML and the plain text when off).
+- **The how-entries block** (`emailCopy.welcome.giveaway`, worded as design spec §4.7's entries card and footer line) renders only while `giveaway.open` is on **and** `campaign.giveaway1.prizeName` and `campaign.giveaway1.drawAt` are set. It states the prize, the draw date and time (UTC), the join, per-friend (with its maximum) and cap values from `campaign.giveaway1.entries.*`, the eligibility and audited-draw line, and a link to `/giveaway/rules`. The X and Discord rows (`entries.xShare`, `entries.discordJoin`) appear only while `giveaway.social_entries` is on; until E4-08 registers that flag, the reader returns off, and the rows follow the flag once it is registered with no further edit. With any condition missing the welcome states no entry value from the settings; the member's own entry count stays among the facts.
+- **Flags are read at render time** through `TransactionalTemplateData` (`referralEnabled`, `giveawayOpen`, `socialEntries`), implemented read-only over the flag store in `transactional-template-data.ts`.
+
 Removed: `status_link` (E4-01 removes its only sender, E7-02 the template and its copy; plan E4-01 item 3), `milestone_reached` (E2-03), Subslush announcement (E2-08).
 
 The `email_send` outbox stores reference-only payloads. New rows and changed payloads must omit the retired `tier` key. Historical sends that carry it keep their payload and can still receive state, error and timestamp updates.
