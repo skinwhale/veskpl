@@ -18,30 +18,45 @@ export const emailCopy = {
   referral: 'Your referral link',
   rules: 'Read the giveaway rules that apply to these entries',
   verify: {
-    subject: 'Verify your Valstara email address',
+    subject: 'Verify your Velskins email address',
     preheader: 'Confirm your email address to join the waitlist.',
-    firstLine: 'Verify your Valstara email address.',
+    firstLine: 'Verify your Velskins email address.',
     body: 'Use the link below to confirm your place on the waitlist.',
     action: 'Verify email address',
   },
   reminder: {
-    subject: 'Reminder: verify your Valstara email address',
+    subject: 'Reminder: verify your Velskins email address',
     preheader: 'Confirm your address if you still want to join the waitlist.',
-    firstLine: 'Your Valstara email address is still unverified.',
+    firstLine: 'Your Velskins email address is still unverified.',
     body: 'Use the link below if you still want to join the waitlist.',
     action: 'Verify email address',
   },
   welcome: {
-    subject: 'Welcome to the Valstara waitlist',
-    preheader: 'Your status link, referral link and current details.',
-    firstLine: 'Your place on the Valstara waitlist is confirmed.',
+    subject: 'Welcome to the Velskins waitlist',
+    preheader: 'Your place is confirmed. Your current details are inside.',
+    firstLine: 'Your place on the Velskins waitlist is confirmed.',
     body: 'Your current details are below. They may change as referrals verify.',
-  },
-  statusLink: {
-    subject: 'Your Valstara waitlist status link',
-    preheader: 'Your private link to view your waitlist status.',
-    firstLine: 'Here is your private waitlist status link.',
-    body: 'This link expires 30 days after it was issued. You can request another if it expires.',
+    // E7-02: how Giveaway 1 entries work, worded as the entries card and its
+    // footer line (design spec §4.7). Every number, the prize and the draw
+    // date come from `campaign.giveaway1.*` (BP §8.4); the block is shown
+    // only while `giveaway.open` is on and the prize and draw date are set.
+    giveaway: {
+      heading: (prize: string, drawWhen: string) =>
+        `Giveaway 1: pre-launch draw. ${prize}, funded by Velskins, drawn ${drawWhen}. Audited draw, rules published in advance.`,
+      drawWhen: (date: string, time: string) => `${date} at ${time} UTC`,
+      howToEnter: 'How to enter:',
+      join: (entries: number) =>
+        `Join the waitlist (Steam sign-in + verified e-mail): +${entries}`,
+      referral: (entries: number, max: number) =>
+        `Refer a friend who joins and verifies: +${entries} each, max ${max}`,
+      xShare: (entries: number) => `Share on X: +${entries}`,
+      discordJoin: (entries: number) =>
+        `Join the Velskins Discord: +${entries}`,
+      cap: (cap: number) => `Up to ${cap} entries per member.`,
+      eligibility:
+        'Eligible Steam accounts only (non-limited, verified e-mail). Audited draw.',
+      rules: 'Read the rules',
+    },
   },
   receipt: {
     subject: 'Your Valstara giveaway entry receipt',
