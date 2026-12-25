@@ -277,11 +277,13 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
     assert.ok(fixtureColours.has(colour), `fixture colour ${colour}`);
     assert.ok(!real.has(colour), `real colour ${colour} survived`);
   }
-  // Light and dark coral both follow their tokens.
+  // Coral follows its token in the bgcolor attribute and the inline style.
   assert.ok(changed.includes(`bgcolor="${replacements.get('#9b1b30')}"`));
-  assert.ok(
-    changed.includes(
-      `.v-button{background-color:${replacements.get('#9b1b30')} !important}`,
+  assert.match(
+    changed,
+    new RegExp(
+      `class="v-button"[^>]*style="[^"]*background-color:${replacements.get('#9b1b30')}`,
+      'u',
     ),
   );
 

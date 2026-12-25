@@ -24,13 +24,13 @@ function delivered(html: string, plain?: string): Buffer {
         `--seed\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${html}\r\n--seed--\r\n`;
   return Buffer.from(
     `From: hello@${broadcastDomain}\r\nTo: seed@example.test\r\n` +
-      `Subject: Valstara delivery seed ${marker}\r\nMIME-Version: 1.0\r\n${parts}`,
+      `Subject: Velskins delivery seed ${marker}\r\nMIME-Version: 1.0\r\n${parts}`,
   );
 }
 
 test('delivered Brevo probe requires a MIME plain-text part and detects pixel and link rewriting', async () => {
-  const html = `<p>Valstara broadcast seed ${marker}.</p><a href="${link}">Valstara</a>`;
-  const plain = `Valstara broadcast seed ${marker}. Link: ${link}`;
+  const html = `<p>Velskins broadcast seed ${marker}.</p><a href="${link}">Velskins</a>`;
+  const plain = `Velskins broadcast seed ${marker}. Link: ${link}`;
   assert.equal(
     await inspectBroadcastSeed(delivered(html, plain), marker, link),
     'passed',
@@ -139,8 +139,8 @@ test('weekly broadcast seed check records findings and alerts once', async () =>
         source: async (_provider, currentMarker) =>
           hasSource
             ? delivered(
-                `<a href="${link}">Valstara</a>`,
-                `Valstara broadcast seed ${currentMarker}. Link: ${link}`,
+                `<a href="${link}">Velskins</a>`,
+                `Velskins broadcast seed ${currentMarker}. Link: ${link}`,
               )
             : null,
       },

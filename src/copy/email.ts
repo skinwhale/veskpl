@@ -5,13 +5,13 @@
 export const emailCopy = {
   wordmark: 'Velskins',
   seed: {
-    subject: (marker: string) => `Valstara delivery seed ${marker}`,
+    subject: (marker: string) => `Velskins delivery seed ${marker}`,
     text: (marker: string) =>
-      `Valstara delivery seed ${marker}. This mailbox is used for delivery monitoring.`,
+      `Velskins delivery seed ${marker}. This mailbox is used for delivery monitoring.`,
     broadcastText: (marker: string, url: string) =>
-      `Valstara broadcast seed ${marker}. Link: ${url}`,
+      `Velskins broadcast seed ${marker}. Link: ${url}`,
     broadcastHtml: (marker: string, url: string) =>
-      `<p>Valstara broadcast seed ${marker}.</p><a href="${url}">Valstara</a>`,
+      `<p>Velskins broadcast seed ${marker}.</p><a href="${url}">Velskins</a>`,
   },
   unsubscribe: 'Unsubscribe from Velskins email',
   status: 'View your waitlist status',

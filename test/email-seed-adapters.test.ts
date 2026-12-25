@@ -223,8 +223,8 @@ test('seed sender uses the transactional domain and a stable provider idempotenc
       message: {
         from: `${senderName} <hello@${transactionalDomain}>`,
         to: 'seed@web.de',
-        subject: 'Valstara delivery seed test-marker',
-        text: 'Valstara delivery seed test-marker. This mailbox is used for delivery monitoring.',
+        subject: 'Velskins delivery seed test-marker',
+        text: 'Velskins delivery seed test-marker. This mailbox is used for delivery monitoring.',
       },
       idempotencyKey: 'seed:2026-09-28:web_de',
       headers: {},
