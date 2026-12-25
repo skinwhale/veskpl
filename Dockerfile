@@ -80,6 +80,9 @@ COPY --chown=node:node --from=build /app/src/content/weekly-notes ./src/content/
 # E11.7-15 (D-074): the partner digest formats its rank line's snapshot time
 # with the public leaderboard's formatter.
 COPY --chown=node:node --from=build /app/src/islands/leaderboard.ts ./src/islands/leaderboard.ts
+# E7-03: the weekly update's renderer (the maintenance worker) counts the days
+# to launch with the public countdown's arithmetic.
+COPY --chown=node:node --from=build /app/src/islands/countdown.ts ./src/islands/countdown.ts
 COPY --chown=node:node package.json ./package.json
 
 USER node
