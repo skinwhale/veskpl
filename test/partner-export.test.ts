@@ -92,6 +92,25 @@ async function withFixture(
   }
 }
 
+/**
+ * Opens an export and always releases its snapshot. An unread stream holds a
+ * database connection, and closing the fixture waits for it without a limit, so
+ * a failed assertion would otherwise hang the file instead of reporting (CI
+ * shard 8/8, 2026-12-24).
+ */
+async function withExportStream(
+  service: ReturnType<typeof createPartnerExportService>,
+  run: (stream: ReadableStream<Uint8Array>) => Promise<void>,
+): Promise<void> {
+  const stream = await service.open(actor);
+  try {
+    await run(stream);
+  } finally {
+    // A stream that was read is locked, and closed its snapshot at the end.
+    if (!stream.locked) await stream.cancel();
+  }
+}
+
 /** Minimal CSV parsing for the fields this export writes. */
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -354,9 +373,11 @@ test("the export's paging: it streams pages of at most 500 rows from one snapsho
     }, createAuditService(fixture.app));
 
     // Rows written after the snapshot opened are not in this export.
-    const stream = await service.open(actor);
-    await insertPartner(fixture, { status: 'active' });
-    const text = await new Response(stream).text();
+    let text = '';
+    await withExportStream(service, async (stream) => {
+      await insertPartner(fixture, { status: 'active' });
+      text = await new Response(stream).text();
+    });
     const rows = parseCsv(text).slice(1);
     assert.equal(rows.length, total);
     assert.equal(new Set(rows.map((row) => row[2])).size, total);
@@ -387,29 +408,30 @@ test("the export's audit: the row count is recorded before the first byte, and a
       fixture.app,
       createAuditService(fixture.app),
     );
-    const stream = await service.open(actor);
-    // Audited already, before any byte is read.
-    const audit = await fixture.owner.list<{
-      action: string;
-      actor: string;
-      subject_type: string;
-      detail: Record<string, unknown>;
-    }>(
-      {
-        text: `SELECT action, actor, subject_type, detail FROM audit_log
+    await withExportStream(service, async (stream) => {
+      // Audited already, before any byte is read.
+      const audit = await fixture.owner.list<{
+        action: string;
+        actor: string;
+        subject_type: string;
+        detail: Record<string, unknown>;
+      }>(
+        {
+          text: `SELECT action, actor, subject_type, detail FROM audit_log
           WHERE action = 'partner.exported'`,
-      },
-      10,
-    );
-    assert.deepEqual(audit, [
-      {
-        action: 'partner.exported',
-        actor,
-        subject_type: 'export',
-        detail: { row_count: 2, page_size: partnerExportBatchSize },
-      },
-    ]);
-    assert.equal(parseCsv(await new Response(stream).text()).length, 3);
+        },
+        10,
+      );
+      assert.deepEqual(audit, [
+        {
+          action: 'partner.exported',
+          actor,
+          subject_type: 'export',
+          detail: { row_count: 2, page_size: partnerExportBatchSize },
+        },
+      ]);
+      assert.equal(parseCsv(await new Response(stream).text()).length, 3);
+    });
 
     // The audit write fails: no stream, and the snapshot is released.
     let closed = false;

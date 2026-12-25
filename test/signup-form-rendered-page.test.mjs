@@ -156,6 +156,11 @@ after(async () => {
   await app?.stop();
 });
 
+// A test that submits the form answers with `maskedEmail`, as the e-mail step's
+// route does, and waits for the success panel before it removes its routes.
+// Without the address the form reloads the page, and removing routes while the
+// page reloads can wait forever: Playwright's `unrouteAll` has no time limit
+// (CI shard 4/8, 2026-12-24).
 async function openForm({
   javaScriptEnabled = true,
   turnstileDelay = 0,
@@ -265,7 +270,11 @@ test('submission waits for delayed Turnstile resolution and posts the resolved t
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ status: 'pending', message: 'Check your inbox.' }),
+      body: JSON.stringify({
+        status: 'pending',
+        message: 'Check your inbox.',
+        maskedEmail: maskPendingEmail('delayed@example.com'),
+      }),
     });
   });
 
@@ -296,6 +305,7 @@ test('submission waits for delayed Turnstile resolution and posts the resolved t
     globalThis.testTurnstileOptions.callback('rendered-page-turnstile-token'),
   );
   await response;
+  await page.waitForSelector('#join [data-success]:not([hidden])');
 
   const body = submittedBody?.toString('utf8') ?? '';
   assert.match(
@@ -342,7 +352,11 @@ test('a double click submits exactly once', async () => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ status: 'pending', message: 'Check your inbox.' }),
+      body: JSON.stringify({
+        status: 'pending',
+        message: 'Check your inbox.',
+        maskedEmail: maskPendingEmail('twice@example.com'),
+      }),
     });
   });
 
@@ -351,6 +365,7 @@ test('a double click submits exactly once', async () => {
   await submit.click();
   await submit.click({ force: true }).catch(() => {});
   await page.waitForResponse('**/api/signup');
+  await page.waitForSelector('#join [data-success]:not([hidden])');
 
   assert.equal(requestCount, 1, 'the second click is ignored while in flight');
   await page.unrouteAll({ behavior: 'wait' });
@@ -470,7 +485,11 @@ test('the island carries a signed ref hidden field through unchanged', async () 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ status: 'pending', message: 'Check your inbox.' }),
+      body: JSON.stringify({
+        status: 'pending',
+        message: 'Check your inbox.',
+        maskedEmail: maskPendingEmail('ref@example.com'),
+      }),
     });
   });
 
@@ -478,6 +497,7 @@ test('the island carries a signed ref hidden field through unchanged', async () 
   const request = page.waitForRequest('**/api/signup');
   await page.click('#join [data-submit]');
   await request;
+  await page.waitForSelector('#join [data-success]:not([hidden])');
 
   assert.ok(postedBody.includes(signedRef), 'the ref is posted verbatim');
   assert.equal(
