@@ -47,7 +47,7 @@
 | 25 | E6-01 | Contract schemas, validator and fixtures | Epic E6 — Export contract | done | auto |
 | 26 | E7-01 | E-mail layout, senders and suppression, rebranded | Epic E7 — E-mails | done | auto |
 | 27 | GATE-2 | QA gate 2 — E3 + E4 + E6-01 + E7-01 | E3 + E4 + E6-01 + E7-01 | done | auto |
-| 28 | E5-01 | Shell: header, navigation and footer | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 28 | E5-01 | Shell: header, navigation and footer | Epic E5 — Front-end redesign, page by page | done | auto |
 | 29 | E5-02 | Hero: launch line, countdown, calls to action and the "What you keep" card | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 30 | E5-06 | Comparison section | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 31 | E5-12 | FAQ | Epic E5 — Front-end redesign, page by page | todo | auto |
