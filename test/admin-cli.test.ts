@@ -572,8 +572,11 @@ test('members lookup finds a member by SteamID64 or by verified e-mail only, and
   const shared = 'shared.person@example.test';
   // A pending member who submitted the address first, and never confirmed it.
   const pending = await submitMemberEmail(h.app, instant, { email: shared });
-  const verified = await submitMemberEmail(h.app, instant, { email: shared });
-  await verifyFixtureMember(h.app, instant, verified.token);
+  // One verification mail per address per 15 minutes: the second holder
+  // submits the same address after that window.
+  const later = new Date(instant.getTime() + 16 * 60 * 1_000);
+  const verified = await submitMemberEmail(h.app, later, { email: shared });
+  await verifyFixtureMember(h.app, later, verified.token);
   const signedIn = await seedSteamMember(h.app, instant);
 
   const lookup = async (identifier: string) => {
@@ -687,7 +690,7 @@ test('members lookup finds a member by SteamID64 or by verified e-mail only, and
       .sort((a, b) => String(a.identifier).localeCompare(String(b.identifier))),
     [
       { identifier: 'email', matched: false },
-      { identifier: 'email', matched: false },
+      { identifier: 'steam_id64', matched: false },
       { identifier: 'steam_id64', matched: false },
     ].sort((a, b) => a.identifier.localeCompare(b.identifier)),
   );
@@ -893,7 +896,10 @@ test('admin writes are limited to 60 per 15 minutes per hashed IP prefix, before
     `${code}\n`,
   );
   assert.equal(viaCli.status, 1);
-  assert.match(viaCli.stderr, /^rate_limited: /mu);
+  assert.match(
+    viaCli.stderr,
+    /rate_limited: Too many admin requests from this network\./u,
+  );
   const audited = await h.owner.readOne<{ count: number }>({
     text: "SELECT count(*)::int AS count FROM audit_log WHERE action = 'subscriber.looked_up'",
   });
@@ -943,7 +949,10 @@ test('a failing bucket store answers 503 unavailable and nothing runs', async (t
     `${code}\n`,
   );
   assert.equal(viaCli.status, 1);
-  assert.match(viaCli.stderr, /^unavailable: /mu);
+  assert.match(
+    viaCli.stderr,
+    /unavailable: Admin requests that change or look up data are temporarily unavailable\./u,
+  );
   const edge = await h.owner.readOne<{ voided_at: Date | null }>({
     text: 'SELECT voided_at FROM referral_edge WHERE id = $1',
     values: [edgeId],
