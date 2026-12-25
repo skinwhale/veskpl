@@ -11,6 +11,7 @@ import axe from 'axe-core';
 import { entranceEnded, scrollSettled } from './helpers/motion.mjs';
 
 import { landingCopy } from '../src/copy/landing.ts';
+import { layoutCopy } from '../src/copy/layout.ts';
 import {
   checkPageLayout,
   designWidths,
@@ -387,9 +388,13 @@ test('header Join retains the signup email focus from below the hero', async () 
         // The compact bar keeps Join beside the menu button (E5-01 item 8).
         const menu = page.locator('#site-mobile-menu');
         const join = page.locator('header a[href="#join"]');
-        await join.focus();
+        await page
+          .getByRole('banner')
+          .getByRole('button', { name: layoutCopy.menuLabel, exact: true })
+          .focus();
+        await page.keyboard.press('Tab');
         assert.equal(
-          await join.evaluate((link) => link.matches(':focus')),
+          await join.evaluate((link) => link.matches(':focus-visible')),
           true,
         );
         await page.keyboard.press('Enter');

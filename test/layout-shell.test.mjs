@@ -4,7 +4,17 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFile, spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -44,8 +54,22 @@ const breakpoints = [
   { name: 'lg', width: 1440 },
 ];
 
+// Some, not all, of the footer's mark settings (design spec §4.14): fixture
+// values on a reserved domain, never a real handle.
+const socialSettings = {
+  x: 'https://x.example.com/velskins-fixture',
+  discord: null,
+  youtube: null,
+  tiktok: 'https://tiktok.example.com/@velskins-fixture',
+  instagram: null,
+  reddit: 'https://reddit.example.com/r/velskins-fixture',
+};
+const trustpilotUrl = 'https://trustpilot.example.com/review/velskins-fixture';
+
 let site;
 let pausedSite;
+let socialSite;
+let socialRoot;
 let sessionCookie;
 let browser;
 let browserServer;
@@ -131,6 +155,34 @@ async function seedSignedInMember(ownerDatabaseUrl) {
   }
 }
 
+// The app reads config/campaign.json from its working directory per request:
+// a root that links to this build, with only that file changed.
+async function socialSettingsRoot() {
+  const root = await mkdtemp(join(tmpdir(), 'velskins-layout-shell-social-'));
+  for (const entry of await readdir(projectRoot)) {
+    if (entry !== 'config')
+      await symlink(join(projectRoot, entry), join(root, entry));
+  }
+  await mkdir(join(root, 'config'));
+  for (const entry of await readdir(join(projectRoot, 'config'))) {
+    if (entry !== 'campaign.json')
+      await symlink(
+        join(projectRoot, 'config', entry),
+        join(root, 'config', entry),
+      );
+  }
+  const campaign = JSON.parse(
+    await readFile(join(projectRoot, 'config/campaign.json'), 'utf8'),
+  );
+  campaign.social = socialSettings;
+  campaign.trustpilot = { url: trustpilotUrl };
+  await writeFile(
+    join(root, 'config/campaign.json'),
+    `${JSON.stringify(campaign, null, 2)}\n`,
+  );
+  return root;
+}
+
 before(async () => {
   await ensureAppBuild();
   site = await startRenderedSiteServer({
@@ -141,6 +193,11 @@ before(async () => {
   pausedSite = await startRenderedSiteServer({
     label: 'Layout shell, Steam sign-in paused',
     flags: { 'auth.steam': false, 'referral.enabled': true },
+  });
+  socialSite = await startRenderedSiteServer({
+    label: 'Layout shell, social marks set',
+    host: '0.0.0.0',
+    root: (socialRoot = await socialSettingsRoot()),
   });
   sessionCookie = await seedSignedInMember(site.ownerDatabaseUrl);
   browser = await connectBrowser(await startBrowserServer());
@@ -162,7 +219,13 @@ after(async () => {
     browserServer.kill('SIGTERM');
     await exited;
   }
-  await Promise.all([site?.dispose(), pausedSite?.dispose()]);
+  await Promise.all([
+    site?.dispose(),
+    pausedSite?.dispose(),
+    socialSite?.dispose(),
+  ]);
+  if (socialRoot !== undefined)
+    await rm(socialRoot, { recursive: true, force: true });
 });
 
 async function fetchPage(server, path, cookie) {
@@ -634,6 +697,77 @@ test('item 12: the shell passes axe at sm, md and lg, with the menu closed and o
           await context.close();
         }
       }
+    }
+  }
+});
+
+function footerOf(body) {
+  const footer = /<footer\b[\s\S]*?<\/footer>/u.exec(body);
+  assert.ok(footer, 'the page has the shell footer');
+  return footer[0];
+}
+
+test('the footer shows a self-hosted mark for each social and Trustpilot setting that is set, and only those', async () => {
+  const expected = [
+    [socialSettings.x, layoutCopy.socialLabels.x],
+    [socialSettings.tiktok, layoutCopy.socialLabels.tiktok],
+    [socialSettings.reddit, layoutCopy.socialLabels.reddit],
+    [trustpilotUrl, layoutCopy.socialLabels.trustpilot],
+  ];
+  for (const path of ['/', '/privacy']) {
+    const footer = footerOf(await fetchPage(socialSite, path));
+    const nav = new RegExp(
+      `<nav\\b[^>]*class="site-footer__social"[^>]*aria-label="${layoutCopy.socialNavLabel}"[^>]*>([\\s\\S]*?)</nav>`,
+      'u',
+    ).exec(footer);
+    assert.ok(nav, `${path}: the marks row renders`);
+    const links = [...nav[1].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gu)];
+    assert.deepEqual(
+      links.map(([, attributes]) => [
+        /\bhref="([^"]*)"/u.exec(attributes)?.[1],
+        /\baria-label="([^"]*)"/u.exec(attributes)?.[1],
+      ]),
+      expected,
+      path,
+    );
+    for (const [, , inner] of links) {
+      // An inline mark drawn in the text colour: nothing is fetched for it.
+      assert.match(
+        inner,
+        /^\s*<svg\b[^>]*aria-hidden="true"[^>]*>\s*<path\b[^>]*fill="currentColor"[^>]*><\/path>\s*<\/svg>\s*$/u,
+        path,
+      );
+      assert.doesNotMatch(inner, /<img\b|<use\b|\b(?:src|href)=/u, path);
+    }
+  }
+  // Unset, the row stays out.
+  assert.doesNotMatch(
+    footerOf(await fetchPage(site, '/')),
+    /site-footer__social/u,
+  );
+
+  for (const { name, width } of breakpoints) {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      const page = await context.newPage();
+      await stubTurnstileScript(page);
+      await page.goto(`http://host.docker.internal:${socialSite.port}/`);
+      await page.evaluate(() => globalThis.document.fonts.ready);
+      const row = page
+        .getByRole('contentinfo')
+        .getByRole('navigation', { name: layoutCopy.socialNavLabel });
+      for (const [href, label] of expected) {
+        const link = row.getByRole('link', { name: label, exact: true });
+        assert.equal(await link.getAttribute('href'), href, `${name} ${label}`);
+        assert.equal(await link.isVisible(), true, `${name} ${label}`);
+      }
+      assert.equal(await row.getByRole('link').count(), expected.length);
+      assert.deepEqual(await axeShell(page), [], `${name} with the marks set`);
+    } finally {
+      await context.close();
     }
   }
 });
