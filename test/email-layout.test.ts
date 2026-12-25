@@ -511,7 +511,11 @@ test('E7-01 the rendered layout and the chrome of every template carry no Valsta
     assert.ok(markup.includes(`>${emailCopy.wordmark}</td>`), template);
     assert.doesNotMatch(emailCopy.wordmark, valstara);
     assert.doesNotMatch(footerOf(markup), valstara, template);
-    assert.doesNotMatch(message.text.split('\n\n').at(-1) ?? '', valstara, template);
+    assert.doesNotMatch(
+      message.text.split('\n\n').at(-1) ?? '',
+      valstara,
+      template,
+    );
   }
 });
 
