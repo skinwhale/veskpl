@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { getCampaignSettings } from '../settings/index.ts';
 
 // E11.7-02: the founder command line (`npm run admin -- <command>`).
 //
@@ -11,8 +12,24 @@ import { fileURLToPath } from 'node:url';
 // code from a prompt on every run. Responses go to standard output; the
 // partners export (E11.7-06) streams its review CSV there for the founder to
 // redirect. Later tickets add their commands to `adminCommands`.
+//
+// E8-01: without ADMIN_API_ORIGIN, the origin is https:// followed by the
+// `site.canonicalHost` setting, read only when the default is needed (item
+// 10). The settings module reads config/campaign.json and nothing else.
 
-export const defaultAdminApiOrigin = 'https://valstara.com';
+/** The default API origin: https:// and the `site.canonicalHost` setting. */
+export function defaultAdminApiOrigin(): string {
+  return `https://${getCampaignSettings().site.canonicalHost}`;
+}
+
+function describedDefaultOrigin(): string {
+  try {
+    return defaultAdminApiOrigin();
+  } catch {
+    return 'https:// followed by the site.canonicalHost setting';
+  }
+}
+
 const requestTimeoutMilliseconds = 30_000;
 const authenticatorCode = /^\d{6}$/u;
 
@@ -91,7 +108,7 @@ function usageText(
     '',
     'The secret key is read from ADMIN_CREDENTIAL or asked for without echo.',
     'The authenticator code is asked for on every run.',
-    `The API origin is ADMIN_API_ORIGIN, or ${defaultAdminApiOrigin}.`,
+    `The API origin is ADMIN_API_ORIGIN, or ${describedDefaultOrigin()}.`,
   ].join('\n');
 }
 
@@ -114,27 +131,38 @@ function readReason(args: readonly string[]): {
   };
 }
 
+// E8-01 item 4: the referred member is named by SteamID64. The server checks
+// its format, so a malformed value is refused there with its message.
 function referralVoidCommand(operation: 'unvoid' | 'void'): AdminCommand {
+  const target = (args: readonly string[]): string => {
+    const { positional } = readReason(args);
+    if (
+      positional.length !== 1 ||
+      positional[0] === undefined ||
+      positional[0].startsWith('--')
+    ) {
+      throw usageError(
+        'Name the referred subscriber by the SteamID64 whose referral to change.',
+      );
+    }
+    return positional[0];
+  };
   return {
-    usage: `referrals ${operation} <subscriber-id> --reason "<why>"`,
+    usage: `referrals ${operation} <steam-id64> --reason "<why>"`,
     build(args) {
-      const { positional, reason } = readReason(args);
-      if (positional.length !== 1 || positional[0]?.startsWith('--')) {
-        throw usageError(
-          'Name the referred subscriber whose referral to change.',
-        );
-      }
+      const steamId64 = target(args);
+      const { reason } = readReason(args);
       return {
         method: 'POST',
         path: `/api/admin/referrals/${operation}`,
-        body: { subscriber_id: positional[0], reason },
+        body: { steam_id64: steamId64, reason },
       };
     },
-    describe(body) {
+    async complete(body, args) {
       const referral = record(body.referral);
       const referrer = record(body.referrer);
       return [
-        `Referral of ${String(referral.referred_id)} is now ${
+        `Referral of ${target(args)} is now ${
           referral.voided === true ? 'voided' : 'not voided'
         }.`,
         `Referrer ${String(referral.referrer_id)} has ${String(
@@ -145,6 +173,38 @@ function referralVoidCommand(operation: 'unvoid' | 'void'): AdminCommand {
     },
   };
 }
+
+// E8-01 item 2: one member by SteamID64 or by verified e-mail. The identifier
+// travels in the JSON body only, never in the URL.
+const memberCommands: Readonly<Record<string, AdminCommand>> = {
+  'members lookup': {
+    usage: 'members lookup <steam-id64|email>',
+    build(args) {
+      if (args.length !== 1 || args[0] === undefined || args[0].trim() === '') {
+        throw usageError('Name one member by SteamID64 or e-mail.');
+      }
+      const identifier = args[0].trim();
+      return {
+        method: 'POST',
+        path: '/api/admin/members/lookup',
+        body: /^\d+$/u.test(identifier)
+          ? { steam_id64: identifier }
+          : { email: identifier },
+      };
+    },
+    describe(body) {
+      if (body.member === null) return ['No member matches.'];
+      const member = record(body.member);
+      return [
+        `steam_id64: ${String(member.steam_id64)}`,
+        `status: ${String(member.status)}`,
+        `email: ${
+          typeof member.email === 'string' ? member.email : 'no verified e-mail'
+        }`,
+      ];
+    },
+  },
+};
 
 /**
  * Splits `args` into positional values and `--options`. Value options take
@@ -308,8 +368,12 @@ const partnerCommands: Readonly<Record<string, AdminCommand>> = {
         const kinds = Array.isArray(referral.flag_kinds)
           ? referral.flag_kinds.join(', ')
           : '';
+        const steamId64 =
+          typeof referral.referred_steam_id64 === 'string'
+            ? referral.referred_steam_id64
+            : 'no SteamID64';
         lines.push(
-          `flagged: ${String(referral.referred_id)} ${String(referral.state)}${
+          `flagged: ${steamId64} ${String(referral.state)}${
             referral.voided === true ? ' voided' : ''
           } (${kinds})`,
         );
@@ -581,6 +645,7 @@ const reportCommands: Readonly<Record<string, AdminCommand>> = {
 export const adminCommands: AdminCommandSet = {
   'referrals void': referralVoidCommand('void'),
   'referrals unvoid': referralVoidCommand('unvoid'),
+  ...memberCommands,
   ...partnerCommands,
   ...reportCommands,
 };
@@ -595,7 +660,14 @@ const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** The API origin, refused unless it is HTTPS or plain HTTP on loopback. */
 export function adminApiOrigin(environment: AdminCommandEnvironment): URL {
-  const raw = environment.ADMIN_API_ORIGIN ?? defaultAdminApiOrigin;
+  let raw: string;
+  try {
+    raw = environment.ADMIN_API_ORIGIN ?? defaultAdminApiOrigin();
+  } catch {
+    throw new AdminCommandError(
+      'ADMIN_API_ORIGIN is not set, and the site.canonicalHost setting could not be read.',
+    );
+  }
   let origin: URL;
   try {
     origin = new URL(raw);
@@ -680,7 +752,7 @@ export async function runAdminCommand(
         ...(adminRequest.method === 'POST'
           ? { 'Content-Type': 'application/json' }
           : {}),
-        'X-Valstara-TOTP': code,
+        'X-Velskins-TOTP': code,
       },
       ...(adminRequest.method === 'POST'
         ? { body: JSON.stringify(adminRequest.body) }

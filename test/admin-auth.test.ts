@@ -33,7 +33,7 @@ function authenticatedRequest(
   return new Request(`https://valstara.test${pathname}`, {
     headers: {
       Authorization: `Bearer ${credential}`,
-      'X-Valstara-TOTP': generateTotp(totpSecret, at),
+      'X-Velskins-TOTP': generateTotp(totpSecret, at),
     },
   });
 }
@@ -71,7 +71,7 @@ test('E5-03a requires both the operator credential and a current TOTP', () => {
       new Request('https://valstara.test/api/admin/__protected-probe', {
         headers: {
           Authorization: 'Bearer wrong-credential',
-          'X-Valstara-TOTP': generateTotp(totpSecret, instant),
+          'X-Velskins-TOTP': generateTotp(totpSecret, instant),
         },
       }),
     ),
@@ -117,7 +117,7 @@ test('E5-03a middleware fails closed and exposes no credential, TOTP, token, or 
     {
       headers: {
         Authorization: `Bearer ${credential}`,
-        'X-Valstara-TOTP': '000000',
+        'X-Velskins-TOTP': '000000',
       },
     },
   );

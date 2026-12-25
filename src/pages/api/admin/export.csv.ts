@@ -26,7 +26,7 @@ export function createAdminExportRoute(service: AdminExportService): APIRoute {
       return new Response(body, {
         headers: {
           'Cache-Control': 'no-store',
-          'Content-Disposition': 'attachment; filename="valstara-waitlist.csv"',
+          'Content-Disposition': 'attachment; filename="velskins-waitlist.csv"',
           'Content-Type': 'text/csv; charset=utf-8',
           'X-Content-Type-Options': 'nosniff',
         },

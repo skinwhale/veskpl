@@ -2,6 +2,7 @@ import { createAuditService } from '../audit/service.ts';
 import { redactAuditDetail } from '../audit/redact-detail.ts';
 import type { AuditDetail } from '../audit/types.ts';
 import { createGiveawayDrawRepository } from '../db/giveaway-draw.ts';
+import { createMemberLookupRepository } from '../db/member-lookup.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { createReferralRepository } from '../db/referral.ts';
 import {
@@ -287,4 +288,16 @@ export function createReferralVoidService(
     unvoidReferral: (referredId, reason, actor) =>
       change('unvoid', referredId, reason, actor),
   };
+}
+
+/**
+ * E8-01 item 4: the referred subscriber's id for the SteamID64 the void and
+ * unvoid routes take, or null when no member has it.
+ */
+export function createReferredSteamId64Resolver(
+  database: DatabasePool,
+): (steamId64: string) => Promise<string | null> {
+  const members = createMemberLookupRepository(database);
+  return async (steamId64) =>
+    (await members.findBySteamId64(steamId64))?.id ?? null;
 }

@@ -4,7 +4,11 @@ import { defineMiddleware } from 'astro:middleware';
 
 import { securityCopy } from './copy/security.ts';
 import { createAdminAuthenticator } from './server/admin-auth/authenticate.ts';
-import { createAdminAuthMiddleware } from './server/admin-auth/middleware.ts';
+import {
+  createAdminAuthMiddleware,
+  type AdminAuthMiddleware,
+} from './server/admin-auth/middleware.ts';
+import { adminWriteLimiter } from './server/admin-auth/write-limit-runtime.ts';
 import { serveRender } from './server/cache/render-runtime.ts';
 import { getConfig, getRelease } from './server/config.ts';
 import { withReleaseHeader } from './server/release-header.ts';
@@ -12,14 +16,22 @@ import { hasSessionCookie } from './server/session/cookie.ts';
 import { resolveRenderSession } from './server/session/runtime.ts';
 import { ensureMaintenanceWatchdog } from './server/subscriber/heartbeat-runtime.ts';
 
-let middleware: ReturnType<typeof createAdminAuthMiddleware> | undefined;
+type RequestContext = Parameters<MiddlewareHandler>[0];
+
+let middleware: AdminAuthMiddleware<RequestContext> | undefined;
 let release: string | null | undefined;
 
-function configuredMiddleware(): ReturnType<typeof createAdminAuthMiddleware> {
+function configuredMiddleware(): AdminAuthMiddleware<RequestContext> {
   if (middleware === undefined) {
     const configuration = getConfig().adminAuth;
-    middleware = createAdminAuthMiddleware(
+    // E8-01 item 5: admin writes are limited per hashed IP prefix before the
+    // credential check; reading the address may throw, which answers 503.
+    middleware = createAdminAuthMiddleware<RequestContext>(
       createAdminAuthenticator(configuration),
+      {
+        limiter: adminWriteLimiter,
+        clientAddress: (context) => context.clientAddress,
+      },
     );
   }
   return middleware;

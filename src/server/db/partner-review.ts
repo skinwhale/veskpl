@@ -95,6 +95,8 @@ export interface PartnerReferralSummary {
 
 export interface PartnerFlaggedReferral {
   readonly referred_id: string;
+  /** E8-01 item 4: the referred member's SteamID64, or null without one. */
+  readonly referred_steam_id64: string | null;
   readonly state: string;
   readonly voided: boolean;
   readonly flag_kinds: string[];
@@ -332,13 +334,16 @@ export function createPartnerReviewRepository(
       return database.list<PartnerFlaggedReferral>(
         {
           text: `
-            SELECT e.referred_id, e.state, e.voided_at IS NOT NULL AS voided,
+            SELECT e.referred_id, friend.steam_id64::text AS referred_steam_id64,
+              e.state, e.voided_at IS NOT NULL AS voided,
               array_agg(DISTINCT f.kind ORDER BY f.kind) AS flag_kinds
             FROM referral_edge e
             JOIN fraud_flag f
               ON f.subscriber_id = e.referred_id AND f.state = 'open'
+            LEFT JOIN subscriber friend ON friend.id = e.referred_id
             WHERE e.referrer_id = $1
-            GROUP BY e.id, e.referred_id, e.state, e.voided_at, e.created_at
+            GROUP BY e.id, e.referred_id, friend.steam_id64, e.state, e.voided_at,
+              e.created_at
             ORDER BY e.created_at, e.id
           `,
           values: [subscriberId],

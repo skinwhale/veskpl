@@ -13,6 +13,8 @@ export interface AdminExportRow {
   readonly marketing_consent_at: Date | null;
   readonly marketing_consent_version: string | null;
   readonly marketing_consent_source: string | null;
+  /** E8-01 item 3: the member's own SteamID64, read as text. */
+  readonly steam_id64: string;
 }
 
 export interface AdminExportSnapshot {
@@ -84,7 +86,7 @@ function exportPage(
       text: `SELECT s.id, s.email, s.email_normalised,
           s.referral_code, s.confirmed_referrals,
           s.source, s.marketing_consent_at, s.marketing_consent_version,
-          s.marketing_consent_source
+          s.marketing_consent_source, s.steam_id64::text AS steam_id64
         FROM subscriber s
         WHERE ${isVerifiedMember('s')}
           AND ($1::uuid IS NULL OR s.id > $1::uuid)

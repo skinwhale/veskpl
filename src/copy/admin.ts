@@ -6,13 +6,21 @@ export const adminCopy = {
   healthUnavailable: 'The health view is temporarily unavailable.',
   // E11.7-02: voiding and un-voiding a referral.
   referralVoidInvalid:
-    'Send a subscriber id and a reason: one line of 1 to 200 characters, with no email or IP address.',
+    'Send the referred member’s SteamID64 (17 digits) and a reason: one line of 1 to 200 characters, with no email or IP address.',
   referralNotFound: 'No referral exists for that subscriber.',
   referralAlreadyVoided: 'That referral is already voided.',
   referralNotVoided: 'That referral is not voided.',
   referralNotChangeable:
     'That referral cannot be changed: it was rejected, or its referrer is disqualified, being erased or erased.',
   referralVoidUnavailable: 'The referral command is temporarily unavailable.',
+  // E8-01: the member lookup and the admin write limit.
+  memberLookupInvalid:
+    'Send exactly one of steam_id64 (17 digits) or email (a valid address).',
+  memberLookupUnavailable: 'The member lookup is temporarily unavailable.',
+  writeRateLimited:
+    'Too many admin requests from this network. Try again later.',
+  writeLimitUnavailable:
+    'Admin requests that change or look up data are temporarily unavailable.',
   // E11.7-06: the partner review, contract and lifecycle commands.
   partnerInput: {
     partnerId: 'Name the partner by its id.',

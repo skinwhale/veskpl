@@ -17,7 +17,7 @@ const adminTotpSecret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 export function fixtureAdminHeaders(instant) {
   return {
     Authorization: `Bearer ${adminCredential}`,
-    'X-Valstara-TOTP': generateTotp(adminTotpSecret, instant),
+    'X-Velskins-TOTP': generateTotp(adminTotpSecret, instant),
   };
 }
 export const projectRoot = fileURLToPath(new URL('../..', import.meta.url));

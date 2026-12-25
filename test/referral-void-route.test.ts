@@ -15,6 +15,11 @@ import {
 } from '../src/server/referral/void.ts';
 
 const referredId = '6f1c2d3e-4a5b-4c6d-8e7f-0123456789ab';
+const referredSteamId64 = '76561198000801001';
+// E8-01 item 13: the routes resolve the SteamID64 to the referred subscriber;
+// this stub maps the test's SteamID64 to referredId and any other to no member.
+const resolveReferred = async (steamId64: string) =>
+  steamId64 === referredSteamId64 ? referredId : null;
 const result: ReferralVoidResult = {
   edgeId: '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
   referredId,
@@ -58,15 +63,16 @@ function service(
 }
 
 const body = JSON.stringify({
-  subscriber_id: referredId,
+  steam_id64: referredSteamId64,
   reason: 'Bulk signups',
 });
 
 test('the void route passes the authenticated actor and shapes the result', async () => {
   const calls: unknown[][] = [];
-  const response = await createVoidReferralRoute(service(result, calls))(
-    context(body),
-  );
+  const response = await createVoidReferralRoute(
+    service(result, calls),
+    resolveReferred,
+  )(context(body));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(calls, [[referredId, 'Bulk signups', 'admin.operator']]);
@@ -90,14 +96,21 @@ test('the routes refuse a malformed body, a missing reason and extra fields befo
   for (const malformed of [
     'not json',
     '[]',
-    JSON.stringify({ subscriber_id: referredId }),
-    JSON.stringify({ subscriber_id: referredId, reason: 3 }),
+    JSON.stringify({ steam_id64: referredSteamId64 }),
+    JSON.stringify({ steam_id64: referredSteamId64, reason: 3 }),
     JSON.stringify({ reason: 'Bulk signups' }),
-    JSON.stringify({ subscriber_id: referredId, reason: 'x', actor: 'me' }),
+    JSON.stringify({
+      steam_id64: referredSteamId64,
+      reason: 'x',
+      actor: 'me',
+    }),
   ]) {
     for (const route of [createVoidReferralRoute, createUnvoidReferralRoute]) {
       const calls: unknown[][] = [];
-      const response = await route(service(result, calls))(context(malformed));
+      const response = await route(
+        service(result, calls),
+        resolveReferred,
+      )(context(malformed));
       assert.equal(response.status, 400, malformed);
       assert.deepEqual(await response.json(), {
         error: {
@@ -156,9 +169,10 @@ test('the routes map every service outcome to the closed code set, with no detai
     ],
   ];
   for (const [error, status, code, message] of cases) {
-    const response = await createUnvoidReferralRoute(service(error))(
-      context(body),
-    );
+    const response = await createUnvoidReferralRoute(
+      service(error),
+      resolveReferred,
+    )(context(body));
     assert.equal(response.status, status, error.message);
     const text = await response.text();
     assert.deepEqual(JSON.parse(text), { error: { code, message } });
@@ -171,7 +185,10 @@ test('a route reached without the authenticated actor fails closed', async () =>
   const calls: unknown[][] = [];
   await assert.rejects(
     async () =>
-      createVoidReferralRoute(service(result, calls))(context(body, null)),
+      createVoidReferralRoute(
+        service(result, calls),
+        resolveReferred,
+      )(context(body, null)),
     /Authenticated admin actor is required/u,
   );
   assert.equal(calls.length, 0);

@@ -360,7 +360,7 @@ async function streamExport() {
       signal: globalThis.AbortSignal.timeout(60_000),
       headers: {
         Authorization: `Bearer ${adminCredential}`,
-        'X-Valstara-Totp': generateTotp(adminTotpSecret, new Date()),
+        'X-Velskins-Totp': generateTotp(adminTotpSecret, new Date()),
       },
     },
   );
@@ -396,7 +396,7 @@ async function warmConnections() {
     signal: globalThis.AbortSignal.timeout(60_000),
     headers: {
       Authorization: `Bearer ${adminCredential}`,
-      'X-Valstara-Totp': generateTotp(adminTotpSecret, new Date()),
+      'X-Velskins-Totp': generateTotp(adminTotpSecret, new Date()),
     },
   });
   assert.equal(preflight.status, 200, 'export preflight must connect');
@@ -424,7 +424,7 @@ async function warmConnections() {
       signal: globalThis.AbortSignal.timeout(60_000),
       headers: {
         Authorization: `Bearer ${adminCredential}`,
-        'X-Valstara-Totp': generateTotp(adminTotpSecret, new Date()),
+        'X-Velskins-Totp': generateTotp(adminTotpSecret, new Date()),
       },
     });
     if (response.status === 200) {
