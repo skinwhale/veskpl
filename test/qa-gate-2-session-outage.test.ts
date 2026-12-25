@@ -147,7 +147,6 @@ test(
         body: new URLSearchParams({
           csrf: 'any-csrf',
           email: 'person@example.test',
-          turnstile_token: 'valid-token',
         }),
       });
       assert.equal(response.status, 503, operation);
