@@ -14,7 +14,6 @@ export const emailTemplates = {
   verification_test: () => emailCopy.verify,
   verification_reminder: () => emailCopy.reminder,
   welcome: () => emailCopy.welcome,
-  status_link: () => emailCopy.statusLink,
   giveaway_entry_receipt: () => emailCopy.receipt,
   giveaway_winner: () => emailCopy.winner,
   weekly_campaign_update: () => emailCopy.weekly,

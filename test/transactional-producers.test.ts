@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import fc from 'fast-check';
 
+import { emailCopy } from '../src/copy/email.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
@@ -314,7 +315,15 @@ test('verification queues welcome once and renders shared status with member das
         rendered.message.text.includes(`${field.label}: ${field.value}`),
       );
     }
-    assert.ok(rendered.message.text.includes('/me?t='));
+    assert.ok(!rendered.message.text.includes('/me?t='));
+    assert.ok(
+      rendered.message.text.includes(
+        `${emailCopy.status}: http://localhost:4321/me`,
+      ),
+    );
+    // referral.enabled at its default (off): no referral link.
+    assert.ok(!rendered.message.text.includes(status.referralLink));
+    assert.ok(!rendered.message.text.includes(emailCopy.referral));
   } finally {
     await f.close();
   }

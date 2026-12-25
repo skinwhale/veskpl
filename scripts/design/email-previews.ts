@@ -32,7 +32,6 @@ const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   verification_test: { token_id: 'verify-id' },
   verification_reminder: { token_id: 'verify-id' },
   welcome: { status_token_id: 'status-id' },
-  status_link: { token_id: 'status-id' },
   giveaway_entry_receipt: {
     status_token_id: 'status-id',
     rules_version: previewRulesVersion,
@@ -82,6 +81,15 @@ export function emailPreviewRenderers(
             deadline: new Date('2027-09-15T09:00:00.000Z'),
             rulesVersion: previewRulesVersion,
           };
+        },
+        async referralEnabled() {
+          return true;
+        },
+        async giveawayOpen() {
+          return false;
+        },
+        async socialEntries() {
+          return false;
         },
       },
     }),

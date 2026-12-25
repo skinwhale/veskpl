@@ -65,7 +65,7 @@ test('every template reaches every seed recipient through its own sending domain
     report: (send) => reported.push(send.template),
   });
 
-  assert.equal(previews.length >= 18, true);
+  assert.equal(previews.length >= 17, true);
   assert.equal(sent.length, previews.length * recipients.length);
   assert.equal(reported.length, sent.length);
   for (const { template, message } of previews) {

@@ -69,6 +69,7 @@ export function copyIssues(text) {
 // months, and the product and platform names partner copy uses.
 const properNouns = new Set([
   'Valstara',
+  'Velskins',
   'I',
   'TikTok',
   'YouTube',

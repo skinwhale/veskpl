@@ -1,6 +1,10 @@
 import { emailCopy } from '../../copy/email.ts';
 import type { ReferralStatus } from '../referral/status.ts';
 import { presentReferralStatus } from '../referral/status-presentation.ts';
+import {
+  getCampaignSettings,
+  type CampaignSettings,
+} from '../settings/index.ts';
 
 import {
   renderEmailDocument,
@@ -18,12 +22,25 @@ export interface TransactionalTemplateData {
     awardId: string,
     statusTokenId: string,
   ): Promise<{ readonly deadline: Date; readonly rulesVersion: string }>;
+  /** `referral.enabled`, read at render time (E7-02 item 6). */
+  referralEnabled(): Promise<boolean>;
+  /** `giveaway.open`, read at render time (E7-02 item 5). */
+  giveawayOpen(): Promise<boolean>;
+  /**
+   * `giveaway.social_entries`, read at render time; off while E4-08 has not
+   * registered the flag (E7-02 item 9).
+   */
+  socialEntries(): Promise<boolean>;
 }
+
+export type Giveaway1Settings = CampaignSettings['campaign']['giveaway1'];
 
 export interface TransactionalTemplateDependencies {
   readonly baseUrl: string;
   readonly sendingDomain: string;
   readonly data: TransactionalTemplateData;
+  /** Giveaway 1's settings; defaults to `campaign.giveaway1`. */
+  readonly giveaway1?: () => Giveaway1Settings;
 }
 
 function reference(
@@ -55,6 +72,60 @@ function verifyLink(baseUrl: string, token: string): string {
   const target = new URL('/verify', baseUrl);
   target.searchParams.set('token', token);
   return target.toString();
+}
+
+function plainLink(baseUrl: string, path: string): string {
+  return new URL(path, baseUrl).toString();
+}
+
+const drawDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+const drawTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * The welcome's how-entries block (E7-02 item 5): shown only while
+ * `giveaway.open` is on and the prize and draw date are set; otherwise
+ * absent, so no entry value is stated.
+ */
+async function giveawayBlock(
+  data: TransactionalTemplateData,
+  settings: Giveaway1Settings,
+  baseUrl: string,
+): Promise<EmailDocument['note']> {
+  const { prizeName, drawAt, entries } = settings;
+  if (prizeName === null || drawAt === null) {
+    return undefined;
+  }
+  if (!(await data.giveawayOpen())) return undefined;
+  const copy = emailCopy.welcome.giveaway;
+  const social = await data.socialEntries();
+  const at = new Date(drawAt);
+  return {
+    paragraphs: [
+      copy.heading(
+        prizeName,
+        copy.drawWhen(drawDate.format(at), drawTime.format(at)),
+      ),
+      copy.howToEnter,
+      copy.join(entries.join),
+      copy.referral(entries.referralPerFriend, entries.referralMax),
+      ...(social
+        ? [copy.xShare(entries.xShare), copy.discordJoin(entries.discordJoin)]
+        : []),
+      copy.cap(entries.cap),
+      copy.eligibility,
+    ],
+    links: [{ label: copy.rules, url: plainLink(baseUrl, '/giveaway/rules') }],
+  };
 }
 
 function rulesLink(baseUrl: string, version: string): string {
@@ -122,13 +193,21 @@ export function createTransactionalRenderers(
   };
   const welcome: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl }) {
+    async render({ email, payload, unsubscribePageUrl }) {
       const labels = emailCopy;
       const copy = emailTemplates.welcome();
       const statusTokenId = reference(payload, 'status_token_id');
-      const [status, statusToken] = await Promise.all([
+      const [status, referralEnabled, note] = await Promise.all([
         dependencies.data.referralStatus(statusTokenId),
-        token(statusTokenId),
+        dependencies.data.referralEnabled(),
+        giveawayBlock(
+          dependencies.data,
+          (
+            dependencies.giveaway1 ??
+            (() => getCampaignSettings().campaign.giveaway1)
+          )(),
+          base.origin,
+        ),
       ]);
       const view = presentReferralStatus(status);
       return render(
@@ -137,28 +216,15 @@ export function createTransactionalRenderers(
           preheader: copy.preheader,
           paragraphs: [copy.firstLine, copy.body],
           facts: view.fields.map(({ label, value }) => `${label}: ${value}`),
+          ...(note === undefined ? {} : { note }),
+          // E7-02 item 6: the button is always the plain, tokenless /me; the
+          // referral link follows only while `referral.enabled` is on.
           links: [
-            link(labels.status, statusLink(base.origin, statusToken)),
-            link(labels.referral, status.referralLink),
+            link(labels.status, plainLink(base.origin, '/me')),
+            ...(referralEnabled
+              ? [link(labels.referral, status.referralLink)]
+              : []),
           ],
-        },
-        email,
-        unsubscribePageUrl,
-      );
-    },
-  };
-  const status: TemplateRenderer = {
-    kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl }) {
-      const labels = emailCopy;
-      const copy = emailTemplates.status_link();
-      const statusToken = await token(reference(payload, 'token_id'));
-      return render(
-        {
-          subject: copy.subject,
-          preheader: copy.preheader,
-          paragraphs: [copy.firstLine, copy.body],
-          links: [link(labels.status, statusLink(base.origin, statusToken))],
         },
         email,
         unsubscribePageUrl,
@@ -225,7 +291,6 @@ export function createTransactionalRenderers(
     ['verification_test', verification],
     ['verification_reminder', reminder],
     ['welcome', welcome],
-    ['status_link', status],
     ['giveaway_entry_receipt', receipt],
     ['giveaway_winner', winner],
   ]);

@@ -53,7 +53,7 @@
 | 31 | E5-12 | FAQ | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 32 | E5-14 | Member page `/me` | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 33 | E5-16 | Rules, legal placeholder, error, verify and unsubscribe pages | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 34 | E7-02 | Verification, reminder and welcome e-mails | Epic E7 — E-mails | todo | auto |
+| 34 | E7-02 | Verification, reminder and welcome e-mails | Epic E7 — E-mails | done | auto |
 | 35 | E7-03 | The weekly campaign update | Epic E7 — E-mails | todo | auto |
 | 36 | E7-04 | The launch announcement e-mail | Epic E7 — E-mails | todo | auto |
 | 37 | E8-01 | Admin for members, referrals and exports | Epic E8 — Admin | todo | auto |
