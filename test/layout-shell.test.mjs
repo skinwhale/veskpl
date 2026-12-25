@@ -323,8 +323,9 @@ test('item 2: "Signed in" shows only on / and /me with a session; every other pa
 
 function assertOwnField(body, query, where) {
   const fields = referralFields(body);
-  // The header's two forms and the join block's two.
-  assert.equal(fields.length, 4, where);
+  // The header's two forms, the hero's (E5-02 founder decision 2) and the
+  // join block's two.
+  assert.equal(fields.length, 5, where);
   assert.equal(new Set(fields).size, 1, `${where}: one identical field`);
   assert.deepEqual(
     referralFields(headerOf(body)),

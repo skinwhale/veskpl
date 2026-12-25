@@ -1,8 +1,8 @@
 ---
 import Container from '../components/container.astro';
-import Icon from '../components/icon.astro';
 import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
+import Hero from '../components/landing/hero.astro';
 import StepsSection from '../components/landing/steps-section.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
 import { landingCopy } from '../copy/landing.ts';
@@ -36,6 +36,7 @@ import {
   referralPrefill,
 } from '../server/referral/capture.ts';
 import { createReferralRepository } from '../server/db/referral.ts';
+import { getComparisonEngine } from '../server/comparison/index.ts';
 import { referralLandingUrl } from '../server/referral/status.ts';
 
 const flags = await getFlagService().list();
@@ -118,8 +119,11 @@ const joinProps = {
     : {}),
 } as const;
 const flagGeneration = landingFlagGeneration(flags);
-// The one signed field the page renders: the join block's Steam forms and
-// the header's carry it (E5-01, founder decisions 2026-12-25 items 3 and 9).
+// The hero's receipt: the engine's figures at the default price (E4-11).
+const keep = await getComparisonEngine().atPrice();
+// The one signed field the page renders: the join block's Steam forms, the
+// header's and the hero's carry it (E5-01, founder decisions 2026-12-25
+// items 3 and 9; E5-02 founder decision 2).
 const referralField = state === 'signed-out' ? signedReferralCapture : null;
 if (!sessionBearing && !Astro.url.searchParams.has('join')) {
   // The origin render cache (G7-1-I4) substitutes each request's own signed
@@ -149,48 +153,25 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
   {referralField}
 >
   <div class="landing">
-    <section id="join" class="landing-hero" aria-labelledby="landing-title">
-      {
-        /*
-          The hero's ambient light (2026-12-08): four soft shapes in the
-          brand's coral and midnight drifting slowly behind the content, so
-          the first screen is not flat. Decorative; still under reduced
-          motion. Each drifts once and rests within five seconds, so no
-          motion runs on without a pause control (design rule 12, WCAG
-          2.2.2).
-        */
-      }
-      <div class="landing-hero__ambient" aria-hidden="true">
-        <span class="landing-hero__light landing-hero__light--one"></span>
-        <span class="landing-hero__light landing-hero__light--two"></span>
-        <span class="landing-hero__light landing-hero__light--three"></span>
-        <span class="landing-hero__light landing-hero__light--four"></span>
-      </div>
-      <Container class="landing-hero__container">
-        <div class="landing-hero__copy">
-          {
-            /*
-            The centred hero and its first-paint entrance, on E11.5-11i's
-            data-enter rules: the H1 (0), the note (2), then the
-            form (3). The H1 and the form only rise, so they are visible and
-            usable from first paint.
-          */
-          }
-          <h1 id="landing-title" data-enter="shift" style="--enter-index: 0">
-            {landingCopy.hero.headingWithoutOffers}
-          </h1>
-          {
-            !emailStepPaused && (
-              <p class="landing-hero__note" data-enter style="--enter-index: 2">
-                <Icon name="check-circle" size="sm" />
-                <span>{heroNote}</span>
-              </p>
-            )
-          }
-          <JoinBlock {...joinProps} {...error === undefined ? {} : { error }} />
-        </div>
+    <Hero
+      {state}
+      steamSignIn={enabled('auth.steam')}
+      {referralField}
+      comparison={keep}
+    />
+
+    {
+      /*
+        The join block after the hero (E5-02 founder decision 1): the hero's
+        "Join the waitlist", the header's Join and every other #join link
+        land here. E5-04 moves it, with its anchor, into How joining works.
+      */
+    }
+    <div id="join" class="landing-join">
+      <Container class="landing-join__container">
+        <JoinBlock {...joinProps} {...error === undefined ? {} : { error }} />
       </Container>
-    </section>
+    </div>
 
     <StepsSection {referralEnabled} />
 
@@ -238,206 +219,36 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     line-height: var(--leading-3);
   }
   /*
-    The centred hero on the redesign container (at most 1280px, 24px gutters).
-    The H1, the note and the form stand centred in one column.
+    The join block's place after the hero (E5-02 founder decisions 1 and 6):
+    nothing above the block, and design spec §3.3's section rhythm as its top
+    padding (48px below 768px, 64px from 768px, 96px from `lg`; 640px is not
+    a registered media-query breakpoint, `scripts/ci/literal-values.mjs`). The block is at
+    most 560px wide and centred. The div is the block's stacking context at
+    the dock's layer, so the sticky bar of the island paints above the later
+    sections.
   */
-  .landing-hero {
+  .landing-join {
     --container-max: var(--redesign-container-max);
     --gutter: var(--space-3);
     --gutter-wide: var(--space-3);
 
     position: relative;
-    /* The hero is its own stacking context, and the signup island's mobile
-       dock is fixed inside it: at the dock's layer the whole hero paints
-       above the later sections, so no positioned card, title or progress bar
-       below crosses the dock. The hero clips its own overflow, so nothing
-       else of it can cover those sections. */
     z-index: var(--layer-dock);
     isolation: isolate;
-    display: flex;
-    flex-direction: column;
-    overflow: clip;
-    padding-block: var(--space-3);
-    text-align: center;
+    padding-block-start: var(--space-6);
   }
-  /*
-    The ambient light: each shape a soft radial glow fading to nothing,
-    sized and placed in proportion to the hero, under the content.
-  */
-  .landing-hero__ambient {
-    position: absolute;
-    inset: var(--space-0);
-    overflow: clip;
-    pointer-events: none;
-  }
-  /* The content paints over the light, which comes first. */
-  .landing-hero > :global(.container) {
-    position: relative;
-  }
-  .landing-hero__light {
-    position: absolute;
-    aspect-ratio: 1;
-    border-radius: var(--radius-pill);
-  }
-  .landing-hero__light--one {
-    inset-block-start: calc(12% * -1);
-    inset-inline-start: calc(14% * -1);
-    inline-size: max(55%, calc(var(--space-10) * 5));
-    background-image: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--ash-500) 26%, transparent),
-      transparent
-    );
-  }
-  .landing-hero__light--two {
-    inset-block-start: calc(6% * -1);
-    inset-inline-end: calc(16% * -1);
-    inline-size: max(50%, calc(var(--space-10) * 4));
-    background-image: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--ink-900) 14%, transparent),
-      transparent
-    );
-  }
-  .landing-hero__light--three {
-    inset-block-start: calc(34%);
-    inset-inline-start: calc(24%);
-    inline-size: max(52%, calc(var(--space-10) * 5));
-    background-image: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--ash-500) 12%, transparent),
-      transparent
-    );
-  }
-  .landing-hero__light--four {
-    inset-block-end: calc(10% * -1);
-    inset-inline-end: calc(2%);
-    inline-size: max(34%, calc(var(--space-10) * 3));
-    background-image: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--ash-500) 20%, transparent),
-      transparent
-    );
-  }
-  /*
-    Each shape drifts once to its own point and rests there, each over its
-    own share of --duration-drift (at most five seconds), so the four never
-    move in step and nothing loops. Only transforms run.
-  */
-  @media (prefers-reduced-motion: no-preference) {
-    .landing-hero__light {
-      animation-name: landing-hero-drift;
-      animation-duration: var(--duration-drift);
-      animation-timing-function: var(--ease-drift);
-      animation-fill-mode: forwards;
-    }
-    .landing-hero__light--one {
-      --drift-x: var(--drift-distance);
-      --drift-y: calc(var(--drift-distance) * 0.75);
-      --drift-scale: 1.12;
-    }
-    .landing-hero__light--two {
-      --drift-x: calc(var(--drift-distance) * -1.25);
-      --drift-y: var(--drift-distance);
-      --drift-scale: 0.9;
-      animation-duration: calc(var(--duration-drift) * 0.9);
-    }
-    .landing-hero__light--three {
-      --drift-x: calc(var(--drift-distance) * -1.5);
-      --drift-y: calc(var(--drift-distance) * -0.75);
-      --drift-scale: 1.18;
-      animation-duration: calc(var(--duration-drift) * 0.8);
-    }
-    .landing-hero__light--four {
-      --drift-x: calc(var(--drift-distance) * -1);
-      --drift-y: calc(var(--drift-distance) * -1.25);
-      --drift-scale: 1.1;
-      animation-duration: calc(var(--duration-drift) * 0.7);
-    }
-  }
-  @keyframes landing-hero-drift {
-    to {
-      translate: var(--drift-x) var(--drift-y);
-      scale: var(--drift-scale);
-    }
-  }
-  .landing-hero > :global(.container) {
-    flex: 1 1 auto;
-  }
-  .landing-hero :global(.landing-hero__container) {
-    display: flex;
-    flex-direction: column;
-  }
-  .landing-hero__copy {
+  .landing-join :global(.landing-join__container) {
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 0;
   }
-  .landing-hero h1,
-  .landing-hero :global(p) {
+  .landing-join :global(velskins-join-block) {
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-10) * 7);
+  }
+  /* The block's paragraphs keep the spacing they had in the hero. */
+  .landing-join :global(p) {
     margin-block-end: var(--space-0);
-  }
-  /*
-    The display line height is tighter than the face's content area, so the
-    last line's descenders reach about a tenth of the size below the line
-    box; the H1's own bottom padding holds them, so its text never overflows
-    its box.
-  */
-  /*
-    The hero's vertical rhythm (founder, 2026-12-04): each step down the
-    column, title, note and form, has room of its own, and the
-    widths from 48rem take the larger steps.
-  */
-  .landing-hero h1 {
-    margin-block-start: var(--space-2);
-    padding-block-end: calc(var(--text-display-1) / 10);
-    font-size: var(--text-display-1);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-display-1);
-    letter-spacing: var(--tracking-display);
-    text-wrap: balance;
-  }
-  /* The form, or the paused panel in its place, at most 560px wide. */
-  .landing-hero :global(velskins-join-block) {
-    inline-size: 100%;
-    max-inline-size: calc(var(--space-10) * 7);
-    margin-block-start: var(--space-2);
-  }
-  /*
-    The note and the field hint render at their exact scaled size,
-    not a hinted whole-pixel one, so these centred lines keep their place
-    when the web font swaps in (D-108).
-  */
-  /*
-    The note reads as the form's own label (founder, 2026-12-08): it takes
-    the form's width and starts on the email field's left edge, the check
-    first, 8px above the field, so it belongs to the field and not to the
-    centred lines above it.
-  */
-  .landing-hero .landing-hero__note {
-    box-sizing: border-box;
-    display: flex;
-    gap: var(--space-1);
-    align-items: center;
-    inline-size: 100%;
-    max-inline-size: calc(var(--space-10) * 7);
-    margin-block-start: var(--space-4);
-    color: var(--ash-300);
-    font-size: var(--step-1);
-    font-weight: var(--weight-medium);
-    line-height: var(--leading-1);
-    text-align: start;
-    text-rendering: geometricPrecision;
-  }
-
-  .landing-hero__note :global(.icon) {
-    flex: none;
-    color: var(--ash-300);
-  }
-
-  .landing-hero .landing-hero__note + :global(velskins-join-block) {
-    margin-block-start: var(--space-1);
   }
   /*
     The paused panel (state 17, Hero.dc.html, E11.5-11m) is the signup
@@ -483,7 +294,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     line-height: var(--leading-4);
     letter-spacing: var(--tracking-display);
   }
-  .landing-hero :global(.landing-paused p) {
+  .landing-join :global(.landing-paused p) {
     max-inline-size: calc(var(--space-8) * 8);
     margin: var(--space-1-5) var(--space-0) var(--space-0);
     color: var(--ash-300);
@@ -492,14 +303,16 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     line-height: var(--leading-2);
   }
   @media (min-width: 48rem) {
-    .landing-hero h1 {
-      margin-block-start: var(--space-4);
-    }
-    .landing-hero .landing-hero__note {
-      margin-block-start: var(--space-5);
+    .landing-join {
+      padding-block-start: var(--space-8);
     }
     :global(.landing-paused) {
       padding: var(--space-4);
+    }
+  }
+  @media (min-width: 64rem) {
+    .landing-join {
+      padding-block-start: calc(var(--space-6) * 2);
     }
   }
 </style>

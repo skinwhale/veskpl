@@ -1,0 +1,336 @@
+---
+import Button from '../button.astro';
+import Container from '../container.astro';
+import Icon from '../icon.astro';
+import KeepCard from './keep-card.astro';
+import { landingCopy } from '../../copy/landing.ts';
+import { layoutCopy } from '../../copy/layout.ts';
+import Countdown from '../../islands/Countdown.astro';
+import type JoinBlock from '../../islands/JoinBlock.astro';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+
+/**
+ * The landing hero (design spec §4.2, mock-up 01). The join block is not
+ * here: it stands in `<div id="join">` after the hero (E5-02 founder
+ * decision 1), and "Join the waitlist" links to it.
+ */
+interface Props {
+  /** The landing's JoinBlock state. */
+  state: Parameters<typeof JoinBlock>[0]['state'];
+  /** `auth.steam`: with it off the hero shows no Steam form. */
+  steamSignIn: boolean;
+  /** The page's one signed `referral_capture` value (E5-01 items 3 and 9). */
+  referralField: string | null;
+  /** The comparison engine's result at `comparison.defaultPriceMinor`. */
+  comparison: {
+    currency: string;
+    velskins: Parameters<typeof KeepCard>[0]['payout'];
+  };
+  /** Injected for tests; the island's own clock otherwise. */
+  clock?: () => number;
+}
+
+const { state, steamSignIn, referralField, comparison, clock } = Astro.props;
+const settings = getCampaignSettings();
+const { hero } = landingCopy;
+
+// `launch.month` (BP §1) in words, as the closing line and the FAQ show it.
+const month = new Intl.DateTimeFormat('en', {
+  timeZone: 'UTC',
+  month: 'long',
+  year: 'numeric',
+}).format(new Date(`${settings.launch.month}-01`));
+// The seller fee as the footer shows it; a target until OQ-04 (copy rules §3).
+const sellerFee = `${comparison.velskins.sellerFeeBps / 100}%`;
+
+// E5-02 founder decision 2: the hero's Steam form only signed out, with
+// `auth.steam` on, carrying the page's one signed field.
+const steamForm = state === 'signed-out' && steamSignIn;
+// E5-02 founder decision 5: the item render is decorative and only rendered
+// while `hero.imagePath` is set (PL-OQ-19); it is served from `public/`.
+const imageSource =
+  settings.hero.imagePath === null
+    ? null
+    : settings.hero.imagePath.slice('public'.length);
+---
+
+<section class="landing-hero" aria-labelledby="landing-title">
+  <Container class="landing-hero__grid">
+    <div class="landing-hero__copy">
+      <ul class="landing-hero__pills">
+        <li>{hero.launchPill(month)}</li>
+        <li>{hero.marketPill}</li>
+      </ul>
+      <h1 id="landing-title">{hero.heading}</h1>
+      <p class="landing-hero__subline">
+        {`${hero.subline(sellerFee, month)} ${hero.sublineMore}`}
+      </p>
+      {
+        settings.launch.at !== null && (
+          <div class="landing-hero__launch">
+            <Countdown {...(clock === undefined ? {} : { clock })} />
+          </div>
+        )
+      }
+      <div class="landing-hero__actions">
+        <Button href={layoutCopy.joinAnchor} data-focus-signup>
+          {hero.join}
+        </Button>
+        {
+          steamForm && (
+            <form
+              class="landing-hero__steam"
+              action="/auth/steam/start"
+              method="post"
+            >
+              {referralField !== null && (
+                <input
+                  name="referral_capture"
+                  type="hidden"
+                  value={referralField}
+                />
+              )}
+              <Button type="submit" variant="secondary">
+                {hero.signIn}
+              </Button>
+            </form>
+          )
+        }
+      </div>
+      <p class="landing-hero__safety">
+        <Icon name="shield-check" size="sm" />
+        <span>{hero.verifyUrl} · {hero.apiKey}</span>
+      </p>
+    </div>
+    <div
+      class:list={[
+        'landing-hero__panel',
+        imageSource !== null && 'landing-hero__panel--image',
+      ]}
+    >
+      {
+        imageSource !== null && (
+          <img
+            class="landing-hero__image"
+            src={imageSource}
+            alt=""
+            decoding="async"
+          />
+        )
+      }
+      <KeepCard
+        currency={comparison.currency}
+        payout={comparison.velskins}
+        buyerFeeBps={settings.fees.buyerFeeBps}
+      />
+    </div>
+  </Container>
+</section>
+
+<style>
+  /*
+    The hero on the redesign container (at most 1280px, 24px gutters), with
+    design spec §3.3's section rhythm: 48px below 768px, 64px from 768px
+    and 96px from `lg` (640px is not a registered media-query breakpoint,
+    `scripts/ci/literal-values.mjs`); the item render shows from 768px. One column below `lg`, the receipt card under the
+    buttons; from `lg` the copy on the left and the card on the right.
+  */
+  .landing-hero {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    padding-block: var(--space-6);
+    color: var(--bone-50);
+    font-family: var(--font-body);
+  }
+
+  .landing-hero :global(.landing-hero__grid) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+
+  .landing-hero__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+  }
+
+  .landing-hero__pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+
+  .landing-hero__pills li {
+    padding-block: var(--space-0-5);
+    padding-inline: var(--space-1-5);
+    color: var(--ash-300);
+    font-size: var(--step-0);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-0);
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-pill);
+  }
+
+  /* The display line height is tighter than the face's content area, so
+     the H1's own bottom padding holds the last line's descenders. The
+     measure, in multiples of the H1's own size, lets the heading break into
+     four lines below 768px and three from 768px in Schibsted Grotesk and in
+     its metric fallback alike, so the font swap moves nothing (zero CLS). */
+  .landing-hero h1 {
+    max-inline-size: calc(var(--text-display-1) * 7);
+    margin: var(--space-3) var(--space-0) var(--space-0);
+    padding-block-end: calc(var(--text-display-1) / 10);
+    font-family: var(--font-display);
+    font-size: var(--text-display-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-1);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  /* Two classes deep: the landing page resets the top margin of every
+     paragraph in it (`src/pages/index.astro`). */
+  .landing-hero .landing-hero__subline {
+    max-inline-size: var(--measure);
+    margin: var(--space-2) var(--space-0) var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+  }
+
+  .landing-hero__launch {
+    margin-block-start: var(--space-4);
+  }
+
+  .landing-hero__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    align-self: stretch;
+    margin-block-start: var(--space-4);
+  }
+
+  .landing-hero__actions > :global(.button),
+  .landing-hero__steam,
+  .landing-hero__steam :global(.button) {
+    inline-size: 100%;
+  }
+
+  .landing-hero__steam {
+    margin: var(--space-0);
+  }
+
+  .landing-hero .landing-hero__safety {
+    display: flex;
+    gap: var(--space-0-75);
+    align-items: flex-start;
+    margin: var(--space-2) var(--space-0) var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-0);
+    line-height: var(--leading-0);
+  }
+
+  .landing-hero__safety :global(.icon) {
+    flex: none;
+  }
+
+  /* The card on a neutral graphite panel (design spec §4.2). With an item
+     render the render fills the panel and the card sits over its foot. */
+  .landing-hero__panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-inline-size: 0;
+  }
+
+  .landing-hero__image {
+    display: none;
+  }
+
+  @media (min-width: 48rem) {
+    .landing-hero {
+      padding-block: var(--space-8);
+    }
+
+    .landing-hero h1 {
+      max-inline-size: calc(var(--text-display-1) * 9.7);
+    }
+
+    .landing-hero__actions {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-self: auto;
+    }
+
+    .landing-hero__actions > :global(.button),
+    .landing-hero__steam,
+    .landing-hero__steam :global(.button) {
+      inline-size: auto;
+    }
+
+    .landing-hero__panel--image {
+      padding: var(--space-3);
+      background: var(--panel-ground);
+      border: var(--border-thin) solid var(--ink-600);
+      border-radius: var(--radius-card);
+    }
+
+    .landing-hero__image {
+      display: block;
+      inline-size: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: contain;
+    }
+
+    .landing-hero__panel--image :global(.keep-card) {
+      margin-block-start: calc(-1 * var(--space-8));
+    }
+  }
+
+  /* From `lg` the hero fills the first screen under the header, its
+     content centred in it, as mock-up 01 shows it. */
+  @media (min-width: 64rem) {
+    .landing-hero {
+      box-sizing: border-box;
+      display: grid;
+      align-content: center;
+      min-block-size: calc(var(--section-min) - var(--header-height-wide));
+      padding-block: calc(var(--space-6) * 2);
+    }
+
+    /* The page's twelve columns: the copy takes seven, the card five, one
+       gutter apart. */
+    .landing-hero :global(.landing-hero__grid) {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+
+    .landing-hero__copy {
+      grid-column: 1 / 8;
+    }
+
+    .landing-hero__panel {
+      grid-column: 8 / 13;
+    }
+
+    .landing-hero__panel {
+      padding: var(--space-4);
+      background: var(--panel-ground);
+      border: var(--border-thin) solid var(--ink-600);
+      border-radius: var(--radius-card);
+    }
+
+    .landing-hero__panel--image {
+      align-self: stretch;
+    }
+  }
+</style>

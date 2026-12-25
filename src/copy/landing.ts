@@ -1,15 +1,46 @@
 import type { RulesRevision } from '../server/giveaway/rules.ts';
 
+import { layoutCopy } from './layout.ts';
+import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from './security.ts';
+
 export const landingCopy = {
   meta: {
     title: 'Join the Valstara waitlist',
     description:
       'Join the waitlist for Valstara, a direct seller of digital goods.',
   },
+  // design spec §4.2. The launch month comes from `launch.month` and the
+  // seller fee from `fees.sellerFeeBps` (a target until OQ-04).
   hero: {
-    headingWithoutOffers: 'Subscriptions and AI tools for less',
-    // The line above both signup forms (2026-12-08): joining is free.
+    // BP §1, design spec §4.2
+    launchPill: (month: string) => `Launching ${month}`,
+    marketPill: 'Peer-to-peer CS2 marketplace', // design spec §4.2
+    heading: 'A CS2 marketplace that shows its numbers.', // BG §9.2 option A
+    // BG §9.2 option A
+    subline: (sellerFee: string, month: string) =>
+      `${sellerFee} to sell. Payout times published. Launching ${month}.`,
+    // design spec §4.2; subject to the claims audit (E10-03)
+    sublineMore: 'Peer-to-peer trading built in Europe for people who sell.',
+    join: layoutCopy.joinLabel, // design spec §4.2
+    signIn: layoutCopy.signInLabel, // design spec §4.2
+    verifyUrl: VERIFY_EXACT_URL, // copy rules §3, BG §2.5
+    apiKey: STEAM_API_KEY_WARNING, // copy rules §3, BG §6.8
+    // The line above the closing signup (2026-12-08): joining is free.
     note: 'Free to join. No credit card needed.',
+  },
+  // design spec §4.2: the receipt at the example price
+  // (`comparison.defaultPriceMinor`), every figure from the comparison
+  // engine, every fee a target until OQ-04 (copy rules §3).
+  keepCard: {
+    heading: 'What you keep',
+    listAt: 'List at',
+    sellerFee: (fee: string) => `Seller fee (${fee} target)`,
+    net: 'Net proceeds',
+    withdrawal: (fee: string) => `Bank withdrawal (${fee} target)`,
+    landed: 'In your bank',
+    targets: layoutCopy.feeTargetNote,
+    // Shown only while `fees.buyerFeeBps` is 0 (BP §5).
+    noBuyerFee: 'No buyer fee.',
   },
   countdown: {
     days: 'Days',

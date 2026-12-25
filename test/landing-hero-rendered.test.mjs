@@ -25,12 +25,13 @@ import {
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 
-// The centred hero (founder, 2026-12-03), measured at rest in this file's
-// pinned browser: the H1 straight under the navigation, the lead, the note,
-// the form (no visible label, no hint, no card), and the midnight frame with
-// its three cards of three products. The sizes follow the tokens; the order,
-// the alignment, the gaps and the behaviour are asserted, not a table of
-// boxes, because the copy sets the height of every block.
+// The hero and the join block after it, measured at rest in this file's
+// pinned browser. E5-02 named rewrite (2026-12-26): the hero (design spec
+// §4.2) holds the H1 and its calls to action; the join block (the form, no
+// visible label, no hint, no card) stands in <div id="join"> directly after
+// it. The sizes follow the tokens; the order, the alignment, the gaps and the
+// behaviour are asserted, not a table of boxes, because the copy sets the
+// height of every block.
 
 const execFileAsync = promisify(execFile);
 const browserContainer = `velskins-landing-hero-playwright-${process.pid}`;
@@ -319,8 +320,9 @@ function measureHero(page) {
       viewportHeight: globalThis.innerHeight,
       scrollWidth: document.documentElement.scrollWidth,
       header: pick('body > header'),
+      heroSection: pick('.landing-hero'),
+      heroJoin: pick('.landing-hero a[href="#join"]'),
       hero: pick('#join'),
-      heroStyle: style('#join'),
       container: pick('#join [data-design-container]'),
       h1: pick('#landing-title'),
       h1Style: style('#landing-title'),
@@ -332,8 +334,6 @@ function measureHero(page) {
       micro: pick('#join form > .signup-age'),
       signedOut: pick('#join form[action="/auth/steam/start"]'),
       phrase: pick('#join form[action="/auth/steam/start"] > p:last-of-type'),
-      note: pick('.landing-hero__note'),
-      noteStyle: style('.landing-hero__note'),
     };
   });
 }
@@ -349,7 +349,7 @@ function near(actual, expected, label) {
 const centre = (box) => box.left + box.width / 2;
 
 // The form and its button are on the first screen.
-test('the field and its button are above the fold on desktop, tablet and phone, in both themes and both giveaway states', async () => {
+test('the H1 and the hero’s Join are above the fold on desktop, tablet and phone, in both themes and both giveaway states', async () => {
   for (const colorScheme of themes) {
     for (const html of [referralsOffPage, giveawayOpenPage]) {
       for (const [width, height] of [
@@ -370,8 +370,14 @@ test('the field and its button are above the fold on desktop, tablet and phone, 
         });
         const hero = await measureHero(page);
         const where = `${width} × ${height}, ${colorScheme}`;
-        near(hero.hero.top, hero.header.bottom, `under the header, ${where}`);
-        for (const key of ['h1', 'note', 'input', 'submit'])
+        near(
+          hero.heroSection.top,
+          hero.header.bottom,
+          `under the header, ${where}`,
+        );
+        // E5-02 named rewrite (2026-12-26): the hero's call to action, in
+        // place of the note and the form that left the hero.
+        for (const key of ['h1', 'heroJoin'])
           assert.ok(
             hero[key].top >= hero.header.bottom - tolerance &&
               hero[key].bottom <= height,
@@ -383,7 +389,10 @@ test('the field and its button are above the fold on desktop, tablet and phone, 
   }
 });
 
-test('the hero reads H1, note and form in one centred column, at every test width in both themes', async () => {
+// E5-02 named rewrite (2026-12-26): the centred hero column, its H1 rhythm
+// and its note are gone (design spec §4.2); the form's assertions move with
+// it to #join.
+test('the join block after the hero keeps its form centred, at every test width in both themes', async () => {
   for (const colorScheme of themes) {
     for (const width of heroWidths) {
       const { context, page } = await openHero({
@@ -394,26 +403,9 @@ test('the hero reads H1, note and form in one centred column, at every test widt
       const hero = await measureHero(page);
       const where = `${width}px, ${colorScheme}`;
       const middle = centre(hero.container);
-      assert.equal(hero.heroStyle.textAlign, 'center', where);
-      for (const key of ['h1', 'note', 'card'])
-        near(centre(hero[key]), middle, `${key} centred, ${where}`);
-      // The founder's rhythm (2026-12-04), larger from 48rem: 24px section
-      // padding and the H1's own margin, then a step to each part.
-      const wide = width >= 768;
-      near(
-        hero.h1.top - hero.header.bottom,
-        wide ? 56 : 40,
-        `H1 at the top, ${where}`,
-      );
-      // S-02 (founder, 2026-12-08): the note is the form's label, 8px above.
-      near(hero.card.top - hero.note.bottom, 8, `form, ${where}`);
+      near(centre(hero.card), middle, `card centred, ${where}`);
       near(hero.input.top, hero.card.top, `the field opens the form, ${where}`);
       assert.ok(hero.card.width <= 560 + tolerance, where);
-      assert.deepEqual(
-        [hero.noteStyle.fontSize, hero.noteStyle.lineHeight],
-        ['14px', '20px'],
-        where,
-      );
       near(hero.input.height, 48, where);
       near(hero.submit.height, 48, where);
       if (width >= 768) {
@@ -655,9 +647,6 @@ test('with signups paused the panel replaces the form, and no closing form shows
       await panel.getByRole('heading', { level: 2 }).textContent(),
       landingCopy.paused.heading,
     );
-    // The note over the form leaves with it.
-    assert.equal(await page.locator('.landing-hero__note').count(), 0);
-
     assert.equal(await page.locator('#join-close').count(), 0);
     for (const trigger of ['body > header a[href="#join"]']) {
       await page.evaluate(() =>
@@ -688,7 +677,7 @@ test('with the giveaway open, the hero passes the layout checks at every design 
         html: giveawayOpenPage,
       });
       assert.deepEqual(
-        await checkRegionLayout(page, ['#join']),
+        await checkRegionLayout(page, ['.landing-hero', '#join']),
         [],
         `giveaway-open hero layout, ${colorScheme}, ${width}px`,
       );
@@ -703,10 +692,11 @@ test('with the giveaway open, the hero passes the layout checks at every design 
   }
 });
 
+// E5-02 named rewrite (2026-12-26): the hero and the join block after it.
 async function heroAxeViolations(page) {
   return page.evaluate(async () => {
     const result = await globalThis.axe.run(
-      globalThis.document.querySelector('#join'),
+      { include: [['.landing-hero'], ['#join']] },
       {
         runOnly: {
           type: 'tag',
@@ -774,14 +764,12 @@ function measureTextColumn(page) {
       input: box('#signup-email'),
       button: box('#join [data-submit]'),
       consent: box('#join label.signup-marketing'),
-      note: box('.landing-hero__note'),
       finish: {
         formBackground: form.backgroundColor,
         formShadow: form.boxShadow,
         formPadding: form.paddingTop,
         h1Wrap: getComputedStyle(document.querySelector('#landing-title'))
           .textWrapStyle,
-        heroAlign: getComputedStyle(document.querySelector('#join')).textAlign,
       },
       scrollWidth: document.documentElement.scrollWidth,
     };
@@ -803,7 +791,6 @@ test('the form stands on the hero ground, in both themes', async () => {
       assert.equal(finish.formShadow, 'none', where);
       assert.equal(finish.formPadding, '0px', where);
       assert.equal(finish.h1Wrap, 'balance', where);
-      assert.equal(finish.heroAlign, 'center', where);
       assert.ok(scrollWidth <= width, `no overflow, ${where}`);
       await context.close();
     }
@@ -890,8 +877,6 @@ test('the enabled referral disclosure fits the signed-out hero collapsed and exp
           // --space-1, --tap-min, then (when open) --space-1 + the
           // Field label's --leading-1, --space-1 and --control-height.
           const extra = 8 + 44 + (expanded ? 8 + 20 + 8 + 48 : 0);
-          // A banner above the header in flow moves the whole hero down.
-          const bannerShift = hero.hero.top - baseline.hero.top;
           near(
             hero.signedOut.height,
             baseline.signedOut.height + extra,
@@ -915,11 +900,6 @@ test('the enabled referral disclosure fits the signed-out hero collapsed and exp
             hero.signedOut.width,
             baseline.signedOut.width,
             `form width, ${where}`,
-          );
-          near(
-            hero.note.top,
-            baseline.note.top + bannerShift,
-            `note position, ${where}`,
           );
           assert.ok(scrollWidth <= width, `no horizontal overflow, ${where}`);
           if (expanded) {
@@ -1105,7 +1085,6 @@ function heroEntrance(page, time = 0) {
       input: '#signup-email',
       button: '#join [data-submit]',
       consent: '.signup-consent',
-      note: '.landing-hero__note',
     };
     for (const [name, selector] of Object.entries(watched))
       rest.set(
@@ -1171,7 +1150,7 @@ function heroEntrance(page, time = 0) {
   }, time);
 }
 
-test('the entrance runs once, ends by 580ms, keeps the H1 and form usable, and travels as specified', async () => {
+test('the join block’s entrance runs once, ends by 580ms, keeps the H1 and form usable, and travels as specified', async () => {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({
       viewport: { width, height: width === 1440 ? 900 : 844 },
@@ -1183,7 +1162,8 @@ test('the entrance runs once, ends by 580ms, keeps the H1 and form usable, and t
     const first = await heroEntrance(page, 0);
     const where = `${width}px`;
 
-    // The entering elements in document order: 0 the H1, 2 the note, 3 the form.
+    // The entering element: the form (index 3). E5-02 named rewrite
+    // (2026-12-26): the H1's and the note's entrance left with the old hero.
     assert.deepEqual(
       first.entering.map(({ kind, name, endTime, properties }) => [
         kind,
@@ -1191,11 +1171,7 @@ test('the entrance runs once, ends by 580ms, keeps the H1 and form usable, and t
         endTime,
         properties.join(' '),
       ]),
-      [
-        ['shift', 'motion-enter-shift', 400, 'translate'],
-        ['', 'motion-enter', 520, 'opacity translate'],
-        ['shift', 'motion-enter-shift', 580, 'translate'],
-      ],
+      [['shift', 'motion-enter-shift', 580, 'translate']],
       where,
     );
     assert.ok(
@@ -1206,16 +1182,15 @@ test('the entrance runs once, ends by 580ms, keeps the H1 and form usable, and t
     // At first paint the H1, the field and the button are fully opaque.
     for (const name of ['h1', 'input', 'button'])
       assert.equal(first.state[name].opacity, 1, `${name} opaque, ${where}`);
-    // Everything that enters starts --enter-distance (12px) low. The
-    // checkbox rides the form.
+    // The form starts --enter-distance (12px) low. The checkbox rides the
+    // form.
     const travel = (name) => first.state[name].travel;
-    near(travel('h1'), 12, `H1 travel, ${where}`);
-    for (const name of ['note', 'form', 'consent'])
-      near(
-        travel(name),
-        travel('h1'),
-        `${name} travels as far as the H1, ${where}`,
-      );
+    near(travel('form'), 12, `form travel, ${where}`);
+    near(
+      travel('consent'),
+      travel('form'),
+      `consent travels as far as the form, ${where}`,
+    );
     await context.close();
   }
 });
@@ -1317,7 +1292,7 @@ test('with reduced motion the hero renders at rest, with no entrance, in the sam
           },
         ),
       );
-      assert.equal(state.length, 3, where);
+      assert.equal(state.length, 1, where);
       for (const entry of state)
         assert.deepEqual(entry, [0, '1', 'none', 'none', 'none'], where);
       assert.equal(
@@ -1331,7 +1306,7 @@ test('with reduced motion the hero renders at rest, with no entrance, in the sam
 
       const moving = await openHero({ width, colorScheme });
       const rested = await measureTextColumn(moving.page);
-      for (const key of ['form', 'input', 'button', 'consent', 'note'])
+      for (const key of ['form', 'input', 'button', 'consent'])
         reduced[key].forEach((value, axis) =>
           near(rested[key][axis], value, `${key} at rest, ${where}`),
         );
