@@ -102,7 +102,7 @@ test('E7-04 the template carries the P-022 copy and one button to site.marketpla
   const render = () =>
     renderer.render({
       email: 'reader@example.test',
-      payload: {},
+      payload: { status_token_id: randomUUID() },
       token: async () => assert.fail('the launch e-mail signs no token'),
       unsubscribePageUrl: 'https://velskins.com/unsubscribe?t=bound-token',
     });
@@ -117,6 +117,20 @@ test('E7-04 the template carries the P-022 copy and one button to site.marketpla
   for (const paragraph of emailCopy.launch.paragraphs)
     assert.ok(message.text.includes(paragraph));
   assert.ok(message.text.includes('unsubscribe?t=bound-token'));
+  // D-178: the e-mail carries no status link and no token.
+  for (const body of [message.text, message.html ?? '']) {
+    assert.ok(!body.includes('/me?t='));
+    assert.ok(!body.includes('/me'));
+  }
+  await assert.rejects(
+    renderer.render({
+      email: 'reader@example.test',
+      payload: {},
+      token: async () => assert.fail('the launch e-mail signs no token'),
+      unsubscribePageUrl: 'https://velskins.com/unsubscribe?t=bound-token',
+    }),
+    /launch_status_token_missing/u,
+  );
   url = 'https://other.example.test/';
   assert.ok((await render()).text.includes('https://other.example.test/'));
   url = null;
@@ -145,6 +159,7 @@ test('E7-04 the send refuses while either flag is off or site.marketplaceUrl is 
     },
     email: { queue: async () => assert.fail('a refused send queued') },
     clock: () => new Date('2027-07-15T12:00:00Z'),
+    tokenSecret: secret,
     marketplaceUrl: () => url,
   });
   assert.deepEqual(await send.run(), { refused: 'launch_announcement_off' });
@@ -191,6 +206,7 @@ test('E7-04 audience excludes unverified, unconsented and suppressed members; a 
       flags: { isEnabled: async () => true },
       email,
       clock,
+      tokenSecret: secret,
       marketplaceUrl: () => marketplace,
     };
     // Batches of two cover the keyset continuation across batches.
@@ -205,7 +221,16 @@ test('E7-04 audience excludes unverified, unconsented and suppressed members; a 
     for (const row of rows) {
       assert.equal(row.business_key, `launch:${row.subscriber_id}`);
       assert.equal(row.provider, 'brevo');
-      assert.deepEqual(row.payload, {});
+      assert.deepEqual(Object.keys(row.payload), ['status_token_id']);
+      assert.match(
+        String(row.payload.status_token_id),
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u,
+      );
+      const token = await owner.readOne<{ subscriber_id: string }>({
+        text: `SELECT subscriber_id FROM verification_token WHERE id = $1`,
+        values: [row.payload.status_token_id],
+      });
+      assert.equal(token?.subscriber_id, row.subscriber_id);
       assert.equal(
         row.expires_at?.getTime(),
         now.getTime() + launchAnnouncementExpiryMilliseconds,
@@ -254,6 +279,7 @@ test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed 
       flags: { isEnabled: async () => true },
       email: queueService(app, clock),
       clock,
+      tokenSecret: secret,
       marketplaceUrl: () => marketplace,
     }).run();
     assert.equal(queued.refused === null && queued.queued, 3);
@@ -336,6 +362,7 @@ test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed 
       flags: { isEnabled: async () => true },
       email: queueService(app, clock),
       clock,
+      tokenSecret: secret,
       marketplaceUrl: () => marketplace,
     }).run();
     now = lapsed;

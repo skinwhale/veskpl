@@ -30,6 +30,14 @@ Status: authoritative for the target. Tickets E7-01 … E7-05, E4-07, E4-09.
 - **No other member's data** (stand-in P-020 under OQ-19, `docs/open-questions.md` §6): no top-10 section, no handle, rank or figure of anyone else. The note heading stays "A note from the founder:" (stand-in P-021).
 - **Reads** go through `WeeklyTemplateData` (`referralStatus`, `giveawayOpen`), read-only at render time; the dispatcher passes the transactional templates' reader, `createTransactionalTemplateData`, and the `launch` settings.
 
+### The launch announcement (E7-04)
+
+- **Template** `launch_announcement`, a broadcast on Brevo and the broadcast domain, built only in the dispatcher's existing Brevo-and-broadcast branch. Copy is `emailCopy.launch` (stand-in P-022, `docs/open-questions.md` §6); its one button opens `site.marketplaceUrl`, read at render time, and rendering refuses while it is empty.
+- **Gates:** `scripts/send-launch-announcement.ts --actor=<name>` queues it; it refuses while `email.launch_announcement` or `email.broadcast` is off or `site.marketplaceUrl` is empty, and writes one `email.launch_announcement_queued` audit row with its actor. The founder decides when to run it.
+- **Audience:** verified members (`isVerifiedMember`) with marketing consent who are not suppressed, read in batches of at most 100 and re-checked in the queueing transaction; one row per member under business key `launch:<subscriber id>`, so a re-run queues nothing twice. Dispatch re-checks `email.broadcast`, consent and suppression through the broadcast path.
+- **Payload** `{ status_token_id }`: a status token issued when the row is queued, which only identifies the member. The renderer refuses a row without it and does not read it; the e-mail carries no `/me?t=` link and no token.
+- **Expiry:** every row expires 7 days after it is queued (stand-in P-023); a lapsed row fails as `send_window_expired`.
+
 Removed: `status_link` (E4-01 removes its only sender, E7-02 the template and its copy; plan E4-01 item 3), `milestone_reached` (E2-03), Subslush announcement (E2-08).
 
 The `email_send` outbox stores reference-only payloads. New rows and changed payloads must omit the retired `tier` key. Historical sends that carry it keep their payload and can still receive state, error and timestamp updates.

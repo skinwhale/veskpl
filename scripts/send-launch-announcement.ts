@@ -2,7 +2,7 @@
 // it refuses while email.launch_announcement or email.broadcast is off or
 // site.marketplaceUrl is empty. Dispatch sends the queued rows.
 import { createAuditService } from '../src/server/audit/service.ts';
-import { getDatabaseUrl } from '../src/server/config.ts';
+import { getConfig } from '../src/server/config.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { createEmailQueue } from '../src/server/email/queue.ts';
 import { createLaunchAnnouncementSend } from '../src/server/email/launch-announcement.ts';
@@ -13,7 +13,8 @@ const actor = process.argv
   .find((arg) => arg.startsWith('--actor='))
   ?.slice('--actor='.length);
 if (!actor?.trim()) throw new Error('A non-empty --actor is required.');
-const database = createPool(getDatabaseUrl());
+const config = getConfig();
+const database = createPool(config.databaseUrl);
 try {
   const clock = () => new Date();
   const result = await createLaunchAnnouncementSend({
@@ -21,6 +22,7 @@ try {
     flags: createFlagService(database),
     email: createEmailQueue(database, clock),
     clock,
+    tokenSecret: config.emailTokenSecret,
     marketplaceUrl: () => getCampaignSettings().site.marketplaceUrl,
   }).run();
   if (result.refused !== null)

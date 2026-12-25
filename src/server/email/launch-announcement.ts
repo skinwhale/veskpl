@@ -7,6 +7,7 @@ import {
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import type { FlagService } from '../flags/types.ts';
+import { createVerificationService } from '../verification/service.ts';
 
 import type { QueueEmailInput, TemplateRenderer } from './service.ts';
 import { emailTemplates } from './template-copy.ts';
@@ -32,6 +33,8 @@ export interface LaunchAnnouncementDependencies {
     ): Promise<boolean>;
   };
   readonly clock: () => Date;
+  /** Signs the status token each queued row references (D-178). */
+  readonly tokenSecret: string;
   /** `site.marketplaceUrl`, read when the command runs. */
   readonly marketplaceUrl: () => string | null;
 }
@@ -87,6 +90,12 @@ export function createLaunchAnnouncementSend(
                 ).eligibleId(id))
               )
                 return false;
+              // D-178: the payload names a status token, which only
+              // identifies the member; the e-mail carries no token.
+              const status = await createVerificationService(connection, {
+                clock,
+                tokenSecret: dependencies.tokenSecret,
+              }).issue(id, 'status');
               const queuedAt = clock();
               return dependencies.email.queue(
                 {
@@ -94,7 +103,7 @@ export function createLaunchAnnouncementSend(
                   subscriberId: id,
                   businessKey: key,
                   provider: 'brevo',
-                  payload: {},
+                  payload: { status_token_id: status.id },
                   expiresAt: new Date(
                     queuedAt.getTime() + launchAnnouncementExpiryMilliseconds,
                   ),
@@ -121,7 +130,10 @@ export function createLaunchAnnouncementTemplate(input: {
 }): TemplateRenderer {
   return {
     kind: 'broadcast',
-    async render({ email, unsubscribePageUrl }) {
+    async render({ email, payload, unsubscribePageUrl }) {
+      const statusTokenId = payload.status_token_id;
+      if (typeof statusTokenId !== 'string' || statusTokenId === '')
+        throw new Error('launch_status_token_missing');
       const marketplaceUrl = input.marketplaceUrl();
       if (marketplaceUrl === null)
         throw new Error('launch_marketplace_url_missing');

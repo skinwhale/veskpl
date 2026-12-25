@@ -53,7 +53,7 @@ const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     snapshot_id: 'snapshot-id',
     status_token_id: 'status-id',
   },
-  launch_announcement: {},
+  launch_announcement: { status_token_id: 'status-id' },
 };
 
 /** Every registered template, keyed by its queue identifier. */
