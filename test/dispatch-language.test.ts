@@ -93,11 +93,17 @@ test('founder note and announcement content keep their exact URLs in both parts'
   const note = createWeeklyTemplate({
     baseUrl,
     sendingDomain: broadcastDomain,
-    snapshotById: async (id) => ({
-      id,
-      asOf: '2026-12-01T09:00:00Z',
-      entries: [],
-    }),
+    data: {
+      referralStatus: async () => ({
+        confirmedReferrals: 2,
+        giveawayEntries: 1,
+        ownRank: 5,
+        referralLink: `${baseUrl}/?ref=ABCDEF234567`,
+        subscriberStatus: 'verified',
+      }),
+      giveawayOpen: async () => false,
+    },
+    clock: () => new Date('2026-12-01T09:00:00Z'),
     note: {
       forDispatch: async (isoWeek) => ({
         isoWeek,
@@ -140,8 +146,13 @@ test('founder note and announcement content keep their exact URLs in both parts'
     assert.ok(message.html?.includes(founderParagraph));
     assert.ok(message.text.includes(exact));
     assert.ok(hrefs(message.html).includes(exact));
-    assert.ok(hrefs(message.html).includes(`${baseUrl}/me?t=status-token`));
   }
+  assert.ok(hrefs(partner.html).includes(`${baseUrl}/me?t=status-token`));
+  // The weekly status link is the plain /me (E7-03 item 6).
+  assert.ok(hrefs(weekly.html).includes(`${baseUrl}/me`));
+  assert.ok(weekly.text.includes(`${baseUrl}/me\n`));
+  assert.ok(!weekly.text.includes('/me?t='));
+  assert.ok(!weekly.html?.includes('/me?t='));
   assert.ok(weekly.text.includes(`${emailCopy.weekly.noteHeading}`));
   assert.ok(
     partner.text.includes(`${partnersCopy.email.announcement.dashboard}`),

@@ -3,8 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { AppConfig } from '../config.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
-import { createSharedLeaderboardSnapshotStore } from '../leaderboard/persisted.ts';
-import { createRankingIntegrityService } from '../referral/ranking.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 import { maintenanceLoopIntervalMs } from '../subscriber/heartbeat-file.ts';
 
 import { createPartnerWelcomeRepository } from '../db/partner-welcome.ts';
@@ -102,12 +101,11 @@ export function createResendDispatcher(
                 createWeeklyTemplate({
                   baseUrl: config.emailBaseUrl,
                   sendingDomain: brevo.sendingDomain,
-                  snapshotById: (id) =>
-                    createSharedLeaderboardSnapshotStore(
-                      database,
-                      createRankingIntegrityService(database),
-                      clock,
-                    ).byId(id),
+                  // E7-03: the member's own referral status and
+                  // `giveaway.open`, read-only at render time.
+                  data: createTransactionalTemplateData(database),
+                  clock,
+                  launch: () => getCampaignSettings().launch,
                   note: createWeeklyNoteService({
                     database,
                     clock,
