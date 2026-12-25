@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import {
@@ -327,16 +328,12 @@ async function bootWithEmailSettings(
     join(root, 'config/comparison.json'),
     await readFile(new URL('../config/comparison.json', import.meta.url)),
   );
-  const configModule = new URL('../src/server/config.ts', import.meta.url);
   return spawnSync(
     process.execPath,
     [
-      '--input-type=module',
-      '--eval',
-      `const { validateConfig, getBrevoConfiguration } = await import(${JSON.stringify(configModule.href)});
-       const config = validateConfig(process.env);
-       const brevo = getBrevoConfiguration(process.env);
-       process.stdout.write(JSON.stringify({ resend: config.resendSendingDomain, brevo: brevo?.sendingDomain }));`,
+      fileURLToPath(
+        new URL('./fixtures/config/boot-email-settings.ts', import.meta.url),
+      ),
     ],
     {
       cwd: root,
