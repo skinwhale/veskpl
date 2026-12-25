@@ -2232,7 +2232,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E9-01 — Funnel analytics for the Velskins joining flow
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** — · **Area:** analytics
 **Milestone:** 9 Analytics and SEO · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** E4-02 · **Blocked by:** —
+**Depends on:** E4-02, E5-06 *(decided by the tech lead: settled by this entry's Scope in and acceptance criterion, which register `comparison_changed` and have each event fire once per action, E5-06's Scope in and Files, which create the `Comparison` island (`src/islands/comparison.ts`, new) where the visitor changes the comparison, `AGENTS.md` §3 rule 20 and the register order, which runs E5-06 before E9-01)* · **Blocked by:** —
 **References:** [BP §11] · CI-007, CI-097, CI-100 – CI-102, CI-163
 **Goal:** the events that answer "how many visitors sign in, give an e-mail, verify, refer".
 **Scope in:** event registry: `steam_signin_started`, `steam_signin_completed`, `email_submitted`, `email_verified`, `referral_confirmed`, `giveaway_entered`, `partner_applied`, `comparison_changed`; Valstara events removed; Umami configuration renamed; source report kept.
