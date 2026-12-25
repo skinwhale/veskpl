@@ -35,7 +35,7 @@ export function createAdminAuthenticator(
     );
     const totpMatches = verifyTotp(
       configuration.totpSecret,
-      request.headers.get('x-valstara-totp') ?? '',
+      request.headers.get('x-velskins-totp') ?? '',
       clock(),
     );
 

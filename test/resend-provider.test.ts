@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
+import { emailCopy } from '../src/copy/email.ts';
 import type { AppConfig } from '../src/server/config.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool } from '../src/server/db/pool.ts';
@@ -482,7 +483,7 @@ test('registered Resend dispatches once and retries a provider outage through th
       html: string;
       headers: Record<string, string>;
     };
-    assert.equal(realSend.subject, 'Verify your Valstara email address');
+    assert.equal(realSend.subject, emailCopy.verify.subject);
     assert.match(realSend.text, /\/verify\?token=/u);
     assert.match(realSend.text, /\/unsubscribe\?t=/u);
     assert.match(realSend.html, /\/unsubscribe\?t=/u);

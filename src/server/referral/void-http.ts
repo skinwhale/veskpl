@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { adminCopy } from '../../copy/admin.ts';
 import { DatabaseUnavailableError } from '../db/errors.ts';
 
@@ -12,8 +14,16 @@ import {
 // E11.7-02: the request and response shape shared by
 // POST /api/admin/referrals/void and /unvoid. The routes stay thin: they pass
 // the authenticated actor and the request here, and return what this gives.
+// E8-01 item 4: the body names the referred member by SteamID64; it is
+// resolved to the referred subscriber before the unchanged transaction and
+// audit, which keep working with the internal id.
 
 export type ReferralVoidOperation = 'unvoid' | 'void';
+
+/** The referred subscriber's id for a SteamID64, or null for no member. */
+export type ReferredSteamId64Resolver = (
+  steamId64: string,
+) => Promise<string | null>;
 
 const refusalMessage: Record<ReferralVoidRefusal, string> = {
   already_voided: adminCopy.referralAlreadyVoided,
@@ -41,19 +51,20 @@ function errorResponse(
   return jsonResponse(status, { error: { code, message } });
 }
 
+const bodySchema = z
+  .object({
+    steam_id64: z.string().regex(/^[0-9]{17}$/u),
+    reason: z.string(),
+  })
+  .strict();
+
 function parseBody(
   body: unknown,
-): { subscriberId: string; reason: unknown } | null {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return null;
-  }
-  const keys = Object.keys(body).sort();
-  if (keys.join(',') !== 'reason,subscriber_id') return null;
-  const { subscriber_id: subscriberId, reason } = body as Record<
-    string,
-    unknown
-  >;
-  return typeof subscriberId === 'string' ? { subscriberId, reason } : null;
+): { steamId64: string; reason: string } | null {
+  const parsed = bodySchema.safeParse(body);
+  return parsed.success
+    ? { steamId64: parsed.data.steam_id64, reason: parsed.data.reason }
+    : null;
 }
 
 function presentResult(result: ReferralVoidResult): Record<string, unknown> {
@@ -75,6 +86,7 @@ function presentResult(result: ReferralVoidResult): Record<string, unknown> {
 
 export function createReferralVoidHandler(
   service: ReferralVoidService,
+  resolveReferred: ReferredSteamId64Resolver,
   operation: ReferralVoidOperation,
 ): (input: { actor: string; request: Request }) => Promise<Response> {
   return async ({ actor, request }) => {
@@ -85,23 +97,20 @@ export function createReferralVoidHandler(
       return errorResponse('invalid_input', adminCopy.referralVoidInvalid);
     }
     const parsed = parseBody(body);
-    if (parsed === null || typeof parsed.reason !== 'string') {
+    if (parsed === null) {
       return errorResponse('invalid_input', adminCopy.referralVoidInvalid);
     }
 
     try {
+      const referredId = await resolveReferred(parsed.steamId64);
+      // A SteamID64 that names no member answers as an unknown subscriber.
+      if (referredId === null) {
+        return errorResponse('invalid_input', refusalMessage.not_found);
+      }
       const result =
         operation === 'void'
-          ? await service.voidReferral(
-              parsed.subscriberId,
-              parsed.reason,
-              actor,
-            )
-          : await service.unvoidReferral(
-              parsed.subscriberId,
-              parsed.reason,
-              actor,
-            );
+          ? await service.voidReferral(referredId, parsed.reason, actor)
+          : await service.unvoidReferral(referredId, parsed.reason, actor);
       return jsonResponse(200, presentResult(result));
     } catch (error) {
       if (error instanceof ReferralVoidInputError) {

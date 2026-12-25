@@ -1210,6 +1210,11 @@ async function adminServer(): Promise<{
   const route = createPartnerAnnouncementRoute(announcer());
   const middleware = createAdminAuthMiddleware(
     createAdminAuthenticator({ credential, totpSecret }, clock),
+    // E8-01 item 13: an admitting write limiter and a loopback address.
+    {
+      limiter: async () => ({ kind: 'admitted' }),
+      clientAddress: () => '127.0.0.1',
+    },
   );
   const server: Server = createServer(async (incoming, outgoing) => {
     const chunks: Buffer[] = [];
@@ -1319,7 +1324,7 @@ test('authentication and audit: the command is refused without the authenticator
         headers: {
           Authorization: `Bearer ${credential}`,
           'Content-Type': 'application/json',
-          ...(totp === null ? {} : { 'X-Valstara-TOTP': totp }),
+          ...(totp === null ? {} : { 'X-Velskins-TOTP': totp }),
         },
         body: JSON.stringify({ id }),
       },

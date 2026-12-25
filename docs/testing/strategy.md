@@ -94,7 +94,7 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/data/model.md` DSR export inventory | `dsr.test.ts` | `subject-export-inventory.txt` |
 | `docs/prerequisites/p4-rules-page-draft.md`, `docs/ops/launch-cutover.md` rules revisions and `docs/architecture/adr/026-global-giveaway-hong-kong-law.md` prize limits | `giveaway-rules.test.ts`, `e11-07-port-checklist.test.ts`, `e11-04-claims-audit.test.mjs` | `giveaway-approved-rules.txt`, `giveaway-cutover-versions.txt`, `giveaway-prize-limits.txt`, E4-07 (copies of the rules content and claims it replaces) |
 | `docs/data/model.md` subscriber fields and privacy inventory | `legal-pages.test.mjs` | `privacy-model-inventory.txt`, E5-16 (CI-112, removal of the copied privacy text) |
-| `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | `admin-csv-columns.txt`, E8-01 (CI-096) |
+| `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | [`docs/api/README.md`](../api/README.md#admin-csv), E8-01 (CI-096) |
 | `docs/design/redesign-2026-11/` snapshot | `redesign-snapshot.test.mjs` | Named test rewrite. D-010 and CI-222 retire the snapshot checksum test. The shipping-source guard remains. |
 | `docs/ops/runbook.md` production flag command | `production-image-entry-closure.test.mjs` | [Production flag command line](../../infra/ENV.md#production-flag-command-line), E1-02 item 5. E10-06 also adds the new runbook to the test's inputs. |
 | `docs/features/README.md` copied flag defaults | `flags.test.ts` | Named test rewrite. The [transitional code registry](../features/code-registry.md) holds the eighteen defaults until code matches the target (E1-02 item 6). |

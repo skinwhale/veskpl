@@ -162,10 +162,11 @@ function presentShow(result: PartnerShowResult): Record<string, unknown> {
       flagged: result.referrals.flagged,
       last_activity_at: iso(result.referrals.last_activity_at),
     },
-    // The referred people are named by subscriber id only, which is what
-    // `referrals void <subscriber-id>` takes; never by email.
+    // The referred people are named by subscriber id and SteamID64 (what
+    // `referrals void <steam-id64>` takes, E8-01 item 4); never by email.
     flagged_referrals: result.flaggedReferrals.map((referral) => ({
       referred_id: referral.referred_id,
+      referred_steam_id64: referral.referred_steam_id64,
       state: referral.state,
       voided: referral.voided,
       flag_kinds: referral.flag_kinds,

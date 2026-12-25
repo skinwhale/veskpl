@@ -81,6 +81,39 @@ Sign-out returns `429 rate_limited` with `Retry-After` before checking the sessi
 
 Credential + TOTP (kept). Members by SteamID64 or e-mail; referrals void/unvoid; partners lifecycle with the new kinds; fraud review; draw; health; source report; CSV export with SteamID64 columns. Removed: trust-ledger, coupon, price and hand-off routes. Tickets E8-01, E4-06, E8-02, E4-09.
 
+Every admin route requires the bearer credential and the `X-Velskins-TOTP` code; a request without both answers `401 unauthorized` with `WWW-Authenticate: Bearer realm="Velskins admin"`, never saying which part failed. The site-wide same-origin guard runs first, so a cross-site form post answers `403`, and an unknown or removed `/api/admin/` path answers `404` with or without a credential (E2-02 item 9).
+
+**Admin write limit (E8-01).** Every `/api/admin/` request other than `GET` and `HEAD`, the member lookup included, consumes one hit in the bucket `admin:write:ip:<hashed prefix>` before the credential is checked: the client address is truncated (IPv4 /24, IPv6 /64) and hashed with the server-side pepper, and the full address is never stored, logged or returned. The limit is 60 requests per 15-minute window (`adminWriteLimit` and `adminWriteWindowMs` in `src/server/admin-auth/write-limit.ts`). The 61st request in the window answers `429 rate_limited` with `Retry-After`, whatever its credential. When the client address cannot be read or truncated, the limiter is not wired, or the bucket store fails, the request answers `503 unavailable` and nothing runs. `GET` and `HEAD` admin requests use no bucket.
+
+| Route | Body or query | Answer | Ticket |
+|---|---|---|---|
+| `POST /api/admin/members/lookup` | JSON with exactly one of `steam_id64` (a 17-digit string, never a number) or `email`; both, neither, another field or a malformed value answer `400 invalid_input` | `200 { "member": { "steam_id64", "status", "email" } }`, where `email` is the verified address or `null`; no match answers `200 { "member": null }` | E8-01 |
+| `POST /api/admin/referrals/void`, `POST /api/admin/referrals/unvoid` | `{ "steam_id64", "reason" }`: the referred member's SteamID64 (a 17-digit string) and a one-line reason of 1 to 200 characters with no e-mail or IP address | The referral, the referrer's confirmed count and the giveaway entry outcome. A SteamID64 that names no member answers `400 invalid_input` as an unknown subscriber does | E11.7-02, E8-01 |
+| `GET /api/admin/partners/{id}` | — | The partner, its referral counts and its `flagged_referrals`; each entry carries `referred_id`, `referred_steam_id64` (the referred member's SteamID64 as a string, or `null` when the referred subscriber has none), `state`, `voided` and `flag_kinds`, never an e-mail | E11.7-06, E8-01 |
+| `GET /api/admin/export.csv` | — | The admin CSV below, `attachment; filename="velskins-waitlist.csv"` | E10-04, E8-01 |
+
+The member lookup matches a SteamID64 to the Steam member with exactly that `steam_id64`, whatever its status. An e-mail is normalised first and matches only the Steam member whose address is verified (`verified_at` set; at most one, by `uq_subscriber_steam_verified_address`); a pending, unconfirmed or historical holder of the address is never returned. The answer never carries a token, an IP, a pending address or any other column. Every lookup writes one `subscriber.looked_up` audit row with the actor, `subject_type` `subscriber` and `subject_id` the matched subscriber's id or `unknown`, and a detail holding only `identifier` (`steam_id64` or `email`) and `matched`; the submitted SteamID64 or e-mail is never written to the audit log, a log or a URL. The command line's `members lookup <steam-id64|email>` posts the same body.
+
+### Admin CSV
+
+`GET /api/admin/export.csv` streams the verified, unsuppressed members, ordered by internal id, in pages of at most 500 rows from one read-only snapshot, and audits the run as `export.run` with the row count. The header is `email,email_normalised,referral_code,confirmed_referrals,source,marketing_consent_at,marketing_consent_version,marketing_consent_source,steam_id64`.
+
+**Per-row payload:**
+
+| Field | Value |
+|---|---|
+| `email` (raw) | The verified address as submitted |
+| `email_normalised` | The normalised address |
+| `referral_code` | The member's referral code, or empty |
+| `confirmed_referrals` | The member's confirmed referral count |
+| `source` | The signup source, or empty |
+| `marketing_consent_at` | ISO 8601 time of marketing consent, or empty |
+| `marketing_consent_version` | The consent text version, or empty |
+| `marketing_consent_source` | Where consent was given, or empty |
+| `steam_id64` (text) | The member's own SteamID64, written as text, never a number |
+
+**Admin CSV encoding.** UTF-8, CRLF line endings, one header row. A `null` value is an empty field; a field containing a comma, a double quote, a CR or an LF is wrapped in double quotes, with each double quote doubled. No IP, token or country column exists.
+
 ## What is not built
 
 A public API; any write into the main platform; any endpoint that returns a member count, position or rank to someone other than that member (the public leaderboard excepted).

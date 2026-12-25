@@ -59,10 +59,13 @@ async function insertReferral(
   );
   if (options.state !== 'attributed')
     await verifyFixtureMember(fixture.app, membershipInstant, friend.token);
-  return insertReferralRow(fixture, referrerId, {
-    ...options,
-    referredMember: friend,
-  });
+  return {
+    ...(await insertReferralRow(fixture, referrerId, {
+      ...options,
+      referredMember: friend,
+    })),
+    steamId64: friend.steamId64,
+  };
 }
 
 async function withFixture(
@@ -893,6 +896,7 @@ test('show includes the referral counts, the flagged referrals and the last acti
     assert.deepEqual(shown.flaggedReferrals, [
       {
         referred_id: confirmed.referredId,
+        referred_steam_id64: confirmed.steamId64,
         state: 'confirmed',
         voided: false,
         flag_kinds: ['ip_velocity', 'manual'],
