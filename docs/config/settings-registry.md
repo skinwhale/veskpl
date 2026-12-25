@@ -89,8 +89,8 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 | Key | Type | Value | Status | Source |
 |---|---|---|---|---|
 | `email.fromName` | string | `Velskins` | Default (configurable) | BG §2.4 |
-| `email.transactionalDomain` | host | `mail.velskins.com` | Decided 2026-12-20 (PL-OQ-14); set in `config/campaign.json` by E7-01. Empty: no Resend mail is sent, and maintenance raises a P1 alert in production | — |
-| `email.broadcastDomain` | host | `news.velskins.com` | Decided 2026-12-20 (PL-OQ-14); set in `config/campaign.json` by E7-01. Must differ from `email.transactionalDomain`; boot rejects the two when equal. Empty: no broadcast is sent | — |
+| `email.transactionalDomain` | host, lowercase | `mail.velskins.com` | Decided 2026-12-20 (PL-OQ-14); set in `config/campaign.json` by E7-01. Empty: no Resend mail is sent, and maintenance raises a P1 alert in production | — |
+| `email.broadcastDomain` | host, lowercase | `news.velskins.com` | Decided 2026-12-20 (PL-OQ-14); set in `config/campaign.json` by E7-01. Must differ from `email.transactionalDomain`; boot rejects the two when equal. Empty: no broadcast is sent | — |
 | `contact.email` | e-mail | `support@velskins.com` | Founder 2026-12-19 (PL-OQ-18, in part); set in `config/campaign.json` by E4-03 | BG §11.3 |
 | `social.x`, `social.discord`, `social.youtube`, `social.tiktok`, `social.instagram`, `social.reddit` | URL | empty | Open (PL-OQ-18) | BG §2.5, §7.1 |
 | `trustpilot.url` | URL | empty | Open (OQ-47) | BP §8.8 |

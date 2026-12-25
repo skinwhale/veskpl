@@ -461,6 +461,15 @@ test('strict schema rejects missing keys, invalid formats and inconsistent price
       'site.marketplaceUrl',
     ],
     [{ ...defaults, contact: { email: 'not-an-email' } }, 'contact.email'],
+    ...(['transactionalDomain', 'broadcastDomain'] as const).map(
+      (key): [unknown, string] => [
+        {
+          ...defaults,
+          email: { ...defaults.email, [key]: 'Mixed.Example.test' },
+        },
+        `email.${key}`,
+      ],
+    ),
     ...[
       '/public/images/items/item.webp',
       'public/images/items/',

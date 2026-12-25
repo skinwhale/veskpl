@@ -11,6 +11,8 @@ const minor = z
 const currencies = new Set(Intl.supportedValuesOf('currency'));
 const currency = z.string().refine((value) => currencies.has(value));
 const host = z.string().regex(z.regexes.domain);
+// The providers compare a From domain lowercased (E7-01).
+const sendingDomain = host.refine((value) => value === value.toLowerCase());
 const url = z.url({ protocol: /^https?$/u, hostname: z.regexes.domain });
 const datetime = z.iso.datetime();
 const rounding = z.enum(['half_up', 'floor']);
@@ -150,8 +152,8 @@ export const campaignSettingsSchema = z.strictObject({
   email: z
     .strictObject({
       fromName: text,
-      transactionalDomain: host.nullable(),
-      broadcastDomain: host.nullable(),
+      transactionalDomain: sendingDomain.nullable(),
+      broadcastDomain: sendingDomain.nullable(),
     })
     .refine(
       ({ transactionalDomain, broadcastDomain }) =>
