@@ -35,7 +35,8 @@ import { createResendProvider } from '../email/providers/resend.ts';
 import { createBrevoProvider } from '../email/providers/brevo.ts';
 import {
   emailSendingPlan,
-  reportUnconfiguredTransactionalDomain,
+  startTransactionalDomainCheck,
+  transactionalSeedTest,
 } from '../email/sending-domains.ts';
 import { createEmailReconciliationJob } from '../email/reconcile.ts';
 import {
@@ -125,22 +126,20 @@ const sharedSnapshot = createSharedLeaderboardSnapshotStore(
   clock,
 );
 const seedConfiguration = getSeedTestConfiguration();
-const seedTest =
-  seedConfiguration === null || transactionalDomain === null
+const seedTest = transactionalSeedTest(transactionalDomain, (sendingDomain) =>
+  seedConfiguration === null
     ? undefined
     : createSeedTestService(
         createSeedTestRepository(database),
         createResendSeedSender(
-          createResendProvider(
-            resendConfiguration.resendApiKey,
-            transactionalDomain,
-          ),
+          createResendProvider(resendConfiguration.resendApiKey, sendingDomain),
           seedConfiguration,
         ),
         createImapSeedMailbox(seedConfiguration),
         createSeedTestAlert(alerts),
         clock,
-      );
+      ),
+);
 const broadcastSeedTest =
   seedConfiguration === null || broadcastProvider === null
     ? undefined
@@ -387,22 +386,22 @@ const running = [
     reportFailure('leaderboard_snapshot'),
   ),
   // E7-01: an empty transactional domain skips the check and raises one P1.
-  transactionalDomain === null
-    ? reportUnconfiguredTransactionalDomain({
-        transactionalDomain,
-        nodeEnvironment: getNodeEnvironment(),
-        alerts,
-        clock,
-      })
-    : checkDomainAuthenticationAtStartup({
+  startTransactionalDomainCheck({
+    transactionalDomain,
+    nodeEnvironment: getNodeEnvironment(),
+    alerts,
+    clock,
+    checkDomainAuthentication: (sendingDomain) =>
+      checkDomainAuthenticationAtStartup({
         alerts,
         clock,
         configuration: {
           ...resendConfiguration.resendDomainAuthentication,
-          sendingDomain: transactionalDomain,
+          sendingDomain,
         },
         writeLog: (line) => process.stderr.write(line),
       }),
+  }),
   scheduler.run(undefined, shutdown.signal),
   drawWorker.run(shutdown.signal),
   runResendDispatch(

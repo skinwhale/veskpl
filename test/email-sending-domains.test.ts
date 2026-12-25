@@ -14,7 +14,9 @@ import { createResendDispatcher } from '../src/server/email/resend-dispatch.ts';
 import {
   emailSendingPlan,
   reportUnconfiguredTransactionalDomain,
+  startTransactionalDomainCheck,
   transactionalDomainMissingEvent,
+  transactionalSeedTest,
 } from '../src/server/email/sending-domains.ts';
 import { senderAddress } from '../src/server/email/template-layout.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
@@ -148,6 +150,43 @@ test('E7-01 an empty transactional domain raises one P1 at maintenance start in 
   assert.equal(logs.length, 1);
   assert.match(logs[0], /alert_unavailable/u);
   assert.doesNotMatch(logs[0], /private alert endpoint detail/u);
+});
+
+test('E7-01 maintenance start: an empty transactional domain skips the seed test and the domain check and raises one P1', async () => {
+  const sent: Alert[] = [];
+  const checked: string[] = [];
+  const created: string[] = [];
+  const start = (domain: string | null) => ({
+    seedTest: transactionalSeedTest(domain, (sendingDomain) => {
+      created.push(sendingDomain);
+      return { sendingDomain };
+    }),
+    check: startTransactionalDomainCheck({
+      transactionalDomain: domain,
+      nodeEnvironment: 'production',
+      alerts: { send: async (alert: Alert) => void sent.push(alert) },
+      clock,
+      checkDomainAuthentication: async (sendingDomain) =>
+        void checked.push(sendingDomain),
+    }),
+  });
+
+  const empty = start(null);
+  await empty.check;
+  assert.equal(empty.seedTest, undefined);
+  assert.deepEqual(created, []);
+  assert.deepEqual(checked, []);
+  assert.deepEqual(
+    sent.map(({ event, severity }) => [event, severity]),
+    [[transactionalDomainMissingEvent, 'P1']],
+  );
+
+  const configured = start(transactionalDomain);
+  await configured.check;
+  assert.deepEqual(configured.seedTest, { sendingDomain: transactionalDomain });
+  assert.deepEqual(created, [transactionalDomain]);
+  assert.deepEqual(checked, [transactionalDomain]);
+  assert.equal(sent.length, 1);
 });
 
 async function withDatabase(

@@ -64,3 +64,32 @@ export async function reportUnconfiguredTransactionalDomain(input: {
     );
   }
 }
+
+/** Maintenance's transactional seed test exists only while the domain is set. */
+export function transactionalSeedTest<T>(
+  transactionalDomain: string | null,
+  create: (sendingDomain: string) => T | undefined,
+): T | undefined {
+  return transactionalDomain === null ? undefined : create(transactionalDomain);
+}
+
+/**
+ * Maintenance start: the domain authentication check while the transactional
+ * domain is set, otherwise no check and the one P1 alert.
+ */
+export async function startTransactionalDomainCheck(input: {
+  readonly transactionalDomain: string | null;
+  readonly nodeEnvironment: NodeEnvironment;
+  readonly alerts: AlertTransport;
+  readonly clock: () => Date;
+  readonly checkDomainAuthentication: (
+    sendingDomain: string,
+  ) => Promise<unknown>;
+  readonly writeLog?: (line: string) => void;
+}): Promise<void> {
+  if (input.transactionalDomain === null) {
+    await reportUnconfiguredTransactionalDomain(input);
+    return;
+  }
+  await input.checkDomainAuthentication(input.transactionalDomain);
+}
