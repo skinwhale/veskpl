@@ -24,10 +24,7 @@ import {
   memberPageQuery,
   memberPageState,
 } from '../server/referral/status-presentation.ts';
-import {
-  getSessionDatabase,
-  resolveRenderSession,
-} from '../server/session/runtime.ts';
+import { getSessionDatabase } from '../server/session/runtime.ts';
 import { maskPendingEmail } from '../server/subscriber/member-email.ts';
 
 // The member page (E5-14, design spec §5). Server-rendered, no island and no
@@ -38,10 +35,9 @@ import { maskPendingEmail } from '../server/subscriber/member-email.ts';
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const flags = getFlagService();
 const dashboardEnabled = await flags.isEnabled('member.dashboard');
-const session =
-  Astro.locals.memberSession == null
-    ? null
-    : await resolveRenderSession(Astro.cookies, false);
+// The middleware resolves the session on /me (founder decision 7 of
+// 2026-12-26); the page never reads cookies itself.
+const session = Astro.locals.memberSession ?? null;
 // With the flag off the page reads no member data (CI-059).
 const member =
   session === null || !dashboardEnabled
