@@ -237,30 +237,9 @@ export async function momentIssues(page) {
             const hidden = styles.some((style) => style.opacity === '0');
             const partial =
               !hidden && styles.some((style) => style.opacity !== '1');
-            const letter =
-              moment.matches('#seller[data-moment="letters-assemble"]') &&
-              element.matches('span.mo-i[aria-hidden="true"]') &&
-              element
-                .closest('h1, h2, h3, h4, h5, h6')
-                ?.closest('[data-moment]') === moment &&
-              Array.from(text.data).length === 1;
-            if (
-              letter &&
-              offset <= checkpoint &&
-              (hidden || partial || styles.some((style) => !atRest(style)))
-            ) {
-              issues.add(
-                `${sample}: seller statement is not whole and at rest by 20%`,
-              );
-            }
             if (hidden) continue;
 
-            if (
-              partial ||
-              styles.some(
-                (style, index) => !atRest(style) && !(letter && index === 0),
-              )
-            ) {
+            if (partial || styles.some((style) => !atRest(style))) {
               issues.add(
                 `${sample}: visible text has partial opacity or an unexpected transform`,
               );
@@ -272,20 +251,14 @@ export async function momentIssues(page) {
                 word.index + word[0].length,
               );
               if (boxes.some((box) => !fits(box, bounds))) {
-                issues.add(
-                  `${sample}: ${letter ? 'seller glyph' : 'text'} paints outside the section`,
-                );
+                issues.add(`${sample}: text paints outside the section`);
               }
               if (boxes.some((box) => clipping(element, box))) {
-                issues.add(
-                  `${sample}: ${letter ? 'seller glyph' : 'word'} is clipped`,
-                );
+                issues.add(`${sample}: word is clipped`);
               }
               const { covered, uncovered } = coverState(element, boxes, covers);
-              if ((covered && uncovered) || (letter && covered)) {
-                issues.add(
-                  `${sample}: cover cuts a ${letter ? 'seller glyph' : 'word'}`,
-                );
+              if (covered && uncovered) {
+                issues.add(`${sample}: cover cuts a word`);
               }
             }
           }

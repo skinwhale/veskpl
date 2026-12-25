@@ -1000,7 +1000,7 @@ test('the midnight footer follows the redesign grid at every width in both theme
       const { context, page } = await openSettled(width, colorScheme);
       const footer = page.getByRole('contentinfo');
       const where = `${width}px ${colorScheme}`;
-      const { left, right, width: content } = containerEdges(width);
+      const { left, width: content } = containerEdges(width);
       const box = await footer.boundingBox();
       const brand = await footer.locator('.site-footer__brand').boundingBox();
       const nav = await footer.locator('.site-footer__nav').boundingBox();
@@ -1468,13 +1468,15 @@ test('footer links take the coral-lift focus outline and the on-midnight text', 
       color: 'var(--bone-50)',
       outlineColor: 'var(--crimson-rose-400)',
     });
-    // D-102: the legal row follows Company, with Contact last in Company.
+    // Shift+Tab from the top walks the footer's columns backwards (design
+    // spec §4.14), with Contact after FAQ.
     for (const name of [
-      'Giveaway rules',
-      'Storage',
-      'Terms',
       'Privacy',
+      'Terms',
       'Contact',
+      'FAQ',
+      'Partner program',
+      'Giveaway rules',
     ]) {
       const link = page
         .getByRole('contentinfo')

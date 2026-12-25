@@ -9,7 +9,7 @@ Status: authoritative. Flags live in `src/server/flags/registry.ts` (copied mech
 | Flag | Default | Controls | Ticket |
 |---|---|---|---|
 | `signup.enabled` | off | The e-mail step (joining) | E4-02 |
-| `auth.steam` | on | Steam sign-in (off = sign-in paused with an honest message) | E4-01 |
+| `auth.steam` | on | Steam sign-in (off = sign-in paused with an honest message; the shell header hides its Sign in form on server-rendered pages, E5-01) | E4-01 |
 | `steam.profile` | off | Persona, avatar and limited-account checks | E4-03 |
 | `referral.enabled` | off | Referral capture, links and counts | E4-04, E4-05 |
 | `member.dashboard` | off | `/me` | E5-14 |

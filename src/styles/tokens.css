@@ -427,10 +427,6 @@
      at 75%, so it is at rest well before 70%. */
   --sequence-start: 10vh;
   --sequence-end: 25vh;
-  /* E11.9-07: as the seller section enters, letters start in reading order
-     over 40% of the viewport. Each travels for another 30%. */
-  --seller-stagger-range: 40svh;
-  --seller-travel-range: 30svh;
   /* E11.5-11q (founder decision 2026-11-10): how long Copy link shows
      "Link copied." before its label returns, the canvas's 2s. */
   --copy-confirm-hold: 2s;
