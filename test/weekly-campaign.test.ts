@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
+import { emailCopy } from '../src/copy/email.ts';
 import { createLeaderboardRoute } from '../src/pages/api/leaderboard.ts';
 import {
   createLeaderboardSnapshotRepository,
@@ -15,7 +17,12 @@ import {
   weeklyWindow,
   type WeeklyCampaignDependencies,
 } from '../src/server/email/weekly-campaign.ts';
-import { createWeeklyTemplate } from '../src/server/email/weekly-template.ts';
+import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
+import {
+  createWeeklyTemplate,
+  type WeeklyLaunchSettings,
+  type WeeklyTemplateData,
+} from '../src/server/email/weekly-template.ts';
 import {
   createPersistedSnapshotCache,
   createSharedLeaderboardSnapshotStore,
@@ -33,6 +40,222 @@ const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const secret = 'weekly-campaign-test-secret-32-characters';
 const schedule = { isoWeekday: 2, hour: 9, minute: 0 };
+
+// E7-03: the launch settings with `launch.at` empty, as configured today.
+const noLaunchAt: WeeklyLaunchSettings = { month: '2027-07', at: null };
+
+function fakeData(
+  figures: { confirmedReferrals: number; giveawayEntries: number },
+  giveawayOpen = false,
+): WeeklyTemplateData & { readonly asked: string[] } {
+  const asked: string[] = [];
+  return {
+    asked,
+    async referralStatus(statusTokenId) {
+      asked.push(statusTokenId);
+      return {
+        ...figures,
+        ownRank: 3,
+        referralLink: 'https://velskins.com/?ref=ABCDEF234567',
+        subscriberStatus: 'verified',
+      };
+    },
+    async giveawayOpen() {
+      return giveawayOpen;
+    },
+  };
+}
+
+function renderWeekly(options: {
+  readonly launch: WeeklyLaunchSettings;
+  readonly now: string;
+  readonly giveawayOpen?: boolean;
+  readonly data?: WeeklyTemplateData;
+  readonly payload?: Record<string, unknown>;
+}) {
+  const data =
+    options.data ??
+    fakeData(
+      { confirmedReferrals: 5, giveawayEntries: 4 },
+      options.giveawayOpen ?? false,
+    );
+  return createWeeklyTemplate({
+    baseUrl: 'https://velskins.com/ignored-path',
+    sendingDomain: broadcastDomain,
+    data,
+    clock: () => new Date(options.now),
+    launch: () => options.launch,
+  }).render({
+    email: 'reader@example.test',
+    payload: options.payload ?? {
+      snapshot_id: randomUUID(),
+      status_token_id: 'status-token-id',
+    },
+    token: async () => assert.fail('the weekly update signs no status token'),
+    unsubscribePageUrl: 'https://velskins.com/unsubscribe?t=bound-token',
+  });
+}
+
+// Every date the message names: day-month-year dates and month-year dates.
+function datesIn(part: string): string[] {
+  return [
+    ...part.matchAll(
+      /\b(?:\d{1,2} )?(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b/gu,
+    ),
+  ].map((match) => match[0]);
+}
+
+test('E7-03 without launch.at the update names July 2027 alone, in both parts', async () => {
+  const message = await renderWeekly({
+    launch: noLaunchAt,
+    now: '2026-10-06T09:00:00Z',
+  });
+  const line = emailCopy.weekly.launch.inMonth('July 2027');
+  assert.equal(line, 'Velskins launches in July 2027.');
+  for (const part of [message.text, message.html ?? '']) {
+    assert.ok(part.includes(line));
+    assert.deepEqual([...new Set(datesIn(part))], ['July 2027']);
+    assert.doesNotMatch(part, /days? until/u);
+  }
+  // The launch month follows the setting, not a literal.
+  const later = await renderWeekly({
+    launch: { month: '2027-08', at: null },
+    now: '2026-10-06T09:00:00Z',
+  });
+  assert.ok(later.text.includes('Velskins launches in August 2027.'));
+  assert.doesNotMatch(later.text, /July/u);
+});
+
+test('E7-03 with launch.at the update counts down to it and names no second date', async () => {
+  const launch = { month: '2027-07', at: '2027-07-15T12:00:00Z' };
+  const message = await renderWeekly({
+    launch,
+    now: '2027-07-05T11:00:00Z',
+  });
+  const line = emailCopy.weekly.launch.countdown(
+    10,
+    emailCopy.weekly.launch.when('15 July 2027', '12:00'),
+  );
+  assert.equal(
+    line,
+    '10 days until Velskins launches on 15 July 2027 at 12:00 UTC.',
+  );
+  for (const part of [message.text, message.html ?? '']) {
+    assert.ok(part.includes(line));
+    // launch.at only: the month line is not added beside it.
+    assert.deepEqual([...new Set(datesIn(part))], ['15 July 2027']);
+    assert.ok(!part.includes(emailCopy.weekly.launch.inMonth('July 2027')));
+  }
+  // An injected clock decides the count: one day out, then the last hours.
+  const oneDay = await renderWeekly({ launch, now: '2027-07-14T12:00:00Z' });
+  assert.ok(oneDay.text.includes('1 day until Velskins launches on'));
+  const hours = await renderWeekly({ launch, now: '2027-07-15T06:00:00Z' });
+  assert.ok(hours.text.includes('0 days until Velskins launches on'));
+  // At and after launch.at the live line replaces the countdown, with no date.
+  for (const now of ['2027-07-15T12:00:00Z', '2027-08-01T00:00:00Z']) {
+    const live = await renderWeekly({ launch, now });
+    for (const part of [live.text, live.html ?? '']) {
+      assert.ok(part.includes(emailCopy.weekly.launch.live));
+      assert.deepEqual(datesIn(part), []);
+      assert.doesNotMatch(part, /days? until/u);
+    }
+  }
+});
+
+test('E7-03 the entry line shows only while giveaway.open is on, read at render time', async () => {
+  const entryLine = emailCopy.weekly.giveawayEntries(4);
+  const own = emailCopy.weekly.confirmedReferrals(5);
+  let open = false;
+  const data: WeeklyTemplateData = {
+    async referralStatus() {
+      return {
+        confirmedReferrals: 5,
+        giveawayEntries: 4,
+        ownRank: 3,
+        referralLink: 'https://velskins.com/?ref=ABCDEF234567',
+        subscriberStatus: 'verified',
+      };
+    },
+    async giveawayOpen() {
+      return open;
+    },
+  };
+  const renderer = createWeeklyTemplate({
+    baseUrl: 'https://velskins.com',
+    sendingDomain: broadcastDomain,
+    data,
+    clock: () => new Date('2026-10-06T09:00:00Z'),
+    launch: () => noLaunchAt,
+  });
+  const render = () =>
+    renderer.render({
+      email: 'reader@example.test',
+      payload: { snapshot_id: randomUUID(), status_token_id: 'status-id' },
+      token: async () => 'unused',
+      unsubscribePageUrl: 'https://velskins.com/unsubscribe?t=bound-token',
+    });
+  const off = await render();
+  for (const part of [off.text, off.html ?? '']) {
+    assert.ok(part.includes(own));
+    assert.doesNotMatch(part, /entries|entry/iu);
+    // No entry value either: 4 appears nowhere in the facts.
+    assert.ok(!part.includes(': 4'));
+  }
+  open = true;
+  const on = await render();
+  for (const part of [on.text, on.html ?? '']) {
+    const entries = part.indexOf(entryLine);
+    const referrals = part.indexOf(own);
+    assert.ok(entries > 0, 'the entry line renders with the flag on');
+    assert.ok(entries < referrals, 'the referral count is the last figure');
+  }
+});
+
+test("E7-03 the update carries only the member's own figures and a plain /me", async () => {
+  const data = fakeData({ confirmedReferrals: 1, giveawayEntries: 2 }, true);
+  const message = await renderWeekly({
+    launch: noLaunchAt,
+    now: '2026-10-06T09:00:00Z',
+    data,
+  });
+  assert.deepEqual(data.asked, ['status-token-id']);
+  assert.equal(message.subject, 'Your weekly Velskins waitlist update');
+  for (const part of [message.subject, message.text, message.html ?? '']) {
+    assert.doesNotMatch(part, /valstara|top 10|leaderboard/iu);
+    assert.doesNotMatch(part, /\/me\?t=/u);
+  }
+  assert.ok(message.text.includes('Your confirmed referrals: 1'));
+  assert.ok(message.text.includes('https://velskins.com/me\n'));
+  assert.ok(message.html?.includes('href="https://velskins.com/me"'));
+  // The removed top-10 copy keys stay removed (P-020).
+  for (const key of ['leaderboardHeading', 'snapshotAsOf', 'empty', 'entry'])
+    assert.ok(!(key in emailCopy.weekly), key);
+  // The job's snapshot reference stays required in the payload.
+  await assert.rejects(
+    renderWeekly({
+      launch: noLaunchAt,
+      now: '2026-10-06T09:00:00Z',
+      payload: { status_token_id: 'status-token-id' },
+    }),
+    /weekly_reference_missing/u,
+  );
+  await assert.rejects(
+    renderWeekly({
+      launch: noLaunchAt,
+      now: '2026-10-06T09:00:00Z',
+      payload: { snapshot_id: randomUUID() },
+    }),
+    /weekly_reference_missing/u,
+  );
+  // The dispatcher builds it from the read-only reader and the launch
+  // settings, with no snapshot lookup.
+  const dispatch = readFileSync('src/server/email/resend-dispatch.ts', 'utf8');
+  assert.match(
+    dispatch,
+    /createWeeklyTemplate\(\{[\s\S]*?data: createTransactionalTemplateData\(database\),\s*clock,\s*launch: \(\) => getCampaignSettings\(\)\.launch,/u,
+  );
+  assert.doesNotMatch(dispatch, /snapshotById/u);
+});
 
 test('E8-07 computes ISO UTC windows at the configured boundary', () => {
   const before = weeklyWindow(new Date('2026-10-06T08:59:59.999Z'), schedule);
@@ -385,10 +608,22 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
     assert.ok(aheadOfSite.asOf > snapshot.asOf);
     assert.notEqual(aheadOfSite.id, cache.read()?.id);
 
+    // E7-03: the message carries the member's own figures from the read-only
+    // data reader, never the snapshot's entries.
     const renderer = createWeeklyTemplate({
-      baseUrl: 'https://valstara.com',
+      baseUrl: 'https://velskins.com',
       sendingDomain: broadcastDomain,
-      snapshotById: (id) => store.byId(id),
+      data: fakeData({ confirmedReferrals: 7, giveawayEntries: 2 }),
+      clock,
+      launch: () => noLaunchAt,
+    });
+    // Dispatch reads the member through the real reader (resend-dispatch.ts).
+    const liveRenderer = createWeeklyTemplate({
+      baseUrl: 'https://velskins.com',
+      sendingDomain: broadcastDomain,
+      data: createTransactionalTemplateData(app),
+      clock,
+      launch: () => noLaunchAt,
     });
     const render = () =>
       renderer.render({
@@ -398,13 +633,18 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
           status_token_id: randomUUID(),
         },
         token: async () => 'status-token',
-        unsubscribePageUrl: 'https://valstara.com/unsubscribe?t=bound-token',
+        unsubscribePageUrl: 'https://velskins.com/unsubscribe?t=bound-token',
       });
     const message = await render();
-    assert.match(message.text, /7 confirmed referrals/u);
-    assert.match(message.html ?? '', /7 confirmed referrals/u);
+    const ownCount = emailCopy.weekly.confirmedReferrals(7);
+    assert.ok(message.text.includes(ownCount));
+    assert.ok((message.html ?? '').includes(ownCount));
     assert.match(message.text, /unsubscribe\?t=bound-token/u);
-    assert.match(message.text, /\/me\?t=status-token/u);
+    assert.ok(message.text.includes('https://velskins.com/me\n'));
+    assert.doesNotMatch(`${message.text}${message.html ?? ''}`, /\/me\?t=/u);
+    const handle = snapshot.entries[0]?.displayHandle;
+    assert.ok(handle);
+    assert.ok(!`${message.text}${message.html ?? ''}`.includes(handle));
     failLoad = true;
     await assert.rejects(cache.refresh(), /refresh stopped/u);
     assert.deepEqual(await render(), message);
@@ -417,12 +657,12 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
       (await offRoute({} as Parameters<typeof offRoute>[0])).status,
       503,
     );
-    assert.match((await render()).text, /7 confirmed referrals/u);
+    assert.ok((await render()).text.includes(ownCount));
 
     const email = createEmailService(app, {
       clock,
       tokenSecret: secret,
-      baseUrl: 'https://valstara.com',
+      baseUrl: 'https://velskins.com',
       providers: new Map(),
       renderers: new Map(),
       isBroadcastEnabled: async () => false,
@@ -572,7 +812,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
     const sending = createEmailService(app, {
       clock,
       tokenSecret: secret,
-      baseUrl: 'https://valstara.com',
+      baseUrl: 'https://velskins.com',
       providers: new Map([
         [
           'brevo',
@@ -586,8 +826,15 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
             },
             async send({ message, headers }) {
               deliveries.push(message.to);
-              assert.match(message.text, /7 confirmed referrals/u);
-              assert.match(message.html ?? '', /7 confirmed referrals/u);
+              // The real reader: the member's own count (no confirmed
+              // referrals), no entry line while `giveaway.open` is off, and
+              // no other member's handle from the snapshot.
+              const parts = `${message.text}\n${message.html ?? ''}`;
+              const own = emailCopy.weekly.confirmedReferrals(0);
+              assert.ok(message.text.includes(own));
+              assert.ok((message.html ?? '').includes(own));
+              assert.doesNotMatch(parts, /Giveaway 1 entries/u);
+              assert.ok(!parts.includes(handle));
               assert.match(
                 headers['List-Unsubscribe'] ?? '',
                 /\/api\/unsubscribe\?token=/u,
@@ -597,7 +844,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
           },
         ],
       ]),
-      renderers: new Map([['weekly_campaign_update', renderer]]),
+      renderers: new Map([['weekly_campaign_update', liveRenderer]]),
       isBroadcastEnabled: async () => true,
       operatorTask: async () => undefined,
     });
@@ -614,7 +861,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
     assert.deepEqual(
       await render(),
       message,
-      'a retry keeps its queued snapshot',
+      'a newer snapshot leaves the message unchanged',
     );
 
     now = new Date('2026-10-27T09:00:00Z');
@@ -622,7 +869,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
     const crossing = createEmailService(app, {
       clock,
       tokenSecret: secret,
-      baseUrl: 'https://valstara.com',
+      baseUrl: 'https://velskins.com',
       providers: new Map([
         [
           'brevo',
@@ -646,7 +893,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
           {
             kind: 'broadcast' as const,
             async render(input) {
-              const message = await renderer.render(input);
+              const message = await liveRenderer.render(input);
               now = new Date('2026-10-28T09:00:00Z');
               return message;
             },

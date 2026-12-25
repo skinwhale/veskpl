@@ -1,5 +1,10 @@
 import { emailCopy } from '../../copy/email.ts';
-import type { SharedLeaderboardSnapshot } from '../leaderboard/persisted.ts';
+import { countdownParts } from '../../islands/countdown.ts';
+import type { ReferralStatus } from '../referral/status.ts';
+import {
+  getCampaignSettings,
+  type CampaignSettings,
+} from '../settings/index.ts';
 
 import {
   renderEmailDocument,
@@ -11,12 +16,66 @@ import { emailTemplates } from './template-copy.ts';
 import type { TemplateRenderer } from './service.ts';
 import type { WeeklyNoteService } from './weekly-note.ts';
 
+/**
+ * E7-03: the weekly update's read-only data reader. It reads the member's own
+ * figures and the `giveaway.open` flag at render time, and changes nothing.
+ */
+export interface WeeklyTemplateData {
+  /** The member's own referral status, by the payload's status token. */
+  referralStatus(statusTokenId: string): Promise<ReferralStatus>;
+  /** `giveaway.open`, read at render time (plan E7-03 item 1). */
+  giveawayOpen(): Promise<boolean>;
+}
+
+export type WeeklyLaunchSettings = CampaignSettings['launch'];
+
+const launchDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+const launchTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const launchMonth = new Intl.DateTimeFormat('en', {
+  timeZone: 'UTC',
+  month: 'long',
+  year: 'numeric',
+});
+
+/**
+ * The one launch line (ADR-003): the countdown to `launch.at` while it is set,
+ * the live line once it has passed, and otherwise `launch.month` alone. Never
+ * both, so the update states no second date.
+ */
+export function weeklyLaunchLine(
+  launch: WeeklyLaunchSettings,
+  now: Date,
+): string {
+  const copy = emailCopy.weekly.launch;
+  if (launch.at === null)
+    return copy.inMonth(launchMonth.format(new Date(`${launch.month}-01`)));
+  const at = new Date(launch.at);
+  const remaining = countdownParts(at.getTime() - now.getTime());
+  if (remaining === null) return copy.live;
+  return copy.countdown(
+    remaining.days,
+    copy.when(launchDate.format(at), launchTime.format(at)),
+  );
+}
+
 export function createWeeklyTemplate(input: {
   readonly baseUrl: string;
   readonly sendingDomain: string;
-  readonly snapshotById: (
-    id: string,
-  ) => Promise<SharedLeaderboardSnapshot | null>;
+  /** The member's own figures and `giveaway.open`, read-only (E7-03). */
+  readonly data: WeeklyTemplateData;
+  readonly clock: () => Date;
+  /** The launch settings; defaults to `launch` in the campaign settings. */
+  readonly launch?: () => WeeklyLaunchSettings;
   /**
    * E11.8-03: the founder note for a message whose run recorded one. Without
    * it, no message carries a note.
@@ -24,6 +83,7 @@ export function createWeeklyTemplate(input: {
   readonly note?: Pick<WeeklyNoteService, 'forDispatch'>;
 }): TemplateRenderer {
   const baseUrl = new URL(input.baseUrl).origin;
+  const launch = input.launch ?? (() => getCampaignSettings().launch);
 
   async function noteSection(
     period: unknown,
@@ -49,18 +109,21 @@ export function createWeeklyTemplate(input: {
 
   return {
     kind: 'broadcast',
-    async render({ email, payload, token, unsubscribePageUrl }) {
+    async render({ email, payload, unsubscribePageUrl }) {
       const copy = emailTemplates.weekly_campaign_update();
+      // The job still pins each run to the served leaderboard snapshot and
+      // queues its ID (E8-07); the message no longer reads it.
+      // FOUNDER-INPUT P-020: the update lists no other member (no top 10)
+      // until the founder decides OQ-19 (docs/open-questions.md §6).
       const snapshotId = payload.snapshot_id;
       const statusTokenId = payload.status_token_id;
       if (typeof snapshotId !== 'string' || typeof statusTokenId !== 'string')
         throw new Error('weekly_reference_missing');
-      const snapshot = await input.snapshotById(snapshotId);
-      if (snapshot === null) throw new Error('weekly_snapshot_missing');
-      const note = await noteSection(payload.period, copy.noteHeading);
-      const statusToken = await token(statusTokenId);
-      const statusUrl = new URL('/me', baseUrl);
-      statusUrl.searchParams.set('t', statusToken);
+      const [status, giveawayOpen, note] = await Promise.all([
+        input.data.referralStatus(statusTokenId),
+        input.data.giveawayOpen(),
+        noteSection(payload.period, copy.noteHeading),
+      ]);
       return renderEmailDocument({
         from: senderAddress(input.sendingDomain),
         to: email,
@@ -70,24 +133,24 @@ export function createWeeklyTemplate(input: {
           preheader: copy.preheader,
           paragraphs: [
             copy.firstLine,
-            copy.leaderboardHeading,
-            copy.snapshotAsOf(snapshot.asOf),
+            weeklyLaunchLine(launch(), input.clock()),
           ],
-          facts:
-            snapshot.entries.length === 0
-              ? [copy.empty]
-              : snapshot.entries.map((entry) =>
-                  copy.entry(
-                    entry.rank,
-                    entry.displayHandle,
-                    entry.confirmedReferrals,
-                  ),
-                ),
+          // The member's own figures only. The entry line shows only while
+          // `giveaway.open` is on (plan E7-03 item 1); the referral count is
+          // last, directly before the note.
+          facts: [
+            ...(giveawayOpen
+              ? [copy.giveawayEntries(status.giveawayEntries)]
+              : []),
+            copy.confirmedReferrals(status.confirmedReferrals),
+          ],
           ...(note === undefined ? {} : { note }),
+          // The status button is the plain, tokenless /me (E4-01 item 3);
+          // `status_token_id` only identifies the member.
           links: [
             {
               label: emailCopy.status,
-              url: statusUrl.toString(),
+              url: new URL('/me', baseUrl).toString(),
             },
           ],
         },

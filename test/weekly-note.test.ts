@@ -42,7 +42,10 @@ import {
   createWeeklyNoteService,
   type WeeklyNoteP3,
 } from '../src/server/email/weekly-note.ts';
-import { createWeeklyTemplate } from '../src/server/email/weekly-template.ts';
+import {
+  createWeeklyTemplate,
+  type WeeklyTemplateData,
+} from '../src/server/email/weekly-template.ts';
 import { campaignFlagRegistry } from '../src/server/flags/registry.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import type { SharedLeaderboardSnapshot } from '../src/server/leaderboard/persisted.ts';
@@ -308,6 +311,18 @@ const snapshot: SharedLeaderboardSnapshot = {
   ],
 } as SharedLeaderboardSnapshot;
 
+// E7-03: the member's own figures, from a fake read-only data reader.
+const weeklyData: WeeklyTemplateData = {
+  referralStatus: async () => ({
+    confirmedReferrals: 3,
+    giveawayEntries: 2,
+    ownRank: 2,
+    referralLink: 'https://velskins.com/?ref=ABCDEF234567',
+    subscriberStatus: 'verified',
+  }),
+  giveawayOpen: async () => false,
+};
+
 function parsedNote(isoWeek: string, source: string): WeeklyNote {
   const parsed = parseWeeklyNote(isoWeek, source);
   assert.ok('note' in parsed);
@@ -321,7 +336,8 @@ function renderWith(
   return createWeeklyTemplate({
     baseUrl: origin,
     sendingDomain: broadcastDomain,
-    snapshotById: async () => snapshot,
+    data: weeklyData,
+    clock: () => new Date('2026-10-06T09:00:00Z'),
     ...(note === undefined ? {} : { note }),
   }).render({
     email: 'reader@example.test',
@@ -331,7 +347,7 @@ function renderWith(
   });
 }
 
-test('E11.8-03 the note renders in both parts, after the top-10 block and before the status button', async () => {
+test("E11.8-03 the note renders in both parts, after the member's own figures and before the status button", async () => {
   const asked: string[] = [];
   const message = await renderWith(
     {
@@ -349,15 +365,15 @@ test('E11.8-03 the note renders in both parts, after the top-10 block and before
   assert.deepEqual(asked, ['2026-W41']);
   const html = message.html ?? '';
   for (const part of [message.text, html]) {
-    const lastEntry = part.indexOf('2. Zk3Lm9Qp2Rt4: 3 confirmed referrals');
+    const lastEntry = part.indexOf(emailCopy.weekly.confirmedReferrals(3));
     const heading = part.indexOf(emailCopy.weekly.noteHeading);
     const prose = part.indexOf(noteAProse);
     const second = part.indexOf(
       'The numbers are in the privacy notice, the bad ones included.',
     );
     const status = part.indexOf(emailCopy.status);
-    assert.ok(lastEntry > 0, 'the top-10 block renders');
-    assert.ok(lastEntry < heading, 'the note follows the top-10 block');
+    assert.ok(lastEntry > 0, "the member's own figures render");
+    assert.ok(lastEntry < heading, "the note follows the member's own figures");
     assert.ok(heading < prose && prose < second);
     assert.ok(second < status, 'the status link follows the note');
   }
@@ -597,7 +613,8 @@ async function harness(app: DatabasePool, notes: string): Promise<Harness> {
         createWeeklyTemplate({
           baseUrl: origin,
           sendingDomain: broadcastDomain,
-          snapshotById: (id) => store.byId(id),
+          data: weeklyData,
+          clock,
           note: service,
         }),
       ],
