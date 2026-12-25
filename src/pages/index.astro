@@ -118,12 +118,15 @@ const joinProps = {
     : {}),
 } as const;
 const flagGeneration = landingFlagGeneration(flags);
+// The one signed field the page renders: the join block's Steam forms and
+// the header's carry it (E5-01, founder decisions 2026-12-25 items 3 and 9).
+const referralField = state === 'signed-out' ? signedReferralCapture : null;
 if (!sessionBearing && !Astro.url.searchParams.has('join')) {
   // The origin render cache (G7-1-I4) substitutes each request's own signed
   // field and prefill.
   Astro.locals.renderCache = {
     generation: flagGeneration,
-    field: state === 'signed-out' ? signedReferralCapture : null,
+    field: referralField,
     ...(prefill === undefined ? {} : { prefill }),
   };
 }
@@ -143,6 +146,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 <BaseLayout
   title={landingCopy.meta.title}
   description={landingCopy.meta.description}
+  {referralField}
 >
   <div class="landing">
     <section id="join" class="landing-hero" aria-labelledby="landing-title">

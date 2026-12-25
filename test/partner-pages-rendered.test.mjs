@@ -342,7 +342,7 @@ test('a refused code returns the form with the typed values and the alternatives
     const result = page.waitForResponse(
       (response) => response.request().method() === 'POST',
     );
-    await page.locator('form').evaluate((form, controls) => {
+    await page.locator('main form').evaluate((form, controls) => {
       if (controls !== undefined) {
         // The fixture supplies the widget's response and fills the actual native form controls.
         const challenge = globalThis.document.createElement('input');

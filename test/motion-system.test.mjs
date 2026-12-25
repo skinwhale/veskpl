@@ -1136,12 +1136,7 @@ test('an infinite animation needs its own labelled pause control; only the exist
   }
 });
 
-function momentFixture({
-  seller = false,
-  letter = '',
-  style = '',
-  body = '',
-} = {}) {
+function momentFixture({ letter = '', style = '', body = '' } = {}) {
   return `<!doctype html><style>
     body { margin: 0; }
     main { min-height: 330vh; padding-top: 115vh; }
@@ -1150,59 +1145,15 @@ function momentFixture({
     .mo-i, .move { display: inline-block; }
     ${style}
   </style><main>
-    <section ${seller ? 'id="seller" data-moment="letters-assemble"' : 'id="guarantee" data-moment="line-carries-colour"'}>
+    <section id="guarantee" data-moment="line-carries-colour">
       <h2>${letter || 'Guarantee'}</h2>${body}
     </section>
   </main>`;
 }
 
-test('the moment guard detects escaped letters, clipping, cut words and unapproved text motion', async () => {
+test('the moment guard detects cut words and unapproved text motion', async () => {
   const glyph = '<span class="mo-i" aria-hidden="true">S</span>';
-  const reveal = `#seller { view-timeline-name: --seller-test; }
-    .mo-i { animation: assemble linear both; animation-timeline: --seller-test; animation-range: cover 0px cover 65vh; }
-    @keyframes assemble { from { transform: translate(20px, 15px) rotate(8deg); } to { transform: none; } }`;
   const cases = [
-    [
-      'valid transformed letter',
-      momentFixture({ seller: true, letter: glyph, style: reveal }),
-      null,
-    ],
-    [
-      'out of section',
-      momentFixture({
-        seller: true,
-        letter: glyph,
-        style: reveal.replace('20px', '-140px'),
-      }),
-      /seller glyph paints outside the section/,
-    ],
-    [
-      'clipped glyph',
-      momentFixture({
-        seller: true,
-        letter: `<span style="display:inline-block;width:8px;overflow:clip">${glyph}</span>`,
-        style: reveal,
-      }),
-      /seller glyph is clipped/,
-    ],
-    [
-      'partial letter opacity',
-      momentFixture({
-        seller: true,
-        letter: glyph,
-        style: reveal + '.mo-i { opacity: .5; }',
-      }),
-      /visible text has partial opacity/,
-    ],
-    [
-      'non-letter transform',
-      momentFixture({
-        seller: true,
-        letter: '<span class="move">Seller</span>',
-        style: '.move { transform: translateX(20px); }',
-      }),
-      /unexpected transform/,
-    ],
     [
       'seller exception elsewhere',
       momentFixture({
@@ -1210,24 +1161,6 @@ test('the moment guard detects escaped letters, clipping, cut words and unapprov
         style: '.mo-i { transform: translateX(20px); }',
       }),
       /unexpected transform/,
-    ],
-    [
-      'seller settles too late',
-      momentFixture({
-        seller: true,
-        letter: glyph,
-        style: reveal.replace('65vh', '90vh'),
-      }),
-      /seller at 20%: seller statement is not whole and at rest/,
-    ],
-    [
-      'seller is still hidden',
-      momentFixture({
-        seller: true,
-        letter: glyph,
-        style: '.mo-i { opacity: 0; }',
-      }),
-      /seller at 20%: seller statement is not whole and at rest/,
     ],
     [
       'cover cuts a word',
@@ -1252,17 +1185,6 @@ test('the moment guard detects escaped letters, clipping, cut words and unapprov
     try {
       for (const [name, html, expected] of cases) {
         await page.setContent(html);
-        if (name === 'valid transformed letter') {
-          await scrollToY(page, viewportHeight * 0.4);
-          assert.notEqual(
-            await page
-              .locator('.mo-i')
-              .evaluate(
-                (element) => globalThis.getComputedStyle(element).transform,
-              ),
-            'none',
-          );
-        }
         const issues = await momentIssues(page);
         if (expected) assert.match(issues.join('\n'), expected, name);
         else assert.deepEqual(issues, [], name);

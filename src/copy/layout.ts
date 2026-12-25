@@ -1,27 +1,89 @@
+import { VERIFY_EXACT_URL } from './security.ts';
+
+/**
+ * The navigation links design spec §4.1 and §4.14 name, in the spec's order.
+ * A `target` is a landing-page section id or a route. A link renders only
+ * while its target is on `existingNavTargets` (E5-01, founder decision
+ * 2026-12-25 item 4): no link points at a section that does not exist yet.
+ */
+export type NavTarget =
+  'how-joining' | 'giveaway' | 'referrals' | '/partners' | 'comparison' | 'faq';
+
+// FOUNDER-INPUT P-004
+const footerCopyright = (year: number) => `© ${year} Velskins`;
+
 export const layoutCopy = {
   skipToContent: 'Skip to content',
   siteName: 'Velskins', // BG §2.4
+  // design spec §4.1
+  siteDescriptor: 'CS2 P2P marketplace',
   headerNavLabel: 'Page sections',
   menuLabel: 'Menu',
-  headerLinks: [
-    { anchor: '#how', label: 'How to join' },
-    { anchor: '#rewards', label: 'Rewards' },
-    { anchor: '#faq', label: 'Questions' },
-  ],
+  closeMenuLabel: 'Close menu',
+  // design spec §4.1, in the spec's order
+  navLinks: [
+    { target: 'how-joining', label: 'How it works' },
+    { target: 'giveaway', label: 'Giveaway' },
+    { target: 'referrals', label: 'Referrals' },
+    { target: '/partners', label: 'Partners' },
+    { target: 'comparison', label: 'Fees' },
+    { target: 'faq', label: 'FAQ' },
+  ] satisfies readonly { target: NavTarget; label: string }[],
+  /**
+   * The targets that exist today. E5-04 adds `how-joining`, E5-06
+   * `comparison`, E5-07 `giveaway` and E5-08 `referrals` when each creates
+   * its section.
+   */
+  existingNavTargets: ['faq', '/partners'] satisfies readonly NavTarget[],
+  signInLabel: 'Sign in with Steam', // design spec §4.1
+  signedInLabel: 'Signed in', // design spec §4.1, until E4-03
   joinAnchor: '#join',
   joinLabel: 'Join the waitlist',
-  footerNavLabel: 'Products and company',
-  footerGroups: [{ id: 'company', heading: 'Company' }],
+  verifyUrl: VERIFY_EXACT_URL, // copy rules §3, BG §2.5
+  footerNavLabel: 'Site links',
+  // design spec §4.14: the columns, in the mock-up's reading order. Fees
+  // and FAQ follow the navigation targets; Contact shows only while
+  // `contact.email` is set.
+  footerColumns: [
+    [
+      { href: '/giveaway/rules', label: 'Giveaway rules' },
+      { target: '/partners', label: 'Partner program' },
+      { target: 'comparison', label: 'Fees' },
+    ],
+    [
+      { target: 'faq', label: 'FAQ' },
+      { contact: true, label: 'Contact' },
+    ],
+    [
+      { href: '/terms', label: 'Terms' },
+      { href: '/privacy', label: 'Privacy' },
+    ],
+  ] satisfies readonly (readonly (
+    | { href: string; label: string }
+    | { target: NavTarget; label: string }
+    | { contact: true; label: string }
+  )[])[],
   footerBoilerplate: 'Peer-to-peer CS2 skins marketplace.', // design spec §4.14
-  // FOUNDER-INPUT P-004
-  footerCopyright: (year: number) => `© ${year} Velskins`,
-  footerLegalLabel: 'Legal',
-  footerLinks: [
-    { group: 'company', href: '/partners', label: 'Partners' },
-    { group: 'legal', href: '/privacy', label: 'Privacy' },
-    { group: 'legal', href: '/terms', label: 'Terms' },
-    { group: 'legal', href: '/privacy/storage', label: 'Storage' },
-    { group: 'legal', href: '/giveaway/rules', label: 'Giveaway rules' },
-  ],
-  contactHeading: 'Contact',
+  // design spec §4.14; the fee comes from `fees.sellerFeeBps` (OQ-04)
+  footerFacts: (sellerFee: string) =>
+    `${sellerFee} to sell, payout times published, no gambling.`,
+  // copy rules §3: every fee figure before OQ-04 is answered
+  feeTargetNote:
+    'Fee figures are targets until confirmed with our payment providers.',
+  footerCopyright,
+  // design spec §4.14
+  footerLine: (year: number) =>
+    `${footerCopyright(year)} · ${VERIFY_EXACT_URL}`,
+  socialNavLabel: 'Velskins elsewhere',
+  // design spec §4.14 (PL-OQ-18, OQ-47): each shows only while its setting
+  // is set, and Trustpilot never shows a score.
+  socialLabels: {
+    x: 'Velskins on X',
+    discord: 'Velskins on Discord',
+    tiktok: 'Velskins on TikTok',
+    instagram: 'Velskins on Instagram',
+    youtube: 'Velskins on YouTube',
+    reddit: 'Velskins on Reddit',
+    trustpilot: 'Velskins on Trustpilot',
+  },
 } as const;

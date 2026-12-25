@@ -84,6 +84,7 @@ Sections in this order. Each subsection gives: mock-up screen, ticket, purpose, 
 - **Data:** persona and avatar from the member session, added by E4-03 after E5-01; until then the button reads "Signed in".
 - **Responsive:** below `lg` the links collapse into a menu button (`aria-expanded`, focus trapped while open, Escape closes). Header is sticky, Ink-900 at 92 % with a 1 px Ink-600 bottom line.
 - **Copy keys:** `layout.nav.*`, `layout.header.verifyUrl`, `layout.header.signIn`, `layout.header.join`.
+- **Implemented (E5-01, 2026-12-25):** `src/layouts/BaseLayout.astro`, `src/components/brand-lockup.astro` (text wordmark and descriptor until E3-03) and `src/copy/layout.ts` (`navLinks`, `existingNavTargets`, `signInLabel`, `signedInLabel`, `joinLabel`, `verifyUrl`). A link renders only while its target is on `existingNavTargets` (today FAQ and Partners; E5-04, E5-06, E5-07 and E5-08 add theirs). "Signed in" shows only on `/` and `/me`, where the middleware resolves the session; every other page, and every cached body, shows the Sign in form, which `auth.steam` off hides on server-rendered pages. On `/` the header's Steam form carries the same signed `referral_capture` field as the join block. Below `lg` the bar keeps the wordmark, the menu button and Join; the menu is a script-free modal `<dialog>` (popover fallback) with the Sign in control and the URL line at its top. The header ground is solid Ink-900: no token holds Ink-900 at 92 %.
 
 ### 4.2 Hero — mock-up 01, ticket E5-02 (countdown E4-10)
 
@@ -221,6 +222,8 @@ Ink-800 panel with a Crimson left and right edge. Heading "Know what you keep. L
 
 Wordmark and the line "Peer-to-peer CS2 skins marketplace. 1.8% to sell, payout times published, no gambling." (fee as target per OQ-04 audit). Link columns: Giveaway rules, Partner program, FAQ, Contact (`contact.email`, hidden until set), Fees (`#comparison`), Terms and Privacy (placeholder routes, E5-16). Social icons only for the handles that are set (`social.x`, `social.discord`, `social.tiktok`, `social.instagram`, `social.youtube`, `social.reddit`; PL-OQ-18); Trustpilot link only when `trustpilot.url` is set, no score (OQ-47). Bottom line "© {year} Velskins · Verify the exact URL: velskins.com". Copy keys `layout.footer.*`.
 
+**Implemented (E5-01, 2026-12-25):** in `src/layouts/BaseLayout.astro` and `src/copy/layout.ts` (`footerColumns`, `footerFacts`, `feeTargetNote`, `footerLine`, `socialLabels`). The seller fee comes from `fees.sellerFeeBps`, with the copy rules' target footnote and the Steam API key line under it. Fees shows once `#comparison` exists (E5-06). Social icons are self-hosted one-colour marks drawn in the text colour. The link columns sit two to a row below 768 px and three from 768 px, because 640 px is not a registered media-query breakpoint (`scripts/ci/literal-values.mjs`).
+
 ---
 
 ## 5. Other pages
@@ -267,7 +270,7 @@ The shared interface primitives are implemented in E3-05. The page and island ro
 | Leaderboard table (island kept) | `src/islands/Leaderboard.astro` | loading (skeleton), empty, error, filled | §4.9 |
 | Step list | `src/components/landing/steps.astro` | — | §4.4, §4.11 |
 | FAQ | `src/components/landing/faq-section.astro` | — | §4.12 |
-| Header, footer | `src/layouts/BaseLayout.astro` | signed in/out, menu open/closed | §4.1, §4.14 |
+| Header, footer | `src/layouts/BaseLayout.astro` | signed in/out, menu open/closed | §4.1, §4.14; implemented by E5-01 |
 
 ---
 

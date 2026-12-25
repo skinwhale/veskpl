@@ -11,6 +11,7 @@ import axe from 'axe-core';
 import { entranceEnded, scrollSettled } from './helpers/motion.mjs';
 
 import { landingCopy } from '../src/copy/landing.ts';
+import { layoutCopy } from '../src/copy/layout.ts';
 import {
   checkPageLayout,
   designWidths,
@@ -384,28 +385,18 @@ test('header Join retains the signup email focus from below the hero', async () 
           globalThis.customElements.whenDefined('velskins-join-block'),
         );
         await page.locator('#faq').scrollIntoViewIfNeeded();
-        await page
-          .getByRole('button', { name: 'Menu', exact: true })
-          .press('Enter');
-        const openMenu = page.locator('#site-mobile-menu:popover-open');
-        await openMenu.waitFor();
+        // The compact bar keeps Join beside the menu button (E5-01 item 8).
+        const menu = page.locator('#site-mobile-menu');
         const join = page.locator('header a[href="#join"]');
-        // Keep the Chromium tab count and allow Firefox's popover tab order.
-        const tabLimit = compactBrowser === browser ? 4 : 14;
-        for (let stop = 0; stop < tabLimit; stop += 1) {
-          await page.keyboard.press('Tab');
-          if (
-            compactBrowser === firefoxBrowser &&
-            (await join.evaluate((link) => link.matches(':focus')))
-          ) {
-            break;
-          }
-        }
+        await page
+          .getByRole('banner')
+          .getByRole('button', { name: layoutCopy.menuLabel, exact: true })
+          .focus();
+        await page.keyboard.press('Tab');
         assert.equal(
           await join.evaluate((link) => link.matches(':focus-visible')),
           true,
         );
-        assert.equal(await openMenu.count(), 1);
         await page.keyboard.press('Enter');
         await page.waitForURL('**/#join');
         await scrollSettled(page);
@@ -429,7 +420,7 @@ test('header Join retains the signup email focus from below the hero', async () 
           compactField.y + compactField.height <= page.viewportSize().height,
           `the focused email fits in the compact viewport: y=${compactField.y}, height=${compactField.height}`,
         );
-        assert.equal(await openMenu.count(), 0);
+        assert.equal(await menu.isVisible(), false);
       } finally {
         await compactContext.close();
       }

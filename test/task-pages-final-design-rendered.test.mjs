@@ -808,7 +808,9 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
       const received = native.waitForResponse(
         (response) => response.request().method() === 'POST',
       );
-      await native.locator('form').evaluate((form) => form.requestSubmit());
+      await native
+        .locator('main form')
+        .evaluate((form) => form.requestSubmit());
       const response = await received;
       const headers = await response.request().allHeaders();
       assert.equal(headers.origin, 'null');
@@ -1056,7 +1058,7 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
       'GET',
     );
     const nativeAward = await nativeSubmit(awardPath, async () => {
-      await native.locator('form').evaluate((form) => {
+      await native.locator('main form').evaluate((form) => {
         const challenge = globalThis.document.createElement('input');
         challenge.type = 'hidden';
         challenge.name = 'turnstile_token';
