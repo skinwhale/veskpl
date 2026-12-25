@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { POST as signupPost } from '../src/pages/api/signup.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import {
@@ -45,7 +44,6 @@ test('unavailable Turnstile accepts under strict limits, flags rows, and alerts 
   process.env.RESEND_KEY_MODE = 'test';
   process.env.RESEND_RSEND_CNAME_EXPECTED_TARGET = 'rsend-euw1.forge.rmta.net';
   process.env.RESEND_SEND_CNAME_EXPECTED_TARGET = 'send.forge.rmta.net';
-  process.env.RESEND_SENDING_DOMAIN = productionResendSendingDomain;
   process.env.P1_ALERT_WEBHOOK_TOKEN = 'local-only-turnstile-alert-token';
   process.env.P1_ALERT_WEBHOOK_URL = 'https://alerts.example.test/turnstile';
 
@@ -191,7 +189,6 @@ test('unavailable Turnstile accepts under strict limits, flags rows, and alerts 
       'RESEND_KEY_MODE',
       'RESEND_RSEND_CNAME_EXPECTED_TARGET',
       'RESEND_SEND_CNAME_EXPECTED_TARGET',
-      'RESEND_SENDING_DOMAIN',
       'P1_ALERT_WEBHOOK_TOKEN',
       'P1_ALERT_WEBHOOK_URL',
     ]) {

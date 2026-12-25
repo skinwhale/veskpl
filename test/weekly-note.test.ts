@@ -46,6 +46,7 @@ import { createWeeklyTemplate } from '../src/server/email/weekly-template.ts';
 import { campaignFlagRegistry } from '../src/server/flags/registry.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import type { SharedLeaderboardSnapshot } from '../src/server/leaderboard/persisted.ts';
+import { broadcastDomain } from './helpers/sending-domains.ts';
 
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
@@ -319,7 +320,7 @@ function renderWith(
 ): Promise<Message> {
   return createWeeklyTemplate({
     baseUrl: origin,
-    sendingDomain: 'mail.valstara.com',
+    sendingDomain: broadcastDomain,
     snapshotById: async () => snapshot,
     ...(note === undefined ? {} : { note }),
   }).render({
@@ -577,7 +578,7 @@ async function harness(app: DatabasePool, notes: string): Promise<Harness> {
   const sent: { to: string; message: Message }[] = [];
   const brevo: EmailProvider = {
     id: 'brevo',
-    sendingDomain: 'mail.valstara.com',
+    sendingDomain: broadcastDomain,
     capabilities: { broadcast: true, contactSync: true, dailyFreeCap: 300 },
     async send({ message }) {
       sent.push({ to: message.to, message });
@@ -595,7 +596,7 @@ async function harness(app: DatabasePool, notes: string): Promise<Harness> {
         'weekly_campaign_update',
         createWeeklyTemplate({
           baseUrl: origin,
-          sendingDomain: 'mail.valstara.com',
+          sendingDomain: broadcastDomain,
           snapshotById: (id) => store.byId(id),
           note: service,
         }),

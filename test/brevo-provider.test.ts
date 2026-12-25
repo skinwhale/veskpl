@@ -3,9 +3,14 @@ import test from 'node:test';
 
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
 import { EmailProviderRefusal } from '../src/server/email/service.ts';
+import {
+  broadcastDomain,
+  senderName,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const message = {
-  from: 'Valstara <hello@mail.valstara.com>',
+  from: `${senderName} <hello@${broadcastDomain}>`,
   to: 'person@example.test',
   subject: 'Weekly update',
   text: 'Plain text update',
@@ -18,14 +23,14 @@ const headers = {
 
 test('Brevo declares broadcast capabilities and sends both bodies and bound headers', async () => {
   const calls: { url: string; init: RequestInit }[] = [];
-  const provider = createBrevoProvider('test-secret', 'mail.valstara.com', 42, {
+  const provider = createBrevoProvider('test-secret', broadcastDomain, 42, {
     fetch: async (url, init) => {
       calls.push({ url: String(url), init: init ?? {} });
       return Response.json({ messageId: 'brevo-message-id' }, { status: 201 });
     },
   });
   assert.equal(provider.id, 'brevo');
-  assert.equal(provider.sendingDomain, 'mail.valstara.com');
+  assert.equal(provider.sendingDomain, broadcastDomain);
   assert.deepEqual(provider.capabilities, {
     broadcast: true,
     contactSync: true,
@@ -64,15 +69,15 @@ test('Brevo declares broadcast capabilities and sends both bodies and bound head
 
 test('Brevo rejects a wrong sender or missing body before any request', async () => {
   let calls = 0;
-  const provider = createBrevoProvider('test-secret', 'mail.valstara.com', 42, {
+  const provider = createBrevoProvider('test-secret', broadcastDomain, 42, {
     fetch: async () => {
       calls += 1;
       return Response.json({ messageId: 'unexpected' });
     },
   });
   for (const from of [
-    'hello@send.valstara.com',
-    'hello@mail.valstara.com.evil.test',
+    `hello@${transactionalDomain}`,
+    `hello@${broadcastDomain}.evil.test`,
   ]) {
     await assert.rejects(
       provider.send({
@@ -96,7 +101,7 @@ test('Brevo rejects a wrong sender or missing body before any request', async ()
 
 test('Brevo contact operations use normalised external ID and configured list', async () => {
   const calls: { url: string; init: RequestInit }[] = [];
-  const provider = createBrevoProvider('test-secret', 'mail.valstara.com', 42, {
+  const provider = createBrevoProvider('test-secret', broadcastDomain, 42, {
     fetch: async (url, init) => {
       calls.push({ url: String(url), init: init ?? {} });
       return new Response(null, { status: 204 });
@@ -121,7 +126,7 @@ test('Brevo contact operations use normalised external ID and configured list', 
 });
 
 test('Brevo failures expose only fixed codes, never vendor bodies or the API key', async () => {
-  const provider = createBrevoProvider('test-secret', 'mail.valstara.com', 42, {
+  const provider = createBrevoProvider('test-secret', broadcastDomain, 42, {
     fetch: async () =>
       Response.json({ detail: 'test-secret private address' }, { status: 503 }),
   });
@@ -136,13 +141,13 @@ test('Brevo failures expose only fixed codes, never vendor bodies or the API key
   );
   for (const status of [400, 401, 429])
     await assert.rejects(
-      createBrevoProvider('test-secret', 'mail.valstara.com', 42, {
+      createBrevoProvider('test-secret', broadcastDomain, 42, {
         fetch: async () => Response.json({ code: 'other' }, { status }),
       }).send({ message, idempotencyKey: 'weekly:1', headers }),
       (error) => error instanceof EmailProviderRefusal,
     );
   await assert.rejects(
-    createBrevoProvider('test-secret', 'mail.valstara.com', 42, {
+    createBrevoProvider('test-secret', broadcastDomain, 42, {
       fetch: async () => Response.json({}, { status: 409 }),
     }).send({ message, idempotencyKey: 'weekly:1', headers }),
     (error) => !(error instanceof EmailProviderRefusal),
@@ -154,7 +159,7 @@ test('Brevo failures expose only fixed codes, never vendor bodies or the API key
 });
 
 test('Brevo duplicate idempotency response counts as the earlier accepted send', async () => {
-  const provider = createBrevoProvider('test-secret', 'mail.valstara.com', 42, {
+  const provider = createBrevoProvider('test-secret', broadcastDomain, 42, {
     fetch: async () =>
       Response.json({ code: 'duplicate_parameter' }, { status: 400 }),
   });

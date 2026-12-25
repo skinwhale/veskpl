@@ -3,6 +3,7 @@ import type { SharedLeaderboardSnapshot } from '../leaderboard/persisted.ts';
 
 import {
   renderEmailDocument,
+  senderAddress,
   type EmailDocument,
   type EmailLink,
 } from './template-layout.ts';
@@ -61,7 +62,7 @@ export function createWeeklyTemplate(input: {
       const statusUrl = new URL('/me', baseUrl);
       statusUrl.searchParams.set('t', statusToken);
       return renderEmailDocument({
-        from: `${emailCopy.senderName} <hello@${input.sendingDomain}>`,
+        from: senderAddress(input.sendingDomain),
         to: email,
         unsubscribePageUrl,
         document: {

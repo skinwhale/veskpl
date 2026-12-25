@@ -22,6 +22,11 @@ import { renderEmailDocument } from '../src/server/email/template-layout.ts';
 import { createWeeklyTemplate } from '../src/server/email/weekly-template.ts';
 import { partnerAnnouncementRenderer } from '../src/server/partner/announcement-template.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
+import {
+  broadcastDomain,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 
 const baseUrl = 'https://valstara.test';
 const email = 'reader@example.test';
@@ -36,6 +41,7 @@ function hrefs(html: string | undefined): string[] {
 
 test('every queued template renders English copy, page links and footer in both parts', async () => {
   const english = await renderEmailPreviews(baseUrl);
+  const contactEmail = getCampaignSettings().contact.email;
   assert.deepEqual(
     [...english.map(({ template }) => template), 'partner_announcement'].sort(),
     Object.keys(emailTemplates).sort(),
@@ -51,16 +57,29 @@ test('every queued template renders English copy, page links and footer in both 
         `${emailCopy.unsubscribe}: ${baseUrl}/unsubscribe?t=unsubscribe-signature`,
       ),
     );
-    assert.ok(message.text.includes(emailCopy.footer.legalLine));
+    // E7-01 (P-019): no legal-entity line; the support address is the
+    // contact.email setting, shown in both parts only while it is set.
+    const footer = /<td class="v-muted"[^>]*>([\s\S]*?)<\/td>/u.exec(
+      message.html ?? '',
+    )?.[1];
+    assert.ok(footer, `${template} HTML footer`);
+    if (contactEmail === null) {
+      assert.ok(
+        footer.startsWith('<div class="v-link-small">'),
+        `${template} HTML footer has no support address or legal line`,
+      );
+    } else {
+      assert.ok(message.text.includes(contactEmail), template);
+      assert.ok(
+        footer.includes(`>${contactEmail}</div>`),
+        `${template} HTML footer support address`,
+      );
+    }
     assert.ok(
       message.html?.includes(
         `href="${baseUrl}/unsubscribe?t=unsubscribe-signature">${emailCopy.unsubscribe}</a>`,
       ),
       `${template} HTML unsubscribe label`,
-    );
-    assert.ok(
-      message.html?.includes(`>${emailCopy.footer.legalLine}</div>`),
-      `${template} HTML footer legal line`,
     );
     if (template === 'partner_welcome')
       assert.ok(message.text.includes(`${baseUrl}/r/DASHBOARD2345`));
@@ -73,7 +92,7 @@ test('founder note and announcement content keep their exact URLs in both parts'
   const founderParagraph = 'The founder writes this sentence.';
   const note = createWeeklyTemplate({
     baseUrl,
-    sendingDomain: 'mail.valstara.com',
+    sendingDomain: broadcastDomain,
     snapshotById: async (id) => ({
       id,
       asOf: '2026-12-01T09:00:00Z',
@@ -90,7 +109,7 @@ test('founder note and announcement content keep their exact URLs in both parts'
   });
   const announcement = partnerAnnouncementRenderer({
     baseUrl,
-    sendingDomain: 'mail.valstara.com',
+    sendingDomain: broadcastDomain,
     announcement: (id) => ({
       id,
       subject: 'Partner news from the founder',
@@ -234,7 +253,7 @@ test('dispatch sends English for members and partners, and rerenders when retryi
   let providerError: Error | undefined;
   const provider: EmailProvider = {
     id: 'resend',
-    sendingDomain: 'send.valstara.com',
+    sendingDomain: transactionalDomain,
     safeReplayMilliseconds: 60 * 60 * 1000,
     capabilities: { broadcast: false, contactSync: false, dailyFreeCap: 100 },
     async send(input) {

@@ -13,6 +13,7 @@ import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createHealthRoute } from '../src/pages/api/admin/health.ts';
 import { generateTotp } from '../src/server/admin-auth/totp.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
 const at = new Date('2026-10-06T12:00:00.000Z');
 const credential = 'e10-05-admin-credential-at-least-32-chars';
@@ -57,7 +58,7 @@ function fixtureSources(fixedClock: () => Date) {
     }),
     domains: async () => [
       {
-        domain: 'send.valstara.com',
+        domain: transactionalDomain,
         checkedAt: at,
         spf: { passed: true, reason: 'ok' as const },
         dkim: { passed: true, reason: 'ok' as const },
@@ -309,7 +310,7 @@ test('production health sources read the local database and show never-run purge
         rsendCnameExpectedTarget: 'rsend.example.test',
         sendCnameExpectedTarget: 'send.example.test',
       },
-      resendSendingDomain: 'send.valstara.com',
+      resendSendingDomain: transactionalDomain,
       emailQuota: {
         resend: { tier: 'free', cap: 100 },
         brevo: { tier: 'free', cap: 300 },
@@ -321,7 +322,7 @@ test('production health sources read the local database and show never-run purge
       () => at,
       async (clock) => [
         {
-          domain: 'send.valstara.com',
+          domain: transactionalDomain,
           checkedAt: clock(),
           spf: { passed: true, reason: 'ok' },
           dkim: { passed: true, reason: 'ok' },

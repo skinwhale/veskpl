@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import { signupCopy } from '../src/copy/join.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { DatabaseUnavailableError } from '../src/server/db/errors.ts';
 import { createPartnerAttributionRepository } from '../src/server/db/partner-attribution.ts';
@@ -33,6 +32,7 @@ import {
   seedSteamMember,
   seedSteamSession,
 } from './helpers/steam-member-fixture.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
 const clock = () => new Date('2090-11-23T10:00:00Z');
 const referralSecret = 'typed-referral-test-secret';
@@ -231,7 +231,6 @@ test('retired referral fields on the e-mail step leave attribution unchanged', a
         RESEND_KEY_MODE: 'test',
         RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
         RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-        RESEND_SENDING_DOMAIN: productionResendSendingDomain,
         TURNSTILE_SECRET_KEY: 'typed-referral-test-turnstile-key',
       }),
     });
@@ -267,7 +266,7 @@ test('retired referral fields on the e-mail step leave attribution unchanged', a
     assert.ok(row);
     const template = createTransactionalRenderers({
       baseUrl: 'https://velskins.com',
-      sendingDomain: productionResendSendingDomain,
+      sendingDomain: transactionalDomain,
       data: createTransactionalTemplateData(fixture.app),
     }).get('welcome');
     assert.ok(template);
@@ -578,7 +577,6 @@ test('Steam sign-in resolves signed and typed codes, preserves a single immutabl
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'typed-referral-test-turnstile-key',
     }),
   });
@@ -611,7 +609,7 @@ test('Steam sign-in resolves signed and typed codes, preserves a single immutabl
     assert.ok(row);
     const template = createTransactionalRenderers({
       baseUrl: 'https://velskins.com',
-      sendingDomain: productionResendSendingDomain,
+      sendingDomain: transactionalDomain,
       data: createTransactionalTemplateData(fixture.app),
     }).get('welcome');
     assert.ok(template);

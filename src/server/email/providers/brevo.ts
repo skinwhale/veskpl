@@ -2,7 +2,16 @@ import { createHash } from 'node:crypto';
 
 import { EmailProviderRefusal, type EmailProvider } from '../service.ts';
 
-export interface BrevoContactProvider extends EmailProvider {
+/**
+ * Brevo holds the broadcast list's contacts and sends broadcasts. Its sending
+ * domain is the `email.broadcastDomain` setting; while that is empty the
+ * contact operations keep working and nothing is sent (E7-01).
+ */
+export interface BrevoContactProvider extends Omit<
+  EmailProvider,
+  'sendingDomain'
+> {
+  readonly sendingDomain: string | null;
   upsertContact(emailNormalised: string, email: string): Promise<void>;
   removeContact(emailNormalised: string): Promise<void>;
   deleteContact(emailNormalised: string): Promise<void>;
@@ -45,6 +54,15 @@ function sender(from: string): { name?: string; email: string } | null {
   return /^[^<>\s]+@[^<>\s]+$/u.test(from) ? { email: from } : null;
 }
 
+/** A Brevo provider with a broadcast domain, which dispatch may send through. */
+export type BrevoBroadcastProvider = BrevoContactProvider & EmailProvider;
+
+export function canBroadcast(
+  provider: BrevoContactProvider | null | undefined,
+): provider is BrevoBroadcastProvider {
+  return provider != null && provider.sendingDomain !== null;
+}
+
 function stableIdempotencyKey(businessKey: string): string {
   const hex = createHash('sha256').update(businessKey).digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
@@ -54,11 +72,21 @@ export function createBrevoProvider(
   apiKey: string,
   sendingDomain: string,
   listId: number,
+  dependencies?: BrevoProviderDependencies,
+): BrevoBroadcastProvider;
+export function createBrevoProvider(
+  apiKey: string,
+  sendingDomain: string | null,
+  listId: number,
+  dependencies?: BrevoProviderDependencies,
+): BrevoContactProvider;
+export function createBrevoProvider(
+  apiKey: string,
+  sendingDomain: string | null,
+  listId: number,
   dependencies: BrevoProviderDependencies = {},
 ): BrevoContactProvider {
   if (!apiKey) throw new Error('brevo_key_missing');
-  if (sendingDomain !== 'mail.valstara.com')
-    throw new Error('brevo_domain_invalid');
   if (!Number.isSafeInteger(listId) || listId < 1)
     throw new Error('brevo_list_invalid');
   const request = dependencies.fetch ?? globalThis.fetch;
@@ -115,6 +143,7 @@ export function createBrevoProvider(
 
   function fromOurDomain(value: unknown): boolean {
     return (
+      sendingDomain !== null &&
       typeof value === 'string' &&
       sender(value)?.email.split('@')[1]?.toLowerCase() === sendingDomain
     );
@@ -128,7 +157,10 @@ export function createBrevoProvider(
     capabilities: { broadcast: true, contactSync: true, dailyFreeCap: 300 },
     async send({ message, idempotencyKey, headers }) {
       const from = sender(message.from);
-      if (from?.email.split('@')[1]?.toLowerCase() !== sendingDomain)
+      if (
+        sendingDomain === null ||
+        from?.email.split('@')[1]?.toLowerCase() !== sendingDomain
+      )
         throw new EmailProviderRefusal('brevo_sender_domain_invalid');
       if (
         message.html === undefined ||

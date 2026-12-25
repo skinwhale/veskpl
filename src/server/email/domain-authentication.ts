@@ -13,7 +13,8 @@ export type DomainAuthReason =
   | 'dkim_missing'
   | 'dkim_mismatch'
   | 'dmarc_missing'
-  | 'dmarc_invalid';
+  | 'dmarc_invalid'
+  | 'not_configured';
 
 export interface AuthenticationRecordHealth {
   readonly passed: boolean;
@@ -30,6 +31,29 @@ export interface SendingDomainAuthenticationHealth {
   readonly dkim: AuthenticationRecordHealth;
   readonly dmarc: DmarcAuthenticationRecordHealth;
   readonly checkedAt: Date;
+}
+
+/**
+ * Admin health's entry while `email.transactionalDomain` is empty (E7-01): no
+ * record is looked up, each one reads `not_configured`, and no Resend mail is
+ * sent.
+ */
+export type UnconfiguredSendingDomainHealth = Omit<
+  SendingDomainAuthenticationHealth,
+  'domain'
+> & { readonly domain: null };
+
+export function unconfiguredSendingDomainHealth(
+  clock: () => Date,
+): UnconfiguredSendingDomainHealth {
+  const record = { passed: false, reason: 'not_configured' } as const;
+  return {
+    domain: null,
+    spf: record,
+    dkim: record,
+    dmarc: { ...record, policy: null },
+    checkedAt: clock(),
+  };
 }
 
 export interface DomainAuthenticationDependencies {

@@ -5,7 +5,6 @@ import test, { after, before } from 'node:test';
 
 import campaign from '../config/campaign.json' with { type: 'json' };
 import { securityCopy } from '../src/copy/security.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 
@@ -39,7 +38,6 @@ before(async () => {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'cross-site-guard-turnstile-secret',
     }),
   });

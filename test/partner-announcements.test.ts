@@ -95,6 +95,11 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import {
+  broadcastDomain,
+  senderName,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
@@ -222,18 +227,18 @@ function emailService(sent: Message[] = [], broadcast = true) {
     tokenSecret: secret,
     baseUrl: origin,
     providers: new Map([
-      ['resend', provider('resend', 'send.valstara.com', sent)],
-      ['brevo', provider('brevo', 'mail.valstara.com', sent)],
+      ['resend', provider('resend', transactionalDomain, sent)],
+      ['brevo', provider('brevo', broadcastDomain, sent)],
     ]),
     renderers: new Map([
-      ...partnerApplicationRenderers(origin, 'send.valstara.com', {
+      ...partnerApplicationRenderers(origin, transactionalDomain, {
         welcomeCode: async () => null,
       }),
       [
         partnerAnnouncementTemplate,
         partnerAnnouncementRenderer({
           baseUrl: origin,
-          sendingDomain: 'mail.valstara.com',
+          sendingDomain: broadcastDomain,
           announcement: (id) => readPartnerAnnouncement(id, directory),
         }),
       ],
@@ -1454,10 +1459,7 @@ test('the rendered announcement carries the subject, the prose and its links in 
   assert.ok(message);
   const copy = partnersCopy.email.announcement;
   assert.equal(message.to, partner.email);
-  assert.equal(
-    message.from,
-    `${emailCopy.senderName} <hello@mail.valstara.com>`,
-  );
+  assert.equal(message.from, `${senderName} <hello@${broadcastDomain}>`);
   assert.equal(message.subject, 'Programme news for December');
   const html = message.html ?? '';
   const escape = (text: string) =>
@@ -1526,13 +1528,13 @@ test('an announcement file missing or broken at dispatch fails the send rather t
     clock,
     tokenSecret: secret,
     baseUrl: origin,
-    providers: new Map([['brevo', provider('brevo', 'mail.valstara.com', [])]]),
+    providers: new Map([['brevo', provider('brevo', broadcastDomain, [])]]),
     renderers: new Map([
       [
         partnerAnnouncementTemplate,
         partnerAnnouncementRenderer({
           baseUrl: origin,
-          sendingDomain: 'mail.valstara.com',
+          sendingDomain: broadcastDomain,
           announcement: (announcementId) =>
             readPartnerAnnouncement(announcementId, directory),
         }),

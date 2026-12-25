@@ -99,7 +99,6 @@ function fixtureEnvironment() {
     ...productionTestEnvironment(),
     BREVO_API_KEY: 'production-fixture-brevo-key',
     BREVO_LIST_ID: '1',
-    BREVO_SENDING_DOMAIN: config.productionBrevoSendingDomain,
     DATABASE_URL: 'postgresql://user:password@postgres:5432/velskins_waitlist',
     HOST: '0.0.0.0',
     NODE_ENV: 'production',

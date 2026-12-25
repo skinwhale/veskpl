@@ -5,6 +5,7 @@ import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
 import {
   renderEmailDocument,
+  senderAddress,
   type EmailLink,
 } from '../email/template-layout.ts';
 
@@ -53,7 +54,7 @@ export function partnerAnnouncementRenderer(
   dependencies: PartnerAnnouncementRendererDependencies,
 ): TemplateRenderer {
   const origin = new URL(dependencies.baseUrl).origin;
-  const from = `${emailCopy.senderName} <hello@${dependencies.sendingDomain}>`;
+  const from = senderAddress(dependencies.sendingDomain);
   const eligible = dependencies.eligible ?? partnerAnnouncementDispatchEligible;
   const read =
     dependencies.announcement ?? ((id: string) => readPartnerAnnouncement(id));

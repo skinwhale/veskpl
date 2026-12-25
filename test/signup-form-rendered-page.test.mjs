@@ -10,7 +10,6 @@ import axe from 'axe-core';
 import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import { marketingOptInCopy } from '../src/copy/marketing.ts';
 import { maskPendingEmail } from '../src/server/subscriber/member-email.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { purposeLifetimeMs } from '../src/server/verification/service.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { scrollSettled } from './helpers/motion.mjs';
@@ -130,7 +129,6 @@ before(async () => {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'signup-form-turnstile-secret',
     }),
   });

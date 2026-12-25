@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import pg from 'pg';
-import { productionResendSendingDomain } from '../../src/server/config.ts';
 import { leaderboardRefreshIntervalMilliseconds } from '../../src/server/leaderboard/snapshot.ts';
 
 const exec = promisify(execFile);
@@ -49,7 +48,6 @@ const env = {
   RESEND_KEY_MODE: 'test',
   RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
   RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-  RESEND_SENDING_DOMAIN: productionResendSendingDomain,
   RESEND_WEBHOOK_SECRET: 'whsec_bG9jYWwtb25seS1yZXNlbmQtd2ViaG9vay1rZXk=',
   BREVO_WEBHOOK_TOKEN: 'local-chaos-brevo-webhook-token-32-chars',
   TURNSTILE_SECRET_KEY: 'local-chaos-turnstile-secret',

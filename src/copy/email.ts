@@ -1,11 +1,9 @@
+// The sender name is the `email.fromName` setting (E7-01).
+// FOUNDER-INPUT P-004, FOUNDER-INPUT P-019: the footer has no legal-entity
+// line, and its support address is the `contact.email` setting, until the
+// founder confirms the entity and what e-mail must carry.
 export const emailCopy = {
-  senderName: 'Valstara',
-  wordmark: 'Valstara',
-  footer: {
-    legalLine:
-      'Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong.',
-    supportEmail: 'support@valstara.com',
-  },
+  wordmark: 'Velskins',
   seed: {
     subject: (marker: string) => `Valstara delivery seed ${marker}`,
     text: (marker: string) =>
@@ -15,7 +13,7 @@ export const emailCopy = {
     broadcastHtml: (marker: string, url: string) =>
       `<p>Valstara broadcast seed ${marker}.</p><a href="${url}">Valstara</a>`,
   },
-  unsubscribe: 'Unsubscribe from Valstara email',
+  unsubscribe: 'Unsubscribe from Velskins email',
   status: 'View your waitlist status',
   referral: 'Your referral link',
   rules: 'Read the giveaway rules that apply to these entries',

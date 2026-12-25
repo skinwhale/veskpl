@@ -4,6 +4,7 @@ import { emailCopy } from '../../copy/email.ts';
 import type { SeedProvider } from '../db/seed-test.ts';
 import type { SeedTestConfiguration } from '../config.ts';
 import type { EmailProvider } from './service.ts';
+import { senderAddress } from './template-layout.ts';
 import type { SeedMailbox, SeedSender } from './seed-test.ts';
 import type { BroadcastSeedMailbox } from './broadcast-seed.ts';
 
@@ -29,7 +30,7 @@ export function createResendSeedSender(
       const recipient = configuration[destination].address;
       await provider.send({
         message: {
-          from: `${emailCopy.senderName} <hello@${provider.sendingDomain}>`,
+          from: senderAddress(provider.sendingDomain),
           to: recipient,
           subject: emailCopy.seed.subject(marker),
           text: emailCopy.seed.text(marker),

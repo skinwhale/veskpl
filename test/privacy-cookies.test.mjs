@@ -5,7 +5,6 @@ import test from 'node:test';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { securityCopy } from '../src/copy/security.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createMemberSessionService } from '../src/server/session/index.ts';
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { startAppServer } from './helpers/listen-port.mjs';
@@ -91,7 +90,6 @@ test(
         RESEND_KEY_MODE: 'test',
         RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
         RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-        RESEND_SENDING_DOMAIN: productionResendSendingDomain,
         TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
       }),
     });

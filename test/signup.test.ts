@@ -740,7 +740,6 @@ test('the default POST route verifies Turnstile and queues one mail without a di
   process.env.RESEND_KEY_MODE = 'test';
   process.env.RESEND_RSEND_CNAME_EXPECTED_TARGET = 'rsend-euw1.forge.rmta.net';
   process.env.RESEND_SEND_CNAME_EXPECTED_TARGET = 'send.forge.rmta.net';
-  process.env.RESEND_SENDING_DOMAIN = 'send.valstara.com';
   const requests: string[] = [];
   const analyticsPayloads: unknown[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -820,7 +819,6 @@ test('the default POST route verifies Turnstile and queues one mail without a di
       'RESEND_KEY_MODE',
       'RESEND_RSEND_CNAME_EXPECTED_TARGET',
       'RESEND_SEND_CNAME_EXPECTED_TARGET',
-      'RESEND_SENDING_DOMAIN',
     ]) {
       if (originalEnv[key] === undefined) {
         delete process.env[key];

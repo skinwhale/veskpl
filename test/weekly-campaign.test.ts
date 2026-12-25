@@ -24,6 +24,7 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import { broadcastDomain } from './helpers/sending-domains.ts';
 
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
@@ -386,7 +387,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
 
     const renderer = createWeeklyTemplate({
       baseUrl: 'https://valstara.com',
-      sendingDomain: 'mail.valstara.com',
+      sendingDomain: broadcastDomain,
       snapshotById: (id) => store.byId(id),
     });
     const render = () =>
@@ -577,7 +578,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
           'brevo',
           {
             id: 'brevo',
-            sendingDomain: 'mail.valstara.com',
+            sendingDomain: broadcastDomain,
             capabilities: {
               broadcast: true,
               contactSync: true,
@@ -627,7 +628,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
           'brevo',
           {
             id: 'brevo',
-            sendingDomain: 'mail.valstara.com',
+            sendingDomain: broadcastDomain,
             capabilities: {
               broadcast: true,
               contactSync: true,

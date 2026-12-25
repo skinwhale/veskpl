@@ -17,9 +17,14 @@ import {
   runResendDispatch,
 } from '../src/server/email/resend-dispatch.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
+import {
+  broadcastDomain,
+  senderName,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const clock = (): Date => new Date('2026-09-28T12:00:00.000Z');
-const sendingDomain = 'send.valstara.com';
+const sendingDomain = transactionalDomain;
 const spf = 'v=spf1 ip4:52.3.252.119 ~all';
 const dkim = `p=${'A'.repeat(120)}`;
 const dmarc = 'v=DMARC1; p=none';
@@ -32,13 +37,13 @@ const domainConfiguration = {
 
 function dns(overrides: Record<string, string | null> = {}) {
   const txt = {
-    'send.send.valstara.com': spf,
-    'resend._domainkey.send.valstara.com': dkim,
-    '_dmarc.send.valstara.com': dmarc,
+    [`send.${transactionalDomain}`]: spf,
+    [`resend._domainkey.${transactionalDomain}`]: dkim,
+    [`_dmarc.${transactionalDomain}`]: dmarc,
   } as Record<string, string>;
   const cname = {
-    'send.send.valstara.com': 'send.forge.rmta.net',
-    'rsend.send.valstara.com': 'rsend-euw1.forge.rmta.net',
+    [`send.${transactionalDomain}`]: 'send.forge.rmta.net',
+    [`rsend.${transactionalDomain}`]: 'rsend-euw1.forge.rmta.net',
   } as Record<string, string>;
   const value = (name: string, defaults: Record<string, string>): string => {
     const configured = Object.hasOwn(overrides, name)
@@ -77,7 +82,7 @@ test('Resend provider declares transactional capabilities and sends only from it
     dailyFreeCap: 100,
   });
   const message = {
-    from: 'Valstara <hello@send.valstara.com>',
+    from: `${senderName} <hello@${transactionalDomain}>`,
     to: 'subscriber@example.test',
     subject: 'Verify',
     text: 'Verify your address',
@@ -100,9 +105,9 @@ test('Resend provider declares transactional capabilities and sends only from it
     headers,
   });
   for (const from of [
-    'hello@mail.valstara.com',
+    `hello@${broadcastDomain}`,
     'hello@resend.dev',
-    'hello@send.valstara.com.evil.test',
+    `hello@${transactionalDomain}.evil.test`,
   ]) {
     await assert.rejects(
       provider.send({
@@ -127,7 +132,7 @@ test('Resend provider sanitizes vendor failures without leaking the key or respo
   await assert.rejects(
     provider.send({
       message: {
-        from: 'hello@send.valstara.com',
+        from: `hello@${transactionalDomain}`,
         to: 'subscriber@example.test',
         subject: 'Verify',
         text: 'Verify',
@@ -146,7 +151,7 @@ test('Resend provider sanitizes vendor failures without leaking the key or respo
 test('Resend marks only a definite refusal, never a 409, a 5xx or a network error (G8-2-I1)', async () => {
   const input = {
     message: {
-      from: 'hello@send.valstara.com',
+      from: `hello@${transactionalDomain}`,
       to: 'subscriber@example.test',
       subject: 'Verify',
       text: 'Verify',
@@ -199,7 +204,7 @@ test('Resend rejects an invalid idempotency key before a network request', async
   await assert.rejects(
     provider.send({
       message: {
-        from: 'hello@send.valstara.com',
+        from: `hello@${transactionalDomain}`,
         to: 'subscriber@example.test',
         subject: 'Verify',
         text: 'Verify',
@@ -215,7 +220,7 @@ test('Resend rejects an invalid idempotency key before a network request', async
 test('Resend treats network errors and malformed success responses as sanitized failures', async () => {
   const input = {
     message: {
-      from: 'hello@send.valstara.com',
+      from: `hello@${transactionalDomain}`,
       to: 'subscriber@example.test',
       subject: 'Verify',
       text: 'Verify',
@@ -252,7 +257,7 @@ test('a changed DKIM key fails with its own sanitized code and raises P1 without
   const alerts: unknown[] = [];
   const logs: string[] = [];
   const health = await checkDomainAuthenticationAtStartup({
-    ...dns({ 'resend._domainkey.send.valstara.com': 'p=changed' }),
+    ...dns({ [`resend._domainkey.${transactionalDomain}`]: 'p=changed' }),
     alerts: { send: async (alert) => void alerts.push(alert) },
     writeLog: (line) => void logs.push(line),
   });
@@ -268,7 +273,7 @@ test('a changed DKIM key fails with its own sanitized code and raises P1 without
 
 test('a wrong return-path CNAME target fails with its own code', async () => {
   const [health] = await domainAuthenticationHealth(
-    dns({ 'send.send.valstara.com': 'wrong.example.test' }),
+    dns({ [`send.${transactionalDomain}`]: 'wrong.example.test' }),
   );
   assert.deepEqual(health?.spf, {
     passed: false,
@@ -278,7 +283,7 @@ test('a wrong return-path CNAME target fails with its own code', async () => {
 
 test('a missing DMARC record fails with its own code and no policy', async () => {
   const [health] = await domainAuthenticationHealth(
-    dns({ '_dmarc.send.valstara.com': null }),
+    dns({ [`_dmarc.${transactionalDomain}`]: null }),
   );
   assert.deepEqual(health?.dmarc, {
     passed: false,
@@ -292,7 +297,7 @@ test('a missing SPF TXT record and wrong rsend CNAME are reported independently'
   const [missingSpf] = await domainAuthenticationHealth({
     ...lookupWithoutSpf,
     resolveTxt: async (name) => {
-      if (name === 'send.send.valstara.com') throw new Error('ENODATA');
+      if (name === `send.${transactionalDomain}`) throw new Error('ENODATA');
       return lookupWithoutSpf.resolveTxt(name);
     },
   });
@@ -302,7 +307,7 @@ test('a missing SPF TXT record and wrong rsend CNAME are reported independently'
   const [wrongRsend] = await domainAuthenticationHealth({
     ...lookup,
     resolveCname: async (name) =>
-      name === 'rsend.send.valstara.com'
+      name === `rsend.${transactionalDomain}`
         ? ['wrong.example.test']
         : lookup.resolveCname(name),
   });
@@ -312,7 +317,7 @@ test('a missing SPF TXT record and wrong rsend CNAME are reported independently'
 test('a failed P1 webhook does not block startup or leak the transport error', async () => {
   const logs: string[] = [];
   const result = await checkDomainAuthenticationAtStartup({
-    ...dns({ '_dmarc.send.valstara.com': null }),
+    ...dns({ [`_dmarc.${transactionalDomain}`]: null }),
     alerts: {
       send: async () => {
         throw new Error('private alert endpoint detail');
@@ -375,7 +380,7 @@ test('registered Resend dispatches once and retries a provider outage through th
         emailTokenSecret: tokenSecret,
         emailBaseUrl: 'https://valstara.test',
         resendApiKey: 'secret-fixture-key',
-        resendSendingDomain: 'send.valstara.com',
+        resendSendingDomain: transactionalDomain,
       } as AppConfig,
       { send: async () => undefined },
       clock,
@@ -392,7 +397,7 @@ test('registered Resend dispatches once and retries a provider outage through th
                 await token(String(payload.token_id)),
               );
               return {
-                from: 'Valstara <hello@send.valstara.com>',
+                from: `${senderName} <hello@${transactionalDomain}>`,
                 to: recipient,
                 subject: 'Verify',
                 text: url.toString(),
@@ -454,7 +459,7 @@ test('registered Resend dispatches once and retries a provider outage through th
         emailTokenSecret: tokenSecret,
         emailBaseUrl: 'https://valstara.test',
         resendApiKey: 'secret-fixture-key',
-        resendSendingDomain: 'send.valstara.com',
+        resendSendingDomain: transactionalDomain,
       } as AppConfig,
       { send: async () => undefined },
       clock,

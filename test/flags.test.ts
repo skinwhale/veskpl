@@ -8,7 +8,6 @@ import { basename, join } from 'node:path';
 import test from 'node:test';
 
 import type { AuditRecordInput } from '../src/server/audit/types.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import {
   createCampaignFlagRepository,
   type CampaignFlagRepository,
@@ -729,7 +728,6 @@ test('the production config command reports unregistered flags once and exits cl
         RESEND_DKIM_EXPECTED_VALUE: 'p=local-test-public-key',
         RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
         RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-        RESEND_SENDING_DOMAIN: productionResendSendingDomain,
         TURNSTILE_SECRET_KEY: 'local-test-turnstile-secret',
       },
       timeout: 10_000,

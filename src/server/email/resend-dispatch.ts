@@ -24,7 +24,7 @@ import {
   partnerInviteRenderer,
 } from '../partner/templates.ts';
 import { createResendProvider } from './providers/resend.ts';
-import type { BrevoContactProvider } from './providers/brevo.ts';
+import { canBroadcast, type BrevoContactProvider } from './providers/brevo.ts';
 import { createTransactionalTemplateData } from './transactional-template-data.ts';
 import { createTransactionalRenderers } from './transactional-templates.ts';
 import { createWeeklyNoteService } from './weekly-note.ts';
@@ -51,43 +51,57 @@ export function createResendDispatcher(
     readonly isWeeklyNoteEnabled?: () => Promise<boolean>;
   },
 ) {
+  // E7-01: an empty `email.transactionalDomain` registers no Resend provider
+  // and an empty `email.broadcastDomain` no Brevo sender, so their rows stay
+  // queued (docs/architecture/fallbacks.md).
+  const transactionalDomain = config.resendSendingDomain;
+  const candidate = broadcast?.provider;
+  const brevo = canBroadcast(candidate) ? candidate : null;
   return createEmailService(database, {
     clock,
     tokenSecret: config.emailTokenSecret,
     baseUrl: config.emailBaseUrl,
     providers: new Map([
-      [
-        'resend',
-        createResendProvider(config.resendApiKey, config.resendSendingDomain),
-      ],
-      ...(broadcast?.provider ? [['brevo', broadcast.provider] as const] : []),
+      ...(transactionalDomain === null
+        ? []
+        : [
+            [
+              'resend',
+              createResendProvider(config.resendApiKey, transactionalDomain),
+            ] as const,
+          ]),
+      ...(brevo ? [['brevo', brevo] as const] : []),
     ]),
     renderers:
       renderers ??
       new Map([
-        ...dsrRenderers(config.emailBaseUrl, config.resendSendingDomain),
-        ...partnerApplicationRenderers(
-          config.emailBaseUrl,
-          config.resendSendingDomain,
-          {
-            welcomeCode: (tokenId) =>
-              createPartnerWelcomeRepository(database).codeForDashboardToken(
-                tokenId,
+        ...(transactionalDomain === null
+          ? []
+          : [
+              ...dsrRenderers(config.emailBaseUrl, transactionalDomain),
+              ...partnerApplicationRenderers(
+                config.emailBaseUrl,
+                transactionalDomain,
+                {
+                  welcomeCode: (tokenId) =>
+                    createPartnerWelcomeRepository(
+                      database,
+                    ).codeForDashboardToken(tokenId),
+                },
               ),
-          },
-        ),
-        ...createTransactionalRenderers({
-          baseUrl: config.emailBaseUrl,
-          sendingDomain: config.resendSendingDomain,
-          data: createTransactionalTemplateData(database),
-        }),
-        ...(broadcast?.provider
+              ...createTransactionalRenderers({
+                baseUrl: config.emailBaseUrl,
+                sendingDomain: transactionalDomain,
+                data: createTransactionalTemplateData(database),
+              }),
+            ]),
+        ...(brevo && broadcast
           ? [
               [
                 'weekly_campaign_update',
                 createWeeklyTemplate({
                   baseUrl: config.emailBaseUrl,
-                  sendingDomain: broadcast.provider.sendingDomain,
+                  sendingDomain: brevo.sendingDomain,
                   snapshotById: (id) =>
                     createSharedLeaderboardSnapshotStore(
                       database,
@@ -105,10 +119,7 @@ export function createResendDispatcher(
               // E11.7-12: the auto-invite is a marketing broadcast.
               [
                 partnerInviteTemplate,
-                partnerInviteRenderer(
-                  config.emailBaseUrl,
-                  broadcast.provider.sendingDomain,
-                ),
+                partnerInviteRenderer(config.emailBaseUrl, brevo.sendingDomain),
               ] as const,
               // E11.7-13: the partner digest is optional programme mail on
               // the broadcast domain, with its own dispatch consent check.
@@ -116,7 +127,7 @@ export function createResendDispatcher(
                 partnerDigestTemplate,
                 partnerDigestRenderer({
                   baseUrl: config.emailBaseUrl,
-                  sendingDomain: broadcast.provider.sendingDomain,
+                  sendingDomain: brevo.sendingDomain,
                   data: partnerDigestData(database),
                 }),
               ] as const,
@@ -126,7 +137,7 @@ export function createResendDispatcher(
                 partnerAnnouncementTemplate,
                 partnerAnnouncementRenderer({
                   baseUrl: config.emailBaseUrl,
-                  sendingDomain: broadcast.provider.sendingDomain,
+                  sendingDomain: brevo.sendingDomain,
                 }),
               ] as const,
             ]

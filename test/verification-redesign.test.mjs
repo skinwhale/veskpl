@@ -9,7 +9,6 @@ import test from 'node:test';
 import axe from 'axe-core';
 import { Pool } from 'pg';
 import { verificationCopy } from '../src/copy/verification.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
   assertEnforcedPages,
@@ -336,7 +335,6 @@ function startVerificationApp(data) {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
     }),
   });

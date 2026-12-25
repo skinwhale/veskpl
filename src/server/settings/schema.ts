@@ -145,11 +145,21 @@ export const campaignSettingsSchema = z.strictObject({
   }),
   steam: z.strictObject({ profileRefreshHours: positiveInteger }),
   verification: z.strictObject({ tokenHours: positiveInteger }),
-  email: z.strictObject({
-    fromName: text,
-    transactionalDomain: host.nullable(),
-    broadcastDomain: host.nullable(),
-  }),
+  // The two sending domains stay distinct (E7-01): either may be empty, and
+  // what depends on an empty one stays off.
+  email: z
+    .strictObject({
+      fromName: text,
+      transactionalDomain: host.nullable(),
+      broadcastDomain: host.nullable(),
+    })
+    .refine(
+      ({ transactionalDomain, broadcastDomain }) =>
+        transactionalDomain === null ||
+        broadcastDomain === null ||
+        transactionalDomain.toLowerCase() !== broadcastDomain.toLowerCase(),
+      { path: ['broadcastDomain'] },
+    ),
   contact: z.strictObject({ email: z.email().nullable() }),
   social: z.strictObject({
     x: url.nullable(),

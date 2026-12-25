@@ -6,7 +6,6 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 
 import { Pool } from 'pg';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import {
   seedSteamMember,
@@ -53,7 +52,6 @@ async function startServer(databaseUrl) {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'rendered-page-test-turnstile-secret',
       HOST: '127.0.0.1',
     }),

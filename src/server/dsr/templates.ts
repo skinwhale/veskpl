@@ -1,5 +1,8 @@
 import { emailTemplates } from '../email/template-copy.ts';
-import { renderEmailDocument } from '../email/template-layout.ts';
+import {
+  renderEmailDocument,
+  senderAddress,
+} from '../email/template-layout.ts';
 import type { TemplateRenderer } from '../email/service.ts';
 export function dsrRenderers(
   baseUrl: string,
@@ -18,7 +21,7 @@ export function dsrRenderers(
           url.searchParams.set('operation', operation);
           url.searchParams.set('t', await input.token(input.payload.token_id));
           return renderEmailDocument({
-            from: `hello@${sendingDomain}`,
+            from: senderAddress(sendingDomain),
             to: input.email,
             unsubscribePageUrl: input.unsubscribePageUrl,
             document: {

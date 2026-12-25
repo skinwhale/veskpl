@@ -1,7 +1,10 @@
 import { emailCopy } from '../../copy/email.ts';
 import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
-import { renderEmailDocument } from '../email/template-layout.ts';
+import {
+  renderEmailDocument,
+  senderAddress,
+} from '../email/template-layout.ts';
 
 import {
   partnerConfirmationTemplate,
@@ -41,7 +44,7 @@ export function partnerApplicationRenderers(
 ): ReadonlyMap<string, TemplateRenderer> {
   const welcomeCode = dependencies.welcomeCode ?? (async () => null);
   const origin = new URL(baseUrl).origin;
-  const from = `${emailCopy.senderName} <hello@${sendingDomain}>`;
+  const from = senderAddress(sendingDomain);
   const programmeUrl = new URL('/partners', origin).toString();
 
   const confirm: TemplateRenderer = {
@@ -259,7 +262,7 @@ export function partnerInviteRenderer(
   sendingDomain: string,
 ): TemplateRenderer {
   const origin = new URL(baseUrl).origin;
-  const from = `${emailCopy.senderName} <hello@${sendingDomain}>`;
+  const from = senderAddress(sendingDomain);
   return {
     kind: 'broadcast',
     async render({ email, payload, token, unsubscribePageUrl }) {

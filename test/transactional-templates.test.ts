@@ -9,6 +9,7 @@ import { presentReferralStatus } from '../src/server/referral/status-presentatio
 import type { ReferralStatus } from '../src/server/referral/status.ts';
 import { prepareDispatchMessage } from '../src/server/email/service.ts';
 import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
 const baseUrl = 'https://valstara.test';
 const rulesVersion = 'VAL-GW-LAUNCH-20260925-r1';
@@ -23,7 +24,7 @@ const referralStatus: ReferralStatus = {
 };
 const renderers = createTransactionalRenderers({
   baseUrl,
-  sendingDomain: 'send.valstara.com',
+  sendingDomain: transactionalDomain,
   data: {
     async referralStatus() {
       return referralStatus;
@@ -138,7 +139,10 @@ test('E8-03 required links and plain-text parity hold for each template', async 
       token,
     });
     assert.equal(message.to, 'reader@example.test');
-    assert.match(message.from, /@send\.valstara\.com/u);
+    assert.match(
+      message.from,
+      new RegExp(`@${transactionalDomain.replaceAll('.', '\\.')}`, 'u'),
+    );
     assert.ok(message.subject.length > 8);
     assert.ok(message.html);
     const paragraphs = expectedParagraphs[template];

@@ -118,7 +118,6 @@ test('the production maintenance scheduler publishes the partner snapshot', asyn
         RESEND_KEY_MODE: 'test',
         RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
         RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-        RESEND_SENDING_DOMAIN: 'send.valstara.com',
         RESEND_WEBHOOK_SECRET: 'whsec_bG9jYWwtb25seS1yZXNlbmQtd2ViaG9vay1rZXk=',
         NODE_ENV: 'test',
         NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE,

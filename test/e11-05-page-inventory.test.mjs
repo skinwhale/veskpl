@@ -13,7 +13,6 @@ import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { inPool } from './helpers/rendered-site.mjs';
 import { createPool } from '../src/server/db/pool.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import {
   seedSteamMember,
   seedSteamSession,
@@ -330,7 +329,6 @@ async function withServer(databaseUrl, run, cwd = undefined) {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       TURNSTILE_SECRET_KEY: 'privacy-test-turnstile-secret',
       HOST: '0.0.0.0',
     }),

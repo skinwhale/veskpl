@@ -10,6 +10,7 @@ import {
   inspectBroadcastSeed,
 } from '../src/server/email/broadcast-seed.ts';
 import type { EmailProvider } from '../src/server/email/service.ts';
+import { broadcastDomain } from './helpers/sending-domains.ts';
 
 const marker = 'b8ac7bb9-67b8-4b59-92dc-8d9220628d60';
 const link = 'https://valstara.com/';
@@ -22,7 +23,7 @@ function delivered(html: string, plain?: string): Buffer {
         `--seed\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${plain}\r\n` +
         `--seed\r\nContent-Type: text/html; charset=utf-8\r\n\r\n${html}\r\n--seed--\r\n`;
   return Buffer.from(
-    `From: hello@mail.valstara.com\r\nTo: seed@example.test\r\n` +
+    `From: hello@${broadcastDomain}\r\nTo: seed@example.test\r\n` +
       `Subject: Valstara delivery seed ${marker}\r\nMIME-Version: 1.0\r\n${parts}`,
   );
 }
@@ -77,7 +78,7 @@ test('Brevo seed sender supplies both bodies and a first-party probe link', asyn
   const sent: unknown[] = [];
   const provider: EmailProvider = {
     id: 'brevo',
-    sendingDomain: 'mail.valstara.com',
+    sendingDomain: broadcastDomain,
     capabilities: { broadcast: true, contactSync: true, dailyFreeCap: 300 },
     async send(input) {
       sent.push(input);

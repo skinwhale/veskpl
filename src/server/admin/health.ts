@@ -15,7 +15,9 @@ import {
 import { createSeedTestRepository } from '../db/seed-test.ts';
 import {
   domainAuthenticationHealth,
+  unconfiguredSendingDomainHealth,
   type SendingDomainAuthenticationHealth,
+  type UnconfiguredSendingDomainHealth,
 } from '../email/domain-authentication.ts';
 import { quotaHealth, type EmailQuotaHealth } from '../email/quota.ts';
 import { seedTestHealth, type SeedTestHealth } from '../email/seed-test.ts';
@@ -35,14 +37,19 @@ export function createAdminHealthService(
   clock: () => Date = () => new Date(),
   domainHealth: (
     clock: () => Date,
-  ) => Promise<readonly SendingDomainAuthenticationHealth[]> = (fixedClock) =>
-    domainAuthenticationHealth({
-      clock: fixedClock,
-      configuration: {
-        ...configuration.resendDomainAuthentication,
-        sendingDomain: configuration.resendSendingDomain,
-      },
-    }),
+  ) => Promise<readonly DomainHealth[]> = async (fixedClock) => {
+    // E7-01: an empty transactional domain is reported, not looked up.
+    const sendingDomain = configuration.resendSendingDomain;
+    return sendingDomain === null
+      ? [unconfiguredSendingDomainHealth(fixedClock)]
+      : domainAuthenticationHealth({
+          clock: fixedClock,
+          configuration: {
+            ...configuration.resendDomainAuthentication,
+            sendingDomain,
+          },
+        });
+  },
 ) {
   const counts = createAdminHealthRepository(database);
   const purgeRuns = createPurgeJobRunRepository(database);
@@ -74,11 +81,14 @@ export function createAdminHealthService(
   );
 }
 
+type DomainHealth =
+  SendingDomainAuthenticationHealth | UnconfiguredSendingDomainHealth;
+
 export interface AdminHealthSources {
   readonly verification: () => Promise<VerificationRateHealth>;
   readonly attribution: () => Promise<ReferralAttributionHealth>;
   readonly counts: () => Promise<AdminHealthCounts>;
-  readonly domains: () => Promise<readonly SendingDomainAuthenticationHealth[]>;
+  readonly domains: () => Promise<readonly DomainHealth[]>;
   readonly seedTest: () => Promise<SeedTestHealth>;
   readonly quota: () => Promise<EmailQuotaHealth>;
   readonly purges: () => Promise<readonly PurgeJobRunRow[]>;
@@ -169,6 +179,10 @@ export function createAdminHealthServiceWithSources(
         emailQueue: { queued: databaseCounts.queuedEmails },
         domainAuthentication: domains.map((domain) => ({
           domain: domain.domain,
+          state:
+            domain.domain === null
+              ? ('not_configured' as const)
+              : ('configured' as const),
           checkedAt: domain.checkedAt,
           spf: { passed: domain.spf.passed, reason: domain.spf.reason },
           dkim: { passed: domain.dkim.passed, reason: domain.dkim.reason },

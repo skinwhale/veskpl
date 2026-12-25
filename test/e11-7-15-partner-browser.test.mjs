@@ -35,6 +35,7 @@ import { createPool } from '../src/server/db/pool.ts';
 import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
 import { partnerAuditTokenSecret } from './helpers/partner-audit.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
 // E11.7-15: the rendered-page half of the partner programme audit, over the
 // programme the local seed writes (scripts/seed-partner-programme.ts), as
@@ -481,7 +482,7 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
     if (!messages.has(row.template)) messages.set(row.template, message);
   const longest = await partnerApplicationRenderers(
     'https://valstara.com',
-    'send.valstara.com',
+    transactionalDomain,
     { welcomeCode: async () => 'ABCDEFGHJKMNPQRS' },
   )
     .get('partner_welcome')

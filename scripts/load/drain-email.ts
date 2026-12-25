@@ -7,11 +7,13 @@ import {
 } from '../../src/server/email/service.ts';
 import { createTransactionalTemplateData } from '../../src/server/email/transactional-template-data.ts';
 import { createTransactionalRenderers } from '../../src/server/email/transactional-templates.ts';
+import { getCampaignSettings } from '../../src/server/settings/index.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 const tokenSecret = process.env.EMAIL_TOKEN_SECRET;
 const baseUrl = process.env.EMAIL_BASE_URL;
-const sendingDomain = process.env.RESEND_SENDING_DOMAIN;
+// The transactional domain is the `email.transactionalDomain` setting (E7-01).
+const sendingDomain = getCampaignSettings().email.transactionalDomain;
 if (!databaseUrl || !tokenSecret || !baseUrl || !sendingDomain) {
   throw new Error(
     'Load sink requires the application database and email configuration.',

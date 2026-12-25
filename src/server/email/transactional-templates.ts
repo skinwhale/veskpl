@@ -4,6 +4,7 @@ import { presentReferralStatus } from '../referral/status-presentation.ts';
 
 import {
   renderEmailDocument,
+  senderAddress,
   type EmailDocument,
   type EmailLink,
 } from './template-layout.ts';
@@ -71,7 +72,7 @@ export function createTransactionalRenderers(
   dependencies: TransactionalTemplateDependencies,
 ): ReadonlyMap<string, TemplateRenderer> {
   const base = new URL(dependencies.baseUrl);
-  const from = `${emailCopy.senderName} <hello@${dependencies.sendingDomain}>`;
+  const from = senderAddress(dependencies.sendingDomain);
   const render = (
     document: EmailDocument,
     email: string,

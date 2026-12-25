@@ -32,6 +32,7 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
 const executeFile = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -150,7 +151,6 @@ async function startApp() {
       RESEND_KEY_MODE: 'test',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: 'send.valstara.com',
       TURNSTILE_SECRET_KEY: 'partner-dashboard-turnstile-secret',
     }),
   });
@@ -336,7 +336,7 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
           'resend',
           {
             id: 'resend',
-            sendingDomain: 'send.valstara.com',
+            sendingDomain: transactionalDomain,
             capabilities: {
               broadcast: false,
               contactSync: false,
@@ -351,7 +351,7 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
       ]),
       renderers: partnerApplicationRenderers(
         'https://valstara.com',
-        'send.valstara.com',
+        transactionalDomain,
         {
           welcomeCode: (tokenId) =>
             createPartnerWelcomeRepository(pool).codeForDashboardToken(tokenId),
