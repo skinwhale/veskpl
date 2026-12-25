@@ -222,7 +222,7 @@ Ink-800 panel with a Crimson left and right edge. Heading "Know what you keep. L
 
 Wordmark and the line "Peer-to-peer CS2 skins marketplace. 1.8% to sell, payout times published, no gambling." (fee as target per OQ-04 audit). Link columns: Giveaway rules, Partner program, FAQ, Contact (`contact.email`, hidden until set), Fees (`#comparison`), Terms and Privacy (placeholder routes, E5-16). Social icons only for the handles that are set (`social.x`, `social.discord`, `social.tiktok`, `social.instagram`, `social.youtube`, `social.reddit`; PL-OQ-18); Trustpilot link only when `trustpilot.url` is set, no score (OQ-47). Bottom line "© {year} Velskins · Verify the exact URL: velskins.com". Copy keys `layout.footer.*`.
 
-**Implemented (E5-01, 2026-12-25):** in `src/layouts/BaseLayout.astro` and `src/copy/layout.ts` (`footerColumns`, `footerFacts`, `feeTargetNote`, `footerLine`, `socialLabels`). The seller fee comes from `fees.sellerFeeBps`, with the copy rules' target footnote and the Steam API key line under it. Fees shows once `#comparison` exists (E5-06). Social icons are self-hosted one-colour marks drawn in the text colour.
+**Implemented (E5-01, 2026-12-25):** in `src/layouts/BaseLayout.astro` and `src/copy/layout.ts` (`footerColumns`, `footerFacts`, `feeTargetNote`, `footerLine`, `socialLabels`). The seller fee comes from `fees.sellerFeeBps`, with the copy rules' target footnote and the Steam API key line under it. Fees shows once `#comparison` exists (E5-06). Social icons are self-hosted one-colour marks drawn in the text colour. The link columns sit two to a row below 768 px and three from 768 px, because 640 px is not a registered media-query breakpoint (`scripts/ci/literal-values.mjs`).
 
 ---
 

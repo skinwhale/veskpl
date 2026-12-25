@@ -949,13 +949,11 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
     text-wrap: pretty;
   }
 
-  @media (min-width: 40rem) {
+  @media (min-width: 48rem) {
     .site-footer__nav {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-  }
 
-  @media (min-width: 48rem) {
     :global(html:has(.site-header)) {
       --site-header-height: var(--header-height-wide);
     }

@@ -1030,7 +1030,7 @@ test('the midnight footer follows the redesign grid at every width in both theme
         near(nav.width, content, where);
         assert.ok(nav.y >= brand.y + brand.height, where);
       }
-      const perRow = width >= 640 ? 3 : 2;
+      const perRow = width >= 768 ? 3 : 2;
       const columnWidth = (nav.width - (perRow - 1) * 24) / perRow;
       for (const [index, column] of columnBoxes.entries()) {
         near(column.width, columnWidth, `${where}: column ${index}`);
