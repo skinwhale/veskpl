@@ -176,7 +176,7 @@
   "test/production-infrastructure.test.mjs": 0.3,
   "test/purge-job-run.test.ts": 1,
   "test/qa-gate-2-cookie-inventory.test.mjs": 0.1,
-  "test/qa-gate-2-session-outage.test.ts": 0.4,
+  "test/qa-gate-2-session-outage.test.ts": 1.5,
   "test/rate-limit-retention.test.ts": 0.6,
   "test/rate-limit-window.test.ts": 0.8,
   "test/ratelimit-ip-prefix.test.ts": 0.2,
