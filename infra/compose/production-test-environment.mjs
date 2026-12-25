@@ -37,7 +37,6 @@ export function productionTestEnvironment({
     RESEND_KEY_MODE: 'live',
     RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
     RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-    RESEND_SENDING_DOMAIN: 'send.valstara.com',
     SITE_HOST: 'velskins.com',
     TURNSTILE_SECRET_KEY: 'production-stack-test-turnstile-secret',
     UMAMI_APP_SECRET: 'production-stack-test-umami-secret',

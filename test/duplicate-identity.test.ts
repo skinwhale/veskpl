@@ -474,7 +474,6 @@ test('the default POST wiring flags a cross-domain duplicate identity on the new
   process.env.RESEND_KEY_MODE = 'test';
   process.env.RESEND_RSEND_CNAME_EXPECTED_TARGET = 'rsend-euw1.forge.rmta.net';
   process.env.RESEND_SEND_CNAME_EXPECTED_TARGET = 'send.forge.rmta.net';
-  process.env.RESEND_SENDING_DOMAIN = 'send.valstara.com';
 
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = input instanceof Request ? input.url : input.toString();
@@ -547,7 +546,6 @@ test('the default POST wiring flags a cross-domain duplicate identity on the new
       'RESEND_KEY_MODE',
       'RESEND_RSEND_CNAME_EXPECTED_TARGET',
       'RESEND_SEND_CNAME_EXPECTED_TARGET',
-      'RESEND_SENDING_DOMAIN',
     ]) {
       if (originalEnv[key] === undefined) {
         delete process.env[key];

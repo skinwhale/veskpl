@@ -16,6 +16,7 @@ import {
   partnerDigestRenderer,
   type PartnerDigestData,
 } from '../src/server/partner/digest-template.ts';
+import { broadcastDomain } from './helpers/sending-domains.ts';
 
 const asOf = '2026-11-24T08:00:00.000Z';
 
@@ -49,7 +50,7 @@ test('the dashboard groups every count it presents', () => {
 async function renderDigest(rank: PartnerDigestData['rank']) {
   const renderer = partnerDigestRenderer({
     baseUrl: 'https://valstara.com',
-    sendingDomain: 'mail.valstara.com',
+    sendingDomain: broadcastDomain,
     note: () => 'A note.',
     eligible: async () => true,
     async data() {

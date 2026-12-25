@@ -113,7 +113,6 @@ test('E6-06 confirmation page keeps GET inert and offers an honest retry after a
         RESEND_KEY_MODE: 'test',
         RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
         RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-        RESEND_SENDING_DOMAIN: 'send.valstara.com',
         TURNSTILE_SECRET_KEY: 'unsubscribe-turnstile-secret',
       }),
     });

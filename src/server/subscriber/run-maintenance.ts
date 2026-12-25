@@ -14,6 +14,7 @@ import {
   getWeeklySendConfiguration,
   getEmailQuotaConfiguration,
   getPartnerDigestConfiguration,
+  getNodeEnvironment,
 } from '../config.ts';
 import { createMemberSessionRepository } from '../db/member-session.ts';
 import { createOpenIdNonceRepository } from '../db/openid-nonce.ts';
@@ -32,6 +33,11 @@ import {
 } from '../email/seed-test.ts';
 import { createResendProvider } from '../email/providers/resend.ts';
 import { createBrevoProvider } from '../email/providers/brevo.ts';
+import {
+  emailSendingPlan,
+  startTransactionalDomainCheck,
+  transactionalSeedTest,
+} from '../email/sending-domains.ts';
 import { createEmailReconciliationJob } from '../email/reconcile.ts';
 import {
   createBrevoContactSyncJob,
@@ -106,6 +112,12 @@ const brevoProvider =
         brevoConfiguration.sendingDomain,
         brevoConfiguration.listId,
       );
+// E7-01: what an empty sending-domain setting switches off.
+const sendingPlan = emailSendingPlan({
+  transactionalDomain: resendConfiguration.resendSendingDomain,
+  brevo: brevoProvider,
+});
+const { transactionalDomain, broadcastProvider } = sendingPlan;
 const broadcastFlags = createFlagService(database);
 const purgeRuns = createPurgeJobRunRepository(database);
 const sharedSnapshot = createSharedLeaderboardSnapshotStore(
@@ -114,29 +126,27 @@ const sharedSnapshot = createSharedLeaderboardSnapshotStore(
   clock,
 );
 const seedConfiguration = getSeedTestConfiguration();
-const seedTest =
+const seedTest = transactionalSeedTest(transactionalDomain, (sendingDomain) =>
   seedConfiguration === null
     ? undefined
     : createSeedTestService(
         createSeedTestRepository(database),
         createResendSeedSender(
-          createResendProvider(
-            resendConfiguration.resendApiKey,
-            resendConfiguration.resendSendingDomain,
-          ),
+          createResendProvider(resendConfiguration.resendApiKey, sendingDomain),
           seedConfiguration,
         ),
         createImapSeedMailbox(seedConfiguration),
         createSeedTestAlert(alerts),
         clock,
-      );
+      ),
+);
 const broadcastSeedTest =
-  seedConfiguration === null || brevoProvider === null
+  seedConfiguration === null || broadcastProvider === null
     ? undefined
     : createBroadcastSeedTest(
         database,
         createBroadcastSeedSender(
-          brevoProvider,
+          broadcastProvider,
           {
             gmail: seedConfiguration.gmail.address,
             outlook: seedConfiguration.outlook.address,
@@ -375,14 +385,22 @@ const running = [
   runSharedSnapshotRefresh(sharedSnapshot, shutdown.signal, () =>
     reportFailure('leaderboard_snapshot'),
   ),
-  checkDomainAuthenticationAtStartup({
+  // E7-01: an empty transactional domain skips the check and raises one P1.
+  startTransactionalDomainCheck({
+    transactionalDomain,
+    nodeEnvironment: getNodeEnvironment(),
     alerts,
     clock,
-    configuration: {
-      ...resendConfiguration.resendDomainAuthentication,
-      sendingDomain: resendConfiguration.resendSendingDomain,
-    },
-    writeLog: (line) => process.stderr.write(line),
+    checkDomainAuthentication: (sendingDomain) =>
+      checkDomainAuthenticationAtStartup({
+        alerts,
+        clock,
+        configuration: {
+          ...resendConfiguration.resendDomainAuthentication,
+          sendingDomain,
+        },
+        writeLog: (line) => process.stderr.write(line),
+      }),
   }),
   scheduler.run(undefined, shutdown.signal),
   drawWorker.run(shutdown.signal),

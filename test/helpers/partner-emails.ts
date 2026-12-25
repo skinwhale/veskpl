@@ -40,6 +40,7 @@ import {
 } from '../../src/server/partner/templates.ts';
 import { createVerificationService } from '../../src/server/verification/service.ts';
 import { deriveEmailToken } from '../../src/server/verification/token-derivation.ts';
+import { broadcastDomain, transactionalDomain } from './sending-domains.ts';
 
 /**
  * The templates E11.7 added or changed: the programme's nine, and the two
@@ -61,7 +62,7 @@ export const auditedTemplates = Object.freeze([
 
 /** The founder's digest note, which the shipped content file leaves empty. */
 export const auditDigestNote = 'A sample founder note for the audit.';
-const broadcastSendingDomain = 'mail.valstara.com';
+const broadcastSendingDomain = broadcastDomain;
 
 export type AuditedRow = QueuedEmailRow & { readonly email: string };
 
@@ -76,19 +77,16 @@ export function registeredRenderers(
   baseUrl: string,
 ): ReadonlyMap<string, TemplateRenderer> {
   return new Map([
-    ...partnerApplicationRenderers(baseUrl, 'send.valstara.com', {
+    ...partnerApplicationRenderers(baseUrl, transactionalDomain, {
       welcomeCode: (tokenId) =>
         createPartnerWelcomeRepository(database).codeForDashboardToken(tokenId),
     }),
     ...createTransactionalRenderers({
       baseUrl,
-      sendingDomain: 'send.valstara.com',
+      sendingDomain: transactionalDomain,
       data: createTransactionalTemplateData(database),
     }),
-    [
-      partnerInviteTemplate,
-      partnerInviteRenderer(baseUrl, 'mail.valstara.com'),
-    ],
+    [partnerInviteTemplate, partnerInviteRenderer(baseUrl, broadcastDomain)],
     [
       partnerDigestTemplate,
       partnerDigestRenderer({

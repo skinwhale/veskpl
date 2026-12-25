@@ -21,6 +21,7 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
 const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
@@ -295,7 +296,7 @@ test('verification queues welcome once and renders shared status with member das
     assert.equal(rows[0]?.business_key, `welcome:${id}`);
     const renderer = createTransactionalRenderers({
       baseUrl: 'http://localhost:4321',
-      sendingDomain: 'send.valstara.com',
+      sendingDomain: transactionalDomain,
       data: createTransactionalTemplateData(f.app),
     }).get('welcome');
     assert.ok(renderer);

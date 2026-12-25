@@ -5,7 +5,10 @@ import { createPartnerLeaderboardRepository } from '../db/partner-leaderboard.ts
 import type { DatabaseConnection } from '../db/pool.ts';
 import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
-import { renderEmailDocument } from '../email/template-layout.ts';
+import {
+  renderEmailDocument,
+  senderAddress,
+} from '../email/template-layout.ts';
 
 import { dashboardRecoveryPath } from './config.ts';
 import {
@@ -119,7 +122,7 @@ export function partnerDigestRenderer(
   dependencies: PartnerDigestRendererDependencies,
 ): TemplateRenderer {
   const origin = new URL(dependencies.baseUrl).origin;
-  const from = `${emailCopy.senderName} <hello@${dependencies.sendingDomain}>`;
+  const from = senderAddress(dependencies.sendingDomain);
   const note = dependencies.note ?? (() => readPartnerDigestNote());
   const eligible = dependencies.eligible ?? partnerDigestDispatchEligible;
   return {

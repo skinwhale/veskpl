@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
-import test from 'node:test';
+import { execFile, spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { type TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import {
@@ -13,7 +16,6 @@ import {
   getIpVelocityConfiguration,
   getP1AlertConfiguration,
   getResendDispatchConfiguration,
-  productionResendSendingDomain,
   getVerificationRateConfiguration,
   getReferralAttributionConfiguration,
   getWeeklySendConfiguration,
@@ -21,7 +23,14 @@ import {
   p1AlertEnvironmentKeys,
   turnstileTestSiteKey,
   validateConfig,
+  type EmailSettings,
 } from '../src/server/config.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
+import { bootArgument } from './helpers/boot-email-settings.ts';
+import {
+  broadcastDomain,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -44,7 +53,6 @@ const validEnvironment: NodeJS.ProcessEnv = {
   RESEND_KEY_MODE: 'test',
   RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
   RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-  RESEND_SENDING_DOMAIN: 'send.valstara.com',
   TURNSTILE_SECRET_KEY: 'local-test-turnstile-secret',
 };
 
@@ -115,7 +123,7 @@ test('E1-12 validates and types the complete application environment', () => {
       sendCnameExpectedTarget: 'send.forge.rmta.net',
     },
     resendKeyMode: 'test',
-    resendSendingDomain: productionResendSendingDomain,
+    resendSendingDomain: transactionalDomain,
     resendTestRecipient: undefined,
     turnstileSecretKey: 'local-test-turnstile-secret',
     turnstileSiteKey: turnstileTestSiteKey,
@@ -241,7 +249,6 @@ test('maintenance validates Resend dispatch settings without unrelated app secre
     RESEND_KEY_MODE: 'live',
     RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
     RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-    RESEND_SENDING_DOMAIN: 'send.valstara.com',
   };
   assert.deepEqual(getResendDispatchConfiguration(environment), {
     emailBaseUrl: 'https://valstara.com',
@@ -253,7 +260,7 @@ test('maintenance validates Resend dispatch settings without unrelated app secre
       sendCnameExpectedTarget: 'send.forge.rmta.net',
     },
     resendKeyMode: 'live',
-    resendSendingDomain: 'send.valstara.com',
+    resendSendingDomain: transactionalDomain,
     resendTestRecipient: undefined,
   });
   assert.throws(
@@ -284,12 +291,11 @@ test('Brevo configuration fails closed on partial or wrong-domain settings', () 
     getBrevoConfiguration({
       BREVO_API_KEY: 'local-only-key',
       BREVO_LIST_ID: '42',
-      BREVO_SENDING_DOMAIN: 'mail.valstara.com',
     }),
     {
       apiKey: 'local-only-key',
       listId: 42,
-      sendingDomain: 'mail.valstara.com',
+      sendingDomain: broadcastDomain,
     },
   );
   for (const environment of [
@@ -297,15 +303,110 @@ test('Brevo configuration fails closed on partial or wrong-domain settings', () 
     {
       BREVO_API_KEY: 'local-only-key',
       BREVO_LIST_ID: '0',
-      BREVO_SENDING_DOMAIN: 'mail.valstara.com',
     },
-    {
-      BREVO_API_KEY: 'local-only-key',
-      BREVO_LIST_ID: '42',
-      BREVO_SENDING_DOMAIN: 'send.valstara.com',
-    },
+    { BREVO_LIST_ID: '42' },
   ]) {
     assert.throws(() => getBrevoConfiguration(environment), ConfigurationError);
+  }
+});
+
+// E7-01: the sending domains are the two settings, not environment variables.
+async function bootWithEmailSettings(
+  context: TestContext,
+  email: EmailSettings,
+) {
+  const root = await mkdtemp(join(tmpdir(), 'velskins-config-email-'));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'config'));
+  const settings = JSON.parse(
+    await readFile(new URL('../config/campaign.json', import.meta.url), 'utf8'),
+  );
+  await writeFile(
+    join(root, 'config/campaign.json'),
+    JSON.stringify({ ...settings, email }),
+  );
+  await writeFile(
+    join(root, 'config/comparison.json'),
+    await readFile(new URL('../config/comparison.json', import.meta.url)),
+  );
+  return spawnSync(
+    process.execPath,
+    [
+      fileURLToPath(
+        new URL('./helpers/boot-email-settings.ts', import.meta.url),
+      ),
+      bootArgument,
+    ],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: {
+        PATH: process.env.PATH,
+        ...validEnvironment,
+        BREVO_API_KEY: 'local-only-key',
+        BREVO_LIST_ID: '42',
+      },
+    },
+  );
+}
+
+test('E7-01 the sending domains come from the two distinct settings; boot rejects them equal and succeeds with either empty', async (context) => {
+  const { email } = getCampaignSettings();
+  assert.notEqual(email.transactionalDomain, null);
+  assert.notEqual(email.broadcastDomain, null);
+  assert.notEqual(email.transactionalDomain, email.broadcastDomain);
+  assert.equal(
+    validateConfig(validEnvironment).resendSendingDomain,
+    email.transactionalDomain,
+  );
+  assert.equal(
+    getBrevoConfiguration({ BREVO_API_KEY: 'k', BREVO_LIST_ID: '1' })
+      ?.sendingDomain,
+    email.broadcastDomain,
+  );
+  assert.equal(
+    validateConfig(validEnvironment, { ...email, transactionalDomain: null })
+      .resendSendingDomain,
+    null,
+  );
+  assert.equal(
+    getBrevoConfiguration(
+      { BREVO_API_KEY: 'k', BREVO_LIST_ID: '1' },
+      { ...email, broadcastDomain: null },
+    )?.sendingDomain,
+    null,
+  );
+
+  const equal = await bootWithEmailSettings(context, {
+    ...email,
+    broadcastDomain: email.transactionalDomain,
+  });
+  assert.notEqual(equal.status, 0);
+  assert.match(equal.stderr, /email\.broadcastDomain: invalid value/u);
+  const upper = await bootWithEmailSettings(context, {
+    ...email,
+    broadcastDomain: email.transactionalDomain?.toUpperCase() ?? null,
+  });
+  assert.notEqual(upper.status, 0);
+
+  for (const [settings, expected] of [
+    [
+      { ...email, transactionalDomain: null },
+      { resend: null, brevo: email.broadcastDomain },
+    ],
+    [
+      { ...email, broadcastDomain: null },
+      { resend: email.transactionalDomain, brevo: null },
+    ],
+    [
+      { ...email, transactionalDomain: null, broadcastDomain: null },
+      { resend: null, brevo: null },
+    ],
+  ] as const) {
+    const booted = await bootWithEmailSettings(context, settings);
+    assert.equal(booted.status, 0, booted.stderr);
+    assert.deepEqual(JSON.parse(booted.stdout), expected);
   }
 });
 
@@ -334,14 +435,6 @@ test('E8-02 rejects production sandbox configuration and live mode outside produ
       (error) =>
         error instanceof ConfigurationError &&
         error.variableName === 'RESEND_TEST_RECIPIENT',
-    );
-  }
-  for (const domain of ['resend.dev', 'mail.valstara.com']) {
-    assert.throws(
-      () => validateConfig({ ...production, RESEND_SENDING_DOMAIN: domain }),
-      (error) =>
-        error instanceof ConfigurationError &&
-        error.variableName === 'RESEND_SENDING_DOMAIN',
     );
   }
   assert.throws(
@@ -571,7 +664,6 @@ for (const key of [
   'RESEND_DKIM_EXPECTED_VALUE',
   'RESEND_RSEND_CNAME_EXPECTED_TARGET',
   'RESEND_SEND_CNAME_EXPECTED_TARGET',
-  'RESEND_SENDING_DOMAIN',
   'TURNSTILE_SECRET_KEY',
 ] as const) {
   test(`E1-12 rejects a missing ${key} at boot with a named error`, async () => {

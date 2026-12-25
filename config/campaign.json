@@ -62,8 +62,8 @@
   "verification": { "tokenHours": 168 },
   "email": {
     "fromName": "Velskins",
-    "transactionalDomain": null,
-    "broadcastDomain": null
+    "transactionalDomain": "mail.velskins.com",
+    "broadcastDomain": "news.velskins.com"
   },
   "contact": { "email": null },
   "social": {

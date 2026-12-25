@@ -20,6 +20,10 @@ import { createEmailWebhookReceiver } from '../src/server/email/webhook-receiver
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { submitMemberEmail } from './helpers/steam-member-fixture.ts';
+import {
+  broadcastDomain,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
@@ -387,8 +391,7 @@ test('E8-06 replay, changed Brevo timestamp, bounce classification and global di
     let sentCount = 0;
     const provider = (id: string): EmailProvider => ({
       id,
-      sendingDomain:
-        id === 'resend' ? 'send.valstara.com' : 'mail.valstara.com',
+      sendingDomain: id === 'resend' ? transactionalDomain : broadcastDomain,
       capabilities: {
         broadcast: id === 'brevo',
         contactSync: false,
@@ -403,7 +406,7 @@ test('E8-06 replay, changed Brevo timestamp, bounce classification and global di
       kind: 'transactional',
       async render({ email }) {
         return {
-          from: 'hello@send.valstara.com',
+          from: `hello@${transactionalDomain}`,
           to: email,
           subject: 'test',
           text: 'test',

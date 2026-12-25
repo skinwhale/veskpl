@@ -20,7 +20,10 @@ import {
   getBrevoConfiguration,
   getResendDispatchConfiguration,
 } from '../src/server/config.ts';
-import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
+import {
+  canBroadcast,
+  createBrevoProvider,
+} from '../src/server/email/providers/brevo.ts';
 import { createResendProvider } from '../src/server/email/providers/resend.ts';
 import type { EmailProvider, Message } from '../src/server/email/service.ts';
 import { renderEmailPreviews } from './design/email-previews.ts';
@@ -129,16 +132,26 @@ if (
     resend.resendTestRecipient !== undefined
   )
     throw new Error('proof_requires_production_live_resend');
+  // E7-01: both sending domains come from the settings; proofs need both.
+  if (resend.resendSendingDomain === null)
+    throw new Error('proof_requires_transactional_domain');
   const brevo = getBrevoConfiguration();
   const providers = {
     resend: createResendProvider(
       resend.resendApiKey,
       resend.resendSendingDomain,
     ),
-    brevo:
-      brevo === null
-        ? null
-        : createBrevoProvider(brevo.apiKey, brevo.sendingDomain, brevo.listId),
+    brevo: (() => {
+      const provider =
+        brevo === null
+          ? null
+          : createBrevoProvider(
+              brevo.apiKey,
+              brevo.sendingDomain,
+              brevo.listId,
+            );
+      return canBroadcast(provider) ? provider : null;
+    })(),
   };
   const sent = await sendTemplateProofs({
     baseUrl: resend.emailBaseUrl,

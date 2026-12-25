@@ -48,6 +48,11 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import {
+  broadcastDomain,
+  senderName,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
@@ -133,20 +138,17 @@ function emailService(sent: Message[], broadcast = true) {
     tokenSecret: secret,
     baseUrl: origin,
     providers: new Map([
-      ['resend', provider('resend', 'send.valstara.com', sent)],
-      ['brevo', provider('brevo', 'mail.valstara.com', sent)],
+      ['resend', provider('resend', transactionalDomain, sent)],
+      ['brevo', provider('brevo', broadcastDomain, sent)],
     ]),
     renderers: new Map([
-      ...partnerApplicationRenderers(origin, 'send.valstara.com', {
+      ...partnerApplicationRenderers(origin, transactionalDomain, {
         welcomeCode: (tokenId) =>
           createPartnerWelcomeRepository(fixture.app).codeForDashboardToken(
             tokenId,
           ),
       }),
-      [
-        partnerInviteTemplate,
-        partnerInviteRenderer(origin, 'mail.valstara.com'),
-      ],
+      [partnerInviteTemplate, partnerInviteRenderer(origin, broadcastDomain)],
     ]),
     isBroadcastEnabled: async () => broadcast,
     operatorTask: async () => assert.fail('unexpected failed email'),
@@ -439,7 +441,7 @@ test('the invite renders from the broadcast domain, with the application link ca
   const [message] = sent;
   assert.ok(message);
   assert.equal(message.to, member.email);
-  assert.equal(message.from, 'Valstara <hello@mail.valstara.com>');
+  assert.equal(message.from, `${senderName} <hello@${broadcastDomain}>`);
   const copy = partnersCopy.email.invite;
   assert.equal(message.subject, copy.subject);
   for (const line of [
@@ -513,7 +515,7 @@ test('the first-signup email goes once per partner, on the first confirmed partn
   );
   assert.ok(message);
   assert.equal(message.to, partner.email);
-  assert.equal(message.from, 'Valstara <hello@send.valstara.com>');
+  assert.equal(message.from, `${senderName} <hello@${transactionalDomain}>`);
   const copy = partnersCopy.email.firstSignup;
   for (const line of [copy.firstLine, copy.body, copy.dashboard])
     assert.ok(message.text.includes(line), line);

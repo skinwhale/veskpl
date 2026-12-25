@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { emailCopy } from '../../copy/email.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 
 import type { Message } from './service.ts';
 
@@ -53,8 +54,8 @@ interface EmailPalette {
  * written into the markup as literal values.
  */
 export interface EmailTheme {
-  readonly light: EmailPalette;
-  readonly dark: EmailPalette;
+  /** The one palette: the site and its mail are dark only (ADR-010, E7-01). */
+  readonly palette: EmailPalette;
   readonly fontSans: string;
   readonly fontMono: string;
   /** Outlook on Windows cannot load web fonts and falls back to a serif. */
@@ -158,17 +159,17 @@ function quoteFamily(name: string): string {
 /** Reads the shared `:root` palette and the fallback faces. */
 export function emailThemeFromCss(source: string): EmailTheme {
   const css = source.replaceAll(/\/\*[\s\S]*?\*\//gu, '');
-  const light = declarations(ruleBody(css, ':root'));
+  const root = declarations(ruleBody(css, ':root'));
   const faces = fontFaces(css);
 
-  function value(name: string, scheme: ReadonlyMap<string, string>): string {
-    let resolved = scheme.get(name) ?? light.get(name);
+  function value(name: string): string {
+    let resolved = root.get(name);
     for (let depth = 0; resolved?.includes('var(') === true; depth += 1) {
       if (depth > 8) throw new Error('email_design_token_cycle');
       resolved = resolved.replaceAll(
         /var\((--[\w-]+)\)/gu,
         (_, reference: string) => {
-          const next = scheme.get(reference) ?? light.get(reference);
+          const next = root.get(reference);
           if (next === undefined) throw new Error('email_design_token_missing');
           return next;
         },
@@ -182,7 +183,7 @@ export function emailThemeFromCss(source: string): EmailTheme {
   }
 
   function px(name: string): number {
-    const match = /^(\d*\.?\d+)(rem|px)$/u.exec(value(name, light));
+    const match = /^(\d*\.?\d+)(rem|px)$/u.exec(value(name));
     if (match === null) throw new Error('email_design_token_invalid');
     const amount = Number(match[1]);
     return match[2] === 'rem' ? amount * ROOT_FONT_SIZE_PX : amount;
@@ -191,7 +192,7 @@ export function emailThemeFromCss(source: string): EmailTheme {
   // A metric-matched fallback face is a site-only alias for local fonts, so a
   // mail client gets the local fonts themselves.
   function fontStacks(name: string): readonly [string, string] {
-    const families = value(name, light)
+    const families = value(name)
       .split(',')
       .map((family) => familyName(family.trim()));
     const expanded = families.flatMap((family) => {
@@ -207,29 +208,26 @@ export function emailThemeFromCss(source: string): EmailTheme {
     ];
   }
 
-  function palette(scheme: ReadonlyMap<string, string>): EmailPalette {
-    return {
-      paper: value('--ink-900', scheme),
-      surface: value('--ink-800', scheme),
-      ink: value('--bone-50', scheme),
-      muted: value('--ash-300', scheme),
-      line: value('--ink-600', scheme),
-      coral: value('--crimson-600', scheme),
-      midnight: value('--bone-50', scheme),
-    };
-  }
+  const palette: EmailPalette = {
+    paper: value('--ink-900'),
+    surface: value('--ink-800'),
+    ink: value('--bone-50'),
+    muted: value('--ash-300'),
+    line: value('--ink-600'),
+    coral: value('--crimson-600'),
+    midnight: value('--bone-50'),
+  };
 
   const [fontSans, msoFontSans] = fontStacks('--font-body');
   const [fontMono, msoFontMono] = fontStacks('--font-mono');
   return {
-    light: palette(light),
-    dark: palette(light),
+    palette,
     fontSans,
     fontMono,
     msoFontSans,
     msoFontMono,
-    weightSemibold: value('--weight-semibold', light),
-    trackingNormal: value('--tracking-normal', light),
+    weightSemibold: value('--weight-semibold'),
+    trackingNormal: value('--tracking-normal'),
     px: {
       wordmark: px('--step-3'),
       wordmarkLeading: px('--leading-3'),
@@ -269,15 +267,7 @@ function style(rules: Readonly<Record<string, string | number>>): string {
 }
 
 function head(subject: string, theme: EmailTheme): string {
-  const { light, dark, px } = theme;
-  const darkRules = [
-    `.v-page{background-color:${dark.paper} !important}`,
-    `.v-card{background-color:${dark.surface} !important;border-color:${dark.surface} !important}`,
-    `.v-text,.v-text a{color:${dark.ink} !important}`,
-    `.v-muted,.v-muted a{color:${dark.muted} !important}`,
-    `.v-button{background-color:${dark.coral} !important}`,
-    `.v-button a{color:${dark.midnight} !important}`,
-  ].join('');
+  const { palette, px } = theme;
   // E11.5-12 (founder decision 2026-11-13, finding E1): every text link is a
   // 44px tap target, its one line padded like the button's anchor, at every
   // width, because mail clients do not reliably honour media queries. The
@@ -289,20 +279,20 @@ function head(subject: string, theme: EmailTheme): string {
   return [
     '<head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="color-scheme" content="light dark">',
-    '<meta name="supported-color-schemes" content="light dark">',
+    '<meta name="color-scheme" content="dark">',
+    '<meta name="supported-color-schemes" content="dark">',
     `<title>${escapeHtml(subject)}</title>`,
-    `<style>body{margin:0;padding:0}p{margin:0 0 ${px.space2}px}a{color:${light.ink};text-decoration:underline}.v-muted a{color:${light.muted}}${tapLinks}@media (prefers-color-scheme: dark){${darkRules}}</style>`,
+    `<style>body{margin:0;padding:0}p{margin:0 0 ${px.space2}px}a{color:${palette.ink};text-decoration:underline}.v-muted a{color:${palette.muted}}${tapLinks}</style>`,
     `<!--[if mso]><style>body,table,td,div,p,a,li{font-family:${theme.msoFontSans} !important}.v-facts,.v-facts li{font-family:${theme.msoFontMono} !important}</style><![endif]-->`,
     '</head>',
   ].join('');
 }
 
 function button(link: EmailLink, theme: EmailTheme): string {
-  const { light, px } = theme;
+  const { palette, px } = theme;
   const cell = style({
     height: px.tapMin,
-    'background-color': light.coral,
+    'background-color': palette.coral,
     'border-radius': px.radiusControl,
   });
   // Padding makes up the tap target around one line of body text; Outlook
@@ -314,24 +304,25 @@ function button(link: EmailLink, theme: EmailTheme): string {
     'font-size': px.body,
     'line-height': px.bodyLeading,
     'font-weight': theme.weightSemibold,
-    color: light.midnight,
+    color: palette.midnight,
     'text-decoration': 'none',
   });
-  return `<tr><td style="${style({ padding: `${px.space1}px 0 ${px.space3}px` })}"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="v-button" align="center" valign="middle" height="${px.tapMin}" bgcolor="${light.coral}" style="${cell}"><a href="${escapeHtml(link.url)}" style="${anchor}">${escapeHtml(link.label)}</a></td></tr></table></td></tr>`;
+  return `<tr><td style="${style({ padding: `${px.space1}px 0 ${px.space3}px` })}"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="v-button" align="center" valign="middle" height="${px.tapMin}" bgcolor="${palette.coral}" style="${cell}"><a href="${escapeHtml(link.url)}" style="${anchor}">${escapeHtml(link.label)}</a></td></tr></table></td></tr>`;
 }
 
 function body(
   document: EmailDocument,
   unsubscribePageUrl: string,
   theme: EmailTheme,
+  supportEmail: string | null,
 ): string {
-  const { light, px } = theme;
+  const { palette, px } = theme;
   const [action, ...secondary] = document.links;
   const prose = style({
     'font-family': theme.fontSans,
     'font-size': px.body,
     'line-height': px.bodyLeading,
-    color: light.ink,
+    color: palette.ink,
   });
   const paragraphs = `<tr><td class="v-text" style="${prose}">${document.paragraphs
     .map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`)
@@ -346,12 +337,12 @@ function body(
           'line-height': px.smallLeading,
           'font-variant-numeric': 'tabular-nums',
           // A fact may hold an unbroken link or code ("Link:
-          // https://valstara.com/r/{CODE}", E11.7-15 finding E2). It breaks
+          // https://velskins.com/r/{CODE}", E11.7-15 finding E2). It breaks
           // only where it cannot otherwise fit, so the card never widens past
           // a narrow screen; every other fact still wraps between words.
           'overflow-wrap': 'anywhere',
           'word-break': 'break-word',
-          color: light.ink,
+          color: palette.ink,
         })}"><ul class="v-facts" style="${style({
           margin: 0,
           padding: `0 0 0 ${px.space3}px`,
@@ -378,8 +369,8 @@ function body(
     'font-family': theme.fontSans,
     'font-size': px.label,
     'line-height': px.labelLeading,
-    color: light.muted,
-  })}"><div style="${footerLine}">${escapeHtml(emailCopy.footer.legalLine)}</div><div style="${footerLine}">${escapeHtml(emailCopy.footer.supportEmail)}</div><div class="v-link-small"><a href="${escapeHtml(unsubscribePageUrl)}">${escapeHtml(emailCopy.unsubscribe)}</a></div></td></tr>`;
+    color: palette.muted,
+  })}">${supportEmail === null ? '' : `<div style="${footerLine}">${escapeHtml(supportEmail)}</div>`}<div class="v-link-small"><a href="${escapeHtml(unsubscribePageUrl)}">${escapeHtml(emailCopy.unsubscribe)}</a></div></td></tr>`;
   const preheader = `<div style="${style({
     display: 'none',
     'max-height': 0,
@@ -390,9 +381,9 @@ function body(
     opacity: '0',
   })}">${escapeHtml(document.preheader)}${'&zwnj;&nbsp;'.repeat(40)}</div>`;
   return [
-    `<body class="v-page" style="${style({ margin: 0, padding: 0, 'background-color': light.paper })}">`,
+    `<body class="v-page" style="${style({ margin: 0, padding: 0, 'background-color': palette.paper })}">`,
     preheader,
-    `<table role="presentation" class="v-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${light.paper}" style="${style({ width: '100%', 'background-color': light.paper })}">`,
+    `<table role="presentation" class="v-page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${palette.paper}" style="${style({ width: '100%', 'background-color': palette.paper })}">`,
     `<tr><td align="center" style="${style({ padding: `${px.space4}px ${px.space2}px` })}">`,
     `<table role="presentation" width="${EMAIL_WIDTH_PX}" cellpadding="0" cellspacing="0" border="0" style="${style({ width: '100%', 'max-width': EMAIL_WIDTH_PX })}">`,
     `<tr><td class="v-text" style="${style({
@@ -402,12 +393,12 @@ function body(
       'line-height': px.wordmarkLeading,
       'font-weight': theme.weightSemibold,
       'letter-spacing': theme.trackingNormal,
-      color: light.ink,
+      color: palette.ink,
     })}">${escapeHtml(emailCopy.wordmark)}</td></tr>`,
-    `<tr><td class="v-card" bgcolor="${light.surface}" style="${style({
+    `<tr><td class="v-card" bgcolor="${palette.surface}" style="${style({
       padding: `${px.space4}px ${px.space3}px`,
-      'background-color': light.surface,
-      border: `thin solid ${light.line}`,
+      'background-color': palette.surface,
+      border: `thin solid ${palette.line}`,
       'border-radius': px.radiusCard,
     })}">`,
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">',
@@ -422,6 +413,14 @@ function body(
   ].join('');
 }
 
+/**
+ * The From line of every message: the `email.fromName` setting at `hello@` on
+ * the sending domain (E7-01).
+ */
+export function senderAddress(domain: string): string {
+  return `${getCampaignSettings().email.fromName} <hello@${domain}>`;
+}
+
 /** HTML and plain text come from one content structure, so neither loses a link. */
 export function renderEmailDocument(input: {
   readonly from: string;
@@ -429,9 +428,19 @@ export function renderEmailDocument(input: {
   readonly document: EmailDocument;
   readonly unsubscribePageUrl: string;
   readonly theme?: EmailTheme;
+  /** The footer's support address; defaults to the `contact.email` setting. */
+  readonly supportEmail?: string | null;
 }): Message {
   const { document, unsubscribePageUrl } = input;
   const theme = input.theme ?? emailTheme();
+  // FOUNDER-INPUT P-004, FOUNDER-INPUT P-019: the footer carries no
+  // legal-entity line until
+  // the founder confirms the entity and whether it belongs in e-mail. The
+  // support address is `contact.email`, shown only while it is set.
+  const supportEmail =
+    input.supportEmail === undefined
+      ? getCampaignSettings().contact.email
+      : input.supportEmail;
   const [action, ...secondary] = document.links;
   const lines = [
     ...document.paragraphs,
@@ -443,11 +452,10 @@ export function renderEmailDocument(input: {
       ...(lead === undefined ? [] : [lead]),
       `${label}: ${url}`,
     ]),
-    emailCopy.footer.legalLine,
-    emailCopy.footer.supportEmail,
+    ...(supportEmail === null ? [] : [supportEmail]),
     `${emailCopy.unsubscribe}: ${unsubscribePageUrl}`,
   ];
-  const html = `<!doctype html><html lang="en">${head(document.subject, theme)}${body(document, unsubscribePageUrl, theme)}</html>`;
+  const html = `<!doctype html><html lang="en">${head(document.subject, theme)}${body(document, unsubscribePageUrl, theme, supportEmail)}</html>`;
   return {
     from: input.from,
     to: input.to,

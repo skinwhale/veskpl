@@ -7,7 +7,6 @@ import test from 'node:test';
 import { clearTimeout, setTimeout } from 'node:timers';
 
 import { productionTestEnvironment } from '../infra/compose/production-test-environment.mjs';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -389,7 +388,6 @@ test(
       RESEND_KEY_MODE: 'live',
       RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
       RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      RESEND_SENDING_DOMAIN: productionResendSendingDomain,
       EMAIL_BASE_URL: `https://${siteHost}`,
       EMAIL_TOKEN_SECRET: 'local-production-drill-email-token-secret-32-chars',
       SITE_HOST: siteHost,

@@ -18,6 +18,12 @@ import type {
 } from '../../src/server/email/service.ts';
 import { createTransactionalRenderers } from '../../src/server/email/transactional-templates.ts';
 import { createWeeklyTemplate } from '../../src/server/email/weekly-template.ts';
+import { getCampaignSettings } from '../../src/server/settings/index.ts';
+
+// E7-01: the previews send from the configured domains.
+const { email } = getCampaignSettings();
+const transactionalDomain = email.transactionalDomain ?? 'example.test';
+const broadcastDomain = email.broadcastDomain ?? 'example.test';
 
 export const previewRulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
 const awardId = '11111111-1111-4111-8111-111111111111';
@@ -57,7 +63,7 @@ export function emailPreviewRenderers(
   return new Map([
     ...createTransactionalRenderers({
       baseUrl: origin,
-      sendingDomain: 'send.valstara.com',
+      sendingDomain: transactionalDomain,
       data: {
         async referralStatus() {
           return {
@@ -79,11 +85,11 @@ export function emailPreviewRenderers(
         },
       },
     }),
-    ...dsrRenderers(origin, 'send.valstara.com'),
-    ...partnerApplicationRenderers(origin, 'send.valstara.com', {
+    ...dsrRenderers(origin, transactionalDomain),
+    ...partnerApplicationRenderers(origin, transactionalDomain, {
       welcomeCode: async () => 'DASHBOARD2345',
     }),
-    ['partner_invite', partnerInviteRenderer(origin, 'mail.valstara.com')],
+    ['partner_invite', partnerInviteRenderer(origin, broadcastDomain)],
     // E11.7-13's digest, registered on the broadcast domain (E11.7-15
     // audit finding E1: it was missing here, so no sheet or layout check
     // rendered it). The founder's note is the content file's once written.
@@ -91,7 +97,7 @@ export function emailPreviewRenderers(
       'partner_digest',
       partnerDigestRenderer({
         baseUrl: origin,
-        sendingDomain: 'mail.valstara.com',
+        sendingDomain: broadcastDomain,
         note: () => 'A short note from the founder about the month.',
         async data() {
           return {
@@ -108,7 +114,7 @@ export function emailPreviewRenderers(
       'weekly_campaign_update',
       createWeeklyTemplate({
         baseUrl: origin,
-        sendingDomain: 'mail.valstara.com',
+        sendingDomain: broadcastDomain,
         async snapshotById(id) {
           return {
             id,

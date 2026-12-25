@@ -2,62 +2,58 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
+import { broadcastDomain, senderName } from './helpers/sending-domains.ts';
 
 test('E8-06 Brevo reconciliation reads bounded transactional events and blocklist', async () => {
   const calls: URL[] = [];
-  const provider = createBrevoProvider(
-    'local-brevo-key',
-    'mail.valstara.com',
-    1,
-    {
-      fetch: async (input, init) => {
-        const url = new URL(String(input));
-        calls.push(url);
-        assert.equal(init?.method, 'GET');
-        assert.equal(
-          new Headers(init?.headers).get('api-key'),
-          'local-brevo-key',
-        );
-        if (url.pathname.endsWith('/blockedContacts')) {
-          return Response.json({
-            contacts: [
-              {
-                email: 'one@example.test',
-                senderEmail: 'hello@mail.valstara.com',
-                reason: { code: 'hardBounce' },
-              },
-              {
-                email: 'two@example.test',
-                senderEmail: 'hello@mail.valstara.com',
-                reason: { code: 'contactFlaggedAsSpam' },
-              },
-              {
-                email: 'three@example.test',
-                senderEmail: 'hello@mail.valstara.com',
-                reason: { code: 'unsubscribed' },
-              },
-            ],
-          });
-        }
+  const provider = createBrevoProvider('local-brevo-key', broadcastDomain, 1, {
+    fetch: async (input, init) => {
+      const url = new URL(String(input));
+      calls.push(url);
+      assert.equal(init?.method, 'GET');
+      assert.equal(
+        new Headers(init?.headers).get('api-key'),
+        'local-brevo-key',
+      );
+      if (url.pathname.endsWith('/blockedContacts')) {
         return Response.json({
-          events: [
+          contacts: [
             {
               email: 'one@example.test',
-              messageId: '<message-one>',
-              event: 'hardBounces',
-              from: 'Valstara <hello@mail.valstara.com>',
+              senderEmail: `hello@${broadcastDomain}`,
+              reason: { code: 'hardBounce' },
             },
             {
-              email: 'other@example.test',
-              messageId: '<other>',
-              event: 'hardBounces',
-              from: 'other@example.test',
+              email: 'two@example.test',
+              senderEmail: `hello@${broadcastDomain}`,
+              reason: { code: 'contactFlaggedAsSpam' },
+            },
+            {
+              email: 'three@example.test',
+              senderEmail: `hello@${broadcastDomain}`,
+              reason: { code: 'unsubscribed' },
             },
           ],
         });
-      },
+      }
+      return Response.json({
+        events: [
+          {
+            email: 'one@example.test',
+            messageId: '<message-one>',
+            event: 'hardBounces',
+            from: `${senderName} <hello@${broadcastDomain}>`,
+          },
+          {
+            email: 'other@example.test',
+            messageId: '<other>',
+            event: 'hardBounces',
+            from: 'other@example.test',
+          },
+        ],
+      });
     },
-  );
+  });
   const events = await provider.listReconciliationEvents({
     event: 'hardBounces',
     startDate: '2026-09-29',

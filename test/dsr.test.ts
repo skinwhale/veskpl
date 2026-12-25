@@ -42,6 +42,10 @@ import { exportSubject } from '../src/server/dsr/export.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
 import { recordPartnerIntake } from '../src/server/partner/intake.ts';
+import {
+  broadcastDomain,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 let nextSteamId = 76561198000409000n;
 
@@ -226,7 +230,7 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
         'resend',
         {
           id: 'resend',
-          sendingDomain: 'send.valstara.com',
+          sendingDomain: transactionalDomain,
           capabilities: {
             broadcast: false,
             contactSync: false,
@@ -245,7 +249,7 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
         {
           kind: 'transactional',
           render: async (input) => ({
-            from: 'hello@send.valstara.com',
+            from: `hello@${transactionalDomain}`,
             to: input.email,
             subject: 'fixture',
             text: 'fixture',
@@ -304,7 +308,7 @@ test('Brevo DELETE uses ext_id, accepts 204 and 404, sanitizes failures; retries
   const p = await person(f.owner);
   const e = environment(f.app);
   let attempt = 0;
-  const provider = createBrevoProvider('test-key', 'mail.valstara.com', 1, {
+  const provider = createBrevoProvider('test-key', broadcastDomain, 1, {
     fetch: async (input, init) => {
       assert.equal(init?.method, 'DELETE');
       assert.ok(
@@ -327,7 +331,7 @@ test('Brevo DELETE uses ext_id, accepts 204 and 404, sanitizes failures; retries
   e.time.now = new Date(e.time.now.getTime() + 60_000);
   assert.equal(await createErasureService(f.app, dependencies).run(), 1);
   assert.equal(attempt, 2);
-  const success = createBrevoProvider('test-key', 'mail.valstara.com', 1, {
+  const success = createBrevoProvider('test-key', broadcastDomain, 1, {
     fetch: async () => new Response(null, { status: 204 }),
   });
   await success.deleteContact(p.email);
@@ -503,7 +507,7 @@ test('provider success followed by local rollback resumes on 404 after restart',
   await f.owner.execute({
     text: 'ALTER TABLE audit_log DROP CONSTRAINT fail_fulfilment',
   });
-  const provider = createBrevoProvider('test', 'mail.valstara.com', 1, {
+  const provider = createBrevoProvider('test', broadcastDomain, 1, {
     fetch: async () => new Response(null, { status: 404 }),
   });
   assert.equal(
@@ -1409,7 +1413,7 @@ test('export covers each modelled subject table and never includes the other ref
   // The renderers produce both alternatives and an inert first-party link.
   const renderer = dsrRenderers(
     'http://localhost:4321',
-    'send.valstara.com',
+    transactionalDomain,
   ).get('dsr_delete')!;
   const message = await renderer.render({
     email: p.email,

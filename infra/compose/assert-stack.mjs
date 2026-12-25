@@ -192,7 +192,6 @@ export async function assertStack() {
     'RESEND_KEY_MODE',
     'RESEND_RSEND_CNAME_EXPECTED_TARGET',
     'RESEND_SEND_CNAME_EXPECTED_TARGET',
-    'RESEND_SENDING_DOMAIN',
     'TURNSTILE_SECRET_KEY',
   ]) {
     assert.notEqual(

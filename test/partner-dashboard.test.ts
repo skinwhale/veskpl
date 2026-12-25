@@ -38,6 +38,7 @@ import {
   type InsertedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
 let fixture: PartnerFixture;
 const initialTime = new Date('2026-11-23T10:00:00Z');
@@ -632,7 +633,7 @@ test('unavailable Turnstile applies a strict bucket and flags eligible recovery;
   const sent: string[] = [];
   const provider: EmailProvider = {
     id: 'resend',
-    sendingDomain: 'send.valstara.com',
+    sendingDomain: transactionalDomain,
     capabilities: { broadcast: false, contactSync: false, dailyFreeCap: 100 },
     async send({ message }) {
       sent.push(message.to);
@@ -646,7 +647,7 @@ test('unavailable Turnstile applies a strict bucket and flags eligible recovery;
     providers: new Map([['resend', provider]]),
     renderers: partnerApplicationRenderers(
       'https://valstara.com',
-      'send.valstara.com',
+      transactionalDomain,
     ),
     isBroadcastEnabled: async () => false,
     operatorTask: async () => assert.fail('unexpected failed email'),

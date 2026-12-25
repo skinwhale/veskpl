@@ -20,7 +20,6 @@ import {
 import { signupErrorCatalogue } from '../src/pages/api/signup.ts';
 
 import { joinCopy, signupCopy, signupFormCopy } from '../src/copy/join.ts';
-import { productionResendSendingDomain } from '../src/server/config.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
@@ -607,7 +606,6 @@ test('the trust-facts wrapper renders only when its slot is filled', async (t) =
     RESEND_KEY_MODE: 'test',
     RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
     RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-    RESEND_SENDING_DOMAIN: productionResendSendingDomain,
     TURNSTILE_SECRET_KEY: 'facts-slot-turnstile-secret',
   };
   for (const [key, value] of Object.entries(localConfig)) {

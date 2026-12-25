@@ -16,6 +16,7 @@ import {
   seedWeekStart,
 } from './seed-test.ts';
 import type { EmailProvider } from './service.ts';
+import { senderAddress } from './template-layout.ts';
 
 export interface BroadcastSeedMailbox {
   source(provider: SeedProvider, marker: string): Promise<Buffer | null>;
@@ -61,7 +62,7 @@ export function createBroadcastSeedSender(
     ): Promise<void> {
       await provider.send({
         message: {
-          from: `${emailCopy.senderName} <hello@${provider.sendingDomain}>`,
+          from: senderAddress(provider.sendingDomain),
           to: addresses[destination],
           subject: emailCopy.seed.subject(marker),
           text: emailCopy.seed.broadcastText(marker, expectedUrl),

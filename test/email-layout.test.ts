@@ -9,15 +9,18 @@ import {
 } from '../scripts/design/email-previews.ts';
 import { dsrCopy } from '../src/copy/dsr.ts';
 import { emailCopy } from '../src/copy/email.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { partnerDashboardCopy } from '../src/copy/partner-dashboard.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
 import {
   emailThemeFromCss,
   renderEmailDocument,
+  senderAddress,
   type EmailDocument,
 } from '../src/server/email/template-layout.ts';
+import { transactionalDomain } from './helpers/sending-domains.ts';
 
-const baseUrl = 'https://valstara.test';
+const baseUrl = 'https://site.example.test';
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const previews = await renderEmailPreviews(baseUrl);
 
@@ -153,14 +156,24 @@ const document: EmailDocument = {
   ],
 };
 
-function renderFixture(css: string) {
+function renderFixture(css: string, supportEmail?: string | null) {
   return renderEmailDocument({
-    from: 'Valstara <hello@send.valstara.com>',
+    from: senderAddress(transactionalDomain),
     to: 'reader@example.test',
     document,
     unsubscribePageUrl: `${baseUrl}/unsubscribe?t=unsubscribe-signature`,
     theme: emailThemeFromCss(css),
+    supportEmail,
   });
+}
+
+// E7-01 (P-019): the footer's support address is the contact.email setting.
+const fixtureSupportEmail = 'support@example.test';
+
+function footerOf(markup: string): string {
+  const footer = /<td class="v-muted"[^>]*>([\s\S]*?)<\/td>/u.exec(markup);
+  assert.ok(footer);
+  return footer[1];
 }
 
 test('E11.5-11 previews cover every template the dispatcher registers', () => {
@@ -265,11 +278,13 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
     assert.ok(fixtureColours.has(colour), `fixture colour ${colour}`);
     assert.ok(!real.has(colour), `real colour ${colour} survived`);
   }
-  // Light and dark coral both follow their tokens.
+  // Coral follows its token in the bgcolor attribute and the inline style.
   assert.ok(changed.includes(`bgcolor="${replacements.get('#9b1b30')}"`));
-  assert.ok(
-    changed.includes(
-      `.v-button{background-color:${replacements.get('#9b1b30')} !important}`,
+  assert.match(
+    changed,
+    new RegExp(
+      `class="v-button"[^>]*style="[^"]*background-color:${replacements.get('#9b1b30')}`,
+      'u',
     ),
   );
 
@@ -377,7 +392,7 @@ test('E11.5-11 the layout is at most 600px wide and its one button is at least 4
     const [, height, background, cellStyle, href, anchorStyle] = buttons[0];
     assert.ok(Number(height) >= 44, `${template}: cell height ${height}`);
     assert.ok(px(declaration(cellStyle, 'height')) >= 44, template);
-    assert.equal(background, theme.light.coral, template);
+    assert.equal(background, theme.palette.coral, template);
     const [paddingBlock] = declaration(anchorStyle, 'padding').split(' ');
     const anchorHeight =
       2 * px(paddingBlock) + px(declaration(anchorStyle, 'line-height'));
@@ -426,13 +441,13 @@ test('E11.5-12 every link in every template is at least 44px tall', () => {
   }
 });
 
-test('E11.5-11 the footer carries the legal line, the support address and the unsubscribe link, and plain text keeps every link', () => {
+test('E11.5-11 the footer carries the support address only while contact.email is set, no legal-entity line and the unsubscribe link, and plain text keeps every link', () => {
+  const contactEmail = getCampaignSettings().contact.email;
+  assert.equal('footer' in emailCopy, false);
   for (const { template, message } of previews) {
     const markup = html(message);
     const footer = /<td class="v-muted"[^>]*>([\s\S]*?)<\/td>/u.exec(markup);
     assert.ok(footer, template);
-    assert.ok(footer[1].includes(emailCopy.footer.legalLine), template);
-    assert.ok(footer[1].includes('support@valstara.com'), template);
     assert.match(
       footer[1],
       new RegExp(
@@ -441,23 +456,74 @@ test('E11.5-11 the footer carries the legal line, the support address and the un
       ),
       template,
     );
-    assert.equal(
-      emailCopy.footer.legalLine,
-      'Valstara is a trading brand of 3NITY Digital Limited, registered in Hong Kong.',
-    );
-    assert.ok(message.text.includes(emailCopy.footer.legalLine), template);
-    assert.ok(message.text.includes('support@valstara.com'), template);
+    if (contactEmail === null) {
+      assert.ok(
+        footer[1].startsWith('<div class="v-link-small">'),
+        `${template}: no support address and no legal-entity line`,
+      );
+    } else {
+      assert.ok(footer[1].includes(contactEmail), template);
+      assert.ok(message.text.includes(contactEmail), template);
+    }
     assert.ok(markup.includes(`>${emailCopy.wordmark}</td>`), template);
     // Every link in the HTML, the button included, is in the plain text.
     for (const link of hrefs(markup))
       assert.ok(message.text.includes(link), `${template}: ${link}`);
   }
+
+  const unsubscribeLine = `${emailCopy.unsubscribe}: ${baseUrl}/unsubscribe?t=unsubscribe-signature`;
+  const set = renderFixture(tokensCss, fixtureSupportEmail);
+  const setFooter = footerOf(html(set));
+  assert.match(
+    setFooter,
+    /^<div style="[^"]+">support@example\.test<\/div><div class="v-link-small">/u,
+  );
+  assert.equal(setFooter.split('<div').length - 1, 2);
+  assert.deepEqual(set.text.split('\n\n').slice(-2), [
+    fixtureSupportEmail,
+    unsubscribeLine,
+  ]);
+
+  const empty = renderFixture(tokensCss, null);
+  const emptyFooter = footerOf(html(empty));
+  assert.ok(emptyFooter.startsWith('<div class="v-link-small">'));
+  assert.equal(emptyFooter.split('<div').length - 1, 1);
+  assert.ok(!html(empty).includes(fixtureSupportEmail));
+  assert.deepEqual(empty.text.split('\n\n').slice(-2), [
+    `Secondary: ${baseUrl}/privacy`,
+    unsubscribeLine,
+  ]);
 });
 
-test('E11.5-11 the layout and its dark block both read the one token palette', () => {
+test('E7-01 the rendered layout and the chrome of every template carry no Valstara string', () => {
+  const valstara = /valstara/iu;
+  for (const supportEmail of [fixtureSupportEmail, null]) {
+    const message = renderFixture(tokensCss, supportEmail);
+    assert.doesNotMatch(message.from, valstara);
+    assert.doesNotMatch(html(message), valstara);
+    assert.doesNotMatch(message.text, valstara);
+  }
+  // Template body copy owned by E7-02, E7-03, E4-07 and E4-09 is not the
+  // layout's; the From line, the wordmark and the footer are.
+  for (const { template, message } of previews) {
+    const markup = html(message);
+    assert.doesNotMatch(message.from, valstara, template);
+    assert.ok(markup.includes(`>${emailCopy.wordmark}</td>`), template);
+    assert.doesNotMatch(emailCopy.wordmark, valstara);
+    assert.doesNotMatch(footerOf(markup), valstara, template);
+    assert.doesNotMatch(
+      message.text.split('\n\n').at(-1) ?? '',
+      valstara,
+      template,
+    );
+  }
+});
+
+test('E11.5-11 the layout reads the one token palette and declares itself dark only', () => {
   const theme = emailThemeFromCss(tokensCss);
-  assert.equal(theme.light.paper, '#121012');
-  assert.equal(theme.dark.paper, '#121012');
+  assert.equal('light' in theme, false);
+  assert.equal('dark' in theme, false);
+  assert.equal(theme.palette.paper, '#121012');
   const foregroundLuminance = (hex: string): number => {
     const channels = [1, 3, 5].map((offset) => {
       const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
@@ -467,53 +533,39 @@ test('E11.5-11 the layout and its dark block both read the one token palette', (
     });
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
   };
-  for (const palette of [theme.light, theme.dark]) {
-    const [lighter, darker] = [
-      foregroundLuminance(palette.midnight),
-      foregroundLuminance(palette.coral),
-    ].sort((first, second) => second - first);
-    assert.ok((lighter + 0.05) / (darker + 0.05) >= 4.5);
-  }
+  const [lighter, darker] = [
+    foregroundLuminance(theme.palette.midnight),
+    foregroundLuminance(theme.palette.coral),
+  ].sort((first, second) => second - first);
+  assert.ok((lighter + 0.05) / (darker + 0.05) >= 4.5);
   const inlineButton =
     /class="v-button"[^>]*>[\s\S]*?<a\b[^>]*style="([^"]+)"/u.exec(
       html(renderFixture(tokensCss)),
     );
   assert.ok(inlineButton);
   assert.ok(
-    inlineButton[1].split(';').includes(`color:${theme.light.midnight}`),
+    inlineButton[1].split(';').includes(`color:${theme.palette.midnight}`),
   );
 
   for (const { template, message } of previews) {
     const markup = html(message);
-    assert.match(markup, /<meta name="color-scheme" content="light dark">/u);
+    assert.match(markup, /<meta name="color-scheme" content="dark">/u);
+    assert.match(
+      markup,
+      /<meta name="supported-color-schemes" content="dark">/u,
+    );
+    assert.doesNotMatch(markup, /prefers-color-scheme/u, template);
     assert.ok(
       markup.includes(
-        `<body class="v-page" style="margin:0px;padding:0px;background-color:${theme.light.paper}">`,
+        `<body class="v-page" style="margin:0px;padding:0px;background-color:${theme.palette.paper}">`,
       ),
-      template,
-    );
-    const dark = /@media \(prefers-color-scheme: dark\)\{(.*?\})\}/u.exec(
-      markup,
-    );
-    assert.ok(dark, `${template}: dark block`);
-    for (const value of [
-      theme.dark.paper,
-      theme.dark.surface,
-      theme.dark.ink,
-      theme.dark.muted,
-      theme.dark.coral,
-    ])
-      assert.ok(dark[1].includes(value), `${template}: dark ${value}`);
-    assert.deepEqual(theme.dark, theme.light);
-    assert.ok(
-      dark[1].includes(`.v-button a{color:${theme.dark.midnight} !important}`),
       template,
     );
   }
 });
 
 test('E11.5-11 the layout escapes copy and keeps paragraphs, facts and links in reading order', () => {
-  const message = renderFixture(tokensCss);
+  const message = renderFixture(tokensCss, fixtureSupportEmail);
   const markup = html(message);
   assert.ok(
     markup.includes(
@@ -526,7 +578,7 @@ test('E11.5-11 the layout escapes copy and keeps paragraphs, facts and links in 
     '<li>Confirmed referrals: 3</li>',
     '>Main action</a>',
     '>Secondary</a>',
-    emailCopy.footer.legalLine,
+    `>${fixtureSupportEmail}</div>`,
     `>${emailCopy.unsubscribe}</a>`,
   ].map((marker) => markup.indexOf(marker));
   assert.ok(order.every((index) => index > 0));

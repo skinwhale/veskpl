@@ -16,6 +16,10 @@ import { createEmailService } from '../src/server/email/service.ts';
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
 import { createResendProvider } from '../src/server/email/providers/resend.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
+import {
+  broadcastDomain,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
@@ -324,7 +328,7 @@ test('email.broadcast pauses Brevo sends while Resend transactional sends contin
     const sent: string[] = [];
     const resend = createResendProvider(
       'test-resend-key',
-      'send.valstara.com',
+      transactionalDomain,
       {
         fetch: async () => {
           sent.push('resend');
@@ -332,17 +336,12 @@ test('email.broadcast pauses Brevo sends while Resend transactional sends contin
         },
       },
     );
-    const brevo = createBrevoProvider(
-      'test-brevo-key',
-      'mail.valstara.com',
-      42,
-      {
-        fetch: async () => {
-          sent.push('brevo');
-          return Response.json({ messageId: 'brevo-id' });
-        },
+    const brevo = createBrevoProvider('test-brevo-key', broadcastDomain, 42, {
+      fetch: async () => {
+        sent.push('brevo');
+        return Response.json({ messageId: 'brevo-id' });
       },
-    );
+    });
     let enabled = false;
     const secret = 'e8-05-fixture-token-secret-32-characters';
     const service = createEmailService(f.app, {
@@ -360,7 +359,7 @@ test('email.broadcast pauses Brevo sends while Resend transactional sends contin
             kind: 'transactional' as const,
             async render({ email: recipient }: { email: string }) {
               return {
-                from: 'hello@send.valstara.com',
+                from: `hello@${transactionalDomain}`,
                 to: recipient,
                 subject: 'Transactional',
                 text: 'Transactional body',
@@ -375,7 +374,7 @@ test('email.broadcast pauses Brevo sends while Resend transactional sends contin
             kind: 'broadcast' as const,
             async render({ email: recipient }: { email: string }) {
               return {
-                from: 'hello@mail.valstara.com',
+                from: `hello@${broadcastDomain}`,
                 to: recipient,
                 subject: 'Broadcast',
                 text: 'Broadcast body',

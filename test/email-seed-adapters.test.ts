@@ -10,6 +10,7 @@ import {
   createResendSeedSender,
 } from '../src/server/email/seed-adapters.ts';
 import type { EmailProvider } from '../src/server/email/service.ts';
+import { senderName, transactionalDomain } from './helpers/sending-domains.ts';
 
 const mailbox = (address: string, host: string) => ({
   address,
@@ -205,7 +206,7 @@ test('seed sender uses the transactional domain and a stable provider idempotenc
   const sent: unknown[] = [];
   const provider: EmailProvider = {
     id: 'resend',
-    sendingDomain: 'send.valstara.com',
+    sendingDomain: transactionalDomain,
     capabilities: { broadcast: false, contactSync: false, dailyFreeCap: 100 },
     async send(input) {
       sent.push(input);
@@ -220,10 +221,10 @@ test('seed sender uses the transactional domain and a stable provider idempotenc
   assert.deepEqual(sent, [
     {
       message: {
-        from: 'Valstara <hello@send.valstara.com>',
+        from: `${senderName} <hello@${transactionalDomain}>`,
         to: 'seed@web.de',
-        subject: 'Valstara delivery seed test-marker',
-        text: 'Valstara delivery seed test-marker. This mailbox is used for delivery monitoring.',
+        subject: 'Velskins delivery seed test-marker',
+        text: 'Velskins delivery seed test-marker. This mailbox is used for delivery monitoring.',
       },
       idempotencyKey: 'seed:2026-09-28:web_de',
       headers: {},

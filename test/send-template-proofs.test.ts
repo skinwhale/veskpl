@@ -7,6 +7,10 @@ import {
   parseProofArguments,
   sendTemplateProofs,
 } from '../scripts/send-template-proofs.ts';
+import {
+  broadcastDomain,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 interface Captured {
   readonly provider: string;
@@ -55,8 +59,8 @@ test('every template reaches every seed recipient through its own sending domain
     run: 'e12-07-first',
     recipients,
     providers: {
-      resend: fakeProvider('resend', 'send.valstara.com', captured),
-      brevo: fakeProvider('brevo', 'mail.valstara.com', captured),
+      resend: fakeProvider('resend', transactionalDomain, captured),
+      brevo: fakeProvider('brevo', broadcastDomain, captured),
     },
     report: (send) => reported.push(send.template),
   });
@@ -75,7 +79,7 @@ test('every template reaches every seed recipient through its own sending domain
       recipients,
       `${template} goes to each recipient once, in order`,
     );
-    const expected = message.from.includes('@mail.valstara.com')
+    const expected = message.from.includes(`@${broadcastDomain}`)
       ? 'brevo'
       : 'resend';
     for (const send of forTemplate) {
@@ -108,8 +112,8 @@ test('every template reaches every seed recipient through its own sending domain
     run: 'e12-07-first',
     recipients,
     providers: {
-      resend: fakeProvider('resend', 'send.valstara.com', rerun),
-      brevo: fakeProvider('brevo', 'mail.valstara.com', rerun),
+      resend: fakeProvider('resend', transactionalDomain, rerun),
+      brevo: fakeProvider('brevo', broadcastDomain, rerun),
     },
   });
   assert.deepEqual(
@@ -126,11 +130,14 @@ test('a missing broadcast provider sends nothing at all', async () => {
       run: 'no-brevo',
       recipients,
       providers: {
-        resend: fakeProvider('resend', 'send.valstara.com', captured),
+        resend: fakeProvider('resend', transactionalDomain, captured),
         brevo: null,
       },
     }),
-    /proof_provider_missing:.*:mail\.valstara\.com/u,
+    new RegExp(
+      `proof_provider_missing:.*:${broadcastDomain.replaceAll('.', '\\.')}$`,
+      'u',
+    ),
   );
   assert.equal(captured.length, 0);
 });
@@ -138,7 +145,7 @@ test('a missing broadcast provider sends nothing at all', async () => {
 test('a provider failure stops the run at that send', async () => {
   const captured: Captured[] = [];
   const failing: EmailProvider = {
-    ...fakeProvider('resend', 'send.valstara.com', captured),
+    ...fakeProvider('resend', transactionalDomain, captured),
     async send() {
       throw new Error('resend_send_rejected');
     },
@@ -150,7 +157,7 @@ test('a provider failure stops the run at that send', async () => {
       recipients,
       providers: {
         resend: failing,
-        brevo: fakeProvider('brevo', 'mail.valstara.com', captured),
+        brevo: fakeProvider('brevo', broadcastDomain, captured),
       },
     }),
     /resend_send_rejected/u,

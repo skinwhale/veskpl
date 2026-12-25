@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 
-import { emailCopy } from '../src/copy/email.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
 import {
   ConfigurationError,
@@ -66,6 +65,11 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import {
+  broadcastDomain,
+  senderName,
+  transactionalDomain,
+} from './helpers/sending-domains.ts';
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
@@ -146,18 +150,18 @@ function emailService(
     tokenSecret: secret,
     baseUrl: origin,
     providers: new Map([
-      ['resend', provider('resend', 'send.valstara.com', sent)],
-      ['brevo', provider('brevo', 'mail.valstara.com', sent)],
+      ['resend', provider('resend', transactionalDomain, sent)],
+      ['brevo', provider('brevo', broadcastDomain, sent)],
     ]),
     renderers: new Map([
-      ...partnerApplicationRenderers(origin, 'send.valstara.com', {
+      ...partnerApplicationRenderers(origin, transactionalDomain, {
         welcomeCode: async () => null,
       }),
       [
         partnerDigestTemplate,
         partnerDigestRenderer({
           baseUrl: origin,
-          sendingDomain: 'mail.valstara.com',
+          sendingDomain: broadcastDomain,
           data: partnerDigestData(fixture.app),
           note: options.note ?? (() => note),
         }),
@@ -1016,15 +1020,13 @@ test('the rendered digest reports the closed period from confirmed people only a
       clock: time.clock,
       tokenSecret: secret,
       baseUrl: origin,
-      providers: new Map([
-        ['brevo', provider('brevo', 'mail.valstara.com', sent)],
-      ]),
+      providers: new Map([['brevo', provider('brevo', broadcastDomain, sent)]]),
       renderers: new Map([
         [
           partnerDigestTemplate,
           partnerDigestRenderer({
             baseUrl: origin,
-            sendingDomain: 'mail.valstara.com',
+            sendingDomain: broadcastDomain,
             data: partnerDigestData(own.app),
             note: () => note,
           }),
@@ -1053,10 +1055,7 @@ test('the rendered digest reports the closed period from confirmed people only a
     assert.ok(message);
     const copy = partnersCopy.email.digest;
     assert.equal(message.to, partner.email);
-    assert.equal(
-      message.from,
-      `${emailCopy.senderName} <hello@mail.valstara.com>`,
-    );
+    assert.equal(message.from, `${senderName} <hello@${broadcastDomain}>`);
     assert.equal(message.subject, copy.subject('April 2028'));
     const html = message.html ?? '';
     const lines = [
@@ -1114,15 +1113,13 @@ test('the rendered digest reports the closed period from confirmed people only a
       clock: time.clock,
       tokenSecret: secret,
       baseUrl: origin,
-      providers: new Map([
-        ['brevo', provider('brevo', 'mail.valstara.com', sent)],
-      ]),
+      providers: new Map([['brevo', provider('brevo', broadcastDomain, sent)]]),
       renderers: new Map([
         [
           partnerDigestTemplate,
           partnerDigestRenderer({
             baseUrl: origin,
-            sendingDomain: 'mail.valstara.com',
+            sendingDomain: broadcastDomain,
             data: partnerDigestData(own.app),
             note: () => null,
           }),

@@ -1,7 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-import { getCampaignSettings } from './settings/index.ts';
+import {
+  getCampaignSettings,
+  type CampaignSettings,
+} from './settings/index.ts';
 import { getComparisonMarketplaces } from './comparison/data.ts';
 
 getCampaignSettings();
@@ -21,7 +24,6 @@ const requiredKeys = [
   'RESEND_DKIM_EXPECTED_VALUE',
   'RESEND_RSEND_CNAME_EXPECTED_TARGET',
   'RESEND_SEND_CNAME_EXPECTED_TARGET',
-  'RESEND_SENDING_DOMAIN',
   'TURNSTILE_SECRET_KEY',
 ] as const;
 const optionalKeys = [
@@ -50,7 +52,6 @@ const optionalKeys = [
   'SEED_TEST_CONFIG_PATH',
   'BREVO_API_KEY',
   'BREVO_LIST_ID',
-  'BREVO_SENDING_DOMAIN',
   'RESEND_WEBHOOK_GAP_MINUTES',
   'WEEKLY_SEND_UTC',
   'PARTNER_DIGEST_CADENCE',
@@ -74,8 +75,6 @@ export const p1AlertEnvironmentKeys = [
 // E12-05 swaps in alongside the production Turnstile secret. Overridable by env
 // today so the founder can drop the real value in without a code change.
 export const turnstileTestSiteKey = '1x00000000000000000000AA';
-export const productionResendSendingDomain = 'send.valstara.com';
-export const productionBrevoSendingDomain = 'mail.valstara.com';
 export const resendFreeDailyCap = 100;
 export const brevoFreeDailyCap = 300;
 
@@ -91,12 +90,22 @@ export class ConfigurationError extends Error {
   }
 }
 
-export function validateConfig(environment: NodeJS.ProcessEnv): AppConfig {
+/** The sending domains and sender name, from the campaign settings (E7-01). */
+export type EmailSettings = CampaignSettings['email'];
+
+function emailSettings(): EmailSettings {
+  return getCampaignSettings().email;
+}
+
+export function validateConfig(
+  environment: NodeJS.ProcessEnv,
+  email: EmailSettings = emailSettings(),
+): AppConfig {
   const resend = resendConfiguration(environment);
   const config: AppConfig = {
     adminAuth: adminAuth(environment),
     databaseUrl: databaseUrl(environment),
-    brevo: getBrevoConfiguration(environment),
+    brevo: getBrevoConfiguration(environment, email),
     emailBaseUrl: emailBaseUrl(environment),
     emailTokenSecret: emailTokenSecret(environment),
     host: host(environment),
@@ -119,7 +128,7 @@ export function validateConfig(environment: NodeJS.ProcessEnv): AppConfig {
     ),
     resendDomainAuthentication: resend.domainAuthentication,
     resendKeyMode: resend.keyMode,
-    resendSendingDomain: resend.sendingDomain,
+    resendSendingDomain: email.transactionalDomain,
     resendTestRecipient: resend.testRecipient,
     turnstileSecretKey: requiredValue(environment, 'TURNSTILE_SECRET_KEY'),
     turnstileSiteKey: turnstileSiteKey(environment),
@@ -143,27 +152,26 @@ export function validateConfig(environment: NodeJS.ProcessEnv): AppConfig {
 export interface BrevoConfiguration {
   readonly apiKey: string;
   readonly listId: number;
-  readonly sendingDomain: typeof productionBrevoSendingDomain;
+  /** `email.broadcastDomain`; empty, nothing is broadcast (E7-01). */
+  readonly sendingDomain: string | null;
 }
 
-/** Live Brevo credentials arrive at E12-07. The off flag is safe without them. */
+/**
+ * Live Brevo credentials arrive at E12-07. The off flag is safe without them.
+ * Brevo is configured when either credential is set, and then both are
+ * required. Its sending domain is the `email.broadcastDomain` setting.
+ */
 export function getBrevoConfiguration(
   environment: NodeJS.ProcessEnv = process.env,
+  email: EmailSettings = emailSettings(),
 ): BrevoConfiguration | null {
   const key = optionalValue(environment, 'BREVO_API_KEY');
   const rawListId = optionalValue(environment, 'BREVO_LIST_ID');
-  const domain = optionalValue(environment, 'BREVO_SENDING_DOMAIN');
-  if (key === undefined && rawListId === undefined && domain === undefined)
-    return null;
+  if (key === undefined && rawListId === undefined) return null;
   if (key === undefined)
     return invalid('BREVO_API_KEY', 'is required when Brevo is configured');
   if (rawListId === undefined)
     return invalid('BREVO_LIST_ID', 'is required when Brevo is configured');
-  if (domain !== productionBrevoSendingDomain)
-    return invalid(
-      'BREVO_SENDING_DOMAIN',
-      `must be ${productionBrevoSendingDomain}`,
-    );
   const listId = Number(rawListId);
   if (
     !Number.isSafeInteger(listId) ||
@@ -174,7 +182,7 @@ export function getBrevoConfiguration(
   return Object.freeze({
     apiKey: key,
     listId,
-    sendingDomain: productionBrevoSendingDomain,
+    sendingDomain: email.broadcastDomain,
   });
 }
 
@@ -213,6 +221,7 @@ export function getDatabaseUrl(
 
 export function getResendDispatchConfiguration(
   environment: NodeJS.ProcessEnv = process.env,
+  email: EmailSettings = emailSettings(),
 ): Pick<
   AppConfig,
   | 'emailBaseUrl'
@@ -230,7 +239,7 @@ export function getResendDispatchConfiguration(
     resendApiKey: resend.apiKey,
     resendDomainAuthentication: resend.domainAuthentication,
     resendKeyMode: resend.keyMode,
-    resendSendingDomain: resend.sendingDomain,
+    resendSendingDomain: email.transactionalDomain,
     resendTestRecipient: resend.testRecipient,
   });
 }
@@ -281,14 +290,6 @@ function resendConfiguration(
   }
   const testRecipient = optionalValue(environment, 'RESEND_TEST_RECIPIENT');
 
-  const sendingDomain = requiredValue(environment, 'RESEND_SENDING_DOMAIN');
-  if (sendingDomain !== productionResendSendingDomain) {
-    return invalid(
-      'RESEND_SENDING_DOMAIN',
-      `must be ${productionResendSendingDomain}`,
-    );
-  }
-
   return Object.freeze({
     apiKey: requiredValue(environment, 'RESEND_API_KEY'),
     domainAuthentication: Object.freeze({
@@ -306,7 +307,6 @@ function resendConfiguration(
       ),
     }),
     keyMode: keyMode === 'live' ? 'live' : 'test',
-    sendingDomain,
     testRecipient,
   });
 }
@@ -549,6 +549,12 @@ function emailBaseUrl(environment: NodeJS.ProcessEnv): string {
   return parsed.origin;
 }
 
+export function getNodeEnvironment(
+  environment: NodeJS.ProcessEnv = process.env,
+): NodeEnvironment {
+  return nodeEnvironment(environment);
+}
+
 function nodeEnvironment(environment: NodeJS.ProcessEnv): NodeEnvironment {
   const value = environment.NODE_ENV ?? 'development';
   return value === 'development' || value === 'production' || value === 'test'
@@ -677,7 +683,7 @@ function ipVelocity(environment: NodeJS.ProcessEnv): IpVelocityConfiguration {
 }
 
 type P1AlertEnvironmentKey = (typeof p1AlertEnvironmentKeys)[number];
-type NodeEnvironment = 'development' | 'production' | 'test';
+export type NodeEnvironment = 'development' | 'production' | 'test';
 type OptionalEnvironmentKey = (typeof optionalKeys)[number];
 export type AppEnvironmentKey = (typeof appEnvironmentKeys)[number];
 type EnvironmentKey = AppEnvironmentKey | P1AlertEnvironmentKey;
@@ -874,7 +880,6 @@ interface ResendConfiguration {
   readonly apiKey: string;
   readonly domainAuthentication: ResendDomainAuthenticationConfiguration;
   readonly keyMode: 'live' | 'test';
-  readonly sendingDomain: typeof productionResendSendingDomain;
   readonly testRecipient: string | undefined;
 }
 
@@ -896,7 +901,8 @@ export interface AppConfig {
   readonly resendWebhookGapMinutes: number;
   readonly resendDomainAuthentication: ResendDomainAuthenticationConfiguration;
   readonly resendKeyMode: 'live' | 'test';
-  readonly resendSendingDomain: typeof productionResendSendingDomain;
+  /** `email.transactionalDomain`; empty, no Resend mail is sent (E7-01). */
+  readonly resendSendingDomain: string | null;
   readonly resendTestRecipient: string | undefined;
   readonly turnstileSecretKey: string;
   readonly turnstileSiteKey: string;

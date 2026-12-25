@@ -39,6 +39,7 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import { senderName, transactionalDomain } from './helpers/sending-domains.ts';
 
 const actor = 'founder:test';
 const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
@@ -77,7 +78,7 @@ after(async () => {
 
 function emailService(
   sent: Message[],
-  renderers = partnerApplicationRenderers(origin, 'send.valstara.com', {
+  renderers = partnerApplicationRenderers(origin, transactionalDomain, {
     welcomeCode: (tokenId) =>
       createPartnerWelcomeRepository(fixture.app).codeForDashboardToken(
         tokenId,
@@ -86,7 +87,7 @@ function emailService(
 ) {
   const provider: EmailProvider = {
     id: 'resend',
-    sendingDomain: 'send.valstara.com',
+    sendingDomain: transactionalDomain,
     capabilities: { broadcast: false, contactSync: false, dailyFreeCap: 100 },
     async send({ message }) {
       sent.push(message);
@@ -199,7 +200,7 @@ test('the welcome holds the dashboard link, the code, the /r/ link and the check
   const message = sent.find((entry) => entry.to === partner.email);
   assert.ok(message);
   assert.equal(message.subject, copy.subject);
-  assert.equal(message.from, 'Valstara <hello@send.valstara.com>');
+  assert.equal(message.from, `${senderName} <hello@${transactionalDomain}>`);
   const link = `${origin}/r/${partner.code}`;
   for (const line of [
     copy.firstLine,
@@ -230,7 +231,7 @@ test('the welcome holds the dashboard link, the code, the /r/ link and the check
 
 test('the welcome renders a live code and rejects missing or malformed codes', async () => {
   const renderers = (code: string | null) =>
-    partnerApplicationRenderers(origin, 'send.valstara.com', {
+    partnerApplicationRenderers(origin, transactionalDomain, {
       welcomeCode: async (tokenId) => (tokenId === 'token-id' ? code : null),
     }).get(partnerWelcomeTemplate)!;
   const render = (code: string | null) =>
