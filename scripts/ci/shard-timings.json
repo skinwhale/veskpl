@@ -82,6 +82,7 @@
   "test/giveaway-rules-dates.test.ts": 1,
   "test/giveaway-rules-history.test.mjs": 0.2,
   "test/giveaway-rules.test.ts": 0.6,
+  "test/helpers/boot-email-settings.ts": 0.2,
   "test/helpers/container-owner.d.mts": 0.2,
   "test/helpers/container-owner.mjs": 0.1,
   "test/helpers/faq-page-data.mjs": 0.1,

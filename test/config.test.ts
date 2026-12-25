@@ -26,6 +26,7 @@ import {
   type EmailSettings,
 } from '../src/server/config.ts';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
+import { bootArgument } from './helpers/boot-email-settings.ts';
 import {
   broadcastDomain,
   transactionalDomain,
@@ -332,8 +333,9 @@ async function bootWithEmailSettings(
     process.execPath,
     [
       fileURLToPath(
-        new URL('./fixtures/config/boot-email-settings.ts', import.meta.url),
+        new URL('./helpers/boot-email-settings.ts', import.meta.url),
       ),
+      bootArgument,
     ],
     {
       cwd: root,
