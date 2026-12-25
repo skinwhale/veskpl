@@ -7,7 +7,7 @@ Status: authoritative for the **target** routes after the plan. Routes not liste
 1. Validate input with Zod at the boundary; call one server module; shape the response. No SQL and no campaign logic in a route.
 2. Public unauthenticated writes verify Turnstile server-side **first**; session-authenticated writes check the session and its CSRF token; token-authenticated writes consume the single-use token first. Every write is rate-limited.
 3. No response carries another person's data (the leaderboard's chosen public names excepted, OQ-19), a position that leaks membership, a token, a full IP, or a vendor error body.
-4. Errors use the envelope `{ "error": { "code": "<code>", "message": "<copy-layer text>", "requestId": "<id>" } }` and the closed code set below.
+4. Errors use the envelope `{ "error": { "code": "<code>", "message": "<copy-layer text>" } }` and the closed code set below.
 
 Responses use English. A legacy submission field named `language` or the retired `X-Valstara-Language` request header has no effect on the response.
 

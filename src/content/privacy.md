@@ -58,7 +58,7 @@ We are based in Hong Kong, outside the European Union and the United Kingdom. Cl
 
 ## Cookie and storage inventory
 
-This site has one browser-storage entry and sets no cookies:
+This site has one browser-storage entry, listed below. It sets one cookie, `__Host-velskins_session`, only when you press the button to sign in with Steam, to sign you in and keep you signed in:
 
 | Name             | Kind                     | Purpose                                            |
 | ---------------- | ------------------------ | -------------------------------------------------- |
