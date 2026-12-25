@@ -110,13 +110,16 @@ test('every customer-visible layout string comes from the copy layer', async () 
   const source = await layoutSource();
   assert.match(
     source,
-    /import\s+\{\s*layoutCopy\s*\}\s+from\s+'\.\.\/copy\/layout\.ts'/u,
+    /import\s+\{\s*layoutCopy,\s*type NavTarget\s*\}\s+from\s+'\.\.\/copy\/layout\.ts'/u,
   );
   for (const reference of [
     'layoutCopy.skipToContent',
     'layoutCopy.siteName',
     'layoutCopy.footerNavLabel',
-    'layoutCopy.footerLinks',
+    'layoutCopy.footerColumns',
+    'layoutCopy.navLinks',
+    'layoutCopy.signInLabel',
+    'layoutCopy.verifyUrl',
   ]) {
     assert.ok(source.includes(reference), `layout references ${reference}`);
   }
@@ -142,76 +145,103 @@ test('each page drives its own title and description through the layout props', 
   }
 });
 
-test('the footer copy keeps the permanent URLs in Company and the legal row', async () => {
+test('the footer copy keeps the permanent URLs in the design spec columns', async () => {
   const source = await copySource();
   const { layoutCopy } = await import('../src/copy/layout.ts');
 
-  assert.deepEqual(
-    layoutCopy.footerLinks.map(({ group, href, label }) => [
-      group,
-      href,
-      label,
-    ]),
+  // Design spec §4.14, in the mock-up's reading order.
+  assert.deepEqual(layoutCopy.footerColumns, [
     [
-      ['company', '/partners', 'Partners'],
-      ['legal', '/privacy', 'Privacy'],
-      ['legal', '/terms', 'Terms'],
-      ['legal', '/privacy/storage', 'Storage'],
-      ['legal', '/giveaway/rules', 'Giveaway rules'],
+      { href: '/giveaway/rules', label: 'Giveaway rules' },
+      { target: '/partners', label: 'Partner program' },
+      { target: 'comparison', label: 'Fees' },
     ],
-  );
-  const hrefs = layoutCopy.footerLinks.map(({ href }) => href);
+    [
+      { target: 'faq', label: 'FAQ' },
+      { contact: true, label: 'Contact' },
+    ],
+    [
+      { href: '/terms', label: 'Terms' },
+      { href: '/privacy', label: 'Privacy' },
+    ],
+  ]);
+  const hrefs = layoutCopy.footerColumns.flat().map((link) => link.href);
   for (const permanent of ['/terms', '/privacy']) {
     assert.ok(hrefs.includes(permanent), `the footer keeps ${permanent}`);
   }
-  for (const { href, label } of layoutCopy.footerLinks) {
-    assert.ok(label.length > 0, `${href} has a label`);
+  for (const link of layoutCopy.footerColumns.flat()) {
+    assert.ok(link.label.length > 0, `${JSON.stringify(link)} has a label`);
   }
-  assert.deepEqual(layoutCopy.footerGroups, [
-    { id: 'company', heading: 'Company' },
-  ]);
   assert.equal(
     layoutCopy.footerBoilerplate,
     'Peer-to-peer CS2 skins marketplace.',
   );
+  assert.equal(
+    layoutCopy.footerFacts('1.8%'),
+    '1.8% to sell, payout times published, no gambling.',
+  );
+  assert.equal(
+    layoutCopy.feeTargetNote,
+    'Fee figures are targets until confirmed with our payment providers.',
+  );
+  assert.equal(
+    layoutCopy.footerLine(2027),
+    '© 2027 Velskins · Verify the exact URL: velskins.com',
+  );
   assert.equal(Object.hasOwn(layoutCopy, 'supportEmail'), false);
-  assert.equal(layoutCopy.contactHeading, 'Contact');
   assert.equal(Object.hasOwn(layoutCopy, 'legalLine'), false);
   assert.match(source, /skipToContent:\s*'[^']+'/u);
 });
 
-test('the header copy carries three landing anchors and the Join action', async () => {
+test('the header copy carries the design spec links, the targets that exist and the Join action', async () => {
   const { layoutCopy } = await import('../src/copy/layout.ts');
+  // Design spec §4.1, in the spec's order (E5-01 item 4).
   assert.deepEqual(
-    layoutCopy.headerLinks.map((link) => [link.anchor, link.label]),
+    layoutCopy.navLinks.map((link) => [link.target, link.label]),
     [
-      ['#how', 'How to join'],
-      ['#rewards', 'Rewards'],
-      ['#faq', 'Questions'],
+      ['how-joining', 'How it works'],
+      ['giveaway', 'Giveaway'],
+      ['referrals', 'Referrals'],
+      ['/partners', 'Partners'],
+      ['comparison', 'Fees'],
+      ['faq', 'FAQ'],
     ],
   );
+  assert.deepEqual(layoutCopy.existingNavTargets, ['faq', '/partners']);
   assert.equal(layoutCopy.joinAnchor, '#join');
   assert.equal(layoutCopy.joinLabel, 'Join the waitlist');
+  assert.equal(layoutCopy.signInLabel, 'Sign in with Steam');
+  assert.equal(layoutCopy.signedInLabel, 'Signed in');
+  assert.equal(layoutCopy.verifyUrl, 'Verify the exact URL: velskins.com');
+  assert.equal(layoutCopy.siteDescriptor, 'CS2 P2P marketplace');
 });
 
 test('header and footer copy stays within the E11.5 copy budget', async () => {
   const { layoutCopy } = await import('../src/copy/layout.ts');
   const words = (text) => text.trim().split(/\s+/u).length;
-  // Headings at most 7 words; link, button and badge-sized text at most 15;
-  // a supporting line at most 20.
-  for (const heading of [
-    ...layoutCopy.footerGroups.map((group) => group.heading),
-    layoutCopy.contactHeading,
-  ]) {
-    assert.ok(words(heading) <= 7, heading);
-  }
+  // Link, button and badge-sized text at most 15 words; a supporting line at
+  // most 20.
   for (const label of [
-    ...layoutCopy.headerLinks.map((link) => link.label),
-    ...layoutCopy.footerLinks.map((link) => link.label),
+    ...layoutCopy.navLinks.map((link) => link.label),
+    ...layoutCopy.footerColumns.flat().map((link) => link.label),
+    ...Object.values(layoutCopy.socialLabels),
     layoutCopy.joinLabel,
+    layoutCopy.signInLabel,
+    layoutCopy.signedInLabel,
+    layoutCopy.menuLabel,
+    layoutCopy.closeMenuLabel,
     layoutCopy.siteName,
+    layoutCopy.siteDescriptor,
   ]) {
     assert.ok(words(label) <= 15, label);
+  }
+  for (const line of [
+    layoutCopy.verifyUrl,
+    `${layoutCopy.footerBoilerplate} ${layoutCopy.footerFacts('1.8%')}`,
+    layoutCopy.feeTargetNote,
+    layoutCopy.footerLine(2027),
+  ]) {
+    assert.ok(words(line) <= 20, line);
   }
   assert.equal(layoutCopy.legalLine, undefined);
 });

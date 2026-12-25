@@ -36,20 +36,40 @@ const playwrightImage =
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const contactEmail = 'support@example.test';
 const permanentFooterUrls = ['/terms', '/privacy'];
-const company = [['/partners', 'Partners']];
-const legal = [
-  ['/privacy', 'Privacy'],
-  ['/terms', 'Terms'],
-  ['/privacy/storage', 'Storage'],
-  ['/giveaway/rules', 'Giveaway rules'],
+// Design spec §4.14, as the copy layer gives it: the links whose targets
+// exist today, in their columns. A section anchor leads back to the landing
+// page from every other page; Contact shows only while it is set.
+function footerColumns(prefix, contact = false) {
+  return [
+    [
+      ['/giveaway/rules', 'Giveaway rules'],
+      ['/partners', 'Partner program'],
+    ],
+    [
+      [`${prefix}#faq`, 'FAQ'],
+      ...(contact ? [[`mailto:${contactEmail}`, 'Contact']] : []),
+    ],
+    [
+      ['/terms', 'Terms'],
+      ['/privacy', 'Privacy'],
+    ],
+  ];
+}
+const footerUrls = [
+  '/',
+  ...footerColumns('/')
+    .flat()
+    .map(([href]) => href),
 ];
-const footerUrls = ['/', ...[...company, ...legal].map(([href]) => href)];
 const designWidths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
+// Design spec §4.1, the links whose targets exist (E5-01 item 4).
 const sectionLinks = [
-  ['#how', 'How to join'],
-  ['#rewards', 'Rewards'],
-  ['#faq', 'Questions'],
+  ['/partners', 'Partners'],
+  ['#faq', 'FAQ'],
 ];
+const sectionHref = (href, prefix) =>
+  href.startsWith('#') ? `${prefix}${href}` : href;
+const wordmarkName = 'Velskins CS2 P2P marketplace';
 
 let app;
 let contactApp;
@@ -341,29 +361,26 @@ async function linkInventory(locator) {
     );
 }
 
-test('the midnight footer carries Company and the legal row', async () => {
+test('the midnight footer carries the design spec columns and the bottom line', async () => {
   for (const colorScheme of ['light', 'dark']) {
     const { context, page } = await openSettled(1280, colorScheme);
     const footer = page.getByRole('contentinfo');
     const hrefs = (await linkInventory(footer)).map(([href]) => href);
     assert.deepEqual(hrefs, [
       '/',
-      ...[...company, ...legal].map(([href]) => href),
+      ...footerColumns('')
+        .flat()
+        .map(([href]) => href),
     ]);
     for (const permanent of permanentFooterUrls) {
       assert.ok(hrefs.includes(permanent), `footer links ${permanent}`);
     }
-    for (const [heading, expected] of [['Company', company]]) {
-      const list = footer.getByRole('list', { name: heading });
-      assert.deepEqual(
-        await linkInventory(list),
-        expected.map(([href, label]) => [href, label]),
-      );
+    const nav = footer.getByRole('navigation', { name: 'Site links' });
+    const lists = await nav.getByRole('list').all();
+    assert.equal(lists.length, footerColumns('').length);
+    for (const [index, list] of lists.entries()) {
+      assert.deepEqual(await linkInventory(list), footerColumns('')[index]);
     }
-    assert.deepEqual(
-      await linkInventory(footer.getByRole('navigation', { name: 'Legal' })),
-      legal,
-    );
     assert.equal(
       await footer.getByRole('link', { exact: true, name: 'Velskins' }).count(),
       1,
@@ -372,9 +389,15 @@ test('the midnight footer carries Company and the legal row', async () => {
       await footer.getByRole('link', { exact: true, name: 'Contact' }).count(),
       0,
     );
+    // No social or Trustpilot setting is set, so no icon row renders.
+    assert.equal(await footer.locator('.site-footer__social').count(), 0);
     assert.match(
-      await footer.locator('.site-footer__legal-row p').textContent(),
-      /^© \d{4} Velskins$/u,
+      await footer.locator('.site-footer__lines p').textContent(),
+      /^© \d{4} Velskins · Verify the exact URL: velskins\.com$/u,
+    );
+    assert.match(
+      await footer.locator('.site-footer__brand').textContent(),
+      /Peer-to-peer CS2 skins marketplace\. 1\.8% to sell, payout times published, no gambling\.Fee figures are targets until confirmed with our payment providers\.We will never ask for your Steam API key\./u,
     );
     assert.equal(await footer.locator('.site-footer__legal').count(), 0);
     const tokens = await tokenStyles(page, {
@@ -420,9 +443,12 @@ test('the header shows the correct controls and section links at each breakpoint
         assert.deepEqual(
           links,
           [
-            ['/', 'Velskins'],
+            ['/', wordmarkName],
             ...(width >= 1024
-              ? sectionLinks.map(([href, label]) => [`${prefix}${href}`, label])
+              ? sectionLinks.map(([href, label]) => [
+                  sectionHref(href, prefix),
+                  label,
+                ])
               : []),
             [`${prefix}#join`, 'Join the waitlist'],
           ],
@@ -506,7 +532,7 @@ test('the small-width menu uses plain rows and adds no script', async () => {
   await context.close();
 });
 
-test('the mobile menu keeps keyboard access to its links and the signup field with JavaScript off', async () => {
+test('the mobile menu keeps keyboard access to its controls with JavaScript off', async () => {
   for (const width of [320, 390, 768]) {
     const context = await browser.newContext({
       viewport: { width, height: 844 },
@@ -522,16 +548,25 @@ test('the mobile menu keeps keyboard access to its links and the signup field wi
       await trigger.press('Enter');
       await menu.waitFor();
       assert.equal(await menu.locator('img').count(), 0);
-      for (const link of await menu.getByRole('link').all()) {
-        const box = await link.boundingBox();
+      // Opening moves focus into the menu (a modal, design spec §4.1); Tab
+      // then reaches each of its controls in order, each a 44px target.
+      const controls = await menu
+        .locator('a[href], button:not([disabled])')
+        .all();
+      assert.ok(controls.length > 0, `${width}: the menu has controls`);
+      for (const [index, control] of controls.entries()) {
+        const box = await control.boundingBox();
         assert.ok(
           box.width >= 44 && box.height >= 44,
-          `${width}: ${await link.textContent()}`,
+          `${width}: ${await control.textContent()}`,
         );
-        await page.keyboard.press('Tab');
+        if (index > 0) await page.keyboard.press('Tab');
         assert.equal(
-          await link.evaluate((element) => element.matches(':focus-visible')),
+          await control.evaluate((element) =>
+            element.matches(':focus-visible'),
+          ),
           true,
+          `${width}: control ${index} takes visible focus`,
         );
       }
       await page.keyboard.press('Escape');
@@ -539,26 +574,6 @@ test('the mobile menu keeps keyboard access to its links and the signup field wi
       assert.equal(
         await trigger.evaluate((element) => element.matches(':focus-visible')),
         true,
-      );
-      await trigger.press('Enter');
-      // The Tabs pass the section links and Join to the Steam button.
-      for (let stop = 0; stop < 5; stop += 1) {
-        await page.keyboard.press('Tab');
-      }
-      await menu.waitFor();
-      assert.equal(
-        await page.locator('#signup-steam').evaluate((field) => {
-          const box = field.getBoundingClientRect();
-          return (
-            field.matches(':focus-visible') &&
-            field.ownerDocument.elementFromPoint(
-              box.left + box.width / 2,
-              box.top + box.height / 2,
-            ) === field
-          );
-        }),
-        true,
-        `${width}: tabbing out of the open menu leaves the Steam button visible`,
       );
     } finally {
       await context.close();
@@ -573,12 +588,12 @@ const landingViewports = [
   { surface: 'compact', width: 390 },
 ];
 
-async function clickHowToJoin(page, surface) {
+async function clickFaq(page, surface) {
   const header = page.getByRole('banner');
   if (surface === 'compact') {
     await header.getByRole('button', { name: 'Menu', exact: true }).click();
   }
-  const link = header.getByRole('link', { name: 'How to join', exact: true });
+  const link = header.getByRole('link', { name: 'FAQ', exact: true });
 
   let documentRequests = 0;
   page.on('request', (request) => {
@@ -589,7 +604,7 @@ async function clickHowToJoin(page, surface) {
   await link.click();
   const url = new URL(page.url());
   assert.equal(documentRequests, 0, 'no new document request');
-  assert.equal(url.hash, '#how');
+  assert.equal(url.hash, '#faq');
   assert.equal(url.search, referralQuery);
 }
 
@@ -601,7 +616,7 @@ test('signed out, landing section clicks preserve the referral query and signed 
   const hostOrigin = `http://127.0.0.1:${app.port}`;
 
   for (const { surface, width } of landingViewports) {
-    await t.test(`${surface}: How to join`, async () => {
+    await t.test(`${surface}: FAQ`, async () => {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
         reducedMotion: 'reduce',
@@ -633,7 +648,7 @@ test('signed out, landing section clicks preserve the referral query and signed 
         const signed = await signedField.inputValue();
         assert.ok(signed, 'the server rendered a signed referral field');
 
-        await clickHowToJoin(page, surface);
+        await clickFaq(page, surface);
         assert.equal(await signedField.inputValue(), signed);
       } finally {
         await context.close();
@@ -652,7 +667,7 @@ test('signed in, landing section clicks preserve the referral query and typed em
   const hostOrigin = `http://127.0.0.1:${app.port}`;
 
   for (const { surface, width } of landingViewports) {
-    await t.test(`${surface}: How to join`, async () => {
+    await t.test(`${surface}: FAQ`, async () => {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
         reducedMotion: 'reduce',
@@ -682,7 +697,7 @@ test('signed in, landing section clicks preserve the referral query and typed em
         const email = page.locator('#signup-email');
         await email.fill(address);
 
-        await clickHowToJoin(page, surface);
+        await clickFaq(page, surface);
         assert.equal(await email.inputValue(), address);
       } finally {
         await context.close();
@@ -691,7 +706,7 @@ test('signed in, landing section clicks preserve the referral query and typed em
   }
 });
 
-test('resizing an open compact menu to desktop width hides it behind the desktop navigation', async () => {
+test('resizing an open compact menu to desktop width keeps it open and modal until it is closed', async () => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     colorScheme: 'light',
@@ -708,11 +723,17 @@ test('resizing an open compact menu to desktop width hides it behind the desktop
       .press('Enter');
     await menu.waitFor();
     assert.equal(
-      await menu.evaluate((element) => element.matches(':popover-open')),
+      await menu.evaluate((element) => element.matches(':modal')),
       true,
     );
 
     await page.setViewportSize({ width: 1024, height: 844 });
+    assert.equal(await menu.isVisible(), true);
+    assert.equal(
+      await menu.evaluate((element) => element.matches(':modal')),
+      true,
+    );
+    await page.keyboard.press('Escape');
     await page.waitForFunction(
       () => {
         const header = globalThis.document.querySelector('.site-header');
@@ -897,8 +918,23 @@ test('the fixed header follows the redesign grid at every frame width in both th
       near(join.x + join.width, right, label);
       near(join.width, headerJoinBox(width)?.width ?? 160, label);
       near(join.height, 44, label);
-      for (const control of [wordmark, join]) {
-        near(control.y + control.height / 2, height / 2, label);
+      near(wordmark.y + wordmark.height / 2, height / 2, label);
+      if (width < 1024) {
+        near(join.y + join.height / 2, height / 2, label);
+      } else {
+        // Design spec §4.1: from lg the Sign in button stands beside Join,
+        // and the URL line with its lock icon sits under the buttons, all
+        // inside the bar.
+        const account = await header
+          .locator('.site-header__account')
+          .boundingBox();
+        const verify = await header.locator('.site-verify--bar').boundingBox();
+        near(account.y + account.height / 2, join.y + join.height / 2, label);
+        near(account.height, 44, label);
+        assert.ok(account.x + account.width < join.x, label);
+        assert.ok(verify.y >= join.y + join.height, label);
+        near(verify.x + verify.width, right, label);
+        assert.ok(join.y >= 0 && verify.y + verify.height <= height, label);
       }
       if (width < 1024) {
         const menuButton = await header
@@ -967,9 +1003,12 @@ test('the midnight footer follows the redesign grid at every width in both theme
       const { left, right, width: content } = containerEdges(width);
       const box = await footer.boundingBox();
       const brand = await footer.locator('.site-footer__brand').boundingBox();
+      const nav = await footer.locator('.site-footer__nav').boundingBox();
       const columns = footer.locator('.site-footer__column');
-      assert.equal(await columns.count(), 1, where);
-      const companyColumn = await columns.boundingBox();
+      assert.equal(await columns.count(), footerColumns('').length, where);
+      const columnBoxes = await Promise.all(
+        (await columns.all()).map((column) => column.boundingBox()),
+      );
       const legalRow = await footer
         .locator('.site-footer__lines')
         .boundingBox();
@@ -977,13 +1016,32 @@ test('the midnight footer follows the redesign grid at every width in both theme
       near(box.width, width, where);
       near(brand.y - box.y, 64, where);
       for (const item of [brand, legalRow]) near(item.x, left, where);
-      const columnWidth =
-        width >= 1024 ? (content - 24) / 4 - 12 : (content - 24) / 2;
-      near(companyColumn.width, columnWidth, where);
-      near(companyColumn.x + companyColumn.width, right, where);
-      if (width >= 1024) near(companyColumn.y, brand.y, where);
-      else assert.ok(companyColumn.y >= brand.y + brand.height, where);
-      assert.ok(legalRow.y > companyColumn.y + companyColumn.height, where);
+      near(legalRow.width, content, where);
+      near(columnBoxes[0].x, nav.x, where);
+      if (width >= 1024) {
+        // Twelve tracks: the brand takes four, the link columns six.
+        const track = (content - 11 * 24) / 12;
+        near(brand.width, 4 * track + 3 * 24, where);
+        near(nav.x, left + 4 * track + 4 * 24, where);
+        near(nav.width, 6 * track + 5 * 24, where);
+        near(nav.y, brand.y, where);
+      } else {
+        near(nav.x, left, where);
+        near(nav.width, content, where);
+        assert.ok(nav.y >= brand.y + brand.height, where);
+      }
+      const perRow = width >= 640 ? 3 : 2;
+      const columnWidth = (nav.width - (perRow - 1) * 24) / perRow;
+      for (const [index, column] of columnBoxes.entries()) {
+        near(column.width, columnWidth, `${where}: column ${index}`);
+        if (index > 0 && index < perRow) {
+          near(column.x, columnBoxes[index - 1].x + columnWidth + 24, where);
+          near(column.y, columnBoxes[0].y, where);
+        }
+      }
+      for (const column of columnBoxes) {
+        assert.ok(legalRow.y > column.y + column.height, where);
+      }
       assert.deepEqual(await checkShellLayout(page), [], where);
       await context.close();
     }
@@ -1013,7 +1071,23 @@ test('every header and footer link reaches a real route, and footer targets are 
       .evaluateAll((anchors) =>
         anchors.map((anchor) => anchor.getAttribute('href')),
       );
-    assert.ok(hrefs.length >= 14, `${path}: ${hrefs.length} shell links`);
+    // The wordmark, the section links in the bar and again in the menu,
+    // Join, then the footer's wordmark and columns (design spec §4.1, §4.14).
+    const prefix = path === '/' ? '' : '/';
+    assert.deepEqual(
+      hrefs,
+      [
+        '/',
+        ...sectionLinks.map(([href]) => sectionHref(href, prefix)),
+        `${prefix}#join`,
+        ...sectionLinks.map(([href]) => sectionHref(href, prefix)),
+        '/',
+        ...footerColumns(prefix, true)
+          .flat()
+          .map(([href]) => href),
+      ],
+      path,
+    );
     assert.equal(
       await page
         .getByRole('contentinfo')
