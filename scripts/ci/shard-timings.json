@@ -128,6 +128,7 @@
   "test/landing-rewards.test.ts": 0.2,
   "test/landing-themes.test.mjs": 19,
   "test/language-layer.test.mjs": 45.5,
+  "test/launch-announcement.test.ts": 2.4,
   "test/launch-dates-copy.test.ts": 0.3,
   "test/layout-checks.test.mjs": 18.6,
   "test/layout-rendered-page.test.mjs": 62.6,

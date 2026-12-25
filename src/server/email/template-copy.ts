@@ -17,6 +17,7 @@ export const emailTemplates = {
   giveaway_entry_receipt: () => emailCopy.receipt,
   giveaway_winner: () => emailCopy.winner,
   weekly_campaign_update: () => emailCopy.weekly,
+  launch_announcement: () => emailCopy.launch,
   dsr_export: () => dsrTemplate('export'),
   dsr_delete: () => dsrTemplate('delete'),
   partner_application_confirm: () => partnersCopy.email.confirm,

@@ -99,4 +99,13 @@ export const emailCopy = {
     // decides whether a name belongs in it (BG §3.1, CI-082).
     noteHeading: 'A note from the founder:',
   },
+  // E7-04: the launch announcement. Its one button opens site.marketplaceUrl.
+  // FOUNDER-INPUT P-022: placeholder wording until the founder writes the
+  // subject, preview text, body and button label (docs/open-questions.md §6).
+  launch: {
+    subject: 'Placeholder: launch e-mail subject to come',
+    preheader: 'Placeholder: launch e-mail preview text to come',
+    paragraphs: ['Placeholder: launch e-mail text to come'],
+    button: 'Placeholder: launch e-mail button to come',
+  },
 } as const;
