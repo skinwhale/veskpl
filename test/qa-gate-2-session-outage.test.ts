@@ -158,3 +158,39 @@ test(
     }
   },
 );
+
+// GATE-2 run 2 (pass 7): docs/architecture/fallbacks.md, "Session store
+// unavailable", says sign-in redirects to `/?join=error-unavailable` during the
+// outage. The Steam OpenID tests cover a Steam outage only; this case starts
+// and finishes sign-in in the built app against a PostgreSQL that refuses the
+// connection. No session cookie is set and no visitor is sent to Steam.
+test(
+  'with PostgreSQL unreachable, Steam sign-in start and callback redirect to /?join=error-unavailable',
+  { timeout: 180_000 },
+  async (t) => {
+    const { origin, cookie } = await startOutageApp(t);
+    const signedIn: Record<string, string> = { Cookie: cookie };
+    for (const headers of [{}, signedIn]) {
+      const start = await fetch(`${origin}/auth/steam/start`, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          ...headers,
+          Origin: origin,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: '',
+      });
+      assert.equal(start.status, 303);
+      assert.equal(start.headers.get('location'), '/?join=error-unavailable');
+      assert.equal(start.headers.get('set-cookie'), null);
+    }
+    const callback = await fetch(`${origin}/auth/steam/callback?state=outage`, {
+      redirect: 'manual',
+      headers: { Cookie: cookie },
+    });
+    assert.equal(callback.status, 303);
+    assert.equal(callback.headers.get('location'), '/?join=error-unavailable');
+    assert.equal(callback.headers.get('set-cookie'), null);
+  },
+);
