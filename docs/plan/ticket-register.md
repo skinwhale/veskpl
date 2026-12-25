@@ -46,7 +46,7 @@
 | 24 | E4-11 | The comparison engine: net payout by marketplace and price | Epic E4 — Content and flows | done | auto |
 | 25 | E6-01 | Contract schemas, validator and fixtures | Epic E6 — Export contract | done | auto |
 | 26 | E7-01 | E-mail layout, senders and suppression, rebranded | Epic E7 — E-mails | done | auto |
-| 27 | GATE-2 | QA gate 2 — E3 + E4 + E6-01 + E7-01 | E3 + E4 + E6-01 + E7-01 | todo | auto |
+| 27 | GATE-2 | QA gate 2 — E3 + E4 + E6-01 + E7-01 | E3 + E4 + E6-01 + E7-01 | done | auto |
 | 28 | E5-01 | Shell: header, navigation and footer | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 29 | E5-02 | Hero: launch line, countdown, calls to action and the "What you keep" card | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 30 | E5-06 | Comparison section | Epic E5 — Front-end redesign, page by page | todo | auto |
