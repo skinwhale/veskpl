@@ -77,8 +77,13 @@ export const joinCopy = {
   sentAddress: 'We sent a link to',
   expires: (hours: number) => `It expires in ${hours} hours.`,
   error: {
-    'error-failed': 'We could not sign you in with Steam. Try again.',
+    // docs/architecture/fallbacks.md, "OpenID response invalid, replayed or
+    // tampered" (E4-01 item 6).
+    'error-failed': "We couldn't confirm your Steam sign-in. Please try again.",
     'error-paused': 'Steam sign-in is paused. Try again later.',
+    // One state for Steam unreachable, the session store down and the e-mail
+    // step's unavailable or internal answer (E4-01 item 6, E4-02); the
+    // fallback matrix's two sign-in rows give this sentence.
     'error-unavailable':
       'We cannot complete this step right now. Try again in a few minutes.',
     'error-rate-limited': 'Too many attempts. Try again in a few minutes.',

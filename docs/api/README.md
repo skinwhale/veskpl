@@ -47,7 +47,7 @@ Responses use English. A legacy submission field named `language` or the retired
 | `POST /api/me/steam-recheck` | Session + CSRF | A limited member's re-check of the Steam limit; rate-limited per member | E4-03 |
 | `POST /api/me/giveaway` | Session + CSRF | X post link and Discord code submissions, granted at once; refused for a member not eligible (PL-OQ-05, PL-OQ-12) | E4-08 |
 | `POST /api/discord/interactions` | Discord Ed25519 signature | The bot's command: issues a one-time entry code to the Discord user | E4-08 |
-| `GET /r/{CODE}` | — | Signed referral capture, redirect to `/` | E4-05 |
+| `GET /r/{CODE}` | — | Partner short link. While `partners.enabled` is on, a live partner code (matched without regard to case) redirects `302` to `/?ref=<CODE>`. Any other code, the flag off or PostgreSQL unavailable redirects `302` to `/`. The route signs nothing: while `referral.enabled` is on, the landing page signs the `?ref=` capture and `POST /auth/steam/start` carries it in the signed state. A member's own referral link is `/?ref=<CODE>` itself | E4-05 |
 | `GET /api/leaderboard` | — | Public snapshot: rank, public name, count | E4-12 |
 | `GET /api/comparison?price=&competitor=` | — | Comparison figures (if E4-11 chooses the API form) | E4-11 |
 | `GET /unsubscribe`, `POST /api/unsubscribe` | Token | One-click unsubscribe | kept |

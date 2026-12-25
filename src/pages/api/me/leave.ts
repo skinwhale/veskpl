@@ -46,10 +46,15 @@ export function createLeaveRoute(
   dependencies: LeaveRouteDependencies,
 ): APIRoute {
   return async ({ clientAddress, request, cookies }) => {
-    const session = await (dependencies.resolveSession ?? resolvePageSession)(
-      cookies,
-      false,
-    );
+    let session;
+    try {
+      session = await (dependencies.resolveSession ?? resolvePageSession)(
+        cookies,
+        false,
+      );
+    } catch {
+      return unavailable();
+    }
     if (session === null) return sessionRequired();
     const form = await request.formData().catch(() => null);
     if (!verifySessionCsrf(session.csrf, form?.get('csrf')))
@@ -91,14 +96,18 @@ export function createLeaveRoute(
         message: memberStatusCopy.leave.saved,
       });
     } catch {
-      return json(503, {
-        error: {
-          code: 'unavailable',
-          message: memberStatusCopy.leave.unavailable,
-        },
-      });
+      return unavailable();
     }
   };
+}
+
+function unavailable(): Response {
+  return json(503, {
+    error: {
+      code: 'unavailable',
+      message: memberStatusCopy.leave.unavailable,
+    },
+  });
 }
 
 function sessionRequired(): Response {

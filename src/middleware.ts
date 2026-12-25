@@ -9,7 +9,7 @@ import { serveRender } from './server/cache/render-runtime.ts';
 import { getConfig, getRelease } from './server/config.ts';
 import { withReleaseHeader } from './server/release-header.ts';
 import { hasSessionCookie } from './server/session/cookie.ts';
-import { resolvePageSession } from './server/session/runtime.ts';
+import { resolveRenderSession } from './server/session/runtime.ts';
 import { ensureMaintenanceWatchdog } from './server/subscriber/heartbeat-runtime.ts';
 
 let middleware: ReturnType<typeof createAdminAuthMiddleware> | undefined;
@@ -116,7 +116,7 @@ async function handleRequest(
 
   const hasMemberCookie = hasSessionCookie(context.request);
   if (path === '/me' && (method === 'GET' || method === 'HEAD')) {
-    const session = await resolvePageSession(context.cookies);
+    const session = await resolveRenderSession(context.cookies);
     context.locals.memberSession =
       session === null ? null : { csrf: session.csrf };
   }
@@ -125,7 +125,7 @@ async function handleRequest(
     hasMemberCookie &&
     (method === 'GET' || method === 'HEAD')
   ) {
-    const session = await resolvePageSession(context.cookies);
+    const session = await resolveRenderSession(context.cookies);
     if (session !== null)
       context.locals.landingSession = {
         steamId64: session.steamId64,

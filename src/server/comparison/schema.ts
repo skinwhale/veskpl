@@ -160,6 +160,24 @@ function duplicatePropertyPath(raw: string): PropertyKey[] | undefined {
   }
 }
 
+/**
+ * Boot refuses a `checkedOn` after the current UTC date: a date in the future
+ * would never go stale under `comparison.maxAgeDays`.
+ */
+export function rejectFutureCheckedOn(
+  marketplaces: readonly Marketplace[],
+  now: Date,
+): void {
+  const today = now.toISOString().slice(0, 10);
+  const future = marketplaces.find(({ checkedOn }) => checkedOn > today);
+  if (future !== undefined) {
+    throw new ComparisonDataError(
+      `marketplace ${future.id} checkedOn`,
+      'later than the current UTC date',
+    );
+  }
+}
+
 export function parseComparisonJson(raw: string): Marketplace[] {
   let input: unknown;
   try {

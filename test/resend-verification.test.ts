@@ -12,6 +12,8 @@ import {
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createResendVerificationService } from '../src/server/subscriber/resend-verification.ts';
+import { resolvePageSession } from '../src/server/session/runtime.ts';
+import { newSessionToken } from '../src/server/session/token.ts';
 import { signupCopy } from '../src/copy/join.ts';
 import { securityCopy } from '../src/copy/security.ts';
 
@@ -525,7 +527,19 @@ test('a second pending member sharing an address is silently capped without cons
   }
 });
 
-test('native resend mirrors the JSON outcome and keeps address buckets untouched without a pending address', async () => {
+test('native resend mirrors the JSON outcome and keeps address buckets untouched without a pending address', async (t) => {
+  // G2-1-T3: the outage case uses the real session lookup against a
+  // PostgreSQL that refuses the connection, as a stopped server would.
+  const unreachable = createPool(
+    'postgresql://nobody:nothing@127.0.0.1:1/none',
+  );
+  t.after(() => unreachable.close());
+  const sessionCookie = {
+    get: (name: string) =>
+      name === '__Host-velskins_session'
+        ? { value: newSessionToken() }
+        : undefined,
+  } as unknown as Parameters<typeof resolvePageSession>[0];
   const accepted = {
     status: 'pending',
     message: resendVerificationCopy.accepted,
@@ -588,9 +602,8 @@ test('native resend mirrors the JSON outcome and keeps address buckets untouched
       body: error('unavailable', resendVerificationCopy.unavailable),
       location: '/?join=error-unavailable',
       deps: {
-        resolveSession: async () => {
-          throw new Error('fixture database unavailable');
-        },
+        resolveSession: () =>
+          resolvePageSession(sessionCookie, false, unreachable),
       },
     },
   ];

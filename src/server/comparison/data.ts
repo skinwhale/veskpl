@@ -6,6 +6,7 @@ import { freshMarketplaces } from './freshness.ts';
 import {
   ComparisonDataError,
   parseComparisonJson,
+  rejectFutureCheckedOn,
   type Marketplace,
 } from './schema.ts';
 
@@ -20,6 +21,7 @@ export function getComparisonMarketplaces(): readonly Marketplace[] {
       throw new ComparisonDataError('<root>', 'could not read file');
     }
     const parsed = parseComparisonJson(raw);
+    rejectFutureCheckedOn(parsed, new Date());
     freshMarketplaces(parsed, getCampaignSettings().comparison.maxAgeDays);
     marketplaces = parsed;
   }

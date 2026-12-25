@@ -83,10 +83,17 @@ export function createMarketingRoute(
   return async ({ clientAddress, request, cookies }) => {
     const reject = (code: Parameters<typeof errorResponse>[0]) =>
       errorResponse(code);
-    const session = await (dependencies.resolveSession ?? resolvePageSession)(
-      cookies,
-      false,
-    );
+    let session;
+    try {
+      session = await (dependencies.resolveSession ?? resolvePageSession)(
+        cookies,
+        false,
+      );
+    } catch (error) {
+      return reject(
+        error instanceof DatabaseUnavailableError ? 'unavailable' : 'internal',
+      );
+    }
     if (session === null) return reject('session_required');
     const formData = await request.formData().catch(() => null);
     if (!verifySessionCsrf(session.csrf, formData?.get('csrf')))

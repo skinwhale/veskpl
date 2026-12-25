@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { createServer, request as proxyRequest } from 'node:http';
 import { promisify } from 'node:util';
 import test from 'node:test';
@@ -395,6 +396,42 @@ test('the Verified state shows the member their own referral link only while ref
         await link.inputValue(),
       );
     });
+  }
+});
+
+// G2-1-I2 and G2-1-T2: docs/architecture/fallbacks.md gives the visitor copy
+// of the Steam and session rows. Each renders, exactly, on the `/?join=` state
+// that E4-01 item 6 sends its failure to.
+test('each Steam and session fallback row shows its documented sentence on its /?join= state', async (t) => {
+  const matrix = await readFile(
+    new URL('../docs/architecture/fallbacks.md', import.meta.url),
+    'utf8',
+  );
+  const visitorSees = (failure) => {
+    const row = matrix
+      .split('\n')
+      .find((line) => line.startsWith(`| ${failure} |`));
+    assert.ok(row, failure);
+    const sentence = /^"([^"]+)"/u.exec(row.split(' | ')[3])?.[1];
+    assert.ok(sentence, failure);
+    return sentence;
+  };
+  const { page, join, origin } = await landing(t, {
+    flags: { 'auth.steam': true },
+  });
+  for (const [failure, state] of [
+    ['Steam OpenID unreachable or slow', 'error-unavailable'],
+    ['OpenID response invalid, replayed or tampered', 'error-failed'],
+    ['Session store unavailable (PostgreSQL down)', 'error-unavailable'],
+  ]) {
+    const sentence = visitorSees(failure);
+    assert.equal(joinCopy.error[state], sentence, failure);
+    await page.goto(`${origin}/?join=${state}`);
+    assert.equal(
+      await join.getByRole('alert').filter({ visible: true }).innerText(),
+      sentence,
+      failure,
+    );
   }
 });
 

@@ -7,6 +7,7 @@ import { createLeaveRoute } from '../src/pages/api/me/leave.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import { resolvePageSession } from '../src/server/session/runtime.ts';
+import { newSessionToken } from '../src/server/session/token.ts';
 import { fixtureSteamId } from './helpers/member-session-fixture.ts';
 import {
   seedSteamMember,
@@ -1268,4 +1269,41 @@ test('E6-06 dispatch fails closed if the suppression lookup errors', async () =>
   } finally {
     await f.close();
   }
+});
+
+// G2-1-B2 and G2-1-T3: docs/architecture/fallbacks.md, "Session store
+// unavailable": writes are refused honestly. The real session lookup runs
+// against a PostgreSQL that refuses the connection.
+test('leave answers 503 unavailable, not session_required, when the session store is unreachable', async (t) => {
+  const unreachable = createPool(
+    'postgresql://nobody:nothing@127.0.0.1:1/none',
+  );
+  t.after(() => unreachable.close());
+  const route = createLeaveRoute({
+    resolveSession: (cookies, touch) =>
+      resolvePageSession(cookies, touch, unreachable),
+    hasMember: async () => assert.fail('An outage must stop work.'),
+    isEnabled: async () => assert.fail('An outage must stop work.'),
+    apply: async () => assert.fail('An outage must stop work.'),
+    ipPrefixPepper: 'outage-pepper',
+  });
+  const token = newSessionToken();
+  const response = await route({
+    clientAddress: '192.0.2.1',
+    cookies: {
+      get: (name: string) =>
+        name === '__Host-velskins_session' ? { value: token } : undefined,
+    },
+    request: new Request('https://velskins.example/api/me/leave', {
+      method: 'POST',
+      body: new URLSearchParams({ csrf: 'any-csrf' }),
+    }),
+  } as never);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: {
+      code: 'unavailable',
+      message: memberStatusCopy.leave.unavailable,
+    },
+  });
 });

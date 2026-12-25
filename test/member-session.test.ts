@@ -13,6 +13,13 @@ import {
 import { authRateWindowMs } from '../src/server/session/rate-limit.ts';
 import { createSignOut } from '../src/server/session/sign-out.ts';
 import {
+  resolvePageSession,
+  resolveRenderSession,
+} from '../src/server/session/runtime.ts';
+import { newSessionToken } from '../src/server/session/token.ts';
+import { DatabaseUnavailableError } from '../src/server/db/errors.ts';
+import { createPool } from '../src/server/db/pool.ts';
+import {
   createVerificationMaintenanceScheduler,
   verificationMaintenanceBatchLimit,
 } from '../src/server/subscriber/maintenance.ts';
@@ -206,5 +213,26 @@ test('the hourly recorded purges are bounded and preserve live sessions and nonc
   assert.deepEqual(
     await fixture.owner.list({ text: 'SELECT nonce FROM openid_nonce' }, 3),
     [{ nonce: 'live' }],
+  );
+});
+
+// G2-1-B2: docs/architecture/fallbacks.md, "Session store unavailable":
+// pages render signed-out, writes are refused honestly. With PostgreSQL
+// refusing the connection, a page's lookup is signed-out and a write's lookup
+// raises the outage for the route to answer `unavailable`.
+test('a session-store outage renders pages signed-out and reaches write routes as an outage', async (t) => {
+  const unreachable = createPool(
+    'postgresql://nobody:nothing@127.0.0.1:1/none',
+  );
+  t.after(() => unreachable.close());
+  const token = newSessionToken();
+  const cookies = {
+    get: (name: string) =>
+      name === '__Host-velskins_session' ? { value: token } : undefined,
+  } as unknown as AstroCookies;
+  assert.equal(await resolveRenderSession(cookies, false, unreachable), null);
+  await assert.rejects(
+    resolvePageSession(cookies, false, unreachable),
+    DatabaseUnavailableError,
   );
 });
