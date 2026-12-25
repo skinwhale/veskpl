@@ -74,17 +74,29 @@ export const emailCopy = {
     action: 'Respond to your provisional award',
   },
   weekly: {
-    subject: 'Your weekly Valstara waitlist update',
-    preheader: 'This week’s leaderboard by confirmed referrals.',
-    firstLine: 'Here is this week’s Valstara waitlist update.',
-    leaderboardHeading: 'Top 10 by confirmed referrals',
-    snapshotAsOf: (asOf: string) => `Leaderboard as of ${asOf}.`,
-    empty: 'No confirmed referrals are on the leaderboard yet.',
-    entry: (rank: number, handle: string, count: number) =>
-      `${rank}. ${handle}: ${count} confirmed ${count === 1 ? 'referral' : 'referrals'}`,
+    subject: 'Your weekly Velskins waitlist update',
+    preheader: 'How long until launch, and your own waitlist figures.',
+    firstLine: 'Here is this week’s Velskins waitlist update.',
+    // E7-03, ADR-003: one launch date. The countdown to `launch.at` while it
+    // is set, otherwise `launch.month` alone (BP §1, §13).
+    launch: {
+      countdown: (days: number, when: string) =>
+        `${days} ${days === 1 ? 'day' : 'days'} until Velskins launches on ${when}.`,
+      when: (date: string, time: string) => `${date} at ${time} UTC`,
+      inMonth: (month: string) => `Velskins launches in ${month}.`,
+      live: 'Velskins is live.',
+    },
+    // The member's own figures. The entry line shows only while
+    // `giveaway.open` is on (plan E7-03 item 1).
+    giveawayEntries: (entries: number) => `Your Giveaway 1 entries: ${entries}`,
+    confirmedReferrals: (count: number) => `Your confirmed referrals: ${count}`,
+    // FOUNDER-INPUT P-020: no top-10 section and no other member's name or
+    // figures, until the founder decides OQ-19 (docs/open-questions.md §6).
     // E11.8-03: the heading above the founder's note, as in the partner
     // digest. The note itself is the founder's own words, from
     // src/content/weekly-notes/.
+    // FOUNDER-INPUT P-021: the heading names no founder until the founder
+    // decides whether a name belongs in it (BG §3.1, CI-082).
     noteHeading: 'A note from the founder:',
   },
 } as const;

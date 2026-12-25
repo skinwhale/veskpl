@@ -123,16 +123,21 @@ export function emailPreviewRenderers(
       createWeeklyTemplate({
         baseUrl: origin,
         sendingDomain: broadcastDomain,
-        async snapshotById(id) {
-          return {
-            id,
-            asOf: '2026-10-20T09:00:00.000Z',
-            entries: [
-              { rank: 1, displayHandle: 'Member 7K2Q', confirmedReferrals: 12 },
-              { rank: 2, displayHandle: 'Member 4HX9', confirmedReferrals: 7 },
-              { rank: 3, displayHandle: 'Member P3ZD', confirmedReferrals: 1 },
-            ],
-          };
+        clock: () => new Date('2026-10-20T09:00:00.000Z'),
+        // The member's own referral count, with `giveaway.open` off.
+        data: {
+          async referralStatus() {
+            return {
+              confirmedReferrals: 4,
+              giveawayEntries: 6,
+              ownRank: 4,
+              referralLink: new URL('/?ref=ABCDEF234567', origin).toString(),
+              subscriberStatus: 'verified',
+            };
+          },
+          async giveawayOpen() {
+            return false;
+          },
         },
       }),
     ],
