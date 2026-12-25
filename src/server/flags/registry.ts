@@ -26,6 +26,7 @@ export const campaignFlagRegistry = Object.freeze({
   'waitlist.age_13': false,
   'comparison.enabled': false,
   'auth.steam': true,
+  'email.launch_announcement': false,
 } as const);
 
 export type FlagKey = keyof typeof campaignFlagRegistry;

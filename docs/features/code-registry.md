@@ -18,3 +18,4 @@ This transitional table records the defaults currently declared in code. The [fe
 | `waitlist.age_13` | **off** | `signup.md` | E11.8-06 opens the waitlist at 13+, with 16+ marketing and a separate 18+ giveaway box. Off restores the 18+ signup form. Recorded admission policy and published rules still govern eligibility. The enable command requires the reviewed-wording setting owned by E11.8-07 |
 | `comparison.enabled` | **off** | [Comparison](../modules/comparison.md) | Turn on only after verified competitor data is configured. Off shows Velskins fee targets alone |
 | `auth.steam` | on | Steam sign-in (off = sign-in paused with an honest message) | E4-01 |
+| `email.launch_announcement` | off | The launch announcement send | E7-04 |

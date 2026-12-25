@@ -127,6 +127,7 @@ test('the required audit action registry is complete', () => {
     'report.sources_counted',
     'giveaway.opted_in',
     'subscriber.looked_up',
+    'email.launch_announcement_queued',
   ]);
 });
 
