@@ -387,6 +387,25 @@ test('boot validates the deployed file and reports staleness before any request'
     );
   }
 
+  // G2-1-I5: a `checkedOn` after the current UTC date (the clock's
+  // 2027-01-01) stops boot; the current date itself is accepted below.
+  await writeFile(
+    path,
+    JSON.stringify([{ ...tiered, checkedOn: '2027-01-02' }]),
+  );
+  const future = boot();
+  assert.equal(future.status, 1);
+  assert.match(
+    future.stderr,
+    /marketplace tiered-fixture checkedOn: later than the current UTC date/u,
+  );
+  await writeFile(
+    path,
+    JSON.stringify([{ ...tiered, checkedOn: '2027-01-01' }]),
+  );
+  const today = boot();
+  assert.equal(today.status, 0, today.stderr);
+
   await writeFile(
     path,
     JSON.stringify([{ ...tiered, checkedOn: '2026-11-30' }]),

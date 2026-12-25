@@ -9,7 +9,7 @@ own Velskins test role.
 
 1. Install with a frozen lockfile.
 2. Lint · format · typecheck — **zero warnings**.
-3. Unit, module-contract and integration tests against a disposable PostgreSQL service, under coverage, split across eight shards (`scripts/ci/shard-plan.mjs`, timings in `scripts/ci/shard-timings.json`).
+3. Unit, module-contract and integration tests against a disposable PostgreSQL service, under coverage, split across eight shards (`scripts/ci/shard-plan.mjs`, timings in `scripts/ci/shard-timings.json`). A shard is stopped after 30 minutes: it takes up to about 15, so a longer one holds a hung test, usually the one after the last result in its log.
 4. The Astro production build, followed by the forbidden-copy scan of freshly generated `dist/client/**/*.html`.
 5. Coverage gate on the merged shard reports (`../testing/strategy.md#coverage-bars`).
 6. Security and privacy gates (`scripts/ci/security-gates.mjs`): secrets, dependency allowlist, privacy allowlist (one cookie, no storage, Turnstile only), fingerprinting scan, forbidden copy on approved source paths, literal values, motion; **legacy-brand scan** from E10-05.

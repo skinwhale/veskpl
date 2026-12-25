@@ -5,6 +5,7 @@ import {
   getP1AlertConfiguration,
   getBrevoConfiguration,
 } from '../config.ts';
+import { DatabaseUnavailableError } from '../db/errors.ts';
 import { createPool } from '../db/pool.ts';
 import { createBrevoProvider } from '../email/providers/brevo.ts';
 import { createAlertWebhookTransport } from '../verification-rate/p1-webhook.ts';
@@ -13,6 +14,7 @@ import { createErasureService } from './service.ts';
 import {
   createDsrHandler,
   createDsrService,
+  dsrResponse,
   type DsrDependencies,
   type DsrOperation,
   type DsrOutcome,
@@ -50,7 +52,14 @@ export async function handleDsr(
   cookies: AstroCookies,
 ) {
   const { database: pool, dependencies } = runtime();
-  const session = await resolvePageSession(cookies, false);
+  let session;
+  try {
+    session = await resolvePageSession(cookies, false);
+  } catch (error) {
+    if (error instanceof DatabaseUnavailableError)
+      return dsrResponse({ kind: 'unavailable' });
+    throw error;
+  }
   return createDsrHandler(pool, dependencies)(
     operation,
     request,

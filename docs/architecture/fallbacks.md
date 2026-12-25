@@ -16,16 +16,16 @@ For the e-mail step and resend, the waiting room runs before Turnstile. An unava
 | Failure | Guard |
 |---|---|
 | Verification mail stops being delivered | Verification-rate alert on the share of signed-in members who complete the e-mail step (rolling baseline, P1 on a 50 % relative drop with at least 50 sign-ins) and weekly seed tests |
-| Referral attribution silently stops | Attribution-health monitor: share of new members with an edge vs the previous seven days (P1 on a 50 % relative drop); CI asserts `/r/{CODE}` → signed state → edge after OpenID |
+| Referral attribution silently stops | Attribution-health monitor: share of new members with an edge vs the previous seven days (P1 on a 50 % relative drop); CI asserts `/r/{CODE}` → signed state → edge after OpenID, through the rendered landing and a member's `/?ref=` link too (`test/referral-attribution-rendered.test.mjs`) |
 
 ## Velskins rows
 
 | Failure | Detection | Fallback | Visitor sees | Alert |
 |---|---|---|---|---|
-| Steam OpenID unreachable or slow | Callback timeout, `check_authentication` error or malformed direct reply | No session is created. A singleton outage row claims P2 once and P1 once on a failure at or after 15 minutes. The request that claims P2 delivers it or releases its claim before attempting the P1 claim. A verified Steam answer clears the outage. | "Steam sign-in is not responding. Try again in a few minutes." | P2 (P1 if 15 minutes) |
-| OpenID response invalid, replayed or tampered | Verification fails, nonce seen | Rejected, logged without personal data | "We couldn't confirm your Steam sign-in. Please try again." | P3 |
+| Steam OpenID unreachable or slow | Callback timeout, `check_authentication` error or malformed direct reply | No session is created. A singleton outage row claims P2 once and P1 once on a failure at or after 15 minutes. The request that claims P2 delivers it or releases its claim before attempting the P1 claim. A verified Steam answer clears the outage. | "We cannot complete this step right now. Try again in a few minutes." (`join.error['error-unavailable']`: E4-01 item 6 sends this failure and the session-store outage to the one `/?join=error-unavailable` state) | P2 (P1 if 15 minutes) |
+| OpenID response invalid, replayed or tampered | Verification fails, nonce seen | Rejected, logged without personal data | "We couldn't confirm your Steam sign-in. Please try again." (`join.error['error-failed']`, on `/?join=error-failed`) | P3 |
 | Steam Web API unavailable (after E4-03) | Provider error | Sign-in still works; persona shown as "Signed in"; eligibility checks wait and retry (fail closed for entries) | Nothing, or "Signed in" | P3 |
-| Session store unavailable (PostgreSQL down) | Connection errors | Pages render signed-out; writes refused honestly | "We can't take sign-ins right now — try again in a few minutes." | P1 |
+| Session store unavailable (PostgreSQL down) | Connection errors | Pages render signed-out; writes refused honestly: the session lookup raises the outage, so sign-in redirects to `/?join=error-unavailable` and the e-mail step, resend, `/api/me/marketing`, `/api/me/leave` and `/api/dsr/*` answer `unavailable` (503), never `session_required` (`/api/me/giveaway` answers `401 session_required` until E4-08 builds it) | "We cannot complete this step right now. Try again in a few minutes." (`join.error['error-unavailable']`, the state shared with the Steam row above) | P1 |
 | Comparison data stale | `checkedOn` older than `comparison.maxAgeDays` | That marketplace is not offered | The remaining marketplaces; Velskins alone if none | P3 (daily) |
 | Settings file invalid | Boot validation | The app does not start; the previous release keeps serving | Nothing | P1 (deploy fails) |
 | Leaderboard snapshot job fails | Job result | The last good snapshot is served with its time | "Updated {time}" | P2 |

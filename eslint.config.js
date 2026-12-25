@@ -6,6 +6,7 @@ export default [
   {
     ignores: [
       '.astro/',
+      '.claude/',
       'test/fixtures/interface-primitives/.astro/',
       'dist/',
       'node_modules/',
@@ -22,6 +23,13 @@ export default [
         process: 'readonly',
         URL: 'readonly',
       },
+    },
+  },
+  {
+    // A nested checkout (a worktree under .claude/worktrees) holds a second
+    // tsconfig.json; name this repository's root so the parser picks it.
+    languageOptions: {
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
     },
   },
   {

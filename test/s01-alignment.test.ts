@@ -22,6 +22,8 @@ import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
 import { resolvePageSession } from '../src/server/session/runtime.ts';
+import { newSessionToken } from '../src/server/session/token.ts';
+import { memberStatusCopy } from '../src/copy/member-status.ts';
 import {
   createMarketingService,
   hasMarketingMember,
@@ -760,4 +762,35 @@ test('a consent audit failure rolls back verification and leaves the pending wor
   } finally {
     await f.dispose();
   }
+});
+
+// G2-1-B2 and G2-1-T3: docs/architecture/fallbacks.md, "Session store
+// unavailable": writes are refused honestly. The real session lookup runs
+// against a PostgreSQL that refuses the connection.
+test('the marketing route answers 503 unavailable, not session_required, when the session store is unreachable', async (t) => {
+  const unreachable = createPool(
+    'postgresql://nobody:nothing@127.0.0.1:1/none',
+  );
+  t.after(() => unreachable.close());
+  const route = createMarketingRoute({
+    resolveSession: (cookies, touch) =>
+      resolvePageSession(cookies, touch, unreachable),
+    hasMember: async () => assert.fail('An outage must stop work.'),
+    change: async () => assert.fail('An outage must stop work.'),
+    ipPrefixPepper: 'outage-pepper',
+  });
+  const response = await route(
+    routeContext(
+      { name: '__Host-velskins_session', value: newSessionToken() },
+      'on',
+      'any-csrf',
+    ),
+  );
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    error: {
+      code: 'unavailable',
+      message: memberStatusCopy.marketing.unavailable,
+    },
+  });
 });

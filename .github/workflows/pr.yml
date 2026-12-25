@@ -51,6 +51,9 @@ jobs:
   test:
     name: test (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
+    # A shard takes up to about 15 minutes. A hung test would otherwise hold the
+    # run until GitHub's own limit of 6 hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

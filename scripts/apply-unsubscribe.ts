@@ -51,6 +51,8 @@ export function parseApplyUnsubscribeArgs(
   };
 }
 
+// The service's outcome type includes `unconfirmed`, which only a session
+// leave returns (E4-02); the operator's token paths print it unchanged.
 export async function applyUnsubscribeFromCli(
   input: ApplyUnsubscribeCliInput,
   dependencies: {
@@ -61,7 +63,7 @@ export async function applyUnsubscribeFromCli(
       typeof createUnsubscribeService
     >['applyByHash'];
   },
-): Promise<'applied' | 'already' | 'invalid'> {
+): Promise<'applied' | 'already' | 'invalid' | 'unconfirmed'> {
   const result =
     input.tokenId !== undefined
       ? await dependencies.applyById({

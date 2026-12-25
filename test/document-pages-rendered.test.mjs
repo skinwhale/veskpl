@@ -57,6 +57,7 @@ const tableRoutes = ['/privacy', '/privacy/storage'];
 // recipients, international transfers, rights and complaint sections.
 // E2-08 re-records the privacy notice and the storage page: the theme-preference entry goes (ADR-010) and the count becomes singular (P-001, confirmed by the founder on 2026-12-19).
 // E4-02 re-records the privacy notice: it gains the Steam-ID row (items 113 and 117).
+// GATE-2 re-records the privacy notice and the storage page: each one's cookie sentence names the session cookie (founder decision 2026-12-25, item 1).
 const recordedContent = new Map([
   [
     'src/content/.gitkeep',
@@ -80,11 +81,11 @@ const recordedContent = new Map([
   ],
   [
     'src/content/privacy-storage.md',
-    'afa639c69519a2ca5b062e0999e3a10e60bc21a59d21233f7fd8ed456b859734',
+    'd6e1cb981979ef6cb578d91d18775f7de91f70ef69776822e2c645e9f78627b1',
   ],
   [
     'src/content/privacy.md',
-    '90fc0e139ff1c233681ff7943746382fe4e7ce45dce0171a6d7bd1b7d1e36016',
+    '11e1f7a2bd37e3a482fd92a4bcdb3f34b4a11db0c9916ac7d19019306b535840',
   ],
   [
     'src/content/terms.md',
