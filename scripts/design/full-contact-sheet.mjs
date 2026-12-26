@@ -46,6 +46,7 @@ import {
 } from './contact-sheet.mjs';
 import {
   emailPreviewRenderers,
+  previewSiteOrigin,
   renderEmailPreviews,
 } from './email-previews.ts';
 import { designThemes, designWidths, openRoute } from './layout-checks.mjs';
@@ -1033,7 +1034,7 @@ export function buildManifest({ rulesRoutes }) {
 
 /** One entry per registered email template, from the preview renderers. */
 export function buildEmailManifest() {
-  return [...emailPreviewRenderers('https://valstara.com').keys()].map(
+  return [...emailPreviewRenderers(previewSiteOrigin()).keys()].map(
     (template) => ({
       label: `email-${template.replaceAll('_', '-')}`,
       kind: 'email',
@@ -1685,7 +1686,7 @@ async function capturePages(manifest, run, endpoint, directory) {
 async function captureEmails(endpoint, directory, selected) {
   const htmlDirectory = join(directory, 'html');
   await mkdir(htmlDirectory, { recursive: true });
-  const previews = await renderEmailPreviews('https://valstara.com');
+  const previews = await renderEmailPreviews(previewSiteOrigin());
   for (const { template, message } of previews) {
     if (message.html === undefined)
       throw new Error(`${template} has no HTML part.`);

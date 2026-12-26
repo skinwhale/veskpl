@@ -103,7 +103,7 @@ import {
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
-const origin = 'https://valstara.com';
+const origin = 'https://velskins.example';
 const instant = new Date('2026-12-01T09:00:00.000Z');
 const clock = () => instant;
 const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
@@ -113,7 +113,7 @@ let directory: string;
 
 before(async () => {
   fixture = await createPartnerFixture('partner-announcements');
-  directory = await mkdtemp(join(tmpdir(), 'valstara-announcements-'));
+  directory = await mkdtemp(join(tmpdir(), 'velskins-announcements-'));
 });
 
 after(async () => {
@@ -443,7 +443,7 @@ test('validation red paths: the id, subject, length, links, images, HTML, merge 
       'own origin written absolute',
       '2026-12-01-a',
       announcementSource({
-        body: 'See [this](https://valstara.com/partners).',
+        body: 'See [this](https://velskins.example/partners).',
       }),
       /must be a path on the site/u,
     ],
@@ -561,7 +561,7 @@ test('validation red paths: the id, subject, length, links, images, HTML, merge 
 
 test('the folder check reports every bad file, ignores the placeholder, and the shipped folder passes', async () => {
   assert.deepEqual(checkPartnerAnnouncements(), []);
-  const folder = await mkdtemp(join(tmpdir(), 'valstara-announce-check-'));
+  const folder = await mkdtemp(join(tmpdir(), 'velskins-announce-check-'));
   try {
     assert.deepEqual(checkPartnerAnnouncements(join(folder, 'missing')), []);
     await writeFile(join(folder, '.gitkeep'), '\n');
@@ -600,7 +600,7 @@ test('an announcement that fails validation fails the build: the check runs befo
   const run = promisify(execFile);
   const script = resolve('scripts/ci/partner-announcements-check.ts');
   const tsx = resolve('node_modules/.bin/tsx');
-  const root = await mkdtemp(join(tmpdir(), 'valstara-announce-build-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-announce-build-'));
   try {
     await mkdir(join(root, 'scripts'), { recursive: true });
     await copyFile(
@@ -634,7 +634,7 @@ test('an announcement that fails validation fails the build: the check runs befo
 // ── The append-only guard ───────────────────────────────────────────────────
 
 test('the append-only guard fails an edited or deleted published announcement and allows a new one', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-announce-history-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-announce-history-'));
   const folder = join(root, 'src/content/partner-announcements');
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: root }).toString('utf8').trim();
