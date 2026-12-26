@@ -67,7 +67,7 @@ export async function writeContactSheetIndex(directory, captures) {
     .join('\n');
   await writeFile(
     join(directory, 'index.html'),
-    `<!doctype html><html lang="en"><meta charset="utf-8"><title>Valstara design contact sheet</title><style>body{font:16px system-ui;margin:24px;background:#eee}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px}figure{margin:0}img{width:100%;height:auto}figcaption{padding:8px}</style><main>${cards}</main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>Velskins design contact sheet</title><style>body{font:16px system-ui;margin:24px;background:#eee}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px}figure{margin:0}img{width:100%;height:auto}figcaption{padding:8px}</style><main>${cards}</main></html>`,
   );
   await writeFile(
     join(directory, 'index.json'),

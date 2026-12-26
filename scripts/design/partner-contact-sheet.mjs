@@ -182,7 +182,7 @@ async function main() {
     cleanups.push(() => server.dispose());
     const states = partnerAuditStates(server.manifest);
     const browserServer = await startBrowserServer(
-      `valstara-e11-7-15-contact-sheet-${process.pid}`,
+      `velskins-e11-7-15-contact-sheet-${process.pid}`,
     );
     cleanups.push(() => browserServer.stop());
     const origin = `http://host.docker.internal:${server.port}`;
