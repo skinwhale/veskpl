@@ -375,3 +375,128 @@ test(
       }
   },
 );
+
+/** The hidden fields of each comparison form on a rendered landing. */
+function comparisonForms(html) {
+  return [
+    ...html.matchAll(
+      /<form\b[^>]*\baction="\/#comparison"[^>]*>([\s\S]*?)<\/form>/gu,
+    ),
+  ].map(([, form]) => {
+    const fields = new globalThis.URLSearchParams();
+    for (const [input] of form.matchAll(/<input\b[^>]*>/gu)) {
+      if (!/\btype="hidden"/u.test(input)) continue;
+      const name = /\bname="([^"]*)"/u.exec(input)?.[1];
+      if (name !== undefined)
+        fields.append(name, /\bvalue="([^"]*)"/u.exec(input)?.[1] ?? '');
+    }
+    const price = /<button\b[^>]*\bname="price"[^>]*\bvalue="([^"]*)"/u.exec(
+      form,
+    )?.[1];
+    return { fields, price };
+  });
+}
+
+/** The referral and campaign fields a comparison form carries. */
+function carriedFields(fields) {
+  return [...fields].filter(
+    ([name]) => name === 'ref' || name.startsWith('utm_'),
+  );
+}
+
+test(
+  'pre-PR R1-B1: the cached landing gives each request its own comparison ref and utm, and the edge goes to its own referrer',
+  { timeout: 180_000 },
+  async (t) => {
+    await ensureAppBuild();
+    const fixture = await ageFixture('GATE-3-comparison-cache-attribution');
+    t.after(fixture.dispose);
+    const now = new Date();
+    const referrers = [];
+    for (let index = 0; index < 2; index += 1) {
+      const member = await submitMemberEmail(fixture.app, now);
+      await verifyFixtureMember(fixture.app, now, member.token);
+      const code = (
+        await fixture.owner.readOne({
+          text: 'SELECT referral_code FROM subscriber WHERE id = $1',
+          values: [member.id],
+        })
+      )?.referral_code;
+      assert.match(code ?? '', /^[A-Z0-9]{12}$/u);
+      referrers.push({ id: member.id, code });
+    }
+    const [first, second] = referrers;
+    await fixture.owner.execute({
+      text: `INSERT INTO campaign_flag (key, enabled, updated_by)
+        VALUES ('referral.enabled', true, 'gate-3-comparison-cache')`,
+    });
+    // One server, so the second landing can be served from the render cache
+    // the first one filled.
+    const { request } = await startAttributionApp(t, fixture);
+    const land = async (path) => {
+      const response = await request(path);
+      assert.equal(response.status, 200, path);
+      const forms = comparisonForms(await response.text());
+      assert.ok(forms.length > 1, `${path} renders the comparison forms`);
+      return forms;
+    };
+
+    const cases = [
+      // First, a landing whose forms carry nothing fills the `ref` entry.
+      ['/?ref=not-a-code', []],
+      [
+        `/?ref=${first.code}&utm_source=alpha&utm_campaign=one`,
+        [
+          ['ref', first.code],
+          ['utm_source', 'alpha'],
+          ['utm_campaign', 'one'],
+        ],
+      ],
+      [
+        `/?ref=${second.code}&utm_source=beta`,
+        [
+          ['ref', second.code],
+          ['utm_source', 'beta'],
+        ],
+      ],
+      [`/?ref=${first.code}`, [['ref', first.code]]],
+      ['/?utm_source=gamma', [['utm_source', 'gamma']]],
+      ['/?utm_medium=delta', [['utm_medium', 'delta']]],
+      ['/', []],
+    ];
+    // Each landing twice, so every one of them is also served from the cache.
+    for (const round of [1, 2])
+      for (const [path, expected] of cases)
+        for (const { fields } of await land(path))
+          assert.deepEqual(
+            carriedFields(fields),
+            expected,
+            `${path}, request ${round}`,
+          );
+
+    // The second referrer's comparison preset opens a page that signs the
+    // second referrer's capture, and the sign-in from it is theirs.
+    const [preset] = await land(`/?ref=${second.code}&utm_source=beta`);
+    assert.ok(preset.price);
+    const query = new globalThis.URLSearchParams(preset.fields);
+    query.set('price', preset.price);
+    const opened = await request(`/?${query}`);
+    assert.equal(opened.status, 200);
+    const fields = startForm(await opened.text());
+    assert.deepEqual(signedCapture(fields.get('referral_capture')), {
+      ref: second.code,
+      utm: { source: 'beta' },
+    });
+    const friend = freshSteamId64();
+    await returnFromSteam(request, fields, friend);
+    assert.deepEqual(
+      await fixture.owner.readOne({ text: edgeQuery, values: [friend] }),
+      {
+        referrer_id: second.id,
+        partner_id: null,
+        state: 'attributed',
+        attribution_method: 'link',
+      },
+    );
+  },
+);

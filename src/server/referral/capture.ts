@@ -73,6 +73,32 @@ export function forwardedCaptureQuery(
   ];
 }
 
+const attributeEscapes: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '"': '&quot;',
+  "'": '&#39;',
+  '<': '&lt;',
+  '>': '&gt;',
+};
+
+/**
+ * The hidden inputs that carry `forwardedCaptureQuery` in a landing form. The
+ * comparison section renders this markup and the origin render cache binds
+ * the same markup per request, so a cached landing never serves one visitor's
+ * referral or campaign fields to another (pre-PR finding R1-B1).
+ */
+export function forwardedCaptureInputs(searchParams: URLSearchParams): string {
+  return forwardedCaptureQuery(searchParams)
+    .map(
+      ([name, value]) =>
+        `<input type="hidden" name="${name}" value="${value.replace(
+          /[&"'<>]/gu,
+          (character) => attributeEscapes[character] ?? character,
+        )}">`,
+    )
+    .join('');
+}
+
 export function submittedReferral(
   form: FormData,
   capture: ReferralCapture | null,
