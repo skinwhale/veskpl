@@ -54,6 +54,7 @@ Chromium can answer a Playwright `page.screenshot` with `Protocol error (Page.ca
 
 - 2026-11-19, CI (E11.6-11a): the log named neither the state nor the page size, which led to founder decision D-035 Q2.
 - 2026-12-26, the dispatched full run on `main` at `ff93d72` (run 51934697496): `me-signed-out` at 1920px in the light theme, full page, scroll height 1029px, in `test/member-leaderboard-redesign.test.mjs`. The same tree passed in PR run 51933191788. The cause is not established (QA gate 3, run 3, G3-3-B2).
+- 2026-12-26, the dispatched full run on `main` at `d1ce249` (run 51943521083): `me-signed-out` at 1280px in the dark theme, full page, scroll height 1027px, in `test/member-leaderboard-redesign.test.mjs`. This was the second consecutive full run on `main` to fail on this state. The state's page height does not change when the viewport grows to the full-page height: measured at every design width in both themes, it stays at the 900px viewport's scroll height. On the development machine, 1,600 full-page captures of the state, 4,800 with the sheet's other two states, and six runs of the suite under full CPU load all succeeded. The cause is not established (QA gate 3, run 3, G3-3-B3).
 
 ## Refused 300 connection attempts
 
