@@ -114,6 +114,12 @@ const hasAside = kind === 'partners' || contents.length > 0;
 </div>
 
 <style is:global>
+  /* Tab can jump from the contents to a link several screens away. Keep
+     keyboard focus in view immediately, including when it reaches the footer. */
+  html:has(.document[data-document-kind='rules']):has(:focus-visible) {
+    scroll-behavior: auto;
+  }
+
   /* The page starts at the header: the band (or an archived revision's
      notice) takes the place of the shell's top padding (.site-main). */
   .document-container {

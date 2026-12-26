@@ -8,6 +8,7 @@ import test from 'node:test';
 
 import axe from 'axe-core';
 import { Pool } from 'pg';
+import { documentPagesCopy } from '../src/copy/document-pages.ts';
 import { verificationCopy } from '../src/copy/verification.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
@@ -543,6 +544,64 @@ test('verification states, exact figures, native actions and flags render access
     const invalidHtml = await invalid.text();
     assert.match(invalidHtml, /Request a new link/u);
     assert.match(invalidHtml, /href="\/#join"/u);
+
+    const expiredSubscriberId = randomUUID();
+    const expiredTokenId = randomUUID();
+    const expiredToken = deriveEmailToken(
+      expiredTokenId,
+      process.env.EMAIL_TOKEN_SECRET,
+    );
+    await data.database.query(
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,CURRENT_TIMESTAMP - interval '8 days')",
+      [
+        expiredSubscriberId,
+        'verify-design-expired@example.test',
+        '76561198001150704',
+      ],
+    );
+    await data.database.query(
+      "INSERT INTO verification_token (id,subscriber_id,token_hash,purpose,expires_at) VALUES ($1,$2,$3,'verify',CURRENT_TIMESTAMP - interval '1 day')",
+      [
+        expiredTokenId,
+        expiredSubscriberId,
+        createHash('sha256').update(expiredToken).digest(),
+      ],
+    );
+    const expired = await remote.browser.newPage();
+    try {
+      await expired.goto(
+        origin + '/verify?token=' + encodeURIComponent(expiredToken),
+      );
+      const notice = expired.locator('.verification-invalid__notice');
+      assert.equal(
+        (await notice.textContent()).trim(),
+        documentPagesCopy.verification.expired,
+      );
+      assert.equal(await notice.getAttribute('aria-live'), 'polite');
+      const icon = notice.locator('.icon--alert-circle');
+      assert.equal(await icon.getAttribute('aria-hidden'), 'true');
+      assert.equal(
+        await icon.evaluate((node) => {
+          const reference = node.cloneNode(false);
+          reference.style.color = 'var(--rose-400)';
+          node.after(reference);
+          const color = globalThis.getComputedStyle(reference).color;
+          reference.remove();
+          return globalThis.getComputedStyle(node).color === color;
+        }),
+        true,
+        'expiry icon uses the Rose-400 token',
+      );
+      assert.equal(
+        await expired
+          .getByRole('link', { name: verificationCopy.requestLink })
+          .getAttribute('href'),
+        '/#join',
+      );
+      assert.deepEqual(await axeViolations(expired), []);
+    } finally {
+      await expired.close();
+    }
 
     const requests = [];
     const copyPage = await remote.browser.newPage();

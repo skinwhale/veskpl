@@ -485,19 +485,95 @@ test('every page passes axe at small and large widths in both themes', async () 
   }
 });
 
-test('legal pages contain only the registered placeholder below their titles', () => {
+test('Tab brings the rules prose and footer links into view with their focus rings', async () => {
+  const targets =
+    'article a[href^="mailto:"], article a[href="/privacy"], .site-name--footer';
+  for (const width of [390, 768, 1024, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+      await page.goto(origin + '/giveaway/rules');
+      const targetCount = await page.locator(targets).count();
+      assert.ok(targetCount >= 3, 'the rules and footer links are rendered');
+      const seen = new Set();
+      const tabLimit = await page
+        .locator(
+          'a[href], button, summary, input, select, textarea, [tabindex]',
+        )
+        .count();
+      for (let step = 0; step < tabLimit && seen.size < targetCount; step++) {
+        await page.keyboard.press('Tab');
+        const focus = await page.evaluate(async (selector) => {
+          const focused = globalThis.document.activeElement;
+          if (!focused.matches(selector)) return null;
+          // Give the browser the same 60 ms as the Taste keyboard probe.
+          await new Promise((resolve) => globalThis.setTimeout(resolve, 60));
+          const rect = focused.getBoundingClientRect();
+          const style = globalThis.getComputedStyle(focused);
+          const ring =
+            parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const hit = globalThis.document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return {
+            index: Array.from(
+              globalThis.document.querySelectorAll(selector),
+            ).indexOf(focused),
+            label: focused.textContent.trim(),
+            visible:
+              rect.top - ring >= 0 &&
+              rect.bottom + ring <= globalThis.innerHeight &&
+              focused.contains(hit),
+            outline: [
+              style.outlineStyle,
+              style.outlineWidth,
+              style.outlineOffset,
+            ],
+          };
+        }, targets);
+        if (focus === null) continue;
+        assert.ok(
+          focus.visible,
+          `${width}px: ${focus.label} is in view on Tab`,
+        );
+        assert.deepEqual(focus.outline, ['solid', '2px', '2px'], focus.label);
+        seen.add(focus.index);
+      }
+      assert.equal(seen.size, targetCount, `${width}px keyboard tab order`);
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test('legal pages contain only the registered placeholder below their titles', async (t) => {
+  const { documentPagesCopy } = await import('../src/copy/document-pages.ts');
+  const { legalPageCopy } = await import('../src/copy/legal.ts');
   for (const route of legalRoutes) {
-    const page = html.get(route);
-    const prose =
-      /<article[^>]*class="document__prose"[^>]*>\s*<h1[^>]*>[^<]*<\/h1>\s*<\/article>/u;
-    assert.match(page, prose, route);
-    assert.equal(
-      textOf(
-        /<p[^>]*data-document-summary[^>]*>([\s\S]*?)<\/p>/u.exec(page)[1],
-      ),
-      'This page will be published before the site opens.',
-      route,
-    );
+    await t.test(route, () => {
+      const page = html.get(route);
+      const prose =
+        /<article[^>]*class="document__prose"[^>]*>\s*<h1[^>]*>[^<]*<\/h1>\s*<\/article>/u;
+      assert.match(page, prose, route);
+      const main = /<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(page)?.[1];
+      assert.ok(main, route);
+      assert.equal(
+        textOf(main.replace(/<[^>]+>/gu, ' ')),
+        [
+          documentPagesCopy.eyebrow.legal,
+          legalPageCopy[route.slice(1)].title,
+          'This page will be published before the site opens.',
+        ].join(' '),
+        route,
+      );
+      assert.equal(
+        textOf(
+          /<p[^>]*data-document-summary[^>]*>([\s\S]*?)<\/p>/u.exec(page)[1],
+        ),
+        'This page will be published before the site opens.',
+        route,
+      );
+    });
   }
 });
 

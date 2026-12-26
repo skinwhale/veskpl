@@ -68,6 +68,7 @@ if (Astro.request.method === 'POST') {
     await database.close();
   }
 }
+const expired = completion.outcome === 'expired';
 const completed =
   completion.outcome === 'verified' || completion.outcome === 'already';
 const referralUrl =
@@ -269,10 +270,16 @@ const showConfirmation = !submitted && token !== '';
               class="verification-task__card verification-invalid"
               aria-labelledby="verification-title"
             >
-              <div class="verification-notice verification-notice--info verification-invalid__notice">
-                <Icon name="info" size="base" />
+              <div
+                class:list={[
+                  'verification-notice verification-notice--info verification-invalid__notice',
+                  { 'verification-notice--error': expired },
+                ]}
+                aria-live={expired ? 'polite' : undefined}
+              >
+                <Icon name={expired ? 'alert-circle' : 'info'} size="base" />
                 <p>
-                  {completion.outcome === 'expired'
+                  {expired
                     ? documentPagesCopy.verification.expired
                     : verificationCopy.invalid}
                 </p>
@@ -478,6 +485,10 @@ const showConfirmation = !submitted && token !== '';
   .verification-notice :global(.icon),
   .verification-copy-result :global(.icon) {
     color: var(--ash-300);
+  }
+
+  .verification-notice--error :global(.icon) {
+    color: var(--rose-400);
   }
 
   .verification-notice--info {
