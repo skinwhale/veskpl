@@ -68,9 +68,8 @@ Design spec §3.4 specifies opacity and transform at 150–250 ms.
 
 | Inherited motion | Consuming files and ownership |
 | --- | --- |
-| `--duration-enter` (400 ms) and the `[data-enter]` rule, including `--stagger` (60 ms) | `src/styles/motion.css` (no owner yet, for the tech lead), `src/pages/index.astro` (E5-02), `src/islands/SignupForm.astro` (E4-02), `src/layouts/document-page.astro` and `src/pages/verify.astro` (E5-16), `src/layouts/task-card.astro` (no owner yet, for the tech lead), `src/pages/me.astro` (E5-14) |
+| `--duration-enter` (400 ms) and the `[data-enter]` rule, including `--stagger` (60 ms) | `src/styles/motion.css` (no owner yet, for the tech lead), `src/islands/SignupForm.astro` (E4-02), `src/layouts/document-page.astro` and `src/pages/verify.astro` (E5-16), `src/layouts/task-card.astro` (no owner yet, for the tech lead), `src/pages/me.astro` (E5-14) |
 | `--duration-spin` (800 ms) | `src/islands/Leaderboard.astro` (E5-09) |
-| `--duration-drift` (5 s before multipliers) | `src/pages/index.astro` (E5-02) |
 | `[data-reveal]` and its scroll-driven timing | `src/styles/motion.css` (no owner yet, for the tech lead) |
 | Smooth scrolling | `src/styles/motion.css` (no owner yet, for the tech lead) |
 | Colour and shadow transitions on the resend control | `src/islands/SignupForm.astro` (E4-02) |

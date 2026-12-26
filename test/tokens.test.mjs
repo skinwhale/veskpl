@@ -250,11 +250,6 @@ const motionTokens = {
   '--error-rise': '0.25rem',
   '--spinner-opacity': '0.8',
   '--duration-spin': '800ms',
-  // S-02 (founder, 2026-12-08): the landing hero's ambient light drifts once,
-  // within five seconds, and this far, under no-preference only.
-  '--duration-drift': '5s',
-  '--ease-drift': 'cubic-bezier(0.45, 0, 0.55, 1)',
-  '--drift-distance': '3rem',
   // E11.5-11l: the hero star's entrance turns from -45deg and scales from 0.6.
   '--star-turn': '-45deg',
   '--star-scale': '0.6',
@@ -1286,28 +1281,11 @@ test('select, links and landing decorations use their assigned colour roles', as
       'var(--focus-width) solid var(--crimson-rose-400)',
     ],
     [
-      'pages/index.astro',
-      '.landing-hero__note :global(.icon)',
-      'color',
-      'var(--ash-300)',
-    ],
-    [
       'components/landing/close-section.astro',
       '.close__note :global(.icon)',
       'color',
       'var(--ash-300)',
     ],
-    ...[
-      ['one', '--ash-500', 26],
-      ['two', '--ink-900', 14],
-      ['three', '--ash-500', 12],
-      ['four', '--ash-500', 20],
-    ].map(([light, token, alpha]) => [
-      'pages/index.astro',
-      `.landing-hero__light--${light}`,
-      'background-image',
-      `radial-gradient( closest-side, color-mix(in srgb, var(${token}) ${alpha}%, transparent), transparent )`,
-    ]),
   ];
   const actual = await Promise.all(
     expectations.map(async ([file, selector, property]) => [

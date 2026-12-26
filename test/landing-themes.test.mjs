@@ -231,7 +231,7 @@ test('the landing page renders every section, under a light and a dark browser p
         page
           .getByRole('heading', {
             level: 1,
-            name: landingCopy.hero.headingWithoutOffers,
+            name: landingCopy.hero.heading,
           })
           .waitFor({ state: 'visible' }),
         `hero heading in ${colorScheme} at ${width}px`,
@@ -247,7 +247,8 @@ test('the landing page renders every section, under a light and a dark browser p
       await secondFaq.locator('summary').click();
       assert.equal(await secondFaq.getAttribute('open'), '');
 
-      // The signed-in visitor has an e-mail field in the hero and at the end.
+      // The signed-in visitor has an e-mail field in the join block after the
+      // hero and at the end.
       assert.equal(await page.locator('form input[name="email"]').count(), 2);
 
       // No horizontal overflow at either extreme, in either theme.
@@ -320,7 +321,10 @@ test('the ref-less landing response varies only by flag generation while ref byp
   assert.equal(referred.headers.get('cache-control'), 'private, no-store');
 });
 
-test('the landing hero keeps its positioning, email field and submit visible above the fold', async () => {
+// E5-02 named rewrite (2026-12-26): the above-the-fold case points at the
+// hero's call to action; the email field and its button left the hero for
+// the join block after it.
+test('the landing hero keeps its positioning and its Join visible above the fold', async () => {
   for (const { width, height } of [
     { width: 390, height: 844 },
     { width: 1440, height: 900 },
@@ -332,8 +336,7 @@ test('the landing hero keeps its positioning, email field and submit visible abo
     await page.goto(browserOrigin);
     for (const selector of [
       '#landing-title',
-      '#signup-email',
-      '#join [data-submit]',
+      '.landing-hero a[href="#join"]',
     ]) {
       const box = await page.locator(selector).boundingBox();
       assert.ok(box, `${selector} exists at ${width}px`);
