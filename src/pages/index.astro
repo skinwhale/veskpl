@@ -4,6 +4,7 @@ import ComparisonSection from '../components/landing/comparison.astro';
 import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
 import Hero from '../components/landing/hero.astro';
+import TrustStrip from '../components/landing/trust-strip.astro';
 import StepsSection from '../components/landing/steps-section.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
 import { landingCopy } from '../copy/landing.ts';
@@ -174,6 +175,15 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
         <JoinBlock {...joinProps} {...error === undefined ? {} : { error }} />
       </Container>
     </div>
+
+    {
+      /*
+        The trust strip follows the hero (design spec §4.3, mock-up 02). It
+        sits after the join block while that block holds its place after the
+        hero (E5-02 founder decision 1). E5-04 moves the block.
+      */
+    }
+    <TrustStrip />
 
     <StepsSection {referralEnabled} />
 
