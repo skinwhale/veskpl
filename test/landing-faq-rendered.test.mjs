@@ -27,26 +27,37 @@ import { renderLanding } from './helpers/landing-render.mjs';
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const contactEmail = 'support@example.test';
 let contactRoot;
+let emptyContactRoot;
 
-before(async () => {
-  await ensureAppBuild();
-  // A root whose campaign settings name a support address; the server reads
-  // config/campaign.json from its working directory at boot.
-  contactRoot = await mkdtemp(join(tmpdir(), 'velskins-faq-contact-'));
-  await cp(join(projectRoot, 'config'), join(contactRoot, 'config'), {
+// A root whose config/campaign.json sets contact.email to the given value; the
+// server reads config/campaign.json from its working directory at boot.
+async function rootWithContactEmail(email) {
+  const root = await mkdtemp(join(tmpdir(), 'velskins-faq-contact-'));
+  await cp(join(projectRoot, 'config'), join(root, 'config'), {
     recursive: true,
   });
   for (const linked of ['dist', 'node_modules', 'package.json']) {
-    await symlink(join(projectRoot, linked), join(contactRoot, linked));
+    await symlink(join(projectRoot, linked), join(root, linked));
   }
-  const configPath = join(contactRoot, 'config/campaign.json');
+  const configPath = join(root, 'config/campaign.json');
   const campaign = JSON.parse(await readFile(configPath, 'utf8'));
-  campaign.contact.email = contactEmail;
+  campaign.contact.email = email;
   await writeFile(configPath, JSON.stringify(campaign));
+  return root;
+}
+
+before(async () => {
+  await ensureAppBuild();
+  contactRoot = await rootWithContactEmail(contactEmail);
+  // The flag matrix sets contact.email to null itself, so the hidden-while-
+  // empty case does not depend on the shipped value (E4-03 may set one).
+  emptyContactRoot = await rootWithContactEmail(null);
 });
 
 after(async () => {
-  if (contactRoot) await rm(contactRoot, { recursive: true, force: true });
+  for (const root of [contactRoot, emptyContactRoot]) {
+    if (root) await rm(root, { recursive: true, force: true });
+  }
 });
 
 const decode = (value) =>
@@ -105,6 +116,7 @@ const combinations = [
 for (const { referral, giveaway, age13 } of combinations) {
   test(`with referral.enabled ${referral ? 'on' : 'off'}, giveaway.open ${giveaway ? 'on' : 'off'} and waitlist.age_13 ${age13 ? 'on' : 'off'}, #faq renders the seven collapsed questions in order, with their FAQPage data`, async () => {
     const { body } = await renderLanding({
+      root: emptyContactRoot,
       flags: [
         { key: 'referral.enabled', enabled: referral },
         { key: 'giveaway.open', enabled: giveaway },
@@ -133,7 +145,7 @@ for (const { referral, giveaway, age13 } of combinations) {
     );
 
     assert.ok(decode(section).includes(landingCopy.faq.heading));
-    // contact.email is empty in the shipped settings: no support line.
+    // contact.email is null in this root: no support line.
     assert.doesNotMatch(section, /mailto:/u);
     assert.ok(!decode(section).includes(landingCopy.faq.line));
     assert.doesNotMatch(section, /valstara/iu);
