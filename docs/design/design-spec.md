@@ -50,7 +50,7 @@ Headings Schibsted Grotesk 600/700; body IBM Plex Sans 400/500; numbers IBM Plex
 
 ### 3.3 Layout and breakpoints
 
-Content width 1200 px, 24 px gutters. Breakpoints: `sm` < 640, `md` 640–1023, `lg` ≥ 1024. Sections stack to one column below `md`; two-card rows stack below `md`; three-card grids become two columns at `md` and one below `sm`. Section rhythm: 96 px vertical at `lg`, 64 px at `md`, 48 px at `sm`. Minimum target size 44 × 44 px.
+Content width 1200 px, 24 px gutters. Breakpoints: `sm` < 768, `md` 768–1023, `lg` ≥ 1024, written in media queries as `48rem` and `64rem`, the registered media-query widths of the literal-value check (`scripts/ci/literal-values.mjs`, which `test/literal-values.test.mjs` pins to `22.5rem`, `48rem`, `64rem` and `80rem` and which refuses `40rem`) *(decided by the tech lead: settled by E3-01's Scope in ("the literal-value check kept") and Files, and the check and its test as E3-01 left them; no source document gives a breakpoint, and E5-01 already builds `md` from 768 px)*. Sections stack to one column below `md`; two-card rows stack below `md`; three-card grids become two columns at `md` and one below `sm`. Section rhythm: 96 px vertical at `lg`, 64 px at `md`, 48 px at `sm`. Minimum target size 44 × 44 px.
 
 ### 3.4 Motion
 
@@ -223,7 +223,7 @@ Ink-800 panel with a Crimson left and right edge. Heading "Know what you keep. L
 
 Wordmark and the line "Peer-to-peer CS2 skins marketplace. 1.8% to sell, payout times published, no gambling." (fee as target per OQ-04 audit). Link columns: Giveaway rules, Partner program, FAQ, Contact (`contact.email`, hidden until set), Fees (`#comparison`), Terms and Privacy (placeholder routes, E5-16). Social icons only for the handles that are set (`social.x`, `social.discord`, `social.tiktok`, `social.instagram`, `social.youtube`, `social.reddit`; PL-OQ-18); Trustpilot link only when `trustpilot.url` is set, no score (OQ-47). Bottom line "© {year} Velskins · Verify the exact URL: velskins.com". Copy keys `layout.footer.*`.
 
-**Implemented (E5-01, 2026-12-25):** in `src/layouts/BaseLayout.astro` and `src/copy/layout.ts` (`footerColumns`, `footerFacts`, `feeTargetNote`, `footerLine`, `socialLabels`). The seller fee comes from `fees.sellerFeeBps`, with the copy rules' target footnote and the Steam API key line under it. Fees shows once `#comparison` exists (E5-06). Social icons are self-hosted one-colour marks drawn in the text colour. The link columns sit two to a row below 768 px and three from 768 px, because 640 px is not a registered media-query breakpoint (`scripts/ci/literal-values.mjs`).
+**Implemented (E5-01, 2026-12-25):** in `src/layouts/BaseLayout.astro` and `src/copy/layout.ts` (`footerColumns`, `footerFacts`, `feeTargetNote`, `footerLine`, `socialLabels`). The seller fee comes from `fees.sellerFeeBps`, with the copy rules' target footnote and the Steam API key line under it. Fees shows once `#comparison` exists (E5-06). Social icons are self-hosted one-colour marks drawn in the text colour. The link columns sit two to a row below `md` (768 px) and three from `md` (§3.3).
 
 ---
 
