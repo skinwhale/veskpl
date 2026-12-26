@@ -26,6 +26,7 @@ import { runMigrations } from '../src/server/db/migration.ts';
 import { createFraudFlagRepository } from '../src/server/db/fraud-flag.ts';
 import { partnerPurgeBatchLimit } from '../src/server/db/partner.ts';
 import { createPartnerRepository } from '../src/server/db/partner.ts';
+import type { PartnerIntakeRow } from '../src/server/db/partner-intake.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createPurgeJobRunRepository } from '../src/server/db/purge-job-run.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
@@ -152,6 +153,8 @@ function realHandler(
   overrides: Partial<PartnerApplicationHandlerDependencies> & {
     readonly turnstile?: TurnstileOutcome;
     readonly clock?: () => Date;
+    /** E9-01: each `partner_applied` the processor fires. */
+    readonly onTrack?: (name: string, props: unknown) => void;
   } = {},
 ) {
   const clock = overrides.clock ?? (() => submittedAt);
@@ -189,6 +192,11 @@ function realHandler(
           id: randomUUID(),
           subscriberId,
         });
+      },
+      analytics: {
+        track: async (name, props) => {
+          overrides.onTrack?.(name, props);
+        },
       },
     }),
     recovery: async () => assert.fail('unexpected recovery work'),
@@ -1275,6 +1283,164 @@ test('a concurrent double submission creates one subscriber, one application and
     assert.deepEqual(await templates(fixture, subscriber!.id), [
       'partner_application_confirm',
     ]);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('each recorded application fires one partner_applied after its commit, and a refused, skipped or failed one fires none', async () => {
+  const fixture = await createFixture();
+  try {
+    const events: Array<{ name: string; props: unknown }> = [];
+    // Read on another connection when the event fires: an application still
+    // inside its transaction would not be visible there.
+    const visible: Array<Promise<string | undefined>> = [];
+    const onTrack = (name: string, props: unknown) => {
+      events.push({ name, props });
+      visible.push(
+        fixture.owner
+          .readOne<{ count: string }>({
+            text: 'SELECT count(*)::text AS count FROM partner',
+          })
+          .then((row) => row?.count),
+      );
+    };
+    const handler = realHandler(fixture, { onTrack });
+
+    assert.deepEqual(
+      await handler(
+        applicationForm({ email_address: 'applied-once@example.test' }),
+        '192.0.2.90',
+      ),
+      { kind: 'accepted' },
+    );
+    assert.deepEqual(events, [{ name: 'partner_applied', props: {} }]);
+    assert.deepEqual(await Promise.all(visible), ['1']);
+
+    // A concurrent double submission records one application: one event.
+    await Promise.all([
+      handler(
+        applicationForm({ email_address: 'applied-twice@example.test' }),
+        '192.0.2.91',
+      ),
+      handler(
+        applicationForm({ email_address: 'applied-twice@example.test' }),
+        '192.0.2.92',
+      ),
+    ]);
+    assert.equal(events.length, 2);
+
+    // A refused submission fires none, and neither does one the intake job
+    // turns away before processing.
+    assert.equal(
+      (
+        await realHandler(fixture, { onTrack, turnstile: 'rejected' })(
+          applicationForm({ email_address: 'refused@example.test' }),
+          '192.0.2.93',
+        )
+      ).kind,
+      'challenge_failed',
+    );
+    await insertSubscriber(fixture, 'left@example.test', 'unsubscribed');
+    assert.deepEqual(
+      await handler(
+        applicationForm({ email_address: 'left@example.test' }),
+        '192.0.2.94',
+      ),
+      { kind: 'accepted' },
+    );
+    assert.equal(events.length, 2);
+
+    // Processing that fails after recording rolls back and fires none.
+    const processor = createPartnerApplicationProcessor(fixture.app, {
+      clock: () => submittedAt,
+      raiseFraudFlag: async () => undefined,
+      analytics: {
+        track: async (name, props) => {
+          onTrack(name, props);
+        },
+      },
+    });
+    // The processor's own skips fire none: an applicant whose status it does
+    // not take, and one who already has a live application.
+    const skipped = parsePartnerApplication(
+      readPartnerApplicationValues(applicationForm({})),
+    );
+    assert.ok(skipped.ok);
+    const intakeFor = (email: string): PartnerIntakeRow => ({
+      id: randomUUID(),
+      email_normalised: email,
+      kind: 'application',
+      application: {
+        ...skipped.fields,
+        email,
+        requestedCode: 'SKIPPD',
+      },
+      ip_prefix_hash: createHash('sha256').update('skip').digest(),
+      challenge_timed_out: false,
+      screen_no_mx: false,
+      received_at: submittedAt,
+      expires_at: new Date(submittedAt.getTime() + DAY_MS),
+      attempts: 0,
+    });
+    // Confirm the first application, so it is live.
+    assert.deepEqual(
+      await confirmation(fixture)(
+        await confirmationToken(fixture, 'applied-once@example.test'),
+        'prefix-live',
+      ),
+      { kind: 'confirmed' },
+    );
+    for (const email of ['left@example.test', 'applied-once@example.test']) {
+      assert.equal(
+        await withTransaction(fixture.app, (connection) =>
+          processor(connection, intakeFor(email)),
+        ),
+        undefined,
+        email,
+      );
+    }
+    assert.equal(events.length, 2);
+
+    const failures: string[] = [];
+    const parsed = parsePartnerApplication(
+      readPartnerApplicationValues(
+        applicationForm({ email_address: 'rolled-back@example.test' }),
+      ),
+    );
+    assert.ok(parsed.ok);
+    await createPartnerSubmitService(fixture.app, {
+      clock: () => submittedAt,
+      screenEmailDomain: allowAll,
+    })(
+      {
+        fields: parsed.fields,
+        requestedCode: 'ROLLBK',
+        signupIpPrefixHash: createHash('sha256').update('rb').digest(),
+        challengeTimedOut: false,
+        challengeToken: 'rolled-back-token',
+      },
+      () => undefined,
+    );
+    await createPartnerIntakeJob(fixture.app, {
+      clock: () => submittedAt,
+      isEnabled: async () => true,
+      application: async (connection, intake) => {
+        await processor(connection, intake);
+        throw new Error('synthetic failure after the application was written');
+      },
+      recovery: async () => assert.fail('unexpected recovery work'),
+      reportFailure: async () => {
+        failures.push('intake_failed');
+      },
+    }).run();
+    assert.deepEqual(failures, [], 'the failed attempt is scheduled for retry');
+    assert.equal(
+      await subscriberRow(fixture, 'rolled-back@example.test'),
+      null,
+    );
+    assert.equal(events.length, 2);
+    assert.deepEqual(await Promise.all(visible), ['1', '2']);
   } finally {
     await fixture.dispose();
   }

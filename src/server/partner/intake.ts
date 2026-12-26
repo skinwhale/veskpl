@@ -77,10 +77,16 @@ export async function recordPartnerIntake(
   });
 }
 
+/**
+ * A processor may return work to run only once its transaction has committed
+ * (E9-01's `partner_applied`). Work from a rolled-back attempt never runs.
+ */
+export type AfterIntakeCommit = () => void;
+
 type ProcessIntake = (
   connection: DatabaseConnection,
   intake: PartnerIntakeRow,
-) => Promise<void>;
+) => Promise<void | AfterIntakeCommit>;
 
 export function createPartnerIntakeJob(
   database: DatabasePool,
@@ -98,7 +104,9 @@ export function createPartnerIntakeJob(
       const now = dependencies.clock();
       await repository.purgeExpired(now, limit);
       for (const candidate of await repository.due(now, limit)) {
+        let afterCommit: AfterIntakeCommit | undefined;
         const result = await withTransaction(database, async (connection) => {
+          afterCommit = undefined;
           const work = createPartnerIntakeRepository(connection);
           // Erasure acquires the subscriber before purging intake for its address.
           const subject = await work.lockSubject(candidate.email_normalised);
@@ -120,11 +128,13 @@ export function createPartnerIntakeJob(
                 subject.status === 'verified') &&
               !(await work.suppressed(item.email_normalised))?.suppressed
             ) {
-              await dependencies[item.kind](connection, item);
+              afterCommit =
+                (await dependencies[item.kind](connection, item)) ?? undefined;
             }
             return true;
           });
           const delay = retryDelaysMinutes[item.attempts];
+          if (!succeeded) afterCommit = undefined;
           if (!succeeded && delay !== undefined) {
             const next = new Date(
               dependencies.clock().getTime() + delay * 60_000,
@@ -137,6 +147,11 @@ export function createPartnerIntakeJob(
           await work.remove(item.id);
           return succeeded;
         });
+        try {
+          afterCommit?.();
+        } catch {
+          // Post-commit work is best-effort and never fails the intake.
+        }
         if (result === false) await dependencies.reportFailure();
       }
     },

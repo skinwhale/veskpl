@@ -23,7 +23,7 @@ test('server event reaches the pinned local Umami collector with category data',
     );
     const before = await database.query<{ count: number }>(
       `SELECT COUNT(*)::integer AS count FROM website_event
-       WHERE website_id = $1 AND event_name = 'signup_submitted'`,
+       WHERE website_id = $1 AND event_name = 'email_submitted'`,
       [websiteId],
     );
     let delivery: Promise<Response> | undefined;
@@ -35,7 +35,7 @@ test('server event reaches the pinned local Umami collector with category data',
         return delivery;
       }) as typeof fetch,
     });
-    await analytics.track('signup_submitted', {
+    await analytics.track('email_submitted', {
       source_bucket: 'direct',
       had_ref: false,
       marketing_opt_in: false,
@@ -62,10 +62,10 @@ test('server event reaches the pinned local Umami collector with category data',
         url_query: string | null;
       }>(
         `SELECT (SELECT COUNT(*)::integer FROM website_event
-                 WHERE website_id = $1 AND event_name = 'signup_submitted') AS count,
+                 WHERE website_id = $1 AND event_name = 'email_submitted') AS count,
                 event_id, url_path, url_query
          FROM website_event
-         WHERE website_id = $1 AND event_name = 'signup_submitted'
+         WHERE website_id = $1 AND event_name = 'email_submitted'
          ORDER BY created_at DESC LIMIT 1`,
         [websiteId],
       );

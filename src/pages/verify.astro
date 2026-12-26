@@ -50,7 +50,7 @@ if (Astro.request.method === 'POST') {
       onCommitted: ({ verified, referralConfirmed, giveawayMethods }) => {
         if (verified !== null)
           void analytics
-            .track('verified', {
+            .track('email_verified', {
               hours_to_verify_bucket: hoursToVerifyBucket(
                 verified.createdAt,
                 verified.verifiedAt,

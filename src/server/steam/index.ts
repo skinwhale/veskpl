@@ -1,6 +1,10 @@
 import type { AstroCookies } from 'astro';
 import { z } from 'zod';
 
+import {
+  createAnalyticsService,
+  type AnalyticsService,
+} from '../analytics/service.ts';
 import { getConfig, getP1AlertConfiguration } from '../config.ts';
 import { createOpenIdNonceRepository } from '../db/openid-nonce.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
@@ -95,11 +99,14 @@ interface SteamFlowOptions {
   readonly settings: CampaignSettings['session'];
   readonly alerts: AlertTransport;
   readonly clock?: () => Date;
+  /** Funnel events (E9-01); absent, the cookieless collector service. */
+  readonly analytics?: Pick<AnalyticsService, 'track'>;
 }
 
 export function createSteamSignIn(options: SteamFlowOptions) {
   const clock = options.clock ?? (() => new Date());
   const attributeReferral = options.attributeReferral ?? attributeFirstTouch;
+  const analytics = options.analytics ?? createAnalyticsService();
   const rateLimit = createAuthRateLimit(
     options.database,
     options.ipPrefixPepper,
@@ -176,6 +183,8 @@ export function createSteamSignIn(options: SteamFlowOptions) {
         );
         const location = options.provider.start(signed);
         setSessionCookie(input.cookies, token, stateLifetimeMs / 1_000);
+        // E9-01: once per Steam redirect issued, never on a refused start.
+        void analytics.track('steam_signin_started', {}).catch(() => {});
         return location;
       } catch {
         return unavailable();
@@ -266,6 +275,7 @@ export function createSteamSignIn(options: SteamFlowOptions) {
             ).create(verified.steamId64);
             return {
               ...session,
+              created,
               location:
                 member.status === 'signed_in' || member.status === 'pending'
                   ? '/'
@@ -275,6 +285,10 @@ export function createSteamSignIn(options: SteamFlowOptions) {
         );
         if (session === null) return failed();
         setSessionCookie(input.cookies, session.token, session.maxAgeSeconds);
+        // E9-01: once per member session issued, after the transaction.
+        void analytics
+          .track('steam_signin_completed', { new_member: session.created })
+          .catch(() => {});
         return session.location;
       } catch {
         return unavailable();

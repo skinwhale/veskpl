@@ -46,6 +46,39 @@ function applyMarket(result: HTMLElement, id: string) {
   line.textContent = market.dataset.marketDifference ?? '';
 }
 
+/**
+ * E9-01: one first-party `comparison_changed` per action that changes the
+ * shown result. Only the page-view emitter's website ID, the hostname and the
+ * pathname go out: no price, competitor, cookie, referrer or identifier. A
+ * page without the emitter (an excluded path) sends nothing.
+ */
+export function sendComparisonChanged(): void {
+  try {
+    const website = document.querySelector<HTMLScriptElement>(
+      'script[data-website-id]',
+    )?.dataset.websiteId;
+    if (!website) return;
+    void fetch('/analytics/api/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'event',
+        payload: {
+          website,
+          hostname: location.hostname,
+          url: location.pathname,
+          name: 'comparison_changed',
+        },
+      }),
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Analytics never holds up the comparison.
+  }
+}
+
 export function registerComparison(): void {
   if (customElements.get('velskins-comparison')) return;
   customElements.define(
@@ -103,7 +136,10 @@ export function registerComparison(): void {
           const result = output.querySelector<HTMLElement>(
             '[data-comparison-result]',
           );
-          if (result) applyMarket(result, event.target.value);
+          if (result) {
+            applyMarket(result, event.target.value);
+            sendComparisonChanged();
+          }
         });
 
         this.addEventListener('submit', (event) => {
@@ -126,6 +162,8 @@ export function registerComparison(): void {
           }
 
           const parameter = comparisonPriceParameter(price.data);
+          // The same price again leaves the shown result as it is.
+          const changes = parameter !== shown.value;
           const preset = presetResults.find(
             ({ dataset }) => dataset.preset === parameter,
           );
@@ -135,9 +173,11 @@ export function registerComparison(): void {
           if (result) {
             event.preventDefault();
             display(result.cloneNode(true) as HTMLElement, parameter);
+            if (changes) sendComparisonChanged();
             return;
           }
           // A custom price submits the native form for an engine render.
+          if (changes) sendComparisonChanged();
         });
       }
     },

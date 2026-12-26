@@ -5,6 +5,7 @@ import {
   type EventProps,
   type ServerEventName,
 } from './registry.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 
 const website = 'a4041033-3269-4a73-8772-c16f9bdf1a33';
 const collectorUrl = 'http://umami:3000/api/send';
@@ -71,7 +72,7 @@ export function createAnalyticsService(
               type: 'event',
               payload: {
                 website,
-                hostname: 'valstara.com',
+                hostname: getCampaignSettings().site.canonicalHost,
                 url: '/',
                 name,
                 data: snapshot,

@@ -1,7 +1,7 @@
 import type { UtmParameters } from '../referral/capture.ts';
 import type { EventProps } from './registry.ts';
 
-type SourceBucket = EventProps<'signup_submitted'>['source_bucket'];
+type SourceBucket = EventProps<'email_submitted'>['source_bucket'];
 
 const mediumBuckets: Readonly<Record<string, SourceBucket>> = {
   email: 'email',
@@ -31,7 +31,7 @@ export function sourceBucket(
 export function hoursToVerifyBucket(
   createdAt: Date,
   verifiedAt: Date,
-): EventProps<'verified'>['hours_to_verify_bucket'] {
+): EventProps<'email_verified'>['hours_to_verify_bucket'] {
   const hours =
     Math.max(0, verifiedAt.getTime() - createdAt.getTime()) / 3_600_000;
   if (hours < 1) return 'under_1';
