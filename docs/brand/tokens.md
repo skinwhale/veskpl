@@ -79,6 +79,10 @@ Design spec §3.4 specifies opacity and transform at 150–250 ms.
 | Colour and shadow transitions on the member page | `src/pages/me.astro` (E5-14) |
 | Verification check drawing with `stroke-dashoffset` at 400 ms plus its stagger | `src/pages/verify.astro` (E5-16) |
 
+## Logo, favicon and touch icon
+
+The founder's kit in [`velskins-logo/`](velskins-logo/) (PL-OQ-11) is copied unchanged; the logo is never redrawn and its colours are not tokens. The header and footer lockup (`src/components/brand-lockup.astro`) shows `public/images/brand/velskins-horizontal-colour-dark.svg`, the kit's default on dark backgrounds, at `--space-4` tall, with the site name as hidden text beside it (the image's alt is empty). `public/favicon.svg`, `public/favicon.ico` (16, 32 and 48 px, each drawn for its size) and `public/apple-touch-icon.png` (180 px) come from `03-web-app/`, as do the 16 to 96 px PNG favicons and the manifest icons (192, 512, maskable 512) in `public/images/brand/`. `test/brand-assets.test.mjs` checks every copy against the kit and refuses any SVG with a script or an external reference.
+
 ## What is gone
 
 Every Valstara colour (`#0d0d1f #0f0f1a #101014 #171733 #2e7d57 #55555e #a0a0a8 #b7791f #c0392b #e5e5e5 #e8654a #f0f0ee #fafafa #fdeee9 #ff8a66 #ffffff` as brand values), Instrument Sans and JetBrains Mono as brand fonts, and the light theme. Their variable names go too, with no alias: E3-01 renames every reference to the Valstara colour names (`--paper`, `--coral`, `--midnight` …) and E3-02 every reference to `--font-sans`, and the token test fails on a reference to a custom property that `src/` does not declare. The legacy-brand scan (E10-05) enforces it.
