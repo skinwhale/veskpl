@@ -33,6 +33,16 @@ try {
         subjectType: 'email',
         subjectId: null,
       }),
+    // D-201 (R1-N1): a completed run closes with a second row carrying its
+    // counts, as handoff.final_reminders_queued records its counts.
+    recordCompleted: ({ scanned, queued }) =>
+      createAuditService(database).record({
+        action: 'email.launch_announcement_queued',
+        actor,
+        subjectType: 'email',
+        subjectId: null,
+        detail: { scanned, queued },
+      }),
   }).run();
   if (result.refused !== null)
     throw new Error(`Launch announcement refused: ${result.refused}.`);

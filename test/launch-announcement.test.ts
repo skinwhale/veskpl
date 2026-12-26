@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { emailCopy } from '../src/copy/email.ts';
+import { createAuditService } from '../src/server/audit/service.ts';
 import { createAdminHealthRepository } from '../src/server/db/admin-health.ts';
 import { maxLaunchAnnouncementBatch } from '../src/server/db/launch-announcement.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
@@ -166,6 +167,8 @@ test('E7-04 the send refuses while either flag is off or site.marketplaceUrl is 
     tokenSecret: secret,
     marketplaceUrl: () => url,
     recordRun: async () => assert.fail('a refused send recorded an audit row'),
+    recordCompleted: async () =>
+      assert.fail('a refused send recorded a closing audit row'),
   });
   assert.deepEqual(await send.run(), { refused: 'launch_announcement_off' });
   flags['email.launch_announcement'] = true;
@@ -222,6 +225,7 @@ test('E7-04 audience excludes unverified, unconsented and suppressed members; a 
       tokenSecret: secret,
       marketplaceUrl: () => marketplace,
       recordRun: async () => undefined,
+      recordCompleted: async () => undefined,
     };
     // Batches of two cover the keyset continuation across batches.
     const first = await createLaunchAnnouncementSend(dependencies).run(2);
@@ -308,9 +312,84 @@ test('G3-1-I2 the send records its audit row before it queues the first row, so 
       recordRun: async () => {
         events.push('audit');
       },
+      recordCompleted: async () => {
+        events.push('completed');
+      },
     }).run();
     await assert.rejects(run, /the send stopped partway/u);
     assert.deepEqual(events, ['audit', 'queue']);
+  });
+});
+
+test('R1-N1 a completed send writes a closing audit row with its scanned and queued counts; a re-run closes with queued 0', async () => {
+  await withDatabase(async (app, owner) => {
+    const joined = new Date('2027-06-01T00:00:00Z');
+    for (let index = 0; index < 3; index += 1) {
+      const member = await submitMemberEmail(app, joined, {
+        marketingOptInVersion: 'v1',
+      });
+      await verifyFixtureMember(app, joined, member.token);
+    }
+    await owner.execute({
+      text: "DELETE FROM email_send WHERE template = 'verification_test'",
+    });
+    const clock = () => new Date('2027-07-15T12:00:00Z');
+    const actor = 'launch-operator';
+    const audit = createAuditService(app);
+    const sendCommand = () =>
+      createLaunchAnnouncementSend({
+        database: app,
+        flags: { isEnabled: async () => true },
+        email: queueService(app, clock),
+        clock,
+        tokenSecret: secret,
+        marketplaceUrl: () => marketplace,
+        recordRun: () =>
+          audit.record({
+            action: 'email.launch_announcement_queued',
+            actor,
+            subjectType: 'email',
+            subjectId: null,
+          }),
+        recordCompleted: ({ scanned, queued }) =>
+          audit.record({
+            action: 'email.launch_announcement_queued',
+            actor,
+            subjectType: 'email',
+            subjectId: null,
+            detail: { scanned, queued },
+          }),
+      }).run(2);
+    const auditRows = () =>
+      owner.list<{ actor: string; detail: Record<string, unknown> }>(
+        {
+          text: `SELECT actor, detail FROM audit_log
+            WHERE action = 'email.launch_announcement_queued' ORDER BY at, id`,
+        },
+        100,
+      );
+    const first = await sendCommand();
+    assert.equal(first.refused, null);
+    if (first.refused !== null) return;
+    const rows = await auditRows();
+    assert.equal(rows.length, 2);
+    assert.ok(rows.every((row) => row.actor === actor));
+    assert.deepEqual(rows[0].detail, {});
+    assert.deepEqual(rows[1].detail, {
+      scanned: first.scanned,
+      queued: first.queued,
+    });
+    assert.equal(first.queued, (await launchRows(owner)).length);
+    assert.equal(first.queued, 3);
+
+    assert.deepEqual(await sendCommand(), {
+      refused: null,
+      scanned: 0,
+      queued: 0,
+    });
+    const after = await auditRows();
+    assert.equal(after.length, 4);
+    assert.deepEqual(after[3], { actor, detail: { scanned: 0, queued: 0 } });
   });
 });
 
@@ -336,6 +415,7 @@ test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed 
       tokenSecret: secret,
       marketplaceUrl: () => marketplace,
       recordRun: async () => undefined,
+      recordCompleted: async () => undefined,
     }).run();
     assert.equal(queued.refused === null && queued.queued, 3);
     await owner.execute({
@@ -420,6 +500,7 @@ test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed 
       tokenSecret: secret,
       marketplaceUrl: () => marketplace,
       recordRun: async () => undefined,
+      recordCompleted: async () => undefined,
     }).run();
     now = lapsed;
     const expired = await dispatcher('never').dispatch(10);
@@ -459,6 +540,7 @@ test('G3-1-I1 a lapsed launch row is counted on admin health and alerted once by
         tokenSecret: secret,
         marketplaceUrl: () => marketplace,
         recordRun: async () => undefined,
+        recordCompleted: async () => undefined,
       }).run();
     assert.equal((await sendCommand()).refused, null);
     let broadcast = true;

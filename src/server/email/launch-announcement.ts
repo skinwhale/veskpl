@@ -43,6 +43,14 @@ export interface LaunchAnnouncementDependencies {
    * row is queued, so a run that stops partway is still audited (G3-1-I2).
    */
   readonly recordRun: () => Promise<void>;
+  /**
+   * Records the closing audit row with the run's counts, once, after the loop
+   * ends without error; a run that throws leaves only the first row (D-201).
+   */
+  readonly recordCompleted: (counts: {
+    readonly scanned: number;
+    readonly queued: number;
+  }) => Promise<void>;
 }
 
 /**
@@ -124,6 +132,7 @@ export function createLaunchAnnouncementSend(
         if (batch.length < limit) break;
         afterId = batch.at(-1)!.id;
       }
+      await dependencies.recordCompleted({ scanned, queued });
       return { refused: null, scanned, queued };
     },
   };
