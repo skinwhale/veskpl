@@ -61,7 +61,11 @@ const browserContainer = `valstara-e11-7-15-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const islandElements = new Set(['velskins-join-block', 'valstara-leaderboard']);
+const islandElements = new Set([
+  'velskins-join-block',
+  'valstara-leaderboard',
+  'velskins-comparison',
+]);
 
 let server;
 let browser;
