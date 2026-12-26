@@ -43,9 +43,12 @@ const { name, descriptor } = Astro.props;
     gap: var(--space-0);
   }
 
+  /* 56 px tall: the kit's file keeps clear space round the artwork, so the
+     Velskins capitals stand about 15 px, as tall as those of the 20 px text
+     wordmark this replaced (15 px), not the 8.6 px a 32 px file gave. */
   .brand-lockup__logo {
     display: block;
-    block-size: var(--space-4);
+    block-size: var(--space-7);
     inline-size: auto;
   }
 
@@ -65,11 +68,19 @@ const { name, descriptor } = Astro.props;
     font-weight: var(--weight-medium);
     line-height: var(--leading-0);
     white-space: nowrap;
+    /* Into the file's empty clear space under the letters (about 15 px at
+       this size), so logo and descriptor fit the 72 px phone bar. */
+    margin-block-start: calc(-1 * var(--space-1));
   }
 
   /* Below 22.5rem the bar holds the wordmark, Join and the menu button
-     only, so the descriptor gives way. */
+     only, so the descriptor gives way, and the 56 px logo no longer fits
+     that row: it steps down to 40 px (capitals about 11 px). */
   @media (width < 22.5rem) {
+    .brand-lockup__logo {
+      block-size: var(--space-5);
+    }
+
     .brand-lockup__descriptor {
       display: none;
     }
