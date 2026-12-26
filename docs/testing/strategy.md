@@ -55,6 +55,18 @@ Chromium can answer a Playwright `page.screenshot` with `Protocol error (Page.ca
 - 2026-11-19, CI (E11.6-11a): the log named neither the state nor the page size, which led to founder decision D-035 Q2.
 - 2026-12-26, the dispatched full run on `main` at `ff93d72` (run 51934697496): `me-signed-out` at 1920px in the light theme, full page, scroll height 1029px, in `test/member-leaderboard-redesign.test.mjs`. The same tree passed in PR run 51933191788. The cause is not established (QA gate 3, run 3, G3-3-B2).
 
+## Refused 300 connection attempts
+
+A browser suite starts the pinned Playwright container and connects to the port Docker published for it. `publishedPort` (`test/helpers/listen-port.mjs`) waits until that port accepts a connection, checking every 100ms, and after 300 refusals throws `<container>:<port> published on 127.0.0.1:<port> refused 300 connection attempts.` The wait exists because a server inside the container can report that it is listening before Docker's host-side forward is ready (seen 2026-10-24 as `ECONNREFUSED` from a Playwright browser server).
+
+**Handling** (founder decision D-035 Q1, 2026-11-20, from E11.6-11a): the cause of a run that refuses all 300 attempts is not proven. Every per-process container a test or script starts carries its owner in labels, and the next start of any labelled container removes the ones whose owner is gone (`test/helpers/container-owner.mjs`, `test/container-owner.test.mjs`). That is leak hygiene, not the fix for this failure. A refused run fails its test, and, as with any flake, it is a finding.
+
+## The browser container cannot reach the app
+
+The browser container opens the app, or a fixture server, at `host.docker.internal`, so the server listens on `0.0.0.0` on a port `reserveListenPort` (`test/helpers/listen-port.mjs`) chose. The port lies below the kernel's ephemeral range, which any socket a test opens can take at any moment, and is never one of the Fetch standard's blocked ports, which Node's `fetch` refuses outright.
+
+On a WSL host with Docker Desktop, `host.docker.internal` is the Windows host, and WSL relays each WSL listener to Windows localhost. A port that is free in WSL but reserved by Windows (an excluded port range, which Windows re-draws at each boot) or already held by a Windows process cannot be relayed. Measured 2026-11-20: a server on a reserved port was refused from the container, and one on a port a Windows process held reached that process instead and hung. On WSL the reservation therefore also skips every port Windows has reserved or listens on, and fails loudly when it cannot read them (`windowsPortView`, `test/listen-port.test.mjs`).
+
 ## What a reviewer may require
 
 A pre-PR reviewer may raise a blocker on exactly three grounds:

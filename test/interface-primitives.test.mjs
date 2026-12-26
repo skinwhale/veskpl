@@ -167,7 +167,7 @@ before(async () => {
 
   // On a reserved port, below the ephemeral range and on WSL also free on the
   // Windows side, because the browser container reaches it through
-  // host.docker.internal (docs/testing/strategy.md#c-the-browser-container-cannot-reach-the-app).
+  // host.docker.internal (docs/testing/strategy.md#the-browser-container-cannot-reach-the-app).
   server = await startAppServer({
     label: 'Interface primitive fixture',
     entry: join(

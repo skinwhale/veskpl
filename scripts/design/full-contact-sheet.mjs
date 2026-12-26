@@ -1709,7 +1709,7 @@ async function captureEmails(endpoint, directory, selected) {
   });
   // On a reserved port, below the ephemeral range and on WSL also free on the
   // Windows side, because the browser container reaches it through
-  // host.docker.internal (docs/testing/strategy.md#c-the-browser-container-cannot-reach-the-app).
+  // host.docker.internal (docs/testing/strategy.md#the-browser-container-cannot-reach-the-app).
   server.listen(await reserveListenPort(), '0.0.0.0');
   await once(server, 'listening');
   const origin = `http://host.docker.internal:${server.address().port}`;
