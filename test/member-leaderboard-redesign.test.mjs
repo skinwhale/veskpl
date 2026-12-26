@@ -144,6 +144,10 @@ async function fixture() {
     } finally {
       await pool.close();
     }
+    // E5-14: member.dashboard defaults to off; this fixture's /me has it on.
+    await database.query(
+      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',true,'e11-5-08-test')",
+    );
     const session = await seedMemberSession(appUrl.toString());
     return {
       appUrl: appUrl.toString(),
@@ -592,9 +596,10 @@ test('the member page and the leaderboard render every state from their sources,
       [],
     );
 
-    // A legacy dashboard flag has no effect on the session.
+    // With member.dashboard off the session still signs in, and /me shows
+    // the unavailable state with no member data.
     await data.database.query(
-      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',false,'e11-5-08-test')",
+      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',false,'e11-5-08-test') ON CONFLICT (key) DO UPDATE SET enabled=EXCLUDED.enabled",
     );
     await new Promise((resolve) =>
       globalThis.setTimeout(resolve, flagCacheTtlMilliseconds + 100),

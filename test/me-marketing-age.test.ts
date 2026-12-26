@@ -102,6 +102,8 @@ test('with the flag on, a grant without the 16+ affirmation is refused, and one 
   const f = await ageFixture('e11-8-06-marketing-on');
   try {
     const flags = f.flags();
+    // E5-14: member.dashboard defaults to off; this member uses the dashboard.
+    await flags.set('member.dashboard', true, 'e11-8-06-test');
     await flags.set('waitlist.age_13', true, 'e11-8-06-test');
     const { marketing, send } = route(f, flags);
     for (const admission of ['18_plus', '13_plus'] as const) {
@@ -168,6 +170,8 @@ test('after rollback, a member admitted at 13 cannot turn marketing on, can turn
   const f = await ageFixture('e11-8-06-marketing-rollback');
   try {
     const flags = f.flags();
+    // E5-14: member.dashboard defaults to off; this member uses the dashboard.
+    await flags.set('member.dashboard', true, 'e11-8-06-test');
     const { marketing, send } = route(f, flags);
     const { id: admitted13, session: admitted13Session } = await admit(
       f,

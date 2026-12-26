@@ -287,6 +287,8 @@ test('verification queues welcome once and renders shared status with member das
     const id = await subscriber(f.owner, 'pending');
     const token = await verifyToken(f.owner, id);
     const flags = createFlagService(f.app);
+    // E5-14: member.dashboard defaults to off; switch it on to turn it off.
+    await flags.set('member.dashboard', true, 'e8-03a-test');
     assert.equal(await flags.isEnabled('member.dashboard'), true);
     await flags.set('member.dashboard', false, 'e8-03a-test');
     const complete = createVerificationCompletionService(f.app, { clock });

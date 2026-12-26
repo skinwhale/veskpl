@@ -149,6 +149,7 @@
   "test/member-leaderboard-copy.test.ts": 0.3,
   "test/member-leaderboard-final-design-rendered.test.mjs": 207.9,
   "test/member-leaderboard-redesign.test.mjs": 88.1,
+  "test/member-page.test.mjs": 8.8,
   "test/member-session.test.ts": 2.9,
   "test/motion-properties.test.mjs": 0.3,
   "test/motion-system.test.mjs": 120.5,
