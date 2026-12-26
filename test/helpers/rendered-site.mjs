@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { DomUtils, ElementType, parseDocument } from 'htmlparser2';
-import { Pool } from 'pg';
+import { testPool } from './test-pool.ts';
 
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
 import { startAppServer } from './listen-port.mjs';
@@ -37,7 +37,7 @@ export async function startRenderedSiteServer({
   // A fixture root already has its own build.
   if (root === projectRoot) await ensureAppBuild();
   const name = `velskins_rendered_site_${randomUUID().replaceAll('-', '')}`;
-  const admin = new Pool({ connectionString: adminUrl });
+  const admin = testPool({ connectionString: adminUrl });
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const appUrl = new URL(url);
@@ -67,7 +67,7 @@ export async function startRenderedSiteServer({
         },
       },
     );
-    const owner = new Pool({ connectionString: url.toString() });
+    const owner = testPool({ connectionString: url.toString() });
     try {
       for (const [key, enabled] of Object.entries(flags))
         await owner.query(

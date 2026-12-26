@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { Pool } from 'pg';
+import { testPool } from './test-pool.ts';
 
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
 import { createPool } from '../../src/server/db/pool.ts';
@@ -110,7 +110,7 @@ export async function startPartnerAuditServer({
 } = {}) {
   await ensureAppBuild();
   const name = `velskins_partner_audit_${randomUUID().replaceAll('-', '')}`;
-  const admin = new Pool({ connectionString: adminUrl });
+  const admin = testPool({ connectionString: adminUrl });
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const appUrl = new URL(url);
@@ -148,7 +148,7 @@ export async function startPartnerAuditServer({
       partnerAuditTokenSecret,
       'http://localhost:4321',
     );
-    owner = new Pool({ connectionString: url.toString() });
+    owner = testPool({ connectionString: url.toString() });
     server = await startAppServer({
       label,
       readyPath: '/robots.txt',

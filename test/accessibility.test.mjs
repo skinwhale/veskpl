@@ -17,7 +17,7 @@ import {
   seedSteamMember,
   seedSteamSession,
 } from './helpers/steam-member-fixture.ts';
-import { Pool } from 'pg';
+import { testPool } from './helpers/test-pool.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {
@@ -74,8 +74,8 @@ async function createDatabaseFixture() {
   const applicationUrl = new URL(databaseUrl);
   applicationUrl.username = 'velskins_app';
   applicationUrl.password = applicationRolePassword;
-  const admin = new Pool({ connectionString: adminUrl.toString() });
-  const database = new Pool({ connectionString: databaseUrl.toString() });
+  const admin = testPool({ connectionString: adminUrl.toString() });
+  const database = testPool({ connectionString: databaseUrl.toString() });
 
   await admin.query(`CREATE DATABASE "${databaseName}"`);
   await execFileAsync(

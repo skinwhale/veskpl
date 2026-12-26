@@ -230,6 +230,7 @@
   "test/task-pages-presentation.test.ts": 0.4,
   "test/task-pages-redesign.test.mjs": 58.6,
   "test/taste-skill.test.mjs": 13.4,
+  "test/test-pool.test.mjs": 0.2,
   "test/test-runner-exit.test.mjs": 0.5,
   "test/tokens.test.mjs": 0.2,
   "test/top-twenty-review.test.ts": 1.7,

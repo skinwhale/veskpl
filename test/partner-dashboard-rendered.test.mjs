@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
-import { Pool } from 'pg';
+import { testPool } from './helpers/test-pool.ts';
 
 import { checkPageLayout } from '../scripts/design/layout-checks.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -166,9 +166,9 @@ before(async () => {
   application.username = 'velskins_app';
   application.password = appPassword;
   appUrl = application.toString();
-  admin = new Pool({ connectionString: adminUrl.toString() });
+  admin = testPool({ connectionString: adminUrl.toString() });
   await admin.query('CREATE DATABASE "' + name + '"');
-  database = new Pool({ connectionString: fixtureUrl.toString() });
+  database = testPool({ connectionString: fixtureUrl.toString() });
   await executeFile(
     'npx',
     ['tsx', 'src/server/db/run-migrations.ts', 'e2-04-dashboard-test'],

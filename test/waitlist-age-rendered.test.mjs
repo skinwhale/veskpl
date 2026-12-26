@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import { Pool } from 'pg';
+import { testPool } from './helpers/test-pool.ts';
 
 import { ensureAppBuild, inputPaths } from '../scripts/ci/app-build.mjs';
 import { marketingOptInWordingByVersion } from '../src/copy/marketing.ts';
@@ -63,7 +63,7 @@ let landingSession;
 before(async () => {
   await ensureAppBuild();
   databaseName = `velskins_age13_render_${randomUUID().replaceAll('-', '')}`;
-  admin = new Pool({ connectionString: adminUrl });
+  admin = testPool({ connectionString: adminUrl });
   await admin.query(`CREATE DATABASE "${databaseName}"`);
   const url = new URL(adminUrl);
   url.pathname = `/${databaseName}`;
@@ -79,7 +79,7 @@ before(async () => {
       },
     },
   );
-  database = new Pool({ connectionString: url.toString() });
+  database = testPool({ connectionString: url.toString() });
   session = await seedMemberSession(url.toString());
   const memberDatabase = createPool(url.toString());
   try {

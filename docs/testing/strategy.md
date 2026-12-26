@@ -41,6 +41,7 @@ Unit (pure logic, injected clock) · module contract (a module through its `inde
 - Steam is never called from a test: the OpenID and profile providers are replaced by local fakes that speak the protocol recorded in VF-01 and VF-02.
 - Fixtures are explicit; generated fixtures are seeded. SteamID64s in fixtures are fake 17-digit strings starting `7656119`, never a real account.
 - Top-level test files run serially (shared cluster roles).
+- A test opens a raw pg Pool only through `testPool` (`test/helpers/test-pool.ts`), which listens for the pool's errors, so a teardown that terminates its database's backends cannot crash the file. `test/test-pool.test.mjs` fails on any raw Pool in `test/` opened another way.
 - A flake is a finding; quarantine needs a ticket.
 
 ## What a reviewer may require

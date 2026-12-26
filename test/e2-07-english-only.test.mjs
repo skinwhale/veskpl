@@ -4,7 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Pool } from 'pg';
+import { testPool } from './helpers/test-pool.ts';
 
 import { emailCopy } from '../src/copy/email.ts';
 import { signupCopy } from '../src/copy/join.ts';
@@ -50,7 +50,7 @@ test(
       },
       turnstileFixture: true,
     });
-    const owner = new Pool({ connectionString: app.ownerDatabaseUrl });
+    const owner = testPool({ connectionString: app.ownerDatabaseUrl });
     const database = createPool(app.databaseUrl);
     t.after(async () => {
       await database.close();

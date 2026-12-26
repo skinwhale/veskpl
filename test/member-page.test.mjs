@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { Pool } from 'pg';
+import { testPool } from './helpers/test-pool.ts';
 
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import {
@@ -346,7 +346,7 @@ test(
       label: 'E5-14 member page',
       flags: { 'member.dashboard': true, 'referral.enabled': true },
     });
-    const owner = new Pool({ connectionString: app.ownerDatabaseUrl });
+    const owner = testPool({ connectionString: app.ownerDatabaseUrl });
     const database = createPool(app.databaseUrl);
     t.after(async () => {
       await database.close();
