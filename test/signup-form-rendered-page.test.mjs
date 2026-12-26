@@ -570,7 +570,16 @@ test('dock is server-hidden, appears only after hero leaves, and carries one for
     );
     assert.equal(await page.locator('#join [name="email"]').count(), 1);
     await page.fill('#signup-email', 'mirrored@example.com');
-    await page.evaluate(() => globalThis.scrollTo(0, 800));
+    await page.evaluate(() => {
+      const form = globalThis.document.querySelector(
+        '#join velskins-join-block form',
+      );
+      // E5-02 named rewrite: an instant setup scroll clears the moved form.
+      globalThis.scrollTo({
+        top: form.getBoundingClientRect().bottom + globalThis.scrollY + 20,
+        behavior: 'instant',
+      });
+    });
     await page.waitForFunction(
       () => !globalThis.document.querySelector('[data-dock]').hidden,
     );
@@ -650,7 +659,16 @@ test('dock and hero submit the same form body, including signed capture and opt-
         });
       });
       if (entry === 'dock') {
-        await page.evaluate(() => globalThis.scrollTo(0, 800));
+        await page.evaluate(() => {
+          const form = globalThis.document.querySelector(
+            '#join velskins-join-block form',
+          );
+          // E5-02 named rewrite: an instant setup scroll clears the moved form.
+          globalThis.scrollTo({
+            top: form.getBoundingClientRect().bottom + globalThis.scrollY + 20,
+            behavior: 'instant',
+          });
+        });
         await page.waitForFunction(
           () => !globalThis.document.querySelector('[data-dock]').hidden,
         );
@@ -771,6 +789,12 @@ test('success is identical for unknown, pending and verified responses and shows
         undefined,
         { timeout: 2_000 },
       );
+      await page.evaluate(() => {
+        globalThis.document
+          .querySelector('#join [data-success]')
+          .scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+      await scrollSettled(page);
       // E11.5-11g: the drawn panel is identical too, element for element and
       // box for box, and carries no digit beyond the expiry sentence.
       results.push(
