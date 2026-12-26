@@ -84,7 +84,7 @@ function fakeSite(
   const cache = createRenderCache();
   let renders = 0;
   async function request(path: string) {
-    const url = new URL(path, 'https://valstara.com');
+    const url = new URL(path, 'https://velskins.com');
     const locals: RenderCacheLocals = {};
     return serveCachedRender(
       { method: 'GET', url, locals },
