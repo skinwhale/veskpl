@@ -40,7 +40,9 @@ export const layoutCopy = {
     'comparison',
   ] satisfies readonly NavTarget[],
   signInLabel: 'Sign in with Steam', // design spec §4.1
-  signedInLabel: 'Signed in', // design spec §4.1, until E4-03
+  // design spec §4.1: shown while no Steam persona is stored or
+  // `steam.profile` is off (E4-03 decision 14)
+  signedInLabel: 'Signed in',
   joinAnchor: '#join',
   joinLabel: 'Join the waitlist',
   verifyUrl: VERIFY_EXACT_URL, // copy rules §3, BG §2.5

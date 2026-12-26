@@ -8,7 +8,12 @@ import {
 import { getConfig, getP1AlertConfiguration } from '../config.ts';
 import { createOpenIdNonceRepository } from '../db/openid-nonce.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
-import { createSubscriberRepository } from '../db/subscriber.ts';
+import { isSteamAvatarHolder } from '../db/steam-avatar.ts';
+import {
+  createSubscriberRepository,
+  type SteamJoiningProfile,
+  type SteamProfileMember,
+} from '../db/subscriber.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { getFlagService } from '../flags/app-service.ts';
 import type { FlagService } from '../flags/types.ts';
@@ -18,7 +23,11 @@ import {
   type CarriedReferral,
 } from '../referral/capture.ts';
 import { createReferralService } from '../referral/service.ts';
-import { readSessionCookie, setSessionCookie } from '../session/cookie.ts';
+import {
+  clearSessionCookie,
+  readSessionCookie,
+  setSessionCookie,
+} from '../session/cookie.ts';
 import { createMemberSessionService } from '../session/index.ts';
 import { createAuthRateLimit } from '../session/rate-limit.ts';
 import { getSessionDatabase } from '../session/runtime.ts';
@@ -41,6 +50,11 @@ import {
   type SteamOpenIdProvider,
 } from './openid.ts';
 import { createSteamOpenIdOutage } from './outage.ts';
+import {
+  createSteamProfileProvider,
+  storeSteamAvatar,
+  type SteamProfileProvider,
+} from './profile.ts';
 import { createOpenIdState } from './state.ts';
 
 const failures = {
@@ -50,7 +64,15 @@ const failures = {
   paused: '/?join=error-paused',
 } as const;
 
+// E4-03: the joining gate's two outcomes that create no member.
+const gateLocations = {
+  noProfile: '/?join=steam-no-profile',
+  limited: '/?join=steam-limited',
+} as const;
+
 const referralFormField = z.string();
+// FOUNDER-INPUT P-027: the limited-account step's "continue" button.
+const limitedAckField = z.literal('yes');
 const browserForm = z
   .string()
   .regex(
@@ -89,6 +111,22 @@ const attributeFirstTouch: SteamReferralAttribution = (
     referral.method,
   );
 
+/**
+ * The joining gate and sign-in refresh (E4-03). Absent, sign-in never reads
+ * `steam.profile` and behaves as E4-02 left it.
+ */
+export interface SteamProfileGate {
+  readonly provider: SteamProfileProvider;
+  readonly refreshHours: number;
+  /** Receives each background refresh or avatar fetch; tests await them. */
+  readonly background?: (task: Promise<void>) => void;
+}
+
+type JoiningGate =
+  | { readonly kind: 'open'; readonly profile?: SteamJoiningProfile }
+  | { readonly kind: 'no-profile' }
+  | { readonly kind: 'limited' };
+
 interface SteamFlowOptions {
   readonly database: DatabasePool;
   readonly flags: Pick<FlagService, 'isEnabled'>;
@@ -101,6 +139,8 @@ interface SteamFlowOptions {
   readonly clock?: () => Date;
   /** Funnel events (E9-01); absent, the cookieless collector service. */
   readonly analytics?: Pick<AnalyticsService, 'track'>;
+  /** E4-03: the Steam profile gate, read only while `steam.profile` is on. */
+  readonly profile?: SteamProfileGate;
 }
 
 export function createSteamSignIn(options: SteamFlowOptions) {
@@ -140,6 +180,110 @@ export function createSteamSignIn(options: SteamFlowOptions) {
     return failures.failed;
   }
 
+  const profileGate = options.profile;
+
+  function background(task: () => Promise<void>) {
+    const run = task().catch(() => {
+      process.stderr.write(
+        JSON.stringify({ event: 'steam_profile_refresh_failed' }) + '\n',
+      );
+    });
+    if (profileGate?.background === undefined) void run;
+    else profileGate.background(run);
+  }
+
+  /**
+   * The joining gate for a SteamID64 with no member (decisions 1, 2, 4 and
+   * 6, VF-02). Both checks and the ban flags run at once, before any row is
+   * written. A failure of either check joins the member silently with
+   * `steam_limited = null`; only a readable answer can stop or hold them.
+   */
+  async function joiningGate(
+    profile: SteamProfileGate,
+    steamId64: string,
+    acknowledged: boolean,
+  ): Promise<JoiningGate> {
+    if (
+      (await createSubscriberRepository(options.database).findSteamMember(
+        steamId64,
+      )) !== null
+    )
+      return { kind: 'open' };
+    const [summary, bans, limited] = await Promise.all([
+      profile.provider.summary(steamId64),
+      profile.provider.bans(steamId64),
+      profile.provider.limited(steamId64),
+    ]);
+    const checkedAt = clock();
+    if (summary?.kind === 'no-profile') return { kind: 'no-profile' };
+    const result = summary === null ? null : limited;
+    if (result === true && !acknowledged) return { kind: 'limited' };
+    return {
+      kind: 'open',
+      profile: {
+        persona: summary?.persona ?? null,
+        avatarRef: summary?.avatarRef ?? null,
+        bans,
+        limited: result,
+        limitedAckAt: result === true ? checkedAt : null,
+        checkedAt,
+      },
+    };
+  }
+
+  /**
+   * After sign-in: a stale profile refreshes persona, avatar and ban flags
+   * only, with no XML call and never `steam_limited` (decision 9); a
+   * current member's avatar is stored once per hash (decision 10).
+   */
+  function afterSignIn(
+    profile: SteamProfileGate,
+    member: SteamProfileMember,
+    created: boolean,
+    now: Date,
+  ) {
+    const holder = isSteamAvatarHolder(member.status);
+    const checked = member.steam_checked_at;
+    const stale =
+      !created &&
+      (checked === null ||
+        now.getTime() - checked.getTime() >=
+          profile.refreshHours * 60 * 60 * 1_000);
+    if (stale) {
+      background(async () => {
+        const [summary, bans] = await Promise.all([
+          profile.provider.summary(member.steam_id64),
+          profile.provider.bans(member.steam_id64),
+        ]);
+        const fresh = summary?.kind === 'profile' ? summary : null;
+        await withTransaction(options.database, (connection) =>
+          createSubscriberRepository(connection).refreshSteamProfile(
+            member.id,
+            {
+              summary: fresh,
+              bans,
+              checkedAt: clock(),
+            },
+          ),
+        );
+        const hash = fresh?.avatarRef ?? member.steam_avatar_ref;
+        if (holder && hash !== null)
+          await storeSteamAvatar(
+            options.database,
+            profile.provider,
+            hash,
+            clock,
+          );
+      });
+      return;
+    }
+    const hash = member.steam_avatar_ref;
+    if (holder && hash !== null)
+      background(async () => {
+        await storeSteamAvatar(options.database, profile.provider, hash, clock);
+      });
+  }
+
   function unavailable(): string {
     process.stderr.write(
       JSON.stringify({ event: 'steam_sign_in_unavailable' }) + '\n',
@@ -173,13 +317,22 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           ? capture.verifyRef(field.data ?? null)
           : null;
         const referral = referralOn ? carriedReferral(form, accepted) : null;
-        await sessions.end(readSessionCookie(input.cookies));
+        // FOUNDER-INPUT P-027: "continue" from the limited-account step
+        // carries the SteamID64 of the session that saw it (decision 6).
+        const current = readSessionCookie(input.cookies);
+        const ack =
+          form !== null &&
+          limitedAckField.safeParse(form.get('steam_limited_ack')).success
+            ? ((await sessions.resolve(current, false))?.steamId64 ?? null)
+            : null;
+        await sessions.end(current);
         const token = newSessionToken();
         const signed = state.issue(
           accepted,
           referral,
           hashSessionToken(token),
           clock(),
+          ack,
         );
         const location = options.provider.start(signed);
         setSessionCookie(input.cookies, token, stateLifetimeMs / 1_000);
@@ -226,6 +379,21 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           finished.getTime() >= contents.exp
         )
           return failed();
+        // E4-03: with `steam.profile` on, a new SteamID64 passes the joining
+        // gate before anything is written; off, sign-in is as E4-02 left it.
+        const profile =
+          profileGate !== undefined &&
+          (await options.flags.isEnabled('steam.profile'))
+            ? profileGate
+            : undefined;
+        const gate: JoiningGate =
+          profile === undefined
+            ? { kind: 'open' }
+            : await joiningGate(
+                profile,
+                verified.steamId64,
+                contents.ack === verified.steamId64,
+              );
         const session = await withTransaction(
           options.database,
           async (connection) => {
@@ -235,11 +403,34 @@ export function createSteamSignIn(options: SteamFlowOptions) {
               verified.expiresAt,
             );
             if (!fresh) return null;
+            // Decision 7: no profile consumes the nonce only.
+            if (gate.kind === 'no-profile')
+              return { kind: 'no-profile' as const };
             const members = createSubscriberRepository(connection);
+            if (
+              gate.kind === 'limited' &&
+              (await members.findSteamMember(verified.steamId64, true)) === null
+            ) {
+              // FOUNDER-INPUT P-027: a limited new visitor waits as a session
+              // with no member, no pending row and no stored capture.
+              const waiting = await createMemberSessionService(
+                connection,
+                options.settings,
+                () => finished,
+              ).create(verified.steamId64);
+              return {
+                kind: 'session' as const,
+                ...waiting,
+                created: false,
+                member: null,
+                location: gateLocations.limited,
+              };
+            }
             const created = await members.createSteamMember(
               verified.steamId64,
               contents.capture,
               finished,
+              gate.kind === 'open' ? gate.profile : undefined,
             );
             const member = await members.findSteamMember(
               verified.steamId64,
@@ -274,8 +465,10 @@ export function createSteamSignIn(options: SteamFlowOptions) {
               () => finished,
             ).create(verified.steamId64);
             return {
+              kind: 'session' as const,
               ...session,
               created,
+              member,
               location:
                 member.status === 'signed_in' || member.status === 'pending'
                   ? '/'
@@ -284,7 +477,14 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           },
         );
         if (session === null) return failed();
+        if (session.kind === 'no-profile') {
+          // Decision 7: no session either; the pre-authentication cookie goes.
+          clearSessionCookie(input.cookies);
+          return gateLocations.noProfile;
+        }
         setSessionCookie(input.cookies, session.token, session.maxAgeSeconds);
+        if (profile !== undefined && session.member !== null)
+          afterSignIn(profile, session.member, session.created, finished);
         // E9-01: once per member session issued, after the transaction.
         void analytics
           .track('steam_signin_completed', { new_member: session.created })
@@ -307,6 +507,13 @@ export function getSteamSignIn() {
       config.nodeEnvironment === 'production'
         ? `https://${settings.site.canonicalHost}`
         : config.emailBaseUrl;
+    const alerts: AlertTransport = {
+      async send(alert) {
+        await createAlertWebhookTransport(getP1AlertConfiguration()).send(
+          alert,
+        );
+      },
+    };
     signIn = createSteamSignIn({
       database: getSessionDatabase(),
       flags: getFlagService(),
@@ -314,16 +521,33 @@ export function getSteamSignIn() {
       referralSecret: config.referralSigningSecret,
       ipPrefixPepper: config.ipPrefixPepper,
       settings: settings.session,
-      alerts: {
-        async send(alert) {
-          await createAlertWebhookTransport(getP1AlertConfiguration()).send(
-            alert,
-          );
-        },
+      alerts,
+      profile: {
+        provider: getSteamProfileProvider(alerts),
+        refreshHours: settings.steam.profileRefreshHours,
       },
     });
   }
   return signIn;
+}
+
+let profileProvider: SteamProfileProvider | undefined;
+
+/** The process's one provider, so the missing-key P2 is sent once. */
+export function getSteamProfileProvider(
+  alerts?: AlertTransport,
+): SteamProfileProvider {
+  profileProvider ??= createSteamProfileProvider({
+    key: getConfig().steamWebApiKey,
+    alerts: alerts ?? {
+      async send(alert) {
+        await createAlertWebhookTransport(getP1AlertConfiguration()).send(
+          alert,
+        );
+      },
+    },
+  });
+  return profileProvider;
 }
 
 export function steamRedirect(location: string): Response {

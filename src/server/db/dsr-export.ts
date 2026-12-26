@@ -11,6 +11,10 @@ export const subjectExportTables = {
   subscriber: 'id=$1',
   member_session:
     'steam_id64=(SELECT steam_id64 FROM subscriber WHERE id=$1::uuid)',
+  // E4-03 decision 17: the stored avatar whose hash the subject holds; the
+  // table has no member link. Erasure deletes it (decision 10).
+  steam_avatar:
+    'avatar_hash=(SELECT steam_avatar_ref FROM subscriber WHERE id=$1::uuid)',
   verification_token: 'subscriber_id=$1',
   referral_edge: 'referrer_id=$1 OR referred_id=$1',
   // E11.7-01: the member's code in the shared registry, and since E11.7-06

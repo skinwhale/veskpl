@@ -115,6 +115,7 @@ test('E1-12 validates and types the complete application environment', () => {
     port: 4321,
     resendApiKey: 'local-test-resend-key',
     resendWebhookSecret: validEnvironment.RESEND_WEBHOOK_SECRET,
+    steamWebApiKey: null,
     brevoWebhookToken: validEnvironment.BREVO_WEBHOOK_TOKEN,
     resendWebhookGapMinutes: 120,
     resendDomainAuthentication: {

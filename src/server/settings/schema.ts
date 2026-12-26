@@ -145,7 +145,10 @@ export const campaignSettingsSchema = z.strictObject({
     maxAgeDays: positiveInteger,
     idleDays: positiveInteger,
   }),
-  steam: z.strictObject({ profileRefreshHours: positiveInteger }),
+  steam: z.strictObject({
+    profileRefreshHours: positiveInteger,
+    recheckCooldownMinutes: positiveInteger,
+  }),
   verification: z.strictObject({ tokenHours: positiveInteger }),
   // The two sending domains stay distinct (E7-01): either may be empty, and
   // what depends on an empty one stays off.

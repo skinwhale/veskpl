@@ -8,11 +8,12 @@ import TextLink from '../components/text-link.astro';
 import NativeWidgets from '../components/landing/join-block-native-widgets.astro';
 import ResendForm from '../components/landing/join-block-resend-form.astro';
 import { landingCopy } from '../copy/landing.ts';
-import { joinCopy, signupFormCopy } from '../copy/join.ts';
+import { joinCopy, signupFormCopy, steamLimitHelpUrl } from '../copy/join.ts';
 import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from '../copy/security.ts';
 import { purposeLifetimeMs } from '../server/verification/service.ts';
 import { getConfig, getGiveawayEntryPeriodStart } from '../server/config.ts';
 import { giveawayEntriesOpen } from '../server/giveaway/member-entry.ts';
+import { getCampaignSettings } from '../server/settings/index.ts';
 
 interface Props {
   signedReferralCapture: string | null;
@@ -22,6 +23,7 @@ interface Props {
   readonly referralLink?: string | undefined;
   readonly state:
     | 'signed-out'
+    | 'steam-limited'
     | 'sign-in-paused'
     | 'email-paused'
     | 'signed-in-no-email'
@@ -81,6 +83,11 @@ const turnstileSiteKey = protectedForm
   ? getConfig().turnstileSiteKey
   : undefined;
 const expiryHours = purposeLifetimeMs.verify / 3_600_000;
+// E4-03 decision 2: the limited-account step names `contact.email` while
+// it is set.
+const contactEmail =
+  state === 'steam-limited' ? getCampaignSettings().contact.email : null;
+const limitedCopy = joinCopy.steamProfile.limited;
 ---
 
 <velskins-join-block
@@ -139,6 +146,68 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
           </details>
         )}
       </form>
+    )
+  }
+  {
+    /*
+      E4-03 decision 2: the limited-account step, before the e-mail step.
+      FOUNDER-INPUT P-027: the visitor waits as a session with no member.
+      "Continue" is a new Steam sign-in whose signed state carries the
+      acknowledgement; "Cancel" is the existing sign-out.
+    */
+  }
+  {
+    state === 'steam-limited' && (
+      <section
+        class="join-steam-limited"
+        aria-labelledby={`${prefix}-steam-limited-title`}
+        data-steam-limited
+      >
+        <h2 id={`${prefix}-steam-limited-title`}>{limitedCopy.heading}</h2>
+        <p>{limitedCopy.body}</p>
+        <p>
+          <TextLink href={steamLimitHelpUrl} arrow>
+            {limitedCopy.help}
+          </TextLink>
+        </p>
+        <p>{limitedCopy.eligibility}</p>
+        {contactEmail !== null && (
+          <p>
+            {limitedCopy.contact}{' '}
+            <TextLink href={`mailto:${contactEmail}`}>{contactEmail}</TextLink>
+            {limitedCopy.contactEnd}
+          </p>
+        )}
+        <div class="join-steam-limited__actions">
+          <form action="/auth/steam/start" method="post">
+            {signedReferralCapture !== null && (
+              <input
+                name="referral_capture"
+                type="hidden"
+                value={signedReferralCapture}
+              />
+            )}
+            <input name="steam_limited_ack" type="hidden" value="yes" />
+            <Button
+              id={`${prefix}-steam-continue`}
+              type="submit"
+              data-join-first
+            >
+              {limitedCopy.continue}
+            </Button>
+          </form>
+          {csrf !== undefined && (
+            <form action="/auth/sign-out" method="post">
+              <input name="csrf" type="hidden" value={csrf} />
+              <Button type="submit" variant="secondary">
+                {limitedCopy.cancel}
+              </Button>
+            </form>
+          )}
+        </div>
+        <p>{STEAM_API_KEY_WARNING}</p>
+        <p>{VERIFY_EXACT_URL}</p>
+      </section>
     )
   }
   {state === 'sign-in-paused' && <p role="status">{joinCopy.signInPaused}</p>}
@@ -634,6 +703,24 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
     and the alert-circle icon in --error. The edges are box shadows, as drawn,
     so forced-colours mode draws an outline in their place.
   */
+  /* E4-03: the limited-account step, in the block's column. */
+  velskins-join-block .join-steam-limited {
+    display: grid;
+    gap: var(--space-1-5);
+  }
+
+  velskins-join-block .join-steam-limited h2 {
+    margin: var(--space-0);
+    font-size: var(--step-3);
+    line-height: var(--leading-3);
+  }
+
+  velskins-join-block .join-steam-limited__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
   velskins-join-block .signup-notice {
     display: flex;
     gap: var(--space-1-5);

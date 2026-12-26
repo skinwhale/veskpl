@@ -1,5 +1,5 @@
 import { marketingOptInCopy, marketingOptInSixteenCopy } from './marketing.ts';
-import { signupFormCopy } from './join.ts';
+import { signupFormCopy, steamLimitHelpUrl } from './join.ts';
 
 export const memberStatusCopy = {
   // E5-14: the member page /me (design spec §5).
@@ -21,6 +21,28 @@ export const memberStatusCopy = {
     joinLink: 'Finish joining on the home page',
   },
   completedReferrals: 'Completed referrals',
+  // E4-03 decision 3: a limited member's notice and re-check, and the
+  // re-check's outcomes (decision 8). Never "unverified".
+  steam: {
+    heading: 'Not eligible for giveaways',
+    body: 'Steam lists this account as limited: a new account, or one that has not spent $5.00 USD in the Steam store.',
+    recheckBody:
+      'Once Steam lifts the limit, check your account again here and you become eligible at once.',
+    instructions: 'How to lift the limit on Steam',
+    instructionsUrl: steamLimitHelpUrl,
+    recheck: 'Check my account again',
+    lifted:
+      'Steam no longer lists this account as limited. You are now eligible for giveaways.',
+    stillLimited:
+      'Steam still lists this account as limited, so nothing has changed.',
+    failed:
+      'We could not reach Steam just now, so nothing has changed. Please try again later.',
+    cooldown:
+      'You checked a moment ago. Please wait a few minutes before checking again.',
+    notLimited: 'This account is not listed as limited.',
+    unavailable:
+      'Checking again is unavailable right now. Please try again later.',
+  },
   disqualified: {
     heading: 'Not taking part',
     body: 'After a review, this account no longer takes part in the waitlist, its referrals or its giveaways.',

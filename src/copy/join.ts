@@ -67,6 +67,10 @@ export const signupFormCopy = {
   barConfirmation: 'Check your inbox.',
 } as const;
 
+// E4-03 decision 2: Steam's page on lifting the limit.
+export const steamLimitHelpUrl =
+  'https://help.steampowered.com/faqs/view/71D3-35C2-AD96-AA3A';
+
 export const joinCopy = {
   steam: 'Sign in with Steam',
   submit: 'Send verification e-mail',
@@ -89,5 +93,24 @@ export const joinCopy = {
     'error-rate-limited': 'Too many attempts. Try again in a few minutes.',
     'error-challenge': 'We could not complete the security check. Try again.',
     'error-rejected': 'This e-mail address could not be accepted. Try again.',
+  },
+  // E4-03: the joining gate between Steam sign-in and the e-mail step.
+  steamProfile: {
+    // Decision 1: an account with no Steam Community profile cannot join.
+    noProfile:
+      'This Steam account has no Steam Community profile yet. Set one up on Steam, then sign in again.',
+    // Decision 2: a limited account may join after confirming. Never
+    // "unverified": the limit is about spending, not verification.
+    limited: {
+      heading: 'Steam lists this account as limited',
+      body: 'A limited account is a new account, or one that has not spent $5.00 USD in the Steam store.',
+      help: 'How to lift the limit on Steam',
+      eligibility:
+        'You can still join with this account, but you will not be eligible for giveaways.',
+      contact: 'If you think this is a mistake, e-mail',
+      contactEnd: '.',
+      continue: 'I understand, continue',
+      cancel: 'Cancel',
+    },
   },
 } as const;

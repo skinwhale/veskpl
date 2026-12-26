@@ -31,6 +31,13 @@
 | `disqualification_previous_status` |
 | `disqualified_by_flag_id` |
 | `created_at` `updated_at` |
+| `steam_persona` |
+| `steam_avatar_ref` |
+| `steam_bans` |
+| `steam_limited` |
+| `steam_limited_ack_at` |
+| `steam_checked_at` |
+| `steam_rechecked_at` |
 
 ---
 

@@ -42,9 +42,16 @@ const referralSchema = z.strictObject({
   method: z.enum(['link', 'code']),
 });
 
+// FOUNDER-INPUT P-027: a limited visitor's "continue" carries the SteamID64
+// of the session that saw the limited-account step. It counts only when the
+// returning SteamID64 is the same (E4-03 decision 6). A state without one has
+// no `ack` key.
+const ackSchema = z.string().regex(/^[0-9]{17}$/u);
+
 const stateSchema = z.strictObject({
   capture: captureSchema.nullable(),
   referral: referralSchema.optional(),
+  ack: ackSchema.optional(),
   bindingHash: z.string().regex(/^[0-9a-f]{64}$/u),
   iat: z.int(),
   exp: z.int(),
@@ -101,6 +108,7 @@ export function createOpenIdState(secret: string) {
       referral: CarriedReferral | null,
       bindingHash: Buffer,
       now: Date,
+      ack: string | null = null,
     ) {
       const iat = now.getTime();
       const packed = encryption.encrypt(
@@ -109,6 +117,7 @@ export function createOpenIdState(secret: string) {
           ...(referral === null
             ? {}
             : { referral: referralSchema.parse(referral) }),
+          ...(ack === null ? {} : { ack: ackSchema.parse(ack) }),
           bindingHash: bindingHash.toString('hex'),
           iat,
           exp: iat + stateLifetimeMs,

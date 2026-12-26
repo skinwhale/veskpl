@@ -52,6 +52,7 @@ const optionalKeys = [
   'SEED_TEST_CONFIG_PATH',
   'BREVO_API_KEY',
   'BREVO_LIST_ID',
+  'STEAM_WEB_API_KEY',
   'RESEND_WEBHOOK_GAP_MINUTES',
   'WEEKLY_SEND_UTC',
   'PARTNER_DIGEST_CADENCE',
@@ -145,6 +146,7 @@ export function validateConfig(
     partnerDigest: getPartnerDigestConfiguration(environment),
     emailQuota: getEmailQuotaConfiguration(environment),
     release: getRelease(environment),
+    steamWebApiKey: steamWebApiKey(environment),
   };
   return Object.freeze(config);
 }
@@ -204,6 +206,22 @@ function adminAuth(environment: NodeJS.ProcessEnv): AdminAuthConfiguration {
   }
 
   return Object.freeze({ credential, totpSecret });
+}
+
+/**
+ * Velskins' own Steam Web API key (E4-03 decision 11). Optional at boot:
+ * without it, every Steam profile check counts as failed. When set it must
+ * have the shape of a Steam Web API key; the value is never logged or echoed.
+ */
+function steamWebApiKey(environment: NodeJS.ProcessEnv): string | null {
+  const key = optionalValue(environment, 'STEAM_WEB_API_KEY');
+  if (key === undefined) return null;
+  if (!/^[0-9A-F]{32}$/u.test(key))
+    return invalid(
+      'STEAM_WEB_API_KEY',
+      'must be a 32-character uppercase hexadecimal Steam Web API key',
+    );
+  return key;
 }
 
 let cachedConfig: AppConfig | undefined;
@@ -920,6 +938,8 @@ export interface AppConfig {
   } | null;
   readonly partnerDigest: PartnerDigestConfiguration;
   readonly emailQuota: EmailQuotaConfiguration;
+  /** `STEAM_WEB_API_KEY`; absent, every Steam profile check fails (E4-03). */
+  readonly steamWebApiKey: string | null;
 }
 
 export interface ProviderQuotaConfiguration {

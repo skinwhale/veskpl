@@ -26,6 +26,9 @@ export const campaignFlagRegistry = Object.freeze({
   'waitlist.age_13': false,
   'comparison.enabled': false,
   'auth.steam': true,
+  // E4-03: persona, avatar and the limited-account check. Off, sign-in and
+  // joining are exactly as E4-02 left them (docs/features/README.md).
+  'steam.profile': false,
   'email.launch_announcement': false,
 } as const);
 
