@@ -54,7 +54,8 @@ Responses use English. A legacy submission field named `language` or the retired
 | `GET|POST /partners/apply` | CSRF + Turnstile (no sign-in) | Partner application (the PL-OQ-17 fields) | E4-06 |
 | `GET /partners/signup/{token}` | Token, then Steam sign-in | Links an approved partner's Steam account, once | E4-06 |
 | `GET|POST /partners/dashboard` | Session (partner) | Partner dashboard | E4-06 |
-| `GET /giveaway/rules`, `/giveaway/rules/{version}`, `/rules` | — | Published rules | E5-16 |
+| `GET /giveaway/rules`, `/giveaway/rules/{version}` | — | Published rules | E5-16 |
+| `GET /rules` | — | `302` to `/giveaway/rules` with an empty body and no `Set-Cookie` | E5-16 |
 | `GET|POST /giveaway/award` | Token | Winner task flow | E4-09 |
 | `POST /api/dsr/export`, `POST /api/dsr/delete` | Session + CSRF, or a mailbox link requested with Turnstile | A session acts on its Steam member alone, including data held before e-mail verification. An export includes member-specific resend counters only for the subject who used them. A mailbox link binds the confirmed Steam and e-mail-only records present at issuance. Redemption rechecks each bound record against the primary's address and skips those that are no longer live and verified. Pending addresses confer no mailbox access. Fulfilment purges the primary's own tokens and address. Purged export links receive `400 invalid_input`. A delete link that acts on no subject receives the ordinary `200` pending answer. The surviving owner can request a new link. | E4-02 |
 | `POST /api/webhooks/{provider}` | Provider signature | E-mail provider events | kept |

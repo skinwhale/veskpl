@@ -312,9 +312,8 @@ async function withMigratedSchema(run) {
   }
 }
 
-test('the modelled personal-data fields reconcile to policy rows with purpose, basis and retention', async () => {
+test('the modelled personal-data fields reconcile to the schema inventory', async () => {
   const model = await read('test/fixtures/legacy/privacy-model-inventory.txt');
-  const policy = await read('src/content/privacy.md');
   const modelSection = model
     .split('## `subscriber`\n', 2)[1]
     ?.split('\n---', 1)[0];
@@ -330,11 +329,6 @@ test('the modelled personal-data fields reconcile to policy rows with purpose, b
     'a model field was added or removed without reconciling the privacy policy',
   );
 
-  const processingSection = policy
-    .split('## What we use and why\n', 2)[1]
-    ?.split('\n## ', 1)[0];
-  assert.ok(processingSection);
-  const policyRows = tableRows(processingSection).slice(1);
   const inventory = {
     subscriber: Object.entries(subscriberPolicyCategory).reduce(
       (groups, [field, category]) => {
@@ -364,36 +358,12 @@ test('the modelled personal-data fields reconcile to policy rows with purpose, b
         schemaFields,
         `${table} has a collected field without a policy mapping`,
       );
-      for (const [category, fields] of Object.entries(categories)) {
-        const row = policyRows.find(([data]) => data.startsWith(category));
-        assert.ok(row, `${table}.${fields.join(', ')} has no policy row`);
-        assert.equal(
-          row.length,
-          4,
-          `${category} must have four policy columns`,
-        );
-        for (const [index, label] of [
-          [1, 'purpose'],
-          [2, 'basis'],
-          [3, 'retention'],
-        ]) {
-          assert.ok(
-            row[index],
-            `${table}.${fields.join(', ')} has no ${label}`,
-          );
-        }
-      }
     }
   });
 });
 
-test('the privacy notice publishes the Turnstile storage entries', async () => {
-  const policy = await read('src/content/privacy.md');
+test('the Turnstile storage contract remains limited to the protected form', async () => {
   const allowlist = JSON.parse(await read('scripts/ci/privacy-allowlist.json'));
-  const section = policy.split('## Cookie and storage inventory\n', 2)[1];
-  assert.ok(section, 'inventory heading is missing');
-  const entries = tableRows(section).slice(1);
-  assert.equal(entries.length, 1, 'the inventory must have one entry');
   assert.deepEqual(
     Object.keys(allowlist).filter((key) =>
       /storage|themePreference/iu.test(key),
@@ -403,33 +373,12 @@ test('the privacy notice publishes the Turnstile storage entries', async () => {
   const processorStorage = allowlist.thirdPartyRequests.find(
     (entry) => entry.host === 'challenges.cloudflare.com',
   )?.disclosureContract.processorStorage;
-  assert.equal(entries[0][0], `\`${processorStorage?.key}\``);
   assert.equal(processorStorage?.origin, 'https://challenges.cloudflare.com');
   assert.equal(processorStorage?.scope, 'active-protected-form');
-  assert.match(entries[0][1], /Cloudflare local storage/iu);
-  assert.match(entries[0][2], /secure a form/iu);
-});
-
-test('the policy states the separate marketing choice and winner-only location collection', async () => {
-  const policy = await read('src/content/privacy.md');
-  assert.match(
-    policy,
-    /Joining the waitlist and entering the giveaway use the contract basis/u,
-  );
-  assert.match(policy, /Marketing uses a separate, optional, unticked choice/u);
-  assert.match(
-    policy,
-    /Withdrawing marketing consent never removes your waitlist place or giveaway entries/u,
-  );
-  assert.match(
-    policy,
-    /provisional winner's country of residence at award time/u,
-  );
-  assert.match(policy, /do not collect a postal address/u);
 });
 
 test(
-  'legal pages use founder-approved final content at permanent URLs',
+  'legal shell and signup privacy checks at permanent URLs',
   { timeout: 150_000 },
   async () => {
     await ensureAppBuild();
@@ -466,34 +415,7 @@ test(
     const origin = `http://127.0.0.1:${app.port}`;
     try {
       for (const slug of ['terms', 'privacy']) {
-        const content = await read(`src/content/${slug}.md`);
         const html = await servedPageText(app.port, `/${slug}`);
-        assert.match(content, new RegExp(`^portTarget: /${slug}$`, 'mu'));
-        // Founder decision 2026-12-12: the pages are published as final
-        // wording, so neither carries a draft notice or calls itself a draft.
-        assert.doesNotMatch(content, /draft/iu);
-        assert.doesNotMatch(html, /Draft notice|draft (?:terms|privacy)/iu);
-        if (slug === 'privacy') {
-          // GDPR Article 13: recipients, transfers, the rights and the right
-          // to complain, served on the page itself.
-          for (const heading of [
-            'Who receives your data',
-            'International transfers',
-            'Your rights',
-          ])
-            assert.match(html, new RegExp(`<h2[^>]*>${heading}</h2>`, 'u'));
-          for (const statement of [
-            /standard contractual clauses/u,
-            /Data Privacy Framework/u,
-            /restrict how we use your data/u,
-            /object to any use based on our legitimate interest/u,
-            /machine-readable format/u,
-            /withdraw any consent at any time/u,
-            /complain to a data-protection authority/u,
-            /Information Commissioner(?:'|&#39;|&#x27;|’)s Office/u,
-          ])
-            assert.match(html, statement);
-        }
         assert.match(html, /<h1[^>]*>/u);
         const dataBlocks = [
           ...html.matchAll(
@@ -513,7 +435,6 @@ test(
           html.replace(dataBlocks[0][0], '').replace(emitter[0], ''),
           /<script\b|\.js(?:["?]|$)/iu,
         );
-        assert.doesNotMatch(content, /representative/iu);
       }
       const signupRoute = await read('src/pages/api/signup.ts');
       assert.match(signupRoute, /createSignupRoute/u);

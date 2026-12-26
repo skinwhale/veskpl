@@ -1,16 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import {
-  cp,
-  mkdtemp,
-  mkdir,
-  readFile,
-  readdir,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, readdir } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -23,9 +12,6 @@ import { collections } from '../src/content.config.ts';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const expectedTargets = new Map([
-  ['terms.md', '/terms'],
-  ['privacy.md', '/privacy'],
-  ['privacy-storage.md', '/privacy/storage'],
   ['VAL-GW-LAUNCH-20260925-r1.md', '/giveaway/rules'],
 ]);
 
@@ -61,131 +47,14 @@ async function assertPortTargets(directory) {
   return files;
 }
 
-async function withFixture(run) {
-  const root = await mkdtemp(join(tmpdir(), 'velskins-content-'));
-  try {
-    await mkdir(join(root, 'src', 'content'), { recursive: true });
-    await mkdir(join(root, 'src', 'pages'), { recursive: true });
-    await mkdir(join(root, 'config'));
-    await cp(
-      join(projectRoot, 'config', 'campaign.json'),
-      join(root, 'config', 'campaign.json'),
-    );
-    await mkdir(join(root, 'src', 'server', 'giveaway'), {
-      recursive: true,
-    });
-    await cp(
-      join(projectRoot, 'astro.config.mjs'),
-      join(root, 'astro.config.mjs'),
-    );
-    await cp(
-      join(projectRoot, 'src', 'content.config.ts'),
-      join(root, 'src', 'content.config.ts'),
-    );
-    await cp(
-      join(projectRoot, 'src', 'server', 'giveaway', 'rules.ts'),
-      join(root, 'src', 'server', 'giveaway', 'rules.ts'),
-    );
-    await symlink(
-      join(projectRoot, 'node_modules'),
-      join(root, 'node_modules'),
-    );
-    await writeFile(join(root, 'package.json'), '{"type":"module"}\n');
-    await writeFile(
-      join(root, 'src', 'pages', 'index.astro'),
-      "---\nimport { getCollection, render } from 'astro:content';\nexport const prerender = true;\nconst legal = await getCollection('legal');\nconst { Content: LegalContent } = await render(legal[0]);\n---\n<main><LegalContent /></main>\n",
-    );
-    await run(root);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
-
-function build(root) {
-  const result = spawnSync(
-    join(projectRoot, 'node_modules', '.bin', 'astro'),
-    ['build'],
-    {
-      cwd: root,
-      encoding: 'utf8',
-      env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
-      timeout: 60_000,
-    },
-  );
-  return { ...result, output: `${result.stdout}\n${result.stderr}` };
-}
-
 test('the port checklist is complete for every production content file', async () => {
   await assertPortTargets(join(projectRoot, 'src', 'content'));
 });
 
-test('content collection schemas require a port target in their own route set', () => {
-  assert.deepEqual(Object.keys(collections).sort(), ['giveawayRules', 'legal']);
-  for (const [collection, valid, invalid] of [
-    [collections.legal, '/privacy', '/verify'],
-  ]) {
-    const metadata =
-      collection === collections.legal
-        ? {}
-        : { title: 'Page title', description: 'Page description' };
-    assert.equal(
-      collection.schema.safeParse({ portTarget: valid, ...metadata }).success,
-      true,
-    );
-    assert.equal(
-      collection.schema.safeParse({ portTarget: invalid, ...metadata }).success,
-      false,
-    );
-    assert.equal(collection.schema.safeParse({}).success, false);
-  }
+test('the rules collection requires a port target in its route set', () => {
+  assert.deepEqual(Object.keys(collections).sort(), ['giveawayRules']);
+  assert.equal(collections.giveawayRules.schema.safeParse({}).success, false);
 });
-
-test(
-  'missing frontmatter fails the Astro build',
-  { timeout: 75_000 },
-  async () => {
-    await withFixture(async (root) => {
-      await writeFile(
-        join(root, 'src', 'content', 'terms.md'),
-        '---\n---\nLegal prose.\n',
-      );
-      const result = build(root);
-      assert.notEqual(result.status, 0, result.output);
-      assert.match(result.output, /terms\.md|terms/u);
-      assert.match(result.output, /portTarget/u);
-    });
-  },
-);
-
-test(
-  'valid legal content renders with no client JavaScript',
-  { timeout: 75_000 },
-  async () => {
-    await withFixture(async (root) => {
-      await writeFile(
-        join(root, 'src', 'content', 'terms.md'),
-        '---\nportTarget: /terms\n---\nLegal prose.\n',
-      );
-      const files = await assertPortTargets(join(root, 'src', 'content'));
-      assert.equal(files.length, 1);
-      const result = build(root);
-      assert.equal(result.status, 0, result.output);
-      const html = await readFile(
-        join(root, 'dist', 'client', 'index.html'),
-        'utf8',
-      );
-      assert.match(html, /Legal prose/u);
-      assert.doesNotMatch(html, /<script\b/iu);
-      const assets = await readdir(join(root, 'dist', 'client'), {
-        recursive: true,
-      });
-      assert.ok(
-        !assets.some((asset) => asset.endsWith('.js')),
-        `unexpected browser JavaScript: ${assets.join(', ')}`,
-      );
-    });
-  },
-);
 
 test('the inline-prose gate rejects a planted block and the source tree is clean', async () => {
   const hits = await findInlineProse(

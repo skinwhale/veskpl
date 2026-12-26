@@ -4,7 +4,7 @@ Status: **out of scope for this plan** (brief rule 8). Hosting provider choice, 
 
 ## What the code does
 
-- `/privacy` and `/terms` are **placeholder routes**: they render "This page will be published before the site opens." and nothing else (E5-16). The Valstara legal pages and `/privacy/storage` are removed. Until E5-16 replaces them, `/privacy` and `/privacy/storage` still serve the inherited texts in `src/content/`, whose cookie sentence names `__Host-velskins_session` (founder decision 2026-12-25, D-167 item 1).
+- `/privacy` and `/terms` are **placeholder routes**: they render "This page will be published before the site opens." in the site shell (E5-16). The inherited legal content has been removed, and `/privacy/storage` returns 404.
 - Giveaway 1 rules are published only as founder-supplied text (P-09, PL-OQ-06), as versioned content with a hash; `giveaway.open` stays off until then.
 - No age confirmation: PL-OQ-13 was answered on 2026-12-20 with no age question; Steam's own age requirement applies (E2-05, E4-07).
 - The data subject request routes (`/dsr`, export and erasure) are kept and extended to Steam data and sessions (E4-01, E4-02).

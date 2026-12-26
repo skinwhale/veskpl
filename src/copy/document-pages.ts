@@ -8,6 +8,15 @@ export const documentPagesCopy = {
     // E11.7-05: the partner programme page.
     partners: 'Partner programme',
   },
+  rules: {
+    version: 'Rules version',
+    hash: 'SHA-256',
+    published: 'Published',
+  },
+  verification: {
+    already: 'Your email address is already verified.',
+    expired: 'This verification link has expired.',
+  },
   contents: {
     heading: 'On this page',
     label: 'Contents',

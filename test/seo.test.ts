@@ -238,12 +238,7 @@ test('the branded 404 and 500 pages are built noindex and send no page view', as
 test('the published llms.txt summarizes only existing public routes', async () => {
   const llms = await readFile(join(root, 'public/llms.txt'), 'utf8');
   assert.match(llms, /^# Valstara\n/u);
-  for (const path of [
-    '/giveaway/rules',
-    '/terms',
-    '/privacy',
-    '/privacy/storage',
-  ]) {
+  for (const path of ['/giveaway/rules', '/terms', '/privacy']) {
     assert.ok(llms.includes(`https://valstara.com${path}`), path);
   }
   assert.doesNotMatch(llms, /https?:\/\/(?!valstara\.com)/u);
@@ -462,7 +457,6 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
       socialPageKind('/giveaway/rules/VAL-GW-LAUNCH-20261001-r1'),
       'rules',
     );
-    assert.equal(socialPageKind('/privacy/storage'), 'legal');
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }
@@ -618,8 +612,8 @@ test('the rendered-head check refuses a duplicate title and a missing typed fall
   assert.throws(
     () =>
       checkRenderedHead(
-        head('/privacy/storage', 'Storage', socialFallbackImageUrl('campaign')),
-        '/privacy/storage',
+        head('/privacy', 'Privacy', socialFallbackImageUrl('campaign')),
+        '/privacy',
         seen,
       ),
     /social card metadata is missing/u,

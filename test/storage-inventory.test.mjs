@@ -27,21 +27,7 @@ async function sourceFiles(directory = 'src') {
   return nested.flat();
 }
 
-function tableEntries(markdown) {
-  const lines = markdown
-    .split('\n')
-    .filter((line) => line.startsWith('| '))
-    .map((line) =>
-      line
-        .split('|')
-        .slice(1, -1)
-        .map((cell) => cell.trim()),
-    );
-  return lines.slice(2);
-}
-
-function reconcileInventory(inventory, allowlist, files) {
-  const entries = tableEntries(inventory);
+function reconcileInventory(allowlist, files) {
   const writes = files.flatMap(({ path, content }) =>
     [
       ...content.matchAll(/\b(?:localStorage|sessionStorage)\.setItem\s*\(/gu),
@@ -68,41 +54,23 @@ function reconcileInventory(inventory, allowlist, files) {
     area: 'local',
     scope: 'active-protected-form',
   });
-  assert.deepEqual(entries, [
-    [
-      `\`${processorStorage.key}\``,
-      'Cloudflare local storage',
-      'Helps secure a form when its Turnstile widget runs',
-    ],
-  ]);
   assert.deepEqual(writes, []);
 }
 
-test('the one-entry inventory reconciles with zero source writes and the Turnstile contract', async () => {
-  const inventory = await read('src/content/privacy-storage.md');
-  const privacy = await read('src/content/privacy.md');
+test('the Turnstile contract permits only its scoped storage and no source writes', async () => {
   const allowlist = JSON.parse(await read('scripts/ci/privacy-allowlist.json'));
-  reconcileInventory(inventory, allowlist, await sourceFiles());
-  assert.deepEqual(
-    tableEntries(privacy.split('## Cookie and storage inventory\n')[1]),
-    tableEntries(inventory),
-  );
-  assert.match(
-    privacy,
-    /\[full cookie and storage inventory\]\(\/privacy\/storage\)/u,
-  );
+  reconcileInventory(allowlist, await sourceFiles());
 });
 
-test('a planted second storage write fails the inventory reconciliation and the security-gate fixture', async () => {
+test('a planted second storage write fails the storage check with the security-gate fixture', async () => {
   const fixtures = JSON.parse(await read('test/fixtures/security/gates.json'));
   const fixture = fixtures['inventory-second-write'];
-  const inventory = await read('src/content/privacy-storage.md');
   const allowlist = JSON.parse(await read('scripts/ci/privacy-allowlist.json'));
   const files = await sourceFiles();
   assert.match(fixture.diagnostic, /cookie-storage/u);
   assert.throws(
     () =>
-      reconcileInventory(inventory, allowlist, [
+      reconcileInventory(allowlist, [
         ...files.filter((file) => file.path !== fixture.path),
         { path: fixture.path, content: fixture.content },
       ]),
@@ -111,7 +79,7 @@ test('a planted second storage write fails the inventory reconciliation and the 
 });
 
 test(
-  'the inventory page renders at its permanent route with plain no-banner reasoning',
+  'the privacy placeholder retains only the approved script and schema',
   { timeout: 120_000 },
   async (t) => {
     await ensureAppBuild({
@@ -140,15 +108,7 @@ test(
       label: 'Storage inventory',
     });
     t.after(dispose);
-    const html = await servedPageText(port, '/privacy/storage');
-    const privacyHtml = await servedPageText(port, '/privacy');
-    assert.match(
-      html,
-      /No non-essential information is stored on or accessed from your device/u,
-    );
-    assert.match(html, /three automated checks guard this/iu);
-    assert.match(html, /href="\/privacy"/u);
-    assert.match(privacyHtml, /href="\/privacy\/storage"/u);
+    const html = await servedPageText(port, '/privacy');
     const dataBlocks = [
       ...html.matchAll(
         /<script type="application\/ld\+json">([\s\S]*?)<\/script>/gu,
@@ -159,7 +119,7 @@ test(
     const emitter = html.match(
       /<script defer src="\/page-view\.js" data-website-id="[a-f0-9-]{36}"><\/script>/u,
     );
-    assert.ok(emitter, 'the inventory page needs the approved emitter');
+    assert.ok(emitter, 'the privacy page needs the approved emitter');
     assert.doesNotMatch(
       html.replace(dataBlocks[0][0], '').replace(emitter[0], ''),
       /<script\b|\.js(?:["?]|$)/iu,

@@ -1,4 +1,5 @@
 ---
+import { documentPagesCopy } from '../copy/document-pages.ts';
 import { verificationCopy } from '../copy/verification.ts';
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
@@ -157,7 +158,9 @@ const showConfirmation = !submitted && token !== '';
                 data-enter="shift"
                 style="--enter-index: 1"
               >
-                {verificationCopy.complete}
+                {completion.outcome === 'already'
+                  ? documentPagesCopy.verification.already
+                  : verificationCopy.complete}
               </h1>
               <p
                 class="verification-hero__line"
@@ -268,7 +271,11 @@ const showConfirmation = !submitted && token !== '';
             >
               <div class="verification-notice verification-notice--info verification-invalid__notice">
                 <Icon name="info" size="base" />
-                <p>{verificationCopy.invalid}</p>
+                <p>
+                  {completion.outcome === 'expired'
+                    ? documentPagesCopy.verification.expired
+                    : verificationCopy.invalid}
+                </p>
               </div>
               <h1 class="verification-display" id="verification-title">
                 {verificationCopy.invalidHeading}

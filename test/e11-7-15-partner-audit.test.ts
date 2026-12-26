@@ -72,26 +72,7 @@ async function rows<Row extends Record<string, unknown>>(
   return fixture.owner.list<Row>({ text, values }, 10_000);
 }
 
-function tableEntries(markdown: string): string[][] {
-  return markdown
-    .split('\n')
-    .filter((line) => line.startsWith('| '))
-    .map((line) =>
-      line
-        .split('|')
-        .slice(1, -1)
-        .map((cell) => cell.trim()),
-    )
-    .slice(2);
-}
-
-test('the storage inventory has one entry, and the islands are three', async () => {
-  // The published inventory, which /privacy and /privacy/storage render.
-  const inventory = tableEntries(await read('src/content/privacy-storage.md'));
-  assert.deepEqual(
-    inventory.map((entry) => entry[0]),
-    ['`cf.turnstile.u`'],
-  );
+test('the islands are three', async () => {
   // The three islands.
   const islands = (await readdir(new URL('../src/islands/', import.meta.url)))
     .filter((name) => name.endsWith('.astro'))
