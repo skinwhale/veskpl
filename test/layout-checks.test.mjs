@@ -593,7 +593,7 @@ test('a failed capture names its state, width, theme, full-page flag and page he
   const output = await mkdtemp(join(tmpdir(), 'valstara-contact-sheet-'));
   const [width] = designWidths;
   const [theme] = designThemes;
-  const capture = (state, fault, fullPage) =>
+  const capture = (state, fault, fullPage, browserLog) =>
     captureContactSheet({
       origin,
       entries: [
@@ -609,6 +609,7 @@ test('a failed capture names its state, width, theme, full-page flag and page he
       ],
       output,
       browserEndpoint,
+      ...(browserLog === undefined ? {} : { browserLog }),
     });
   try {
     const unableToCapture = new Error(
@@ -644,6 +645,30 @@ test('a failed capture names its state, width, theme, full-page flag and page he
     assert.equal(
       unanswered.message,
       `Screenshot of capture-fault-unanswered at ${width}px in the ${theme} theme failed (fullPage: false, page scroll height: unknown): ${stillUnable.message}`,
+    );
+
+    // A caller that supplies the browser's log gets it under "Browser log:",
+    // with Chromium's error still the cause (founder decision D-205,
+    // 2026-12-26, G3-3-B3).
+    const browserLogTail = [
+      'pw:browser <launching> chromium',
+      'pw:browser [pid=42][err] a line from the browser',
+    ];
+    const logged = await capture(
+      'capture-fault-logged',
+      () => {
+        throw unableToCapture;
+      },
+      undefined,
+      () => browserLogTail.join('\n'),
+    ).then(
+      () => assert.fail('the capture failure is thrown'),
+      (error) => error,
+    );
+    assert.equal(logged.cause, unableToCapture);
+    assert.equal(
+      logged.message,
+      `Screenshot of capture-fault-logged at ${width}px in the ${theme} theme failed (fullPage: true, page scroll height: ${pageHeight}px): ${unableToCapture.message}\nBrowser log:\n${browserLogTail.join('\n')}`,
     );
   } finally {
     fixture.close();

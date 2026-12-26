@@ -23,7 +23,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { chromium } from 'playwright';
-import { Pool } from 'pg';
 
 import { signupCopy, signupFormCopy } from '../../src/copy/join.ts';
 import { documentPagesCopy } from '../../src/copy/document-pages.ts';
@@ -33,6 +32,7 @@ import { createPool } from '../../src/server/db/pool.ts';
 import { campaignFlagRegistry } from '../../src/server/flags/registry.ts';
 import { flagCacheTtlMilliseconds } from '../../src/server/flags/service.ts';
 import { deriveEmailToken } from '../../src/server/verification/token-derivation.ts';
+import { testPool } from '../../test/helpers/pg-pool.ts';
 import { seedSteamSession } from '../../test/helpers/steam-member-fixture.ts';
 import {
   publishedPort,
@@ -1088,9 +1088,12 @@ async function createFixture() {
   const appUrl = new URL(fixtureUrl);
   appUrl.username = 'velskins_app';
   appUrl.password = appPassword;
-  const admin = new Pool({ connectionString: adminUrl.toString() });
+  // Through testPool, which listens for the pools' errors: dispose()
+  // terminates the fixture database's backends while a closing client may
+  // still hold one (G3-3-I1, docs/testing/strategy.md#rules).
+  const admin = testPool({ connectionString: adminUrl.toString() });
   await admin.query(`CREATE DATABASE "${name}"`);
-  const database = new Pool({ connectionString: fixtureUrl.toString() });
+  const database = testPool({ connectionString: fixtureUrl.toString() });
   const dispose = async () => {
     await database.end();
     try {
@@ -1706,7 +1709,7 @@ async function captureEmails(endpoint, directory, selected) {
   });
   // On a reserved port, below the ephemeral range and on WSL also free on the
   // Windows side, because the browser container reaches it through
-  // host.docker.internal (docs/testing/strategy.md#c-the-browser-container-cannot-reach-the-app).
+  // host.docker.internal (docs/testing/strategy.md#the-browser-container-cannot-reach-the-app).
   server.listen(await reserveListenPort(), '0.0.0.0');
   await once(server, 'listening');
   const origin = `http://host.docker.internal:${server.address().port}`;

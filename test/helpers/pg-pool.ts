@@ -8,7 +8,8 @@ import { Pool, type PoolConfig } from 'pg';
 // a pool with no listener turns it into an uncaught exception that fails the
 // file. Query errors still reject their own promises, so the listener hides
 // nothing a test asserts on. test/test-pool.test.mjs fails on any raw Pool
-// opened in test/ any other way.
+// opened in test/ any other way, and on any Pool in scripts/ opened other
+// than through this or createPool (src/server/db/pool.ts) (G3-3-I1).
 export function testPool(config: PoolConfig): Pool {
   const pool = new Pool(config);
   pool.on('error', () => undefined);

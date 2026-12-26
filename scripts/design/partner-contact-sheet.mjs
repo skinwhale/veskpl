@@ -130,7 +130,7 @@ async function captureEmails(endpoint, directory, emails) {
     }
   });
   // A reserved port the browser container reaches through
-  // host.docker.internal (docs/testing/strategy.md#c-the-browser-container-cannot-reach-the-app).
+  // host.docker.internal (docs/testing/strategy.md#the-browser-container-cannot-reach-the-app).
   server.listen(await reserveListenPort(), '0.0.0.0');
   await once(server, 'listening');
   const origin = `http://host.docker.internal:${server.address().port}`;

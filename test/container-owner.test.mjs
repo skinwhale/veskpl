@@ -14,7 +14,7 @@ import {
 // E11.6-11a (founder decision D-035 Q1, 2026-11-20): containers a killed run
 // leaves behind are removed by owner label. This is leak hygiene, not the fix
 // for "refused 300 connection attempts", whose cause is not proven
-// (docs/testing/strategy.md#a-refused-300-connection-attempts).
+// (docs/testing/strategy.md#refused-300-connection-attempts).
 
 const executeFile = promisify(execFile);
 // The browser suites' own pinned image, so this test pulls nothing new. The

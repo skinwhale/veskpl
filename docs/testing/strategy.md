@@ -41,19 +41,32 @@ Unit (pure logic, injected clock) · module contract (a module through its `inde
 - Steam is never called from a test: the OpenID and profile providers are replaced by local fakes that speak the protocol recorded in VF-01 and VF-02.
 - Fixtures are explicit; generated fixtures are seeded. SteamID64s in fixtures are fake 17-digit strings starting `7656119`, never a real account.
 - Top-level test files run serially (shared cluster roles).
-- A test opens a raw pg Pool only through `testPool` (`test/helpers/pg-pool.ts`), which listens for the pool's errors, so a teardown that terminates its database's backends cannot crash the file. `test/test-pool.test.mjs` fails on any raw Pool in `test/` opened another way.
+- A test opens a raw pg Pool only through `testPool` (`test/helpers/pg-pool.ts`), which listens for the pool's errors, so a teardown that terminates its database's backends cannot crash the file. `test/test-pool.test.mjs` fails on any raw Pool in `test/` opened another way, and on any pg Pool in `scripts/` not opened through `testPool` or `createPool` (`src/server/db/pool.ts`), which attaches the same listener. A script may still drive a `pg.Client` of its own.
 - A flake is a finding; quarantine needs a ticket.
 
 ## Unable to capture screenshot
 
 Chromium can answer a Playwright `page.screenshot` with `Protocol error (Page.captureScreenshot): Unable to capture screenshot`. The error is Chromium's own: the frame it copied for the capture came back empty.
 
-**Handling** (founder decision D-035 Q2, 2026-11-20, from E11.6-11a): the contact-sheet harness (`scripts/design/contact-sheet.mjs`) throws it again as an error that names the state, the width, the theme, the full-page flag and the page's scroll height, with Chromium's error as its `cause` (`test/layout-checks.test.mjs`). It is never retried and never skipped. A failed capture fails its test, and, as with any flake, it is a finding.
+**Handling** (founder decision D-035 Q2, 2026-11-20, from E11.6-11a): the contact-sheet harness (`scripts/design/contact-sheet.mjs`) throws it again as an error that names the state, the width, the theme, the full-page flag and the page's scroll height, with Chromium's error as its `cause` (`test/layout-checks.test.mjs`). A caller may pass a `browserLog` function, whose output the error then carries under `Browser log:`; `test/member-leaderboard-redesign.test.mjs` passes the last 200 lines of its browser container's stderr, which hold Chromium's own stderr because the container puts the wrapper `test/helpers/chromium-stderr-wrapper.sh` in place of the image's Chromium executable and the wrapper copies Chromium's stderr there, since Playwright's `run-server` itself passes no browser log lines, whatever `DEBUG=pw:browser` says (founder decisions D-205 and D-206, 2026-12-26). It is never retried and never skipped. A failed capture fails its test, and, as with any flake, it is a finding.
 
 **Recorded occurrences:**
 
 - 2026-11-19, CI (E11.6-11a): the log named neither the state nor the page size, which led to founder decision D-035 Q2.
 - 2026-12-26, the dispatched full run on `main` at `ff93d72` (run 51934697496): `me-signed-out` at 1920px in the light theme, full page, scroll height 1029px, in `test/member-leaderboard-redesign.test.mjs`. The same tree passed in PR run 51933191788. The cause is not established (QA gate 3, run 3, G3-3-B2).
+- 2026-12-26, the dispatched full run on `main` at `d1ce249` (run 51943521083): `me-signed-out` at 1280px in the dark theme, full page, scroll height 1027px, in `test/member-leaderboard-redesign.test.mjs`. This was the second consecutive full run on `main` to fail on this state. The state's page height does not change when the viewport grows to the full-page height: measured at every design width in both themes, it stays at the 900px viewport's scroll height. On the development machine, 1,600 full-page captures of the state, 4,800 with the sheet's other two states, and six runs of the suite under full CPU load all succeeded. The cause is not established (QA gate 3, run 3, G3-3-B3).
+
+## Refused 300 connection attempts
+
+A browser suite starts the pinned Playwright container and connects to the port Docker published for it. `publishedPort` (`test/helpers/listen-port.mjs`) waits until that port accepts a connection, checking every 100ms, and after 300 refusals throws `<container>:<port> published on 127.0.0.1:<port> refused 300 connection attempts.` The wait exists because a server inside the container can report that it is listening before Docker's host-side forward is ready (seen 2026-10-24 as `ECONNREFUSED` from a Playwright browser server).
+
+**Handling** (founder decision D-035 Q1, 2026-11-20, from E11.6-11a): the cause of a run that refuses all 300 attempts is not proven. Every per-process container a test or script starts carries its owner in labels, and the next start of any labelled container removes the ones whose owner is gone (`test/helpers/container-owner.mjs`, `test/container-owner.test.mjs`). That is leak hygiene, not the fix for this failure. A refused run fails its test, and, as with any flake, it is a finding.
+
+## The browser container cannot reach the app
+
+The browser container opens the app, or a fixture server, at `host.docker.internal`, so the server listens on `0.0.0.0` on a port `reserveListenPort` (`test/helpers/listen-port.mjs`) chose. The port lies below the kernel's ephemeral range, which any socket a test opens can take at any moment, and is never one of the Fetch standard's blocked ports, which Node's `fetch` refuses outright.
+
+On a WSL host with Docker Desktop, `host.docker.internal` is the Windows host, and WSL relays each WSL listener to Windows localhost. A port that is free in WSL but reserved by Windows (an excluded port range, which Windows re-draws at each boot) or already held by a Windows process cannot be relayed. Measured 2026-11-20: a server on a reserved port was refused from the container, and one on a port a Windows process held reached that process instead and hung. On WSL the reservation therefore also skips every port Windows has reserved or listens on, and fails loudly when it cannot read them (`windowsPortView`, `test/listen-port.test.mjs`).
 
 ## What a reviewer may require
 
