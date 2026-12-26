@@ -181,7 +181,14 @@ async function fixture() {
 // to its stderr, and the last 200 lines are kept, in memory only, for the
 // error of a failed contact-sheet capture (founder decision D-205,
 // 2026-12-26, G3-3-B3; docs/testing/strategy.md#unable-to-capture-screenshot).
+// run-server itself passes no browser log lines, so the container first puts
+// test/helpers/chromium-stderr-wrapper.sh in place of the image's Chromium
+// executable; the wrapper copies Chromium's stderr to the container's stderr
+// and writes browserWrapperStart there first (founder decision D-206).
 const browserLogLines = 200;
+const browserExecutable =
+  '/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell';
+const browserWrapperStart = 'velskins-chromium-stderr-wrapper: start';
 
 async function startBrowser() {
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -205,6 +212,12 @@ async function startBrowser() {
       '--workdir',
       '/work',
       browserImage,
+      'sh',
+      '-c',
+      'set -e; mv "$0" "$0.real"; ' +
+        'cp /work/test/helpers/chromium-stderr-wrapper.sh "$0"; ' +
+        'chmod 755 "$0"; exec "$@"',
+      browserExecutable,
       '/work/node_modules/.bin/playwright',
       'run-server',
       '--host',
@@ -344,6 +357,19 @@ test('the member page and the leaderboard render every state from their sources,
       }),
     });
     remote = await startBrowser();
+    // The wrapper's start line reaches this process through `docker run`'s
+    // stderr stream, which may trail the connection by a moment.
+    for (
+      let attempt = 0;
+      attempt < 40 && !remote.browserLog().includes(browserWrapperStart);
+      attempt += 1
+    ) {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 250));
+    }
+    assert.ok(
+      remote.browserLog().includes(browserWrapperStart),
+      'the browser log holds the Chromium wrapper start line',
+    );
     const origin = 'http://host.docker.internal:' + app.port;
     const hostOrigin = 'http://127.0.0.1:' + app.port;
     assert.deepEqual(enforcedPages, [
