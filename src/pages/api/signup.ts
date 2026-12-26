@@ -213,7 +213,6 @@ const signupBody = z.object({
 const ageFields = ['age_policy', 'giveaway_opt_in'] as const;
 
 function validateBody(formData: FormData): ValidBody | null {
-  if (ageFields.some((field) => formData.has(field))) return null;
   const body = signupBody.safeParse({
     email: formData.get('email'),
     marketingOptInVersion: formData.get('marketing_opt_in'),
@@ -381,6 +380,10 @@ export function createSignupRoute(
       const existing = existingSignup(
         await dependencies.findMember(session.steamId64),
       );
+      if (existing?.kind === 'session_required')
+        return rejected('session_required');
+      if (ageFields.some((field) => formData.has(field)))
+        return rejected('invalid_input');
       if (existing !== null) return accepted(existing);
     } catch (error) {
       return dependencyRejection(error);

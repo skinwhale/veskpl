@@ -138,10 +138,22 @@ test('signup accepts a submission with no age field and refuses one that sends i
     { age_policy: '' },
     { giveaway_opt_in: 'yes' },
     { age_policy: '13_plus', giveaway_opt_in: 'yes' },
+  ];
+  const pending = await member(f.owner, plain.steamId64);
+  for (const fields of ageSubmissions) {
+    assert.deepEqual(
+      await handler.post({ email: 'aged@example.test', ...fields }, plain),
+      invalidInput,
+      JSON.stringify(fields),
+    );
+  }
+  assert.deepEqual(await member(f.owner, plain.steamId64), pending);
+
+  for (const fields of [
+    ...ageSubmissions,
     // The copied 16+ marketing wording is no longer offered or accepted.
     { marketing_opt_in: 'v2' },
-  ];
-  for (const fields of ageSubmissions) {
+  ]) {
     const session = await handler.signIn();
     assert.deepEqual(
       await handler.post({ email: 'aged@example.test', ...fields }, session),
