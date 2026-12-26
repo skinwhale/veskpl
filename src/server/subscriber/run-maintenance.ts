@@ -82,6 +82,7 @@ import {
 import { createWeeklyCampaignJob } from '../email/weekly-campaign.ts';
 import { createWeeklyNoteService } from '../email/weekly-note.ts';
 import { createEmailQueue } from '../email/queue.ts';
+import { createLaunchAnnouncementLapseAlert } from '../email/launch-announcement.ts';
 import { createEmailQuotaService } from '../email/quota.ts';
 import { createRecordedPurgeJob } from './purge-run.ts';
 
@@ -292,6 +293,11 @@ const scheduler = createReferralAttributionMaintenanceScheduler(
         isEnabled: () => broadcastFlags.isEnabled('email.weekly_note'),
       }),
     }),
+    launchAnnouncementLapse: createLaunchAnnouncementLapseAlert(
+      database,
+      alerts,
+      clock,
+    ),
     partnerDigest: createPartnerDigestJob({
       database,
       flags: broadcastFlags,

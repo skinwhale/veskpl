@@ -7,6 +7,7 @@ import {
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import type { FlagService } from '../flags/types.ts';
+import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 import type { QueueEmailInput, TemplateRenderer } from './service.ts';
@@ -37,6 +38,19 @@ export interface LaunchAnnouncementDependencies {
   readonly tokenSecret: string;
   /** `site.marketplaceUrl`, read when the command runs. */
   readonly marketplaceUrl: () => string | null;
+  /**
+   * Records the operator's audit row once the gates pass and before the first
+   * row is queued, so a run that stops partway is still audited (G3-1-I2).
+   */
+  readonly recordRun: () => Promise<void>;
+  /**
+   * Records the closing audit row with the run's counts, once, after the loop
+   * ends without error; a run that throws leaves only the first row (D-201).
+   */
+  readonly recordCompleted: (counts: {
+    readonly scanned: number;
+    readonly queued: number;
+  }) => Promise<void>;
 }
 
 /**
@@ -66,6 +80,7 @@ export function createLaunchAnnouncementSend(
         return { refused: 'broadcast_off' };
       if (dependencies.marketplaceUrl() === null)
         return { refused: 'marketplace_url_missing' };
+      await dependencies.recordRun();
       let afterId: string | null = null;
       let scanned = 0;
       let queued = 0;
@@ -117,7 +132,48 @@ export function createLaunchAnnouncementSend(
         if (batch.length < limit) break;
         afterId = batch.at(-1)!.id;
       }
+      await dependencies.recordCompleted({ scanned, queued });
       return { refused: null, scanned, queued };
+    },
+  };
+}
+
+/**
+ * GATE-3 (D-199 item 1, G3-1-I1): a lapsed launch row stays dropped (P-023);
+ * maintenance claims the lapsed rows that have not alerted and raises one P2
+ * for them, as the Steam outage P2 claims its alert. A failed alert releases
+ * its claim, so the next run raises it again. The alert carries counts and a
+ * time only. Nothing here re-sends or re-queues a lapsed row.
+ */
+export function createLaunchAnnouncementLapseAlert(
+  database: DatabaseConnection,
+  alerts: AlertTransport,
+  clock: () => Date,
+) {
+  const rows = createLaunchAnnouncementRepository(database);
+  return {
+    async run(limit: number): Promise<{ readonly alerted: number }> {
+      const at = clock();
+      const claimed = await rows.claimLapsed(at, limit);
+      if (claimed === 0) return { alerted: 0 };
+      try {
+        await alerts.send({
+          severity: 'P2',
+          event: 'launch_announcement_lapsed',
+          occurredAt: at,
+          detail: {
+            newly_lapsed: claimed,
+            lapsed_total: await rows.lapsedCount(),
+          },
+        });
+      } catch {
+        await rows.releaseLapsed(at);
+        process.stderr.write(
+          `${JSON.stringify({ event: 'launch_announcement_lapse_alert_failed', severity: 'P2' })}\n`,
+        );
+        return { alerted: 0 };
+      }
+      return { alerted: claimed };
     },
   };
 }

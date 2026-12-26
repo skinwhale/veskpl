@@ -411,6 +411,92 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
   }
 });
 
+// GATE-3 run 1, finding G3-1-T3: the scan above sees /me with
+// member.dashboard off. With the flag on, /me's leave confirmation and its
+// no-e-mail and pending states are scanned too (E5-14, design spec §5).
+test('/me passes WCAG 2.2 AA in its leave-confirm, no-e-mail and pending states with member.dashboard on, in both themes', async (t) => {
+  const database = createPool(databaseFixture.applicationUrl);
+  const owner = databaseFixture.database;
+  const now = new Date();
+  const verified = { id: randomUUID(), steam_id64: '76561198000913001' };
+  await owner.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised,
+      email_domain, verified_at, referral_code)
+    VALUES ($1, $2, 'verified', $3, $3, 'example.test', $4, 'AMEV23456789')`,
+    [verified.id, verified.steam_id64, 'me-verified@example.test', now],
+  );
+  const pending = { id: randomUUID(), steam_id64: '76561198000913002' };
+  await owner.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised,
+      email_domain, email_submitted_at)
+    VALUES ($1, $2, 'pending', $3, $3, 'example.test', $4)`,
+    [pending.id, pending.steam_id64, 'me-pending@example.test', now],
+  );
+  const noEmail = await seedSteamMember(database, now);
+  const states = [
+    ['/me?leave=confirm', verified, 'leave-confirm'],
+    ['/me', noEmail, 'signed-in-no-email'],
+    ['/me', pending, 'email-pending'],
+  ];
+  const sessions = new Map();
+  for (const [, member] of states)
+    sessions.set(
+      member.id,
+      (await seedSteamSession(database, member.steam_id64)).cookie,
+    );
+  await database.close();
+  const stateOf = async (path, cookie) =>
+    /data-me-state="([a-z-]+)"/u.exec(
+      await (
+        await globalThis.fetch(`${hostOrigin}${path}`, {
+          headers: { Cookie: cookie },
+        })
+      ).text(),
+    )?.[1];
+  // The flag service caches for a few seconds: wait for each change to show.
+  const setDashboard = async (enabled, expected) => {
+    await owner.query(
+      `INSERT INTO campaign_flag (key, enabled, updated_by)
+        VALUES ('member.dashboard', $1, 'test:accessibility')
+        ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled`,
+      [enabled],
+    );
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if ((await stateOf('/me', sessions.get(noEmail.id))) === expected) return;
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 100));
+    }
+    assert.fail(`/me did not reach ${expected}`);
+  };
+  t.after(() => setDashboard(false, 'unavailable'));
+  await setDashboard(true, 'signed-in-no-email');
+
+  for (const [path, member, state] of states) {
+    for (const colorScheme of themes) {
+      const context = await browser.newContext({ colorScheme });
+      const page = await context.newPage();
+      await stubTurnstileScript(page);
+      await attachPageSession(
+        page,
+        browserOrigin,
+        hostOrigin,
+        sessions.get(member.id),
+      );
+      await page.goto(`${browserOrigin}${path}`, { waitUntil: 'load' });
+      assert.equal(
+        await page.locator('[data-me-state]').getAttribute('data-me-state'),
+        state,
+      );
+      const violations = await axeViolations(page);
+      assert.deepEqual(
+        violations,
+        [],
+        `axe found WCAG 2.2 AA violations on ${path} (${state}) in ${colorScheme}: ${JSON.stringify(violations)}`,
+      );
+      await context.close();
+    }
+  }
+});
+
 test('the authenticated partner dashboard and recovery form pass WCAG 2.2 AA in both themes', async () => {
   for (const colorScheme of themes) {
     const context = await browser.newContext({

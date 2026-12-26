@@ -216,6 +216,7 @@ const relatedPolicyFields = {
       'updated_at',
       'accepted_at',
       'gap_alerted_at',
+      'lapse_alerted_at',
       'submission_started_at',
       'submission_sha256',
     ],

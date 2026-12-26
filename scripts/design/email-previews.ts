@@ -65,6 +65,12 @@ export function previewMarketplaceUrl(): string {
   );
 }
 
+// D-198 item 1: the previews' site origin is the canonical host from the
+// validated settings, read when called.
+export function previewSiteOrigin(): string {
+  return `https://${getCampaignSettings().site.canonicalHost}`;
+}
+
 /** Every registered template, keyed by its queue identifier. */
 export function emailPreviewRenderers(
   baseUrl: string,
@@ -199,7 +205,7 @@ if (
     flag < 0 ? '.design-contact-sheets/email-html' : process.argv[flag + 1],
   );
   await mkdir(output, { recursive: true });
-  const previews = await renderEmailPreviews('https://valstara.com');
+  const previews = await renderEmailPreviews(previewSiteOrigin());
   for (const { template, message } of previews) {
     if (message.html === undefined)
       throw new Error(`${template} has no HTML part.`);

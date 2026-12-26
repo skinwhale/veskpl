@@ -2,6 +2,7 @@ import { normalPagePath } from '../http/page-path.ts';
 import { campaignFlagRegistry } from '../flags/registry.ts';
 import type { Flag } from '../flags/types.ts';
 import {
+  forwardedCaptureInputs,
   referralPrefill,
   type ReferralCaptureService,
 } from '../referral/capture.ts';
@@ -20,7 +21,9 @@ import { landingFlagGeneration } from './landing.ts';
  * route, whether the page carries a signed field, whether the URL has a `ref`
  * parameter (which decides the landing's Cache-Control), and the flag
  * generation, plus the UTC day on the landing when comparison is on. It
- * never grows with distinct referral codes.
+ * never grows with distinct referral codes: the referral and campaign fields
+ * the landing forms carry are bound per request, as the signed field and the
+ * prefill are (pre-PR finding R1-B1).
  */
 
 /** What a cacheable page reports about its own render, through locals. */
@@ -45,6 +48,11 @@ interface CachedRender {
    */
   readonly parts: readonly string[];
   readonly hasPrefill: boolean;
+  /**
+   * The landing was rendered for a request whose forms carry referral or
+   * campaign fields, so every place it put them is a slot each request fills.
+   */
+  readonly carriedSlots: boolean;
 }
 
 /** A bound well above the five variants one flag generation can produce. */
@@ -117,6 +125,13 @@ export function landingReferralField(
 const signedFieldPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/u;
 const prefillPattern =
   /(\bname="referral_(?:code|prefill)"[^>]*\bvalue=")[A-Z0-9]{0,16}(")/gu;
+
+// Where a landing form's carried referral and campaign inputs stood in the
+// stored body. A rendered page never contains it, and the cache refuses to
+// store one that does.
+const carriedSlot = '\u0000';
+const carriedInputPattern =
+  /<input\b[^>]*\bname="(?:ref|utm_(?:source|medium|campaign|content|term))"/u;
 
 /** The cache stores empty form attributes, never the first request's code. */
 function bindPrefill(body: string, code: string): string {
@@ -208,6 +223,8 @@ export async function serveCachedRender(
       ? landingReferralField(dependencies.referral, request.url, flags)
       : null;
   if (field !== null && !signedFieldPattern.test(field)) return next();
+  const carried =
+    route === 'landing' ? forwardedCaptureInputs(request.url.searchParams) : '';
   const key = [
     documentCache !== undefined ? path : route,
     field === null ? 'plain' : 'field',
@@ -220,8 +237,13 @@ export async function serveCachedRender(
 
   const cache = documentCache ?? dependencies.cache;
   const cached = cache.get(key);
-  if (cached !== undefined) {
-    const body = cached.parts.join(field ?? '');
+  // A render made without carried fields has no slot for them: render this
+  // request afresh, and store it in place of that entry.
+  if (cached !== undefined && (carried === '' || cached.carriedSlots)) {
+    const body = cached.parts
+      .join(field ?? '')
+      .split(carriedSlot)
+      .join(carried);
     const prefill =
       cached.hasPrefill && field !== null
         ? referralPrefill(request.url.searchParams.get('ref'))
@@ -263,10 +285,15 @@ export async function serveCachedRender(
     const inputs = [...body.matchAll(prefillPattern)].length;
     if (inputs === 0 || inputs % 2 !== 0) return rendered;
   }
+  // Each request binds its own carried inputs; a body that still holds any
+  // after this, or already held the slot, is not stored.
+  if (body.includes(carriedSlot)) return rendered;
+  const unbound = carried === '' ? body : body.split(carried).join(carriedSlot);
+  if (carriedInputPattern.test(unbound)) return rendered;
   const cacheBody =
     report.prefill !== undefined && report.prefill !== ''
-      ? bindPrefill(body, '')
-      : body;
+      ? bindPrefill(unbound, '')
+      : unbound;
   let parts: CachedRender['parts'];
   if (report.field === null) {
     parts = [cacheBody];
@@ -281,6 +308,7 @@ export async function serveCachedRender(
     headers,
     parts,
     hasPrefill: report.prefill !== undefined,
+    carriedSlots: carried !== '',
   });
   return rendered;
 }

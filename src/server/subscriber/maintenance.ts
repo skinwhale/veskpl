@@ -40,7 +40,8 @@ export type MaintenanceJobName =
   | 'partner_application_purge'
   | 'member_session_purge'
   | 'openid_nonce_purge'
-  | 'email_quota';
+  | 'email_quota'
+  | 'launch_announcement_lapse';
 
 export interface MaintenanceJob {
   run(limit: number): Promise<unknown>;
@@ -76,6 +77,8 @@ export interface VerificationMaintenanceJobs {
   readonly partnerDigest?: MaintenanceJob;
   readonly partnerLeaderboard?: MaintenanceJob;
   readonly emailQuota?: VerificationRateJob;
+  /** G3-1-I1: one P2 for launch announcements that lapsed unsent. */
+  readonly launchAnnouncementLapse?: MaintenanceJob;
 }
 
 export interface VerificationMaintenanceDependencies {
@@ -112,7 +115,8 @@ export function createMaintenanceFailureReporter(
       job === 'partner_digest' ||
       job === 'leaderboard_snapshot' ||
       job === 'leaderboard_snapshot_purge' ||
-      job === 'partner_leaderboard_snapshot'
+      job === 'partner_leaderboard_snapshot' ||
+      job === 'launch_announcement_lapse'
         ? 'P2'
         : job === 'verification_rate' ||
             job === 'referral_attribution' ||
@@ -286,6 +290,9 @@ export function createVerificationMaintenanceScheduler(
     }
     if (jobs.weeklyCampaign !== undefined) {
       await runJob('weekly_campaign', jobs.weeklyCampaign, 100);
+    }
+    if (jobs.launchAnnouncementLapse !== undefined) {
+      await runJob('launch_announcement_lapse', jobs.launchAnnouncementLapse);
     }
     // E11.7-13: after the partner leaderboard refresh earlier in the cycle.
     if (jobs.partnerDigest !== undefined) {
