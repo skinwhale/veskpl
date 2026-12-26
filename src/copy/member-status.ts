@@ -11,7 +11,7 @@ export const memberStatusCopy = {
     noMemberLine:
       'Join the waitlist from the home page to see your details here.',
   },
-  email: {
+  emailStatus: {
     heading: 'Your e-mail',
     verified: 'Confirmed',
     pending: 'Waiting for confirmation',

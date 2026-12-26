@@ -21,11 +21,11 @@ import { isVerifiedMember } from '../server/db/verified-member.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { referralLandingUrl } from '../server/referral/status.ts';
 import {
+  memberInboxStatus,
   memberPageQuery,
   memberPageState,
 } from '../server/referral/status-presentation.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
-import { maskPendingEmail } from '../server/subscriber/member-email.ts';
 
 // The member page (E5-14, design spec §5). Server-rendered, no island and no
 // script: every action is a native form that posts with the session's CSRF
@@ -78,25 +78,29 @@ const marketingOn =
   marketingPreference.marketing_consent_at !== null;
 
 const confirmingLeave = verified !== null && query.leave === 'confirm';
-const maskedEmail =
-  (state === 'verified' || state === 'email-pending') && member?.email != null
-    ? maskPendingEmail(member.email)
-    : null;
-const emailCopy = memberStatusCopy.email;
-const email: {
+// The e-mail status only, never the address (decision 8).
+const inboxCopy = memberStatusCopy.emailStatus;
+const inboxStatus = confirmingLeave ? null : memberInboxStatus(state);
+const inboxPill: {
   readonly variant: 'verified' | 'pending' | 'neutral';
   readonly label: string;
   readonly body: string | null;
-} =
-  state === 'verified'
-    ? { variant: 'verified', label: emailCopy.verified, body: null }
-    : state === 'email-pending'
-      ? {
-          variant: 'pending',
-          label: emailCopy.pending,
-          body: emailCopy.pendingBody,
-        }
-      : { variant: 'neutral', label: emailCopy.none, body: emailCopy.noneBody };
+} | null =
+  inboxStatus === null
+    ? null
+    : inboxStatus === 'verified'
+      ? { variant: 'verified', label: inboxCopy.verified, body: null }
+      : inboxStatus === 'pending'
+        ? {
+            variant: 'pending',
+            label: inboxCopy.pending,
+            body: inboxCopy.pendingBody,
+          }
+        : {
+            variant: 'neutral',
+            label: inboxCopy.none,
+            body: inboxCopy.noneBody,
+          };
 
 const notice: { tone: 'success' | 'error'; message: string } | null =
   query.marketing === 'saved' && verified !== null
@@ -233,30 +237,24 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
             )
           }
           {
-            !confirmingLeave &&
-              (state === 'signed-in-no-email' ||
-                state === 'email-pending' ||
-                state === 'verified') && (
-                <section
-                  class="me-block"
-                  aria-labelledby="me-email-title"
-                  data-me-email
-                >
-                  <h2 id="me-email-title">{emailCopy.heading}</h2>
-                  <p class="me-row">
-                    <Pill variant={email.variant}>{email.label}</Pill>
-                    {maskedEmail !== null && (
-                      <span class="me-value">{maskedEmail}</span>
-                    )}
-                  </p>
-                  {email.body !== null && <p>{email.body}</p>}
-                  {state !== 'verified' && (
-                    <TextLink href="/#join" arrow data-me-join-link>
-                      {emailCopy.joinLink}
-                    </TextLink>
-                  )}
-                </section>
-              )
+            inboxPill !== null && (
+              <section
+                class="me-block"
+                aria-labelledby="me-email-title"
+                data-me-email
+              >
+                <h2 id="me-email-title">{inboxCopy.heading}</h2>
+                <p class="me-row">
+                  <Pill variant={inboxPill.variant}>{inboxPill.label}</Pill>
+                </p>
+                {inboxPill.body !== null && <p>{inboxPill.body}</p>}
+                {inboxStatus !== 'verified' && (
+                  <TextLink href="/#join" arrow data-me-join-link>
+                    {inboxCopy.joinLink}
+                  </TextLink>
+                )}
+              </section>
+            )
           }
           {
             !confirmingLeave && verified !== null && (

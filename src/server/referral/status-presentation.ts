@@ -103,3 +103,25 @@ export function memberPageState(input: {
   if (member.status === 'pending') return 'email-pending';
   return 'signed-in-no-email';
 }
+
+/** The e-mail status `/me` shows: never the address, only its status. */
+export type MemberInboxStatus = 'verified' | 'pending' | 'none';
+
+/**
+ * Which e-mail status `/me` shows for a page state, or `null` when the page
+ * shows no e-mail section (signed out, unavailable, left, disqualified).
+ */
+export function memberInboxStatus(
+  state: MemberPageState,
+): MemberInboxStatus | null {
+  switch (state) {
+    case 'verified':
+      return 'verified';
+    case 'email-pending':
+      return 'pending';
+    case 'signed-in-no-email':
+      return 'none';
+    default:
+      return null;
+  }
+}

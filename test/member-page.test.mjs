@@ -429,7 +429,8 @@ test(
     await t.test('each member sees only their own state and data', async () => {
       const alpha = (await page('/me', sessions.alpha)).body;
       assert.equal(stateOf(alpha), 'verified');
-      assert.ok(alpha.includes('a***@example.test'));
+      for (const own of ['a***@example.test', 'alpha-member@example.test'])
+        assert.ok(!alpha.includes(own), own);
       assert.ok(alpha.includes('ref=ALPHA2345678'));
       assert.match(alpha, /data-me-completed-referrals[^>]*>\s*0\s*</u);
       assert.match(alpha, /data-me-marketing-state="off"/u);
@@ -451,7 +452,8 @@ test(
 
       const bravo = (await page('/me', sessions.bravo)).body;
       assert.equal(stateOf(bravo), 'verified');
-      assert.ok(bravo.includes('b***@example.test'));
+      for (const own of ['b***@example.test', 'bravo-member@example.test'])
+        assert.ok(!bravo.includes(own), own);
       assert.ok(bravo.includes('ref=BRAVX2345678'));
       assert.match(bravo, /data-me-completed-referrals[^>]*>\s*2\s*</u);
       assert.match(bravo, /data-me-marketing-state="on"/u);
@@ -464,8 +466,9 @@ test(
 
       const pending = (await page('/me', sessions.pending)).body;
       assert.equal(stateOf(pending), 'email-pending');
-      assert.ok(pending.includes('p***@example.test'));
-      assert.ok(pending.includes(memberStatusCopy.email.pending));
+      for (const own of ['p***@example.test', 'pending-member@example.test'])
+        assert.ok(!pending.includes(own), own);
+      assert.ok(pending.includes(memberStatusCopy.emailStatus.pending));
       assert.match(pending, /href="\/#join"/u);
       assert.doesNotMatch(
         pending,
@@ -474,7 +477,7 @@ test(
 
       const signedIn = (await page('/me', sessions.signedIn)).body;
       assert.equal(stateOf(signedIn), 'signed-in-no-email');
-      assert.ok(signedIn.includes(memberStatusCopy.email.none));
+      assert.ok(signedIn.includes(memberStatusCopy.emailStatus.none));
       assert.match(signedIn, /href="\/#join"/u);
       assert.doesNotMatch(
         signedIn,
