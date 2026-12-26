@@ -7,6 +7,7 @@ import {
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import type { FlagService } from '../flags/types.ts';
+import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 import type { QueueEmailInput, TemplateRenderer } from './service.ts';
@@ -124,6 +125,46 @@ export function createLaunchAnnouncementSend(
         afterId = batch.at(-1)!.id;
       }
       return { refused: null, scanned, queued };
+    },
+  };
+}
+
+/**
+ * GATE-3 (D-199 item 1, G3-1-I1): a lapsed launch row stays dropped (P-023);
+ * maintenance claims the lapsed rows that have not alerted and raises one P2
+ * for them, as the Steam outage P2 claims its alert. A failed alert releases
+ * its claim, so the next run raises it again. The alert carries counts and a
+ * time only. Nothing here re-sends or re-queues a lapsed row.
+ */
+export function createLaunchAnnouncementLapseAlert(
+  database: DatabaseConnection,
+  alerts: AlertTransport,
+  clock: () => Date,
+) {
+  const rows = createLaunchAnnouncementRepository(database);
+  return {
+    async run(limit: number): Promise<{ readonly alerted: number }> {
+      const at = clock();
+      const claimed = await rows.claimLapsed(at, limit);
+      if (claimed === 0) return { alerted: 0 };
+      try {
+        await alerts.send({
+          severity: 'P2',
+          event: 'launch_announcement_lapsed',
+          occurredAt: at,
+          detail: {
+            newly_lapsed: claimed,
+            lapsed_total: await rows.lapsedCount(),
+          },
+        });
+      } catch {
+        await rows.releaseLapsed(at);
+        process.stderr.write(
+          `${JSON.stringify({ event: 'launch_announcement_lapse_alert_failed', severity: 'P2' })}\n`,
+        );
+        return { alerted: 0 };
+      }
+      return { alerted: claimed };
     },
   };
 }

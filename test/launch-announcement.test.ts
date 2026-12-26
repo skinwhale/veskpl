@@ -4,10 +4,12 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { emailCopy } from '../src/copy/email.ts';
+import { createAdminHealthRepository } from '../src/server/db/admin-health.ts';
 import { maxLaunchAnnouncementBatch } from '../src/server/db/launch-announcement.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import {
+  createLaunchAnnouncementLapseAlert,
   createLaunchAnnouncementSend,
   createLaunchAnnouncementTemplate,
   launchAnnouncementExpiryMilliseconds,
@@ -15,6 +17,8 @@ import {
 } from '../src/server/email/launch-announcement.ts';
 import { createEmailService } from '../src/server/email/service.ts';
 import { campaignFlagRegistry } from '../src/server/flags/registry.ts';
+import { createVerificationMaintenanceScheduler } from '../src/server/subscriber/maintenance.ts';
+import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
 import { broadcastDomain } from './helpers/sending-domains.ts';
 import {
   submitMemberEmail,
@@ -427,5 +431,177 @@ test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed 
       values: [late.id],
     });
     assert.equal(failed?.count, '1');
+  });
+});
+
+test('G3-1-I1 a lapsed launch row is counted on admin health and alerted once by maintenance; sent and queued rows are not, and a re-run re-queues nothing', async () => {
+  await withDatabase(async (app, owner) => {
+    const joined = new Date('2027-06-01T00:00:00Z');
+    const optedIn = { marketingOptInVersion: 'v1' };
+    const early = [];
+    for (let index = 0; index < 2; index += 1) {
+      const member = await submitMemberEmail(app, joined, optedIn);
+      await verifyFixtureMember(app, joined, member.token);
+      early.push(member);
+    }
+    await owner.execute({
+      text: "DELETE FROM email_send WHERE template = 'verification_test'",
+    });
+    const queuedAt = new Date('2027-07-15T12:00:00Z');
+    let now = queuedAt;
+    const clock = () => now;
+    const sendCommand = () =>
+      createLaunchAnnouncementSend({
+        database: app,
+        flags: { isEnabled: async () => true },
+        email: queueService(app, clock),
+        clock,
+        tokenSecret: secret,
+        marketplaceUrl: () => marketplace,
+        recordRun: async () => undefined,
+      }).run();
+    assert.equal((await sendCommand()).refused, null);
+    let broadcast = true;
+    const dispatcher = createEmailService(app, {
+      clock,
+      tokenSecret: secret,
+      baseUrl: 'https://velskins.com',
+      providers: new Map([
+        [
+          'brevo',
+          {
+            id: 'brevo',
+            sendingDomain: broadcastDomain,
+            capabilities: {
+              broadcast: true,
+              contactSync: true,
+              dailyFreeCap: 300,
+            },
+            async send() {
+              return { providerMessageId: randomUUID() };
+            },
+          },
+        ],
+      ]),
+      renderers: new Map([
+        [
+          'launch_announcement',
+          createLaunchAnnouncementTemplate({
+            sendingDomain: broadcastDomain,
+            marketplaceUrl: () => marketplace,
+          }),
+        ],
+      ]),
+      isBroadcastEnabled: async () => broadcast,
+      operatorTask: async () => undefined,
+    });
+    // One early row is sent inside its window; then broadcast pauses.
+    now = new Date(queuedAt.getTime() + 60_000);
+    assert.equal((await dispatcher.dispatch(1)).sent, 1);
+    broadcast = false;
+    // A later member's row is queued during the pause and stays queued.
+    const late = await submitMemberEmail(app, joined, optedIn);
+    await verifyFixtureMember(app, joined, late.token);
+    await owner.execute({
+      text: "DELETE FROM email_send WHERE template = 'verification_test'",
+    });
+    now = new Date(queuedAt.getTime() + 3 * 24 * 60 * 60 * 1_000);
+    assert.equal((await sendCommand()).refused, null);
+    const counts = () => createAdminHealthRepository(app).counts();
+    assert.equal((await counts()).lapsedLaunchAnnouncements, 0);
+
+    // Past the P-023 window the unsent early row fails as send_window_expired.
+    now = new Date(queuedAt.getTime() + launchAnnouncementExpiryMilliseconds);
+    assert.equal((await dispatcher.dispatch(10)).failed, 1);
+    const states = await owner.list<{
+      state: string;
+      last_error: string | null;
+    }>(
+      {
+        text: `SELECT state, last_error FROM email_send
+          WHERE template = 'launch_announcement' ORDER BY state`,
+      },
+      10,
+    );
+    assert.deepEqual(
+      states.map(({ state, last_error }) => [state, last_error]),
+      [
+        ['failed', 'send_window_expired'],
+        ['queued', null],
+        ['sent', null],
+      ],
+    );
+    // Only the lapsed row is counted: not the sent one, not the queued one.
+    assert.equal((await counts()).lapsedLaunchAnnouncements, 1);
+
+    const alerts: Alert[] = [];
+    let transportUp = false;
+    const noOp = { async run() {} };
+    const maintenance = createVerificationMaintenanceScheduler(
+      {
+        expiry: noOp,
+        rateLimitRetention: noOp,
+        referralCounterRepair: noOp,
+        reminder: noOp,
+        strandedReferral: noOp,
+        verificationRate: noOp,
+        verificationTokenRetention: noOp,
+        launchAnnouncementLapse: createLaunchAnnouncementLapseAlert(
+          app,
+          {
+            async send(alert) {
+              if (!transportUp) throw new Error('alert transport down');
+              alerts.push(alert);
+            },
+          },
+          clock,
+        ),
+      },
+      { clock },
+    );
+    // A failed alert releases its claim, so the next run raises it.
+    await maintenance.runCycle();
+    assert.deepEqual(alerts, []);
+    transportUp = true;
+    now = new Date(now.getTime() + 60_000);
+    await maintenance.runCycle();
+    assert.deepEqual(alerts, [
+      {
+        severity: 'P2',
+        event: 'launch_announcement_lapsed',
+        occurredAt: now,
+        detail: { newly_lapsed: 1, lapsed_total: 1 },
+      },
+    ]);
+    // Counts and a time only: no address, SteamID64 or row id.
+    const raised = JSON.stringify(alerts);
+    for (const member of [...early, late]) {
+      assert.ok(!raised.includes(member.email));
+      assert.ok(!raised.includes(member.id));
+    }
+    assert.doesNotMatch(raised, /\d{17}/u);
+    // A second maintenance run, and two at once, send no second alert.
+    now = new Date(now.getTime() + 60_000);
+    await maintenance.runCycle();
+    await Promise.all([maintenance.runCycle(), maintenance.runCycle()]);
+    assert.equal(alerts.length, 1);
+    assert.equal((await counts()).lapsedLaunchAnnouncements, 1);
+
+    // A re-run of the send command re-queues nothing for the lapsed member.
+    assert.deepEqual(await sendCommand(), {
+      refused: null,
+      scanned: 0,
+      queued: 0,
+    });
+    assert.equal((await launchRows(owner)).length, 3);
+    assert.equal((await counts()).lapsedLaunchAnnouncements, 1);
+    const wiring = readFileSync(
+      'src/server/subscriber/run-maintenance.ts',
+      'utf8',
+    );
+    assert.match(
+      wiring,
+      /launchAnnouncementLapse: createLaunchAnnouncementLapseAlert\(\s*database,\s*alerts,\s*clock,\s*\)/u,
+    );
   });
 });

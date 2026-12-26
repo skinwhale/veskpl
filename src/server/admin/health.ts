@@ -176,7 +176,11 @@ export function createAdminHealthServiceWithSources(
                   (measuredAt.getTime() - snapshotAt.getTime()) / 1_000,
                 ),
         },
-        emailQueue: { queued: databaseCounts.queuedEmails },
+        emailQueue: {
+          queued: databaseCounts.queuedEmails,
+          // Launch announcements that lapsed unsent (P-023, D-199 item 1).
+          lapsedLaunchAnnouncements: databaseCounts.lapsedLaunchAnnouncements,
+        },
         domainAuthentication: domains.map((domain) => ({
           domain: domain.domain,
           state:

@@ -54,6 +54,7 @@ function fixtureSources(fixedClock: () => Date) {
     counts: async () => ({
       latestSnapshotAt: new Date(at.getTime() - 300_000),
       queuedEmails: 12,
+      lapsedLaunchAnnouncements: 4,
       openFlags: 3,
     }),
     domains: async () => [
@@ -144,6 +145,8 @@ test('health view includes every named metric and projects away IDs, secrets and
   assert.equal(health.attribution.current?.share, 0.45);
   assert.equal(health.snapshot.ageSeconds, 300);
   assert.equal(health.emailQueue.queued, 12);
+  // D-199 item 1: lapsed launch announcements sit beside the queue depth.
+  assert.equal(health.emailQueue.lapsedLaunchAnnouncements, 4);
   assert.equal(health.domainAuthentication[0]?.dmarc.passed, true);
   assert.equal(health.seedTest.providers[0]?.placement, 'inbox');
   assert.equal(health.quota.providers[0]?.todayConsumption, 9);
@@ -334,6 +337,7 @@ test('production health sources read the local database and show never-run purge
     assert.equal(health.attribution.state, 'warming_up');
     assert.equal(health.snapshot.ageSeconds, 300);
     assert.equal(health.emailQueue.queued, 1);
+    assert.equal(health.emailQueue.lapsedLaunchAnnouncements, 0);
     assert.equal(health.seedTest.state, 'not_run');
     assert.equal(health.quota.providers.length, 2);
     assert.deepEqual(
