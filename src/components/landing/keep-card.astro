@@ -1,0 +1,154 @@
+---
+import { landingCopy } from '../../copy/landing.ts';
+
+/**
+ * The "What you keep" receipt (design spec §4.2). Every figure is the
+ * comparison engine's Velskins result at `comparison.defaultPriceMinor`
+ * (E4-11): bigint minor units, rounded by the engine. Nothing is computed
+ * here but the display format.
+ */
+interface Props {
+  currency: string;
+  payout: {
+    listPriceMinor: bigint;
+    sellerFeeBps: number;
+    sellerFeeMinor: bigint;
+    netMinor: bigint;
+    withdrawalFeeBps: number;
+    withdrawalFeeMinor: bigint;
+    landedMinor: bigint;
+  };
+  /** `fees.buyerFeeBps`: "No buyer fee." shows only while it is 0. */
+  buyerFeeBps: number;
+}
+
+const { currency, payout, buyerFeeBps } = Astro.props;
+const { keepCard } = landingCopy;
+
+const format = new Intl.NumberFormat('en', { style: 'currency', currency });
+const fractionDigits = format.resolvedOptions().maximumFractionDigits ?? 2;
+const scale = 10n ** BigInt(fractionDigits);
+// The minor units as an exact decimal string, so no figure passes through a
+// floating-point number on its way to the page.
+const money = (minor: bigint) => {
+  const whole = minor / scale;
+  const part = (minor % scale).toString().padStart(fractionDigits, '0');
+  return format.format(
+    (fractionDigits === 0 ? `${whole}` : `${whole}.${part}`) as `${number}`,
+  );
+};
+const minus = (minor: bigint) => `\u2212${money(minor)}`;
+// The same percentage format as the footer's (`BaseLayout.astro`).
+const percent = (bps: number) => `${bps / 100}%`;
+
+// FOUNDER-INPUT P-009: exact targets from `fees.*`; the payout is published
+// only once Payop confirms the withdrawal fee (OQ-04, a go-live condition).
+const rows = [
+  { label: keepCard.listAt, value: money(payout.listPriceMinor) },
+  {
+    label: keepCard.sellerFee(percent(payout.sellerFeeBps)),
+    value: minus(payout.sellerFeeMinor),
+  },
+  { label: keepCard.net, value: money(payout.netMinor) },
+  {
+    label: keepCard.withdrawal(percent(payout.withdrawalFeeBps)),
+    value: minus(payout.withdrawalFeeMinor),
+  },
+];
+const footnote = [keepCard.targets, buyerFeeBps === 0 && keepCard.noBuyerFee]
+  .filter(Boolean)
+  .join(' ');
+---
+
+<aside class="keep-card" aria-labelledby="keep-card-title">
+  <p id="keep-card-title" class="keep-card__title">{keepCard.heading}</p>
+  <dl class="keep-card__rows">
+    {
+      rows.map(({ label, value }) => (
+        <div class="keep-card__row" data-keep-row>
+          <dt>{label}</dt>
+          <dd class="tabular-figure">{value}</dd>
+        </div>
+      ))
+    }
+    <div class="keep-card__row keep-card__row--total" data-keep-row>
+      <dt>{keepCard.landed}</dt>
+      <dd class="tabular-figure">{money(payout.landedMinor)}</dd>
+    </div>
+  </dl>
+  <p class="keep-card__note">{footnote}</p>
+</aside>
+
+<style>
+  /* An Ink-800 card with a hairline, the figures in the mono face with
+     tabular digits (design spec §2.2, BG §6.6). The landed figure is Bone,
+     never teal: it is an estimate, not money arrived (BG §6.1 rule 4). */
+  .keep-card {
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: var(--space-3);
+    color: var(--bone-50);
+    background-color: var(--ink-800);
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
+  }
+
+  /* Two classes deep: the landing page resets the top margin of every
+     paragraph in it (`src/pages/index.astro`). */
+  .keep-card .keep-card__title {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-family: var(--font-body);
+    font-size: var(--step-0);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-0);
+    letter-spacing: var(--tracking-normal);
+    text-transform: uppercase;
+  }
+
+  .keep-card__rows {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) var(--space-0) var(--space-0);
+  }
+
+  .keep-card__row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  .keep-card__row dt {
+    min-inline-size: 0;
+    color: var(--ash-300);
+  }
+
+  .keep-card__row dd {
+    flex: none;
+    margin: var(--space-0);
+  }
+
+  .keep-card__row--total {
+    padding-block-start: var(--space-1);
+    border-block-start: var(--border-thin) solid var(--ink-600);
+    font-size: var(--step-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-2);
+  }
+
+  .keep-card__row--total dt {
+    color: var(--bone-50);
+  }
+
+  .keep-card .keep-card__note {
+    margin: var(--space-2) var(--space-0) var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-0);
+    line-height: var(--leading-0);
+  }
+</style>

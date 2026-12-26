@@ -69,12 +69,13 @@ test('with signup.enabled on, the landing page renders the signup form and every
   assert.match(body, /name="email"/u);
 
   // Every visible string comes from the copy layer, not from inline prose.
-  assert.ok(rendersCopy(body, landingCopy.hero.headingWithoutOffers));
+  assert.ok(rendersCopy(body, landingCopy.hero.heading));
   // The guarantee's name is a link in a sentence, so sentences that may name
   // it are compared without their links.
   const withoutLinks = body.replaceAll(/<\/?a\b[^>]*>/gu, '');
-  // The note stands above both forms, and the launch date beside the second.
-  assert.equal(body.split(landingHeroNote()).length - 1, 2);
+  // The note stands above the closing form, and the launch date beside it.
+  // E5-02 named rewrite (2026-12-26): the hero has no note (design spec §4.2).
+  assert.equal(body.split(landingHeroNote()).length - 1, 1);
   assert.ok(rendersCopy(body, landingLaunchLine()));
   assert.ok(rendersCopy(body, joinCopy.submit));
   assert.ok(rendersCopy(body, landingCopy.how.heading));

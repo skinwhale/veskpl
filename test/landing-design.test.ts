@@ -94,7 +94,7 @@ function landingLinesOverBudget(exceptions: readonly string[]): string[] {
 
 test('landing marketing copy stays inside its heading, line, card and FAQ budgets', () => {
   const headings = [
-    landingCopy.hero.headingWithoutOffers,
+    landingCopy.hero.heading,
     landingCopy.paused.heading,
     landingCopy.how.heading,
     landingCopy.rewards.heading,

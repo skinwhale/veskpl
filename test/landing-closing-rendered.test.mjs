@@ -615,12 +615,15 @@ test('every FAQ item is closed on load, the count follows the flags, each opens 
   }
 });
 
-test('primary coral appears four times at small widths and three times at medium and large widths', async () => {
+// E5-02 named rewrite (2026-12-26): the hero's "Join the waitlist" is a
+// primary button (design spec §4.2), and the join block after the hero keeps
+// its own.
+test('primary coral appears five times at small widths and four times at medium and large widths', async () => {
   const { body: landingHtml } = await renderLanding({
     signedIn: true,
     flags: [{ key: 'signup.enabled', enabled: true }],
   });
-  const expected = { 320: 4, 360: 4, 390: 4, 768: 3, 1024: 3, 1440: 3 };
+  const expected = { 320: 5, 360: 5, 390: 5, 768: 4, 1024: 4, 1440: 4 };
   for (const colorScheme of themes) {
     for (const [width, count] of Object.entries(expected)) {
       const { context, page } = await openLanding({
@@ -632,7 +635,7 @@ test('primary coral appears four times at small widths and three times at medium
       // Past the hero and short of the footer, where the small layout's
       // sticky bar shows.
       await scrollToTop(page, '#faq', 0.8);
-      if (count === 4) await page.locator('[data-dock]').waitFor();
+      if (count === 5) await page.locator('[data-dock]').waitFor();
       const tokens = await resolveTokens(page);
       const primaries = await page.$$eval('.button--primary', (buttons) =>
         buttons
@@ -642,20 +645,22 @@ test('primary coral appears four times at small widths and three times at medium
               ? 'sticky bar'
               : button.closest('body > header')
                 ? 'header'
-                : button.closest('#join')
+                : button.closest('.landing-hero')
                   ? 'hero'
-                  : button.closest('#join-close')
-                    ? 'final'
-                    : 'other',
+                  : button.closest('#join')
+                    ? 'join'
+                    : button.closest('#join-close')
+                      ? 'final'
+                      : 'other',
             background: globalThis.getComputedStyle(button).backgroundColor,
           })),
       );
       const where = `${width} ${colorScheme}`;
       assert.deepEqual(
         primaries.map((primary) => primary.where).sort(),
-        (count === 4
-          ? ['final', 'header', 'hero', 'sticky bar']
-          : ['final', 'header', 'hero']
+        (count === 5
+          ? ['final', 'header', 'hero', 'join', 'sticky bar']
+          : ['final', 'header', 'hero', 'join']
         ).sort(),
         where,
       );
@@ -801,13 +806,20 @@ test('the header Join ignores a wheel scrollend before the fragment reaches #joi
       });
       return events;
     });
-    // S-02 (founder, 2026-12-08): below 64rem the early-access banner leads
-    // the page above the sticky header, so #join rests at the banner's
-    // height, not at the top.
-    const rest = await page.evaluate(
-      () =>
-        globalThis.document.querySelector('.site-banner')?.offsetHeight ?? 0,
-    );
+    // E5-02 named rewrite (2026-12-26): #join follows the hero, so the
+    // fragment rests where #join meets the sticky header's scroll padding,
+    // no longer at the top of the page.
+    const rest = await page.evaluate(() => {
+      const { document, getComputedStyle, scrollY } = globalThis;
+      const padding = Number.parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingTop,
+      );
+      return (
+        document.querySelector('#join').getBoundingClientRect().top +
+        scrollY -
+        (Number.isFinite(padding) ? padding : 0)
+      );
+    });
     const from = await page.evaluate(() => globalThis.scrollY);
     await action.click();
     await page.waitForFunction(
@@ -854,9 +866,11 @@ test('the header Join ignores a wheel scrollend before the fragment reaches #joi
 
 test('the header Join focuses the Steam button after scrolling to #join on a short viewport', async () => {
   for (const motion of [true, false]) {
+    // E5-02 named rewrite (2026-12-26, founder decision 6): 160px, as the
+    // Steam button now opens #join.
     const { context, page } = await openLanding({
       width: 390,
-      height: 240,
+      height: 160,
       motion,
     });
     try {
