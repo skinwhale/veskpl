@@ -149,8 +149,7 @@ export const documentKinds = ['legal', 'rules', 'partners'] as const;
 type DocumentKind = (typeof documentKinds)[number];
 
 function documentKind(path: string): DocumentKind | null {
-  if (path === '/privacy' || path === '/privacy/storage' || path === '/terms')
-    return 'legal';
+  if (path === '/privacy' || path === '/terms') return 'legal';
   if (path === '/giveaway/rules' || path.startsWith('/giveaway/rules/'))
     return 'rules';
   if (path === '/partners') return 'partners';

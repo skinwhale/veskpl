@@ -203,7 +203,8 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'verify-success-copy-failed',
     'verify-success-referral-off',
     'verify-invalid',
-    'verify-invalid-javascript-disabled',
+    'verify-already-verified',
+    'verify-expired',
   ]);
   assert.deepEqual(labelsOf('me'), [
     'me-signed-out',
@@ -272,7 +273,6 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     [
       '/terms',
       '/privacy',
-      '/privacy/storage',
       // E11.7-05: the partner programme page.
       '/partners',
     ],

@@ -6,13 +6,14 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 
 import { Pool } from 'pg';
+import { documentPagesCopy } from '../src/copy/document-pages.ts';
+import { verificationCopy } from '../src/copy/verification.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import {
   seedSteamMember,
   seedSteamSession,
   submitMemberEmail,
 } from './helpers/steam-member-fixture.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 
@@ -166,24 +167,9 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
         email: 'verify@example.test',
       },
     );
-    const expiredTokenId = randomUUID();
-    const expiredToken = deriveEmailToken(
-      expiredTokenId,
-      process.env.EMAIL_TOKEN_SECRET,
-    );
-    await fixture.database.query(
-      `
-        INSERT INTO verification_token (
-          id, subscriber_id, token_hash, purpose, expires_at
-        )
-        VALUES ($1, $2, $3, 'verify', $4)
-      `,
-      [
-        expiredTokenId,
-        subscriberId,
-        createHash('sha256').update(expiredToken).digest(),
-        new Date('2000-01-01T00:00:00.000Z'),
-      ],
+    const { token: expiredToken } = await submitMemberEmail(
+      appDatabase,
+      new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000),
     );
     started = await startServer(fixture.databaseUrl);
     const { port } = started;
@@ -222,17 +208,23 @@ test('scanner GETs are inert, then token-authenticated POST verifies and replays
     );
     const verificationBody = await verification.text();
     const replayBody = await replay.text();
+    assert.equal(verification.status, 200);
+    assert.equal(replay.status, 200);
+    assert.ok(verificationBody.includes(verificationCopy.complete));
+    assert.ok(replayBody.includes(documentPagesCopy.verification.already));
     for (const body of [verificationBody, replayBody]) {
-      assert.match(body, /Your email address is verified\./u);
       assert.match(body, /Share your referral link/u);
       assert.doesNotMatch(body, /\/me\?t=/u);
     }
     const expiredBody = await expired.text();
     const invalidBody = await invalid.text();
-    assert.equal(expiredBody, invalidBody);
-    assert.match(expiredBody, /Request a new link/u);
-    assert.match(expiredBody, /href="\/#join"/u);
-    assert.doesNotMatch(expiredBody, /action="\/api\/resend-verification"/u);
+    assert.ok(expiredBody.includes(documentPagesCopy.verification.expired));
+    assert.ok(invalidBody.includes(verificationCopy.invalid));
+    for (const body of [expiredBody, invalidBody]) {
+      assert.match(body, /Request a new link/u);
+      assert.match(body, /href="\/#join"/u);
+      assert.doesNotMatch(body, /action="\/api\/resend-verification"/u);
+    }
     const subscriber = await fixture.database.query(
       'SELECT status, verified_at FROM subscriber WHERE id = $1',
       [subscriberId],

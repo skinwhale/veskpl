@@ -3,6 +3,7 @@ import { normalPagePath } from '../server/http/page-path.ts';
 import BaseLayout from './BaseLayout.astro';
 import DocumentPage from './document-page.astro';
 import Icon from '../components/icon.astro';
+import { documentPagesCopy } from '../copy/document-pages.ts';
 import { giveawayRulesCopy } from '../copy/giveaway-rules.ts';
 import { seoCopy } from '../copy/seo.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
@@ -67,6 +68,23 @@ const html = revision.html;
       )
     }
 
+    <dl slot="metadata" class="rules-metadata">
+      <div>
+        <dt>{documentPagesCopy.rules.version}</dt>
+        <dd>{revision.rulesVersion}</dd>
+      </div>
+      <div>
+        <dt>{documentPagesCopy.rules.hash}</dt>
+        <dd>{revision.sha256}</dd>
+      </div>
+      <div>
+        <dt>{documentPagesCopy.rules.published}</dt>
+        <dd>
+          <time datetime={revision.publishedOn}>{revision.publishedOn}</time>
+        </dd>
+      </div>
+    </dl>
+
     <article
       class="document__prose"
       data-rules-version={revision.rulesVersion}
@@ -75,3 +93,26 @@ const html = revision.html;
     />
   </DocumentPage>
 </BaseLayout>
+
+<style>
+  .rules-metadata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    margin-block: var(--space-3);
+  }
+
+  .rules-metadata > div {
+    min-inline-size: 0;
+  }
+
+  .rules-metadata dt {
+    color: var(--ash-300);
+  }
+
+  .rules-metadata dd {
+    margin-inline-start: 0;
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+</style>

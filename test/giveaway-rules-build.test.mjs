@@ -219,8 +219,8 @@ test(
         'This is an earlier version of our giveaway rules. It has been replaced and is kept here unchanged as a record. Some details in it are no longer accurate. The rules in force are at valstara.com/giveaway/rules.',
       );
       assert.match(
-        page,
-        /<a href="\/giveaway\/rules">valstara.com\/giveaway\/rules<\/a>/u,
+        notice,
+        /<a href="\/giveaway\/rules"(?:\s[^>]*)?>valstara.com\/giveaway\/rules<\/a>/u,
       );
       assert.match(page, /<meta name="robots" content="noindex"/u);
       assert.match(

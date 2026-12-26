@@ -201,7 +201,6 @@ test('E11.8-05: no current surface states the superseded giveaway dates', async 
   t.after(dispose);
   for (const path of [
     '/privacy',
-    '/privacy/storage',
     '/terms',
     '/partners',
     '/giveaway/rules',

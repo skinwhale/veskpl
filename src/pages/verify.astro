@@ -1,4 +1,5 @@
 ---
+import { documentPagesCopy } from '../copy/document-pages.ts';
 import { verificationCopy } from '../copy/verification.ts';
 import Button from '../components/button.astro';
 import Card from '../components/card.astro';
@@ -67,6 +68,7 @@ if (Astro.request.method === 'POST') {
     await database.close();
   }
 }
+const expired = completion.outcome === 'expired';
 const completed =
   completion.outcome === 'verified' || completion.outcome === 'already';
 const referralUrl =
@@ -157,7 +159,9 @@ const showConfirmation = !submitted && token !== '';
                 data-enter="shift"
                 style="--enter-index: 1"
               >
-                {verificationCopy.complete}
+                {completion.outcome === 'already'
+                  ? documentPagesCopy.verification.already
+                  : verificationCopy.complete}
               </h1>
               <p
                 class="verification-hero__line"
@@ -266,9 +270,19 @@ const showConfirmation = !submitted && token !== '';
               class="verification-task__card verification-invalid"
               aria-labelledby="verification-title"
             >
-              <div class="verification-notice verification-notice--info verification-invalid__notice">
-                <Icon name="info" size="base" />
-                <p>{verificationCopy.invalid}</p>
+              <div
+                class:list={[
+                  'verification-notice verification-notice--info verification-invalid__notice',
+                  { 'verification-notice--error': expired },
+                ]}
+                aria-live={expired ? 'polite' : undefined}
+              >
+                <Icon name={expired ? 'alert-circle' : 'info'} size="base" />
+                <p>
+                  {expired
+                    ? documentPagesCopy.verification.expired
+                    : verificationCopy.invalid}
+                </p>
               </div>
               <h1 class="verification-display" id="verification-title">
                 {verificationCopy.invalidHeading}
@@ -471,6 +485,10 @@ const showConfirmation = !submitted && token !== '';
   .verification-notice :global(.icon),
   .verification-copy-result :global(.icon) {
     color: var(--ash-300);
+  }
+
+  .verification-notice--error :global(.icon) {
+    color: var(--rose-400);
   }
 
   .verification-notice--info {
