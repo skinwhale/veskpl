@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -80,7 +80,7 @@ before(async () => {
   composeNetwork = JSON.parse(stdout).networks.default.name;
   assert.ok(composeNetwork, 'the browser must join the proxy network');
   await compose(['up', '-d', '--wait', 'umami']);
-  database = new Pool({
+  database = testPool({
     connectionString: databaseUrl,
     connectionTimeoutMillis: 5_000,
     query_timeout: 5_000,

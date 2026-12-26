@@ -103,7 +103,7 @@ async function scrollHeightOrUnknown(page) {
 // A failed capture names what it was capturing, with Chromium's own error as
 // its cause (E11.6-11a, founder decision D-035 Q2, 2026-11-20). The CI log of
 // "Unable to capture screenshot" on 2026-11-19 named neither the state nor the
-// page size (docs/testing/strategy.md#b-unable-to-capture-screenshot). It is
+// page size (docs/testing/strategy.md#unable-to-capture-screenshot). It is
 // thrown again: never retried, never skipped.
 async function captureFailure(error, page, { state, width, theme, fullPage }) {
   const height = await scrollHeightOrUnknown(page);

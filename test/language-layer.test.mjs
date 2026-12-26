@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { parseLeaderboardSnapshot } from '../src/islands/leaderboard.ts';
 import { createLeaderboardRoute } from '../src/pages/api/leaderboard.ts';
@@ -366,7 +366,7 @@ test(
       turnstileFixture: true,
       flags: { 'signup.enabled': true, 'member.dashboard': true },
     });
-    const db = new Pool({ connectionString: app.ownerDatabaseUrl });
+    const db = testPool({ connectionString: app.ownerDatabaseUrl });
     const database = createPool(app.databaseUrl);
     t.after(async () => {
       await database.close();

@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import test from 'node:test';
 
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 import { documentPagesCopy } from '../src/copy/document-pages.ts';
 import { verificationCopy } from '../src/copy/verification.ts';
 import { createPool } from '../src/server/db/pool.ts';
@@ -65,8 +65,8 @@ async function createDatabaseFixture() {
   const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
   const databaseUrl = new URL(adminUrl);
   databaseUrl.pathname = `/${databaseName}`;
-  const admin = new Pool({ connectionString: adminUrl.toString() });
-  const database = new Pool({ connectionString: databaseUrl.toString() });
+  const admin = testPool({ connectionString: adminUrl.toString() });
+  const database = testPool({ connectionString: databaseUrl.toString() });
 
   await admin.query(`CREATE DATABASE "${databaseName}"`);
   try {

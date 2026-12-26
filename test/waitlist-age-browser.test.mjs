@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 
 import {
   atRestContext,
@@ -144,7 +144,7 @@ async function stopBrowserServer() {
 before(async () => {
   await ensureAppBuild();
   databaseName = `velskins_age13_browser_${randomUUID().replaceAll('-', '')}`;
-  admin = new Pool({ connectionString: adminUrl });
+  admin = testPool({ connectionString: adminUrl });
   const url = new URL(adminUrl);
   url.pathname = `/${databaseName}`;
   const databaseUrl = url.toString();
@@ -161,7 +161,7 @@ before(async () => {
       },
     },
   );
-  const database = new Pool({ connectionString: databaseUrl });
+  const database = testPool({ connectionString: databaseUrl });
   // The flags are set as rows: the enable command refuses waitlist.age_13
   // until E11.8-07, which is what this ticket ships.
   await database.query(
@@ -473,7 +473,7 @@ test('the session page offers no giveaway widget to a visitor without a member',
 });
 
 test('without a member the giveaway route refuses the session and creates no entry', async () => {
-  const pool = new Pool({ connectionString: memberFixtureUrl });
+  const pool = testPool({ connectionString: memberFixtureUrl });
   try {
     const url = `http://127.0.0.1:${server.port}`;
     const before = (await pool.query('SELECT * FROM giveaway_entry')).rows;

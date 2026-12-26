@@ -41,7 +41,19 @@ Unit (pure logic, injected clock) · module contract (a module through its `inde
 - Steam is never called from a test: the OpenID and profile providers are replaced by local fakes that speak the protocol recorded in VF-01 and VF-02.
 - Fixtures are explicit; generated fixtures are seeded. SteamID64s in fixtures are fake 17-digit strings starting `7656119`, never a real account.
 - Top-level test files run serially (shared cluster roles).
+- A test opens a raw pg Pool only through `testPool` (`test/helpers/pg-pool.ts`), which listens for the pool's errors, so a teardown that terminates its database's backends cannot crash the file. `test/test-pool.test.mjs` fails on any raw Pool in `test/` opened another way.
 - A flake is a finding; quarantine needs a ticket.
+
+## Unable to capture screenshot
+
+Chromium can answer a Playwright `page.screenshot` with `Protocol error (Page.captureScreenshot): Unable to capture screenshot`. The error is Chromium's own: the frame it copied for the capture came back empty.
+
+**Handling** (founder decision D-035 Q2, 2026-11-20, from E11.6-11a): the contact-sheet harness (`scripts/design/contact-sheet.mjs`) throws it again as an error that names the state, the width, the theme, the full-page flag and the page's scroll height, with Chromium's error as its `cause` (`test/layout-checks.test.mjs`). It is never retried and never skipped. A failed capture fails its test, and, as with any flake, it is a finding.
+
+**Recorded occurrences:**
+
+- 2026-11-19, CI (E11.6-11a): the log named neither the state nor the page size, which led to founder decision D-035 Q2.
+- 2026-12-26, the dispatched full run on `main` at `ff93d72` (run 51934697496): `me-signed-out` at 1920px in the light theme, full page, scroll height 1029px, in `test/member-leaderboard-redesign.test.mjs`. The same tree passed in PR run 51933191788. The cause is not established (QA gate 3, run 3, G3-3-B2).
 
 ## What a reviewer may require
 

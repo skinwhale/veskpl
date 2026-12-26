@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 
 import { createAnalyticsService } from '../src/server/analytics/service.ts';
 
 const websiteId = 'a4041033-3269-4a73-8772-c16f9bdf1a33';
 
 test('server event reaches the pinned local Umami collector with category data', async () => {
-  const database = new Pool({
+  const database = testPool({
     connectionString:
       'postgresql://velskins_umami:umami-local-only@127.0.0.1:55432/umami',
     connectionTimeoutMillis: 5_000,

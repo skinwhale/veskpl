@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 
 import axe from 'axe-core';
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 import { documentPagesCopy } from '../src/copy/document-pages.ts';
 import { verificationCopy } from '../src/copy/verification.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
@@ -46,9 +46,9 @@ async function fixture() {
   const appUrl = new URL(fixtureUrl);
   appUrl.username = 'velskins_app';
   appUrl.password = appPassword;
-  const admin = new Pool({ connectionString: adminUrl.toString() });
+  const admin = testPool({ connectionString: adminUrl.toString() });
   await admin.query('CREATE DATABASE "' + name + '"');
-  const database = new Pool({ connectionString: fixtureUrl.toString() });
+  const database = testPool({ connectionString: fixtureUrl.toString() });
   try {
     await executeFile(
       'npx',

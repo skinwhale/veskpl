@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { servedPageText } from './helpers/rendered-site.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -282,7 +282,7 @@ async function withMigratedSchema(run) {
   const adminUrl = new URL(adminDatabaseUrl);
   const databaseUrl = new URL(adminUrl);
   databaseUrl.pathname = `/${databaseName}`;
-  const admin = new Pool({ connectionString: adminUrl.toString() });
+  const admin = testPool({ connectionString: adminUrl.toString() });
   let database;
   try {
     await admin.query(`CREATE DATABASE "${databaseName}"`);
@@ -300,7 +300,7 @@ async function withMigratedSchema(run) {
       },
     );
     assert.equal(migrated.status, 0, `${migrated.stdout}\n${migrated.stderr}`);
-    database = new Pool({ connectionString: databaseUrl.toString() });
+    database = testPool({ connectionString: databaseUrl.toString() });
     await run(database);
   } finally {
     await database?.end();

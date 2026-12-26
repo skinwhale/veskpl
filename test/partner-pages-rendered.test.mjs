@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 import { startBrowserServer } from '../scripts/design/full-contact-sheet.mjs';
 import {
   atRestContext,
@@ -131,14 +131,9 @@ before(async () => {
   application.username = 'velskins_app';
   application.password = appPassword;
   appUrl = application.toString();
-  admin = new Pool({ connectionString: adminUrl.toString() });
+  admin = testPool({ connectionString: adminUrl.toString() });
   await admin.query('CREATE DATABASE "' + name + '"');
-  database = new Pool({ connectionString: fixtureUrl.toString() });
-  // pg-pool's end() resolves before its clients' sockets close, so the
-  // teardown's pg_terminate_backend can reach a backend this pool is still
-  // closing; pg-pool re-emits that as 'error' on the pool, which crashes the
-  // file with no listener. Query errors still reject their own promises.
-  database.on('error', () => undefined);
+  database = testPool({ connectionString: fixtureUrl.toString() });
   await executeFile(
     'npx',
     ['tsx', 'src/server/db/run-migrations.ts', 'e11-7-05-pages-test'],

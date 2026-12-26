@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import { chromium } from 'playwright';
-import { Pool } from 'pg';
+import { testPool } from './helpers/pg-pool.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { sourcePagePaths } from './helpers/page-inventory.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
@@ -163,13 +163,13 @@ async function startBrowser() {
 
 async function withDatabase(run) {
   const name = `velskins_e1105_${randomUUID().replaceAll('-', '')}`;
-  const admin = new Pool({ connectionString: adminUrl });
+  const admin = testPool({ connectionString: adminUrl });
   const url = new URL(adminUrl);
   url.pathname = `/${name}`;
   const appUrl = new URL(url);
   appUrl.username = 'velskins_app';
   appUrl.password = appPassword;
-  const database = new Pool({ connectionString: url.toString() });
+  const database = testPool({ connectionString: url.toString() });
   await admin.query(`CREATE DATABASE "${name}"`);
   try {
     await executeFile(
