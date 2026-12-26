@@ -158,9 +158,10 @@ export const landingCopy = {
       // Source: BP §4.7 (marketing wording quoted; no figures, never "instant").
       earlyPayout:
         "At launch, identity-verified sellers can take part of a sale's value once Steam has verified the trade, and the rest when Trade Protection ends. A fee applies to the amount paid early. Your early payout limit grows with every sale.",
-      // Source: BP §1 ("No gambling, ever"), BG §8 (non-gambling partners only).
+      // Source: BP §1 (buyers and sellers trade directly between their own
+      // Steam accounts; "No gambling, ever"), BG §8 (non-gambling partners only).
       nonGambling:
-        'Velskins is a marketplace for trading CS2 skins between your own Steam accounts, and nothing else. No gambling, ever: there are no games of chance, and we partner only with creators who do not promote gambling.',
+        'Velskins is a marketplace for CS2 skins, and nothing else: buyers and sellers trade directly between their own Steam accounts. No gambling, ever: there are no games of chance, and we partner only with creators who do not promote gambling.',
       // Source: BP §8.4 (giveaway entries; the competition ranks net fee revenue from referred users after launch).
       campaigns:
         'A giveaway is a prize draw, with entries for the actions its rules list. The referral competition is separate: it ranks people by the net fee revenue their referred users generate after launch. Each runs under its own rules.',
