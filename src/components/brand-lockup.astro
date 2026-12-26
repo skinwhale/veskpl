@@ -1,7 +1,11 @@
 ---
-// The text wordmark the shell shows until E3-03 puts in the logo kit
-// (design spec §1.1 and §4.1): "Velskins" in the display face, with the
-// descriptor under it in the header. The footer shows the wordmark alone.
+// The founder's logo (PL-OQ-11): the horizontal `colour-dark` lockup from
+// docs/brand/velskins-logo/02-logos/horizontal, copied unchanged, because the
+// kit README's "Which logo to use" table names it the default on dark
+// backgrounds. The header adds the descriptor under it; the footer shows the
+// lockup alone. The site name stays as hidden text beside the image (whose
+// alt is empty, so it is not read twice), so the link's text and accessible
+// name are unchanged.
 
 interface Props {
   name: string;
@@ -11,8 +15,21 @@ interface Props {
 const { name, descriptor } = Astro.props;
 ---
 
-<span class="brand-lockup">
-  <span class="brand-lockup__wordmark">{name}</span>
+<span
+  class:list={[
+    'brand-lockup',
+    descriptor !== undefined && 'brand-lockup--with-descriptor',
+  ]}
+>
+  <span class="brand-lockup__name">{name}</span>
+  <img
+    class="brand-lockup__logo"
+    src="/images/brand/velskins-horizontal-colour-dark.svg"
+    alt=""
+    width="909"
+    height="370"
+    decoding="async"
+  />
   {
     descriptor !== undefined && (
       <>
@@ -25,19 +42,35 @@ const { name, descriptor } = Astro.props;
 
 <style>
   .brand-lockup {
+    position: relative;
     display: inline-grid;
     justify-items: start;
     gap: var(--space-0);
   }
 
-  .brand-lockup__wordmark {
-    color: var(--bone-50);
-    font-family: var(--font-display);
-    font-size: var(--step-3);
-    font-weight: var(--weight-bold);
-    line-height: var(--leading-3);
-    letter-spacing: var(--tracking-tight);
-    white-space: nowrap;
+  /* With the descriptor, the logo's row is 48 px, so the 56 px image runs
+     on into the file's empty clear space under the letters (about 15 px at
+     this size) and the descriptor sits there: both fit the 72 px phone bar. */
+  .brand-lockup--with-descriptor {
+    grid-template-rows: var(--space-6) auto;
+  }
+
+  /* 56 px tall: the kit's file keeps clear space round the artwork, so the
+     Velskins capitals stand about 15 px, as tall as those of the 20 px text
+     wordmark this replaced (15 px), not the 8.6 px a 32 px file gave. */
+  .brand-lockup__logo {
+    display: block;
+    block-size: var(--space-7);
+    inline-size: auto;
+  }
+
+  /* The name is read, not shown: it fills the lockup and is clipped to
+     nothing, so it never overflows it (as the leaderboard's rank label). */
+  .brand-lockup__name {
+    position: absolute;
+    inset: var(--space-0);
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .brand-lockup__descriptor {
@@ -49,9 +82,32 @@ const { name, descriptor } = Astro.props;
     white-space: nowrap;
   }
 
+  /* Below 48rem the phone bar holds the logo, Sign in, Join and the menu
+     button: at 56 px the row is 6 px too wide at 360 px, so the logo is
+     52 px (capitals about 14 px), and its row 44 px, as above. */
+  @media (width < 48rem) {
+    .brand-lockup--with-descriptor {
+      grid-template-rows: calc(var(--space-6) - var(--space-0-5)) auto;
+    }
+
+    .brand-lockup__logo {
+      block-size: calc(var(--space-7) - var(--space-0-5));
+    }
+  }
+
   /* Below 22.5rem the bar holds the wordmark, Join and the menu button
-     only, so the descriptor gives way. */
+     only, so the descriptor gives way, and the 56 px logo no longer fits
+     that row (with Sign in, it is full at 320 px): it steps down to 36 px
+     (capitals about 10 px). */
   @media (width < 22.5rem) {
+    .brand-lockup--with-descriptor {
+      grid-template-rows: auto;
+    }
+
+    .brand-lockup__logo {
+      block-size: calc(var(--space-5) - var(--space-0-5));
+    }
+
     .brand-lockup__descriptor {
       display: none;
     }
