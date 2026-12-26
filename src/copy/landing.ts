@@ -172,6 +172,14 @@ export const landingCopy = {
   },
   // The closing signup. The note is the hero's; the launch date comes from
   // the launch configuration.
+  // design spec §4.3 (mock-up 02, E5-03): the three trust statements.
+  trust: {
+    apiKey: STEAM_API_KEY_WARNING, // copy rules §3 (trust strip), BG §6.8
+    verifyUrl: VERIFY_EXACT_URL, // copy rules §3, BG §2.5
+    // PL-OQ-12 a (answered 2026-12-20): BG §9-style, without BG §4.4's words.
+    noGambling: 'No gambling, ever.',
+    noGamblingMore: 'No gambling sponsors, partners or features.',
+  },
   final: {
     headingWithoutOffers: 'Join the Valstara waitlist',
     launch: (month: string) =>

@@ -1,0 +1,118 @@
+---
+import Container from '../container.astro';
+import { landingCopy } from '../../copy/landing.ts';
+
+// Design spec §4.3 (mock-up 02): three statements with 1.5px line icons on an
+// Ink-800 band between Ink-600 hairlines, side by side from 768px and stacked
+// below; from 768px each icon sits above its line, as mock-up 02 draws
+// it. The wording is PL-OQ-12 a's and copy rules §3's required phrases.
+const { trust } = landingCopy;
+---
+
+<div class="trust" data-trust-strip>
+  <Container class="trust__container">
+    <ul class="trust__list" role="list">
+      <li class="trust__item" data-trust="api-key">
+        <svg
+          class="trust__icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M12 3l7 3v5.5c0 4.5-3 7.8-7 9.5-4-1.7-7-5-7-9.5V6z"></path>
+        </svg>
+        <p>{trust.apiKey}</p>
+      </li>
+      <li class="trust__item" data-trust="verify-url">
+        <svg
+          class="trust__icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+          <path d="M8 11V8a4 4 0 0 1 8 0v3"></path>
+        </svg>
+        <p>{trust.verifyUrl}</p>
+      </li>
+      <li class="trust__item" data-trust="no-gambling">
+        <svg
+          class="trust__icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M5.6 5.6l12.8 12.8"></path>
+        </svg>
+        <p>{trust.noGambling}{' '}{trust.noGamblingMore}</p>
+      </li>
+    </ul>
+  </Container>
+</div>
+
+<style>
+  .trust {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-block-start: var(--space-6);
+    background-color: var(--ink-800);
+    border-block: var(--border-thin) solid var(--ink-600);
+  }
+  .trust__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+  .trust__item {
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: center;
+    padding-block: var(--space-2);
+    color: var(--ash-300);
+  }
+  .trust__item + .trust__item {
+    border-block-start: var(--border-thin) solid var(--ink-600);
+  }
+  .trust__item p {
+    margin: var(--space-0);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+  .trust__icon {
+    flex: none;
+    inline-size: var(--icon-base);
+    block-size: var(--icon-base);
+    color: var(--bone-50);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--stroke-icon);
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+  @media (min-width: 48rem) {
+    .trust {
+      margin-block-start: var(--space-8);
+    }
+    .trust__list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .trust__item {
+      flex-direction: column;
+      gap: var(--space-1);
+      justify-content: flex-start;
+      padding-block: var(--space-3);
+      padding-inline: var(--space-2);
+      text-align: center;
+    }
+    .trust__item + .trust__item {
+      border-block-start: none;
+      border-inline-start: var(--border-thin) solid var(--ink-600);
+    }
+  }
+</style>
