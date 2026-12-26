@@ -180,6 +180,48 @@ export const landingCopy = {
     noGambling: 'No gambling, ever.',
     noGamblingMore: 'No gambling sponsors, partners or features.',
   },
+  // design spec §4.5 (mock-up 04, E5-05): six cards, each claim with its
+  // source. Fee figures come from `fees.*` and are targets until OQ-04.
+  traders: {
+    heading: 'Built for traders who sell', // design spec §4.5
+    subline: 'What selling on Velskins is built to do, from listing to payout.', // design spec §4.5 (copy layer)
+    cards: {
+      // Source: BP §5 (seller 1.8% target, buyer 0%, withdrawal 0.5% target), OQ-04.
+      fees: {
+        title: (seller: string, buyer: string) =>
+          `${seller} to sell, ${buyer} to buy`,
+        body: (withdrawal: string) =>
+          `Bank withdrawals at ${withdrawal}. ${layoutCopy.feeTargetNote}`,
+        chip: 'Target', // design spec §4.5, PL-OQ-12 b (neutral chip)
+      },
+      // Source: BP §4.2 (trade flow, seller messaging).
+      inventory: {
+        title: 'Your skin stays in your inventory',
+        body: 'It stays in your Steam inventory until it sells. Then the item moves directly between the two Steam accounts.',
+      },
+      // Source: BP §4.2 step 6, TD §8 (trade verification).
+      verified: {
+        title: 'Every trade verified on Steam',
+        body: 'Velskins confirms the completed trade on Steam before your funds are released.',
+        chip: 'Verified', // design spec §4.5, BG §6.1 rule 4 (teal: verified)
+      },
+      // Source: BP §6.2 (primary and secondary payout routes); PL-OQ-12 f.
+      payouts: {
+        title: 'Two independent payout routes',
+        body: 'A primary and a secondary payout provider, so a withdrawal has a second route if one has issues. Payout times will be published from launch.',
+      },
+      // Source: BP §4.7 (early payouts, marketing wording); BG §4.4.
+      early: {
+        title: 'Early payouts for identity-verified sellers',
+        body: "Receive part of a sale's value once the trade is verified. Your early payout limit grows with every sale.",
+      },
+      // Source: BG §6.8 (API key), BG §4.4 and PL-OQ-12 a (gambling).
+      noApiKey: {
+        title: 'No API key, no gambling, ever',
+        body: `${STEAM_API_KEY_WARNING} No gambling sponsors, partners or features.`,
+      },
+    },
+  },
   final: {
     headingWithoutOffers: 'Join the Valstara waitlist',
     launch: (month: string) =>

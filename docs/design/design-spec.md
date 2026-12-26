@@ -141,6 +141,8 @@ Heading "Built for traders who sell"; subline from the copy layer (the mock-up's
 
 Each card's claim names its source in a comment beside the copy key; the claims audit (E10-04) checks it. "Current payout times published openly" is replaced per PL-OQ-12 f. Copy keys `landing.traders.*`.
 
+- **Implemented (E5-05, 2026-12-27):** `src/components/landing/traders.astro`, `src/pages/index.astro` (after How joining works, before the comparison) and `src/copy/landing.ts` (`traders.*`, each card with a `// Source:` comment beside its key). The fee card's figures come from `fees.sellerFeeBps`, `fees.buyerFeeBps` and `fees.withdrawalFeeBps` and carry the fee-target note; its chip is the neutral pill, outlined Bone on Ink-700 (PL-OQ-12 b). The verified pill on "Every trade verified on Steam" is the section's only teal. The payout-routes card names no provider and uses PL-OQ-12 f's wording. Three columns from `lg`, two from `md`, one below.
+
 ### 4.6 Comparison: "What you keep" — mock-up 05 (replaced per the note), tickets E4-11 + E5-06
 
 `id="comparison"`. Paper-50 editorial band as in the mock-up (BG §6.4 allows Paper for editorial). Heading "What you keep", subline "Compare your net payout before you list."
