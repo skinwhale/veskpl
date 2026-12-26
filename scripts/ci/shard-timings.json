@@ -15,6 +15,7 @@
   "test/audit.test.ts": 0.7,
   "test/award-presentation.test.ts": 0.2,
   "test/backups.test.mjs": 8.2,
+  "test/brand-assets.test.mjs": 0.1,
   "test/brevo-provider.test.ts": 0.2,
   "test/brevo-sync.test.ts": 2.2,
   "test/broadcast-seed.test.ts": 1,
