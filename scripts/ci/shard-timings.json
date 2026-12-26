@@ -100,6 +100,7 @@
   "test/helpers/partner-dashboard-fixture.mjs": 0.1,
   "test/helpers/partner-emails.ts": 0.4,
   "test/helpers/partner-review-fixture.ts": 0.5,
+  "test/helpers/pg-pool.ts": 0.1,
   "test/helpers/price-fixture-site.mjs": 1.2,
   "test/helpers/redesign-motion.mjs": 0.1,
   "test/helpers/redesigned-routes.mjs": 0.5,
