@@ -156,6 +156,7 @@
     "src/copy/error-pages.ts",
     "src/copy/join.ts",
     "src/copy/layout.ts",
+    "src/copy/member-status.ts",
     "src/copy/primitives.ts",
     "src/copy/resend-verification.ts",
     "src/copy/security.ts",
