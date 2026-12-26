@@ -37,6 +37,11 @@ export interface LaunchAnnouncementDependencies {
   readonly tokenSecret: string;
   /** `site.marketplaceUrl`, read when the command runs. */
   readonly marketplaceUrl: () => string | null;
+  /**
+   * Records the operator's audit row once the gates pass and before the first
+   * row is queued, so a run that stops partway is still audited (G3-1-I2).
+   */
+  readonly recordRun: () => Promise<void>;
 }
 
 /**
@@ -66,6 +71,7 @@ export function createLaunchAnnouncementSend(
         return { refused: 'broadcast_off' };
       if (dependencies.marketplaceUrl() === null)
         return { refused: 'marketplace_url_missing' };
+      await dependencies.recordRun();
       let afterId: string | null = null;
       let scanned = 0;
       let queued = 0;

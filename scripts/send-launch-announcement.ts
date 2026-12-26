@@ -24,17 +24,19 @@ try {
     clock,
     tokenSecret: config.emailTokenSecret,
     marketplaceUrl: () => getCampaignSettings().site.marketplaceUrl,
+    // G3-1-I2: the actor's audit row is written after the gates pass and
+    // before the first row is queued; the counts are printed below.
+    recordRun: () =>
+      createAuditService(database).record({
+        action: 'email.launch_announcement_queued',
+        actor,
+        subjectType: 'email',
+        subjectId: null,
+      }),
   }).run();
   if (result.refused !== null)
     throw new Error(`Launch announcement refused: ${result.refused}.`);
   const { scanned, queued } = result;
-  await createAuditService(database).record({
-    action: 'email.launch_announcement_queued',
-    actor,
-    subjectType: 'email',
-    subjectId: null,
-    detail: { scanned, queued },
-  });
   process.stdout.write(`${JSON.stringify({ scanned, queued })}\n`);
 } finally {
   await database.close();

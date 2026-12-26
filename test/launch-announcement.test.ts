@@ -161,6 +161,7 @@ test('E7-04 the send refuses while either flag is off or site.marketplaceUrl is 
     clock: () => new Date('2027-07-15T12:00:00Z'),
     tokenSecret: secret,
     marketplaceUrl: () => url,
+    recordRun: async () => assert.fail('a refused send recorded an audit row'),
   });
   assert.deepEqual(await send.run(), { refused: 'launch_announcement_off' });
   flags['email.launch_announcement'] = true;
@@ -216,6 +217,7 @@ test('E7-04 audience excludes unverified, unconsented and suppressed members; a 
       clock,
       tokenSecret: secret,
       marketplaceUrl: () => marketplace,
+      recordRun: async () => undefined,
     };
     // Batches of two cover the keyset continuation across batches.
     const first = await createLaunchAnnouncementSend(dependencies).run(2);
@@ -268,6 +270,46 @@ test('E7-04 audience excludes unverified, unconsented and suppressed members; a 
   });
 });
 
+test('G3-1-I2 the send records its audit row before it queues the first row, so a run that stops partway is audited', async () => {
+  await withDatabase(async (app, owner) => {
+    const joined = new Date('2027-06-01T00:00:00Z');
+    for (let index = 0; index < 2; index += 1) {
+      const member = await submitMemberEmail(app, joined, {
+        marketingOptInVersion: 'v1',
+      });
+      await verifyFixtureMember(app, joined, member.token);
+    }
+    await owner.execute({
+      text: "DELETE FROM email_send WHERE template = 'verification_test'",
+    });
+    const clock = () => new Date('2027-07-15T12:00:00Z');
+    const email = queueService(app, clock);
+    const events: string[] = [];
+    const run = createLaunchAnnouncementSend({
+      database: app,
+      flags: { isEnabled: async () => true },
+      email: {
+        async queue(input, connection) {
+          events.push('queue');
+          const queued = await email.queue(input, connection);
+          // The run stops after its first queued row.
+          if (events.filter((event) => event === 'queue').length === 1)
+            throw new Error('the send stopped partway');
+          return queued;
+        },
+      },
+      clock,
+      tokenSecret: secret,
+      marketplaceUrl: () => marketplace,
+      recordRun: async () => {
+        events.push('audit');
+      },
+    }).run();
+    await assert.rejects(run, /the send stopped partway/u);
+    assert.deepEqual(events, ['audit', 'queue']);
+  });
+});
+
 test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed row expires', async () => {
   await withDatabase(async (app, owner) => {
     const joined = new Date('2027-06-01T00:00:00Z');
@@ -289,6 +331,7 @@ test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed 
       clock,
       tokenSecret: secret,
       marketplaceUrl: () => marketplace,
+      recordRun: async () => undefined,
     }).run();
     assert.equal(queued.refused === null && queued.queued, 3);
     await owner.execute({
@@ -372,6 +415,7 @@ test('E7-04 dispatch re-checks broadcast, consent and suppression, and a lapsed 
       clock,
       tokenSecret: secret,
       marketplaceUrl: () => marketplace,
+      recordRun: async () => undefined,
     }).run();
     now = lapsed;
     const expired = await dispatcher('never').dispatch(10);
