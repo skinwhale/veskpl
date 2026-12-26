@@ -248,7 +248,6 @@ function deps(
 
 test('a turned-away signup answers 503 with a few minutes to wait, before Turnstile or any write', async () => {
   const calls: string[] = [];
-  const rejected: string[] = [];
   const route = createSignupRoute(
     deps({
       admit: async () => null,
@@ -264,7 +263,6 @@ test('a turned-away signup answers 503 with a few minutes to wait, before Turnst
         calls.push('signup');
         throw new Error('unreachable');
       },
-      onRejected: (reason) => rejected.push(reason),
     }),
   );
   const response = await route(routeContext(makeRequest()));
@@ -277,7 +275,6 @@ test('a turned-away signup answers 503 with a few minutes to wait, before Turnst
     error: { code: 'unavailable', message: signupCopy.unavailable },
   });
   assert.deepEqual(calls, [], 'the token stays unused and nothing is written');
-  assert.deepEqual(rejected, ['unavailable']);
 });
 
 test('an admitted signup frees its slot before the response floor, and on every failure', async () => {

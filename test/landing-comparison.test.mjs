@@ -514,3 +514,88 @@ test('all presets submit natively and the island is keyboard operable without st
   );
   await context.close();
 });
+
+test('each comparison action that changes the shown result sends one cookieless comparison_changed with public context only', async (t) => {
+  const { browserUrl } = await serve(t, fractional);
+  const browser = await startBrowser(t);
+  const context = await browser.newContext();
+  // A same-origin cookie the event must not carry (credentials: 'omit').
+  await context.addCookies([
+    { name: 'probe', value: 'present', url: browserUrl, httpOnly: true },
+  ]);
+  const page = await context.newPage();
+  await stubTurnstileScript(page);
+  const sent = [];
+  // The collector is not part of the rendered site; answer it here so a
+  // navigation never waits on it.
+  await context.route('**/analytics/api/send', (route) =>
+    route.fulfill({ status: 204 }),
+  );
+  context.on('request', (request) => {
+    if (new URL(request.url()).pathname !== '/analytics/api/send') return;
+    const body = JSON.parse(request.postData() ?? 'null');
+    if (body?.payload?.name !== 'comparison_changed') return;
+    sent.push({ body, headers: request.headers(), url: request.url() });
+  });
+  const changed = async (count) => {
+    for (let attempt = 0; attempt < 50 && sent.length < count; attempt += 1)
+      await delay(50);
+    await delay(150);
+    assert.equal(sent.length, count);
+  };
+
+  await page.goto(`${browserUrl}?utm_source=private-source`);
+  await page.waitForFunction(
+    () => !!globalThis.customElements.get('velskins-comparison'),
+  );
+  await changed(0);
+
+  // A preset that changes the result: one event.
+  const preset = page.locator(`${section} button[value="12.50"]`);
+  await preset.press('Enter');
+  await changed(1);
+  // The same preset again leaves the result as it is: none.
+  await preset.press('Enter');
+  await changed(1);
+  // The competitor select: one event.
+  await page.getByLabel('Marketplace to compare').press('ArrowDown');
+  await changed(2);
+  // An invalid price changes nothing: none.
+  const price = page.locator('#comparison-price');
+  await price.fill('12.51');
+  await price.press('Enter');
+  await changed(2);
+  // A custom price submits natively; the event survives the navigation.
+  await price.fill('347');
+  await price.press('Enter');
+  await page.waitForURL((url) => url.searchParams.get('price') === '347');
+  await changed(3);
+
+  const website = await page
+    .locator('script[data-website-id]')
+    .getAttribute('data-website-id');
+  assert.ok(website);
+  for (const { body, headers, url } of sent) {
+    assert.equal(new URL(url).origin, new URL(browserUrl).origin);
+    assert.deepEqual(body, {
+      type: 'event',
+      payload: {
+        website,
+        hostname: new URL(browserUrl).hostname,
+        url: '/',
+        name: 'comparison_changed',
+      },
+    });
+    assert.equal(headers.cookie, undefined);
+    assert.equal(headers.referer, undefined);
+  }
+  assert.deepEqual(
+    await page.evaluate(() => [
+      globalThis.localStorage.length,
+      globalThis.sessionStorage.length,
+      globalThis.document.cookie,
+    ]),
+    [0, 0, ''],
+  );
+  await context.close();
+});

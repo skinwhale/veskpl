@@ -33,6 +33,7 @@ import {
   type SignupOutcome,
 } from '../src/server/subscriber/signup.ts';
 import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import type { VerificationTestMail } from '../src/server/subscriber/verification-mail.ts';
 
 const pendingSubscriber = {
@@ -245,86 +246,6 @@ test('the waiting room, Turnstile, session, CSRF, flag and rate limit precede th
   assert.equal(invalidCsrf.status, 403);
   assert.equal((await invalidCsrf.json()).error.code, 'csrf_failed');
   assert.deepEqual(order, ['waiting-room', 'turnstile', 'session']);
-});
-
-test('each rejected signup emits its closed reason code once, while flag-off emits none', async () => {
-  const cases: Array<{
-    reason: keyof typeof signupErrorCatalogue;
-    overrides: Partial<SignupRouteDependencies>;
-    fields?: Record<string, string>;
-  }> = [
-    {
-      reason: 'challenge_failed',
-      overrides: { verifyTurnstile: async () => 'rejected' },
-    },
-    {
-      reason: 'rate_limited',
-      overrides: {
-        consumeIpRateLimit: async () => ({ retryAfterSeconds: 600 }),
-      },
-    },
-    {
-      reason: 'invalid_input',
-      overrides: {},
-      fields: { turnstile_token: 'valid-token' },
-    },
-    {
-      reason: 'invalid_email',
-      overrides: { signup: async () => ({ kind: 'invalid_email' }) },
-    },
-    {
-      reason: 'blocked_domain',
-      overrides: { signup: async () => ({ kind: 'blocked_domain' }) },
-    },
-    {
-      reason: 'unavailable',
-      overrides: {
-        isSignupEnabled: async () => {
-          throw new DatabaseUnavailableError(new Error('down'));
-        },
-      },
-    },
-    {
-      reason: 'unavailable',
-      overrides: {
-        signup: async () => {
-          throw new DatabaseUnavailableError('offline');
-        },
-      },
-    },
-    {
-      reason: 'internal',
-      overrides: {
-        signup: async () => {
-          throw new Error('failure');
-        },
-      },
-    },
-  ];
-  for (const { reason, overrides, fields } of cases) {
-    const events: string[] = [];
-    const route = createSignupRoute(
-      deps({
-        ...overrides,
-        onRejected: (code) => events.push(code),
-      }),
-    );
-    const response = await route(routeContext(makeRequest(fields)));
-    assert.equal((await response.json()).error.code, reason);
-    assert.deepEqual(events, [reason]);
-  }
-  const events: string[] = [];
-  const paused = createSignupRoute(
-    deps({
-      isSignupEnabled: async () => false,
-      onRejected: (reason) => events.push(reason),
-    }),
-  );
-  assert.equal(
-    (await (await paused(routeContext(makeRequest()))).json()).status,
-    'paused',
-  );
-  assert.deepEqual(events, []);
 });
 
 test('a rejected Turnstile token stops the route before the rate limit or any work', async () => {
@@ -795,9 +716,9 @@ test('the default POST route verifies Turnstile and queues one mail without a di
         type: 'event',
         payload: {
           website: 'a4041033-3269-4a73-8772-c16f9bdf1a33',
-          hostname: 'valstara.com',
+          hostname: getCampaignSettings().site.canonicalHost,
           url: '/',
-          name: 'signup_submitted',
+          name: 'email_submitted',
           data: {
             source_bucket: 'direct',
             had_ref: false,
@@ -1309,6 +1230,49 @@ test('a concurrent double-submit produces one subscriber and exactly one email, 
     assert.equal(await rowCount(fixture.database, 'subscriber'), 1);
     assert.equal(await rowCount(fixture.database, 'email_send'), 1);
     assert.equal(sent.length, 1);
+    assert.deepEqual(submitted, [false]);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('email_submitted fires only for an e-mail step the server records, never for a refused one', async () => {
+  const fixture = await createSignupDatabaseFixture();
+  const submitted: boolean[] = [];
+  const blocked = new Set(['blocked.example']);
+  const signup = createSignupService(fixture.database, {
+    raiseFraudFlag: async () => undefined,
+    screenEmailDomain: async (domain) =>
+      blocked.has(domain)
+        ? { reject: 'blocked_domain', flags: [] }
+        : { flags: [] },
+    clock: () => new Date('2026-09-06T12:00:00.000Z'),
+    sendVerificationMail: async () => undefined,
+    onCreated: ({ hasValidRef }) => submitted.push(hasValidRef),
+  });
+  try {
+    const member = await seedSteamMember(
+      fixture.database,
+      new Date('2026-09-06T11:59:00.000Z'),
+    );
+    assert.equal(
+      (await signup(inputFor(member, 'not-an-address'))).kind,
+      'invalid_email',
+    );
+    assert.equal(
+      (await signup(inputFor(member, 'person@blocked.example'))).kind,
+      'blocked_domain',
+    );
+    assert.deepEqual(submitted, []);
+    assert.equal(
+      (await signup(inputFor(member, 'recorded@example.test'))).kind,
+      'created',
+    );
+    assert.deepEqual(submitted, [false]);
+    assert.equal(
+      (await signup(inputFor(member, 'recorded@example.test'))).kind,
+      'existing',
+    );
     assert.deepEqual(submitted, [false]);
   } finally {
     await fixture.dispose();

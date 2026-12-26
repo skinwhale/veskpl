@@ -93,6 +93,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   let verify: typeof fetch = async () =>
     new Response(`ns:${ns}\nis_valid:true\n`);
   const alerts: Alert[] = [];
+  const events: Array<{ name: string; props: unknown }> = [];
   const clock = () => new Date(now);
   const secret = randomBytes(32).toString('hex');
   const provider = createSteamOpenIdProvider(origin, {
@@ -122,10 +123,16 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
       },
     },
     clock,
+    analytics: {
+      track: async (name, props) => {
+        events.push({ name, props });
+      },
+    },
   });
   return {
     database,
     alerts,
+    events,
     clock,
     secret,
     advance: (ms: number) => {
@@ -369,6 +376,76 @@ test('beginning erasure ends all Steam sessions and the next valid callback cann
   );
 });
 
+test('each issued redirect and each issued session fires its funnel event once, and no refused attempt fires one', async (t) => {
+  const f = await fixture(t);
+  const started = () =>
+    f.events.filter((event) => event.name === 'steam_signin_started').length;
+  const completed = () =>
+    f.events.filter((event) => event.name === 'steam_signin_completed');
+
+  // A paused start and callback fire nothing.
+  f.toggle(false);
+  assertRedirect((await f.start()).response, '/?join=error-paused');
+  assertRedirect(
+    await f.callback(new URL(endpoint, origin), cookieJar()),
+    '/?join=error-paused',
+  );
+  assert.equal(f.events.length, 0);
+  f.toggle(true);
+
+  // The first sign-in creates the member: one start, one completion.
+  const first = await f.start();
+  assert.equal(started(), 1);
+  assert.deepEqual(completed(), []);
+  const preAuth = readSessionCookie(first.cookie);
+  const callback = assertion(first.target!, f.clock().getTime());
+  assertRedirect(await f.callback(callback, first.cookie), '/');
+  assert.deepEqual(completed(), [
+    { name: 'steam_signin_completed', props: { new_member: true } },
+  ]);
+
+  // A replayed assertion and a forged one issue no session and fire nothing.
+  assertRedirect(await f.callback(callback, cookieJar(preAuth)), failure);
+  const forged = await f.start();
+  assert.equal(started(), 2);
+  f.useFetch(async () => new Response(`ns:${ns}\nis_valid:false\n`));
+  assertRedirect(
+    await f.callback(
+      assertion(forged.target!, f.clock().getTime()),
+      forged.cookie,
+    ),
+    failure,
+  );
+  assert.equal(completed().length, 1);
+
+  // The returning member's sign-in is not a new member.
+  f.useFetch(async () => new Response(`ns:${ns}\nis_valid:true\n`));
+  f.advance(1_000);
+  const again = await f.start();
+  assertRedirect(
+    await f.callback(
+      assertion(again.target!, f.clock().getTime()),
+      again.cookie,
+    ),
+    '/',
+  );
+  assert.equal(started(), 3);
+  assert.deepEqual(completed().at(-1), {
+    name: 'steam_signin_completed',
+    props: { new_member: false },
+  });
+  assert.equal(completed().length, 2);
+  assert.equal(f.events.length, started() + completed().length);
+});
+
+test('a rate-limited start fires no steam_signin_started', async (t) => {
+  const f = await fixture(t);
+  for (let index = 0; index < 10; index++) await f.start();
+  assert.equal(f.events.length, 10);
+  assertRedirect((await f.start()).response, '/?join=error-rate-limited');
+  assert.equal(f.events.length, 10);
+});
+
 test('forged Steam assertion creates no session and opens no outage', async (t) => {
   const f = await fixture(t);
   const { target, cookie } = await f.start();
@@ -401,6 +478,10 @@ test('a replay under concurrent verification creates one session in PostgreSQL',
   );
   assert.equal(f.providerCalls(), 2);
   assert.equal(await f.sessionCount(), 1);
+  assert.deepEqual(
+    f.events.filter((event) => event.name === 'steam_signin_completed'),
+    [{ name: 'steam_signin_completed', props: { new_member: true } }],
+  );
   assert.deepEqual(
     await f.database.owner.readOne({
       text: 'SELECT count(*)::int AS count FROM openid_nonce',

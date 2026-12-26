@@ -1,7 +1,8 @@
 /**
  * Analytics accepts categories, never caller-provided identifiers or raw UTM
  * values. A new server property must declare a finite set of values here.
- * The six public-context fields belong only to E10-01's client page emitter.
+ * Public-context fields belong only to client events: the six of E10-01's
+ * page emitter, and the three the Comparison island sends (E9-01).
  */
 const category = <const Values extends readonly string[]>(...allowed: Values) =>
   Object.freeze({ kind: 'category' as const, allowed: Object.freeze(allowed) });
@@ -20,7 +21,15 @@ export const eventRegistry = Object.freeze({
       language: publicContext,
     }),
   }),
-  signup_submitted: Object.freeze({
+  steam_signin_started: Object.freeze({
+    source: 'server' as const,
+    properties: Object.freeze({}),
+  }),
+  steam_signin_completed: Object.freeze({
+    source: 'server' as const,
+    properties: Object.freeze({ new_member: boolean }),
+  }),
+  email_submitted: Object.freeze({
     source: 'server' as const,
     properties: Object.freeze({
       source_bucket: category(
@@ -36,21 +45,7 @@ export const eventRegistry = Object.freeze({
       marketing_opt_in: boolean,
     }),
   }),
-  signup_rejected: Object.freeze({
-    source: 'server' as const,
-    properties: Object.freeze({
-      reason_code: category(
-        'invalid_input',
-        'invalid_email',
-        'blocked_domain',
-        'challenge_failed',
-        'rate_limited',
-        'unavailable',
-        'internal',
-      ),
-    }),
-  }),
-  verified: Object.freeze({
+  email_verified: Object.freeze({
     source: 'server' as const,
     properties: Object.freeze({
       hours_to_verify_bucket: category(
@@ -78,23 +73,16 @@ export const eventRegistry = Object.freeze({
     source: 'server' as const,
     properties: Object.freeze({ method: category('base', 'referral') }),
   }),
-  unsubscribed: Object.freeze({
+  partner_applied: Object.freeze({
     source: 'server' as const,
+    properties: Object.freeze({}),
+  }),
+  comparison_changed: Object.freeze({
+    source: 'client' as const,
     properties: Object.freeze({
-      source_template: category(
-        'verification_test',
-        'verification_reminder',
-        'welcome',
-        'status_link',
-        'giveaway_entry_receipt',
-        'giveaway_winner',
-        'weekly_campaign_update',
-        'partner_application_confirm',
-        'partner_application_received',
-        'partner_approved',
-        'partner_rejected',
-        'member_status',
-      ),
+      website: publicContext,
+      hostname: publicContext,
+      url: publicContext,
     }),
   }),
 } as const);
