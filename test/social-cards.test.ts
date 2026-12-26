@@ -34,7 +34,7 @@ const outputOf = (pathname: string) =>
 
 /** A checkout with the card inputs only: tokens, fonts. */
 async function cardRoot(): Promise<string> {
-  const fixture = await mkdtemp(join(tmpdir(), 'valstara-cards-'));
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-cards-'));
   await mkdir(join(fixture, 'src/styles'), { recursive: true });
   await cp(
     join(root, 'src/styles/tokens.css'),
@@ -293,8 +293,7 @@ test('a long card title keeps its brand suffix', () => {
   const card = {
     title: 'A longer title for the leaderboard and campaign announcements',
   };
-  // A non-price card keeps three lines and E9-07's shortening.
-  const long = drawnTitle(socialCardSvg(`${card.title} — Valstara`, tokens));
+  const long = drawnTitle(socialCardSvg(`${card.title} — Velskins`, tokens));
   assert.equal(long.length, 3);
-  assert.equal(long[2].text.startsWith('…'), true);
+  assert.match(long[2].text, /^….*Velskins$/u);
 });

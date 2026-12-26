@@ -19,6 +19,7 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   });
   const { port, dispose } = await startRenderedSiteServer({
     label: 'Rendered document SEO',
+    flags: { 'partners.enabled': true },
   });
   t.after(dispose);
 
@@ -28,6 +29,14 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   const currentVersion = [...versions].sort().at(-1);
   const paths = [
     '/',
+    '/me',
+    '/leaderboard',
+    '/unsubscribe',
+    '/verify',
+    '/dsr',
+    '/giveaway/award',
+    '/partners/apply',
+    '/partners/dashboard',
     '/terms',
     '/privacy',
     '/partners',
@@ -39,8 +48,6 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   const structured = new Map();
   const checkedMetadata = { titles: new Set(), descriptions: new Set() };
   for (const path of paths) {
-    // The landing page is server-rendered.
-    if (path === '/') continue;
     const html = await servedPageText(port, path);
     checkRenderedHead(html, path, checkedMetadata);
     const title = /<title>([^<]+)<\/title>/u.exec(html)?.[1];
@@ -51,6 +58,19 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
     )?.[1];
     assert.ok(title, path);
     assert.ok(description, path);
+    if (['/', '/me', '/leaderboard', '/unsubscribe'].includes(path)) {
+      assert.match(title, /^Velskins CS2\b/u);
+      assert.match(
+        description,
+        /\bVelskins CS2\b|\bVelskins, a peer-to-peer CS2\b/u,
+      );
+      assert.ok(html.includes(`<meta property="og:title" content="${title}">`));
+      assert.ok(
+        html.includes(
+          `<meta property="og:description" content="${description}">`,
+        ),
+      );
+    }
     assert.ok(!titles.has(title), `duplicate title at ${path}`);
     assert.ok(
       !descriptions.has(description),
@@ -115,23 +135,24 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   for (const version of versions)
     assert.ok(structured.has(`/giveaway/rules/${version}`));
 
-  // E11.6-10: /sitemap.xml is an index; the site's own routes are in
-  // pages.xml, unchanged.
+  // /sitemap.xml is an index. Individual routes are in pages.xml.
   const index = await servedPageText(port, '/sitemap.xml');
   assert.match(
     index,
     /<sitemap><loc>https:\/\/velskins\.com\/sitemaps\/pages\.xml<\/loc><\/sitemap>/u,
   );
-  const sitemap = await readFile(
-    join(root, 'dist/client/sitemaps/pages.xml'),
-    'utf8',
+  const sitemap = await servedPageText(port, '/sitemaps/pages.xml');
+  assert.equal(
+    await servedPageText(port, '/llms.txt'),
+    await readFile(join(root, 'public/llms.txt'), 'utf8'),
   );
+  const privatePaths = new Set(['/me', '/verify', '/partners/dashboard']);
   for (const path of paths) {
     const listed = sitemap.includes(`<loc>https://velskins.com${path}</loc>`);
     const archived =
       path.startsWith('/giveaway/rules/') &&
       !path.endsWith(`/${currentVersion}`);
-    assert.equal(listed, !archived, path);
+    assert.equal(listed, !privatePaths.has(path) && !archived, path);
   }
   assert.ok(!sitemap.includes('<loc>https://velskins.com/me</loc>'));
   assert.ok(!sitemap.includes('<loc>https://velskins.com/verify</loc>'));

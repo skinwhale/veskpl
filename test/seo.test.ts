@@ -53,7 +53,7 @@ const digest = (image: Buffer) =>
   createHash('sha256').update(image).digest('hex');
 
 test('the build fixture rejects missing metadata, duplicate metadata and a new uncovered page', async () => {
-  const fixture = await mkdtemp(join(tmpdir(), 'valstara-seo-'));
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-seo-'));
   try {
     await cp(join(root, 'src/pages'), join(fixture, 'src/pages'), {
       recursive: true,
@@ -66,7 +66,7 @@ test('the build fixture rejects missing metadata, duplicate metadata and a new u
     await mkdir(join(fixture, 'dist/client/terms'), { recursive: true });
     await writeFile(
       renderedTerms,
-      '<html><head><title>Terms</title><link rel="canonical" href="https://valstara.com/terms"></head></html>',
+      '<html><head><title>Terms</title><link rel="canonical" href="https://velskins.com/terms"></head></html>',
     );
     await assert.rejects(
       checkSeoBuild(fixture, true),
@@ -147,7 +147,7 @@ test('sitemap routes reconcile with page files and include only the current rule
   assert.ok(routes.includes(`/giveaway/rules/${currentVersion}`));
   for (const version of revisions.filter((value) => value !== currentVersion))
     assert.ok(!routes.includes(`/giveaway/rules/${version}`));
-  // E11.6-10: the site's own routes moved, unchanged, to pages.xml.
+  // The sitemap index points to pages.xml for individual pages.
   const sitemap = await readFile(
     join(root, 'public/sitemaps/pages.xml'),
     'utf8',
@@ -168,7 +168,7 @@ test('sitemap routes reconcile with page files and include only the current rule
   assert.ok(!routes.includes('/verify'));
   assert.ok(pageFiles.includes('src/pages/partners/dashboard.astro'));
   assert.ok(!routes.includes('/partners/dashboard'));
-  // E11.5-10: the branded error pages are noindex and never in the sitemap.
+  // The branded error pages are noindex and never in the sitemap.
   assert.ok(pageFiles.includes('src/pages/404.astro'));
   assert.ok(pageFiles.includes('src/pages/500.astro'));
   assert.ok(!routes.includes('/404'));
@@ -203,7 +203,7 @@ test('robots excludes only the named private and API route prefixes', async (t) 
     'Disallow: /partners/dashboard',
   ]);
   // The noindex error pages stay crawlable: a disallowed page's noindex is
-  // never read (E11.5-10).
+  // never read.
   for (const publicRoute of [
     '/404',
     '/500',
@@ -237,11 +237,16 @@ test('the branded 404 and 500 pages are built noindex and send no page view', as
 
 test('the published llms.txt summarizes only existing public routes', async () => {
   const llms = await readFile(join(root, 'public/llms.txt'), 'utf8');
-  assert.match(llms, /^# Valstara\n/u);
-  for (const path of ['/giveaway/rules', '/terms', '/privacy']) {
-    assert.ok(llms.includes(`https://valstara.com${path}`), path);
-  }
-  assert.doesNotMatch(llms, /https?:\/\/(?!valstara\.com)/u);
+  assert.match(llms, /^# Velskins\n/u);
+  assert.match(llms, /Velskins is a peer-to-peer CS2 skins marketplace/u);
+  const links = Array.from(
+    llms.matchAll(/\]\((https?:\/\/[^)]+)\)/gu),
+    (match) => match[1],
+  );
+  assert.deepEqual(
+    links,
+    ['/', '/giveaway/rules', '/terms', '/privacy'].map(canonicalUrl),
+  );
   assert.doesNotMatch(llms, /\/api\/|\/me(?:\b|\/)|\/verify\b/u);
 });
 
@@ -317,7 +322,7 @@ test('organisation and every rules-page schema have permanent URLs and only appr
 });
 
 test('build generates page-specific PNGs and typed fallback crops from brand tokens', async () => {
-  const fixture = await mkdtemp(join(tmpdir(), 'valstara-og-'));
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-og-'));
   try {
     await cp(join(root, 'src/pages'), join(fixture, 'src/pages'), {
       recursive: true,

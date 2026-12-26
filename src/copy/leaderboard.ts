@@ -6,9 +6,9 @@ function confirmedReferralsLabel(count: number): string {
 
 export const leaderboardCopy = {
   meta: {
-    title: 'Valstara referral leaderboard',
+    title: 'Velskins CS2 referral leaderboard', // BG §2.4, design spec §4.9
     description:
-      'See the anonymised Valstara waitlist leaderboard, ranked by confirmed referrals.',
+      'See the Velskins CS2 waitlist leaderboard, ranked by confirmed referrals.',
   },
   heading: 'Referral leaderboard',
   introduction: 'Ranked by confirmed referrals, up to the top 10.',

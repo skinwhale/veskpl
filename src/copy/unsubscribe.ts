@@ -1,7 +1,9 @@
 export const unsubscribeCopy = {
   meta: {
-    title: 'Email preferences',
-    description: 'Change what email you receive from Valstara.',
+    // BG §2.4, design spec §5
+    title: 'Velskins CS2 e-mail preferences',
+    description:
+      'Manage the e-mail you receive from the Velskins CS2 waitlist.',
   },
   confirm: {
     heading: 'Choose what to stop',

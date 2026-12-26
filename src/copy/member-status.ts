@@ -141,8 +141,10 @@ export const memberStatusCopy = {
     heading: 'Member page unavailable',
   },
   meta: {
-    description: 'View your Velskins waitlist details.',
-    title: 'Your waitlist status',
+    // BG §2.4, design spec §5
+    description:
+      'Sign in with Steam to view your Velskins CS2 waitlist status.',
+    title: 'Velskins CS2 waitlist status',
   },
   recovery: {
     body: 'Request a new private link by email.',

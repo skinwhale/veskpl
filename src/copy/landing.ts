@@ -5,9 +5,9 @@ import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from './security.ts';
 
 export const landingCopy = {
   meta: {
-    title: 'Join the Valstara waitlist',
+    title: 'Velskins CS2 marketplace waitlist', // BG §2.4, §5.3
     description:
-      'Join the waitlist for Valstara, a direct seller of digital goods.',
+      'Join the waitlist for Velskins, a peer-to-peer CS2 skins marketplace.',
   },
   // design spec §4.2. The launch month comes from `launch.month` and the
   // seller fee from `fees.sellerFeeBps` (a target until OQ-04).
