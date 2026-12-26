@@ -145,14 +145,14 @@ Each card's claim names its source in a comment beside the copy key; the claims 
 
 **Layout (compact):** a price control on top, then two panels side by side of equal size.
 
-- **Price control:** preset chips from `comparison.pricePresetsMinor` (default €100, €300, €500, €1,000 per the note) and a numeric field (`inputmode="decimal"`, whole euros, bounds `comparison.minPriceMinor`–`comparison.maxPriceMinor`). Default `comparison.defaultPriceMinor` (€100). Invalid input shows the error state and keeps the last valid result.
+- **Price control:** preset chips from `comparison.pricePresetsMinor` (default €100, €300, €500, €1,000 per the note) and a numeric field (`inputmode="decimal"`, whole euros, bounds `comparison.minPriceMinor`–`comparison.maxPriceMinor`). Default `comparison.defaultPriceMinor` (€100). A configured preset or default with cents is accepted as euros with a dot and two decimal places. Invalid input shows the error state and keeps the last valid result.
 - **Left panel — Velskins:** List price · Seller fee (1.8% target) · Net sale proceeds · Withdrawal fee (0.5% target) · **Lands in your bank** (mono, Bone, larger). Teal is **not** used for this figure (it is an estimate, not money arrived; BG §6.1 rule 4).
 - **Right panel — competitor:** a select (`<select>` styled, keyboard-native) of marketplaces from `config/comparison.json`, default `comparison.defaultCompetitor` (`csfloat`). Same rows with that marketplace's fee tier for the chosen price (tiers per price band, e.g. the note's Skinport example), withdrawal or cash-out cost as published, and a line "Fees checked {checkedOn} · Source: {sourceLabel}" linking to the source URL (rel="nofollow noopener", opens on click only — no third-party request on render).
-- **Difference line** under both panels: "At €{price}, you keep €{diff} more on Velskins than on {name}." only when the difference is positive; otherwise "At €{price}, {name} pays out €{diff} more." Never hidden selectively (BG §7.5 honesty).
+- **Difference line** under both panels: "At €{price}, you keep €{diff} more on Velskins than on {name}." only when the difference is positive; otherwise "At €{price}, {name} pays out €{diff} more." For an exact tie, show “At €{price}, you keep the same on Velskins as on {name}.” (registered stand-in P-025). Never hidden selectively (BG §7.5 honesty).
 - **Footnote:** "Best-case figures for each marketplace. Velskins fees are targets until launch. No buyer fee." (BG §7.5).
-- **Data:** all figures computed server-side by the engine (E4-11) in bigint minor units; the island requests `GET /api/comparison?price=&competitor=` (validated with Zod, cached, no personal data) or renders all presets inline at build — E4-11 chooses and records it in the ticket. Currency EUR only (OQ-49).
+- **Data:** the E4-11 engine computes all figures server-side in bigint minor units. Presets render inline. A custom price uses the landing GET. Amounts use the engine’s configured currency (EUR by default, OQ-49).
 - **States:** flag `comparison.enabled` off or a competitor's `checkedOn` older than `comparison.maxAgeDays` → that competitor is not offered; no competitor left → the right panel is not rendered and the left panel shows Velskins alone. Not configured data is never filled in (PL-OQ-10).
-- **Without JavaScript:** a form GET with `?price=&competitor=` renders the same result server-side.
+- **Without JavaScript:** a form GET with `?price=&competitor=&shown=` renders the same result server-side. Parameterised GETs render fresh and are never cached. The hidden `shown` field carries the exact displayed price in euros. An invalid price keeps the typed value and the result at a valid `shown`, or uses `comparison.defaultPriceMinor` when `shown` is invalid or absent.
 - **Responsive:** panels stack below `md` (Velskins first).
 - **Copy keys:** `landing.comparison.*`.
 
@@ -299,6 +299,8 @@ The shared interface primitives are implemented in E3-05. The page and island ro
 ## 8. Mock-up placeholder data that must never be copied
 
 Every value in these screens is placeholder: the €500 receipt and "€488.55"; the countdown "198 : 14 : 32 : 05"; "Butterfly Knife | Fade (Factory New)" and "~$1,500"; "Your entries: 0 / 10" as a static value; "$1,420.00 / $5,000.00 USD" and "+$3,580.00 until draw"; the leaderboard handles (@Anomaly…, @TradeLink…, @Skins_EU…, @Kev_CS2…, @NeedleTr…), their referral counts, fee figures and prize amounts; "Releases Tue 30 Mar, 14:32 CET"; the logo. Tests in E5 assert that none of these strings appears in the built site (added to the E10-01 scan list).
+
+A figure the comparison engine computes from the configured settings may equal one of these values (at the target fees the €500 preset yields €488.55). It is shown because it is computed, not copied. The ban covers literals in source, copy, content, settings and fixtures.
 
 ---
 

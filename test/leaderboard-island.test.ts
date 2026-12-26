@@ -76,6 +76,7 @@ test('E6-02 is one of the ADR-004 islands and has no personal-rank path', async 
     .filter((path) => path.endsWith('.astro'))
     .sort();
   assert.deepEqual(islands, [
+    'Comparison.astro',
     'Countdown.astro',
     'JoinBlock.astro',
     'Leaderboard.astro',

@@ -2,7 +2,7 @@
 // the programme the local seed writes (scripts/seed-partner-programme.ts) in
 // a scratch database. Evidence: docs/testing/e11-7-partner-programme-audit.md.
 //
-// - The storage inventory has one entry, and the islands are three.
+// - The storage inventory has one entry, and the islands are four.
 // - The reward-gating enumeration, re-run over the seeded programme: no
 //   coupon is settled, only the cheap confirmation reward settles.
 // - Every new and changed email template, including the digest preview,
@@ -85,18 +85,19 @@ function tableEntries(markdown: string): string[][] {
     .slice(2);
 }
 
-test('the storage inventory has one entry, and the islands are three', async () => {
+test('the storage inventory has one entry, and the islands are four', async () => {
   // The published inventory, which /privacy and /privacy/storage render.
   const inventory = tableEntries(await read('src/content/privacy-storage.md'));
   assert.deepEqual(
     inventory.map((entry) => entry[0]),
     ['`cf.turnstile.u`'],
   );
-  // The three islands.
+  // The four islands.
   const islands = (await readdir(new URL('../src/islands/', import.meta.url)))
     .filter((name) => name.endsWith('.astro'))
     .sort();
   assert.deepEqual(islands, [
+    'Comparison.astro',
     'Countdown.astro',
     'JoinBlock.astro',
     'Leaderboard.astro',

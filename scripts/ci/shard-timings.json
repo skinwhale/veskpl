@@ -119,6 +119,7 @@
   "test/landing-cache.test.ts": 0.2,
   "test/landing-catalogue-rendered.test.mjs": 40.6,
   "test/landing-closing-rendered.test.mjs": 74.4,
+  "test/landing-comparison.test.mjs": 12.7,
   "test/landing-design.test.ts": 0.2,
   "test/landing-faq-rendered.test.mjs": 10.1,
   "test/landing-faq.test.ts": 0.2,

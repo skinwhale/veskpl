@@ -42,6 +42,35 @@ export const landingCopy = {
     // Shown only while `fees.buyerFeeBps` is 0 (BP §5).
     noBuyerFee: 'No buyer fee.',
   },
+  // Design spec §4.6 and BG §7.5.
+  comparison: {
+    heading: 'What you keep',
+    subline: 'Compare your net payout before you list.',
+    price: 'Sale price',
+    update: 'Compare',
+    invalidPrice: (min: string, max: string) =>
+      `Enter a whole price from ${min} to ${max}, or use a preset.`,
+    velskins: 'Velskins',
+    competitor: 'Marketplace to compare',
+    listPrice: 'List price',
+    sellerFee: (fee: string) => `Seller fee (${fee})`,
+    sellerFeeTarget: (fee: string) => `Seller fee (${fee} target)`,
+    net: 'Net sale proceeds',
+    withdrawal: 'Withdrawal fee',
+    withdrawalTarget: (fee: string) => `Withdrawal fee (${fee} target)`,
+    conversion: 'Currency conversion',
+    landed: 'Lands in your bank',
+    feesChecked: (date: string) => `Fees checked ${date} · Source:`,
+    ahead: (price: string, diff: string, name: string) =>
+      `At ${price}, you keep ${diff} more on Velskins than on ${name}.`,
+    behind: (price: string, diff: string, name: string) =>
+      `At ${price}, ${name} pays out ${diff} more.`,
+    // FOUNDER-INPUT P-025: approve or reword the equal-payout line.
+    tie: (price: string, name: string) =>
+      `At ${price}, you keep the same on Velskins as on ${name}.`,
+    bestCase: 'Best-case figures for each marketplace.',
+    targets: 'Velskins fees are targets until launch.',
+  },
   countdown: {
     days: 'Days',
     hours: 'Hours',

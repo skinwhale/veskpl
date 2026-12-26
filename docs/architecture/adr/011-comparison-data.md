@@ -10,5 +10,7 @@
 
 **E4-11 implementation.** The engine provides pre-rendered presets and computes typed prices for a server-rendered form GET. Boot rejects duplicate JSON properties and requires contiguous, inclusive seller-fee tiers. A competitor is unavailable outside its tiers, with stale data or when the payout would be negative (P-008). Stale data emits a structured P3 on stderr at most once per marketplace per UTC day per process, including at boot. The engine returns the exact Velskins targets, subject to the P-009 publication condition. The [comparison module](../../modules/comparison.md) records the data and server contracts.
 
+**E5-06 implementation.** The Comparison island swaps between pre-rendered presets and eligible competitors. Custom prices use the same landing GET as the native form. Requests carrying `price`, `competitor` or `shown` bypass the origin cache and send `private, no-store`. Other landing renders are keyed by UTC date while `comparison.enabled` is on so they cannot carry stale results into the next day. With the flag off, the Velskins panel remains.
+
 **Sources.** Founder note · BP §2.3, §5, §8.6 · BG §1.3, §4.4, §7.5.
 **Open parts.** The data itself and how ranges and currencies are shown: PL-OQ-10; display currency: OQ-49.

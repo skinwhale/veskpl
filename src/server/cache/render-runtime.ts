@@ -19,6 +19,7 @@ export function serveRender(
 ): Promise<Response> {
   dependencies ??= {
     cache: createRenderCache(),
+    clock: () => new Date(),
     documents: Object.fromEntries(
       documentKinds.map((kind) => [kind, createRenderCache()]),
     ) as NonNullable<RenderCacheDependencies['documents']>,

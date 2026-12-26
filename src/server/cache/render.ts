@@ -19,7 +19,8 @@ import { landingFlagGeneration } from './landing.ts';
  * It changes no response header and holds no visitor data: the key is the
  * route, whether the page carries a signed field, whether the URL has a `ref`
  * parameter (which decides the landing's Cache-Control), and the flag
- * generation. It never grows with distinct referral codes.
+ * generation, plus the UTC day on the landing when comparison is on. It
+ * never grows with distinct referral codes.
  */
 
 /** What a cacheable page reports about its own render, through locals. */
@@ -134,6 +135,7 @@ export interface RenderCacheRequest {
 
 export interface RenderCacheDependencies {
   readonly cache: RenderCache;
+  readonly clock: () => Date;
   readonly documents?: Readonly<Record<DocumentKind, RenderCache>>;
   readonly flags: () => Promise<readonly Flag[]>;
   readonly referral: Pick<ReferralCaptureService, 'capture' | 'signRef'>;
@@ -159,6 +161,12 @@ function documentKind(path: string): DocumentKind | null {
 
 // The Astro Node static handler used the send library's default cache header.
 export const documentCacheControl = 'public, max-age=0';
+
+export function hasComparisonQuery(url: URL): boolean {
+  return ['price', 'competitor', 'shown'].some((key) =>
+    url.searchParams.has(key),
+  );
+}
 
 function cacheRoute(url: URL): 'landing' | 'leaderboard' | null {
   if (url.pathname === '/') return 'landing';
@@ -187,7 +195,9 @@ export async function serveCachedRender(
   const route = cacheRoute(request.url);
   if (
     route === 'landing' &&
-    (request.bypassLanding || request.url.searchParams.has('join'))
+    (request.bypassLanding ||
+      request.url.searchParams.has('join') ||
+      hasComparisonQuery(request.url))
   )
     return next();
   if (route === null && documentCache === undefined) return next();
@@ -204,6 +214,9 @@ export async function serveCachedRender(
     field === null ? 'plain' : 'field',
     request.url.searchParams.has('ref') ? 'ref' : 'no-ref',
     generation,
+    ...(route === 'landing' && flagEnabled(flags, 'comparison.enabled')
+      ? [dependencies.clock().toISOString().slice(0, 10)]
+      : []),
   ].join('|');
 
   const cache = documentCache ?? dependencies.cache;

@@ -69,7 +69,11 @@ function withFlag(
  * A stand-in for the Astro page: it reads the same flags, signs the same
  * field, reports both through locals and counts its renders.
  */
-function fakeSite(initialFlags: readonly Flag[], includePrefill = false) {
+function fakeSite(
+  initialFlags: readonly Flag[],
+  includePrefill = false,
+  clock = () => at,
+) {
   let flags = initialFlags;
   let tick = 0;
   // Each signature gets a later issue time, as each real request would.
@@ -115,7 +119,7 @@ function fakeSite(initialFlags: readonly Flag[], includePrefill = false) {
           },
         );
       },
-      { cache, flags: async () => flags, referral },
+      { cache, clock, flags: async () => flags, referral },
     );
   }
   return {
@@ -368,4 +372,45 @@ test('the cache does not grow with referral codes', async () => {
     }
   }
   assert.ok(site.cache.size <= renderCacheMaxEntries);
+});
+
+test('comparison parameters pass through a warmed landing cache and never enter it', async () => {
+  const site = fakeSite(withFlag(defaults, 'comparison.enabled', true));
+  const warm = await (await site.request('/')).text();
+  for (const key of ['price', 'competitor', 'shown']) {
+    const path = `/?${key}=`;
+    const first = await (await site.request(path)).text();
+    assert.notEqual(first, warm, key);
+    assert.notEqual(await (await site.request(path)).text(), first, key);
+  }
+  assert.equal(await (await site.request('/')).text(), warm);
+  assert.equal(site.cache.size, 1);
+  assert.equal(site.renders, 7);
+});
+
+test('the comparison-enabled landing cache rolls over at UTC midnight', async () => {
+  let now = new Date('2026-12-26T23:59:59Z');
+  const site = fakeSite(
+    withFlag(defaults, 'comparison.enabled', true),
+    false,
+    () => now,
+  );
+  const before = await (await site.request('/')).text();
+  assert.equal(await (await site.request('/')).text(), before);
+  now = new Date('2026-12-27T00:00:00Z');
+  const after = await (await site.request('/')).text();
+  assert.notEqual(after, before);
+  assert.equal(await (await site.request('/')).text(), after);
+  assert.equal(site.renders, 2);
+});
+
+test('with comparison off, the original landing key and hits survive UTC midnight', async () => {
+  let now = new Date('2026-12-26T23:59:59Z');
+  const site = fakeSite(defaults, false, () => now);
+  const before = await (await site.request('/')).text();
+  const originalKey = `landing|plain|no-ref|${landingFlagGeneration(defaults)}`;
+  assert.ok(site.cache.get(originalKey));
+  now = new Date('2026-12-27T00:00:00Z');
+  assert.equal(await (await site.request('/')).text(), before);
+  assert.equal(site.renders, 1);
 });

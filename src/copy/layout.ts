@@ -34,7 +34,11 @@ export const layoutCopy = {
    * `comparison`, E5-07 `giveaway` and E5-08 `referrals` when each creates
    * its section.
    */
-  existingNavTargets: ['faq', '/partners'] satisfies readonly NavTarget[],
+  existingNavTargets: [
+    'faq',
+    '/partners',
+    'comparison',
+  ] satisfies readonly NavTarget[],
   signInLabel: 'Sign in with Steam', // design spec §4.1
   signedInLabel: 'Signed in', // design spec §4.1, until E4-03
   joinAnchor: '#join',

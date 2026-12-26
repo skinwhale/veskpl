@@ -37,13 +37,15 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const contactEmail = 'support@example.test';
 const permanentFooterUrls = ['/terms', '/privacy'];
 // Design spec §4.14, as the copy layer gives it: the links whose targets
-// exist today, in their columns. A section anchor leads back to the landing
-// page from every other page; Contact shows only while it is set.
+// exist today, in their columns (E5-01 item 4, E5-06 item 8).
+// A section anchor leads back to the landing page from every other page.
+// Contact shows only while it is set.
 function footerColumns(prefix, contact = false) {
   return [
     [
       ['/giveaway/rules', 'Giveaway rules'],
       ['/partners', 'Partner program'],
+      [`${prefix}#comparison`, 'Fees'],
     ],
     [
       [`${prefix}#faq`, 'FAQ'],
@@ -62,9 +64,10 @@ const footerUrls = [
     .map(([href]) => href),
 ];
 const designWidths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
-// Design spec §4.1, the links whose targets exist (E5-01 item 4).
+// Design spec §4.1, the links whose targets exist (E5-01 item 4, E5-06 item 8).
 const sectionLinks = [
   ['/partners', 'Partners'],
+  ['#comparison', 'Fees'],
   ['#faq', 'FAQ'],
 ];
 const sectionHref = (href, prefix) =>
@@ -263,7 +266,7 @@ test('the shell exposes one main landmark and a skip link as the first focusable
   await context.close();
 });
 
-test('the landing page ships only the JoinBlock island', async () => {
+test('the landing page ships only the JoinBlock and Comparison islands', async () => {
   const { body } = await renderLanding({
     signedIn: true,
     flags: [{ key: 'signup.enabled', enabled: true }],
@@ -304,6 +307,9 @@ test('the landing page ships only the JoinBlock island', async () => {
   const signupIsland = scripts.filter((script) =>
     /JoinBlock\.astro[^"']*\.js/u.test(script.src),
   );
+  const comparisonIsland = scripts.filter((script) =>
+    /Comparison\.astro[^"']*\.js/u.test(script.src),
+  );
   const turnstileLoader = scripts.filter((script) =>
     script.src.includes('challenges.cloudflare.com/turnstile'),
   );
@@ -319,6 +325,11 @@ test('the landing page ships only the JoinBlock island', async () => {
 
   assert.equal(theme.length, 0, 'no theme script ships');
   assert.equal(signupIsland.length, 1, 'exactly one JoinBlock island ships');
+  assert.equal(
+    comparisonIsland.length,
+    1,
+    'exactly one Comparison island ships',
+  );
   assert.equal(turnstileLoader.length, 1, 'the Turnstile loader ships once');
   assert.deepEqual(
     nativeWidgets.map(
@@ -343,11 +354,12 @@ test('the landing page ships only the JoinBlock island', async () => {
     scripts.length,
     theme.length +
       signupIsland.length +
+      comparisonIsland.length +
       turnstileLoader.length +
       nativeWidgets.length +
       pageView.length +
       structuredData.length,
-    'no other script ships (no third island)',
+    'no other script ships',
   );
 
   await context.close();
@@ -1469,12 +1481,13 @@ test('footer links take the coral-lift focus outline and the on-midnight text', 
       outlineColor: 'var(--crimson-rose-400)',
     });
     // Shift+Tab from the top walks the footer's columns backwards (design
-    // spec §4.14), with Contact after FAQ.
+    // spec §4.14 and E5-06 item 8), with Contact after FAQ.
     for (const name of [
       'Privacy',
       'Terms',
       'Contact',
       'FAQ',
+      'Fees',
       'Partner program',
       'Giveaway rules',
     ]) {

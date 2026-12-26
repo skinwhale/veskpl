@@ -207,7 +207,11 @@ test('the header copy carries the design spec links, the targets that exist and 
       ['faq', 'FAQ'],
     ],
   );
-  assert.deepEqual(layoutCopy.existingNavTargets, ['faq', '/partners']);
+  assert.deepEqual(layoutCopy.existingNavTargets, [
+    'faq',
+    '/partners',
+    'comparison',
+  ]);
   assert.equal(layoutCopy.joinAnchor, '#join');
   assert.equal(layoutCopy.joinLabel, 'Join the waitlist');
   assert.equal(layoutCopy.signInLabel, 'Sign in with Steam');
