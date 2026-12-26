@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 
 import {
   atRestContext,

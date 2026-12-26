@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 
 import { createAnalyticsService } from '../src/server/analytics/service.ts';
 

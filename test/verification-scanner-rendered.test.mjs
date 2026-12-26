@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import test from 'node:test';
 
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 import { documentPagesCopy } from '../src/copy/document-pages.ts';
 import { verificationCopy } from '../src/copy/verification.ts';
 import { createPool } from '../src/server/db/pool.ts';

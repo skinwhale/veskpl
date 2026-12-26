@@ -17,7 +17,7 @@ import {
   seedSteamMember,
   seedSteamSession,
 } from './helpers/steam-member-fixture.ts';
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
 import {

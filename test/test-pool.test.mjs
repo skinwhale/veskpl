@@ -4,15 +4,15 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 
 // G3-3-B1 / G3-3-T1. A raw pg Pool with no 'error' listener crashes its test
 // file when a teardown terminates a backend the pool is still closing
-// (test/helpers/test-pool.ts). Every raw Pool in test/ is opened through
+// (test/helpers/pg-pool.ts). Every raw Pool in test/ is opened through
 // testPool, which attaches the listener.
 
 const testRoot = fileURLToPath(new URL('.', import.meta.url));
-const helper = join('helpers', 'test-pool.ts');
+const helper = join('helpers', 'pg-pool.ts');
 const self = 'test-pool.test.mjs';
 const sourceExtensions = /\.(?:[cm]?js|[cm]?ts)$/u;
 const defaultDatabaseUrl =

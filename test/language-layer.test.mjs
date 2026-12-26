@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { parseLeaderboardSnapshot } from '../src/islands/leaderboard.ts';
 import { createLeaderboardRoute } from '../src/pages/api/leaderboard.ts';

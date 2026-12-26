@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import test from 'node:test';
 
 import axe from 'axe-core';
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 import { documentPagesCopy } from '../src/copy/document-pages.ts';
 import { verificationCopy } from '../src/copy/verification.ts';
 import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';

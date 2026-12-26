@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
-import { testPool } from './test-pool.ts';
+import { testPool } from './pg-pool.ts';
 
 import { startAppServer } from './listen-port.mjs';
 import { createPool } from '../../src/server/db/pool.ts';

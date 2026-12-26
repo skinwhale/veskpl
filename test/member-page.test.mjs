@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import {

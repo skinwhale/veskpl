@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { DomUtils, ElementType, parseDocument } from 'htmlparser2';
-import { testPool } from './test-pool.ts';
+import { testPool } from './pg-pool.ts';
 
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
 import { startAppServer } from './listen-port.mjs';

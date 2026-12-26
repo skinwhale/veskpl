@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import { chromium } from 'playwright';
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 
 import { leaderboardCopy } from '../src/copy/leaderboard.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';

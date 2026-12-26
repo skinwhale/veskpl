@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { testPool } from './test-pool.ts';
+import { testPool } from './pg-pool.ts';
 
 import { ensureAppBuild } from '../../scripts/ci/app-build.mjs';
 import { createPool } from '../../src/server/db/pool.ts';

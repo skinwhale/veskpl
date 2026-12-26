@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 import { startAppServer } from './helpers/listen-port.mjs';
 import { servedPageText } from './helpers/rendered-site.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';

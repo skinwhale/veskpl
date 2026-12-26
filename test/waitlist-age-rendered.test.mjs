@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import { testPool } from './helpers/test-pool.ts';
+import { testPool } from './helpers/pg-pool.ts';
 
 import { ensureAppBuild, inputPaths } from '../scripts/ci/app-build.mjs';
 import { marketingOptInWordingByVersion } from '../src/copy/marketing.ts';
