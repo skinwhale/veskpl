@@ -451,7 +451,11 @@ test('all presets submit natively and the island is keyboard operable without st
     await select.evaluate((node) => node.matches(':focus-visible')),
     true,
   );
+  await select.evaluate((node) =>
+    node.scrollIntoView({ block: 'end', behavior: 'instant' }),
+  );
   await page.keyboard.press('Tab');
+  await delay(60);
   const source = page.locator(`${section} [data-market-panel] a`);
   assert.equal(
     await source.evaluate(
@@ -460,6 +464,26 @@ test('all presets submit natively and the island is keyboard operable without st
         globalThis.getComputedStyle(node).outlineStyle === 'solid',
     ),
     true,
+  );
+  const sourcePosition = await source.evaluate((node) => {
+    const { left, right, top, bottom } = node.getBoundingClientRect();
+    return {
+      top,
+      bottom,
+      viewportHeight: globalThis.innerHeight,
+      unobscured: node.contains(
+        node.ownerDocument.elementFromPoint(
+          (left + right) / 2,
+          (top + bottom) / 2,
+        ),
+      ),
+    };
+  });
+  assert.ok(
+    sourcePosition.top >= 0 &&
+      sourcePosition.bottom <= sourcePosition.viewportHeight &&
+      sourcePosition.unobscured,
+    `fee-source link is visible 60 ms after Tab: ${JSON.stringify(sourcePosition)}`,
   );
   const price = page.locator('#comparison-price');
   await price.fill('12.51');

@@ -154,6 +154,7 @@ Each card's claim names its source in a comment beside the copy key; the claims 
 - **States:** flag `comparison.enabled` off or a competitor's `checkedOn` older than `comparison.maxAgeDays` → that competitor is not offered; no competitor left → the right panel is not rendered and the left panel shows Velskins alone. Not configured data is never filled in (PL-OQ-10).
 - **Without JavaScript:** a form GET with `?price=&competitor=&shown=` renders the same result server-side. Parameterised GETs render fresh and are never cached. The hidden `shown` field carries the exact displayed price in euros. An invalid price keeps the typed value and the result at a valid `shown`, or uses `comparison.defaultPriceMinor` when `shown` is invalid or absent.
 - **Responsive:** panels stack below `md` (Velskins first).
+- **Keyboard:** focused comparison controls and the fee-source link scroll into view immediately.
 - **Copy keys:** `landing.comparison.*`.
 
 ### 4.7 Giveaway 1 — mock-up 06, tickets E5-07, data E4-07/E4-08/E4-09

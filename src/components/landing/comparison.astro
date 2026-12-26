@@ -289,6 +289,11 @@ const action = '/#comparison';
 </section>
 
 <style>
+  /* Show keyboard focus immediately despite the page's smooth anchor scrolling. */
+  :global(html):has(.comparison :focus-visible) {
+    scroll-behavior: auto;
+  }
+
   .comparison {
     --gutter: var(--space-3);
     --gutter-wide: var(--space-3);
