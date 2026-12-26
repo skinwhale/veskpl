@@ -1,0 +1,497 @@
+---
+import { landingCopy } from '../../copy/landing.ts';
+import Comparison from '../../islands/Comparison.astro';
+import {
+  comparisonPriceParameter,
+  comparisonPriceSchema,
+} from '../../islands/comparison.ts';
+import { getComparisonEngine } from '../../server/comparison/index.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+import Container from '../container.astro';
+import Icon from '../icon.astro';
+import { z } from 'zod';
+
+const { comparison, fees } = getCampaignSettings();
+const { defaultPriceMinor, pricePresetsMinor, minPriceMinor, maxPriceMinor } =
+  comparison;
+const priceSchema = comparisonPriceSchema(minPriceMinor, maxPriceMinor, [
+  defaultPriceMinor,
+  ...pricePresetsMinor,
+]);
+const { searchParams } = Astro.url;
+const rawPrice = searchParams.get('price');
+const price = priceSchema.safeParse(rawPrice);
+const shown = priceSchema.safeParse(searchParams.get('shown'));
+const invalid = rawPrice !== null && !price.success;
+const displayedPrice = price.success
+  ? price.data
+  : invalid && shown.success
+    ? shown.data
+    : defaultPriceMinor;
+const competitor = z
+  .string()
+  .regex(/^[a-z0-9]+(?:[-_][a-z0-9]+)*$/u)
+  .safeParse(searchParams.get('competitor'));
+const preferred = competitor.data ?? comparison.defaultCompetitor;
+const engine = getComparisonEngine();
+const [current, presets] = await Promise.all([
+  engine.atPrice(displayedPrice),
+  engine.presets(),
+]);
+
+const copy = landingCopy.comparison;
+const format = new Intl.NumberFormat('en', {
+  style: 'currency',
+  currency: current.currency,
+});
+const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+const scale = 10n ** BigInt(digits);
+function money(minor: bigint) {
+  const whole = minor / scale;
+  const part = (minor % scale).toString().padStart(digits, '0');
+  return format.format(
+    (digits === 0 ? `${whole}` : `${whole}.${part}`) as `${number}`,
+  );
+}
+const debit = (minor: bigint) => `−${money(minor)}`;
+const percent = (bps: number) => `${bps / 100}%`;
+type Payout = typeof current.velskins | (typeof current.competitors)[number];
+function rows(payout: Payout) {
+  const target = payout.kind === 'target';
+  return [
+    [copy.listPrice, money(payout.listPriceMinor)],
+    [
+      (target ? copy.sellerFeeTarget : copy.sellerFee)(
+        percent(payout.sellerFeeBps),
+      ),
+      debit(payout.sellerFeeMinor),
+    ],
+    [copy.net, money(payout.netMinor)],
+    [
+      target
+        ? copy.withdrawalTarget(percent(payout.withdrawalFeeBps))
+        : copy.withdrawal,
+      debit(payout.withdrawalFeeMinor),
+    ],
+    ...(payout.conversionFeeMinor === 0n
+      ? []
+      : [[copy.conversion, debit(payout.conversionFeeMinor)]]),
+    [copy.landed, money(payout.landedMinor)],
+  ];
+}
+
+function selectedMarket(result: typeof current) {
+  return (
+    result.competitors.find(({ id }) => id === preferred) ??
+    result.competitors.find(({ id }) => id === comparison.defaultCompetitor) ??
+    result.competitors[0]
+  );
+}
+function difference(
+  result: typeof current,
+  market: (typeof current.competitors)[number],
+) {
+  const diff = result.velskins.landedMinor - market.landedMinor;
+  const price = money(result.velskins.listPriceMinor);
+  return diff === 0n
+    ? copy.tie(price, market.displayName)
+    : diff > 0n
+      ? copy.ahead(price, money(diff), market.displayName)
+      : copy.behind(price, money(-diff), market.displayName);
+}
+
+const shownParameter = comparisonPriceParameter(displayedPrice);
+const error = copy.invalidPrice(
+  money(((minPriceMinor + 99n) / 100n) * 100n),
+  money((maxPriceMinor / 100n) * 100n),
+);
+const action = '/#comparison';
+---
+
+<section
+  id="comparison"
+  class="comparison"
+  aria-labelledby="comparison-heading"
+>
+  <Container class="comparison__content">
+    <h2 id="comparison-heading">{copy.heading}</h2>
+    <p class="comparison__subline">{copy.subline}</p>
+    <Comparison>
+      <div class="comparison__presets">
+        {
+          presets.map(({ velskins }) => {
+            const parameter = comparisonPriceParameter(velskins.listPriceMinor);
+            return (
+              <form method="get" action={action}>
+                <input type="hidden" name="shown" value={shownParameter} />
+                <input
+                  type="hidden"
+                  name="competitor"
+                  value={selectedMarket(current)?.id ?? ''}
+                />
+                <button
+                  type="submit"
+                  name="price"
+                  value={parameter}
+                  aria-pressed={parameter === shownParameter}
+                >
+                  {money(velskins.listPriceMinor)}
+                </button>
+              </form>
+            );
+          })
+        }
+      </div>
+      <form method="get" action={action} data-comparison-form>
+        <div class="comparison__field">
+          <label for="comparison-price">{copy.price}</label>
+          <div class="comparison__controls">
+            <input
+              id="comparison-price"
+              type="text"
+              name="price"
+              inputmode="decimal"
+              value={rawPrice ?? shownParameter}
+              aria-describedby={invalid ? 'comparison-error' : undefined}
+              aria-invalid={invalid}
+              data-min={String(minPriceMinor)}
+              data-max={String(maxPriceMinor)}
+              data-configured={[defaultPriceMinor, ...pricePresetsMinor].join(
+                ',',
+              )}
+            />
+            <button type="submit">{copy.update}</button>
+          </div>
+          <p
+            id="comparison-error"
+            aria-live="polite"
+            data-price-error
+            hidden={!invalid}
+          >
+            <Icon name="alert-circle" size="base" />
+            {error}
+          </p>
+        </div>
+        <input type="hidden" name="shown" value={shownParameter} />
+        {
+          [current, ...presets].map((result, index) => {
+            const Result = index === 0 ? 'div' : 'template';
+            const selected = selectedMarket(result);
+            return (
+              <Result
+                data-comparison-output={index === 0 ? '' : undefined}
+                aria-live={index === 0 ? 'polite' : undefined}
+                data-preset={
+                  index === 0
+                    ? undefined
+                    : comparisonPriceParameter(result.velskins.listPriceMinor)
+                }
+              >
+                <div data-comparison-result>
+                  <div class="comparison__panels">
+                    {/* FOUNDER-INPUT P-009: exact targets. Public release requires Payop confirmation (OQ-04). */}
+                    <div class="comparison__panel" data-velskins>
+                      <p class="comparison__panel-title">{copy.velskins}</p>
+                      <dl class="comparison__rows">
+                        {rows(result.velskins).map(([label, value]) => (
+                          <div>
+                            <dt>{label}</dt>
+                            <dd class="tabular-figure">{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                    {selected && (
+                      <div class="comparison__panel" data-competitor>
+                        <label>
+                          <span class="comparison__select-label">
+                            {copy.competitor}
+                          </span>
+                          <select name="competitor">
+                            {result.competitors.map((market) => (
+                              <option
+                                value={market.id}
+                                selected={market.id === selected.id}
+                              >
+                                {market.displayName}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {[selected, ...result.competitors].map(
+                          (market, marketIndex) => {
+                            const Market =
+                              marketIndex === 0 ? 'div' : 'template';
+                            return (
+                              <Market
+                                data-market-panel={
+                                  marketIndex === 0 ? '' : undefined
+                                }
+                                data-market={
+                                  marketIndex === 0 ? undefined : market.id
+                                }
+                                data-market-difference={
+                                  marketIndex === 0
+                                    ? undefined
+                                    : difference(result, market)
+                                }
+                              >
+                                <dl class="comparison__rows">
+                                  {rows(market).map(([label, value]) => (
+                                    <div>
+                                      <dt>{label}</dt>
+                                      <dd class="tabular-figure">{value}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                                <p class="comparison__source">
+                                  {copy.feesChecked(market.checkedOn)}{' '}
+                                  <a
+                                    href={market.sourceUrl}
+                                    rel="nofollow noopener"
+                                    target="_blank"
+                                  >
+                                    {market.sourceLabel}
+                                  </a>
+                                </p>
+                              </Market>
+                            );
+                          },
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {!selected && (
+                    <input type="hidden" name="competitor" value="" />
+                  )}
+                  {selected && (
+                    <p class="comparison__difference" data-difference>
+                      {difference(result, selected)}
+                    </p>
+                  )}
+                  <p class="comparison__note">
+                    {[
+                      selected && copy.bestCase,
+                      copy.targets,
+                      fees.buyerFeeBps === 0 && landingCopy.keepCard.noBuyerFee,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </p>
+                </div>
+              </Result>
+            );
+          })
+        }
+      </form>
+    </Comparison>
+  </Container>
+</section>
+
+<style>
+  /* Show keyboard focus immediately despite the page's smooth anchor scrolling. */
+  :global(html):has(.comparison :focus-visible) {
+    scroll-behavior: auto;
+  }
+
+  .comparison {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    background: var(--paper-50);
+    color: var(--ink-900);
+    padding-block: var(--space-6);
+  }
+
+  .comparison h2,
+  .comparison .comparison__subline {
+    margin-block-end: var(--space-1);
+  }
+
+  .comparison__subline {
+    background: var(--paper-50);
+    color: var(--paper-ink-600);
+  }
+
+  .comparison__presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-block-start: var(--space-3);
+  }
+
+  .comparison__field {
+    margin-block: var(--space-2) var(--space-3);
+  }
+
+  .comparison__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-block-start: var(--space-1);
+  }
+
+  .comparison :is(button, input, select) {
+    box-sizing: border-box;
+    min-block-size: var(--control-height);
+    max-inline-size: 100%;
+    padding-inline: var(--space-2);
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-control);
+    background: var(--paper-50);
+    color: var(--ink-900);
+    font: inherit;
+  }
+
+  .comparison :is(button, select) {
+    cursor: pointer;
+  }
+
+  .comparison button[aria-pressed='true'] {
+    background: var(--ink-800);
+    color: var(--bone-50);
+  }
+
+  .comparison input {
+    inline-size: calc(var(--space-8) * 3);
+  }
+
+  .comparison input[aria-invalid='true'] {
+    border-color: var(--crimson-600);
+  }
+
+  .comparison [data-price-error]:not([hidden]) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    inline-size: fit-content;
+    padding: var(--space-1);
+    border-radius: var(--radius-control);
+    background: var(--ink-800);
+    color: var(--rose-400);
+    margin-block: var(--space-1) var(--space-0);
+  }
+
+  .comparison :is(button, input):focus-visible {
+    box-shadow: var(--ring-focus);
+    outline: var(--focus-width) solid var(--crimson-rose-400);
+    outline-offset: var(--focus-offset);
+  }
+
+  .comparison__panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .comparison__panel {
+    min-inline-size: 0;
+    padding: var(--space-3);
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-card);
+    background: var(--ink-800);
+    color: var(--bone-50);
+    overflow-wrap: anywhere;
+  }
+
+  .comparison .comparison__panel-title {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--control-height);
+    margin: var(--space-0);
+    font-size: var(--step-2);
+    font-weight: var(--weight-semibold);
+  }
+
+  .comparison__select-label {
+    display: block;
+    margin-block-end: var(--space-1);
+  }
+
+  .comparison__panel select {
+    inline-size: 100%;
+    border-color: var(--ash-500);
+    background: var(--ink-700);
+    color: var(--bone-50);
+    color-scheme: dark;
+  }
+
+  .comparison__rows {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) var(--space-0) var(--space-0);
+  }
+
+  .comparison__rows > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-0) var(--space-1);
+  }
+
+  .comparison__rows dd {
+    margin: var(--space-0);
+    margin-inline-start: auto;
+    font-family: var(--font-mono);
+  }
+
+  .comparison__rows > div:last-child {
+    padding-block-start: var(--space-1);
+    border-block-start: var(--border-thin) solid var(--ink-600);
+    font-weight: var(--weight-semibold);
+  }
+
+  .comparison__rows > div:last-child dd {
+    font-size: var(--step-3);
+  }
+
+  .comparison .comparison__source,
+  .comparison .comparison__difference,
+  .comparison .comparison__note {
+    margin-block: var(--space-2) var(--space-0);
+  }
+
+  .comparison__source {
+    color: var(--ash-300);
+  }
+
+  .comparison__panel :is(select, a):focus-visible {
+    outline: var(--focus-width) solid var(--crimson-rose-400);
+    outline-offset: var(--focus-offset);
+  }
+
+  .comparison__source a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap-min);
+    min-inline-size: var(--tap-min);
+    color: var(--crimson-rose-400);
+  }
+
+  .comparison__difference {
+    font-weight: var(--weight-semibold);
+  }
+
+  .comparison__note {
+    background: var(--paper-50);
+    color: var(--ink-900);
+    font-size: var(--step-0);
+  }
+
+  @media (min-width: 48rem) {
+    .comparison {
+      padding-block: var(--space-8);
+    }
+
+    .comparison__panels:has([data-competitor]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .comparison {
+      padding-block: calc(var(--space-6) * 2);
+    }
+  }
+</style>

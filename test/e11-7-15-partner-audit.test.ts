@@ -2,7 +2,7 @@
 // the programme the local seed writes (scripts/seed-partner-programme.ts) in
 // a scratch database. Evidence: docs/testing/e11-7-partner-programme-audit.md.
 //
-// - The storage inventory has one entry, and the islands are three.
+// - The storage inventory has one entry, and the islands are four.
 // - The reward-gating enumeration, re-run over the seeded programme: no
 //   coupon is settled, only the cheap confirmation reward settles.
 // - Every new and changed email template, including the digest preview,
@@ -72,12 +72,13 @@ async function rows<Row extends Record<string, unknown>>(
   return fixture.owner.list<Row>({ text, values }, 10_000);
 }
 
-test('the islands are three', async () => {
-  // The three islands.
+test('the islands are four', async () => {
+  // The four islands.
   const islands = (await readdir(new URL('../src/islands/', import.meta.url)))
     .filter((name) => name.endsWith('.astro'))
     .sort();
   assert.deepEqual(islands, [
+    'Comparison.astro',
     'Countdown.astro',
     'JoinBlock.astro',
     'Leaderboard.astro',

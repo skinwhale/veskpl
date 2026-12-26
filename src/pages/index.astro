@@ -1,5 +1,6 @@
 ---
 import Container from '../components/container.astro';
+import ComparisonSection from '../components/landing/comparison.astro';
 import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
 import Hero from '../components/landing/hero.astro';
@@ -19,7 +20,10 @@ import {
   landingCacheVary,
   landingFlagGeneration,
 } from '../server/cache/landing.ts';
-import { landingReferralField } from '../server/cache/render.ts';
+import {
+  hasComparisonQuery,
+  landingReferralField,
+} from '../server/cache/render.ts';
 import { getConfig } from '../server/config.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { campaignFlagRegistry } from '../server/flags/registry.ts';
@@ -125,7 +129,9 @@ const keep = await getComparisonEngine().atPrice();
 // header's and the hero's carry it (E5-01, founder decisions 2026-12-25
 // items 3 and 9; E5-02 founder decision 2).
 const referralField = state === 'signed-out' ? signedReferralCapture : null;
-if (!sessionBearing && !Astro.url.searchParams.has('join')) {
+const freshLanding =
+  Astro.url.searchParams.has('join') || hasComparisonQuery(Astro.url);
+if (!sessionBearing && !freshLanding) {
   // The origin render cache (G7-1-I4) substitutes each request's own signed
   // field and prefill.
   Astro.locals.renderCache = {
@@ -136,7 +142,7 @@ if (!sessionBearing && !Astro.url.searchParams.has('join')) {
 }
 const bypassLandingCache =
   sessionBearing ||
-  Astro.url.searchParams.has('join') ||
+  freshLanding ||
   Astro.url.searchParams.has('ref') ||
   hasNonDefaultFlagState(flags);
 Astro.response.headers.set(
@@ -174,6 +180,8 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     </div>
 
     <StepsSection {referralEnabled} />
+
+    <ComparisonSection />
 
     <GiveawaySection {giveaway} {referralEnabled} {leaderboardEnabled} />
 

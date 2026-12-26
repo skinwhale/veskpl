@@ -24,3 +24,5 @@ All money is in bigint minor units. The engine rounds the seller fee on the list
 ## Server interface
 
 E4-11 chooses **pre-rendered presets**. `getComparisonEngine().presets()` computes all configured preset results in order for server-side rendering. `atPrice(priceMinor)` computes the same result shape for a typed price within the configured bounds, with `comparison.defaultPriceMinor` used when the argument is omitted. Both methods return Velskins and the eligible competitors for that price. E5-02 uses the default price for the hero receipt. E5-06 uses the presets and runs the same engine on a server-rendered form GET for a typed price.
+
+The landing uses one Zod price parser in the section and its island. Whole euros within the configured bounds and exact two-decimal configured presets or defaults are accepted. On an invalid submission, the form retains the typed value and renders the last valid result carried in `shown`, or the configured default when `shown` is absent or invalid. Switching competitor uses the engine’s eligible results for the displayed price. The island keeps its state in the page and uses no browser storage.

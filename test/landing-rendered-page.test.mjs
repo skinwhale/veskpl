@@ -319,7 +319,7 @@ test('there is no separate AMOE POST route', async () => {
   );
 });
 
-test('the landing page ships only the JoinBlock island', async () => {
+test('the landing page ships only the JoinBlock and Comparison islands', async () => {
   // The built landing page carries the JoinBlock, the first-party
   // page-view emitter (E10-01) and Cloudflare's Turnstile loader. The script
   // inventory also includes the structured data block.
@@ -333,6 +333,9 @@ test('the landing page ships only the JoinBlock island', async () => {
   );
   const signupIsland = scripts.filter((script) =>
     /JoinBlock\.astro[^"']*\.js/u.test(script.attributes),
+  );
+  const comparisonIsland = scripts.filter((script) =>
+    /Comparison\.astro[^"']*\.js/u.test(script.attributes),
   );
   const turnstileLoader = scripts.filter((script) =>
     script.attributes.includes('challenges.cloudflare.com/turnstile'),
@@ -351,6 +354,11 @@ test('the landing page ships only the JoinBlock island', async () => {
 
   assert.equal(theme.length, 0, 'no theme script ships');
   assert.equal(signupIsland.length, 1, 'exactly one JoinBlock island ships');
+  assert.equal(
+    comparisonIsland.length,
+    1,
+    'exactly one Comparison island ships',
+  );
   assert.equal(turnstileLoader.length, 1, 'the Turnstile loader ships once');
   assert.deepEqual(
     nativeWidgets.map(
@@ -375,11 +383,12 @@ test('the landing page ships only the JoinBlock island', async () => {
     scripts.length,
     theme.length +
       signupIsland.length +
+      comparisonIsland.length +
       turnstileLoader.length +
       nativeWidgets.length +
       pageView.length +
       structuredData.length,
-    'no other script ships (no third island)',
+    'no other script ships',
   );
 
   // No hydrated framework island is introduced, and no client directive leaks.
