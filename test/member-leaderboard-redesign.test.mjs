@@ -596,7 +596,8 @@ test('the member page and the leaderboard render every state from their sources,
       [],
     );
 
-    // A legacy dashboard flag has no effect on the session.
+    // With member.dashboard off the session still signs in, and /me shows
+    // the unavailable state with no member data.
     await data.database.query(
       "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',false,'e11-5-08-test') ON CONFLICT (key) DO UPDATE SET enabled=EXCLUDED.enabled",
     );

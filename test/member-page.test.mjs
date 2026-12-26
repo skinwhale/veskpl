@@ -658,7 +658,29 @@ test(
           "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('member.dashboard', false, 'e5-14-test') ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled",
         );
         await delay(flagCacheTtlMilliseconds + 250);
-        const body = (await page('/me', sessions.bravo)).body;
+        // The page must not read the member's row: while another transaction
+        // holds the subscriber table exclusively, any read of it would wait,
+        // so /me still answering promptly proves it reads no member data.
+        const locker = await owner.connect();
+        let unavailable;
+        try {
+          await locker.query('BEGIN');
+          await locker.query('LOCK TABLE subscriber IN ACCESS EXCLUSIVE MODE');
+          const response = await globalThis.fetch(origin + '/me', {
+            redirect: 'manual',
+            headers: { Cookie: sessions.bravo.cookie },
+            signal: globalThis.AbortSignal.timeout(10_000),
+          });
+          unavailable = {
+            status: response.status,
+            body: await response.text(),
+          };
+        } finally {
+          await locker.query('ROLLBACK');
+          locker.release();
+        }
+        assert.equal(unavailable.status, 200);
+        const body = unavailable.body;
         assert.equal(stateOf(body), 'unavailable');
         assert.ok(body.includes(memberStatusCopy.disabled.heading));
         for (const data of [
