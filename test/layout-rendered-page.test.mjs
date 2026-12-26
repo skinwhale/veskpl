@@ -346,10 +346,13 @@ test('the landing page ships only the JoinBlock and Comparison islands', async (
   );
   assert.equal(
     structuredData.length,
-    1,
-    'one inert Organisation JSON-LD block ships',
+    2,
+    'the inert Organisation and FAQPage JSON-LD blocks ship',
   );
-  assert.equal(JSON.parse(structuredData[0].content)['@type'], 'Organization');
+  assert.deepEqual(
+    structuredData.map((script) => JSON.parse(script.content)['@type']),
+    ['Organization', 'FAQPage'],
+  );
   assert.equal(
     scripts.length,
     theme.length +

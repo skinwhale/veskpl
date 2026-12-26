@@ -129,28 +129,44 @@ export const landingCopy = {
     verifiedOnly: 'A referral counts once your friend confirms their email.',
     leaderboardLink: 'See the leaderboard',
   },
+  // The FAQ (E5-12, design spec §4.12): seven questions in the spec's order,
+  // each answer with its source.
   faq: {
     heading: 'Questions before you join',
+    // Shown with the `contact.email` setting, and hidden while it is empty.
     line: "Can't find your answer? Email us. We read every message.",
     emailAction: 'Email support',
-    supportEmail: 'support@valstara.com',
     questions: {
-      launch: 'When does Valstara open?',
-      giveaway: 'How does the giveaway work?',
-      cost: 'What does it cost to join?',
-      email: 'What do you do with my email?',
-      leave: 'Can I leave the waitlist?',
+      verification: 'How are trades verified without API keys?',
+      protection: "What happens during Steam's 7-day Trade Protection?",
+      fees: 'What are the seller and buyer fees?',
+      earlyPayout: 'Can verified sellers get paid early?',
+      nonGambling: 'Why is Velskins strictly non-gambling?',
+      campaigns: 'Giveaways or referral competition: what differs?',
+      launch: 'When does Velskins launch?',
     },
     answers: {
+      // Source: BP §4.2 (steps 6 to 8), BG §6.8 ("We never ask for your Steam API key").
+      verification:
+        'Velskins checks every completed trade on Steam automatically before any funds are released. We never ask for your Steam API key.',
+      // Source: BP §4.2 (steps 7 and 8).
+      protection:
+        "The seller's funds are held while Steam's 7-day Trade Protection window runs. When it closes, the sale is final and the funds go to the seller's withdrawable balance.",
+      // Source: BP §5; the rates are the `fees.*` settings, targets until OQ-04.
+      fees: (seller: string, buyer: string, withdrawal: string) =>
+        `Our targets are a ${seller} seller fee, a ${buyer} buyer fee and ${withdrawal} on withdrawals. Deposit fees are passed on at cost. The final rates are set before launch.`,
+      // Source: BP §4.7 (marketing wording quoted; no figures, never "instant").
+      earlyPayout:
+        "At launch, identity-verified sellers can take part of a sale's value once Steam has verified the trade, and the rest when Trade Protection ends. A fee applies to the amount paid early. Your early payout limit grows with every sale.",
+      // Source: BP §1 ("No gambling, ever"), BG §8 (non-gambling partners only).
+      nonGambling:
+        'Velskins is a marketplace for trading CS2 skins between your own Steam accounts, and nothing else. No gambling, ever: there are no games of chance, and we partner only with creators who do not promote gambling.',
+      // Source: BP §8.4 (giveaway entries; the competition ranks net fee revenue from referred users after launch).
+      campaigns:
+        'A giveaway is a prize draw, with entries for the actions its rules list. The referral competition is separate: it ranks people by the net fee revenue their referred users generate after launch. Each runs under its own rules.',
+      // Source: BP §1 (launch); the month is the `launch.month` setting.
       launch: (month: string) =>
         `The public launch is in ${month}. Join the waitlist and we'll email you when the store opens.`,
-      // The current rules revision's figures (ADR-026).
-      giveaway: (entry: string, prizeCount: number, valueEur: number) =>
-        `${entry} There are ${prizeCount} prizes, each a bundle of digital goods worth approximately €${valueEur.toLocaleString('en-US')}. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.`,
-      cost: 'Nothing. Joining the waitlist is free, and you do not need a credit card.',
-      email:
-        'We store it to run your waitlist place and send your verification link and launch updates. Our email providers process it to deliver those messages. Our privacy notice explains how we use and keep it.',
-      leave: 'Yes. Every email we send carries a one-click unsubscribe.',
     },
   },
   // The closing signup. The note is the hero's; the launch date comes from

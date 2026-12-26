@@ -107,16 +107,9 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
   assert.deepEqual(landingLinesOverBudget([]), []);
 
   assert.deepEqual(landingCardsOverBudget([]), []);
-  // All five questions, with the giveaway open.
-  const faq = landingFaq({
-    giveawayOpen: true,
-    rules: landingRulesFigures(),
-    boxPolicy: {
-      boxRequiredForEveryone: false,
-      referralEntryWithoutGiveawayBox: false,
-    },
-  });
-  assert.equal(faq.length, 5);
+  // All seven questions, in every flag state (E5-12).
+  const faq = landingFaq();
+  assert.equal(faq.length, 7);
   for (const item of faq) {
     assert.ok(words(item.question) <= 7, item.question);
     assert.ok(words(item.answer) <= 45, item.answer);

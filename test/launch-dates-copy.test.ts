@@ -4,20 +4,10 @@ import { readMovedLaunchAnswer } from './helpers/moved-launch-answer.ts';
 
 import { landingFaq } from '../src/server/referral/landing-presentation.ts';
 
-const launchQuestion = 'When does Valstara open?';
-const bothFlagsOn = {
-  giveawayOpen: true,
-  // The giveaway figures do not bear on the dates; any revision will do.
-  rules: { prizeCount: 5, prizeApproxRetailValueEur: 300 },
-  boxPolicy: {
-    boxRequiredForEveryone: false,
-    referralEntryWithoutGiveawayBox: false,
-  },
-};
+const launchQuestion = 'When does Velskins launch?';
 test('the landing FAQ answer follows the configured dates', () => {
   const answer = () =>
-    landingFaq(bothFlagsOn).find(({ question }) => question === launchQuestion)
-      ?.answer;
+    landingFaq().find(({ question }) => question === launchQuestion)?.answer;
   assert.equal(
     answer(),
     "The public launch is in July 2027. Join the waitlist and we'll email you when the store opens.",
@@ -29,12 +19,14 @@ test('the landing FAQ answer follows the configured dates', () => {
 });
 
 test('the other FAQ answers are unchanged by the dates', () => {
-  const questions = landingFaq(bothFlagsOn).map(({ question }) => question);
+  const questions = landingFaq().map(({ question }) => question);
   assert.deepEqual(questions, [
+    'How are trades verified without API keys?',
+    "What happens during Steam's 7-day Trade Protection?",
+    'What are the seller and buyer fees?',
+    'Can verified sellers get paid early?',
+    'Why is Velskins strictly non-gambling?',
+    'Giveaways or referral competition: what differs?',
     launchQuestion,
-    'How does the giveaway work?',
-    'What does it cost to join?',
-    'What do you do with my email?',
-    'Can I leave the waitlist?',
   ]);
 });

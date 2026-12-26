@@ -58,11 +58,7 @@ const boxPolicy =
   (await giveawayBoxPolicy({ isEnabled: async (key) => enabled(key) }, rules));
 const giveaway =
   rules && boxPolicy && landingGiveaway(rules, referralEnabled, boxPolicy);
-const faqItems = landingFaq({
-  giveawayOpen: giveawayEnabled,
-  rules,
-  boxPolicy,
-});
+const faqItems = landingFaq();
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
   Astro.url,
