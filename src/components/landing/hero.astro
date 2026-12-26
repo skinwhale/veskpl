@@ -65,6 +65,7 @@ const imageSource =
       <p class="landing-hero__subline">
         {`${hero.subline(sellerFee, month)} ${hero.sublineMore}`}
       </p>
+      <p class="landing-hero__fee-target">{layoutCopy.feeTargetNote}</p>
       {
         settings.launch.at !== null && (
           <div class="landing-hero__launch">
@@ -129,14 +130,13 @@ const imageSource =
 
 <style>
   /*
-    The hero on the redesign container (at most 1280px, 24px gutters), with
+    The hero uses the default container cap (1200px, 24px gutters), with
     design spec §3.3's section rhythm: 48px below 768px, 64px from 768px
     and 96px from `lg` (640px is not a registered media-query breakpoint,
     `scripts/ci/literal-values.mjs`); the item render shows from 768px. One column below `lg`, the receipt card under the
     buttons; from `lg` the copy on the left and the card on the right.
   */
   .landing-hero {
-    --container-max: var(--redesign-container-max);
     --gutter: var(--space-3);
     --gutter-wide: var(--space-3);
 
@@ -205,6 +205,13 @@ const imageSource =
     font-size: var(--step-2);
     line-height: var(--leading-2);
     text-wrap: pretty;
+  }
+
+  .landing-hero .landing-hero__fee-target {
+    margin: var(--space-1) var(--space-0) var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-0);
+    line-height: var(--leading-0);
   }
 
   .landing-hero__launch {

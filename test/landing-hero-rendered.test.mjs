@@ -10,6 +10,7 @@ import axe from 'axe-core';
 
 import { landingCopy } from '../src/copy/landing.ts';
 import { signupFormCopy } from '../src/copy/join.ts';
+import { layoutCopy } from '../src/copy/layout.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { stubTurnstileScript } from '../scripts/design/turnstile-script.mjs';
 import { entranceEnded } from './helpers/motion.mjs';
@@ -321,6 +322,10 @@ function measureHero(page) {
       scrollWidth: document.documentElement.scrollWidth,
       header: pick('body > header'),
       heroSection: pick('.landing-hero'),
+      heroContent: pick('.landing-hero [data-design-container]'),
+      heroSubline: pick('.landing-hero__subline'),
+      heroFeeTarget: pick('.landing-hero__fee-target'),
+      heroReceipt: pick('.landing-hero .keep-card'),
       heroJoin: pick('.landing-hero a[href="#join"]'),
       hero: pick('#join'),
       container: pick('#join [data-design-container]'),
@@ -348,7 +353,7 @@ function near(actual, expected, label) {
 // A box's horizontal centre.
 const centre = (box) => box.left + box.width / 2;
 
-// The form and its button are on the first screen.
+// The hero copy and primary action fit on the first screen.
 test('the H1 and the hero’s Join are above the fold on desktop, tablet and phone, in both themes and both giveaway states', async () => {
   for (const colorScheme of themes) {
     for (const html of [referralsOffPage, giveawayOpenPage]) {
@@ -375,6 +380,28 @@ test('the H1 and the hero’s Join are above the fold on desktop, tablet and pho
           hero.header.bottom,
           `under the header, ${where}`,
         );
+        near(
+          hero.heroContent.width,
+          Math.min(1200, hero.viewport - 48),
+          `hero content width, ${where}`,
+        );
+        if (width === 390) {
+          const feeTarget = page.locator(
+            '.landing-hero__subline + .landing-hero__fee-target',
+          );
+          assert.ok(
+            await feeTarget.isVisible(),
+            `fee target visible, ${where}`,
+          );
+          assert.equal(await feeTarget.innerText(), layoutCopy.feeTargetNote);
+          assert.ok(
+            hero.heroFeeTarget.height > 0 &&
+              hero.heroFeeTarget.top >= hero.heroSubline.bottom - tolerance &&
+              hero.heroFeeTarget.bottom <=
+                Math.min(height, hero.heroReceipt.top),
+            `fee target visible beside the subline, ${where}`,
+          );
+        }
         // E5-02 named rewrite (2026-12-26): the hero's call to action, in
         // place of the note and the form that left the hero.
         for (const key of ['h1', 'heroJoin'])

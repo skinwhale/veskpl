@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { before, test } from 'node:test';
@@ -83,12 +90,7 @@ before(async () => {
   }
 });
 
-// Each scenario loads its own module instance, so its settings cache reads
-// its own fixture.
-let instance = 0;
-
-async function heroRenderer(t, change = (settings) => settings) {
-  const settings = change(globalThis.structuredClone(campaign));
+async function campaignRoot(t, settings) {
   const fixture = await mkdtemp(join(tmpdir(), 'velskins-landing-hero-'));
   t.after(() => rm(fixture, { recursive: true, force: true }));
   await mkdir(join(fixture, 'config'));
@@ -96,10 +98,18 @@ async function heroRenderer(t, change = (settings) => settings) {
     join(fixture, 'config/campaign.json'),
     JSON.stringify(settings),
   );
-  instance += 1;
-  const { default: Hero } = await import(
-    `${outDir}/hero.js?scenario=${instance}`
-  );
+  return fixture;
+}
+
+// Settings variants import the bundle under distinct literal URLs so each
+// gets its own settings cache. Unmodified settings can share one instance.
+async function heroRenderer(
+  t,
+  settings = campaign,
+  loadHero = () => import('../.astro/landing-hero-test/hero.js'),
+) {
+  const fixture = await campaignRoot(t, settings);
+  const { default: Hero } = await loadHero();
   // The engine as the page builds it, from the same settings.
   const engine = createComparisonEngine({
     settings: campaignSettingsSchema.parse(settings),
@@ -188,17 +198,22 @@ test('the receipt shows the engine’s figures for the default price, and none o
 });
 
 test('the receipt, its fee labels and the subline follow the settings, not fixed figures', async (t) => {
-  const { render, comparison } = await heroRenderer(t, (settings) => ({
-    ...settings,
-    launch: { ...settings.launch, month: '2027-09' },
+  const settings = {
+    ...campaign,
+    launch: { ...campaign.launch, month: '2027-09' },
     fees: {
-      ...settings.fees,
+      ...campaign.fees,
       sellerFeeBps: 250,
       buyerFeeBps: 100,
       withdrawalFeeBps: 75,
     },
-    comparison: { ...settings.comparison, defaultPriceMinor: '31415' },
-  }));
+    comparison: { ...campaign.comparison, defaultPriceMinor: '31415' },
+  };
+  const { render, comparison } = await heroRenderer(
+    t,
+    settings,
+    () => import('../.astro/landing-hero-test/hero.js?scenario=receipt'),
+  );
   const document = await render();
   assert.deepEqual(keepRows(document), expectedRows(comparison));
   assert.deepEqual(
@@ -230,10 +245,13 @@ test('the hero carries the heading, the calls to action and the required phrases
   assert.equal(heading.length, 1);
   assert.equal(heading[0].attribs.id, 'landing-title');
   assert.equal(text(heading[0]), landingCopy.hero.heading);
+  const subline = one(document, byClass('landing-hero__subline'));
   assert.equal(
-    text(one(document, byClass('landing-hero__subline'))),
+    text(subline),
     `${landingCopy.hero.subline('1.8%', 'July 2027')} ${landingCopy.hero.sublineMore}`,
   );
+  const feeTarget = DomUtils.nextElementSibling(subline);
+  assert.equal(text(feeTarget), layoutCopy.feeTargetNote);
   const join = one(document, (element) => element.attribs.href === '#join');
   assert.equal(text(join), layoutCopy.joinLabel);
   assert.ok(Object.hasOwn(join.attribs, 'data-focus-signup'));
@@ -329,10 +347,11 @@ test('with launch.at empty no countdown renders, and with it set the countdown r
     landingCopy.hero.launchPill('July 2027'),
   );
 
-  const running = await heroRenderer(t, (settings) => ({
-    ...settings,
-    launch: { ...settings.launch, at: launchAt },
-  }));
+  const running = await heroRenderer(
+    t,
+    { ...campaign, launch: { ...campaign.launch, at: launchAt } },
+    () => import('../.astro/landing-hero-test/hero.js?scenario=countdown'),
+  );
   const document = await running.render({
     clock: () => Date.parse('2027-07-06T08:55:55Z'),
   });
@@ -357,10 +376,11 @@ test('with hero.imagePath empty no image is requested, and with it set the rende
   // The receipt stays in its column.
   assert.equal(all(none, byClass('keep-card')).length, 1);
 
-  const set = await heroRenderer(t, (settings) => ({
-    ...settings,
-    hero: { imagePath: 'public/images/items/hero-item.webp' },
-  }));
+  const set = await heroRenderer(
+    t,
+    { ...campaign, hero: { imagePath: 'public/images/items/hero-item.webp' } },
+    () => import('../.astro/landing-hero-test/hero.js?scenario=image'),
+  );
   const images = all(await set.render(), byTag('img'));
   assert.equal(images.length, 1);
   assert.equal(images[0].attribs.src, '/images/items/hero-item.webp');
@@ -440,4 +460,31 @@ test('the rendered landing places the join block directly after the hero and sho
       !body.slice(hero, heroEnd).includes(value),
       `no mock-up value ${value}`,
     );
+});
+
+test('the rendered landing uses the configured comparison default price', async (t) => {
+  await ensureAppBuild();
+  const settings = {
+    ...campaign,
+    comparison: { ...campaign.comparison, defaultPriceMinor: '31415' },
+  };
+  const root = await campaignRoot(t, settings);
+  await symlink(
+    fileURLToPath(new URL('../dist', import.meta.url)),
+    join(root, 'dist'),
+  );
+  await symlink(
+    fileURLToPath(new URL('../config/comparison.json', import.meta.url)),
+    join(root, 'config/comparison.json'),
+  );
+  const { body } = await renderLanding({ root, flags: referralOn });
+  const hero = sliceOf(body, '<section class="landing-hero"', '</section>');
+  const engine = createComparisonEngine({
+    settings: campaignSettingsSchema.parse(settings),
+    marketplaces: [],
+  });
+  assert.deepEqual(
+    keepRows(parseDocument(hero)),
+    expectedRows(await engine.atPrice(31415n)),
+  );
 });
