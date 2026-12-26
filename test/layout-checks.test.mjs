@@ -111,7 +111,6 @@ test('closed widths and themes, with the redesigned pages enforced', () => {
     '/leaderboard',
     '/terms',
     '/privacy',
-    '/privacy/storage',
     '/giveaway/rules',
     '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
     '/giveaway/rules/VAL-GW-LAUNCH-20261001-r1',

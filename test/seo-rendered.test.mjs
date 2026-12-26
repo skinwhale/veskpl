@@ -30,7 +30,6 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
     '/',
     '/terms',
     '/privacy',
-    '/privacy/storage',
     '/partners',
     '/giveaway/rules',
     ...versions.map((version) => `/giveaway/rules/${version}`),

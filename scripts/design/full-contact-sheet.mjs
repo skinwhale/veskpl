@@ -26,6 +26,7 @@ import { chromium } from 'playwright';
 import { Pool } from 'pg';
 
 import { signupCopy, signupFormCopy } from '../../src/copy/join.ts';
+import { documentPagesCopy } from '../../src/copy/document-pages.ts';
 import { verificationCopy } from '../../src/copy/verification.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { createPool } from '../../src/server/db/pool.ts';
@@ -508,8 +509,8 @@ function dockEntries() {
   }));
 }
 
-const verifySuccessDocument = async (context) =>
-  textOf(await context.post('/verify', { token: context.tokens.verify }));
+const verifyDocument = async (context, token) =>
+  textOf(await context.post('/verify', { token }));
 
 function verifyEntries() {
   const success = (label, extra = {}) => ({
@@ -517,7 +518,8 @@ function verifyEntries() {
     kind: 'verify',
     covers: '/verify',
     path: '/verify',
-    document: verifySuccessDocument,
+    document: (context) => verifyDocument(context, context.tokens[label]),
+    flags: { 'referral.enabled': true },
     init: [shareBelow1024, ...(extra.init ?? [])],
     ...extra,
   });
@@ -558,8 +560,28 @@ function verifyEntries() {
       flags: { 'referral.enabled': false },
     }),
     invalid('verify-invalid'),
-    invalid('verify-invalid-javascript-disabled', {
-      javaScriptEnabled: false,
+    success('verify-already-verified', {
+      document: async (context) => {
+        const token = context.tokens['verify-already-verified'];
+        await verifyDocument(context, token);
+        return verifyDocument(context, token);
+      },
+      run: async (page) => {
+        await page
+          .getByRole('heading', {
+            name: documentPagesCopy.verification.already,
+          })
+          .waitFor();
+      },
+    }),
+    invalid('verify-expired', {
+      document: async (context) =>
+        verifyDocument(context, context.tokens.verifyExpired),
+      run: async (page) => {
+        await page
+          .getByText(documentPagesCopy.verification.expired, { exact: true })
+          .waitFor();
+      },
     }),
   ];
 }
@@ -683,7 +705,6 @@ function documentEntries(rulesRoutes) {
     ...[
       '/terms',
       '/privacy',
-      '/privacy/storage',
       // E11.7-05: the partner programme page.
       '/partners',
     ].map((route) => page(route, 'document')),
@@ -1126,14 +1147,32 @@ async function seed(database, fixtureUrl) {
   const future = new Date('2099-01-01T00:00:00Z');
   const tokens = {};
 
-  const verifyId = randomUUID();
-  await database.query(
-    "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,CURRENT_TIMESTAMP)",
-    [verifyId, 'sheet-verify@example.test', '76561198000402010'],
-  );
-  tokens.verify = (
-    await insertToken(database, verifyId, 'verify', future)
-  ).token;
+  const verifyFixtures = [
+    'verify',
+    'verify-success',
+    'verify-success-link-copied',
+    'verify-success-copy-failed',
+    'verify-success-referral-off',
+    'verify-already-verified',
+    'verifyExpired',
+  ];
+  for (const [index, key] of verifyFixtures.entries()) {
+    const verifyId = randomUUID();
+    const expired = key === 'verifyExpired';
+    await database.query(
+      "INSERT INTO subscriber (id,email,email_normalised,email_domain,status,steam_id64,email_submitted_at) VALUES ($1,$2,$2,'example.test','pending',$3,COALESCE($4, CURRENT_TIMESTAMP))",
+      [
+        verifyId,
+        `sheet-${key.toLowerCase()}@example.test`,
+        `7656119800040210${index}`,
+        expired ? new Date('2000-01-01T00:00:00Z') : null,
+      ],
+    );
+    const expiresAt = expired ? new Date('2000-01-08T00:00:00Z') : future;
+    tokens[key] = (
+      await insertToken(database, verifyId, 'verify', expiresAt)
+    ).token;
+  }
 
   const joinSteamIds = {
     signedIn: '76561198000402011',

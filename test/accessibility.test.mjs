@@ -369,7 +369,6 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
     '/partners/apply',
     '/partners/dashboard',
     '/privacy',
-    '/privacy/storage',
     '/terms',
     '/unsubscribe',
     '/verify',
@@ -540,7 +539,7 @@ test('legal pages fit mobile and desktop, and render the same for a light and a 
   for (const colorScheme of themes) {
     const context = await browser.newContext({ colorScheme });
     const page = await context.newPage();
-    for (const route of ['/terms', '/privacy', '/privacy/storage']) {
+    for (const route of ['/terms', '/privacy']) {
       for (const width of [320, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(`${browserOrigin}${route}`);
@@ -563,7 +562,7 @@ test('legal pages fit mobile and desktop, and render the same for a light and a 
     }
     await context.close();
   }
-  for (const route of ['/terms', '/privacy', '/privacy/storage']) {
+  for (const route of ['/terms', '/privacy']) {
     // The site is dark-only (ADR-010): the system setting does not change these pages.
     assert.equal(
       backgrounds.get(`${route}:light`),

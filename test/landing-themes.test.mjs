@@ -277,7 +277,7 @@ test('rendered landing, leaderboard and document headings use display tracking',
     for (const [path, selector] of [
       ['/', '#landing-title'],
       ['/leaderboard', '.leaderboard-panel h2'],
-      ['/privacy', '.document__prose h2'],
+      ['/giveaway/rules', '.document__prose h2'],
     ]) {
       const response = await page.goto(browserOrigin + path);
       assert.ok(response?.ok(), path);

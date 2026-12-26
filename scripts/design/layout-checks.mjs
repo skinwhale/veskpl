@@ -18,7 +18,6 @@ export const enforcedPages = Object.freeze([
   // published rules revision at its permanent URL.
   '/terms',
   '/privacy',
-  '/privacy/storage',
   '/giveaway/rules',
   '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
   '/giveaway/rules/VAL-GW-LAUNCH-20261001-r1',

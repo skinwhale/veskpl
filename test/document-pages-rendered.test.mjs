@@ -37,27 +37,15 @@ const rulesVersions = [
   'VAL-GW-LAUNCH-20261126-r1',
 ];
 const currentRulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
-const legalRoutes = ['/terms', '/privacy', '/privacy/storage'];
+const legalRoutes = ['/terms', '/privacy'];
 const rulesRoutes = [
   '/giveaway/rules',
   ...rulesVersions.map((version) => `/giveaway/rules/${version}`),
 ];
 const routes = [...legalRoutes, ...rulesRoutes];
-const tableRoutes = ['/privacy', '/privacy/storage'];
 
 // Every content file as it stood when E11.5-09 began. E11.5 changes no
-// content file; a new rules revision may be added, but none listed here may
-// change or disappear. E11.7-04 re-records the privacy policy, whose
-// description of rewards that ticket's Build replaces with the coupon ladder.
-// E11.7-05 re-records it again: its Build discloses the partner application's
-// fields, purpose and retention there. E11.7-06 re-records it once more: the
-// founder's notes and contract record, and the partners' Brevo import (D-052).
-// The privacy notice and terms are re-recorded on 2026-12-12 (founder
-// decision): both lose their draft notices, and the privacy notice gains its
-// recipients, international transfers, rights and complaint sections.
-// E2-08 re-records the privacy notice and the storage page: the theme-preference entry goes (ADR-010) and the count becomes singular (P-001, confirmed by the founder on 2026-12-19).
-// E4-02 re-records the privacy notice: it gains the Steam-ID row (items 113 and 117).
-// GATE-2 re-records the privacy notice and the storage page: each one's cookie sentence names the session cookie (founder decision 2026-12-25, item 1).
+// content file. The inherited legal files were removed by E5-16.
 const recordedContent = new Map([
   [
     'src/content/.gitkeep',
@@ -78,18 +66,6 @@ const recordedContent = new Map([
   [
     'src/content/giveaway-rules/VAL-GW-LAUNCH-20261009-r1.md',
     '9f2141982e7f41f9c6c7add9316196939f93e2ac367707e9fd3acaeb0b610ac4',
-  ],
-  [
-    'src/content/privacy-storage.md',
-    'd6e1cb981979ef6cb578d91d18775f7de91f70ef69776822e2c645e9f78627b1',
-  ],
-  [
-    'src/content/privacy.md',
-    '11e1f7a2bd37e3a482fd92a4bcdb3f34b4a11db0c9916ac7d19019306b535840',
-  ],
-  [
-    'src/content/terms.md',
-    '03b1c3db8dabc74667c662685c835511982ec46c1ac715b4265667fcfd930e68',
   ],
 ]);
 
@@ -121,8 +97,7 @@ async function expectedSummary(route) {
     );
   }
   const { legalPageCopy } = await import('../src/copy/legal.ts');
-  const key = { '/terms': 'terms', '/privacy': 'privacy' }[route] ?? 'storage';
-  return legalPageCopy[key].description;
+  return legalPageCopy.placeholder;
 }
 
 function textOf(fragment) {
@@ -258,6 +233,27 @@ test('every served rules article still matches its recorded SHA-256', async () =
         'sha256',
       ),
     );
+    const revisionFile = `src/content/giveaway-rules/${article[1]}.md`;
+    const publishedOn = await frontmatterValue(revisionFile, 'publishedOn');
+    const metadata =
+      /<dl[^>]*class="rules-metadata"[^>]*>([\s\S]*?)<\/dl>/u.exec(
+        html.get(route),
+      );
+    assert.ok(metadata, `${route} has visible rules metadata`);
+    const values = Array.from(
+      metadata[1].matchAll(/<dd[^>]*>([\s\S]*?)<\/dd>/gu),
+      (match) => textOf(match[1]),
+    );
+    assert.deepEqual(values, [
+      await frontmatterValue(revisionFile, 'rulesVersion'),
+      article[2],
+      publishedOn,
+    ]);
+    assert.equal(
+      /<time[^>]*datetime="([^"]+)"[^>]*>/u.exec(metadata[1])?.[1],
+      publishedOn,
+      route,
+    );
     // Every addition sits outside the hashed article.
     assert.doesNotMatch(article[3], /document__|data-document-/u);
   }
@@ -358,10 +354,8 @@ test('contents lists link only to heading anchors already in the content', () =>
     ].map((match) => [match[1], textOf(match[2])]);
     assert.deepEqual(links, anchors, route);
   }
-  // The two pages whose content has no section heading show no list.
-  for (const route of ['/terms', '/privacy/storage'])
+  for (const route of legalRoutes)
     assert.doesNotMatch(html.get(route), /data-document-card="contents"/u);
-  assert.match(html.get('/privacy'), /data-document-card="contents"/u);
   assert.match(html.get('/giveaway/rules'), /data-document-card="contents"/u);
 });
 
@@ -420,49 +414,6 @@ test('no content element is hidden, the band reads eyebrow, title, summary, and 
         } finally {
           await context.close();
         }
-      }
-    }
-  }
-});
-
-test('no table causes page-level horizontal overflow at any test width', async () => {
-  for (const route of tableRoutes) {
-    for (const width of designWidths) {
-      const context = await browser.newContext({
-        viewport: { width, height: 900 },
-      });
-      try {
-        const page = await context.newPage();
-        await page.goto(origin + route);
-        const result = await page.evaluate(() => {
-          const document = globalThis.document;
-          const tables = [
-            ...document.querySelectorAll('.document__prose table'),
-          ];
-          return {
-            tables: tables.length,
-            pageOverflow:
-              document.documentElement.scrollWidth >
-              document.documentElement.clientWidth,
-            outside: tables.filter((table) => {
-              const own = table.getBoundingClientRect();
-              const column = document
-                .querySelector('.document__main')
-                .getBoundingClientRect();
-              return own.right > column.right + 1 || own.left < column.left - 1;
-            }).length,
-            scrollContainers: tables.filter(
-              (table) =>
-                globalThis.getComputedStyle(table).overflowX === 'auto',
-            ).length,
-          };
-        });
-        assert.ok(result.tables > 0, `${route} has a table`);
-        assert.equal(result.pageOverflow, false, `${route} ${width}px`);
-        assert.equal(result.outside, 0, `${route} ${width}px`);
-        assert.equal(result.scrollContainers, result.tables);
-      } finally {
-        await context.close();
       }
     }
   }
@@ -532,4 +483,113 @@ test('every page passes axe at small and large widths in both themes', async () 
       }
     }
   }
+});
+
+test('Tab brings the rules prose and footer links into view with their focus rings', async () => {
+  const targets =
+    'article a[href^="mailto:"], article a[href="/privacy"], .site-name--footer';
+  for (const width of [390, 768, 1024, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+      await page.goto(origin + '/giveaway/rules');
+      const targetCount = await page.locator(targets).count();
+      assert.ok(targetCount >= 3, 'the rules and footer links are rendered');
+      const seen = new Set();
+      const tabLimit = await page
+        .locator(
+          'a[href], button, summary, input, select, textarea, [tabindex]',
+        )
+        .count();
+      for (let step = 0; step < tabLimit && seen.size < targetCount; step++) {
+        await page.keyboard.press('Tab');
+        const focus = await page.evaluate(async (selector) => {
+          const focused = globalThis.document.activeElement;
+          if (!focused.matches(selector)) return null;
+          // Give the browser the same 60 ms as the Taste keyboard probe.
+          await new Promise((resolve) => globalThis.setTimeout(resolve, 60));
+          const rect = focused.getBoundingClientRect();
+          const style = globalThis.getComputedStyle(focused);
+          const ring =
+            parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const hit = globalThis.document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return {
+            index: Array.from(
+              globalThis.document.querySelectorAll(selector),
+            ).indexOf(focused),
+            label: focused.textContent.trim(),
+            visible:
+              rect.top - ring >= 0 &&
+              rect.bottom + ring <= globalThis.innerHeight &&
+              focused.contains(hit),
+            outline: [
+              style.outlineStyle,
+              style.outlineWidth,
+              style.outlineOffset,
+            ],
+          };
+        }, targets);
+        if (focus === null) continue;
+        assert.ok(
+          focus.visible,
+          `${width}px: ${focus.label} is in view on Tab`,
+        );
+        assert.deepEqual(focus.outline, ['solid', '2px', '2px'], focus.label);
+        seen.add(focus.index);
+      }
+      assert.equal(seen.size, targetCount, `${width}px keyboard tab order`);
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+test('legal pages contain only the registered placeholder below their titles', async (t) => {
+  const { documentPagesCopy } = await import('../src/copy/document-pages.ts');
+  const { legalPageCopy } = await import('../src/copy/legal.ts');
+  for (const route of legalRoutes) {
+    await t.test(route, () => {
+      const page = html.get(route);
+      const prose =
+        /<article[^>]*class="document__prose"[^>]*>\s*<h1[^>]*>[^<]*<\/h1>\s*<\/article>/u;
+      assert.match(page, prose, route);
+      const main = /<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(page)?.[1];
+      assert.ok(main, route);
+      assert.equal(
+        textOf(main.replace(/<[^>]+>/gu, ' ')),
+        [
+          documentPagesCopy.eyebrow.legal,
+          legalPageCopy[route.slice(1)].title,
+          'This page will be published before the site opens.',
+        ].join(' '),
+        route,
+      );
+      assert.equal(
+        textOf(
+          /<p[^>]*data-document-summary[^>]*>([\s\S]*?)<\/p>/u.exec(page)[1],
+        ),
+        'This page will be published before the site opens.',
+        route,
+      );
+    });
+  }
+});
+
+test('the retired storage page returns 404', async () => {
+  const response = await globalThis.fetch(hostOrigin + '/privacy/storage', {
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 404);
+});
+
+test('the rules shorthand redirects to the current rules without a cookie or body', async () => {
+  const response = await globalThis.fetch(hostOrigin + '/rules', {
+    redirect: 'manual',
+  });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), '/giveaway/rules');
+  assert.equal(response.headers.has('set-cookie'), false);
+  assert.equal(await response.text(), '');
 });

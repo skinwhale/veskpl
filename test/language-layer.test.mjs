@@ -118,14 +118,7 @@ test(
       root,
     });
     t.after(dispose);
-    const paths = [
-      '/',
-      '/privacy',
-      '/privacy/storage',
-      '/terms',
-      '/giveaway/rules',
-      '/partners',
-    ];
+    const paths = ['/', '/privacy', '/terms', '/giveaway/rules', '/partners'];
     const routes = await fetchRoutes(port, [
       '/robots.txt',
       '/sitemap.xml',
@@ -233,7 +226,6 @@ test(
     t.after(app.stop);
     const paths = [
       '/privacy',
-      '/privacy/storage',
       '/terms',
       '/partners',
       '/giveaway/rules',
