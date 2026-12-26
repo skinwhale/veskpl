@@ -51,7 +51,6 @@ const pageBindings: Record<string, string> = {
   '/giveaway/award': 'copy.meta',
   '/leaderboard': 'leaderboardCopy.meta',
   '/me': 'memberStatusCopy.meta',
-  // E11.7-05: the programme page from its content file, and the application.
   '/partners': 'programme',
   '/partners/apply': 'pageCopy',
   '/partners/dashboard': 'copy',
@@ -296,7 +295,7 @@ const registeredSocialCardFonts = new Set<string>();
  */
 async function registerSocialCardFont(font: SocialCardFont): Promise<void> {
   if (registeredSocialCardFonts.has(font.digest)) return;
-  const directory = join(tmpdir(), 'valstara-og-fonts');
+  const directory = join(tmpdir(), 'velskins-og-fonts');
   await mkdir(directory, { recursive: true });
   const fontfile = join(directory, `${font.digest}.ttf`);
   // Written aside and renamed, so a concurrent build never reads half a file.
