@@ -5,6 +5,7 @@ import CloseSection from '../components/landing/close-section.astro';
 import FaqSection from '../components/landing/faq-section.astro';
 import Hero from '../components/landing/hero.astro';
 import TrustStrip from '../components/landing/trust-strip.astro';
+import TradersSection from '../components/landing/traders.astro';
 import StepsSection from '../components/landing/steps-section.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
 import { landingCopy } from '../copy/landing.ts';
@@ -194,6 +195,8 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     <TrustStrip />
 
     <StepsSection {referralEnabled} />
+
+    <TradersSection />
 
     <ComparisonSection />
 

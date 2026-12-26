@@ -1,0 +1,137 @@
+---
+import Card from '../card.astro';
+import Pill from '../pill.astro';
+import Section from '../section.astro';
+import { landingCopy } from '../../copy/landing.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+
+// Design spec §4.5 (mock-up 04): six cards in a 3 x 2 grid, two columns from
+// 768px and one below. Every claim's source is the comment beside its copy
+// key in `src/copy/landing.ts` (`traders.cards.*`). Teal appears only on the
+// "Verified" chip (BG §6.1 rule 4, PL-OQ-12 b); the fee chip is the neutral
+// outlined one, as fee figures are targets until OQ-04.
+const { traders } = landingCopy;
+const { cards } = traders;
+const { fees } = getCampaignSettings();
+// The same percentage format as the footer's (`BaseLayout.astro`).
+const percent = (bps: number) => `${bps / 100}%`;
+
+const items = [
+  {
+    key: 'fees',
+    title: cards.fees.title(
+      percent(fees.sellerFeeBps),
+      percent(fees.buyerFeeBps),
+    ),
+    body: cards.fees.body(percent(fees.withdrawalFeeBps)),
+    chip: { variant: 'neutral', label: cards.fees.chip },
+  },
+  { key: 'inventory', ...cards.inventory },
+  {
+    key: 'verified',
+    title: cards.verified.title,
+    body: cards.verified.body,
+    chip: { variant: 'verified', label: cards.verified.chip },
+  },
+  { key: 'payouts', ...cards.payouts },
+  { key: 'early', ...cards.early },
+  { key: 'no-api-key', ...cards.noApiKey },
+] as const;
+---
+
+<Section id="traders" class="traders" aria-labelledby="traders-title">
+  <Fragment slot="heading">
+    <h2 id="traders-title">{traders.heading}</h2>
+    <p>{traders.subline}</p>
+  </Fragment>
+  <ul class="traders__grid" role="list">
+    {
+      items.map((item) => (
+        <li data-trader-card={item.key}>
+          <Card class="traders__card">
+            {'chip' in item && (
+              <Pill
+                variant={item.chip.variant}
+                class:list={[
+                  'traders__chip',
+                  item.chip.variant === 'neutral' && 'traders__chip--outlined',
+                ]}
+              >
+                {item.chip.label}
+              </Pill>
+            )}
+            <h3>{item.title}</h3>
+            <p>{item.body}</p>
+          </Card>
+        </li>
+      ))
+    }
+  </ul>
+</Section>
+
+<style>
+  /*
+    The page margin of the sections around it (24px at every width, as the
+    trust strip's), and the section rhythm below the cards, where the ground
+    changes to the comparison's band (design spec §3.3).
+  */
+  .traders {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    padding-block-end: var(--section-gap);
+  }
+  .traders__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+  .traders__grid > li {
+    display: flex;
+  }
+  .traders :global(.traders__card) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .traders :global(.traders__chip) {
+    align-self: flex-start;
+  }
+  /* PL-OQ-12 b: the neutral outlined chip, Bone on Ink-700. */
+  .traders :global(.traders__chip--outlined) {
+    background-color: var(--ink-700);
+    border: var(--border-thin) solid var(--ink-600);
+  }
+  .traders h3 {
+    margin: var(--space-0);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    text-wrap: balance;
+  }
+  .traders__grid p {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+  @media (min-width: 48rem) {
+    .traders__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+  @media (min-width: 64rem) {
+    .traders {
+      padding-block-end: var(--section-gap-wide);
+    }
+    .traders__grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>
