@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
+
 import { normaliseReferralCodeForLookup } from './code-registry.ts';
 
 /** A referral field is a landing-request handoff, not a visitor identifier. */
@@ -47,6 +49,28 @@ export function referralPrefill(ref: string | null): string {
   return ref !== null && /^[A-Za-z0-9]{4,16}$/u.test(ref)
     ? normaliseReferralCodeForLookup(ref)
     : '';
+}
+
+/** The `ref` a same-page form may carry: the prefill's registry shape. */
+const forwardedRefSchema = z.string().regex(/^[A-Za-z0-9]{4,16}$/u);
+
+/**
+ * The landing query fields a form on the landing page carries to the page it
+ * opens, so that page signs the same capture (QA finding G3-1-B1): `ref` when
+ * it has the prefill's shape, then the `utm_*` values `captureUtm` accepts.
+ */
+export function forwardedCaptureQuery(
+  searchParams: URLSearchParams,
+): readonly (readonly [string, string])[] {
+  const ref = forwardedRefSchema.safeParse(searchParams.get('ref'));
+  const utm: Partial<Record<string, string>> = { ...captureUtm(searchParams) };
+  return [
+    ...(ref.success ? [['ref', ref.data] as const] : []),
+    ...acceptedUtmParameters.flatMap(([queryKey, storedKey]) => {
+      const value = utm[storedKey];
+      return value === undefined ? [] : [[queryKey, value] as const];
+    }),
+  ];
 }
 
 export function submittedReferral(

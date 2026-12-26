@@ -4,13 +4,21 @@
 // short link, the rendered landing's signed capture, the Steam start form,
 // Steam's answer and the callback, then reads the edge it wrote. A member's
 // own link (`/?ref=`) takes the same path from the landing page on.
+// GATE-3 run 1, findings G3-1-B1 and G3-1-T2: the comparison form, its presets
+// and its typed price, with JavaScript on and off, keeps the signed capture.
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
 
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { containerOwnerArguments } from './helpers/container-owner.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
-import { startAppServer } from './helpers/listen-port.mjs';
+import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
+import { projectRoot } from './helpers/rendered-site.mjs';
+import { connectBrowser } from './helpers/site-theme.mjs';
 import {
   submitMemberEmail,
   verifyFixtureMember,
@@ -36,6 +44,93 @@ function startForm(html) {
   }
   return fields;
 }
+
+/** The built app, with Steam's `check_authentication` answered `is_valid`. */
+async function startAttributionApp(t, fixture, host = '127.0.0.1') {
+  const app = await startAppServer({
+    label: 'Rendered referral attribution',
+    readyPath: '/privacy',
+    nodeArguments: [
+      '--import',
+      'data:text/javascript,' +
+        encodeURIComponent(`
+        const fetchNetwork = globalThis.fetch;
+        globalThis.fetch = (url, options) =>
+          url === '${steamEndpoint}'
+            ? Promise.resolve(new Response('ns:http://specs.openid.net/auth/2.0\\nis_valid:true\\n'))
+            : fetchNetwork(url, options);
+      `),
+    ],
+    env: (port) => ({
+      ADMIN_CREDENTIAL: randomBytes(32).toString('hex'),
+      ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      DATABASE_URL: fixture.databaseUrl,
+      EMAIL_BASE_URL: `http://127.0.0.1:${port}`,
+      HOST: host,
+      IP_PREFIX_PEPPER: randomBytes(32).toString('hex'),
+      NODE_ENV: 'test',
+      P1_ALERT_WEBHOOK_TOKEN: 'local-only-alert-token',
+      P1_ALERT_WEBHOOK_URL: 'http://127.0.0.1:9/local-only-alert-sink',
+      REFERRAL_SIGNING_SECRET: randomBytes(32).toString('hex'),
+      RESEND_API_KEY: 'fixture-key',
+      RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
+      RESEND_KEY_MODE: 'test',
+      RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
+      RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
+      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+    }),
+  });
+  t.after(app.stop);
+  const origin = `http://127.0.0.1:${app.port}`;
+  const request = (path, { cookie, body } = {}) =>
+    globalThis.fetch(origin + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        ...(cookie === undefined ? {} : { Cookie: cookie }),
+        ...(body === undefined ? {} : { Origin: origin }),
+      },
+      body,
+      redirect: 'manual',
+    });
+  return { port: app.port, request };
+}
+
+/** Press "Sign in with Steam" with `fields`, and return from Steam. */
+async function returnFromSteam(request, fields, steamId64) {
+  const start = await request('/auth/steam/start', { body: fields });
+  assert.equal(start.status, 303);
+  const cookie = start.headers.getSetCookie()[0]?.split(';')[0];
+  assert.ok(cookie);
+  const steam = new URL(start.headers.get('location'));
+  assert.equal(steam.origin + steam.pathname, steamEndpoint);
+  const returned = new URL(steam.searchParams.get('openid.return_to'));
+  const id = `https://steamcommunity.com/openid/id/${steamId64}`;
+  const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z');
+  for (const [key, value] of Object.entries({
+    ns: 'http://specs.openid.net/auth/2.0',
+    mode: 'id_res',
+    op_endpoint: steamEndpoint,
+    claimed_id: id,
+    identity: id,
+    return_to: returned.href,
+    response_nonce: timestamp + randomBytes(20).toString('base64'),
+    assoc_handle: '1234567890',
+    signed:
+      'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle',
+    sig: globalThis.Buffer.from('fixture-signature').toString('base64'),
+  }))
+    returned.searchParams.set(`openid.${key}`, value);
+  const callback = await request(returned.pathname + returned.search, {
+    cookie,
+  });
+  assert.equal(callback.status, 303);
+  assert.equal(callback.headers.get('location'), '/');
+}
+
+const edgeQuery = `SELECT e.referrer_id::text, e.partner_id::text, e.state,
+    e.attribution_method
+  FROM referral_edge e JOIN subscriber s ON s.id = e.referred_id
+  WHERE s.steam_id64 = $1`;
 
 test(
   'a partner short link and a member link each reach an edge through the rendered landing, Steam start and callback',
@@ -73,95 +168,18 @@ test(
         VALUES ('referral.enabled', true, 'gate-2-rendered-attribution')`,
     });
 
-    const app = await startAppServer({
-      label: 'Rendered referral attribution',
-      readyPath: '/privacy',
-      nodeArguments: [
-        '--import',
-        'data:text/javascript,' +
-          encodeURIComponent(`
-        const fetchNetwork = globalThis.fetch;
-        globalThis.fetch = (url, options) =>
-          url === '${steamEndpoint}'
-            ? Promise.resolve(new Response('ns:http://specs.openid.net/auth/2.0\\nis_valid:true\\n'))
-            : fetchNetwork(url, options);
-      `),
-      ],
-      env: (port) => ({
-        ADMIN_CREDENTIAL: randomBytes(32).toString('hex'),
-        ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-        DATABASE_URL: fixture.databaseUrl,
-        EMAIL_BASE_URL: `http://127.0.0.1:${port}`,
-        HOST: '127.0.0.1',
-        IP_PREFIX_PEPPER: randomBytes(32).toString('hex'),
-        NODE_ENV: 'test',
-        P1_ALERT_WEBHOOK_TOKEN: 'local-only-alert-token',
-        P1_ALERT_WEBHOOK_URL: 'http://127.0.0.1:9/local-only-alert-sink',
-        REFERRAL_SIGNING_SECRET: randomBytes(32).toString('hex'),
-        RESEND_API_KEY: 'fixture-key',
-        RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
-        RESEND_KEY_MODE: 'test',
-        RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
-        RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-        TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
-      }),
-    });
-    t.after(app.stop);
-    const origin = `http://127.0.0.1:${app.port}`;
-    const request = (path, { cookie, body } = {}) =>
-      globalThis.fetch(origin + path, {
-        method: body === undefined ? 'GET' : 'POST',
-        headers: {
-          ...(cookie === undefined ? {} : { Cookie: cookie }),
-          ...(body === undefined ? {} : { Origin: origin }),
-        },
-        body,
-        redirect: 'manual',
-      });
+    const { request } = await startAttributionApp(t, fixture);
 
     /** Land on `path`, press "Sign in with Steam", and return from Steam. */
     async function signInFrom(path, steamId64) {
       const landing = await request(path);
       assert.equal(landing.status, 200, path);
       const fields = startForm(await landing.text());
-      const start = await request('/auth/steam/start', { body: fields });
-      assert.equal(start.status, 303);
-      const cookie = start.headers.getSetCookie()[0]?.split(';')[0];
-      assert.ok(cookie);
-      const steam = new URL(start.headers.get('location'));
-      assert.equal(steam.origin + steam.pathname, steamEndpoint);
-      const returned = new URL(steam.searchParams.get('openid.return_to'));
-      const id = `https://steamcommunity.com/openid/id/${steamId64}`;
-      const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z');
-      for (const [key, value] of Object.entries({
-        ns: 'http://specs.openid.net/auth/2.0',
-        mode: 'id_res',
-        op_endpoint: steamEndpoint,
-        claimed_id: id,
-        identity: id,
-        return_to: returned.href,
-        response_nonce: timestamp + randomBytes(20).toString('base64'),
-        assoc_handle: '1234567890',
-        signed:
-          'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle',
-        sig: globalThis.Buffer.from('fixture-signature').toString('base64'),
-      }))
-        returned.searchParams.set(`openid.${key}`, value);
-      const callback = await request(returned.pathname + returned.search, {
-        cookie,
-      });
-      assert.equal(callback.status, 303);
-      assert.equal(callback.headers.get('location'), '/');
+      await returnFromSteam(request, fields, steamId64);
       return fields;
     }
     const edgeOf = (steamId64) =>
-      fixture.owner.readOne({
-        text: `SELECT e.referrer_id::text, e.partner_id::text, e.state,
-            e.attribution_method
-          FROM referral_edge e JOIN subscriber s ON s.id = e.referred_id
-          WHERE s.steam_id64 = $1`,
-        values: [steamId64],
-      });
+      fixture.owner.readOne({ text: edgeQuery, values: [steamId64] });
 
     const short = await request(`/r/${partnerCode.toLowerCase()}`);
     assert.equal(short.status, 302);
@@ -197,5 +215,163 @@ test(
     const unattributed = freshSteamId64();
     await signInFrom('/', unattributed);
     assert.equal(await edgeOf(unattributed), null);
+  },
+);
+
+const execFileAsync = promisify(execFile);
+const playwrightImage =
+  'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
+
+async function startBrowser(t) {
+  const name = `velskins-attribution-playwright-${process.pid}`;
+  await execFileAsync('docker', [
+    'run',
+    '-d',
+    '--rm',
+    '--name',
+    name,
+    ...containerOwnerArguments(),
+    '--add-host',
+    'host.docker.internal:host-gateway',
+    '--publish',
+    '127.0.0.1::3000',
+    '--volume',
+    `${projectRoot}:/work:ro`,
+    '--workdir',
+    '/work',
+    playwrightImage,
+    '/work/node_modules/.bin/playwright',
+    'run-server',
+    '--host',
+    '0.0.0.0',
+    '--port',
+    '3000',
+  ]);
+  t.after(() => execFileAsync('docker', ['stop', name]));
+  const port = await publishedPort(name, 3000);
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const { stdout } = await execFileAsync('docker', ['logs', name]);
+    if (stdout.includes('Listening on')) break;
+    await delay(100);
+  }
+  const browser = await connectBrowser(`ws://127.0.0.1:${port}/`, {
+    timeout: 15_000,
+  });
+  t.after(() => browser.close());
+  return browser;
+}
+
+/** The `ref` and `utm` a signed capture holds (its payload is not secret). */
+function signedCapture(field) {
+  const [payload] = (field ?? '').split('.');
+  const { ref, utm } = JSON.parse(
+    globalThis.Buffer.from(payload, 'base64url').toString('utf8'),
+  );
+  return { ref, utm };
+}
+
+test(
+  'the comparison form keeps the signed capture and an edge is written, for a preset and a typed price, with JavaScript on and off',
+  { timeout: 300_000 },
+  async (t) => {
+    await ensureAppBuild();
+    const fixture = await ageFixture('GATE-3-comparison-attribution');
+    t.after(fixture.dispose);
+    const now = new Date();
+    const referrer = await submitMemberEmail(fixture.app, now);
+    await verifyFixtureMember(fixture.app, now, referrer.token);
+    const code = (
+      await fixture.owner.readOne({
+        text: 'SELECT referral_code FROM subscriber WHERE id = $1',
+        values: [referrer.id],
+      })
+    )?.referral_code;
+    assert.match(code ?? '', /^[A-Z0-9]{12}$/u);
+    await fixture.owner.execute({
+      text: `INSERT INTO campaign_flag (key, enabled, updated_by)
+        VALUES ('referral.enabled', true, 'gate-3-comparison-attribution')`,
+    });
+    const { port, request } = await startAttributionApp(t, fixture, '0.0.0.0');
+    const browserOrigin = `http://host.docker.internal:${port}`;
+    const browser = await startBrowser(t);
+    const landing = `/?ref=${code}&utm_source=gate3&utm_campaign=comparison`;
+    const expected = {
+      ref: code,
+      utm: { source: 'gate3', campaign: 'comparison' },
+    };
+
+    for (const javaScriptEnabled of [false, true])
+      for (const path of ['preset', 'typed']) {
+        const label = `${path} price, JavaScript ${javaScriptEnabled ? 'on' : 'off'}`;
+        const context = await browser.newContext({ javaScriptEnabled });
+        const page = await context.newPage();
+        // Nothing leaves the test: no Turnstile or other third-party load.
+        await page.route(
+          (url) => url.origin !== browserOrigin,
+          (route) => route.abort(),
+        );
+        await page.goto(browserOrigin + landing);
+        if (javaScriptEnabled)
+          await page.waitForFunction(
+            () => !!globalThis.customElements.get('velskins-comparison'),
+          );
+        const price = path === 'preset' ? '300' : '347';
+        if (path === 'preset') {
+          await page
+            .locator(`#comparison button[name="price"][value="${price}"]`)
+            .press('Enter');
+        } else {
+          await page.locator('#comparison-price').fill(price);
+          await page.locator('#comparison-price').press('Enter');
+        }
+        if (javaScriptEnabled && path === 'preset') {
+          // The island shows a preset in the page; the address stays.
+          await page.waitForFunction(
+            (value) =>
+              globalThis.document
+                .querySelector(
+                  `#comparison button[name="price"][value="${value}"]`,
+                )
+                ?.getAttribute('aria-pressed') === 'true',
+            price,
+          );
+          assert.equal(page.url(), browserOrigin + landing, label);
+        } else {
+          await page.waitForURL(
+            (url) => url.searchParams.get('price') === price,
+          );
+          const query = new URL(page.url()).searchParams;
+          assert.equal(query.get('ref'), code, label);
+          assert.equal(query.get('utm_source'), 'gate3', label);
+          assert.equal(query.get('utm_campaign'), 'comparison', label);
+        }
+        const fields = new globalThis.URLSearchParams(
+          await page.evaluate(() =>
+            [
+              ...(globalThis.document
+                .querySelector('form[action="/auth/steam/start"]')
+                ?.querySelectorAll('input[name]') ?? []),
+            ].map((input) => [input.name, input.value]),
+          ),
+        );
+        await context.close();
+        assert.deepEqual(
+          signedCapture(fields.get('referral_capture')),
+          expected,
+          `the page the comparison form opened signs the same capture: ${label}`,
+        );
+        const friend = freshSteamId64();
+        await returnFromSteam(request, fields, friend);
+        assert.deepEqual(
+          await fixture.owner.readOne({ text: edgeQuery, values: [friend] }),
+          {
+            referrer_id: referrer.id,
+            partner_id: null,
+            state: 'attributed',
+            attribution_method: 'link',
+          },
+          label,
+        );
+      }
   },
 );

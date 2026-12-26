@@ -6,6 +6,7 @@ import {
   comparisonPriceSchema,
 } from '../../islands/comparison.ts';
 import { getComparisonEngine } from '../../server/comparison/index.ts';
+import { forwardedCaptureQuery } from '../../server/referral/capture.ts';
 import { getCampaignSettings } from '../../server/settings/index.ts';
 import Container from '../container.astro';
 import Icon from '../icon.astro';
@@ -106,6 +107,9 @@ const error = copy.invalidPrice(
   money((maxPriceMinor / 100n) * 100n),
 );
 const action = '/#comparison';
+// G3-1-B1: each form GETs the landing again, so it carries the request's
+// referral and campaign fields and the page it opens signs the same capture.
+const carried = forwardedCaptureQuery(searchParams);
 ---
 
 <section
@@ -123,6 +127,9 @@ const action = '/#comparison';
             const parameter = comparisonPriceParameter(velskins.listPriceMinor);
             return (
               <form method="get" action={action}>
+                {carried.map(([name, value]) => (
+                  <input type="hidden" {name} {value} />
+                ))}
                 <input type="hidden" name="shown" value={shownParameter} />
                 <input
                   type="hidden"
@@ -172,6 +179,7 @@ const action = '/#comparison';
             {error}
           </p>
         </div>
+        {carried.map(([name, value]) => <input type="hidden" {name} {value} />)}
         <input type="hidden" name="shown" value={shownParameter} />
         {
           [current, ...presets].map((result, index) => {
