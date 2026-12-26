@@ -48,7 +48,7 @@ Unit (pure logic, injected clock) · module contract (a module through its `inde
 
 Chromium can answer a Playwright `page.screenshot` with `Protocol error (Page.captureScreenshot): Unable to capture screenshot`. The error is Chromium's own: the frame it copied for the capture came back empty.
 
-**Handling** (founder decision D-035 Q2, 2026-11-20, from E11.6-11a): the contact-sheet harness (`scripts/design/contact-sheet.mjs`) throws it again as an error that names the state, the width, the theme, the full-page flag and the page's scroll height, with Chromium's error as its `cause` (`test/layout-checks.test.mjs`). It is never retried and never skipped. A failed capture fails its test, and, as with any flake, it is a finding.
+**Handling** (founder decision D-035 Q2, 2026-11-20, from E11.6-11a): the contact-sheet harness (`scripts/design/contact-sheet.mjs`) throws it again as an error that names the state, the width, the theme, the full-page flag and the page's scroll height, with Chromium's error as its `cause` (`test/layout-checks.test.mjs`). A caller may pass a `browserLog` function, whose output the error then carries under `Browser log:`; `test/member-leaderboard-redesign.test.mjs` starts its browser container with `DEBUG=pw:browser` and passes the last 200 lines of that container's stderr (founder decision D-205, 2026-12-26). It is never retried and never skipped. A failed capture fails its test, and, as with any flake, it is a finding.
 
 **Recorded occurrences:**
 

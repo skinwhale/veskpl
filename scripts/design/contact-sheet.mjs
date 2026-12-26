@@ -104,11 +104,22 @@ async function scrollHeightOrUnknown(page) {
 // its cause (E11.6-11a, founder decision D-035 Q2, 2026-11-20). The CI log of
 // "Unable to capture screenshot" on 2026-11-19 named neither the state nor the
 // page size (docs/testing/strategy.md#unable-to-capture-screenshot). It is
-// thrown again: never retried, never skipped.
-async function captureFailure(error, page, { state, width, theme, fullPage }) {
+// thrown again: never retried, never skipped. A caller that runs its own
+// browser container may pass `browserLog`, which returns the browser's recent
+// log; the error then carries it under "Browser log:" (founder decision D-205,
+// 2026-12-26, G3-3-B3). Without it, the message is unchanged.
+async function captureFailure(
+  error,
+  page,
+  { state, width, theme, fullPage },
+  browserLog,
+) {
   const height = await scrollHeightOrUnknown(page);
+  const message = `Screenshot of ${state} at ${width}px in the ${theme} theme failed (fullPage: ${fullPage}, page scroll height: ${height}): ${error?.message ?? error}`;
   return new Error(
-    `Screenshot of ${state} at ${width}px in the ${theme} theme failed (fullPage: ${fullPage}, page scroll height: ${height}): ${error?.message ?? error}`,
+    browserLog === undefined
+      ? message
+      : `${message}\nBrowser log:\n${await browserLog()}`,
     { cause: error },
   );
 }
@@ -118,7 +129,10 @@ export async function captureContactSheet({
   entries,
   output,
   browserEndpoint,
+  browserLog,
 }) {
+  if (browserLog !== undefined && typeof browserLog !== 'function')
+    throw new Error('browserLog must be a function.');
   const base = new URL(origin);
   const directory = resolve(output);
   await mkdir(directory, { recursive: true });
@@ -205,12 +219,12 @@ export async function captureContactSheet({
                 fullPage,
               });
             } catch (error) {
-              throw await captureFailure(error, page, {
-                state: entry.state,
-                width,
-                theme,
-                fullPage,
-              });
+              throw await captureFailure(
+                error,
+                page,
+                { state: entry.state, width, theme, fullPage },
+                browserLog,
+              );
             }
             const layoutIssues = await checkPageLayout(page);
             captures.push({

@@ -177,6 +177,12 @@ async function fixture() {
   }
 }
 
+// The browser container logs Playwright's browser channel (DEBUG=pw:browser)
+// to its stderr, and the last 200 lines are kept, in memory only, for the
+// error of a failed contact-sheet capture (founder decision D-205,
+// 2026-12-26, G3-3-B3; docs/testing/strategy.md#unable-to-capture-screenshot).
+const browserLogLines = 200;
+
 async function startBrowser() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   await removeOrphanedContainers();
@@ -190,6 +196,8 @@ async function startBrowser() {
       browserContainer,
       '--add-host',
       'host.docker.internal:host-gateway',
+      '--env',
+      'DEBUG=pw:browser',
       '--publish',
       '127.0.0.1::3000',
       '--volume',
@@ -207,12 +215,23 @@ async function startBrowser() {
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
   let output = '';
+  const stderrTail = [];
+  let stderrLine = '';
   server.stdout.on('data', (chunk) => {
     output += chunk;
   });
+  server.stderr.setEncoding('utf8');
   server.stderr.on('data', (chunk) => {
     output += chunk;
+    const lines = (stderrLine + chunk).split('\n');
+    stderrLine = lines.pop();
+    stderrTail.push(...lines);
+    stderrTail.splice(0, stderrTail.length - browserLogLines);
   });
+  const browserLog = () =>
+    [...stderrTail, ...(stderrLine === '' ? [] : [stderrLine])]
+      .slice(-browserLogLines)
+      .join('\n');
   try {
     for (
       let attempt = 0;
@@ -228,6 +247,7 @@ async function startBrowser() {
     return {
       server,
       browserEndpoint,
+      browserLog,
       browser: await connectBrowser(browserEndpoint),
     };
   } catch (error) {
@@ -554,6 +574,7 @@ test('the member page and the leaderboard render every state from their sources,
     const captures = await captureContactSheet({
       origin,
       browserEndpoint: remote.browserEndpoint,
+      browserLog: remote.browserLog,
       output: '.design-contact-sheets/e11-5-08',
       entries: [
         { route: '/me', state: 'me-signed-in' },
