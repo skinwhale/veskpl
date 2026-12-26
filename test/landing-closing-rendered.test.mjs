@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -30,6 +40,7 @@ import {
 import { connectBrowser } from './helpers/site-theme.mjs';
 
 const execFileAsync = promisify(execFile);
+const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const browserContainer = `velskins-landing-closing-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
@@ -43,29 +54,23 @@ const closeCopy = {
   action: 'Join the waitlist',
 };
 
+// The support line shows only while contact.email is set (E5-12); this
+// suite's server reads a copy of the campaign settings that names this one.
+const contactEmail = 'support@example.test';
+
 const frameCopy = {
   // E11.9-11: the questions section, from the copy layer.
   faqHeading: 'Questions before you join',
   faqLine: "Can't find your answer? Email us. We read every message.",
-  faqEmail: ['mailto:support@valstara.com', 'Email support'],
-  faqQuestions: [
-    'When does Valstara open?',
-    'How does the giveaway work?',
-    'What does it cost to join?',
-    'What do you do with my email?',
-    'Can I leave the waitlist?',
-  ],
+  faqEmail: [`mailto:${contactEmail}`, 'Email support'],
+  // E5-12: the seven questions of design spec §4.12, from the copy layer.
+  faqQuestions: Object.values(landingCopy.faq.questions),
 };
 
-// This suite's app has no reachable database, so every flag is at its
-// registered default: referral.enabled off and giveaway.open off. The page
-// renders the questions for exactly those states (four).
-const renderedFaq = landingFaq({
-  giveawayOpen: false,
-  rules: null,
-  boxPolicy: null,
-});
+// The FAQ shows the same seven questions in every flag state (E5-12).
+const renderedFaq = landingFaq();
 
+let contactRoot;
 let app;
 let browser;
 let browserOrigin;
@@ -79,7 +84,6 @@ function near(actual, expected, label) {
 }
 
 async function startBrowserServer() {
-  const projectRoot = fileURLToPath(new URL('..', import.meta.url));
   await removeOrphanedContainers();
   browserServer = spawn(
     'docker',
@@ -128,9 +132,21 @@ async function startBrowserServer() {
 
 before(async () => {
   await ensureAppBuild();
+  contactRoot = await mkdtemp(join(tmpdir(), 'velskins-closing-contact-'));
+  await cp(join(projectRoot, 'config'), join(contactRoot, 'config'), {
+    recursive: true,
+  });
+  for (const linked of ['dist', 'node_modules', 'package.json']) {
+    await symlink(join(projectRoot, linked), join(contactRoot, linked));
+  }
+  const configPath = join(contactRoot, 'config/campaign.json');
+  const campaign = JSON.parse(await readFile(configPath, 'utf8'));
+  campaign.contact.email = contactEmail;
+  await writeFile(configPath, JSON.stringify(campaign));
   // No reachable database: every flag falls back to its registered default.
   app = await startAppServer({
     label: 'Landing closing sections test',
+    cwd: contactRoot,
     env: () => ({
       ADMIN_CREDENTIAL: 'landing-closing-admin-credential-32-ch',
       ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
@@ -161,6 +177,7 @@ after(async () => {
     await exited;
   }
   await app?.stop();
+  if (contactRoot) await rm(contactRoot, { recursive: true, force: true });
 });
 
 // With `supported: false` the page and every stylesheet are served with
@@ -917,15 +934,7 @@ test('every closing string matches the approved designs and comes from the copy 
     frameCopy.faqQuestions,
   );
   assert.deepEqual(
-    landingFaq({
-      giveawayOpen: true,
-      // Only the questions are compared; any revision's figures will do.
-      rules: { prizeCount: 5, prizeApproxRetailValueEur: 300 },
-      boxPolicy: {
-        boxRequiredForEveryone: false,
-        referralEntryWithoutGiveawayBox: false,
-      },
-    }).map((item) => item.question),
+    landingFaq().map((item) => item.question),
     frameCopy.faqQuestions,
   );
   assert.equal(closeCopy.heading, 'Join the Valstara waitlist');

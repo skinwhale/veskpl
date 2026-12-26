@@ -1,35 +1,63 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import test, { before } from 'node:test';
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { after, before } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { landingCopy } from '../src/copy/landing.ts';
 import { landingFaq } from '../src/server/referral/landing-presentation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { faqPageIssues } from './helpers/faq-page-data.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
 
-// E11.9-11, founder decision 1 (2026-12-01): the served landing page renders
-// the questions its flags allow, in the Build's order, every one collapsed,
-// with no hole, under all four combinations of referral.enabled and
-// giveaway.open. Each render reads its flags from a real database.
+// E5-12 (founder decisions 1 and 2, 2026-12-26): the served landing page
+// renders the seven questions of design spec §4.12, in its order, every one
+// collapsed, under every combination of referral.enabled, giveaway.open and
+// waitlist.age_13, with FAQPage structured data built from the same items.
+// Each render reads its flags from a real database.
 
-// The current rules revision's figures, from its own frontmatter: the page
-// takes them from currentRules(), which serves this revision.
-const rulesSource = await readFile(
-  new URL(
-    '../src/content/giveaway-rules/VAL-GW-LAUNCH-20261126-r1.md',
-    import.meta.url,
-  ),
-  'utf8',
-);
-const figure = (key) =>
-  Number(new RegExp(`^${key}: (\\d+)$`, 'mu').exec(rulesSource)?.[1]);
-const currentRules = {
-  prizeCount: figure('prizeCount'),
-  prizeApproxRetailValueEur: figure('prizeApproxRetailValueEur'),
-};
+const projectRoot = fileURLToPath(new URL('../', import.meta.url));
+const contactEmail = 'support@example.test';
+let contactRoot;
+let emptyContactRoot;
+
+// A root whose config/campaign.json sets contact.email to the given value; the
+// server reads config/campaign.json from its working directory at boot.
+async function rootWithContactEmail(email) {
+  const root = await mkdtemp(join(tmpdir(), 'velskins-faq-contact-'));
+  await cp(join(projectRoot, 'config'), join(root, 'config'), {
+    recursive: true,
+  });
+  for (const linked of ['dist', 'node_modules', 'package.json']) {
+    await symlink(join(projectRoot, linked), join(root, linked));
+  }
+  const configPath = join(root, 'config/campaign.json');
+  const campaign = JSON.parse(await readFile(configPath, 'utf8'));
+  campaign.contact.email = email;
+  await writeFile(configPath, JSON.stringify(campaign));
+  return root;
+}
 
 before(async () => {
   await ensureAppBuild();
+  contactRoot = await rootWithContactEmail(contactEmail);
+  // The flag matrix sets contact.email to null itself, so the hidden-while-
+  // empty case does not depend on the shipped value (E4-03 may set one).
+  emptyContactRoot = await rootWithContactEmail(null);
+});
+
+after(async () => {
+  for (const root of [contactRoot, emptyContactRoot]) {
+    if (root) await rm(root, { recursive: true, force: true });
+  }
 });
 
 const decode = (value) =>
@@ -49,41 +77,9 @@ function faqSection(body) {
   return section;
 }
 
-const combinations = [
-  { referral: true, giveaway: true, age13: false, count: 5 },
-  { referral: true, giveaway: false, age13: false, count: 4 },
-  { referral: false, giveaway: true, age13: false, count: 5 },
-  { referral: false, giveaway: false, age13: false, count: 4 },
-  { referral: true, giveaway: true, age13: true, count: 5 },
-];
-
-for (const { referral, giveaway, age13, count } of combinations) {
-  test(`with referral.enabled ${referral ? 'on' : 'off'}, giveaway.open ${giveaway ? 'on' : 'off'} and waitlist.age_13 ${age13 ? 'on' : 'off'}, #faq renders ${count} collapsed questions in order, with no hole`, async () => {
-    const { body } = await renderLanding({
-      flags: [
-        { key: 'referral.enabled', enabled: referral },
-        { key: 'giveaway.open', enabled: giveaway },
-        { key: 'waitlist.age_13', enabled: age13 },
-      ],
-    });
-    const section = faqSection(body);
-    const expected = landingFaq({
-      giveawayOpen: giveaway,
-      rules: giveaway ? currentRules : null,
-      boxPolicy: giveaway
-        ? {
-            boxRequiredForEveryone: age13,
-            referralEntryWithoutGiveawayBox: false,
-          }
-        : null,
-    });
-    assert.equal(expected.length, count);
-
-    const details = [
-      ...section.matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/gu),
-    ];
-    assert.equal(details.length, count);
-    const rendered = details.map(([, attributes, inner]) => ({
+function renderedItems(section) {
+  return [...section.matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/gu)].map(
+    ([, attributes, inner]) => ({
       open: /\sopen(?:[\s=>]|$)/u.test(attributes),
       question: decode(
         /<span class="accordion__question"[^>]*>([\s\S]*?)<\/span>/u.exec(
@@ -95,7 +91,43 @@ for (const { referral, giveaway, age13, count } of combinations) {
           inner,
         )?.[1] ?? '',
       ),
-    }));
+    }),
+  );
+}
+
+function faqPageData(section) {
+  const blocks = [
+    ...section.matchAll(
+      /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gu,
+    ),
+  ];
+  assert.equal(blocks.length, 1, 'one FAQPage block in #faq');
+  return JSON.parse(blocks[0][1]);
+}
+
+const combinations = [
+  { referral: true, giveaway: true, age13: false },
+  { referral: true, giveaway: false, age13: false },
+  { referral: false, giveaway: true, age13: false },
+  { referral: false, giveaway: false, age13: false },
+  { referral: true, giveaway: true, age13: true },
+];
+
+for (const { referral, giveaway, age13 } of combinations) {
+  test(`with referral.enabled ${referral ? 'on' : 'off'}, giveaway.open ${giveaway ? 'on' : 'off'} and waitlist.age_13 ${age13 ? 'on' : 'off'}, #faq renders the seven collapsed questions in order, with their FAQPage data`, async () => {
+    const { body } = await renderLanding({
+      root: emptyContactRoot,
+      flags: [
+        { key: 'referral.enabled', enabled: referral },
+        { key: 'giveaway.open', enabled: giveaway },
+        { key: 'waitlist.age_13', enabled: age13 },
+      ],
+    });
+    const section = faqSection(body);
+    const expected = landingFaq();
+    assert.equal(expected.length, 7);
+
+    const rendered = renderedItems(section);
     assert.deepEqual(
       rendered,
       expected.map(({ question, answer }) => ({
@@ -104,13 +136,31 @@ for (const { referral, giveaway, age13, count } of combinations) {
         answer,
       })),
     );
-    for (const item of rendered) {
-      assert.ok(item.question.length > 0 && item.answer.length > 0);
-    }
 
-    // The support action renders under every flag.
+    const data = faqPageData(section);
+    assert.deepEqual(faqPageIssues(data), []);
+    assert.deepEqual(
+      data.mainEntity.map((entry) => [entry.name, entry.acceptedAnswer.text]),
+      rendered.map(({ question, answer }) => [question, answer]),
+    );
+
     assert.ok(decode(section).includes(landingCopy.faq.heading));
-    assert.match(section, /href="mailto:support@valstara\.com"/u);
+    // contact.email is null in this root: no support line.
+    assert.doesNotMatch(section, /mailto:/u);
+    assert.ok(!decode(section).includes(landingCopy.faq.line));
+    assert.doesNotMatch(section, /valstara/iu);
     assert.doesNotMatch(section, /data-reveal/u);
   });
 }
+
+test('with contact.email set, #faq shows the support line and links to that address', async () => {
+  const { body } = await renderLanding({ root: contactRoot });
+  const section = faqSection(body);
+  assert.ok(decode(section).includes(landingCopy.faq.line));
+  assert.match(
+    section,
+    new RegExp(`href="mailto:${contactEmail.replace('.', '\\.')}"`, 'u'),
+  );
+  assert.ok(decode(section).includes(landingCopy.faq.emailAction));
+  assert.equal(renderedItems(section).length, 7);
+});

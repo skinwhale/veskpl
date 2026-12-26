@@ -1,196 +1,142 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { readMovedLaunchAnswer } from './helpers/moved-launch-answer.ts';
+import { faqPageIssues } from './helpers/faq-page-data.mjs';
 
-import { giveawayBoxPolicy } from '../src/server/giveaway/age-policy.ts';
+import { landingCopy } from '../src/copy/landing.ts';
 import {
   landingFaq,
-  type LandingFaqState,
+  landingFaqPageData,
 } from '../src/server/referral/landing-presentation.ts';
 
-const five = [
-  'When does Valstara open?',
-  'How does the giveaway work?',
-  'What does it cost to join?',
-  'What do you do with my email?',
-  'Can I leave the waitlist?',
+// Design spec §4.12, in its order (E5-12 founder decision 1).
+const seven = [
+  'How are trades verified without API keys?',
+  "What happens during Steam's 7-day Trade Protection?",
+  'What are the seller and buyer fees?',
+  'Can verified sellers get paid early?',
+  'Why is Velskins strictly non-gambling?',
+  'Giveaways or referral competition: what differs?',
+  'When does Velskins launch?',
 ];
-const giveaway = 'How does the giveaway work?';
 const launchAnswer =
   "The public launch is in July 2027. Join the waitlist and we'll email you when the store opens.";
-// The current rules revision's figures, read from its own frontmatter (the
-// catalog that currentRules() reads loads through Astro's content layer,
-// which a plain test cannot import; the rendered suite reads it served).
-function currentRulesFigures(): {
-  prizeCount: number;
-  prizeApproxRetailValueEur: number;
-} {
-  const source = readFileSync(
-    new URL(
-      '../src/content/giveaway-rules/VAL-GW-LAUNCH-20261126-r1.md',
-      import.meta.url,
-    ),
-    'utf8',
-  );
-  const figure = (key: string) =>
-    Number(new RegExp(`^${key}: (\\d+)$`, 'mu').exec(source)?.[1]);
-  return {
-    prizeCount: figure('prizeCount'),
-    prizeApproxRetailValueEur: figure('prizeApproxRetailValueEur'),
-  };
-}
-const rules = currentRulesFigures();
-const legacyPolicy = {
-  boxRequiredForEveryone: false,
-  referralEntryWithoutGiveawayBox: false,
-};
-
-const states: ReadonlyArray<readonly [string, LandingFaqState, string[]]> = [
-  [
-    'both flags on',
-    {
-      giveawayOpen: true,
-      rules,
-      boxPolicy: legacyPolicy,
-    },
-    five,
-  ],
-  [
-    'giveaway.open off (the default)',
-    {
-      giveawayOpen: false,
-      rules: null,
-      boxPolicy: null,
-    },
-    five.filter((question) => question !== giveaway),
-  ],
-  [
-    'referral.enabled off',
-    {
-      giveawayOpen: true,
-      rules,
-      boxPolicy: legacyPolicy,
-    },
-    five,
-  ],
-  [
-    'both flags off',
-    {
-      giveawayOpen: false,
-      rules: null,
-      boxPolicy: null,
-    },
-    five.filter((question) => question !== giveaway),
-  ],
-];
 
 const answerTo = (items: ReturnType<typeof landingFaq>, question: string) =>
-  items.find((item) => item.question === question)?.answer;
+  items.find((item) => item.question === question)?.answer ?? '';
 
-test('the questions follow their flags: five, four, five and four, in the Build order, with no hole', () => {
-  for (const [label, state, expected] of states) {
-    const items = landingFaq(state);
-    assert.deepEqual(
-      items.map(({ question }) => question),
-      expected,
-      label,
-    );
-    assert.equal(items.length, expected.length, label);
-    for (const item of items) {
-      assert.ok(item.question.trim().length > 0, `${label}: a question`);
-      assert.ok(item.answer.trim().length > 0, `${label}: an answer`);
-    }
-  }
-  assert.equal(landingFaq(states[0][1]).length, 5);
-});
-
-test('question 1 is the GATE-8 launch answer word for word under every flag', () => {
-  for (const [label, state] of states)
-    assert.equal(
-      answerTo(landingFaq(state), 'When does Valstara open?'),
-      launchAnswer,
-      label,
-    );
-});
-
-test('the open giveaway requires both its rules revision and its box policy', () => {
-  assert.throws(
-    () =>
-      landingFaq({
-        giveawayOpen: true,
-        rules: null,
-        boxPolicy: null,
-      }),
-    /requires its rules revision/u,
+test('the FAQ is the seven questions of the design spec, in its order, with an answer each', () => {
+  const items = landingFaq();
+  assert.deepEqual(
+    items.map(({ question }) => question),
+    seven,
   );
-  assert.throws(
-    () =>
-      landingFaq({
-        giveawayOpen: true,
-        rules,
-        boxPolicy: null,
-      }),
-    /requires its giveaway box policy/u,
-  );
-});
-
-test('the giveaway FAQ matches the box requirement in each policy state', async () => {
-  const required = 'Verify and tick the separate giveaway box to get 1 entry.';
-  const legacy =
-    '1 entry when you verify. Members who joined under the 13+ policy also need a giveaway opt-in.';
-  const cases = [
-    {
-      label: 'box required by the age flag',
-      age13: true,
-      ruleBox: false,
-      entry: required,
-    },
-    { label: 'legacy rules', age13: false, ruleBox: false, entry: legacy },
-    {
-      label: 'rollback with rules requiring the box',
-      age13: false,
-      ruleBox: true,
-      entry: required,
-    },
-  ];
-  for (const { label, age13, ruleBox, entry } of cases) {
-    const boxPolicy = await giveawayBoxPolicy(
-      { isEnabled: async () => age13 },
-      { entryRequiresGiveawayBox: ruleBox },
-    );
-    const state = {
-      giveawayOpen: true,
-      rules,
-      boxPolicy,
-    };
-    const answer = answerTo(landingFaq(state), giveaway) ?? '';
-    assert.ok(answer.startsWith(`${entry} `), `${label}: ${answer}`);
-    assert.ok(answer.split(/\s+/u).length <= 45, label);
+  for (const item of items) {
+    assert.ok(item.answer.trim().length > 0, item.question);
+    assert.ok(item.question.split(/\s+/u).length <= 7, item.question);
+    assert.ok(item.answer.split(/\s+/u).length <= 45, item.question);
   }
 });
 
-test('the launch month and giveaway figures follow their sources', () => {
-  const on: LandingFaqState = {
-    giveawayOpen: true,
-    rules,
-    boxPolicy: legacyPolicy,
-  };
-  const baseline = landingFaq(on);
-  assert.equal(
-    answerTo(baseline, giveaway),
-    '1 entry when you verify. Members who joined under the 13+ policy also need a giveaway opt-in. There are 5 prizes, each a bundle of digital goods worth approximately €300. No purchase necessary, 18 and over, one prize per person. See the giveaway rules.',
-  );
-  const revised = landingFaq({
-    ...on,
-    rules: { prizeCount: 4, prizeApproxRetailValueEur: 1_350 },
-  });
-  assert.match(
-    answerTo(revised, giveaway) ?? '',
-    /There are 4 prizes, each a bundle of digital goods worth approximately €1,350\./u,
-  );
+test('the launch answer is word for word, from launch.month', () => {
+  assert.equal(answerTo(landingFaq(), seven[6]), launchAnswer);
   assert.match(
     readMovedLaunchAnswer(),
     /The public launch is in March 2028\./u,
+  );
+});
+
+test('the fee answer states the configured fees as targets', () => {
+  assert.equal(
+    answerTo(landingFaq(), seven[2]),
+    'Our targets are a 1.8% seller fee, a 0% buyer fee and 0.5% on withdrawals. Deposit fees are passed on at cost. The final rates are set before launch.',
+  );
+  // Moved settings move the answer: the rates are read, not written in.
+  const root = new URL('../', import.meta.url);
+  const directory = mkdtempSync(join(tmpdir(), 'velskins-faq-fees-'));
+  try {
+    const campaign = JSON.parse(
+      readFileSync(new URL('config/campaign.json', root), 'utf8'),
+    );
+    campaign.fees = {
+      sellerFeeBps: 225,
+      buyerFeeBps: 10,
+      withdrawalFeeBps: 75,
+    };
+    mkdirSync(join(directory, 'config'));
+    writeFileSync(
+      join(directory, 'config/campaign.json'),
+      JSON.stringify(campaign),
+    );
+    copyFileSync(
+      new URL('config/comparison.json', root),
+      join(directory, 'config/comparison.json'),
+    );
+    const tsx = fileURLToPath(new URL('node_modules/tsx/dist/cli.mjs', root));
+    const presentation = new URL(
+      'src/server/referral/landing-presentation.ts',
+      root,
+    );
+    const answer = execFileSync(
+      process.execPath,
+      [
+        tsx,
+        '-e',
+        `
+      import { landingFaq } from ${JSON.stringify(presentation.href)};
+      console.log(landingFaq().find((item) => item.question === ${JSON.stringify(seven[2])}).answer);
+    `,
+      ],
+      { cwd: directory, encoding: 'utf8' },
+    );
+    assert.match(
+      answer,
+      /^Our targets are a 2\.25% seller fee, a 0\.1% buyer fee and 0\.75% on withdrawals\./u,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the early-payout answer is in words only, from BP §4.7', () => {
+  const answer = answerTo(landingFaq(), seven[3]);
+  assert.match(answer, /Your early payout limit grows with every sale\./u);
+  assert.match(answer, /identity-verified sellers/u);
+  assert.match(answer, /A fee applies to the amount paid early\./u);
+  assert.doesNotMatch(answer, /\d|%|instant/iu);
+});
+
+test('the giveaway and competition answer carries no figure and no claim that referrals count now', () => {
+  const answer = answerTo(landingFaq(), seven[5]);
+  assert.doesNotMatch(answer, /\d|[$€]/u);
+  assert.match(answer, /after launch/u);
+  assert.match(answer, /separate/u);
+});
+
+test('no answer names Valstara and the support address is not in the copy', () => {
+  const serialized = JSON.stringify(landingFaq());
+  assert.doesNotMatch(serialized, /valstara/iu);
+  assert.equal('supportEmail' in landingCopy.faq, false);
+});
+
+test('the FAQPage structured data is valid and follows the items in order', () => {
+  const items = landingFaq();
+  const data = landingFaqPageData(items);
+  assert.deepEqual(faqPageIssues(data), []);
+  assert.deepEqual(
+    data.mainEntity.map((entry) => [entry.name, entry.acceptedAnswer.text]),
+    items.map((item) => [item.question, item.answer]),
   );
 });

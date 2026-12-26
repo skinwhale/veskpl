@@ -223,6 +223,9 @@ test('the copy check catches each planted problem, and passes the site’s own f
   assert.deepEqual(sentenceCaseIssues('Join the programme. Share Your link.'), [
     '"Your" in "Join the programme. Share Your link."',
   ]);
+  assert.deepEqual(sentenceCaseIssues('Start a Trade today'), [
+    '"Trade" in "Start a Trade today"',
+  ]);
   // Word-bounded, as the forbidden-copy gate matches: "better" does not contain a whole-word match for "bet".
   assert.deepEqual(copyIssues('Steam gift cards and better prices'), []);
   // Names, months, codes, numbered labels, list markers and the brand's
@@ -236,6 +239,7 @@ test('the copy check catches each planted problem, and passes the site’s own f
     'Join the programme. Share your link.',
     'I. Delivered within 24 hours.',
     'The Triple Guarantee',
+    "What happens during Steam's 7-day Trade Protection?",
     'More than triple GameSeal’s commission rate',
   ])
     assert.deepEqual(sentenceCaseIssues(line), [], line);

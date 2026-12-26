@@ -3,7 +3,12 @@ import Accordion from '../accordion.astro';
 import Container from '../container.astro';
 import TextLink from '../text-link.astro';
 import { landingCopy } from '../../copy/landing.ts';
-import type { LandingFaqItem } from '../../server/referral/landing-presentation.ts';
+import {
+  landingFaqPageData,
+  type LandingFaqItem,
+} from '../../server/referral/landing-presentation.ts';
+import { jsonLd } from '../../server/seo.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
 
 interface Props {
   items: readonly LandingFaqItem[];
@@ -11,6 +16,7 @@ interface Props {
 
 const { items } = Astro.props;
 const copy = landingCopy.faq;
+const supportEmail = getCampaignSettings().contact.email;
 ---
 
 <section id="faq" class="faq" aria-labelledby="faq-title">
@@ -18,10 +24,20 @@ const copy = landingCopy.faq;
     <div class="faq__split">
       <div class="faq__support">
         <h2 id="faq-title">{copy.heading}</h2>
-        <p class="faq__line">{copy.line}</p>
-        <TextLink href={`mailto:${copy.supportEmail}`} class="faq__email" arrow
-          >{copy.emailAction}</TextLink
-        >
+        {
+          supportEmail && (
+            <>
+              <p class="faq__line">{copy.line}</p>
+              <TextLink
+                href={`mailto:${supportEmail}`}
+                class="faq__email"
+                arrow
+              >
+                {copy.emailAction}
+              </TextLink>
+            </>
+          )
+        }
       </div>
       <div class="faq__list">
         {
@@ -32,6 +48,11 @@ const copy = landingCopy.faq;
       </div>
     </div>
   </Container>
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={jsonLd(landingFaqPageData(items))}
+  />
 </section>
 
 <style>

@@ -82,11 +82,7 @@ test('with signup.enabled on, the landing page renders the signup form and every
   assert.ok(rendersCopy(body, landingCopy.rewards.heading));
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
   // for the rendered flag state (giveaway.open off, its registered default).
-  for (const item of landingFaq({
-    giveawayOpen: false,
-    rules: null,
-    boxPolicy: null,
-  })) {
+  for (const item of landingFaq()) {
     assert.ok(rendersCopy(body, item.question));
     assert.ok(rendersCopy(withoutLinks, item.answer));
   }
@@ -375,10 +371,13 @@ test('the landing page ships only the JoinBlock and Comparison islands', async (
   );
   assert.equal(
     structuredData.length,
-    1,
-    'one inert Organisation JSON-LD block ships',
+    2,
+    'the inert Organisation and FAQPage JSON-LD blocks ship',
   );
-  assert.equal(JSON.parse(structuredData[0].content)['@type'], 'Organization');
+  assert.deepEqual(
+    structuredData.map((script) => JSON.parse(script.content)['@type']),
+    ['Organization', 'FAQPage'],
+  );
   assert.equal(
     scripts.length,
     theme.length +

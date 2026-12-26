@@ -40,8 +40,8 @@ export function readMovedLaunchAnswer(): string {
         '-e',
         `
       import { landingFaq } from ${JSON.stringify(presentation.href)};
-      const faq = landingFaq({ giveawayOpen: false, rules: null, boxPolicy: null });
-      console.log(faq[0].answer);
+      const faq = landingFaq();
+      console.log(faq.find((item) => item.question === 'When does Velskins launch?').answer);
     `,
       ],
       { cwd: directory, encoding: 'utf8' },
