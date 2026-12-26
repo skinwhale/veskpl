@@ -159,6 +159,16 @@ function expectedRows(payout, currency) {
   return [...values, money(payout.landedMinor, currency)];
 }
 
+function expectedDifference({ currency, velskins, competitors }, id) {
+  const market = competitors.find((competitor) => competitor.id === id);
+  assert.ok(market, id);
+  const diff = velskins.landedMinor - market.landedMinor;
+  const at = money(velskins.listPriceMinor, currency);
+  return diff > 0n
+    ? `At ${at}, you keep ${money(diff, currency)} more on Velskins than on ${market.displayName}.`
+    : `At ${at}, ${market.displayName} pays out ${money(-diff, currency)} more.`;
+}
+
 function assertResult(root, { currency, velskins, competitors }, competitor) {
   const result = renderedResult(root);
   assert.deepEqual(
@@ -245,18 +255,14 @@ test('every native preset and a typed price match the engine; changed fees move 
 
   for (const market of fixture) {
     const compared = await original.engine.atPrice(30_000n);
-    const other = compared.competitors.find(({ id }) => id === market.id);
-    const diff = compared.velskins.landedMinor - other.landedMinor;
-    const at = money(30_000n, compared.currency);
-    const expected =
-      diff > 0n
-        ? `At ${at}, you keep ${money(diff, compared.currency)} more on Velskins than on ${market.displayName}.`
-        : `At ${at}, ${market.displayName} pays out ${money(-diff, compared.currency)} more.`;
     const body = await original.render({ price: '300', competitor: market.id });
     const line = find(renderedResult(body), (node) =>
       Object.hasOwn(node.attribs, 'data-difference'),
     );
-    assert.equal(DomUtils.textContent(line), expected);
+    assert.equal(
+      DomUtils.textContent(line),
+      expectedDifference(compared, market.id),
+    );
   }
 
   const tie = await original.render({
@@ -348,25 +354,65 @@ async function assertBrowserRows(page, result, id) {
   );
 }
 
-test('the fractional preset submits natively and the island is keyboard operable without storage or competitor requests', async (t) => {
+test('all presets submit natively and the island is keyboard operable without storage or competitor requests', async (t) => {
   const { browserUrl, engine } = await serve(t, fractional);
   const browser = await startBrowser(t);
   const native = await browser.newContext({ javaScriptEnabled: false });
   const nativePage = await native.newPage();
-  await nativePage.goto(browserUrl);
-  await nativePage.locator(`${section} button[value="12.50"]`).press('Enter');
-  await nativePage.waitForURL(
-    (url) => url.searchParams.get('price') === '12.50',
-  );
-  const query = new URL(nativePage.url()).searchParams;
-  assert.equal(query.get('price'), '12.50');
-  assert.equal(query.get('shown'), '23.75');
-  assert.equal(query.get('competitor'), fixture[0].id);
-  await assertBrowserRows(
-    nativePage,
-    await engine.atPrice(1250n),
-    fixture[0].id,
-  );
+  for (const minor of fractional.comparison.pricePresetsMinor) {
+    const amount = BigInt(minor);
+    const cents = amount % 100n;
+    const euros = amount / 100n;
+    const price =
+      cents === 0n
+        ? String(euros)
+        : `${euros}.${String(cents).padStart(2, '0')}`;
+    await nativePage.goto(browserUrl);
+    const preset = nativePage.locator(
+      `${section} button[name="price"][value="${price}"]`,
+    );
+    assert.equal(await preset.count(), 1, `preset button for ${price}`);
+    await preset.press('Enter');
+    await nativePage.waitForURL(
+      (url) => url.searchParams.get('price') === price,
+    );
+    const query = new URL(nativePage.url()).searchParams;
+    assert.equal(query.get('price'), price);
+    assert.equal(query.get('shown'), '23.75');
+    assert.equal(query.get('competitor'), fixture[0].id);
+    await assertBrowserRows(
+      nativePage,
+      await engine.atPrice(amount),
+      fixture[0].id,
+    );
+  }
+  const nativeSelect = nativePage.getByLabel('Marketplace to compare');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await nativePage.setViewportSize({ width, height: 900 });
+    assert.equal(
+      await nativeSelect.evaluate((select) => {
+        const text = select.labels?.[0]?.firstElementChild;
+        if (!text) return false;
+        const range = text.ownerDocument.createRange();
+        range.selectNodeContents(text);
+        const bounds = range.getBoundingClientRect();
+        const label = text.getBoundingClientRect();
+        const style = globalThis.getComputedStyle(text);
+        return (
+          style.visibility === 'visible' &&
+          style.clipPath === 'none' &&
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          bounds.left >= label.left &&
+          bounds.right <= label.right &&
+          bounds.left >= 0 &&
+          bounds.right <= globalThis.innerWidth
+        );
+      }),
+      true,
+      `marketplace select label is visible at ${width}px`,
+    );
+  }
   await native.close();
 
   const context = await browser.newContext();
@@ -396,6 +442,10 @@ test('the fractional preset submits natively and the island is keyboard operable
   const select = page.getByLabel('Marketplace to compare');
   await select.press('ArrowDown');
   await assertBrowserRows(page, result, fixture[1].id);
+  assert.equal(
+    await page.locator(`${section} [data-difference]`).textContent(),
+    expectedDifference(result, fixture[1].id),
+  );
   assert.equal(await left.evaluate((element) => element.isConnected), true);
   assert.equal(
     await select.evaluate((node) => node.matches(':focus-visible')),
