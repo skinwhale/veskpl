@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, request as proxyRequest } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
-import { chromium } from 'playwright';
 
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import {
@@ -19,6 +21,12 @@ import {
   memberPageState,
 } from '../src/server/referral/status-presentation.ts';
 import { meAnswer } from '../src/server/subscriber/me-answer.ts';
+import {
+  containerOwnerArguments,
+  removeOrphanedContainers,
+} from './helpers/container-owner.mjs';
+import { publishedPort, reserveListenPort } from './helpers/listen-port.mjs';
+import { connectBrowser } from './helpers/site-theme.mjs';
 import { seedSteamSession } from './helpers/steam-member-fixture.ts';
 import { startRenderedSiteServer } from './helpers/rendered-site.mjs';
 
@@ -26,6 +34,89 @@ import { startRenderedSiteServer } from './helpers/rendered-site.mjs';
 // (founder decisions 1 to 6 of 2026-12-26).
 
 const html = { Accept: 'text/html,application/xhtml+xml' };
+
+const execFileAsync = promisify(execFile);
+const projectRoot = fileURLToPath(new URL('../', import.meta.url));
+const playwrightImage =
+  'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
+
+// The browser runs in the pinned Playwright image, as in the other rendered
+// suites: CI installs no browser on the runner.
+async function startContainerBrowser() {
+  await removeOrphanedContainers();
+  const name = `velskins-member-page-playwright-${process.pid}`;
+  const server = spawn(
+    'docker',
+    [
+      'run',
+      ...containerOwnerArguments(),
+      '--rm',
+      '--name',
+      name,
+      '--add-host',
+      'host.docker.internal:host-gateway',
+      '--publish',
+      '127.0.0.1::3000',
+      '--volume',
+      `${projectRoot}:/work:ro`,
+      '--workdir',
+      '/work',
+      playwrightImage,
+      '/work/node_modules/.bin/playwright',
+      'run-server',
+      '--host',
+      '0.0.0.0',
+      '--port',
+      '3000',
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let output = '';
+  let spawnError;
+  server.stdout.setEncoding('utf8');
+  server.stderr.setEncoding('utf8');
+  server.stdout.on('data', (chunk) => (output += chunk));
+  server.stderr.on('data', (chunk) => (output += chunk));
+  server.once('error', (error) => (spawnError = error));
+  const stop = async () => {
+    if (spawnError === undefined)
+      await execFileAsync('docker', ['rm', '--force', name]).catch((error) => {
+        if (!String(error.stderr).includes('No such container')) throw error;
+      });
+    if (server.exitCode === null) {
+      const exited = once(server, 'exit');
+      server.kill('SIGTERM');
+      await exited;
+    }
+  };
+  try {
+    for (let attempt = 0; attempt < 720; attempt += 1) {
+      if (output.includes('Listening on')) {
+        const port = await publishedPort(name, 3000);
+        return {
+          browser: await connectBrowser(`ws://127.0.0.1:${port}/`),
+          stop,
+        };
+      }
+      if (spawnError !== undefined)
+        throw new Error(
+          `Could not start the containerized Playwright server: ${spawnError.message}`,
+          { cause: spawnError },
+        );
+      if (server.exitCode !== null)
+        throw new Error(
+          `Containerized Playwright server exited before startup.\n${output}`,
+        );
+      await delay(250);
+    }
+    throw new Error(
+      `Containerized Playwright server did not start within three minutes.\n${output}`,
+    );
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
 
 test('E5-14 the native answer maps each outcome to its closed /me location and keeps JSON as it is', async () => {
   const json = (status, headers = {}) =>
@@ -542,8 +633,11 @@ test(
       async () => {
         const bravoBefore = await subscriberRow(ids.bravo);
         const bravoAuditBefore = await auditRows(ids.bravo);
-        const browser = await chromium.launch();
-        t.after(() => browser.close());
+        const { browser, stop } = await startContainerBrowser();
+        t.after(async () => {
+          await browser.close();
+          await stop();
+        });
         const context = await browser.newContext({
           javaScriptEnabled: false,
           viewport: { width: 1280, height: 2000 },
@@ -573,12 +667,27 @@ test(
           upstream.on('error', () => outgoing.writeHead(502).end());
           incoming.pipe(upstream);
         });
-        proxy.listen(0, '127.0.0.1');
+        // A reserved port, so that on WSL the container can reach it too.
+        proxy.listen(await reserveListenPort(), '0.0.0.0');
         await once(proxy, 'listening');
         t.after(() => new Promise((resolve) => proxy.close(resolve)));
-        const browserOrigin = `http://127.0.0.1:${proxy.address().port}`;
+        const browserOrigin = `http://host.docker.internal:${proxy.address().port}`;
         const tab = await context.newPage();
-        await tab.goto(`${browserOrigin}/me`);
+        // On WSL a new listener reaches the browser container only once WSL
+        // relays it, a few seconds later; the first GET waits for that.
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            await tab.goto(`${browserOrigin}/me`);
+            break;
+          } catch (error) {
+            if (
+              !String(error).includes('ERR_CONNECTION_REFUSED') ||
+              attempt >= 60
+            )
+              throw error;
+            await delay(500);
+          }
+        }
         await tab.locator('[data-me-state="verified"]').waitFor();
         await tab
           .getByRole('button', { name: memberStatusCopy.marketing.turnOn })
