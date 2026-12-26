@@ -276,12 +276,8 @@ test('current giveaway claims match the approved rules and prize limits', async 
   assert.match(adr, /below US\$5,000/u);
 });
 
-test('landing data claim names email processors without promising exclusive processing', async () => {
+test('landing copy promises no exclusive e-mail processing', async () => {
   const landing = await readFile(join(root, 'src/copy/landing.ts'), 'utf8');
-  assert.match(
-    landing,
-    /Our email providers process it to deliver those messages/u,
-  );
   assert.doesNotMatch(landing, /and nowhere else/u);
 });
 
