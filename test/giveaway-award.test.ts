@@ -276,7 +276,6 @@ test('notifications are one row per winner under real concurrency; only winner c
         awardId: awardRow!.id,
         token: outsiderToken.token,
         country: 'US',
-        ageConfirmed: true,
         skillAnswer: '',
       }),
       'accepted',
@@ -337,7 +336,6 @@ test('sanctions and wrong Canadian answer replace from the ordered reserve', asy
           awardId: row!.id,
           token: token.token,
           country: 'CA',
-          ageConfirmed: true,
           skillAnswer: mode === 'skill' ? '49' : '50',
         }),
         'replaced',
@@ -362,7 +360,7 @@ test('sanctions and wrong Canadian answer replace from the ordered reserve', asy
   }
 });
 
-test('age failure and response deadline replace; empty sanctions list permits Canada', async () => {
+test('a wrong Canadian answer and the response deadline replace; empty sanctions list permits Canada', async () => {
   const db = await fixture();
   try {
     const winner = await person(db.owner);
@@ -383,8 +381,7 @@ test('age failure and response deadline replace; empty sanctions list permits Ca
         awardId: row!.id,
         token: token.token,
         country: 'CA',
-        ageConfirmed: false,
-        skillAnswer: '50',
+        skillAnswer: '49',
       }),
       'replaced',
     );
@@ -397,6 +394,45 @@ test('age failure and response deadline replace; empty sanctions list permits Ca
       text: 'SELECT state FROM giveaway_award',
     });
     assert.equal(final?.state, 'exhausted');
+  } finally {
+    await db.close();
+  }
+});
+
+test('the candidate reason check rejects age and accepts the four remaining reasons (E2-05)', async () => {
+  const db = await fixture();
+  try {
+    const winner = await person(db.owner);
+    const reserve = await person(db.owner);
+    await publishedDraw(db.owner, [winner, reserve]);
+    await service(db.app, () => timestamp).initialize();
+    const mark = (reason: string) =>
+      db.owner.execute({
+        text: `UPDATE giveaway_award_candidate
+               SET outcome = 'replaced', reason = $2, checked_at = $3
+               WHERE subscriber_id = $1`,
+        values: [winner, reason, timestamp],
+      });
+    const reset = () =>
+      db.owner.execute({
+        text: `UPDATE giveaway_award_candidate
+               SET outcome = 'awaiting', reason = NULL, checked_at = NULL
+               WHERE subscriber_id = $1`,
+        values: [winner],
+      });
+    await assert.rejects(() => mark('age'), {
+      code: '23514',
+      constraint: 'giveaway_award_candidate_reason_check',
+    });
+    for (const reason of ['sanctions', 'skill', 'deadline', 'erasure']) {
+      assert.equal(await mark(reason), 1, reason);
+      const stored = await db.owner.readOne<{ reason: string }>({
+        text: 'SELECT reason FROM giveaway_award_candidate WHERE subscriber_id = $1',
+        values: [winner],
+      });
+      assert.equal(stored?.reason, reason);
+      assert.equal(await reset(), 1, reason);
+    }
   } finally {
     await db.close();
   }
@@ -424,7 +460,6 @@ test('replacement value and substitution expiry keep the confirmed winner', asyn
           awardId: row!.id,
           token: token.token,
           country: 'CA',
-          ageConfirmed: true,
           skillAnswer: '50',
         }),
         'substitution_offered',
@@ -603,7 +638,6 @@ for (const retainedState of ['confirmed', 'delivered'] as const)
           awardId: awarded!.id,
           token: token.token,
           country: 'SE',
-          ageConfirmed: true,
           skillAnswer: '',
         }),
         'confirmed',

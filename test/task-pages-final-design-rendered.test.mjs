@@ -1013,7 +1013,6 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
       await post(awardPath, {
         step: 'checks',
         country: '1X',
-        age_confirmed: 'yes',
         skill_answer: '50',
         publicity_permission: 'yes',
         turnstile_token: 'ok',
@@ -1032,13 +1031,11 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
     const error = body.match(/id="award-country-error"[^>]*>([^<]*)</u);
     assert.equal(error?.[1], giveawayAwardCopy.invalidInput);
     // The error sits under the country input, and nothing under the skill
-    // field: it comes before the age confirmation in the markup.
+    // field: it comes before the skill answer in the markup.
     assert.ok(
-      body.indexOf('award-country-error') <
-        body.indexOf('name="age_confirmed"'),
+      body.indexOf('award-country-error') < body.indexOf('name="skill_answer"'),
     );
     assert.equal([...body.matchAll(/class="field__error"/gu)].length, 1);
-    assert.match(body, /name="age_confirmed"[^>]*checked/u);
     assert.match(body, /name="publicity_permission"[^>]*checked/u);
     assert.match(body, /<input[^>]*name="skill_answer"[^>]*value="50"/u);
     // A first GET never shows an error or keeps an answer.
@@ -1065,7 +1062,6 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
         challenge.value = 'turnstile-ok';
         form.append(challenge);
         form.elements.namedItem('country').value = 'SE';
-        form.elements.namedItem('age_confirmed').checked = true;
       });
     });
     assert.equal(nativeAward.status(), 200);
@@ -1099,7 +1095,7 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
       'GET',
     );
     await award(
-      "state='confirmed', country_of_residence='DE', age_confirmed=true, sanctions_passed=true",
+      "state='confirmed', country_of_residence='DE', sanctions_passed=true",
     );
     await data.database.query(
       "UPDATE giveaway_award SET substitution_state='offered', substitution_offered_at='2026-10-03T00:00:00Z', substitution_deadline_at='2099-01-01T00:00:00Z', substitution_offer=$2::jsonb WHERE id=$1",

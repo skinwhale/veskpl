@@ -4,8 +4,6 @@ import type { DatabaseConnection } from './pool.ts';
 export interface MarketingPreferenceRow {
   readonly marketing_consent_at: Date | null;
   readonly verified: boolean;
-  /** E11.8-06: the age policy the member joined under. */
-  readonly admission_age_policy: '18_plus' | '13_plus' | null;
 }
 
 export interface MarketingRepository {
@@ -24,7 +22,7 @@ export function createMarketingRepository(
     findPreference(subscriberId, lock = false) {
       return database.readOne<MarketingPreferenceRow>({
         text: `SELECT ${isVerifiedMember('subscriber')} AS verified,
-          marketing_consent_at, admission_age_policy FROM subscriber
+          marketing_consent_at FROM subscriber
           WHERE id=$1 ${lock ? 'FOR UPDATE' : ''}`,
         values: [subscriberId],
       });

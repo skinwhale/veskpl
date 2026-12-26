@@ -11,7 +11,6 @@ import { tryInSavepoint } from '../db/transaction.ts';
 import { createSubscriberRepository } from '../db/subscriber.ts';
 import { createEmailQueue } from '../email/queue.ts';
 import type { FraudScreenFlag, ScreenResult } from '../fraud/service.ts';
-import type { AgePolicy } from '../giveaway/age-policy.ts';
 import type {
   PartnerCodeCheck,
   PartnerCodeRefusalReason,
@@ -89,12 +88,6 @@ export interface PartnerApplicationProcessorDependencies {
     subscriberId: string,
     connection: DatabaseConnection,
   ) => Promise<void>;
-  /**
-   * E11.8-06: the age policy in force, recorded on a member the application
-   * creates (founder decision 2, D-081). Absent, the 18+ policy, which is the
-   * flag's fail-safe default.
-   */
-  readonly agePolicy?: (connection: DatabaseConnection) => Promise<AgePolicy>;
   /** Funnel events (E9-01); absent, the cookieless collector service. */
   readonly analytics?: Pick<AnalyticsService, 'track'>;
 }
@@ -154,8 +147,6 @@ export function createPartnerApplicationProcessor(
     if (email === null || email.normalised !== intake.email_normalised)
       throw new Error('Application intake address is invalid.');
     const now = intake.received_at;
-    const admissionAgePolicy =
-      (await dependencies.agePolicy?.(connection)) ?? '18_plus';
     const subscribers = createSubscriberRepository(connection);
     const partners = createPartnerRepository(connection);
     const candidateId = randomUUID();
@@ -168,8 +159,6 @@ export function createPartnerApplicationProcessor(
       signupIpPrefixHash: prefix,
       utm: null,
       signupHadRef: false,
-      admissionAgePolicy,
-      giveawayOptIn: false,
     });
     const createdSubscriber = inserted === 1;
     const subscriberId = createdSubscriber
@@ -353,7 +342,14 @@ export function createPartnerApplicationHandler(
       return { kind: 'unavailable', values };
     }
 
-    // 4. The fields, then the code rules (E11.7-01). Both report together.
+    // 4. E2-05 (PL-OQ-13): the site accepts no age confirmation, so a body
+    // that carries the removed age box is refused and the current form, which
+    // has no such box, is shown again.
+    if (form.has('age_confirmed')) {
+      return { kind: 'refused', values, errors: {}, alternatives: [] };
+    }
+
+    // 5. The fields, then the code rules (E11.7-01). Both report together.
     const parsed = parsePartnerApplication(values);
     const errors: Partial<Record<PartnerApplicationField, PartnerFormError>> =
       parsed.ok ? {} : { ...parsed.errors };
@@ -377,7 +373,7 @@ export function createPartnerApplicationHandler(
       return { kind: 'refused', values, errors, alternatives };
     }
 
-    // 5. Durable intake, with no membership lookup before responding.
+    // 6. Durable intake, with no membership lookup before responding.
     let waitForFloor: (() => Promise<void>) | undefined;
     let outcome: PartnerSubmitOutcome;
     try {

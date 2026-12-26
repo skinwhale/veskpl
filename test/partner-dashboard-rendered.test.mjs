@@ -88,11 +88,11 @@ async function seedPartner(
     `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
       submitted_at, applied_at, full_name, country_of_residence, partner_type,
       channels, handles, audience_size, promotion_plan, requested_code,
-      age_confirmed, programme_terms_agreed, contract_sent_at, contract_signed_at,
+      programme_terms_agreed, contract_sent_at, contract_signed_at,
       contract_version)
     VALUES ($1, $2, 'active', '2026-11-02Z', '2026-11-02Z', '2026-11-02Z',
       'Dashboard Fixture', 'SE', $4, ARRAY['tiktok'], ARRAY['@fixture'],
-      'under_1k', 'A video', $3, true, true, '2026-11-02Z', '2026-11-02',
+      'under_1k', 'A video', $3, true, '2026-11-02Z', '2026-11-02',
       'fixture-v1')`,
     [partnerId, subscriberId, code, partnerType],
   );

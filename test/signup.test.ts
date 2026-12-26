@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
+  marketingOptInAcceptedVersions,
   marketingOptInCopy,
-  marketingOptInVersionsByAgePolicy,
   marketingOptInWordingByVersion,
 } from '../src/copy/marketing.ts';
 
@@ -144,11 +144,9 @@ test('a form left open across a marketing copy version change keeps its shown ve
     string,
     string
   >;
-  // v2 is the 16+ wording of the 13+ form (E11.8-06), so the next 18+
+  // v2 is the copied 16+ wording no form accepts (E2-05), so the next
   // wording is simulated under an unused version.
-  const adultVersions = marketingOptInVersionsByAgePolicy[
-    '18_plus'
-  ] as unknown as string[];
+  const adultVersions = marketingOptInAcceptedVersions as unknown as string[];
   const originalVersion = copy.version;
   const originalWording = copy.wording;
   try {
@@ -1072,7 +1070,6 @@ test('the first e-mail submission makes the signed-in member pending, creates a 
       fixture.database,
       new Date('2026-09-06T11:59:00.000Z'),
     );
-    assert.equal(member.admission_age_policy, null);
     const outcome = await signup(inputFor(member, 'New.User@Example.test'));
     assert.equal(outcome.kind, 'created');
 
@@ -1086,21 +1083,6 @@ test('the first e-mail submission makes the signed-in member pending, creates a 
     assert.equal(subscriber?.status, 'pending');
     assert.equal(subscriber?.email, 'New.User@Example.test'); // raw preserved
     assert.equal(subscriber?.email_normalised, 'new.user@example.test');
-    await assert.rejects(
-      fixture.applicationDatabase.execute({
-        text: "UPDATE subscriber SET admission_age_policy='13_plus' WHERE id=$1",
-        values: [member.id],
-      }),
-      /subscriber\.admission_age_policy is write-once/u,
-    );
-    assert.equal(
-      (
-        await createSubscriberRepository(
-          fixture.applicationDatabase,
-        ).findSteamMember(member.steam_id64)
-      )?.admission_age_policy,
-      '18_plus',
-    );
 
     assert.equal(await rowCount(fixture.database, 'verification_token'), 2);
     assert.equal(await rowCount(fixture.database, 'email_send'), 1);
@@ -1323,7 +1305,6 @@ test('an already-owned address has the ordinary pending journey and never queues
     const pending = await subscriber.findSteamMember(refused.steam_id64);
     assert.equal(pending?.status, 'pending');
     assert.equal(pending?.email_normalised, 'person@example.test');
-    assert.equal(pending?.admission_age_policy, '18_plus');
     const repeat = await post(refused, 'different@example.test');
     assert.deepEqual(await repeat.json(), {
       status: 'pending',

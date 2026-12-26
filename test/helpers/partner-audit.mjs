@@ -252,7 +252,6 @@ const application = (code) => [
   ['audience_size', '10k_50k'],
   ['promotion_plan', 'Short videos with the link pinned.'],
   ['requested_code', code],
-  ['age_confirmed', 'yes'],
   ['programme_terms_agreed', 'yes'],
   ['turnstile_token', 'audit-token'],
 ];

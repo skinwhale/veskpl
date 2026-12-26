@@ -41,15 +41,7 @@ const giveawayRules = {
   rulesVersion: 'VAL-GW-LAUNCH-20261126-r1',
   html: '<p>Winners are drawn on <strong>1 September 2027</strong> by a computer process.</p>',
 };
-const rewardEntryLines = [
-  rewards.legacyEntries,
-  rewards.legacyOwnEntry,
-  rewards.legacyOwnEntryCondition,
-  rewards.legacyFriendEntryCondition,
-  rewards.optInEntry,
-  rewards.friendOptInRequired,
-  rewards.friendOptInOptional,
-];
+const rewardEntryLines = [rewards.legacyEntries, rewards.legacyOwnEntry];
 const rewardLines = {
   ...Object.fromEntries(
     rewardEntryLines.map((line, index) => [`giveaway entry ${index}`, line]),
@@ -164,11 +156,7 @@ test('every signup state line meets the budget without an exception', () => {
 });
 
 test('prize copy derives its figures from injected source values', () => {
-  const policy = {
-    boxRequiredForEveryone: false,
-    referralEntryWithoutGiveawayBox: false,
-  };
-  const renderedPrize = landingGiveaway(giveawayRules, true, policy);
+  const renderedPrize = landingGiveaway(giveawayRules, true);
   assert.equal(renderedPrize.heading, '5 bundles worth about €300 each');
   const updatedPrize = landingGiveaway(
     {
@@ -178,7 +166,6 @@ test('prize copy derives its figures from injected source values', () => {
       html: giveawayRules.html.replace('1 September', '2 September'),
     },
     true,
-    policy,
   );
   assert.equal(updatedPrize.heading, '7 bundles worth about €400 each');
   assert.equal(updatedPrize.prizeCount, 7);

@@ -239,7 +239,7 @@ test('current giveaway claims match the approved rules and prize limits', async 
   assert.match(signup, /No purchase necessary/u);
   assert.match(rules, /18 or older/u);
   assert.match(signup, /giveaway is for people aged 18 and over/u);
-  assert.match(award, /18 or older/u);
+  assert.doesNotMatch(award, /18 or older/u);
   assert.match(rules, /No person can win more than one prize/u);
   assert.match(rules, /Every eligible entry counts equally/u);
   assert.match(

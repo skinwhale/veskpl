@@ -30,14 +30,14 @@ import {
   fixtureSessionSettings,
   fixtureSteamId,
 } from './helpers/member-session-fixture.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 const initial = Date.parse('2026-12-22T08:00:00Z');
 const hourMs = 60 * 60 * 1_000;
 const dayMs = 24 * hourMs;
 
 test('session lookup returns text identity and checks absolute expiry, idle expiry and CSRF', async (t) => {
-  const fixture = await ageFixture('E4-01-session');
+  const fixture = await migratedDatabase('E4-01-session');
   t.after(fixture.dispose);
   let now = initial;
   const clock = () => new Date(now);
@@ -70,7 +70,7 @@ test('session lookup returns text identity and checks absolute expiry, idle expi
 });
 
 test('sign-out checks rate, session and CSRF in order and does not end a rejected session', async (t) => {
-  const fixture = await ageFixture('E4-01-sign-out');
+  const fixture = await migratedDatabase('E4-01-sign-out');
   t.after(fixture.dispose);
   let now = initial;
   const clock = () => new Date(now);
@@ -125,7 +125,7 @@ test('sign-out checks rate, session and CSRF in order and does not end a rejecte
 });
 
 test('the hourly recorded purges are bounded and preserve live sessions and nonces', async (t) => {
-  const fixture = await ageFixture('E4-01-purge');
+  const fixture = await migratedDatabase('E4-01-purge');
   t.after(fixture.dispose);
   let now = initial;
   const clock = () => new Date(now);

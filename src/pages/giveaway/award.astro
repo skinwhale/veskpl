@@ -33,7 +33,6 @@ let submittedStep: 'checks' | 'substitution' | null = null;
 // The bearer's own answers on the checks step, kept when it is shown again.
 let submittedChecks = {
   country: '',
-  ageConfirmed: false,
   skillAnswer: '',
   publicityPermission: false,
 };
@@ -86,18 +85,19 @@ if (Astro.request.method === 'POST') {
         const skillAnswer = form.get('skill_answer');
         submittedChecks = {
           country: typeof country === 'string' ? country : '',
-          ageConfirmed: form.get('age_confirmed') === 'yes',
           skillAnswer: typeof skillAnswer === 'string' ? skillAnswer : '',
           publicityPermission: form.get('publicity_permission') === 'yes',
         };
+        // E2-05 (PL-OQ-13): the site accepts no age confirmation.
         outcome =
-          typeof country === 'string' && typeof skillAnswer === 'string'
+          typeof country === 'string' &&
+          typeof skillAnswer === 'string' &&
+          !form.has('age_confirmed')
             ? await service.submitChecks({
                 awardId,
                 token,
                 ipPrefixHash,
                 country: country.trim().toUpperCase(),
-                ageConfirmed: form.get('age_confirmed') === 'yes',
                 skillAnswer,
                 publicityPermission: form.get('publicity_permission') === 'yes',
                 challengeTimedOut: challenge === 'unavailable',
@@ -196,20 +196,6 @@ const keptChecks =
                 }
               />
             </Field>
-            <label class="task-card__choice task-card__choice--strong">
-              <span class="task-card__control">
-                <input
-                  name="age_confirmed"
-                  type="checkbox"
-                  value="yes"
-                  checked={keptChecks?.ageConfirmed === true}
-                />
-                <span class="task-card__box" aria-hidden="true">
-                  <Icon name="check" size="sm" />
-                </span>
-              </span>
-              <span>{copy.checks.age}</span>
-            </label>
             <Field controlId="award-skill" label={copy.checks.skill}>
               <Input
                 id="award-skill"

@@ -166,7 +166,7 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
       drawId: string;
       position: string;
       outcome: 'confirmed' | 'replaced';
-      reason: 'age' | 'sanctions' | 'skill' | 'deadline' | 'erasure' | null;
+      reason: 'sanctions' | 'skill' | 'deadline' | 'erasure' | null;
       at: Date;
     }): Promise<number> {
       return db.execute({
@@ -194,7 +194,7 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
                  selection_position = $2, entry_id = $3,
                  subscriber_id = $4, state = 'notified',
                  notified_at = $5, response_deadline_at = $6,
-                 country_of_residence = NULL, age_confirmed = NULL,
+                 country_of_residence = NULL,
                  sanctions_passed = NULL, skill_passed = NULL,
                  substitution_state = 'none',
                  substitution_offered_at = NULL,
@@ -229,7 +229,7 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
     }): Promise<number> {
       return db.execute({
         text: `UPDATE giveaway_award SET state = 'confirmed',
-                 country_of_residence = $2, age_confirmed = true,
+                 country_of_residence = $2,
                  sanctions_passed = true, skill_passed = $3,
                  publicity_permission = $4, updated_at = $5
                WHERE id = $1`,

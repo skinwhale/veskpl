@@ -25,7 +25,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-009 | Steam OpenID 2.0 sign-in | NEW | Typed verifier: endpoint, return URL, browser-bound state, nonce replay, `check_authentication`, SteamID64 format | [TD §17], [BP §8.4] | E1-04, E4-01 |
 | CI-010 | Member session after sign-in | NEW | Random token stored hashed; one HttpOnly, Secure, SameSite=Lax cookie; browser binding at start, rotation at callback, CSRF at sign-out | [TD §17], [mock-up 06] ("Sign in with Steam to track your entries") | E4-01 |
 | CI-011 | Steam persona name, avatar and non-limited account check | NEW | Entries need a non-limited Steam account; Velskins' own key, never a user's | [BG §7.4], [main: open-questions OQ-21] | E1-04, E4-03 |
-| CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13` | REMOVE | PL-OQ-13: no age question (2026-12-20) | [OQ PL-OQ-13] | E2-05 |
+| CI-012 | Age boxes 13+ / 16+ / 18+ behind `waitlist.age_13`, the admission policy, the partner application's and the winner's age boxes and their columns, removed in E2-05 (`0090-remove-age-mechanics.sql`) | REMOVE | PL-OQ-13: no age question (2026-12-20) | [OQ PL-OQ-13] | E2-05 |
 | CI-013 | Language field in the signup form | REMOVE | PL-OQ-04: English only (2026-12-20) | [TD §20] | E2-07 |
 | CI-014 | Signed `?ref=` hidden field | CHANGE | Carried through the OpenID round trip in signed state; no client-side attribution | [main: specs/referrals-partners-campaigns §2] | E4-05 |
 | CI-223 | Thin verification path named after a Valstara ticket (`src/server/e1-11/verify.ts`, its unused copy `src/copy/e1-11.ts`, `test/e1-11*.test.*`) | CHANGE | Folded into `src/server/verification/` or removed; no module named after a ticket | Standards (naming) | E4-02 |

@@ -10,7 +10,6 @@
 | `email_normalised` |
 | `email_domain` |
 | `signup_had_ref` |
-| `admission_age_policy` |
 | `status` |
 | `source` |
 | `utm` |
@@ -18,8 +17,6 @@
 | `referred_by_id` |
 | `confirmed_referrals` |
 | `giveaway_rules_version` |
-| `giveaway_opt_in_at` |
-| `giveaway_opt_in_source` |
 | `marketing_consent_at` |
 | `marketing_consent_version` |
 | `marketing_consent_source` |

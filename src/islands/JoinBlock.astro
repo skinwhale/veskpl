@@ -11,8 +11,7 @@ import { landingCopy } from '../copy/landing.ts';
 import { joinCopy, signupFormCopy, steamLimitHelpUrl } from '../copy/join.ts';
 import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from '../copy/security.ts';
 import { purposeLifetimeMs } from '../server/verification/service.ts';
-import { getConfig, getGiveawayEntryPeriodStart } from '../server/config.ts';
-import { giveawayEntriesOpen } from '../server/giveaway/member-entry.ts';
+import { getConfig } from '../server/config.ts';
 import { getCampaignSettings } from '../server/settings/index.ts';
 
 interface Props {
@@ -33,8 +32,6 @@ interface Props {
   readonly maskedEmail?: string;
   readonly error?: string;
   giveawayEnabled: boolean;
-  /** `waitlist.age_13` (E11.8-06): the 13+ form, with the 18+ giveaway box. */
-  ageThirteen: boolean;
   /**
    * `hero` is the page's main form, with the sticky bar and the security
    * check's script. `close` is the same form again at the end of the page.
@@ -51,27 +48,15 @@ const {
   csrf,
   maskedEmail,
   error,
-  ageThirteen,
   variant = 'hero',
 } = Astro.props;
 // Two forms share the page, so each id carries its form's own prefix.
 const prefix = variant === 'hero' ? 'signup' : 'signup-close';
 
-// E11.8-06: the 13+ form says "13 and over", says the giveaway is for people
-// aged 18 and over wherever it mentions the giveaway, shows the 16+ marketing
-// wording, and adds the separate, unticked 18+ giveaway box while entries are
-// open. It carries the policy it was rendered under, so a submission after
-// the flag changes asks for the current form (D-083). Off, the form is
-// exactly the 18+ form it was.
-const ageForm = ageThirteen ? signupFormCopy.ageThirteen : null;
-// The 18+ form states no age here (founder, 2026-12-03). While the giveaway is
-// open, its own age line, "no purchase necessary" and rules link still show.
-const showDisclosure = ageForm !== null || giveawayEnabled;
-const marketingCopy = ageForm?.marketing ?? signupFormCopy.marketing;
-const offerGiveawayBox =
-  ageForm !== null &&
-  giveawayEnabled &&
-  giveawayEntriesOpen(new Date(), getGiveawayEntryPeriodStart());
+// The form states no age here (founder, 2026-12-03). While the giveaway is
+// open, its own age line, "no purchase necessary" and rules link show.
+const showDisclosure = giveawayEnabled;
+const marketingCopy = signupFormCopy.marketing;
 
 // The public Turnstile site key is rendered into the page so the widget can
 // mount client-side (ADR-006). It is public, not a secret — a temporary
@@ -350,7 +335,6 @@ const limitedCopy = joinCopy.steamProfile.limited;
             </Button>
             {showDisclosure && (
               <p class="signup-age">
-                {ageForm !== null && <>{ageForm.ageStatement} </>}
                 {giveawayEnabled && (
                   <>
                     {signupFormCopy.giveawayAgeStatement}{' '}
@@ -390,12 +374,7 @@ const limitedCopy = joinCopy.steamProfile.limited;
                 <slot name="facts" />
               </div>
             )}
-            <div
-              class:list={[
-                'signup-consent',
-                offerGiveawayBox && 'signup-consent--giveaway',
-              ]}
-            >
+            <div class="signup-consent">
               <Checkbox
                 id={`${prefix}-marketing`}
                 class="signup-marketing"
@@ -404,23 +383,9 @@ const limitedCopy = joinCopy.steamProfile.limited;
               >
                 {marketingCopy.wording}
               </Checkbox>
-              {ageForm !== null && offerGiveawayBox && (
-                <Checkbox
-                  id={`${prefix}-giveaway`}
-                  class="signup-giveaway"
-                  name="giveaway_opt_in"
-                  value="yes"
-                  optional
-                >
-                  {ageForm.giveawayOptIn}
-                </Checkbox>
-              )}
             </div>
 
             <input name="csrf" type="hidden" value={csrf} />
-            {ageForm !== null && (
-              <input name="age_policy" type="hidden" value="13_plus" />
-            )}
             <input name="turnstile_token" type="hidden" />
           </form>
         </div>
@@ -557,7 +522,6 @@ const limitedCopy = joinCopy.steamProfile.limited;
             </p>
             {showDisclosure && (
               <p class="signup-age">
-                {ageForm !== null && <>{ageForm.ageStatement} </>}
                 {giveawayEnabled && (
                   <>
                     {signupFormCopy.giveawayAgeStatement}{' '}
@@ -895,13 +859,6 @@ const limitedCopy = joinCopy.steamProfile.limited;
     grid-area: consent;
     margin-block-start: var(--space-2);
     text-wrap: balance;
-  }
-
-  /* E11.8-06: the 13+ form's two independent boxes, one above the other. */
-  velskins-join-block .signup-consent--giveaway {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1-5);
   }
 
   /* A box whose label fits one line still holds its whole 44px target, which

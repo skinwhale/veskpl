@@ -13,7 +13,7 @@ import { createSteamRecheck } from '../src/server/steam/profile.ts';
 import { startRenderedSiteServer } from './helpers/rendered-site.mjs';
 import { freshSteamId } from './helpers/steam-profile-fixture.ts';
 import { seedSteamSession } from './helpers/steam-member-fixture.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 // E4-03 decision 3 (amended 2026-12-20) and decision 8: the limited
 // member's re-check on /me, `POST /api/me/steam-recheck`.
@@ -29,9 +29,9 @@ async function insertMember(
   const id = randomUUID();
   await owner.execute({
     text: `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised,
-        email_domain, verified_at, admission_age_policy, steam_limited,
+        email_domain, verified_at, steam_limited,
         steam_limited_ack_at, steam_checked_at)
-      VALUES ($1, $2, 'verified', $3, $3, 'example.test', now(), '18_plus', $4,
+      VALUES ($1, $2, 'verified', $3, $3, 'example.test', now(), $4,
         CASE WHEN $4 THEN now() END, now())`,
     values: [id, steamId64, `${id}@example.test`, limited],
   });
@@ -39,7 +39,7 @@ async function insertMember(
 }
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const database = await ageFixture('E4-03-steam-recheck');
+  const database = await migratedDatabase('E4-03-steam-recheck');
   t.after(database.dispose);
   let now = Date.parse('2026-12-27T12:00:00Z');
   const flags: Partial<Record<FlagKey, boolean>> = { 'steam.profile': true };

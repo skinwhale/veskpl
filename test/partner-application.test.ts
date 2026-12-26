@@ -133,7 +133,6 @@ function applicationForm(
     audience_size: '10k_50k',
     promotion_plan: 'Short videos comparing subscription prices.',
     requested_code: 'MAYASK',
-    age_confirmed: 'yes',
     programme_terms_agreed: 'yes',
     ...overrides,
   };
@@ -547,7 +546,6 @@ test('a business name stays optional', async () => {
   );
   assert.equal(empty.ok, false);
   assert.deepEqual(Object.keys(empty.ok ? {} : empty.errors).sort(), [
-    'age_confirmed',
     'audience_size',
     'channels',
     'country_of_residence',
@@ -594,10 +592,10 @@ test('a business name stays optional', async () => {
         text: `INSERT INTO partner (id, subscriber_id, status_changed_at,
             submitted_at, full_name, country_of_residence, partner_type,
             channels, handles, audience_size, promotion_plan, requested_code,
-            age_confirmed, programme_terms_agreed)
+            programme_terms_agreed)
           VALUES ($1, $2, $3, $3, 'A', 'SE', 'student_ambassador',
             ARRAY['tiktok'], ARRAY['@a'], 'under_1k', 'Plan', 'AMBASSADAR',
-            true, true)`,
+            true)`,
         values: [randomUUID(), subscriberId, submittedAt],
       }),
       { code: '23514' },
@@ -669,6 +667,43 @@ test('a refused code returns the values and available alternatives, and stores n
         FROM partner`,
     });
     assert.deepEqual(stored, { requested_code: 'MAYASK', registered: false });
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('the application accepts a submission with no age field and refuses one that sends it (E2-05)', async () => {
+  const fixture = await createFixture();
+  try {
+    const handler = realHandler(fixture);
+    for (const value of ['yes', '']) {
+      const outcome = await handler(
+        applicationForm({
+          email_address: 'aged@example.test',
+          age_confirmed: value,
+        }),
+        '192.0.2.31',
+      );
+      assert.equal(outcome.kind, 'refused', value);
+      if (outcome.kind !== 'refused') continue;
+      assert.deepEqual(outcome.errors, {});
+      assert.deepEqual(outcome.alternatives, []);
+      assert.equal(outcome.values.fullName, 'Maya Example');
+    }
+    assert.equal(await subscriberRow(fixture, 'aged@example.test'), null);
+    const stored = async () =>
+      await fixture.owner.readOne<{ partners: string; intake: string }>({
+        text: `SELECT (SELECT count(*) FROM partner)::text AS partners,
+                        (SELECT count(*) FROM partner_form_intake)::text AS intake`,
+      });
+    assert.deepEqual(await stored(), { partners: '0', intake: '0' });
+
+    assert.equal(
+      (await handler(applicationForm(), '192.0.2.31')).kind,
+      'accepted',
+    );
+    assert.notEqual(await subscriberRow(fixture, 'maya@example.test'), null);
+    assert.equal((await stored())?.partners, '1');
   } finally {
     await fixture.dispose();
   }
@@ -1050,7 +1085,6 @@ test('the DSR export carries the member’s applications, and erasure clears eve
       'promotion_plan',
       'requested_code',
       'company_name',
-      'age_confirmed',
       'programme_terms_agreed',
     ])
       assert.equal(erased[column], null, column);
@@ -1088,11 +1122,11 @@ test('the retention purge clears rejected and unconfirmed applications after 90 
         text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
             submitted_at, applied_at, full_name, country_of_residence,
             partner_type, channels, handles, audience_size, promotion_plan,
-            requested_code, age_confirmed, programme_terms_agreed)
+            requested_code, programme_terms_agreed)
           VALUES ($1, $2, $3, $4, $4,
             CASE WHEN $3 = 'unconfirmed' THEN NULL ELSE $4::timestamptz END,
             $5, 'SE', 'standard', ARRAY['other'], ARRAY['@x'], 'under_1k',
-            'Plan', 'CXDE' || translate(upper(substr(md5($5), 1, 6)), '01', 'GH'), true, true)`,
+            'Plan', 'CXDE' || translate(upper(substr(md5($5), 1, 6)), '01', 'GH'), true)`,
         values: [id, subscriberId, status, at, label],
       });
       return id;
@@ -1670,9 +1704,15 @@ test('0081 converts the retired partner type and channel and drops the personal 
   const fixture = await createPartnerFixture('before-e2-04', legacy);
   t.after(() => fixture.dispose());
   const { owner } = fixture;
-  const mixed = await insertPartner(fixture);
-  const campusOnly = await insertPartner(fixture, { status: 'active' });
-  const purged = await insertPartner(fixture, { status: 'unconfirmed' });
+  const mixed = await insertPartner(fixture, { legacyAgeColumn: true });
+  const campusOnly = await insertPartner(fixture, {
+    status: 'active',
+    legacyAgeColumn: true,
+  });
+  const purged = await insertPartner(fixture, {
+    status: 'unconfirmed',
+    legacyAgeColumn: true,
+  });
 
   await owner.execute({
     text: `UPDATE partner

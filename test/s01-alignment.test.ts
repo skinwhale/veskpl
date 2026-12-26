@@ -470,7 +470,7 @@ test('marketing route grants and withdraws consent without changing waitlist or 
     await seedGiveawayEntryRows(f.owner, id, 3, { rulesVersion: 'v1' });
     const session = await seedSteamSession(f.app, steamId64);
     const flags = {
-      isEnabled: async (key: string) => key !== 'waitlist.age_13',
+      isEnabled: async () => true,
     };
     const withdrawalSources: string[] = [];
     const service = createMarketingService(f.app, {
@@ -651,7 +651,7 @@ test('marketing route applies database-backed limits after session and CSRF chec
     const { id, steamId64 } = await verifiedSteamMember(f.app, 'limited');
     const session = await seedSteamSession(f.app, steamId64);
     const service = createMarketingService(f.app, {
-      flags: { isEnabled: async (key: string) => key !== 'waitlist.age_13' },
+      flags: { isEnabled: async () => true },
       clock: () => verificationTime,
     });
     const route = marketingRoute(f.app, service, 's01-limited-pepper');
@@ -695,7 +695,7 @@ test('a consent audit failure rolls back a member preference change', async () =
         CHECK (action NOT LIKE 'consent.%')`,
     });
     const service = createMarketingService(f.app, {
-      flags: { isEnabled: async (key: string) => key !== 'waitlist.age_13' },
+      flags: { isEnabled: async () => true },
       clock: () => verificationTime,
     });
     const route = marketingRoute(f.app, service, 's01-rollback-pepper');

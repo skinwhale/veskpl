@@ -113,16 +113,6 @@ export const landingCopy = {
     legacyEntries:
       '1 entry when you verify, 1 more for each friend who verifies.',
     legacyOwnEntry: '1 entry when you verify.',
-    // Draft wording, pending the P12 review assigned to E11.8-07.
-    legacyOwnEntryCondition:
-      'Members who joined under the 13+ policy also need a giveaway opt-in.',
-    legacyFriendEntryCondition:
-      'Friends who joined under the 13+ policy need a giveaway opt-in by confirmation.',
-    optInEntry: 'Verify and tick the separate giveaway box to get 1 entry.',
-    friendOptInRequired:
-      'Get 1 more per friend who verifies and has opted in by confirmation.',
-    friendOptInOptional:
-      "Get 1 more per friend who verifies. Your friend's opt-in is optional.",
     freeEntry: 'No purchase necessary',
     age: '18 and over',
     rulesLink: 'Read the giveaway rules',

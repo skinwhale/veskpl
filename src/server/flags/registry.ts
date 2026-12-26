@@ -19,11 +19,6 @@ export const campaignFlagRegistry = Object.freeze({
   // turns it on; off, no run records a note and the weekly update is exactly
   // as before (docs/features/email-campaign.md#the-founder-note-e118-03).
   'email.weekly_note': false,
-  // E11.8-06: the waitlist at 13 and over, with an 18+ giveaway box. Off, the
-  // site says "Open to people aged 18 and over" and entries accrue as before.
-  // The enable command refuses until E11.8-07 records the lawyer's reviewed
-  // wording (docs/features/signup.md#the-waitlist-at-13-and-over-e118-06).
-  'waitlist.age_13': false,
   'comparison.enabled': false,
   'auth.steam': true,
   // E4-03: persona, avatar and the limited-account check. Off, sign-in and

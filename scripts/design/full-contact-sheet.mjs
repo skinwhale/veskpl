@@ -88,7 +88,7 @@ const localEnvironment = Object.freeze({
 // ---------------------------------------------------------------------------
 // The flags.
 //
-// The landing page reads six campaign flags (src/pages/index.astro), and
+// The landing page reads five campaign flags (src/pages/index.astro), and
 // each changes what it renders, independently of the others:
 // - signup.enabled: the signup form card, or the paused panel in its place
 //   (and, with it, the mobile sticky bar);
@@ -97,16 +97,14 @@ const localEnvironment = Object.freeze({
 //   microline and consent wording (JoinBlock's giveawayEnabled);
 // - leaderboard.public: the leaderboard link in the rewards footer, which
 //   also keeps that row when referral is off;
-// - waitlist.age_13: the joining age, marketing wording, and giveaway box.
 // - auth.steam: the Steam sign-in button or the sign-in-paused state.
-// The landing is captured in all sixty-four combinations. The remaining
+// The landing is captured in all thirty-two combinations. The remaining
 // flags are covered where they change a page or affect a server process.
 export const landingFlags = Object.freeze([
   'signup.enabled',
   'referral.enabled',
   'giveaway.open',
   'leaderboard.public',
-  'waitlist.age_13',
   'auth.steam',
 ]);
 export const flagAnalysis = Object.freeze({
@@ -118,8 +116,6 @@ export const flagAnalysis = Object.freeze({
     'landing variant: the giveaway reward card, the form microline and consent wording; also /giveaway/award',
   'leaderboard.public':
     'landing variant: the leaderboard link in the rewards footer; also /leaderboard (paused)',
-  'waitlist.age_13':
-    'landing variant: the joining age, 16+ marketing wording and the separate 18+ giveaway box; also /me and /partners/apply',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
   'auth.steam':
@@ -397,39 +393,31 @@ function landingEntries() {
     for (const referral of [true, false])
       for (const giveaway of [true, false])
         for (const leaderboard of [true, false])
-          for (const age13 of [false, true])
-            for (const steam of [true, false])
-              entries.push({
-                label: `landing-signup-${on(signup)}-referral-${on(referral)}-giveaway-${on(giveaway)}-leaderboard-${on(leaderboard)}${age13 ? '-age-13' : ''}${steam ? '' : '-steam-off'}`,
-                kind: 'landing-flag',
-                covers: '/',
-                path: '/',
-                flags: {
-                  'signup.enabled': signup,
-                  'referral.enabled': referral,
-                  'giveaway.open': giveaway,
-                  'leaderboard.public': leaderboard,
-                  'waitlist.age_13': age13,
-                  'auth.steam': steam,
-                },
-                turnstile: 'success',
-                run: signup
-                  ? async (page) => {
-                      await page.evaluate(() =>
-                        globalThis.customElements.whenDefined(
-                          'velskins-join-block',
-                        ),
-                      );
-                    }
-                  : undefined,
-                record:
-                  signup &&
-                  referral &&
-                  giveaway &&
-                  leaderboard &&
-                  !age13 &&
-                  steam,
-              });
+          for (const steam of [true, false])
+            entries.push({
+              label: `landing-signup-${on(signup)}-referral-${on(referral)}-giveaway-${on(giveaway)}-leaderboard-${on(leaderboard)}${steam ? '' : '-steam-off'}`,
+              kind: 'landing-flag',
+              covers: '/',
+              path: '/',
+              flags: {
+                'signup.enabled': signup,
+                'referral.enabled': referral,
+                'giveaway.open': giveaway,
+                'leaderboard.public': leaderboard,
+                'auth.steam': steam,
+              },
+              turnstile: 'success',
+              run: signup
+                ? async (page) => {
+                    await page.evaluate(() =>
+                      globalThis.customElements.whenDefined(
+                        'velskins-join-block',
+                      ),
+                    );
+                  }
+                : undefined,
+              record: signup && referral && giveaway && leaderboard && steam,
+            });
   return entries;
 }
 
@@ -974,7 +962,6 @@ function taskEntries() {
           await context.post(awardPath(context), {
             step: 'checks',
             country: '1X',
-            age_confirmed: 'yes',
             skill_answer: '50',
             publicity_permission: 'yes',
             turnstile_token: 'ok',
@@ -1001,7 +988,7 @@ function taskEntries() {
       document: async (context) => {
         await updateAward(
           context,
-          "state='confirmed', country_of_residence='DE', age_confirmed=true, sanctions_passed=true",
+          "state='confirmed', country_of_residence='DE', sanctions_passed=true",
         );
         await context.database.query(
           "UPDATE giveaway_award SET substitution_state='offered', substitution_offered_at='2026-10-03T00:00:00Z', substitution_deadline_at='2099-01-01T00:00:00Z', substitution_offer=$2::jsonb WHERE id=$1",
@@ -1248,7 +1235,7 @@ async function seed(database, fixtureUrl) {
     limited: '76561198000402013',
   };
   await database.query(
-    `INSERT INTO subscriber (id, steam_id64, status, admission_age_policy) VALUES ($1, $2, 'signed_in', NULL)`,
+    `INSERT INTO subscriber (id, steam_id64, status) VALUES ($1, $2, 'signed_in')`,
     [randomUUID(), joinSteamIds.signedIn],
   );
   await database.query(

@@ -710,9 +710,7 @@ test('through the application role, only a pending subscriber receives a newly q
         emailNormalised: email,
         emailDomain: 'example.test',
         now,
-        agePolicy: '18_plus',
         marketingVersion: null,
-        giveawayOptIn: false,
         prefixHash: null,
       });
     }

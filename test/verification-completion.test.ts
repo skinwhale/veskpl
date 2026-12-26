@@ -362,8 +362,8 @@ async function insertSubscriber(
   if (member !== null) {
     await database.execute({
       text: `UPDATE subscriber SET email = $2, email_normalised = $2,
-        email_domain = 'example.test', status = 'pending', email_submitted_at = $3,
-        admission_age_policy = '18_plus' WHERE id = $1`,
+        email_domain = 'example.test', status = 'pending', email_submitted_at = $3
+        WHERE id = $1`,
       values: [member.id, `${id}@example.test`, now],
     });
     if (status === 'verified') {

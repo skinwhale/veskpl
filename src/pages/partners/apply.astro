@@ -28,7 +28,6 @@ import {
   emptyPartnerApplicationValues,
   parseCountries,
 } from '../../server/partner/fields.ts';
-import { currentRules } from '../../server/giveaway/rules-catalog.ts';
 import {
   partnerApplyPrefillEmail,
   partnerApplyView,
@@ -61,7 +60,7 @@ const fields = copy.fields;
 const partnerCountries = parseCountries(countryDocument);
 const tokenParameter = Astro.url.searchParams.get('token');
 const flags = getFlagService();
-const isOn = (key: 'partners.enabled' | 'giveaway.open' | 'waitlist.age_13') =>
+const isOn = (key: 'partners.enabled' | 'giveaway.open') =>
   flags.isEnabled(key).catch(() => false);
 
 let application: PartnerApplicationOutcome | null = null;
@@ -127,16 +126,7 @@ const giveawayOpen =
   showMembership &&
   (await isOn('giveaway.open')) &&
   giveawayEntriesOpen(new Date(), getGiveawayEntryPeriodStart());
-// E11.8-06 (decisions 1 and 8): what confirming does for the giveaway
-// follows the age flag and the published rules in force.
-const membership = partnerMembershipLine(
-  {
-    ageThirteen: showMembership && (await isOn('waitlist.age_13')),
-    giveawayOpen,
-    rulesRequireBox: currentRules().entryRequiresGiveawayBox === true,
-  },
-  copy,
-);
+const membership = partnerMembershipLine({ giveawayOpen }, copy);
 const values = view.values;
 const errors = view.errors;
 const errorId = (field: string) =>
@@ -481,28 +471,6 @@ const outcome = Astro.request.method === 'POST';
               <label class="task-card__choice task-card__choice--strong">
                 <span class="task-card__control">
                   <input
-                    name="age_confirmed"
-                    type="checkbox"
-                    value="yes"
-                    required
-                    checked={values.ageConfirmed}
-                    aria-describedby={errorId('age_confirmed')}
-                  />
-                  <span class="task-card__box" aria-hidden="true">
-                    <Icon name="check" size="sm" />
-                  </span>
-                </span>
-                <span>{fields.age}</span>
-              </label>
-              {errors.age_confirmed !== undefined && (
-                <p class="partner-apply__error" id={errorId('age_confirmed')}>
-                  <Icon name="alert-circle" size="base" />
-                  <span>{errors.age_confirmed}</span>
-                </p>
-              )}
-              <label class="task-card__choice task-card__choice--strong">
-                <span class="task-card__control">
-                  <input
                     name="programme_terms_agreed"
                     type="checkbox"
                     value="yes"
@@ -536,7 +504,6 @@ const outcome = Astro.request.method === 'POST';
             </div>
             <p class="partner-apply__membership" data-partner-membership>
               {membership.line}
-              {membership.ageStatement && <> {copy.ageStatement}</>}
               {membership.giveawayDisclosure && (
                 <>
                   {' '}

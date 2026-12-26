@@ -10,7 +10,7 @@ import {
   freshSteamId64,
   verifiedReferrer,
 } from './helpers/steam-sign-in.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 // E4-05, first acceptance criterion: two concurrent first sign-ins with
 // different codes for one SteamID64 produce exactly one edge. Both run
@@ -53,7 +53,7 @@ async function edgesOf(database: DatabasePool, steamId64: string) {
 }
 
 test('two concurrent first sign-ins with different codes for one SteamID64 write exactly one edge', async (t) => {
-  const db = await ageFixture('E4-05-concurrency');
+  const db = await migratedDatabase('E4-05-concurrency');
   t.after(db.dispose);
   const secret = randomBytes(32).toString('hex');
   const clock = () => now;
@@ -130,7 +130,7 @@ test('two concurrent first sign-ins with different codes for one SteamID64 write
 });
 
 test('concurrent edge writes for one referred member with different codes keep only the first', async (t) => {
-  const db = await ageFixture('E4-05-concurrency-write');
+  const db = await migratedDatabase('E4-05-concurrency-write');
   t.after(db.dispose);
   const first = await verifiedReferrer(db.app, now);
   const second = await verifiedReferrer(db.app, now);

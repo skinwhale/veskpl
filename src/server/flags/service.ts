@@ -12,10 +12,6 @@ import {
 } from '../db/campaign-flags.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
-import {
-  waitlistAgeSettings,
-  type WaitlistAgeSettings,
-} from '../giveaway/age-policy.ts';
 import { currentRulesFromFiles } from '../giveaway/current-rules-file.ts';
 import { createGiveawayEntryReconciliationJob } from '../giveaway/reconcile.ts';
 import type { CurrentGiveawayRules } from '../giveaway/accrue.ts';
@@ -55,8 +51,6 @@ export function createFlagService(
     periodStart?: Date;
     emailQuota?: EmailQuotaConfiguration;
     onGiveawayEntry?: (method: 'base' | 'referral') => void;
-    /** E11.8-06: the shipped settings unless a test supplies its own. */
-    waitlistAgeSettings?: WaitlistAgeSettings;
   } = {},
 ): FlagService {
   const service = createFlagServiceWithDependencies(
@@ -91,20 +85,6 @@ export function createFlagService(
   return {
     ...service,
     async set(key, enabled, actor) {
-      // E11.8-06: the waitlist opens to 13–17-year-olds only once E11.8-07
-      // has applied the lawyer's reviewed wording (P12) and recorded it in
-      // the server setting. Switching it off is always allowed.
-      if (
-        key === 'waitlist.age_13' &&
-        enabled &&
-        !(giveaway.waitlistAgeSettings ?? waitlistAgeSettings)
-          .reviewedWordingInPlace
-      ) {
-        await refuseEnable(key, actor, {
-          reason: 'reviewed_wording_not_in_place',
-        });
-        throw new Error('waitlist_age_13_requires_reviewed_wording');
-      }
       // E8-09, amended by the founder on 2026-12-12: the giveaway's own
       // mail (receipts, winner notices) goes through Resend, so only the
       // Resend tier gates it. Brevo carries broadcasts and may stay on its

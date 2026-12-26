@@ -29,7 +29,6 @@ import {
 import { getConfig } from '../server/config.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { campaignFlagRegistry } from '../server/flags/registry.ts';
-import { giveawayBoxPolicy } from '../server/giveaway/age-policy.ts';
 import { landingGiveaway } from '../server/giveaway/landing-presentation.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
 import {
@@ -51,15 +50,10 @@ const enabled = (key: keyof typeof campaignFlagRegistry) =>
 const signupEnabled = enabled('signup.enabled');
 const referralEnabled = enabled('referral.enabled');
 const giveawayEnabled = enabled('giveaway.open');
-const ageThirteen = enabled('waitlist.age_13');
 const leaderboardEnabled = enabled('leaderboard.public');
 const rules = giveawayEnabled ? currentRules() : null;
 const heroNote = landingHeroNote();
-const boxPolicy =
-  rules &&
-  (await giveawayBoxPolicy({ isEnabled: async (key) => enabled(key) }, rules));
-const giveaway =
-  rules && boxPolicy && landingGiveaway(rules, referralEnabled, boxPolicy);
+const giveaway = rules && landingGiveaway(rules, referralEnabled);
 const faqItems = landingFaq();
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
@@ -122,7 +116,6 @@ const joinProps = {
     ? {}
     : { referralLink: referralLandingUrl(ownReferralCode) }),
   giveawayEnabled,
-  ageThirteen,
   ...(session === null ? {} : { csrf: session.csrf }),
   ...(state === 'email-sent' && member?.email != null
     ? { maskedEmail: maskPendingEmail(member.email) }

@@ -26,7 +26,6 @@ export const partnerApplicationFieldNames = [
   'audience_size',
   'promotion_plan',
   'requested_code',
-  'age_confirmed',
   'programme_terms_agreed',
   'company_name',
 ] as const;
@@ -77,7 +76,6 @@ export interface PartnerApplicationValues {
   readonly audienceSize: string;
   readonly promotionPlan: string;
   readonly requestedCode: string;
-  readonly ageConfirmed: boolean;
   readonly programmeTermsAgreed: boolean;
   readonly companyName: string;
 }
@@ -93,7 +91,6 @@ export const emptyPartnerApplicationValues: PartnerApplicationValues =
     audienceSize: '',
     promotionPlan: '',
     requestedCode: '',
-    ageConfirmed: false,
     programmeTermsAgreed: false,
     companyName: '',
   });
@@ -145,7 +142,6 @@ export function readPartnerApplicationValues(
     audienceSize: text(form, 'audience_size'),
     promotionPlan: text(form, 'promotion_plan'),
     requestedCode: text(form, 'requested_code'),
-    ageConfirmed: form.get('age_confirmed') === 'yes',
     programmeTermsAgreed: form.get('programme_terms_agreed') === 'yes',
     companyName: text(form, 'company_name'),
   };
@@ -231,7 +227,6 @@ export function parsePartnerApplication(
     limits.promotionPlan,
   );
   if (values.requestedCode.trim() === '') errors.requested_code = 'required';
-  if (!values.ageConfirmed) errors.age_confirmed = 'required';
   if (!values.programmeTermsAgreed) errors.programme_terms_agreed = 'required';
 
   const companyName = optional(

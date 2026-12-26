@@ -64,7 +64,6 @@ export const partnersCopy = {
         '6 to 16 letters and numbers, without I, O, 0 or 1. The founder may change it at approval.',
       companyName: 'Company name',
       companyNameDescription: 'Optional, if you are applying as a business.',
-      age: 'I am 18 or older.',
       terms: 'I agree to the partner programme summary and the privacy policy.',
       privacyLink: 'Read the privacy policy',
     },
@@ -75,13 +74,7 @@ export const partnersCopy = {
       waitlist: 'Confirming your application also joins the Valstara waitlist.',
       waitlistAndGiveaway:
         'Confirming your application also joins the Valstara waitlist and enters you in the giveaway.',
-      // E11.8-06 (D-080): while the waitlist is open at 13, confirming joins
-      // the waitlist only; the member enters the giveaway from /me with the
-      // separate 18+ box. Draft wording; E11.8-07 replaces it with P12's.
-      waitlistThenGiveaway:
-        'Confirming your application also joins the Valstara waitlist. It does not enter you in the giveaway, which is for people aged 18 and over: once you have confirmed, you can enter it from your status page.',
     },
-    ageStatement: 'Open to people aged 18 and over.',
     freeEntryDisclosure: signupFormCopy.freeEntryDisclosure,
     giveawayRulesLink: signupFormCopy.giveawayRulesLink,
     giveawayRulesLinkEnd: signupFormCopy.giveawayRulesLinkEnd,

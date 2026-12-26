@@ -338,7 +338,6 @@ export async function seedPartnerProgramme(
       audienceSize: application.type === 'creator' ? '10k_50k' : '1k_10k',
       promotionPlan: 'Short videos and a pinned link to the waitlist.',
       requestedCode,
-      ageConfirmed: true,
       programmeTermsAgreed: true,
     });
     if (!parsed.ok)
