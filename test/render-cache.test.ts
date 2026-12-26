@@ -17,6 +17,7 @@ import {
 import type { Flag } from '../src/server/flags/types.ts';
 import {
   createReferralCaptureService,
+  forwardedCaptureInputs,
   referralPrefill,
 } from '../src/server/referral/capture.ts';
 import { renderLanding } from './helpers/landing-render.mjs';
@@ -83,7 +84,7 @@ function fakeSite(
   const cache = createRenderCache();
   let renders = 0;
   async function request(path: string) {
-    const url = new URL(path, 'https://valstara.com');
+    const url = new URL(path, 'https://velskins.com');
     const locals: RenderCacheLocals = {};
     return serveCachedRender(
       { method: 'GET', url, locals },
@@ -413,4 +414,96 @@ test('with comparison off, the original landing key and hits survive UTC midnigh
   now = new Date('2026-12-27T00:00:00Z');
   assert.equal(await (await site.request('/')).text(), before);
   assert.equal(site.renders, 1);
+});
+
+// GATE-3 run 2 (pass 7): R1-B1 binds the comparison forms' carried `ref` and
+// `utm_*` inputs per request. This proves the landing that carries them is
+// still stored and served from the cache, each request with its own inputs
+// and none of an earlier visitor's, instead of every such landing silently
+// rendering afresh because the store refused it.
+test('GATE-3 run 2: a landing whose comparison forms carry ref and utm is cached once and binds each request its own', async () => {
+  const flags = withFlag(defaults, 'comparison.enabled', true);
+  const referral = createReferralCaptureService(secret, { clock: () => at });
+  const cache = createRenderCache();
+  let renders = 0;
+  async function request(path: string) {
+    const url = new URL(path, 'https://velskins.com');
+    const locals: RenderCacheLocals = {};
+    const response = await serveCachedRender(
+      { method: 'GET', url, locals },
+      async () => {
+        renders += 1;
+        const field = landingReferralField(referral, url, flags);
+        locals.renderCache = {
+          generation: landingFlagGeneration(flags),
+          field,
+        };
+        // As comparison.astro renders it: the same markup in both forms.
+        const carried = forwardedCaptureInputs(url.searchParams);
+        return new Response(
+          `<main>${
+            field === null
+              ? ''
+              : `<input name="referral_capture" type="hidden" value="${field}" />`
+          }<form method="get" action="/#comparison">${carried}<input type="hidden" name="shown" value="300"></form><form method="get" action="/#comparison">${carried}<input type="hidden" name="shown" value="300"></form></main>`,
+          {
+            headers: {
+              'Cache-Control': 'private, no-store',
+              'Content-Type': 'text/html',
+            },
+          },
+        );
+      },
+      { cache, clock: () => at, flags: async () => flags, referral },
+    );
+    const body = await response.text();
+    return [
+      ...body.matchAll(
+        /<input type="hidden" name="(ref|utm_[a-z]+)" value="([^"]*)">/gu,
+      ),
+    ].map(([, name, value]) => `${name}=${value}`);
+  }
+
+  const cases: readonly (readonly [string, readonly string[], number])[] = [
+    [
+      '/?ref=ABCDEFGHJKMN&utm_source=alpha',
+      ['ref=ABCDEFGHJKMN', 'utm_source=alpha'],
+      1,
+    ],
+    [
+      '/?ref=PQRSTUVWXYZ2&utm_source=beta&utm_campaign=b%22%3E',
+      ['ref=PQRSTUVWXYZ2', 'utm_source=beta', 'utm_campaign=b&quot;&gt;'],
+      1,
+    ],
+    ['/?ref=ABCDEFGHJKMN', ['ref=ABCDEFGHJKMN'], 1],
+    // A ref outside the carried shape: same `ref` key, nothing carried.
+    ['/?ref=not-a-code', [], 1],
+    ['/?utm_source=gamma', ['utm_source=gamma'], 2],
+    ['/?utm_medium=delta', ['utm_medium=delta'], 2],
+  ];
+  for (const [path, expected, rendersAfter] of cases) {
+    const carried = await request(path);
+    assert.deepEqual(carried, [...expected, ...expected], path);
+    assert.equal(renders, rendersAfter, `${path} is served from the cache`);
+  }
+  // The stored bodies hold a slot, never a visitor's values.
+  const day = at.toISOString().slice(0, 10);
+  const generation = landingFlagGeneration(flags);
+  for (const key of [
+    ['landing', 'field', 'ref', generation, day].join('|'),
+    ['landing', 'field', 'no-ref', generation, day].join('|'),
+  ]) {
+    const entry = cache.get(key);
+    assert.ok(entry, key);
+    const stored = entry.parts.join('');
+    for (const value of [
+      'ABCDEFGHJKMN',
+      'PQRSTUVWXYZ2',
+      'alpha',
+      'beta',
+      'gamma',
+      'delta',
+    ])
+      assert.ok(!stored.includes(value), `${key} stores ${value}`);
+  }
 });
