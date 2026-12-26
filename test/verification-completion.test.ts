@@ -240,7 +240,7 @@ test('submit, verify and refer reconstruct from server transition events alone',
       },
       onCreated: ({ utm, hasValidRef, marketingOptIn }) =>
         events.push({
-          name: 'signup_submitted',
+          name: 'email_submitted',
           data: {
             source_bucket: sourceBucket(utm, hasValidRef),
             had_ref: hasValidRef,
@@ -313,16 +313,16 @@ test('submit, verify and refer reconstruct from server transition events alone',
     assert.deepEqual(
       events.map((event) => event.name),
       [
-        'signup_submitted',
-        'verified',
-        'signup_submitted',
-        'verified',
+        'email_submitted',
+        'email_verified',
+        'email_submitted',
+        'email_verified',
         'referral_confirmed',
       ],
     );
     assert.deepEqual(
       events
-        .filter((event) => event.name === 'signup_submitted')
+        .filter((event) => event.name === 'email_submitted')
         .map((event) => event.data.source_bucket),
       ['direct', 'referral'],
     );
@@ -332,18 +332,18 @@ test('submit, verify and refer reconstruct from server transition events alone',
     );
     assert.deepEqual(
       events
-        .filter((event) => event.name === 'verified')
+        .filter((event) => event.name === 'email_verified')
         .map((event) => event.data.source_bucket),
       ['direct', 'referral'],
     );
     assert.equal(
-      events.filter((event) => event.name === 'verified').length /
-        events.filter((event) => event.name === 'signup_submitted').length,
+      events.filter((event) => event.name === 'email_verified').length /
+        events.filter((event) => event.name === 'email_submitted').length,
       1,
     );
     assert.equal(
       events.filter((event) => event.name === 'referral_confirmed').length /
-        events.filter((event) => event.name === 'verified').length,
+        events.filter((event) => event.name === 'email_verified').length,
       0.5,
     );
   } finally {

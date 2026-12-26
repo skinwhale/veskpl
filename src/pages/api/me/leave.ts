@@ -4,7 +4,6 @@ import { resolvePageSession } from '../../../server/session/runtime.ts';
 import { verifySessionCsrf } from '../../../server/session/index.ts';
 
 import { memberStatusCopy } from '../../../copy/member-status.ts';
-import { createAnalyticsService } from '../../../server/analytics/service.ts';
 import { getConfig, getP1AlertConfiguration } from '../../../server/config.ts';
 import { createPool, type DatabasePool } from '../../../server/db/pool.ts';
 import {
@@ -144,7 +143,6 @@ function sessionRequired(): Response {
 
 function defaultDependencies(): LeaveRouteDependencies {
   const config = getConfig();
-  const analytics = createAnalyticsService();
   return {
     hasMember: (steamId64) => hasLeaveMember(getDatabase(), steamId64),
     isEnabled: () => getFlagService().isEnabled('member.dashboard'),
@@ -154,13 +152,6 @@ function defaultDependencies(): LeaveRouteDependencies {
         getP1AlertConfiguration(),
       );
       return createUnsubscribeService(getDatabase(), {
-        onEffectiveChange: () => {
-          void analytics
-            .track('unsubscribed', {
-              source_template: 'member_status',
-            })
-            .catch(() => {});
-        },
         tokenSecret: config.emailTokenSecret,
         onFailure: ({
           unsubscribeTokenId,

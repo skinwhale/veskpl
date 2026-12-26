@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
+import {
+  createAnalyticsService,
+  type AnalyticsService,
+} from '../analytics/service.ts';
 import { createPartnerRepository } from '../db/partner.ts';
 import type { PartnerIntakeRow } from '../db/partner-intake.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
@@ -29,7 +33,11 @@ import {
   type PartnerApplicationValues,
   type PartnerFieldError,
 } from './fields.ts';
-import { intakeResponseFloor, recordPartnerIntake } from './intake.ts';
+import {
+  intakeResponseFloor,
+  recordPartnerIntake,
+  type AfterIntakeCommit,
+} from './intake.ts';
 
 /** The template and business keys of the two application emails (D-050 Q4). */
 export const partnerConfirmationTemplate = 'partner_application_confirm';
@@ -87,6 +95,8 @@ export interface PartnerApplicationProcessorDependencies {
    * flag's fail-safe default.
    */
   readonly agePolicy?: (connection: DatabaseConnection) => Promise<AgePolicy>;
+  /** Funnel events (E9-01); absent, the cookieless collector service. */
+  readonly analytics?: Pick<AnalyticsService, 'track'>;
 }
 
 /** Domain screening and durable, address-limited intake are membership independent. */
@@ -131,7 +141,11 @@ export function createPartnerApplicationProcessor(
   dependencies: PartnerApplicationProcessorDependencies,
 ) {
   const clock = dependencies.clock ?? (() => new Date());
-  return async (connection: DatabaseConnection, intake: PartnerIntakeRow) => {
+  const analytics = dependencies.analytics ?? createAnalyticsService();
+  return async (
+    connection: DatabaseConnection,
+    intake: PartnerIntakeRow,
+  ): Promise<AfterIntakeCommit | undefined> => {
     const fields = intake.application;
     const prefix = intake.ip_prefix_hash;
     if (fields === null || prefix === null)
@@ -165,8 +179,8 @@ export function createPartnerApplicationProcessor(
       throw new Error('Conflicting subscriber row could not be read back.');
     }
     const status = await partners.lockSubscriber(subscriberId);
-    if (status !== 'pending' && status !== 'verified') return;
-    if (await partners.hasLiveApplication(subscriberId)) return;
+    if (status !== 'pending' && status !== 'verified') return undefined;
+    if (await partners.hasLiveApplication(subscriberId)) return undefined;
 
     const issued = await createVerificationService(connection, {
       clock,
@@ -231,6 +245,11 @@ export function createPartnerApplicationProcessor(
       const flag = dependencies.flagChallengeTimeout;
       await bestEffort(() => flag(subscriberId, connection));
     }
+    // E9-01: one `partner_applied` per recorded application, and only once
+    // the intake transaction that recorded it has committed.
+    return () => {
+      void analytics.track('partner_applied', {}).catch(() => {});
+    };
   };
 }
 

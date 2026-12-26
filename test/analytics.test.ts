@@ -10,6 +10,9 @@ import {
 } from '../src/server/analytics/registry.ts';
 import { createAnalyticsService } from '../src/server/analytics/service.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
+
+const canonicalHost = getCampaignSettings().site.canonicalHost;
 
 const submitted = {
   source_bucket: 'direct',
@@ -20,12 +23,14 @@ const submitted = {
 test('the whole registry has only finite server properties and the approved client fields', () => {
   assert.deepEqual(Object.keys(eventRegistry), [
     'page_view',
-    'signup_submitted',
-    'signup_rejected',
-    'verified',
+    'steam_signin_started',
+    'steam_signin_completed',
+    'email_submitted',
+    'email_verified',
     'referral_confirmed',
     'giveaway_entered',
-    'unsubscribed',
+    'partner_applied',
+    'comparison_changed',
   ]);
   assert.deepEqual(Object.keys(eventRegistry.page_view.properties), [
     'website',
@@ -113,7 +118,7 @@ test('the E10-01 emitter payload keys match page_view and never include URL secr
       pathname: '/privacy',
       search: '?ref=private-ref&token=private-token',
       hash: '#private-fragment',
-      hostname: 'valstara.com',
+      hostname: canonicalHost,
     },
     document: {
       currentScript: { dataset: { websiteId: 'public-website-id' } },
@@ -161,7 +166,7 @@ test('unregistered and client-sourced events throw in development and drop in pr
   assert.throws(() => unknownTrack('unknown', submitted), TypeError);
   assert.throws(() => unknownTrack('page_view', {}), TypeError);
   assert.throws(
-    () => unknownTrack('signup_submitted', { ...submitted, email: 'a@b.com' }),
+    () => unknownTrack('email_submitted', { ...submitted, email: 'a@b.com' }),
     TypeError,
   );
   const productionTrack = production.track as (
@@ -171,7 +176,7 @@ test('unregistered and client-sourced events throw in development and drop in pr
   await Promise.all([
     productionTrack('unknown', submitted),
     productionTrack('page_view', {}),
-    productionTrack('signup_submitted', { ...submitted, email: 'a@b.com' }),
+    productionTrack('email_submitted', { ...submitted, email: 'a@b.com' }),
   ]);
   await Promise.resolve();
   assert.equal(requests.length, 0);
@@ -185,14 +190,14 @@ test('track settles before collector I/O and makes one attempt even when the col
     const posted = JSON.parse(String(options.body)) as {
       payload: { name: string; data: Record<string, unknown> };
     };
-    assert.equal(posted.payload.name, 'signup_submitted');
+    assert.equal(posted.payload.name, 'email_submitted');
     assert.deepEqual(posted.payload.data, submitted);
     return new Promise<Response>((_resolve, reject) => {
       rejectRequest = reject;
     });
   }) as typeof fetch;
   const analytics = createAnalyticsService({ environment: 'production', send });
-  await analytics.track('signup_submitted', submitted);
+  await analytics.track('email_submitted', submitted);
   assert.equal(attempts, 1);
   assert.ok(rejectRequest !== undefined);
   rejectRequest(new Error('collector down'));
@@ -206,7 +211,7 @@ test('track settles before collector I/O and makes one attempt even when the col
       throw new Error('collector down synchronously');
     }) as typeof fetch,
   });
-  await assert.doesNotReject(syncFailure.track('signup_submitted', submitted));
+  await assert.doesNotReject(syncFailure.track('email_submitted', submitted));
 });
 
 test('track sends the validated properties when the caller mutates its object', async () => {
@@ -224,10 +229,7 @@ test('track sends the validated properties when the caller mutates its object', 
     ...submitted,
   };
 
-  const tracked = analytics.track(
-    'signup_submitted',
-    props as typeof submitted,
-  );
+  const tracked = analytics.track('email_submitted', props as typeof submitted);
   props.source_bucket = 'person@example.com';
   await tracked;
 
@@ -243,7 +245,7 @@ test('UTM capture happens on the server with the referral envelope', () => {
   );
   const landing = capture.capture(
     new URL(
-      'https://valstara.com/?ref=ABCDEF123456&utm_source=mail&utm_campaign=launch',
+      `https://${canonicalHost}/?ref=ABCDEF123456&utm_source=mail&utm_campaign=launch`,
     ),
   );
   assert.deepEqual(capture.verifyRef(capture.signRef(landing)), {
@@ -252,8 +254,40 @@ test('UTM capture happens on the server with the referral envelope', () => {
   });
   assert.deepEqual(
     capture.verifyRef(
-      capture.signRef(capture.capture(new URL('https://valstara.com/'))),
+      capture.signRef(capture.capture(new URL(`https://${canonicalHost}/`))),
     ),
     { ref: null, utm: null },
   );
+});
+
+test('a server event is posted with the canonical host, the fixed path and its registered name only', async () => {
+  const posted: unknown[] = [];
+  const send = (async (_url: string, options: RequestInit) => {
+    posted.push(JSON.parse(String(options.body)));
+    return new Response(null, { status: 200 });
+  }) as typeof fetch;
+  const analytics = createAnalyticsService({ environment: 'production', send });
+  await analytics.track('steam_signin_completed', { new_member: true });
+  await analytics.track('partner_applied', {});
+  await Promise.resolve();
+  assert.deepEqual(
+    posted.map((body) => (body as { payload: unknown }).payload),
+    [
+      {
+        website: 'a4041033-3269-4a73-8772-c16f9bdf1a33',
+        hostname: canonicalHost,
+        url: '/',
+        name: 'steam_signin_completed',
+        data: { new_member: true },
+      },
+      {
+        website: 'a4041033-3269-4a73-8772-c16f9bdf1a33',
+        hostname: canonicalHost,
+        url: '/',
+        name: 'partner_applied',
+        data: {},
+      },
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(posted), /valstara/iu);
 });

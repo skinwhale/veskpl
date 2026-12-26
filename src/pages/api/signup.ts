@@ -97,7 +97,6 @@ function errorMessages(): Record<SignupErrorCode, string> {
 }
 
 export interface SignupRouteDependencies {
-  readonly onRejected?: (reason: SignupErrorCode) => void;
   readonly isSignupEnabled: () => Promise<boolean>;
   /**
    * E11.8-06: the age policy in force (`waitlist.age_13`). Absent, the 18+
@@ -264,11 +263,6 @@ export function createSignupRoute(
       dependencies.admit ?? (() => signupAdmissionGate().enter())
     )();
     if (release === null) {
-      try {
-        dependencies.onRejected?.('unavailable');
-      } catch {
-        // Analytics is best-effort.
-      }
       return emailStepAnswer(
         request,
         errorResponse('unavailable', signupAdmission.retryAfterSeconds),
@@ -300,13 +294,7 @@ export function createSignupRoute(
     const rejected = (
       reason: SignupErrorCode,
       retryAfterSeconds?: number,
-      record = true,
     ): AdmittedResult => {
-      try {
-        if (record) dependencies.onRejected?.(reason);
-      } catch {
-        /* Analytics is best-effort. */
-      }
       return {
         response: emailStepAnswer(
           request,
@@ -393,7 +381,7 @@ export function createSignupRoute(
       switch (outcome.kind) {
         case 'invalid_input':
         case 'session_required':
-          return rejected(outcome.kind, undefined, false);
+          return rejected(outcome.kind);
         case 'invalid_email':
         case 'blocked_domain':
           return rejected(outcome.kind);
@@ -444,11 +432,6 @@ export function createSignupRoute(
       return dependencyRejection(error);
     }
     if (body.formAgePolicy !== agePolicy) {
-      try {
-        dependencies.onRejected?.('invalid_input');
-      } catch {
-        /* Analytics is best-effort. */
-      }
       return {
         response: emailStepAnswer(
           request,
@@ -514,12 +497,6 @@ function defaultDependencies(): SignupRouteDependencies {
   const config = getConfig();
   const analytics = createAnalyticsService();
   return {
-    onRejected: (reason) => {
-      if (reason === 'session_required' || reason === 'csrf_failed') return;
-      void analytics
-        .track('signup_rejected', { reason_code: reason })
-        .catch(() => {});
-    },
     isSignupEnabled: () => getFlagService().isEnabled('signup.enabled'),
     currentAgePolicy: () => currentAgePolicy(getFlagService()),
     // Server-side verification lives in the turnstile module, the only consumer
@@ -578,7 +555,7 @@ function defaultDependencies(): SignupRouteDependencies {
         sendVerificationMail: async () => undefined,
         onCreated: ({ utm, hasValidRef, marketingOptIn }) => {
           void analytics
-            .track('signup_submitted', {
+            .track('email_submitted', {
               source_bucket: sourceBucket(utm, hasValidRef),
               had_ref: hasValidRef,
               marketing_opt_in: marketingOptIn,
