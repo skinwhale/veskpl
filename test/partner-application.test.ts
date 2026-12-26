@@ -26,6 +26,7 @@ import { runMigrations } from '../src/server/db/migration.ts';
 import { createFraudFlagRepository } from '../src/server/db/fraud-flag.ts';
 import { partnerPurgeBatchLimit } from '../src/server/db/partner.ts';
 import { createPartnerRepository } from '../src/server/db/partner.ts';
+import type { PartnerIntakeRow } from '../src/server/db/partner-intake.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createPurgeJobRunRepository } from '../src/server/db/purge-job-run.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
@@ -1329,7 +1330,8 @@ test('each recorded application fires one partner_applied after its commit, and 
     ]);
     assert.equal(events.length, 2);
 
-    // A refused submission and a status the processor skips fire none.
+    // A refused submission fires none, and neither does one the intake job
+    // turns away before processing.
     assert.equal(
       (
         await realHandler(fixture, { onTrack, turnstile: 'rejected' })(
@@ -1359,6 +1361,47 @@ test('each recorded application fires one partner_applied after its commit, and 
         },
       },
     });
+    // The processor's own skips fire none: an applicant whose status it does
+    // not take, and one who already has a live application.
+    const skipped = parsePartnerApplication(
+      readPartnerApplicationValues(applicationForm({})),
+    );
+    assert.ok(skipped.ok);
+    const intakeFor = (email: string): PartnerIntakeRow => ({
+      id: randomUUID(),
+      email_normalised: email,
+      kind: 'application',
+      application: {
+        ...skipped.fields,
+        email,
+        requestedCode: 'SKIPPD',
+      },
+      ip_prefix_hash: createHash('sha256').update('skip').digest(),
+      challenge_timed_out: false,
+      screen_no_mx: false,
+      received_at: submittedAt,
+      expires_at: new Date(submittedAt.getTime() + DAY_MS),
+      attempts: 0,
+    });
+    // Confirm the first application, so it is live.
+    assert.deepEqual(
+      await confirmation(fixture)(
+        await confirmationToken(fixture, 'applied-once@example.test'),
+        'prefix-live',
+      ),
+      { kind: 'confirmed' },
+    );
+    for (const email of ['left@example.test', 'applied-once@example.test']) {
+      assert.equal(
+        await withTransaction(fixture.app, (connection) =>
+          processor(connection, intakeFor(email)),
+        ),
+        undefined,
+        email,
+      );
+    }
+    assert.equal(events.length, 2);
+
     const failures: string[] = [];
     const parsed = parsePartnerApplication(
       readPartnerApplicationValues(
