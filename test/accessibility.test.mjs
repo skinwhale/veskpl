@@ -47,7 +47,7 @@ const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
 const applicationRolePassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
-// WCAG 2.2 AA is the standard docs/legal/compliance.md#6-accessibility commits
+// WCAG 2.2 AA is the standard docs/design/design-spec.md#35-accessibility commits
 // to. These are the axe tags that make up A and AA across 2.0, 2.1 and 2.2.
 const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

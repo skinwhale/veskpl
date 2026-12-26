@@ -12,8 +12,10 @@ import { computeReferralStatus } from '../src/server/referral/status.ts';
 
 const words = (text: string) => text.trim().split(/\s+/u).length;
 
-// docs/brand/copy-rules.md#never-build, as wording: a retention plea, a
-// confirmation maze, manufactured urgency or scarcity, or a position claim.
+// Never built, as wording: a retention plea, a confirmation maze,
+// manufactured urgency or scarcity, or a position claim. The voice states
+// facts (docs/brand/copy-rules.md#2-voice), and manufactured scarcity is
+// permanently out of scope (AGENTS.md §5).
 const neverBuild = [
   /are you sure/iu,
   /miss out/iu,
