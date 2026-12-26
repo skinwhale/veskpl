@@ -119,10 +119,9 @@ const properNouns = new Set([
   'Dec',
 ]);
 
-// The brand's named programmes take capitals as names do
-// (docs/brand/identity-guidelines.md: "Programmes take plain English names:
-// the Triple Guarantee").
-const programmeNames = ['Triple Guarantee'];
+// Triple Guarantee keeps its capitals under docs/brand/identity-guidelines.md.
+// Trade Protection is Valve's name (design spec §4.12 and BG §4.3).
+const programmeNames = ['Triple Guarantee', 'Trade Protection'];
 
 /**
  * Title-case words in a heading, button or label: a word after the first
