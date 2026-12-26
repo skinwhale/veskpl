@@ -21,7 +21,11 @@ import {
   socialCardSvg,
   type SocialCard,
 } from '../scripts/ci/seo-build-check.ts';
-import { socialImageUrl, socialPageKinds } from '../src/server/seo.ts';
+import {
+  socialFallbackImageUrl,
+  socialImageUrl,
+  socialPageKinds,
+} from '../src/server/seo.ts';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const digest = (bytes: Buffer) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -94,7 +98,46 @@ test('a rebuild with unchanged data renders no card, and a change renders only w
     // Every page with metadata and the typed fallbacks.
     assert.equal(first.reused, 0);
     assert.equal(first.rendered, placed.size);
-    assert.ok(placed.size >= 20 + socialPageKinds.length);
+    const pagePaths = [
+      '/',
+      '/terms',
+      '/privacy',
+      '/leaderboard',
+      '/me',
+      '/verify',
+      '/unsubscribe',
+      '/dsr',
+      '/giveaway/award',
+      '/partners',
+      '/partners/apply',
+      '/partners/dashboard',
+      '/404',
+      '/500',
+      '/giveaway/rules',
+    ];
+    const rulesDirectory = join(fixture, 'src/content/giveaway-rules');
+    const ruleFiles = (await readdir(rulesDirectory)).filter((file) =>
+      file.endsWith('.md'),
+    );
+    for (const file of ruleFiles) {
+      const source = await readFile(join(rulesDirectory, file), 'utf8');
+      const frontmatter =
+        /^---\r?\n([\s\S]*?)\r?\n---/u.exec(source)?.[1] ?? '';
+      const version = /^rulesVersion:[ \t]*(.+)$/mu
+        .exec(frontmatter)?.[1]
+        ?.trim()
+        .replace(/^['"]|['"]$/gu, '');
+      assert.ok(version, `Missing rulesVersion in ${file}`);
+      pagePaths.push(`/giveaway/rules/${version}`);
+    }
+    const expectedOutputs = [
+      ...pagePaths.map(outputOf),
+      ...socialPageKinds.map((kind) =>
+        new URL(socialFallbackImageUrl(kind)).pathname.slice(1),
+      ),
+    ];
+    assert.deepEqual([...placed.keys()].sort(), expectedOutputs.sort());
+    assert.ok(!placed.has(outputOf('/privacy/storage')));
 
     const second = await generateOpenGraphImages(fixture);
     assert.deepEqual(second, { rendered: 0, reused: placed.size });
