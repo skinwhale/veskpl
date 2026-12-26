@@ -54,7 +54,7 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
                FROM giveaway_draw_selection
                WHERE draw_id = $1 AND is_winner = true
                  AND ($2::bigint IS NULL OR position > $2::bigint)
-               ORDER BY position`,
+               ORDER BY giveaway_draw_selection.position`,
           values: [drawId, after],
         },
         awardBatchLimit,

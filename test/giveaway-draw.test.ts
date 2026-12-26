@@ -1,4 +1,7 @@
-import { createGiveawayDrawRepository } from '../src/server/db/giveaway-draw.ts';
+import {
+  createGiveawayDrawRepository,
+  drawBatchLimit,
+} from '../src/server/db/giveaway-draw.ts';
 import { createTopTwentyReviewRepository } from '../src/server/db/top-twenty-review.ts';
 import { createErasureService } from '../src/server/dsr/service.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
@@ -357,6 +360,69 @@ test('E7-05 commits the ledger before the seed, retries a relay outage, then pub
     });
     assert.equal(await service.reproduceDraw(commitment.id), false);
     assert.equal(state.calls, callsBeforeOffline);
+  } finally {
+    await f.close();
+  }
+});
+
+test('E2-05 reproduces and publishes a draw across selection pages in numeric position order', async () => {
+  const f = await fixture();
+  try {
+    const entrantCount = drawBatchLimit + 1;
+    const seeded = await f.owner.readOne<{ count: number }>({
+      text: `WITH entrants AS (
+               INSERT INTO subscriber
+                 (id, email, email_normalised, email_domain, status, steam_id64, verified_at)
+               SELECT gen_random_uuid(), n || '@draw.test', n || '@draw.test',
+                      'draw.test', 'verified', (76561198000000000 + n)::text, $2
+               FROM generate_series(1, $1::integer) AS series(n)
+               RETURNING id
+             ), entries AS (
+               INSERT INTO giveaway_entry
+               (id, subscriber_id, method, entries, rules_version, rules_sha256)
+               SELECT gen_random_uuid(), id, 'base', 1, 'fixture-v1',
+                      decode(repeat('ab', 32), 'hex')
+               FROM entrants
+               RETURNING id
+             )
+             SELECT count(*)::integer AS count FROM entries`,
+      values: [entrantCount, originalCommit],
+    });
+    assert.equal(seeded?.count, entrantCount);
+    const topTwenty = await createTopTwentyReviewRepository(
+      f.app,
+    ).listCurrentMembers(20);
+    await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
+      topTwenty.map(({ subscriber_id }) => ({
+        subscriberId: subscriber_id,
+        outcome: 'cleared',
+      })),
+      'operator',
+    );
+    const state = { outage: false, latestRound: 100, calls: 0 };
+    const alerts: Alert[] = [];
+    const now = { value: originalCommit };
+    const draws = setup(f, state, alerts, now);
+    const commitment = await draws.executeDraw('operator');
+    now.value = new Date(commitment.targetRoundAt.getTime() + 1_000);
+    assert.equal(await draws.advancePending(), true, JSON.stringify(alerts));
+    assert.equal(await draws.reproduceDraw(commitment.id), true);
+
+    const repo = createGiveawayDrawRepository(f.app);
+    assert.equal((await repo.byId(commitment.id))?.state, 'published');
+    const first = await repo.selectionsPage(commitment.id, null);
+    assert.deepEqual(
+      first.map(({ position }) => position),
+      Array.from({ length: drawBatchLimit }, (_, index) => String(index + 1)),
+    );
+    const second = await repo.selectionsPage(
+      commitment.id,
+      first[first.length - 1]!.position,
+    );
+    assert.deepEqual(
+      second.map(({ position }) => position),
+      [String(entrantCount)],
+    );
   } finally {
     await f.close();
   }

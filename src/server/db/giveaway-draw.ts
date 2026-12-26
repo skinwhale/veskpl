@@ -260,7 +260,7 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
           text: `SELECT position::text, subscriber_id::text, entry_id::text, is_winner
                FROM giveaway_draw_selection WHERE draw_id = $1
                  AND ($2::bigint IS NULL OR position > $2::bigint)
-               ORDER BY position`,
+               ORDER BY giveaway_draw_selection.position`,
           values: [drawId, afterPosition],
         },
         drawBatchLimit,

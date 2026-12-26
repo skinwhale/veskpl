@@ -5,6 +5,10 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { runMigrations } from '../src/server/db/migration.ts';
+import {
+  awardBatchLimit,
+  createGiveawayAwardRepository,
+} from '../src/server/db/giveaway-award.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { createAwardService } from '../src/server/giveaway/award.ts';
@@ -109,7 +113,11 @@ async function person(owner: DatabasePool): Promise<string> {
   return member.id;
 }
 
-async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
+async function publishedDraw(
+  owner: DatabasePool,
+  people: readonly string[],
+  prizeCount = 1,
+) {
   const drawId = randomUUID();
   const entryIds: string[] = [];
   const committed = new Date(timestamp.getTime() - 10 * 60_000);
@@ -137,13 +145,13 @@ async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
       text: `INSERT INTO giveaway_draw_selection
                (draw_id, position, subscriber_id, entry_id, is_winner)
              VALUES ($1, $2, $3, $4, $5)`,
-      values: [drawId, index + 1, subscriberId, entryId, index === 0],
+      values: [drawId, index + 1, subscriberId, entryId, index < prizeCount],
     });
   }
   await owner.execute({
     text: `UPDATE giveaway_draw SET snapshot_committed_at = $2,
              entry_snapshot_hash = decode($3, 'hex'), snapshot_count = $4,
-             prize_count = 1, rules_version = $5,
+             prize_count = $9, rules_version = $5,
              rules_sha256 = decode($6, 'hex'),
              drand_chain_hash = decode($7, 'hex'), drand_chain_info = '{}'::jsonb,
              target_round = 1, target_round_at = $8
@@ -157,6 +165,7 @@ async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
       'ab'.repeat(32),
       'ef'.repeat(32),
       new Date(committed.getTime() + 6 * 60_000),
+      prizeCount,
     ],
   });
   await owner.execute({
@@ -174,7 +183,7 @@ async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
       new Date(committed.getTime() + 60_000),
       '12'.repeat(32),
       '34'.repeat(48),
-      JSON.stringify([people[0]]),
+      JSON.stringify(people.slice(0, prizeCount)),
       timestamp,
     ],
   });
@@ -203,6 +212,35 @@ const common = {
   challengeTimedOut: false,
   publicityPermission: false,
 };
+
+test('E2-05 winnerPage returns double-digit positions in numeric order across pages', async () => {
+  const db = await fixture();
+  try {
+    const winnerCount = awardBatchLimit + 1;
+    const people: string[] = [];
+    for (let index = 0; index < winnerCount + 1; index += 1) {
+      people.push(await person(db.owner));
+    }
+    const { drawId } = await publishedDraw(db.owner, people, winnerCount);
+    const awards = createGiveawayAwardRepository(db.app);
+    const first = await awards.winnerPage(drawId, null);
+    assert.deepEqual(
+      first.map(({ position }) => position),
+      Array.from({ length: awardBatchLimit }, (_, index) => String(index + 1)),
+    );
+    const second = await awards.winnerPage(
+      drawId,
+      first[first.length - 1]!.position,
+    );
+    assert.deepEqual(
+      second.map(({ position }) => position),
+      [String(winnerCount)],
+    );
+    assert.deepEqual(await awards.winnerPage(drawId, String(winnerCount)), []);
+  } finally {
+    await db.close();
+  }
+});
 
 test('notifications are one row per winner under real concurrency; only winner can answer', async () => {
   const db = await fixture();
