@@ -32,7 +32,7 @@ async function createContainer(name, labelArguments) {
   const id = await docker([
     'create',
     '--name',
-    `valstara-container-owner-${name}-${process.pid}`,
+    `velskins-container-owner-${name}-${process.pid}`,
     ...labelArguments,
     image,
     'true',

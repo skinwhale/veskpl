@@ -32,7 +32,7 @@ import {
 } from './helpers/container-owner.mjs';
 
 const execFileAsync = promisify(execFile);
-const container = `valstara-design-layout-${process.pid}`;
+const container = `velskins-design-layout-${process.pid}`;
 const image =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -539,7 +539,7 @@ test('the contact sheet screenshots every width and theme at rest, in a reduced-
   } finally {
     await probe.close();
   }
-  const output = await mkdtemp(join(tmpdir(), 'valstara-contact-sheet-'));
+  const output = await mkdtemp(join(tmpdir(), 'velskins-contact-sheet-'));
   try {
     const captures = await captureContactSheet({
       origin,
@@ -590,7 +590,7 @@ test('a failed capture names its state, width, theme, full-page flag and page he
   } finally {
     await probe.close();
   }
-  const output = await mkdtemp(join(tmpdir(), 'valstara-contact-sheet-'));
+  const output = await mkdtemp(join(tmpdir(), 'velskins-contact-sheet-'));
   const [width] = designWidths;
   const [theme] = designThemes;
   const capture = (state, fault, fullPage, browserLog) =>
