@@ -15,7 +15,12 @@ interface Props {
 const { name, descriptor } = Astro.props;
 ---
 
-<span class="brand-lockup">
+<span
+  class:list={[
+    'brand-lockup',
+    descriptor !== undefined && 'brand-lockup--with-descriptor',
+  ]}
+>
   <span class="brand-lockup__name">{name}</span>
   <img
     class="brand-lockup__logo"
@@ -43,6 +48,13 @@ const { name, descriptor } = Astro.props;
     gap: var(--space-0);
   }
 
+  /* With the descriptor, the logo's row is 48 px, so the 56 px image runs
+     on into the file's empty clear space under the letters (about 15 px at
+     this size) and the descriptor sits there: both fit the 72 px phone bar. */
+  .brand-lockup--with-descriptor {
+    grid-template-rows: var(--space-6) auto;
+  }
+
   /* 56 px tall: the kit's file keeps clear space round the artwork, so the
      Velskins capitals stand about 15 px, as tall as those of the 20 px text
      wordmark this replaced (15 px), not the 8.6 px a 32 px file gave. */
@@ -56,7 +68,7 @@ const { name, descriptor } = Astro.props;
      nothing, so it never overflows it (as the leaderboard's rank label). */
   .brand-lockup__name {
     position: absolute;
-    inset: 0;
+    inset: var(--space-0);
     overflow: hidden;
     clip-path: inset(50%);
   }
@@ -68,17 +80,32 @@ const { name, descriptor } = Astro.props;
     font-weight: var(--weight-medium);
     line-height: var(--leading-0);
     white-space: nowrap;
-    /* Into the file's empty clear space under the letters (about 15 px at
-       this size), so logo and descriptor fit the 72 px phone bar. */
-    margin-block-start: calc(-1 * var(--space-1));
+  }
+
+  /* Below 48rem the phone bar holds the logo, Sign in, Join and the menu
+     button: at 56 px the row is 6 px too wide at 360 px, so the logo is
+     52 px (capitals about 14 px), and its row 44 px, as above. */
+  @media (width < 48rem) {
+    .brand-lockup--with-descriptor {
+      grid-template-rows: calc(var(--space-6) - var(--space-0-5)) auto;
+    }
+
+    .brand-lockup__logo {
+      block-size: calc(var(--space-7) - var(--space-0-5));
+    }
   }
 
   /* Below 22.5rem the bar holds the wordmark, Join and the menu button
      only, so the descriptor gives way, and the 56 px logo no longer fits
-     that row: it steps down to 40 px (capitals about 11 px). */
+     that row (with Sign in, it is full at 320 px): it steps down to 36 px
+     (capitals about 10 px). */
   @media (width < 22.5rem) {
+    .brand-lockup--with-descriptor {
+      grid-template-rows: auto;
+    }
+
     .brand-lockup__logo {
-      block-size: var(--space-5);
+      block-size: calc(var(--space-5) - var(--space-0-5));
     }
 
     .brand-lockup__descriptor {
