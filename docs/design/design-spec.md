@@ -100,6 +100,8 @@ Sections in this order. Each subsection gives: mock-up screen, ticket, purpose, 
 
 Three items with 1.5 px line icons: "We never ask for your Steam API key" · "Verify the exact URL: velskins.com" · "No gambling, ever." (wording per PL-OQ-12 a). Ink-800 band with Ink-600 hairlines. Stacks vertically below `sm`. Copy keys `landing.trust.*`.
 
+- **Implemented (E5-03, 2026-12-27):** `src/components/landing/trust-strip.astro`, `src/pages/index.astro` and `src/copy/landing.ts` (`trust.*`). The first item is copy rules §3's required trust-strip phrase, "We will never ask for your Steam API key."; the third is PL-OQ-12 a's wording, "No gambling, ever. No gambling sponsors, partners or features." The icons are drawn in the component with the `--stroke-icon` (1.5) stroke. The strip is a list without a heading, so it is not a `<section>` (§3.5). While the join block holds its place after the hero (E5-02 founder decision 1), the strip comes after the block; once E5-04 moves the block, it follows the hero directly.
+
 ### 4.4 How joining works — mock-up 03, ticket E5-04
 
 `id="how-joining"`. Heading "How joining works", subline about securing launch access and giveaway eligibility.
