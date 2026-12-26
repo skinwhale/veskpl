@@ -52,7 +52,7 @@ Responses use English. A legacy submission field named `language` or the retired
 | `GET /api/comparison?price=&competitor=` | — | Comparison figures (if E4-11 chooses the API form) | E4-11 |
 | `GET /unsubscribe`, `POST /api/unsubscribe` | Token | One-click unsubscribe | kept |
 | `GET|POST /partners/apply` | CSRF + Turnstile (no sign-in) | Partner application (the PL-OQ-17 fields) | E4-06 |
-| `GET /partners/signup/{token}` | Token, then Steam sign-in | Links an approved partner's Steam account, once | E4-06 |
+| `GET /partners/signup?t={token}` | Token, then Steam sign-in | Links an approved partner's Steam account, once | E4-06 |
 | `GET|POST /partners/dashboard` | Session (partner) | Partner dashboard | E4-06 |
 | `GET /giveaway/rules`, `/giveaway/rules/{version}` | — | Published rules | E5-16 |
 | `GET /rules` | — | `302` to `/giveaway/rules` with an empty body and no `Set-Cookie` | E5-16 |
