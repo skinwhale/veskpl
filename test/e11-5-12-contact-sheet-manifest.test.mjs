@@ -32,7 +32,7 @@ const labelsOf = (kind) =>
   manifest.filter((entry) => entry.kind === kind).map((entry) => entry.label);
 
 test('clipboard failure captures deny a write even where the browser permits it', async () => {
-  for (const label of ['verify-success-copy-failed', 'me-copy-failed']) {
+  for (const label of ['verify-success-copy-failed']) {
     const entry = manifest.find((candidate) => candidate.label === label);
     assert.ok(entry, label);
     const navigator = { clipboard: { writeText: async () => undefined } };
@@ -206,18 +206,17 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'verify-invalid-javascript-disabled',
   ]);
   assert.deepEqual(labelsOf('me'), [
-    'me-dashboard',
-    'me-zero',
-    'me-no-giveaway-entries',
-    'me-preferences-saved',
+    'me-signed-out',
+    'me-signed-in-no-email',
+    'me-email-pending',
+    'me-verified',
+    'me-verified-referrals-off',
+    'me-marketing-saved',
     'me-marketing-error',
-    'me-copy-failed',
-    'me-share-available',
-    'me-recovery',
-    'me-recovery-javascript-disabled',
-    'me-recovery-sent',
-    'me-recovery-check-failed',
+    'me-leave-confirm',
+    'me-leave-error',
     'me-left-waitlist',
+    'me-disqualified',
     'me-dashboard-unavailable',
   ]);
   assert.deepEqual(labelsOf('leaderboard'), [

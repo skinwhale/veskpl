@@ -58,6 +58,8 @@ async function openGiveaway(f: AgeFixture, ageThirteen: boolean) {
   const service = f.flags();
   await service.set('giveaway.open', true, 'e11-8-06-test');
   await service.set('waitlist.age_13', ageThirteen, 'e11-8-06-test');
+  // E5-14: member.dashboard defaults to off; these members use the dashboard.
+  await service.set('member.dashboard', true, 'e11-8-06-test');
   return {
     service,
     age: (on: boolean) => service.set('waitlist.age_13', on, 'e11-8-06-test'),

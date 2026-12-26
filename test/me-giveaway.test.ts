@@ -82,6 +82,8 @@ async function flagsOn(f: AgeFixture): Promise<FlagService> {
   const flags = f.flags();
   await flags.set('giveaway.open', true, 'e11-8-06-test');
   await flags.set('waitlist.age_13', true, 'e11-8-06-test');
+  // E5-14: member.dashboard defaults to off; these members use the dashboard.
+  await flags.set('member.dashboard', true, 'e11-8-06-test');
   return flags;
 }
 

@@ -51,7 +51,7 @@
 | 29 | E5-02 | Hero: launch line, countdown, calls to action and the "What you keep" card | Epic E5 — Front-end redesign, page by page | done | auto |
 | 30 | E5-06 | Comparison section | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 31 | E5-12 | FAQ | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 32 | E5-14 | Member page `/me` | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 32 | E5-14 | Member page `/me` | Epic E5 — Front-end redesign, page by page | done | auto |
 | 33 | E5-16 | Rules, legal placeholder, error, verify and unsubscribe pages | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 34 | E7-02 | Verification, reminder and welcome e-mails | Epic E7 — E-mails | done | auto |
 | 35 | E7-03 | The weekly campaign update | Epic E7 — E-mails | done | auto |

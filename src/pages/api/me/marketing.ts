@@ -18,6 +18,7 @@ import {
   type MarketingChangeOutcome,
   hasMarketingMember,
 } from '../../../server/subscriber/marketing.ts';
+import { meAnswer } from '../../../server/subscriber/me-answer.ts';
 export interface MarketingRouteDependencies {
   readonly resolveSession?: typeof resolvePageSession;
   readonly hasMember: (steamId64: string) => Promise<boolean>;
@@ -81,8 +82,10 @@ export function createMarketingRoute(
   dependencies: MarketingRouteDependencies,
 ): APIRoute {
   return async ({ clientAddress, request, cookies }) => {
+    // E5-14: a native form submission gets its 303 back to /me; JSON
+    // answers are unchanged.
     const reject = (code: Parameters<typeof errorResponse>[0]) =>
-      errorResponse(code);
+      meAnswer('marketing', request, errorResponse(code), code);
     let session;
     try {
       session = await (dependencies.resolveSession ?? resolvePageSession)(
@@ -122,33 +125,52 @@ export function createMarketingRoute(
       });
       if (outcome === 'rate_limited') return reject('rate_limited');
       if (outcome === 'affirmation_required') {
-        return jsonResponse(400, {
-          error: {
-            code: 'invalid_input',
-            message: memberStatusCopy.marketing.sixteen.required,
-          },
-        });
+        return meAnswer(
+          'marketing',
+          request,
+          jsonResponse(400, {
+            error: {
+              code: 'invalid_input',
+              message: memberStatusCopy.marketing.sixteen.required,
+            },
+          }),
+          'invalid_input',
+        );
       }
       if (outcome === 'grant_paused') {
-        return jsonResponse(503, {
-          error: {
-            code: 'unavailable',
-            message: memberStatusCopy.marketing.grantPaused,
-          },
-        });
+        return meAnswer(
+          'marketing',
+          request,
+          jsonResponse(503, {
+            error: {
+              code: 'unavailable',
+              message: memberStatusCopy.marketing.grantPaused,
+            },
+          }),
+          'unavailable',
+        );
       }
       if (outcome === 'disabled') {
-        return jsonResponse(503, {
-          error: {
-            code: 'unavailable',
-            message: memberStatusCopy.marketing.paused,
-          },
-        });
+        return meAnswer(
+          'marketing',
+          request,
+          jsonResponse(503, {
+            error: {
+              code: 'unavailable',
+              message: memberStatusCopy.marketing.paused,
+            },
+          }),
+          'unavailable',
+        );
       }
-      return jsonResponse(200, {
-        status: 'accepted',
-        message: memberStatusCopy.marketing.saved,
-      });
+      return meAnswer(
+        'marketing',
+        request,
+        jsonResponse(200, {
+          status: 'accepted',
+          message: memberStatusCopy.marketing.saved,
+        }),
+      );
     } catch (error) {
       return reject(
         error instanceof DatabaseUnavailableError ? 'unavailable' : 'internal',

@@ -58,6 +58,9 @@ test(
     await ensureAppBuild();
     const fixture = await ageFixture('E4-01-cookie-privacy');
     t.after(fixture.dispose);
+    // E5-14: member.dashboard defaults to off; this audit's /api/me routes
+    // answer with it on.
+    await fixture.flags().set('member.dashboard', true, 'e4-01-cookie-privacy');
     const app = await startAppServer({
       label: 'Session cookie audit',
       readyPath: '/privacy',

@@ -130,7 +130,9 @@ async function handleRequest(
   if (path === '/me' && (method === 'GET' || method === 'HEAD')) {
     const session = await resolveRenderSession(context.cookies);
     context.locals.memberSession =
-      session === null ? null : { csrf: session.csrf };
+      session === null
+        ? null
+        : { steamId64: session.steamId64, csrf: session.csrf };
   }
   if (
     path === '/' &&
