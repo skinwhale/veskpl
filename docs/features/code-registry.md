@@ -19,3 +19,4 @@ This transitional table records the defaults currently declared in code. The [fe
 | `comparison.enabled` | **off** | [Comparison](../modules/comparison.md) | Turn on only after verified competitor data is configured. Off shows Velskins fee targets alone |
 | `auth.steam` | on | Steam sign-in (off = sign-in paused with an honest message) | E4-01 |
 | `email.launch_announcement` | off | The launch announcement send | E7-04 |
+| `steam.profile` | off | Persona, avatar and limited-account checks | E4-03 |

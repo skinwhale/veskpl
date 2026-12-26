@@ -77,11 +77,15 @@ const emailStepPaused =
   !isVerifiedMember(member) &&
   member.status !== 'pending' &&
   !signupEnabled;
+// E4-03 decision 6 (FOUNDER-INPUT P-027): a session with no member is a
+// limited visitor waiting at the limited-account step.
 const state =
   member === null
-    ? enabled('auth.steam')
-      ? 'signed-out'
-      : 'sign-in-paused'
+    ? session !== null
+      ? 'steam-limited'
+      : enabled('auth.steam')
+        ? 'signed-out'
+        : 'sign-in-paused'
     : isVerifiedMember(member)
       ? 'verified'
       : member.status === 'pending'
@@ -90,10 +94,14 @@ const state =
           ? 'email-paused'
           : 'signed-in-no-email';
 const redirectError = Astro.url.searchParams.get('join');
+// E4-03 decision 7: an account with no Steam Community profile comes back
+// signed out, with decision 1's message.
 const error =
-  redirectError !== null && Object.hasOwn(joinCopy.error, redirectError)
-    ? joinCopy.error[redirectError as keyof typeof joinCopy.error]
-    : undefined;
+  redirectError === 'steam-no-profile' && state === 'signed-out'
+    ? joinCopy.steamProfile.noProfile
+    : redirectError !== null && Object.hasOwn(joinCopy.error, redirectError)
+      ? joinCopy.error[redirectError as keyof typeof joinCopy.error]
+      : undefined;
 // E4-05: the typed code and its prefill show only signed out, with signup
 // and referral on; the member's own link only in the Verified state.
 const prefill =

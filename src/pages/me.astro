@@ -26,6 +26,8 @@ import {
   memberPageState,
 } from '../server/referral/status-presentation.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
+import { steamDisplay } from '../server/steam/profile.ts';
+import { z } from 'zod';
 
 // The member page (E5-14, design spec §5). Server-rendered, no island and no
 // script: every action is a native form that posts with the session's CSRF
@@ -102,20 +104,59 @@ const inboxPill: {
             body: inboxCopy.noneBody,
           };
 
+// E4-03: the member's Steam profile (design spec §5). With `steam.profile`
+// off the page shows "Signed in", and a member already marked limited keeps
+// the "Not eligible for giveaways" notice without the re-check (decision 14).
+const profileEnabled =
+  member !== null && (await flags.isEnabled('steam.profile'));
+const steam = await steamDisplay(getSessionDatabase(), member, profileEnabled);
+const steamLimited =
+  member?.steam_limited === true &&
+  !confirmingLeave &&
+  (state === 'signed-in-no-email' ||
+    state === 'email-pending' ||
+    state === 'verified');
+// The re-check's outcome, from its native 303 (decision 8).
+const steamOutcome = z
+  .enum(['lifted', 'limited', 'failed', 'cooldown'])
+  .safeParse(Astro.url.searchParams.get('steam')).data;
+const steamNotice: { tone: 'success' | 'error'; message: string } | null =
+  member === null || confirmingLeave || steamOutcome === undefined
+    ? null
+    : steamOutcome === 'lifted'
+      ? member.steam_limited === false
+        ? { tone: 'success', message: memberStatusCopy.steam.lifted }
+        : null
+      : member.steam_limited !== true
+        ? null
+        : {
+            tone: 'error',
+            message:
+              steamOutcome === 'limited'
+                ? memberStatusCopy.steam.stillLimited
+                : steamOutcome === 'failed'
+                  ? memberStatusCopy.steam.failed
+                  : memberStatusCopy.steam.cooldown,
+          };
+
 const notice: { tone: 'success' | 'error'; message: string } | null =
-  query.marketing === 'saved' && verified !== null
-    ? { tone: 'success', message: memberStatusCopy.marketing.saved }
-    : query.marketing === 'error' && verified !== null
-      ? { tone: 'error', message: memberStatusCopy.marketing.error }
-      : query.leave === 'error' && verified !== null
-        ? { tone: 'error', message: memberStatusCopy.leave.error }
-        : null;
+  steamNotice !== null
+    ? steamNotice
+    : query.marketing === 'saved' && verified !== null
+      ? { tone: 'success', message: memberStatusCopy.marketing.saved }
+      : query.marketing === 'error' && verified !== null
+        ? { tone: 'error', message: memberStatusCopy.marketing.error }
+        : query.leave === 'error' && verified !== null
+          ? { tone: 'error', message: memberStatusCopy.leave.error }
+          : null;
 
 // The page's heading is the session's: "Signed in" where E4-03 puts the
 // persona, or "Signed out". A state that replaces the member's details
 // (leaving, left, disqualified, unavailable) is the card's second heading.
 const heading =
-  state === 'signed-out' ? securityCopy.signedOut : securityCopy.signedIn;
+  state === 'signed-out'
+    ? securityCopy.signedOut
+    : (steam.persona ?? securityCopy.signedIn);
 const step: {
   readonly heading: string;
   readonly line: string;
@@ -184,7 +225,20 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
               ]}
               aria-hidden="true"
             >
-              <Icon name="person" size="md" />
+              {
+                steam.avatarPath !== null && step === null ? (
+                  <img
+                    class="me-avatar"
+                    src={steam.avatarPath}
+                    alt=""
+                    width="48"
+                    height="48"
+                    data-steam-avatar
+                  />
+                ) : (
+                  <Icon name="person" size="md" />
+                )
+              }
             </span>
             <h1 id="me-title">{heading}</h1>
           </div>
@@ -234,6 +288,34 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                   {memberStatusCopy.leave.cancel}
                 </Button>
               </form>
+            )
+          }
+          {
+            steamLimited && (
+              <section
+                class="me-block"
+                aria-labelledby="me-steam-title"
+                data-me-steam={profileEnabled ? 'limited' : 'limited-paused'}
+              >
+                <h2 id="me-steam-title">{memberStatusCopy.steam.heading}</h2>
+                <p>{memberStatusCopy.steam.body}</p>
+                <TextLink href={memberStatusCopy.steam.instructionsUrl} arrow>
+                  {memberStatusCopy.steam.instructions}
+                </TextLink>
+                {profileEnabled && session !== null && (
+                  <form
+                    action="/api/me/steam-recheck"
+                    method="post"
+                    data-me-steam-recheck
+                  >
+                    <p>{memberStatusCopy.steam.recheckBody}</p>
+                    <input type="hidden" name="csrf" value={session.csrf} />
+                    <Button type="submit" variant="secondary">
+                      {memberStatusCopy.steam.recheck}
+                    </Button>
+                  </form>
+                )}
+              </section>
             )
           }
           {
@@ -450,6 +532,13 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
     block-size: var(--space-6);
     color: var(--bone-50);
     background-color: var(--bone-50-alpha-16);
+    border-radius: var(--radius-control);
+  }
+
+  /* E4-03: the member's Steam avatar fills the tile. */
+  .me-avatar {
+    inline-size: 100%;
+    block-size: 100%;
     border-radius: var(--radius-control);
   }
 

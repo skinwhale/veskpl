@@ -137,6 +137,8 @@ export const flagAnalysis = Object.freeze({
     "not read by any page; the maintenance worker's weekly update only (the founder note, E11.8-03)",
   'email.launch_announcement':
     'not read by any page; the launch announcement send command only, which refuses while the flag is off (E7-04)',
+  'steam.profile':
+    "not a landing variant: the Steam callback reads it (the joining gate and the sign-in refresh), the header and /me show the persona and avatar, /me the re-check, /images/avatar serves the avatar; the join block's limited and no-profile states are captured with it on (E4-03)",
 });
 
 const on = (value) => (value ? 'on' : 'off');
@@ -432,7 +434,7 @@ function landingEntries() {
 }
 
 function joinEntries() {
-  return [
+  const states = [
     'signed-out',
     'signed-in-no-email',
     'email-sent',
@@ -491,6 +493,41 @@ function joinEntries() {
       }
     },
   }));
+  // E4-03 decision 8: the joining gate's two states, after E4-02's five.
+  const steam = {
+    kind: 'join',
+    covers: '/',
+    flags: {
+      'auth.steam': true,
+      'signup.enabled': true,
+      'giveaway.open': true,
+      'steam.profile': true,
+    },
+  };
+  return [
+    ...states,
+    {
+      ...steam,
+      label: 'join-steam-no-profile',
+      path: '/?join=steam-no-profile',
+      run: waitFor('#join velskins-join-block[data-join-state="signed-out"]'),
+    },
+    {
+      ...steam,
+      label: 'join-steam-limited',
+      path: '/?join=steam-limited',
+      document: async (context) =>
+        textOf(
+          await context.get(
+            '/?join=steam-limited',
+            context.joinCookies.limited,
+          ),
+        ),
+      run: waitFor(
+        '#join velskins-join-block[data-join-state="steam-limited"]',
+      ),
+    },
+  ];
 }
 
 function dockEntries() {
@@ -645,6 +682,32 @@ function memberEntries() {
     me('me-dashboard-unavailable', 'verified', {
       state: 'unavailable',
       flags: { 'member.dashboard': false },
+    }),
+    // E4-03 decision 8: the limited member's notice and the re-check's
+    // outcomes, each with `steam.profile` on.
+    me('me-steam-limited', 'limited', {
+      state: 'verified',
+      flags: { 'steam.profile': true },
+    }),
+    me('me-steam-recheck-lifted', 'lifted', {
+      state: 'verified',
+      path: '/me?steam=lifted',
+      flags: { 'steam.profile': true },
+    }),
+    me('me-steam-recheck-still-limited', 'limited', {
+      state: 'verified',
+      path: '/me?steam=limited',
+      flags: { 'steam.profile': true },
+    }),
+    me('me-steam-recheck-failed', 'limited', {
+      state: 'verified',
+      path: '/me?steam=failed',
+      flags: { 'steam.profile': true },
+    }),
+    me('me-steam-recheck-cooldown', 'limited', {
+      state: 'verified',
+      path: '/me?steam=cooldown',
+      flags: { 'steam.profile': true },
     }),
   ];
 }
@@ -1181,6 +1244,8 @@ async function seed(database, fixtureUrl) {
   const joinSteamIds = {
     signedIn: '76561198000402011',
     verified: '76561198000402012',
+    // E4-03: a limited visitor's session, with no member (decision 6).
+    limited: '76561198000402013',
   };
   await database.query(
     `INSERT INTO subscriber (id, steam_id64, status, admission_age_policy) VALUES ($1, $2, 'signed_in', NULL)`,
@@ -1199,6 +1264,9 @@ async function seed(database, fixtureUrl) {
     verified: '76561198000402023',
     left: '76561198000402024',
     disqualified: '76561198000402025',
+    // E4-03: a member who joined limited, and one whose re-check lifted it.
+    limited: '76561198000402026',
+    lifted: '76561198000402027',
   };
   await database.query(
     `INSERT INTO subscriber (id, steam_id64, status) VALUES ($1, $2, 'signed_in')`,
@@ -1218,6 +1286,16 @@ async function seed(database, fixtureUrl) {
     `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at, unsubscribed_at, referral_code)
     VALUES ($1, $2, 'unsubscribed', 'sheet-me-left@example.test', 'sheet-me-left@example.test', 'example.test', $3, $3, 'MELFT2345678')`,
     [randomUUID(), meSteamIds.left, new Date('2026-10-02T12:00:00Z')],
+  );
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at, referral_code, steam_limited, steam_limited_ack_at, steam_checked_at)
+    VALUES ($1, $2, 'verified', 'sheet-me-limited@example.test', 'sheet-me-limited@example.test', 'example.test', $3, 'MELMT2345678', true, $3, $3)`,
+    [randomUUID(), meSteamIds.limited, new Date('2026-10-02T10:00:00Z')],
+  );
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain, verified_at, referral_code, steam_limited, steam_limited_ack_at, steam_checked_at, steam_rechecked_at)
+    VALUES ($1, $2, 'verified', 'sheet-me-lifted@example.test', 'sheet-me-lifted@example.test', 'example.test', $3, 'MELFD2345678', false, $3, $3, $3)`,
+    [randomUUID(), meSteamIds.lifted, new Date('2026-10-02T10:00:00Z')],
   );
   // A disqualification always carries a recorded human actor: the upheld
   // fraud flag's reviewer.

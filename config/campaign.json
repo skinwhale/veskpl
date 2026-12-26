@@ -58,14 +58,14 @@
   "leaderboard": { "publicRows": 10, "snapshotMinutes": 15 },
   "partners": { "commissionBps": 2000, "replyWithinDays": 7 },
   "session": { "maxAgeDays": 30, "idleDays": 14 },
-  "steam": { "profileRefreshHours": 24 },
+  "steam": { "profileRefreshHours": 24, "recheckCooldownMinutes": 10 },
   "verification": { "tokenHours": 168 },
   "email": {
     "fromName": "Velskins",
     "transactionalDomain": "mail.velskins.com",
     "broadcastDomain": "news.velskins.com"
   },
-  "contact": { "email": null },
+  "contact": { "email": "support@velskins.com" },
   "social": {
     "x": null,
     "discord": null,

@@ -2,6 +2,8 @@
 import { getCampaignSettings } from '../server/settings/index.ts';
 import { normalPagePath } from '../server/http/page-path.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
+import { getSessionDatabase } from '../server/session/runtime.ts';
+import { sessionSteamDisplay } from '../server/steam/profile.ts';
 import BrandLockup from '../components/brand-lockup.astro';
 import Button from '../components/button.astro';
 import Container from '../components/container.astro';
@@ -49,6 +51,19 @@ const signedIn =
 const steamSignIn =
   Astro.isPrerendered || (await getFlagService().isEnabled('auth.steam'));
 const account = signedIn ? 'signed-in' : steamSignIn ? 'sign-in' : null;
+// E4-03: the member's Steam persona and avatar in place of "Signed in"
+// while `steam.profile` is on and a persona is stored (design spec §4.1).
+const accountSession =
+  Astro.locals.landingSession ?? Astro.locals.memberSession ?? null;
+const steam =
+  accountSession === null
+    ? { persona: null, avatarPath: null }
+    : await sessionSteamDisplay(
+        getSessionDatabase(),
+        getFlagService(),
+        accountSession.steamId64,
+      );
+const accountLabel = steam.persona ?? layoutCopy.signedInLabel;
 
 // A navigation link shows only once its target exists (item 4).
 const existingTargets: readonly NavTarget[] = layoutCopy.existingNavTargets;
@@ -206,7 +221,21 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
                   size="h44"
                   href="/me"
                 >
-                  {layoutCopy.signedInLabel}
+                  <>
+                    {steam.avatarPath !== null && (
+                      <img
+                        class="site-avatar"
+                        src={steam.avatarPath}
+                        alt=""
+                        width="24"
+                        height="24"
+                        data-steam-avatar
+                      />
+                    )}
+                    <span class="site-persona" data-steam-persona>
+                      {accountLabel}
+                    </span>
+                  </>
                 </Button>
               )
             }
@@ -309,7 +338,18 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
               {
                 account === 'signed-in' && (
                   <Button variant="secondary" size="h44" href="/me">
-                    {layoutCopy.signedInLabel}
+                    <>
+                      {steam.avatarPath !== null && (
+                        <img
+                          class="site-avatar"
+                          src={steam.avatarPath}
+                          alt=""
+                          width="24"
+                          height="24"
+                        />
+                      )}
+                      <span class="site-persona">{accountLabel}</span>
+                    </>
                   </Button>
                 )
               }
@@ -638,6 +678,22 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
     justify-items: end;
     gap: var(--space-0-5);
     margin-inline-start: auto;
+  }
+
+  /* E4-03: the Steam avatar beside the persona in the account button. */
+  .site-avatar {
+    flex: none;
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+    margin-inline-end: var(--space-1);
+    border-radius: var(--radius-pill);
+  }
+
+  .site-persona {
+    overflow: hidden;
+    max-inline-size: calc(var(--space-10) * 2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .site-header__buttons {

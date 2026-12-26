@@ -209,6 +209,7 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       migrationName,
       '0087-referral-edge-write-once.sql',
       '0088-launch-announcement-lapse-alert.sql',
+      '0089-steam-profile.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -490,6 +491,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0086-steam-membership.sql',
       '0087-referral-edge-write-once.sql',
       '0088-launch-announcement-lapse-alert.sql',
+      '0089-steam-profile.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -583,6 +585,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0086-steam-membership.sql',
         '0087-referral-edge-write-once.sql',
         '0088-launch-announcement-lapse-alert.sql',
+        '0089-steam-profile.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -630,6 +633,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'rate_limit_bucket',
         'referral_code',
         'referral_edge',
+        'steam_avatar',
         'steam_openid_outage',
         'subscriber',
         'suppression',
@@ -739,7 +743,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 88);
+        assert.equal(appliedCount, 89);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -831,6 +835,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0086-steam-membership.sql',
             '0087-referral-edge-write-once.sql',
             '0088-launch-announcement-lapse-alert.sql',
+            '0089-steam-profile.sql',
           ],
         );
       } finally {

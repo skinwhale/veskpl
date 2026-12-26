@@ -77,6 +77,9 @@ const wordmarkName = 'Velskins CS2 P2P marketplace';
 let app;
 let contactApp;
 let contactRoot;
+// E4-03 ships `contact.email`, so every check with the address unset runs
+// against a test copy whose `contact.email` is null.
+let emptyContactRoot;
 let contactOrigin;
 let browser;
 let browserOrigin;
@@ -168,29 +171,40 @@ before(async () => {
     RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
     TURNSTILE_SECRET_KEY: 'layout-rendered-page-turnstile-secret',
   });
-  app = await startAppServer({ label: 'Layout rendered-page test', env });
-  contactRoot = await mkdtemp(join(tmpdir(), 'velskins-layout-contact-'));
   const { stdout } = await execFileAsync(
     'git',
     ['ls-files', '-z', '--', ...inputPaths],
     { cwd: projectRoot },
   );
-  for (const path of stdout.split('\0').filter(Boolean)) {
-    const target = join(contactRoot, path);
-    await mkdir(dirname(target), { recursive: true });
-    await copyFile(join(projectRoot, path), target);
-  }
-  await symlink(
-    join(projectRoot, 'node_modules'),
-    join(contactRoot, 'node_modules'),
-  );
-  const configPath = join(contactRoot, 'config/campaign.json');
-  const campaign = JSON.parse(await readFile(configPath, 'utf8'));
-  campaign.contact.email = contactEmail;
-  await writeFile(configPath, JSON.stringify(campaign));
-  await execFileAsync('npm', ['run', 'build'], {
-    cwd: contactRoot,
-    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
+  // A built copy of the app whose config/campaign.json names `email`.
+  const rootWithContactEmail = async (email) => {
+    const root = await mkdtemp(join(tmpdir(), 'velskins-layout-contact-'));
+    for (const path of stdout.split('\0').filter(Boolean)) {
+      const target = join(root, path);
+      await mkdir(dirname(target), { recursive: true });
+      await copyFile(join(projectRoot, path), target);
+    }
+    await symlink(
+      join(projectRoot, 'node_modules'),
+      join(root, 'node_modules'),
+    );
+    const configPath = join(root, 'config/campaign.json');
+    const campaign = JSON.parse(await readFile(configPath, 'utf8'));
+    campaign.contact.email = email;
+    await writeFile(configPath, JSON.stringify(campaign));
+    await execFileAsync('npm', ['run', 'build'], {
+      cwd: root,
+      env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
+    });
+    return root;
+  };
+  // One build at a time: the copies share node_modules and its caches.
+  emptyContactRoot = await rootWithContactEmail(null);
+  contactRoot = await rootWithContactEmail(contactEmail);
+  app = await startAppServer({
+    label: 'Layout rendered-page test',
+    cwd: emptyContactRoot,
+    env,
   });
   contactApp = await startAppServer({
     label: 'Layout configured Contact test',
@@ -221,6 +235,8 @@ after(async () => {
   }
   await Promise.all([app?.stop(), contactApp?.stop()]);
   if (contactRoot) await rm(contactRoot, { recursive: true, force: true });
+  if (emptyContactRoot)
+    await rm(emptyContactRoot, { recursive: true, force: true });
 });
 
 test('the shell exposes one main landmark and a skip link as the first focusable element', async () => {
@@ -268,6 +284,7 @@ test('the shell exposes one main landmark and a skip link as the first focusable
 
 test('the landing page ships only the JoinBlock and Comparison islands', async () => {
   const { body } = await renderLanding({
+    root: emptyContactRoot,
     signedIn: true,
     flags: [{ key: 'signup.enabled', enabled: true }],
   });
@@ -625,6 +642,7 @@ async function clickFaq(page, surface) {
 
 test('signed out, landing section clicks preserve the referral query and signed field', async (t) => {
   const { body } = await renderLanding({
+    root: emptyContactRoot,
     flags: [{ key: 'referral.enabled', enabled: true }],
     paths: [referralLandingPath],
   });
@@ -675,6 +693,7 @@ test('signed out, landing section clicks preserve the referral query and signed 
 test('signed in, landing section clicks preserve the referral query and typed email', async (t) => {
   const address = 'guest@example.com';
   const { body } = await renderLanding({
+    root: emptyContactRoot,
     signedIn: true,
     flags: [{ key: 'signup.enabled', enabled: true }],
     paths: [referralLandingPath],

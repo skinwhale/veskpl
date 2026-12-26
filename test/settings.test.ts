@@ -63,7 +63,7 @@ const defaults = {
   leaderboard: { publicRows: 10, snapshotMinutes: 15 },
   partners: { commissionBps: 2000, replyWithinDays: 7 },
   session: { maxAgeDays: 30, idleDays: 14 },
-  steam: { profileRefreshHours: 24 },
+  steam: { profileRefreshHours: 24, recheckCooldownMinutes: 10 },
   verification: { tokenHours: 168 },
   email: {
     fromName: 'Velskins',
@@ -112,11 +112,6 @@ function documentedDefaults(registry: string): Map<string, unknown> {
         false,
         `duplicate registry setting ${key}`,
       );
-      // E4-03 sets the founder-approved contact address in campaign.json.
-      if (key === 'contact.email') {
-        entries.set(key, null);
-        continue;
-      }
       if (value === 'empty') {
         entries.set(key, type.startsWith('list of ') ? [] : null);
         continue;

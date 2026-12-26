@@ -50,6 +50,13 @@ const subscriberPolicyCategory = {
   disqualified_by_flag_id: 'Fraud review decisions',
   created_at: 'Waitlist status',
   updated_at: 'Waitlist status',
+  steam_persona: 'Steam profile',
+  steam_avatar_ref: 'Steam profile',
+  steam_bans: 'Steam profile',
+  steam_limited: 'Steam profile',
+  steam_limited_ack_at: 'Steam profile',
+  steam_checked_at: 'Steam profile',
+  steam_rechecked_at: 'Steam profile',
 };
 
 // Every column in these subject-linked tables has an explicit policy row.

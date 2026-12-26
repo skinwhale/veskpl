@@ -27,6 +27,9 @@ export const campaignFlagRegistry = Object.freeze({
   'comparison.enabled': false,
   'auth.steam': true,
   'email.launch_announcement': false,
+  // E4-03: persona, avatar and the limited-account check. Off, sign-in and
+  // joining are exactly as E4-02 left them (docs/features/README.md).
+  'steam.profile': false,
 } as const);
 
 export type FlagKey = keyof typeof campaignFlagRegistry;

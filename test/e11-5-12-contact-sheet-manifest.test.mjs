@@ -167,6 +167,8 @@ test('all five JoinBlock states, and every sticky-bar state at the widths the ba
     'join-email-sent',
     'join-verified',
     'join-error',
+    'join-steam-no-profile',
+    'join-steam-limited',
   ]);
   for (const entry of manifest.filter((item) => item.kind === 'join'))
     assert.equal(entry.widths, undefined, `${entry.label} at every width`);
@@ -219,6 +221,11 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'me-left-waitlist',
     'me-disqualified',
     'me-dashboard-unavailable',
+    'me-steam-limited',
+    'me-steam-recheck-lifted',
+    'me-steam-recheck-still-limited',
+    'me-steam-recheck-failed',
+    'me-steam-recheck-cooldown',
   ]);
   assert.deepEqual(labelsOf('leaderboard'), [
     'leaderboard-ten-rows',
