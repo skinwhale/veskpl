@@ -1,8 +1,8 @@
 // E11.7-15: the partner programme's local seed script, run as its command in
 // CI against a scratch database (the ticket's Tests line). It asserts that the
 // seed writes every partner type and status, member and partner referrals
-// with voids, the ladder's stages and the welcome discounts, all consistent
-// with the rules the services enforce; that every link it prints opens its
+// with voids, all consistent with the rules the services enforce;
+// that every link it prints opens its
 // own state; and that it refuses a database it has seeded, a database on
 // another machine and a production environment.
 import assert from 'node:assert/strict';
@@ -167,7 +167,14 @@ test('the seed writes member referrals by link and code, with pending and voided
   );
   assert.ok(partner.some((edge) => edge.attribution_method === 'retroactive'));
   assert.ok(partner.some((edge) => edge.attribution_method === 'link'));
-  assert.ok(partner.some((edge) => edge.voided));
+  assert.ok(
+    partner.some((edge) => edge.attribution_method === 'code'),
+    'partner code',
+  );
+  assert.ok(
+    partner.some((edge) => edge.state === 'confirmed' && edge.voided),
+    'partner voided',
+  );
   assert.ok(partner.some((edge) => edge.state === 'attributed'));
   // A confirmed edge's friend is verified, and a pending one's is not.
   for (const edge of edges)
@@ -348,7 +355,7 @@ test('the seed refuses a database on another machine and a production environmen
   // An unroutable host would hang a connection attempt; the refusal is
   // immediate because the check runs first.
   await assert.rejects(
-    runSeed('postgresql://velskins_app:secret@db.example.com:5432/valstara'),
+    runSeed('postgresql://db.example.com:5432/velskins_waitlist'),
     (error: unknown) => {
       const failure = error as { code?: number; stderr?: string };
       assert.equal(failure.code, 1);
