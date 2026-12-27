@@ -79,7 +79,7 @@
 | 57 | E5-11 | How trading works at launch | Epic E5 — Front-end redesign, page by page | done | auto |
 | 58 | E5-13 | Closing call to action | Epic E5 — Front-end redesign, page by page | done | auto |
 | 59 | E5-15 | Partner pages: information, application and dashboard | Epic E5 — Front-end redesign, page by page | done | auto |
-| 60 | E6-02 | The partners and attributions export | Epic E6 — Export contract | todo | auto |
+| 60 | E6-02 | The partners and attributions export | Epic E6 — Export contract | done | auto |
 | 61 | E6-03 | Export run procedure and the freeze at launch | Epic E6 — Export contract | todo | manual |
 | 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | todo | auto |
 | 63 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | todo | auto |
