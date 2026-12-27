@@ -229,8 +229,11 @@ export interface PartnerReviewService {
   note(id: string, text: unknown, actor: string): Promise<PartnerCommandResult>;
 }
 
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+export const partnerIdInput = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu,
+  );
 const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/u;
 // eslint-disable-next-line no-control-regex -- refusing control characters is the point
 const lineControlCharacter = /[\u0000-\u001f\u007f]/u;
@@ -239,7 +242,7 @@ const lineControlCharacter = /[\u0000-\u001f\u007f]/u;
 const notesControlCharacter = /[\u0000-\u0008\u000b-\u001f\u007f]/u;
 
 function assertPartnerId(id: string): void {
-  if (!uuidPattern.test(id)) {
+  if (!partnerIdInput.safeParse(id).success) {
     throw new PartnerReviewInputError('partnerId');
   }
 }

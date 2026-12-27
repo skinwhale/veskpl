@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
+import { adminCopy } from '../src/copy/admin.ts';
 import { createPartnerRepository } from '../src/server/db/partner.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { createPartnerCommandHandler } from '../src/server/partner/review-http.ts';
@@ -15,6 +16,25 @@ import {
 
 const clock = () => new Date('2026-12-27T10:00:00Z');
 const actor = 'founder:test';
+
+test('the code command rejects a malformed route ID before calling the service', async (t) => {
+  const { review } = await setup(t);
+  const changeCode = t.mock.method(review, 'changeCode');
+  const handler = createPartnerCommandHandler(review, 'code');
+  const refused = await handler({
+    actor,
+    id: 'not-a-uuid',
+    request: new Request('https://velskins.example', {
+      method: 'POST',
+      body: JSON.stringify({ code: 'XYZ234' }),
+    }),
+  });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(await refused.json(), {
+    error: { code: 'invalid_input', message: adminCopy.partnerInput.partnerId },
+  });
+  assert.equal(changeCode.mock.callCount(), 0);
+});
 
 async function setup(t: TestContext) {
   const f = await createPartnerFixture('E4-06-code-admin');

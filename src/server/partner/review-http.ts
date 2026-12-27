@@ -4,6 +4,7 @@ import { adminCopy } from '../../copy/admin.ts';
 import { DatabaseUnavailableError } from '../db/errors.ts';
 
 import {
+  partnerIdInput,
   PartnerReviewInputError,
   PartnerReviewRefusedError,
   type PartnerCommandResult,
@@ -260,6 +261,9 @@ export function createPartnerCommandHandler(
   return async ({ actor, id, request }) => {
     if (id === undefined) {
       return errorResponse('invalid_input', adminCopy.partnerNotFound);
+    }
+    if (command === 'code' && !partnerIdInput.safeParse(id).success) {
+      return failure(new PartnerReviewInputError('partnerId'));
     }
     let parsed: unknown;
     try {
