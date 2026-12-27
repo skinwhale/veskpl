@@ -64,7 +64,7 @@
 | 42 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | done | auto |
 | 43 | E3-03 | Logo mark, favicon and touch icon | Epic E3 — Brand foundation | done | auto |
 | 44 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | done | auto |
-| 45 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | todo | auto |
+| 45 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | done | auto |
 | 46 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | todo | manual |
 | 47 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | todo | manual |
 | 48 | E4-09 | Giveaway 1 rules, draw and winner | Epic E4 — Content and flows | todo | manual |
