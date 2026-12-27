@@ -12,7 +12,7 @@ Drain the previous release's queued partner form intake before migrating. Migrat
 
 Approval requires a founder-chosen kind (`creator`, `community` or `vendor`) and code. Codes follow the main platform's format and blocklist and are unique regardless of case. Review mail goes only to confirmed addresses. The founder can replace a code from approval onward, while its registry row still has an owner. Replacement retires the old code permanently, preserves every existing attribution and writes `partner.code_changed`. The new code is registered inactive and uses the same activation path as the original.
 
-The review CSV preserves its columns, order and paging. It includes unpurged contracted partners with a verified linked member and a confirmed, unsuppressed application inbox. E-mail columns come from the application inbox and counts come from the linked member. New applications leave FULL_NAME empty (FOUNDER-INPUT P-032).
+The review CSV preserves its columns, order and paging. It includes unpurged contracted partners with a verified linked member and a confirmed, unsuppressed application inbox. E-mail and marketing consent columns come from the application inbox. Counts come from the linked member. New applications leave FULL_NAME empty (FOUNDER-INPUT P-032).
 
 ## Steam linking and dashboard
 

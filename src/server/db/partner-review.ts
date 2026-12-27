@@ -452,7 +452,7 @@ const contractedPartnerColumns = `
     WHERE e.referrer_id = linked.id
       AND e.state = 'attributed' AND e.voided_at IS NULL
   )::int AS pending_referrals,
-  linked.marketing_consent_at IS NOT NULL AS marketing_consent`;
+  s.marketing_consent_at IS NOT NULL AS marketing_consent`;
 
 /**
  * One repeatable-read, read-only snapshot of the partners export, counted
