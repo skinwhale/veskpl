@@ -34,6 +34,8 @@ Members' SteamID64s, Steam personas, verified e-mail addresses and consent recor
 
 Logs are structured JSON with a `request_id`. **Redacted:** session, verification, partner and OpenID tokens; `openid.sig` and `openid.assoc_handle`; secrets and API keys (including the Steam Web API key); signatures; full IP addresses; e-mail addresses. SteamID64s are logged only where an admin action needs them, never in request logs.
 
+**Reverse-proxy logs.** The production Caddy (`infra/compose/Caddyfile`) writes every log line through one filtered default logger (`http.log.error` records each failed request; any access log would go through it too), for every site block and every path, including when the upstream fails. A line never carries a request's query string (the path is kept, so a token on `/verify`, `/dsr`, `/unsubscribe`, `/giveaway/award` or `/partners/signup` never reaches a log), the peer or client address (`remote_ip`, `remote_port`, `client_ip`), or any request header, among them `Cf-Connecting-Ip`, `X-Forwarded-For` and a `Referer` that can repeat a token URL. `test/caddy-log-redaction.test.mjs` runs the pinned image with that Caddyfile against a dead upstream and finds none of them (E10-08).
+
 ## 4. Personal data inventory
 
 | Data | Why | Kept |
