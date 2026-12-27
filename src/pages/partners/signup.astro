@@ -1,6 +1,7 @@
 ---
 import Button from '../../components/button.astro';
 import { partnersCopy } from '../../copy/partners.ts';
+import { VERIFY_EXACT_URL } from '../../copy/security.ts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TaskCard from '../../layouts/task-card.astro';
 import { getFlagService } from '../../server/flags/app-service.ts';
@@ -51,6 +52,7 @@ const link =
           <p>{copy.limitedAccount}</p>
           <div class="task-card__actions">
             <Button type="submit">{copy.signIn}</Button>
+            <p>{VERIFY_EXACT_URL}</p>
           </div>
         </form>
       )

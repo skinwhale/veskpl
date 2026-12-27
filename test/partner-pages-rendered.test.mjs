@@ -446,6 +446,42 @@ test('an incomplete application returns the form with typed values, with no Java
   assert.match(await invalid.text(), /data-task-state="link-invalid"/u);
 });
 
+test('the partner signup and signed-out dashboard show the exact URL beside their Steam buttons', async () => {
+  const pool = createPool(appUrl);
+  const member = await verifiedMember(pool, new Date()).finally(() =>
+    pool.close(),
+  );
+  const { signupPath } = await seedPartnerDashboard(
+    database,
+    member.id,
+    appUrl,
+    'STARTURL234',
+    { issueSignup: true, contactMethod: 'discord' },
+  );
+
+  const steamForm = async (path) => {
+    const page = await get(path);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    const form = html.match(
+      /<main\b[^>]*>[\s\S]*?(<form\b[^>]*>[\s\S]*?<\/form>)/u,
+    )?.[1];
+    assert.ok(form);
+    assert.match(form, /<button\b[^>]*type="submit"/u);
+    return form;
+  };
+  const signup = await steamForm(signupPath);
+  const dashboard = await steamForm('/partners/dashboard');
+  assert.match(dashboard, /action="\/auth\/steam\/start"/u);
+  assert.deepEqual(
+    [signup, dashboard].map((form) =>
+      visibleText(form).includes('Verify the exact URL: velskins.com'),
+    ),
+    [true, true],
+    'exact URL copy in the signup and signed-out dashboard forms',
+  );
+});
+
 test('the dashboard shows the linked partner’s data and protects its settings and board', async () => {
   const address = 'rendereddashboard@gmail.com';
   const referredEmail = 'dashboard-referred@example.test';

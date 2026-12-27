@@ -4,6 +4,7 @@ import Field from '../../components/field.astro';
 import Icon from '../../components/icon.astro';
 import Input from '../../components/input.astro';
 import { partnerDashboardCopy as copy } from '../../copy/partner-dashboard.ts';
+import { VERIFY_EXACT_URL } from '../../copy/security.ts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import TaskCard from '../../layouts/task-card.astro';
 import TaskNotice from '../../layouts/task-notice.astro';
@@ -325,6 +326,7 @@ Astro.response.status =
         >
           <div class="task-card__actions">
             <Button type="submit">{copy.signIn}</Button>
+            <p>{VERIFY_EXACT_URL}</p>
           </div>
         </form>
       )
