@@ -30,7 +30,7 @@ Historical `partner_dashboard` rows are reached only by the shared purge, export
 
 The auto-invite still requires a verified member at the referral threshold, marketing consent and an unsuppressed address. It excludes a member already linked to any partner or whose confirmed address is held by an unpurged, separately confirmed e-mail application. Unconfirmed applications and unlinked applications using another contact method do not exclude the member.
 
-The welcome and first-signup mail link to `/partners/dashboard` and tell the recipient to sign in with Steam. A welcome resolves the live code through the partner in its send-once key and checks that the queued recipient still owns it. Dispatch leaves welcomes queued while `partners.enabled` is off and resumes them when it is on. Historical welcome token references are ignored.
+The welcome and first-signup mail link to `/partners/dashboard` and tell the recipient to sign in with Steam. A welcome resolves the live code through the partner in its send-once key and checks that the queued recipient still owns it. Dispatch leaves welcomes queued while `partners.enabled` is off. A pause before dispatch commits a reservation leaves the welcome eligible for a fresh submission on resumption. An earlier submission with an uncertain outcome still follows the e-mail replay window. Historical welcome token references are ignored.
 
 Optional mail uses the linked, verified Steam member's confirmed address. The linked member is the subject of counts and unsubscribe tokens. Marketing consent is neither required nor read for this mail. The digest and announcements link to the dashboard. Their opt-out turns off only that partner's optional mail. Suppression is checked again at dispatch.
 

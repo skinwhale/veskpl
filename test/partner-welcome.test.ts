@@ -12,6 +12,8 @@ import { partnerDashboardCopy } from '../src/copy/partner-dashboard.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { createPartnerWelcomeRepository } from '../src/server/db/partner-welcome.ts';
+import type { DatabasePool } from '../src/server/db/pool.ts';
+import { withTransaction } from '../src/server/db/transaction.ts';
 import {
   createEmailService,
   type EmailProvider,
@@ -71,18 +73,24 @@ function emailService(
       ),
   }),
   expectedDispatchError?: string,
+  options: {
+    database?: DatabasePool;
+    clock?: () => Date;
+    safeReplayMilliseconds?: number;
+  } = {},
 ) {
   const provider: EmailProvider = {
     id: 'resend',
     sendingDomain: transactionalDomain,
+    safeReplayMilliseconds: options.safeReplayMilliseconds,
     capabilities: { broadcast: false, contactSync: false, dailyFreeCap: 100 },
     async send({ message }) {
       sent.push(message);
       return { providerMessageId: randomUUID() };
     },
   };
-  return createEmailService(fixture.app, {
-    clock,
+  return createEmailService(options.database ?? fixture.app, {
+    clock: options.clock ?? clock,
     tokenSecret: secret,
     baseUrl: origin,
     providers: new Map([['resend', provider]]),
@@ -271,6 +279,144 @@ test('a queued welcome waits while the programme is paused and sends once after 
     [partner.email],
   );
   assert.equal((await welcomes(partner.id))[0]?.state, 'sent');
+});
+
+test('a welcome paused during reservation still sends once after the replay window', async () => {
+  await setFlag(true);
+  await emailService([]).dispatch(100);
+  const partner = await activePartner();
+  assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
+  const queued = await queuedWelcome(partner);
+
+  let pausedDuringReservation = false;
+  const app = fixture.app;
+  const database: DatabasePool = {
+    readOne: app.readOne.bind(app),
+    list: app.list.bind(app),
+    execute: app.execute.bind(app),
+    close: app.close.bind(app),
+    async connect() {
+      const client = await app.connect();
+      let pauseAfterCommit = false;
+      return {
+        readOne: client.readOne.bind(client),
+        list: client.list.bind(client),
+        release: client.release.bind(client),
+        async execute(statement) {
+          const count = await client.execute(statement);
+          if (
+            statement.text.includes(
+              'UPDATE email_send SET submission_started_at',
+            )
+          ) {
+            // Pause after the marker write. If dispatch still holds the flag's
+            // transaction lock, pause at its commit before dispatch can continue.
+            pausedDuringReservation = await withTransaction(
+              app,
+              async (connection) => {
+                const flag = await connection.readOne<{ locked: boolean }>({
+                  text: "SELECT pg_try_advisory_xact_lock(hashtext('velskins:partners.enabled')) AS locked",
+                });
+                if (!flag?.locked) return false;
+                await createCampaignFlagRepository(connection).set(
+                  'partners.enabled',
+                  false,
+                  actor,
+                );
+                return true;
+              },
+            );
+            pauseAfterCommit = !pausedDuringReservation;
+          } else if (pauseAfterCommit && statement.text === 'COMMIT') {
+            await setFlag(false);
+            pausedDuringReservation = true;
+            pauseAfterCommit = false;
+          }
+          return count;
+        },
+      };
+    },
+  };
+  const sent: Message[] = [];
+  const replayWindow = 60 * 60_000;
+  let at = now;
+  const options = { clock: () => at, safeReplayMilliseconds: replayWindow };
+  const dispatch = emailService(sent, undefined, undefined, {
+    ...options,
+    database,
+  });
+  assert.equal((await dispatch.dispatch(100)).sent, 0);
+  assert.ok(pausedDuringReservation);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(await welcomes(partner.id), [queued]);
+
+  at = new Date(now.getTime() + replayWindow + 1);
+  await setFlag(true);
+  const resumed = emailService(sent, undefined, undefined, options);
+  const results = await Promise.all([
+    resumed.dispatch(100),
+    resumed.dispatch(100),
+  ]);
+  assert.equal(
+    results.reduce((total, result) => total + result.sent, 0),
+    1,
+  );
+  assert.equal((await resumed.dispatch(100)).sent, 0);
+  assert.deepEqual(
+    sent.map(({ to }) => to),
+    [partner.email],
+  );
+  assert.equal((await welcomes(partner.id))[0]?.state, 'sent');
+});
+
+test('a pause does not release a welcome whose provider acceptance was not saved', async () => {
+  await setFlag(true);
+  await emailService([]).dispatch(100);
+  const partner = await activePartner();
+  assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
+  const sent: Message[] = [];
+  const replayWindow = 60 * 60_000;
+  let at = now;
+  const options = { clock: () => at, safeReplayMilliseconds: replayWindow };
+  await fixture.owner.execute({
+    text: `CREATE FUNCTION crash_welcome_result() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'injected crash after welcome acceptance'; END $$;
+      CREATE TRIGGER crash_welcome_result BEFORE UPDATE OF state ON email_send
+      FOR EACH ROW WHEN (NEW.state = 'sent') EXECUTE FUNCTION crash_welcome_result();`,
+  });
+  try {
+    const dispatch = emailService(sent, undefined, undefined, options);
+    await assert.rejects(
+      dispatch.dispatch(100),
+      /injected crash after welcome acceptance/u,
+    );
+    assert.equal(sent.length, 1);
+    const queued = await queuedWelcome(partner);
+    assert.equal(queued.state, 'queued');
+
+    await setFlag(false);
+    at = new Date(now.getTime() + replayWindow + 1);
+    assert.equal((await dispatch.dispatch(100)).sent, 0);
+    assert.deepEqual(await welcomes(partner.id), [queued]);
+
+    await setFlag(true);
+    const resumed = emailService(
+      sent,
+      undefined,
+      'provider_outcome_uncertain',
+      options,
+    );
+    assert.equal((await resumed.dispatch(100)).failed, 1);
+    assert.equal(sent.length, 1);
+    assert.equal(
+      (await welcomes(partner.id))[0]?.last_error,
+      'provider_outcome_uncertain',
+    );
+  } finally {
+    await fixture.owner.execute({
+      text: 'DROP TRIGGER crash_welcome_result ON email_send',
+    });
+  }
 });
 
 test('catch-up is idempotent across retries and concurrent runs, and batch-capped', async () => {
