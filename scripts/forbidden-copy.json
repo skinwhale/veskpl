@@ -144,6 +144,7 @@
     "src/components/landing/keep-card.astro",
     "src/components/landing/partners.astro",
     "src/components/landing/steps.astro",
+    "src/components/landing/trading.astro",
     "src/components/landing/traders.astro",
     "src/components/landing/trust-strip.astro",
     "src/components/pill.astro",

@@ -701,3 +701,109 @@ test('E5-10: partners.enabled off (the default), the page renders no partner sec
   assert.doesNotMatch(page, /\/partners\/apply\?kind=/u);
   assert.ok(page.includes('id="faq"'), 'the rest of the page still renders');
 });
+
+// --- E5-11 How trading works at launch (design spec §4.11, OQ-07) ----------
+
+function tradingSection(body) {
+  const sections = [
+    ...body.matchAll(
+      /<section\b[^>]*\bid="trading"[^>]*>[\s\S]*?<\/section>/gu,
+    ),
+  ];
+  assert.equal(sections.length, 1, 'the page renders one trading section');
+  return sections[0][0];
+}
+
+test('E5-11: the section lists the five steps of a trade in order, under its heading', () => {
+  const html = tradingSection(page);
+  assert.match(html, /aria-labelledby="trading-title"/u);
+  assert.equal(
+    decode(/<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(html)[1]),
+    'How trading works at launch',
+  );
+  const steps = [
+    ...html.matchAll(
+      /<li\b[^>]*\bdata-trade-step="([a-z]+)"[^>]*>[\s\S]*?<h3\b[^>]*>([\s\S]*?)<\/h3>/gu,
+    ),
+  ].map(([, key, title]) => [key, decode(title)]);
+  assert.deepEqual(steps, [
+    ['pay', 'Buyer pays from on-site balance'],
+    ['offer', 'Seller is notified and sends the Steam trade offer'],
+    ['verify', 'Velskins verifies the trade on Steam'],
+    ['protection', '7-day Trade Protection'],
+    ['release', 'Automatic release'],
+  ]);
+  assert.match(html, /<ol\b[^>]*class="[^"]*trading__steps/u);
+});
+
+test('E5-11: the release wording follows OQ-07 — after the 7-day Trade Protection, on Steam’s confirmation, no hour or date', () => {
+  const text = decode(tradingSection(page));
+  assert.ok(text.includes('Steam protects every trade for 7 days.'));
+  assert.ok(
+    text.includes(
+      'Once Trade Protection has ended and Steam confirms the trade, Velskins releases the money.',
+    ),
+  );
+  for (const promise of [
+    /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/u,
+    /\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/u,
+    /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d/u,
+    /\b\d{1,2}:\d{2}\b/u,
+    /\bCET\b|\bUTC\b/u,
+    /\bReleases\b/u,
+    /\bbusiness day/iu,
+    /\bwithin\b/iu,
+    /\bhours?\b/iu,
+    /\binstant/iu,
+    /\bbank\b/iu,
+  ]) {
+    assert.doesNotMatch(text, promise);
+  }
+});
+
+test('E5-11: the two status bars are illustrative, each marked as an example', () => {
+  const html = tradingSection(page);
+  const bars = [
+    ...html.matchAll(
+      /<li\b[^>]*\bdata-trade-example="([a-z]+)"[^>]*>([\s\S]*?)<\/li>/gu,
+    ),
+  ].map(([, key, text]) => [key, decode(text)]);
+  assert.deepEqual(bars, [
+    ['pending', 'Example: Day 3 of 7 — pending Trade Protection'],
+    ['released', 'Example: verified and released'],
+  ]);
+  assert.match(html, /aria-label="Example trade status"/u);
+});
+
+test('E5-11: each status bar carries its decorative icon (BG §6.5)', () => {
+  const html = tradingSection(page);
+  const icons = [
+    ...html.matchAll(
+      /<li\b[^>]*\bdata-trade-example="([a-z]+)"[^>]*>\s*<svg\b([^>]*)>/gu,
+    ),
+  ].map(([, key, attrs]) => [
+    key,
+    /\bicon--(clock|check-circle)\b/u.exec(attrs)?.[1],
+    /aria-hidden="true"/u.test(attrs),
+  ]);
+  assert.deepEqual(icons, [
+    ['pending', 'clock', true],
+    ['released', 'check-circle', true],
+  ]);
+});
+
+test('E5-11: the section sits before the FAQ and passes the forbidden-word scan', () => {
+  const trading = page.search(/<section\b[^>]*\bid="trading"/u);
+  const faq = page.search(/<section\b[^>]*\bid="faq"/u);
+  assert.ok(trading >= 0 && faq >= 0 && trading < faq);
+  const partners = page.search(/<section\b[^>]*\bid="partners"/u);
+  if (partners >= 0) assert.ok(partners < trading);
+  assert.deepEqual(
+    scanForbiddenCopy(
+      [{ path: 'dist/client/index.html', content: tradingSection(page) }],
+      policy,
+      { builtHtml: true },
+    ),
+    [],
+  );
+});
