@@ -130,7 +130,7 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 | 7 E-mails | E7 | 5 | GATE-3; E7-01 GATE-2 |
 | 8 Admin | E8 | 3 | GATE-3 |
 | 9 Analytics and SEO | E9 | 2 | GATE-5 |
-| 10 Hardening and go-live | E10 | 7 | GATE-5 |
+| 10 Hardening and go-live | E10 | 8 | GATE-5 |
 
 **Register order.** The register lists the tickets that can run now in milestone order, with a gate after each group. **Every blocked ticket sits in one block after E9 and before the E10 audits**, because the orchestrator makes a gate wait for every row before it: a blocked row placed before GATE-1 would hold up all later work. When an open question is answered, its tickets become `auto` where they stand and run as soon as their dependencies are done; GATE-5 audits them together with E9 and the E10 audits. A dependency map written by the tech lead (orchestrator) lets unblocked tickets of one group run side by side; tickets that change the same files never run together.
 
@@ -143,6 +143,8 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 4. **Nothing else changes:** every ticket's dependencies, the answered block and what GATE-5 audits stay as they are.
 
 **E7-01 starts only once E4-02 and E4-05 are done; it does not run beside them.** E7-01's founder decision 1 (2026-12-15) removes `send.valstara.com` and `mail.valstara.com` from every file under `src`, `infra`, `test` and `scripts` and from `.env.example`. On `main` at `dcdc182` these are 77 files. E4-02's branch changes 37 of them and adds the domain again in `test/helpers/partner-emails.ts`. E4-05 rewrites two of them (`test/landing-hero-rendered.test.mjs` and `test/typed-referral-signup.test.ts`, on its Tests line). Tickets that change the same files never run together (register order, above), so the dependency map does not put E7-01 beside E4-02 or E4-05. E7-01's grep then covers what those tickets leave. E7-01's register row, its **Depends on** line and GATE-2 do not change (item 4), and E6-01 is not affected by this paragraph *(decided by the tech lead: settled by the register-order paragraph of this section ("tickets that change the same files never run together") and E7-01's founder decision 1)*.
+
+**E10-08 runs early, directly after E9-02 and before the answered block** (founder decision D-234, from E4-06's decision session, which adds the ticket). The production Caddy logs request query strings and client addresses on every path, so the token pages already on `main` (`/verify`, `/dsr`, `/unsubscribe`) leak into them today, and E4-06 adds `/partners/signup?t={token}`. E10-08 depends on nothing, so it runs as soon as a lane is free instead of waiting behind the blocked block. GATE-5 still audits it, together with E9, the answered tickets and the other E10 tickets. E10-06 and E10-07 depend on it *(decided by the tech lead: settled by founder decision D-234, [`../security/threat-model.md`](../security/threat-model.md) §3, `AGENTS.md` §3 rule 8 and [`ticket-register.md`](ticket-register.md) rules 1 and 6)*.
 
 **Schedule** (recommended; the go-live date is PL-OQ-02, recommended 2027-01-15):
 
@@ -2498,7 +2500,7 @@ Item numbers continue from the 2026-12-15 block.
 
 ## Epic E10 — Hardening and go-live
 
-**Goal:** the site that goes live has passed accessibility, privacy, claims, capacity and legacy-brand audits, and goes live by a written runbook. *7 tickets; none is blocked; two are manual.*
+**Goal:** the site that goes live has passed accessibility, privacy, claims, capacity and legacy-brand audits, and goes live by a written runbook. *8 tickets; none is blocked; two are manual.*
 
 **What go-live waits for:** no E10 ticket has a **Blocked by** entry, but E10-01, E10-02, E10-03, E10-04 and E10-05 each depend on blocked tickets of E4–E8 (their **Depends on** lines: every E5 ticket, every E4 ticket, E4-09, every earlier ticket), and GATE-5, which E10-06 and E10-07 follow, waits for every register row before it, the blocked block included (§5, register order). E10-04 also depends on blocked tickets, E4-07, E4-12 and E5-09, through its **Depends on** line *(decided by the tech lead: settled by E10-04's **Depends on** line and the blocking table of [`ticket-register.md`](ticket-register.md))*. GATE-5 and go-live therefore wait for the answers to every question in the register's blocking table: OQ-07, OQ-14, OQ-18, OQ-19, OQ-24 and OQ-33. Whether the site may go live with any blocked ticket left out is the founder's decision; this plan does not make it, and no dependency changes here *(decided by the tech lead: settled by the **Depends on** lines of E10-01, E10-02, E10-03 and E10-05, E10-03 item 4, §5 (register order) and the blocking table of [`ticket-register.md`](ticket-register.md))*.
 
@@ -2609,7 +2611,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E10-06 — Go-live runbook and cutover
 **Model:** Opus 5.5 — Medium · **Priority:** Highest · **Flag:** all · **Area:** operations
 **Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** human
-**Depends on:** GATE-5 · **Blocked by:** — (PL-OQ-14 and PL-OQ-15 answered 2026-12-20)
+**Depends on:** GATE-5, E10-08 *(decided by the tech lead: settled by founder decision D-234 and E10-08's Goal)* · **Blocked by:** — (PL-OQ-14 and PL-OQ-15 answered 2026-12-20)
 **References:** CI-199, CI-200 · [`../ops/README.md`](../ops/README.md)
 **Goal:** the site goes live on `velskins.com` by a written, rehearsed procedure; Mode `manual` (the founder runs it).
 **Scope in:** the runbook (host: a Contabo VPS in the EU; DNS on Cloudflare; Turnstile; sending domains `mail.velskins.com` for transactional and `news.velskins.com` for marketing; secrets, flags in order, backups, monitoring, rollback), a rehearsal, then the go-live.
@@ -2620,6 +2622,7 @@ Item numbers continue from the 2026-12-15 block.
 **Acceptance criteria:**
 - Before the cutover, `docs/open-questions.md` §6 lists no placeholder and `git grep FOUNDER-INPUT` finds nothing.
 - The rehearsal record and the go-live record exist.
+- The runbook does not turn `partners.enabled` on in production until E10-08 is `done` and verified: its regression test passes on the commit being deployed, and the go-live record cites that run *(decided by the tech lead: settled by founder decision D-234 and E10-08's Acceptance criteria)*.
 **Tests:** `test/cutover-check.test.ts` (updated).
 **Founder decisions (2026-12-15):**
 1. **Go-live needs a lawyer's review of the Turnstile disclosure.** Before go-live, the review outcome replaces the temporary waiver recorded under E1-01 item 8, the tech lead records it in `docs/legal/compliance.md`, and the security gate reads the reviewed outcome; the go-live record cites it. *(founder decision 2026-12-15, PL-OQ-14)*
@@ -2633,7 +2636,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E10-07 — Production readiness sign-off
 **Model:** Opus 5.5 — Low · **Priority:** Highest · **Flag:** — · **Area:** operations
 **Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** S · **Review:** human
-**Depends on:** E10-06 · **Blocked by:** —
+**Depends on:** E10-06, E10-08 *(decided by the tech lead: settled by founder decision D-234 and E10-08's Goal)* · **Blocked by:** —
 **References:** [`../testing/strategy.md`](../testing/strategy.md)
 **Goal:** the founder signs off that the live site is ready to announce; Mode `manual`.
 **Scope in:** the checklist (every gate GO, audits closed, settings filled, no registered stand-in left (`docs/open-questions.md` §6), flags as planned, backups restored once, monitoring firing, export rehearsed) and its record.
@@ -2645,4 +2648,23 @@ Item numbers continue from the 2026-12-15 block.
 - Every checklist item has evidence; the founder's sign-off is recorded.
 **Tests:** None (record).
 **Docs:** the record.
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E10-08 — Site-wide reverse-proxy log redaction
+**Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** infra
+**Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** — · **Blocked by:** —
+**References:** [`../security/threat-model.md`](../security/threat-model.md) §3 · `AGENTS.md` §3 rule 8 · plan §4 rule 14 · founder decision D-234
+**Goal:** no production Caddy log line, access or `http.log.error`, including when the upstream fails, carries a request query string, a full client IP address, or the `Cf-Connecting-Ip` or `X-Forwarded-For` value, for any path. The ticket is added by founder decision D-234, from E4-06's decision session *(decided by the tech lead: settled by founder decision D-234, [`../security/threat-model.md`](../security/threat-model.md) §3 and `AGENTS.md` §3 rule 8)*.
+**Scope in:** the logging configuration in `infra/compose/Caddyfile`, for every site block and every path; the new regression test; the reverse-proxy logs in the threat model's redaction section.
+**Scope out:** the application's own logs; what Caddy forwards to the app and the app's trusted-proxy handling, which stay as they are; the existing Caddyfile assertions in `test/production-infrastructure.test.mjs` (among them, each site block holds only `tls` and one `route`) and `test/origin-firewall.test.mjs` pass unchanged; Cloudflare's logs; the routes themselves.
+**Files:** `infra/compose/Caddyfile`, `docs/security/threat-model.md`, `test/caddy-log-redaction.test.mjs` (new).
+**Build:** as the Goal says. The redaction covers every path, not a list of token pages.
+**Security:** a query string can carry a single-use token (`/verify`, `/dsr`, `/unsubscribe`, `/giveaway/award`, `/partners/signup`); a client address is personal data and is never logged in full (`AGENTS.md` §3 rule 8).
+**Acceptance criteria:**
+- The regression test runs the pinned `caddy:2.11.4-alpine` image with `infra/compose/Caddyfile` against a dead upstream, sends requests to `/verify`, `/dsr`, `/unsubscribe`, `/giveaway/award` and `/partners/signup` carrying synthetic query markers and a synthetic client IP in `Cf-Connecting-Ip` and `X-Forwarded-For`, and finds none of the markers and not the IP in any of Caddy's log output.
+- The test fails when the redaction is taken out of the Caddyfile (`AGENTS.md` §6).
+- `docs/security/threat-model.md` §3 names the reverse-proxy logs and what they never carry.
+**Tests:** `test/caddy-log-redaction.test.mjs` (new).
+**Docs:** [`../security/threat-model.md`](../security/threat-model.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
