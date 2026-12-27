@@ -258,6 +258,38 @@ export const landingCopy = {
       href: '/partners/apply?kind=vendor', // design spec §4.10
     },
   },
+  // design spec §4.11 (mock-up 10, E5-11): how a trade runs at launch.
+  // Sources: BP §4.2, TD §7–§8, BG §9.9. The release wording is OQ-07's
+  // answer (2026-12-27): no hour or date is promised for the release.
+  trading: {
+    heading: 'How trading works at launch', // design spec §4.11
+    steps: [
+      { key: 'pay', title: 'Buyer pays from on-site balance' }, // design spec §4.11, BP §4.2
+      {
+        key: 'offer',
+        title: 'Seller is notified and sends the Steam trade offer', // design spec §4.11, BP §4.2
+      },
+      { key: 'verify', title: 'Velskins verifies the trade on Steam' }, // design spec §4.11, TD §7
+      {
+        key: 'protection',
+        title: '7-day Trade Protection', // design spec §4.11, BP §4.2
+        line: 'Steam protects every trade for 7 days.', // OQ-07 answer (2026-12-27)
+      },
+      {
+        key: 'release',
+        title: 'Automatic release', // design spec §4.11
+        // OQ-07 answer (2026-12-27): after the protection, on Steam's
+        // confirmation; no hour or date is named.
+        line: 'Once Trade Protection has ended and Steam confirms the trade, Velskins releases the money.',
+      },
+    ],
+    // design spec §4.11: illustrative status bars, each marked as an example.
+    examples: {
+      label: 'Example trade status', // design spec §4.11 ("marked as an example")
+      pending: 'Example: Day 3 of 7 — pending Trade Protection', // design spec §4.11, in sentence case (copy rules)
+      released: 'Example: verified and released', // design spec §4.11, in sentence case (copy rules)
+    },
+  },
   // design spec §4.13 (mock-up 12, E5-13): the closing call to action.
   close: {
     // BG tagline + BP §1, design spec §4.13; the month comes from `launch.month`.

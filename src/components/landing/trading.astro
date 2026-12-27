@@ -1,0 +1,127 @@
+---
+import Section from '../section.astro';
+import { landingCopy } from '../../copy/landing.ts';
+
+// Design spec §4.11 (mock-up 10): the five steps of a trade with Ink-700
+// number badges, and two illustrative status bars marked as examples. The
+// release wording is OQ-07's answer (2026-12-27): no hour or date is shown,
+// so the mock-up's release date is not carried over.
+const { trading } = landingCopy;
+const examples = [
+  { key: 'pending', text: trading.examples.pending },
+  { key: 'released', text: trading.examples.released },
+] as const;
+---
+
+<Section id="trading" class="trading" aria-labelledby="trading-title">
+  <Fragment slot="heading">
+    <h2 id="trading-title">{trading.heading}</h2>
+  </Fragment>
+  <ol class="trading__steps" role="list">
+    {
+      trading.steps.map((step, index) => (
+        <li class="trading__step" data-trade-step={step.key}>
+          <span class="trading__badge" aria-hidden="true">
+            {index + 1}
+          </span>
+          <div class="trading__text">
+            <h3>{step.title}</h3>
+            {'line' in step && <p>{step.line}</p>}
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+  <ul class="trading__examples" role="list" aria-label={trading.examples.label}>
+    {
+      examples.map((example) => (
+        <li
+          class:list={['trading__example', `trading__example--${example.key}`]}
+          data-trade-example={example.key}
+        >
+          {example.text}
+        </li>
+      ))
+    }
+  </ul>
+</Section>
+
+<style>
+  .trading {
+    padding-block-end: var(--section-gap);
+  }
+  .trading__steps {
+    display: grid;
+    gap: var(--space-3);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+  .trading__step {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+  /* Design spec §4.11: Ink-700 badges with a Bone number. */
+  .trading__badge {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--space-5);
+    block-size: var(--space-5);
+    color: var(--bone-50);
+    background-color: var(--ink-700);
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+  }
+  .trading__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-block-start: var(--space-1);
+  }
+  .trading h3 {
+    margin: var(--space-0);
+    font-size: var(--step-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-2);
+    text-wrap: balance;
+  }
+  .trading__text p {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+  .trading__examples {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-4) var(--space-0) var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+  /* Illustrative bars: amber while protected, teal once released. */
+  .trading__example {
+    padding: var(--space-1) var(--space-2);
+    background-color: var(--ink-800);
+    border: var(--border-thin) solid currentColor;
+    border-radius: var(--radius-control);
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+  .trading__example--pending {
+    color: var(--amber-400);
+  }
+  .trading__example--released {
+    color: var(--teal-400);
+  }
+  @media (min-width: 64rem) {
+    .trading {
+      padding-block-end: var(--section-gap-wide);
+    }
+  }
+</style>
