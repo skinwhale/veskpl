@@ -153,19 +153,19 @@ test(
     await verifyFixtureMember(fixture.app, now, partnerReferrer.token);
     const { partnerId } = await seedPartnerDashboard(
       {
-        query: (text, values) =>
+        query: async (text, values) =>
           text.startsWith('SELECT')
-            ? fixture.owner.list({ text, values }, 1)
+            ? { rows: await fixture.owner.list({ text, values }, 1) }
             : fixture.owner.execute({ text, values }),
       },
       partnerReferrer.id,
-      randomBytes(32).toString('hex'),
+      fixture.databaseUrl,
       partnerCode,
     );
-    // `referral.enabled` defaults off; `partners.enabled` defaults on.
     await fixture.owner.execute({
       text: `INSERT INTO campaign_flag (key, enabled, updated_by)
-        VALUES ('referral.enabled', true, 'gate-2-rendered-attribution')`,
+        VALUES ('referral.enabled', true, 'gate-2-rendered-attribution'),
+               ('partners.enabled', true, 'gate-2-rendered-attribution')`,
     });
 
     const { request } = await startAttributionApp(t, fixture);

@@ -122,6 +122,7 @@ test('closed widths and themes, with the redesigned pages enforced', () => {
     '/partners',
     '/partners/apply',
     '/partners/dashboard',
+    '/partners/signup',
     '/404',
     '/500',
   ]);

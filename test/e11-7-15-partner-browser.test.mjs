@@ -228,7 +228,7 @@ async function openState(state, document, { colorScheme, width, init }) {
       `${state.state} redirects`,
     );
   }
-  if (state.steamId64 !== undefined) {
+  if (state.covers === '/me' && state.steamId64 !== undefined) {
     assert.equal(await page.locator('form').count(), 1, state.state);
     assert.equal(
       await page
@@ -236,6 +236,23 @@ async function openState(state, document, { colorScheme, width, init }) {
           'form[method="post"][action="/auth/sign-out"] input[name="csrf"]',
         )
         .count(),
+      1,
+      state.state,
+    );
+  }
+  if (
+    state.covers === '/partners/dashboard' &&
+    state.steamId64 !== undefined &&
+    state.state !== 'partners-dashboard-terminated-standard'
+  ) {
+    const settings = page.locator('main form[action="/partners/dashboard"]');
+    assert.equal(
+      await settings.locator('input[name="settings_token"]').count(),
+      1,
+      state.state,
+    );
+    assert.equal(
+      await settings.locator('input[name="csrf"]').count(),
       1,
       state.state,
     );
@@ -463,8 +480,6 @@ test('each check fails on a defect planted in a real partner programme page', as
   }
 });
 
-// Runs last: rendering the emails issues a replacement dashboard link, which
-// cancels the active standard partner's seeded one.
 test('emails: every new and changed email fits every narrow design width, a 16-character partner code on the public origin included', async () => {
   const database = createPool(server.databaseUrl);
   let rendered;
@@ -492,7 +507,9 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
     .get('partner_welcome')
     .render({
       email: 'reader@example.test',
-      payload: { token_id: 'dashboard-id' },
+      businessKey: 'partner-welcome:d1a0212e-88c5-4857-a2e7-eb47db6ce6fb',
+      subscriberId: 'preview-recipient',
+      payload: { status_token_id: 'status-id' },
       token: async (id) => `${id}-${'x'.repeat(43)}`,
       unsubscribePageUrl: `https://valstara.com/unsubscribe?t=${'u'.repeat(43)}`,
     });
@@ -519,6 +536,6 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
   } finally {
     await context.close();
   }
-  assert.ok(messages.size >= 11, `${messages.size} messages`);
+  assert.ok(messages.size >= 10, `${messages.size} messages`);
   assert.deepEqual(found, []);
 });

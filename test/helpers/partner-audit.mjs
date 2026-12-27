@@ -37,6 +37,7 @@ export const partnerProgrammeRoutes = Object.freeze([
   '/partners',
   '/partners/apply',
   '/partners/dashboard',
+  '/partners/signup',
   '/r/[code]',
 ]);
 /** The existing pages E11.7 changed (the ladder, the perks, the policy). */
@@ -201,9 +202,9 @@ export async function startPartnerAuditServer({
       if (!documents.has(state.state))
         documents.set(
           state.state,
-          state.steamId64 === undefined
-            ? postDocument(state)
-            : memberDocument(state),
+          state.post === undefined
+            ? memberDocument(state)
+            : postDocument(state),
         );
       return documents.get(state.state);
     },
@@ -222,18 +223,36 @@ export async function startPartnerAuditServer({
     }
   }
   async function postDocument(state) {
+    const database =
+      state.steamId64 == null ? null : createPool(appUrl.toString());
+    let session;
+    try {
+      if (database !== null)
+        session = await seedSteamSession(database, state.steamId64);
+    } finally {
+      await database?.close();
+    }
     const fields =
       typeof state.post.fields === 'function'
-        ? await state.post.fields(local)
+        ? await state.post.fields(local, session)
         : state.post.fields;
     const response = await globalThis.fetch(`${local}${state.post.path}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
         Origin: local,
+        ...(session === undefined ? {} : { Cookie: session.cookie }),
       },
       body: new globalThis.URLSearchParams(fields),
+      redirect: 'manual',
     });
+    if (response.status === 303 && session !== undefined) {
+      const location = response.headers.get('location');
+      const page = await globalThis.fetch(new URL(location, local), {
+        headers: { Cookie: session.cookie },
+      });
+      return { status: page.status, html: await page.text() };
+    }
     return { status: response.status, html: await response.text() };
   }
 }
@@ -241,30 +260,31 @@ export async function startPartnerAuditServer({
 // The route runs the live MX screen, so the address is on a domain that
 // has mail exchangers, as test/partner-pages-rendered.test.mjs's is. Nothing
 // is ever sent to it.
-const application = (code) => [
-  ['full_name', 'Sample Applicant'],
+const application = (confirmed = true) => [
   ['email_address', 'e11715.audit.applicant@gmail.com'],
-  ['country_of_residence', 'SE'],
-  ['partner_type', 'creator'],
-  ['channels', 'tiktok'],
-  ['channels', 'youtube'],
-  ['handles', '@sampleapplicant'],
-  ['audience_size', '10k_50k'],
-  ['promotion_plan', 'Short videos with the link pinned.'],
-  ['requested_code', code],
-  ['programme_terms_agreed', 'yes'],
+  ['handle_tiktok', '@sampleapplicant'],
+  ['handle_youtube', '@sampleapplicant'],
+  ['promotion_platforms', 'tiktok'],
+  ['promotion_platforms', 'youtube'],
+  ['follower_range', '20000_49999'],
+  ['application_note', 'Short videos with the link pinned.'],
+  ['contact_method', 'email'],
+  ...(confirmed ? [['no_gambling', 'yes']] : []),
   ['turnstile_token', 'audit-token'],
 ];
 
-async function settingsFields(local, dashboardPath) {
+async function settingsFields(local, dashboardPath, session) {
   const html = await (
-    await globalThis.fetch(`${local}${dashboardPath}`)
+    await globalThis.fetch(`${local}${dashboardPath}`, {
+      headers: { Cookie: session.cookie },
+    })
   ).text();
   const token = /name="settings_token" value="([^"]+)"/u.exec(html)?.[1];
   if (token === undefined)
     throw new Error('The dashboard served no settings token.');
   return [
     ['settings_token', token.replaceAll('&amp;', '&')],
+    ['csrf', session.csrf],
     ['display_name', 'Maya Studio'],
     ['show_on_leaderboard', 'yes'],
     ['nonessential_email_enabled', 'yes'],
@@ -304,14 +324,14 @@ export function partnerAuditStates(manifest) {
       state: 'partners-apply-refused-code',
       path: '/partners/apply',
       covers: '/partners/apply',
-      post: { path: '/partners/apply', fields: application('CAPCUTDEALS') },
+      post: { path: '/partners/apply', fields: application(false) },
       protectedForms: 1,
     },
     {
       state: 'partners-apply-accepted',
       path: '/partners/apply',
       covers: '/partners/apply',
-      post: { path: '/partners/apply', fields: application('SAMPLEAPPLY') },
+      post: { path: '/partners/apply', fields: application() },
     },
     {
       state: 'partners-apply-confirm-link',
@@ -325,22 +345,9 @@ export function partnerAuditStates(manifest) {
       post: { path: '/partners/apply', fields: [['token', 'not-a-link']] },
     },
     {
-      state: 'partners-dashboard-recovery',
-      path: '/partners/apply?operation=dashboard-recovery',
-      covers: '/partners/apply',
-      protectedForms: 1,
-    },
-    {
-      state: 'partners-dashboard-recovery-sent',
-      path: '/partners/apply?operation=dashboard-recovery',
-      covers: '/partners/apply',
-      post: {
-        path: '/partners/apply?operation=dashboard-recovery',
-        fields: [
-          ['email_address', 'unknown@partner-seed.example.test'],
-          ['turnstile_token', 'audit-token'],
-        ],
-      },
+      state: 'partners-signup',
+      path: '/partners/signup',
+      covers: '/partners/signup',
     },
   ];
   for (const key of [
@@ -353,33 +360,38 @@ export function partnerAuditStates(manifest) {
     states.push({
       state: `partners-dashboard-${key}`,
       path: partner(key).dashboardPath,
+      steamId64: partner(key).steamId64,
       covers: '/partners/dashboard',
       ...(key === 'paused-creator' ? { paused: true } : {}),
     });
   states.push(
     {
       state: 'partners-dashboard-invalid',
-      path: '/partners/dashboard?t=invalid',
+      path: '/partners/dashboard',
       covers: '/partners/dashboard',
     },
     {
       state: 'partners-dashboard-settings-saved',
+      steamId64: partner('active-creator').steamId64,
       path: '/partners/dashboard',
       covers: '/partners/dashboard',
       post: {
         path: '/partners/dashboard',
-        fields: (local) =>
-          settingsFields(local, partner('active-creator').dashboardPath),
+        fields: (local, session) =>
+          settingsFields(
+            local,
+            partner('active-creator').dashboardPath,
+            session,
+          ),
       },
     },
   );
   states.push(
     {
-      // The partner's e-mail-only row cannot make its code live yet.
       state: 'r-code-active-creator',
       path: partner('active-creator').shortLinkPath,
       covers: '/r/[code]',
-      redirectsTo: '/',
+      redirectsTo: `/?ref=${partner('active-creator').code}`,
       protectedForms: 0,
     },
     {

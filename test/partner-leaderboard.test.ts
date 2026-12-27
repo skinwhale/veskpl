@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { createReferralRepository } from '../src/server/db/referral.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { displayNameDisclosureVersion as version } from '../src/server/partner/config.ts';
 import {
@@ -21,6 +22,7 @@ import { createVerificationCompletionService } from '../src/server/verification/
 import {
   createPartnerFixture,
   insertPartner as insertPartnerRow,
+  linkVerifiedPartner,
   insertReferral as insertReferralRow,
   partnerErasure,
   type PartnerFixture,
@@ -36,16 +38,13 @@ async function insertPartner(
   fixture: PartnerFixture,
   options: Parameters<typeof insertPartnerRow>[1],
 ) {
-  const member = await submitMemberEmail(fixture.app, membershipInstant);
-  const complete = createVerificationCompletionService(fixture.app, {
-    clock: () => membershipInstant,
-  });
-  assert.equal((await complete(member.token)).outcome, 'verified');
-  return insertPartnerRow(fixture, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
+  const partner = await insertPartnerRow(fixture, options);
+  const linked = await linkVerifiedPartner(
+    fixture,
+    partner.id,
+    membershipInstant,
+  );
+  return { ...partner, linked };
 }
 
 async function insertReferral(
@@ -93,7 +92,10 @@ test('the production maintenance scheduler publishes the partner snapshot', asyn
   const f = await createPartnerFixture('partner-leaderboard-production');
   t.after(() => f.dispose());
   const partner = await insertPartner(f, { status: 'active' });
-  await insertReferral(f, partner.subscriberId);
+  await insertReferral(f, partner.linked.id);
+  await createReferralRepository(f.app).recomputeReferralCounter(
+    partner.linked.id,
+  );
   await createCampaignFlagRepository(f.app).set(
     'partners.enabled',
     true,
@@ -176,20 +178,20 @@ test('scheduled snapshots rank confirmed signups in batches and retain the last 
   const first = await insertPartner(f, { status: 'active' });
   const second = await insertPartner(f, { status: 'active' });
   const paused = await insertPartner(f, { status: 'paused' });
-  const confirmed = await insertReferral(f, first.subscriberId);
-  await insertReferral(f, first.subscriberId);
-  await insertReferral(f, second.subscriberId);
-  const attributed = await insertReferral(f, first.subscriberId, {
+  const confirmed = await insertReferral(f, first.linked.id);
+  await insertReferral(f, first.linked.id);
+  await insertReferral(f, second.linked.id);
+  const attributed = await insertReferral(f, first.linked.id, {
     state: 'attributed',
   });
-  const voided = await insertReferral(f, first.subscriberId, { voided: true });
-  await insertReferral(f, paused.subscriberId);
+  const voided = await insertReferral(f, first.linked.id, { voided: true });
+  await insertReferral(f, paused.linked.id);
   await f.owner.execute({
     text: "UPDATE subscriber SET verified_at = '2026-11-03Z' WHERE id = $1",
-    values: [second.subscriberId],
+    values: [second.linked.id],
   });
   // Verify that a malformed edge cannot score an unverified subscriber.
-  const unverified = await insertReferral(f, second.subscriberId, {
+  const unverified = await insertReferral(f, second.linked.id, {
     state: 'attributed',
   });
   await f.owner.execute({
@@ -200,7 +202,7 @@ test('scheduled snapshots rank confirmed signups in batches and retain the last 
   const viewer = await insertPartner(f, { status: 'active' });
   await f.owner.execute({
     text: "UPDATE subscriber SET verified_at = '2026-11-04Z' WHERE id = $1",
-    values: [viewer.subscriberId],
+    values: [viewer.linked.id],
   });
   await job.run();
   assert.equal(await readPartnerLeaderboard(f.app, viewer.id), null);
@@ -260,8 +262,8 @@ test('scheduled snapshots rank confirmed signups in batches and retain the last 
           102,
         );
 
-        await insertReferral(f, second.subscriberId);
-        await insertReferral(f, second.subscriberId);
+        await insertReferral(f, second.linked.id);
+        await insertReferral(f, second.linked.id);
         assert.deepEqual(
           await readPartnerLeaderboard(f.app, viewer.id),
           snapshot,
@@ -360,7 +362,7 @@ test('scheduled snapshots rank confirmed signups in batches and retain the last 
   );
 
   let exportedDetachedEdge = false;
-  for await (const line of exportSubject(f.app, first.subscriberId)) {
+  for await (const line of exportSubject(f.app, first.linked.id)) {
     const row = JSON.parse(line);
     if (row.table === 'referral_edge' && row.data.id === confirmed.edgeId) {
       assert.equal(row.data.referred_verified_on_detachment, null);
@@ -372,7 +374,7 @@ test('scheduled snapshots rank confirmed signups in batches and retain the last 
   await f.owner.execute({
     text: 'ALTER TABLE partner_leaderboard_rank ADD CONSTRAINT test_refresh_failure CHECK (confirmed_signups <> 4)',
   });
-  await insertReferral(f, second.subscriberId);
+  await insertReferral(f, second.linked.id);
   now = new Date(now.getTime() + hour);
   await scheduler.runCycle();
   assert.deepEqual(

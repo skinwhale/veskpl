@@ -111,6 +111,7 @@ test('a rebuild with unchanged data renders no card, and a change renders only w
       '/partners',
       '/partners/apply',
       '/partners/dashboard',
+      '/partners/signup',
       '/404',
       '/500',
       '/giveaway/rules',

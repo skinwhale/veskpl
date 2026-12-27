@@ -602,9 +602,9 @@ export async function seedPartnerProgramme(
     steamId64: secondStandardFriends[0]!.verified!.steamId64,
   });
 
-  // The active standard partner.
+  // The active vendor partner.
   const standardApplication = await apply(
-    { handle: 'Lena Sample', type: 'community', code: 'LENAPLAYS' },
+    { handle: 'Lena Sample', type: 'vendor', code: 'LENAPLAYS' },
     address('partner'),
     true,
   );
@@ -773,7 +773,7 @@ export async function seedPartnerProgramme(
       'community',
       'active',
     ],
-    ['active-standard', 'Active community partner', 'community', 'active'],
+    ['active-standard', 'Active vendor partner', 'vendor', 'active'],
     ['paused-creator', 'Paused creator', 'creator', 'paused'],
     [
       'terminated-standard',

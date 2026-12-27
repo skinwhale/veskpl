@@ -7,6 +7,12 @@ import test from 'node:test';
 import type { APIContext } from 'astro';
 
 import { createPartnerExportRoute } from '../src/pages/api/admin/partners/export.csv.ts';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runMigrations } from '../src/server/db/migration.ts';
+import { purgedPersonalFields } from '../src/server/db/partner.ts';
 import { createAuditService } from '../src/server/audit/service.ts';
 import {
   openPartnerExportSnapshot,
@@ -20,7 +26,9 @@ import {
 } from '../src/server/partner/export.ts';
 
 import {
+  applicationRolePassword,
   createPartnerFixture,
+  linkVerifiedPartner,
   insertPartner as insertPartnerRow,
   insertReferral as insertReferralRow,
   partnerErasure,
@@ -43,24 +51,19 @@ async function insertPartner(
   fixture: PartnerFixture,
   options: Parameters<typeof insertPartnerRow>[1] = {},
 ) {
-  const member = await submitMemberEmail(
-    fixture.app,
-    membershipInstant,
-    options.email === undefined ? {} : { email: options.email },
-  );
-  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
-  if (options.marketing === true)
+  const partner = await insertPartnerRow(fixture, options);
+  const linked =
+    options.status !== undefined &&
+    ['active', 'paused', 'terminated'].includes(options.status)
+      ? await linkVerifiedPartner(fixture, partner.id, membershipInstant)
+      : null;
+  if (linked !== null && options.marketing === true)
     await fixture.owner.execute({
-      text: `UPDATE subscriber SET marketing_consent_at = $2,
-        marketing_consent_version = 'v1', marketing_consent_source = 'signup'
-        WHERE id = $1`,
-      values: [member.id, membershipInstant],
+      text: `UPDATE subscriber SET marketing_consent_at = $2, marketing_consent_version = 'v1',
+        marketing_consent_source = 'signup' WHERE id = $1`,
+      values: [linked.id, membershipInstant],
     });
-  return insertPartnerRow(fixture, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
+  return { ...partner, linked };
 }
 
 async function insertReferral(
@@ -151,23 +154,38 @@ async function exportThroughRoute(fixture: PartnerFixture): Promise<Response> {
   } as unknown as APIContext) as Promise<Response>;
 }
 
-test('the review CSV escapes formula-shaped applicant fields and leaves the stored text intact', async () => {
-  await withFixture(async (fixture) => {
-    const fullName = '  =SUM(1,2)';
-    const partner = await insertPartner(fixture, {
-      status: 'active',
-      fullName,
-    });
-    const response = await exportThroughRoute(fixture);
-    assert.equal(response.status, 200);
-    const [headers, row] = parseCsv(await response.text());
-    assert.equal(row?.[headers?.indexOf('FULL_NAME') ?? -1], "'" + fullName);
-    const stored = await fixture.owner.readOne<{ full_name: string }>({
-      text: 'SELECT full_name FROM partner WHERE id=$1',
-      values: [partner.id],
-    });
-    assert.equal(stored?.full_name, fullName);
+test('the review CSV escapes formula-shaped applicant fields and leaves the stored text intact', async (t) => {
+  const migrations = fileURLToPath(
+    new URL('../src/server/db/migrations/', import.meta.url),
+  );
+  const legacy = await mkdtemp(join(tmpdir(), 'velskins-export-legacy-'));
+  t.after(() => rm(legacy, { recursive: true, force: true }));
+  await cp(migrations, legacy, {
+    recursive: true,
+    filter: (path) => path === migrations || basename(path) < '0091-',
   });
+  const fixture = await createPartnerFixture('E4-06-export-legacy', legacy);
+  t.after(fixture.dispose);
+  const fullName = '  =SUM(1,2)';
+  const partner = await insertPartnerRow(fixture, {
+    status: 'active',
+    fullName,
+    legacyBeforeSteamLink: true,
+  });
+  await runMigrations(fixture.owner, {
+    applicationRolePassword,
+    release: 'E4-06',
+  });
+  await linkVerifiedPartner(fixture, partner.id, membershipInstant);
+  const response = await exportThroughRoute(fixture);
+  assert.equal(response.status, 200);
+  const [headers, row] = parseCsv(await response.text());
+  assert.equal(row?.[headers?.indexOf('FULL_NAME') ?? -1], "'" + fullName);
+  const stored = await fixture.owner.readOne<{ full_name: string }>({
+    text: 'SELECT full_name FROM partner WHERE id=$1',
+    values: [partner.id],
+  });
+  assert.equal(stored?.full_name, fullName);
 });
 
 test("the export's columns: one row per contracted partner, in the founder's order, with no referred person's data", async () => {
@@ -177,10 +195,15 @@ test("the export's columns: one row per contracted partner, in the founder's ord
       fullName: 'Maya "MJ" Example, Jr',
       email: 'Maya.Partner@Example.test',
       marketing: true,
-      partnerType: 'standard',
+      partnerType: 'vendor',
       code: 'MAYAJK',
     });
     const paused = await insertPartner(fixture, { status: 'paused' });
+    await fixture.owner.execute({
+      text: `UPDATE subscriber SET marketing_consent_at = $2, marketing_consent_version = 'v1',
+        marketing_consent_source = 'signup' WHERE id = $1`,
+      values: [paused.linked!.id, membershipInstant],
+    });
     const terminated = await insertPartner(fixture, { status: 'terminated' });
     // Not contracted, purged or suppressed: never exported.
     for (const status of [
@@ -193,12 +216,7 @@ test("the export's columns: one row per contracted partner, in the founder's ord
       await insertPartner(fixture, { status });
     const purged = await insertPartner(fixture, { status: 'terminated' });
     await fixture.owner.execute({
-      text: `UPDATE partner SET subscriber_id = NULL, confirmation_token_id = NULL,
-          full_name = NULL, country_of_residence = NULL, channels = NULL,
-          handles = NULL, audience_size = NULL, promotion_plan = NULL,
-          requested_code = NULL,
-          company_name = NULL,
-          programme_terms_agreed = NULL, personal_data_purged_at = now()
+      text: `UPDATE partner SET ${purgedPersonalFields}, personal_data_purged_at = now()
         WHERE id = $1`,
       values: [purged.id],
     });
@@ -212,28 +230,29 @@ test("the export's columns: one row per contracted partner, in the founder's ord
     // Referrals: two confirmed, one pending, one voided confirmed. Only the
     // counts are exported.
     const friends = [
-      await insertReferral(fixture, active.subscriberId, {
+      await insertReferral(fixture, active.linked!.id, {
         email: 'friend-a@example.test',
       }),
-      await insertReferral(fixture, active.subscriberId, {
+      await insertReferral(fixture, active.linked!.id, {
         email: 'friend-b@example.test',
       }),
-      await insertReferral(fixture, active.subscriberId, {
+      await insertReferral(fixture, active.linked!.id, {
         state: 'attributed',
         email: 'friend-c@example.test',
       }),
-      await insertReferral(fixture, active.subscriberId, {
+      await insertReferral(fixture, active.linked!.id, {
         voided: true,
         email: 'friend-d@example.test',
       }),
     ];
     await fixture.owner.execute({
-      text: `UPDATE partner SET notes = 'Private founder note', country_of_residence = 'FI'
+      text: `UPDATE partner SET notes = 'Private founder note', application_note = 'Short videos.'
         WHERE id = $1`,
       values: [active.id],
     });
 
     const response = await exportThroughRoute(fixture);
+    const text = await response.text();
     assert.equal(response.status, 200);
     assert.equal(
       response.headers.get('Content-Type'),
@@ -242,9 +261,8 @@ test("the export's columns: one row per contracted partner, in the founder's ord
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.match(
       response.headers.get('Content-Disposition') ?? '',
-      /^attachment; filename="valstara-partners\.csv"$/u,
+      /^attachment; filename="velskins-partners\.csv"$/u,
     );
-    const text = await response.text();
     const [header, ...rows] = parseCsv(text);
     assert.deepEqual(header, [
       'EMAIL',
@@ -268,12 +286,12 @@ test("the export's columns: one row per contracted partner, in the founder's ord
     const maya = rows.find((row) => row[2] === active.id);
     assert.deepEqual(maya, [
       'Maya.Partner@Example.test',
-      // EXT_ID is the linked member's normalised email, as the Brevo sync uses.
+      // EXT_ID is the application contact's normalised e-mail.
       'maya.partner@example.test',
       active.id,
-      'Maya "MJ" Example, Jr',
+      '',
       'active',
-      'standard',
+      'vendor',
       'MAYAJK',
       '2026-11-02',
       'v1',
@@ -341,15 +359,21 @@ test("the export's paging: it streams pages of at most 500 rows from one snapsho
       values: [at, total],
     });
     await fixture.owner.execute({
-      text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
-          submitted_at, applied_at, full_name, country_of_residence,
-          partner_type, channels, handles, audience_size, promotion_plan,
-          requested_code, programme_terms_agreed,
-          contract_sent_at, contract_signed_at, contract_version)
-        SELECT gen_random_uuid(), id, 'active', $1, $1, $1, 'Paged partner',
-          'SE', 'standard', ARRAY['other'], ARRAY['@x'], 'under_1k', 'Plan',
-          'PAGE23', true, $1, '2026-11-01', 'v1'
-        FROM subscriber WHERE email LIKE 'page%@example.test'`,
+      text: `INSERT INTO subscriber (id, email, email_normalised, email_domain,
+          status, created_at, verified_at, referral_code)
+        SELECT gen_random_uuid(), email, email_normalised, 'example.test', 'verified', $1, $1,
+          'C' || substr(referral_code, 2)
+        FROM subscriber WHERE email LIKE 'page%@example.test' AND steam_id64 IS NOT NULL`,
+      values: [at],
+    });
+    await fixture.owner.execute({
+      text: `INSERT INTO partner (id, subscriber_id, steam_id64, status, status_changed_at,
+          submitted_at, applied_at, partner_type, social_handles, promotion_platforms,
+          follower_range, contact_method, no_gambling, contract_sent_at, contract_signed_at, contract_version)
+        SELECT gen_random_uuid(), contact.id, member.steam_id64, 'active', $1, $1, $1,
+          'vendor', '{"other":"@x"}', ARRAY['other'], 'under_5000', 'email', true, $1, '2026-11-01', 'v1'
+        FROM subscriber member JOIN subscriber contact ON contact.email_normalised = member.email_normalised
+        WHERE member.email LIKE 'page%@example.test' AND member.steam_id64 IS NOT NULL AND contact.steam_id64 IS NULL`,
       values: [at],
     });
 

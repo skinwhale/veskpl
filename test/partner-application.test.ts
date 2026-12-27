@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import {
   createPartnerFixture,
   insertPartner,
+  testEmailApplication,
 } from './helpers/partner-review-fixture.ts';
 
 import { eventRegistry } from '../src/server/analytics/registry.ts';
@@ -53,7 +54,9 @@ import {
   readPartnerApplicationValues,
 } from '../src/server/partner/fields.ts';
 import { createPartnerApplicationPurgeJob } from '../src/server/partner/retention.ts';
-import { createPartnerCodeRules } from '../src/server/referral/partner-code.ts';
+import { createPartnerCommandHandler } from '../src/server/partner/review-http.ts';
+import { createPartnerReviewService } from '../src/server/partner/review.ts';
+import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { consumeRateLimit } from '../src/server/ratelimit/consume.ts';
 import { createUnverifiedExpiryJob } from '../src/server/subscriber/expiry.ts';
 import { createFinalReminderJob } from '../src/server/subscriber/final-reminder.ts';
@@ -100,6 +103,11 @@ async function createFixture(): Promise<Fixture> {
     release: 'e11-7-05-test',
   });
   const app = createPool(appUrl.toString());
+  await createCampaignFlagRepository(app).set(
+    'partners.enabled',
+    true,
+    'test:partners',
+  );
   return {
     owner,
     app,
@@ -124,16 +132,14 @@ function applicationForm(
 ): FormData {
   const fields: Record<string, string | readonly string[] | null> = {
     turnstile_token: 'turnstile-ok',
-    full_name: 'Maya Example',
+    handle_tiktok: '@maya',
+    handle_youtube: '@mayayoutube',
     email_address: 'maya@example.test',
-    country_of_residence: 'SE',
-    partner_type: 'creator',
-    channels: ['tiktok', 'youtube'],
-    handles: '@maya, https://youtube.example/@maya',
-    audience_size: '10k_50k',
-    promotion_plan: 'Short videos comparing subscription prices.',
-    requested_code: 'MAYASK',
-    programme_terms_agreed: 'yes',
+    contact_method: 'email',
+    promotion_platforms: ['tiktok', 'youtube'],
+    follower_range: '20000_49999',
+    application_note: 'Short videos about selling skins.',
+    no_gambling: 'yes',
     ...overrides,
   };
   const form = new FormData();
@@ -169,8 +175,6 @@ function realHandler(
         partnerApplicationIpWindowMs,
         now,
       ),
-    checkCode: (requested) =>
-      createPartnerCodeRules(fixture.app).check(requested),
     submit: createPartnerSubmitService(fixture.app, {
       clock,
       screenEmailDomain: allowAll,
@@ -198,7 +202,6 @@ function realHandler(
         },
       },
     }),
-    recovery: async () => assert.fail('unexpected recovery work'),
     reportFailure: async () => assert.fail('unexpected application failure'),
   });
   return async (...args: Parameters<typeof handler>) => {
@@ -336,10 +339,6 @@ test('Turnstile is verified before any other work, then the flag, then the rate 
         calls.push('rate');
         return 1;
       },
-      async checkCode(requested) {
-        calls.push('code');
-        return { outcome: 'available', code: requested.toUpperCase() };
-      },
       async submit() {
         calls.push('submit');
         return { kind: 'accepted' };
@@ -372,7 +371,7 @@ test('Turnstile is verified before any other work, then the flag, then the rate 
     (await handler('verified')(applicationForm(), '203.0.113.9')).kind,
     'accepted',
   );
-  assert.deepEqual(calls, ['turnstile', 'flag', 'rate', 'code', 'submit']);
+  assert.deepEqual(calls, ['turnstile', 'flag', 'rate', 'submit']);
 });
 
 test('the application is rate-limited per hashed prefix, strictly and flagged when Turnstile is unavailable', async () => {
@@ -487,9 +486,47 @@ test('the field schema is exactly the brief’s fields, with no address, phone, 
       'show_on_leaderboard',
     ];
     // The form's controls, less the email (the linked subscriber's own).
-    const applicationColumns = partnerApplicationFieldNames.filter(
-      (field) => field !== 'email_address',
-    );
+    assert.deepEqual(partnerApplicationFieldNames, [
+      'handle_x',
+      'handle_youtube',
+      'handle_twitch',
+      'handle_kick',
+      'handle_tiktok',
+      'handle_instagram',
+      'handle_discord',
+      'handle_reddit',
+      'handle_other',
+      'promotion_platforms',
+      'follower_range',
+      'contact_method',
+      'email_address',
+      'discord_username',
+      'whatsapp_number',
+      'telegram_username',
+      'application_note',
+      'no_gambling',
+    ]);
+    const applicationColumns = [
+      'full_name',
+      'country_of_residence',
+      'partner_type',
+      'channels',
+      'handles',
+      'audience_size',
+      'promotion_plan',
+      'requested_code',
+      'programme_terms_agreed',
+      'company_name',
+      'legacy_application',
+      'steam_id64',
+      'social_handles',
+      'promotion_platforms',
+      'follower_range',
+      'contact_method',
+      'contact_value',
+      'application_note',
+      'no_gambling',
+    ];
     assert.deepEqual(
       columns,
       [...lifecycle, ...applicationColumns, ...dashboardColumns].sort(),
@@ -529,73 +566,67 @@ test('the field schema is exactly the brief’s fields, with no address, phone, 
   }
 });
 
-test('a business name stays optional', async () => {
-  const parse = (overrides: Record<string, string | null>) =>
+test('the note is optional, and the chosen contact and no-gambling confirmation are required', async () => {
+  const parse = (overrides: Record<string, string | string[] | null>) =>
     parsePartnerApplication(
       readPartnerApplicationValues(applicationForm(overrides)),
     );
-  const noCompany = parse({ partner_type: 'standard', company_name: null });
-  assert.ok(noCompany.ok);
-  assert.equal(noCompany.fields.companyName, null);
-  const company = parse({ company_name: 'Maya Media AB' });
-  assert.ok(company.ok);
-  assert.equal(company.fields.companyName, 'Maya Media AB');
-  // Every required field is required, and each closed set is closed.
+  const noNote = parse({ application_note: null });
+  assert.ok(noNote.ok);
+  assert.equal(noNote.fields.details.note, null);
+  const note = parse({ application_note: 'More detail' });
+  assert.ok(note.ok);
+  assert.equal(note.fields.details.note, 'More detail');
   const empty = parsePartnerApplication(
     readPartnerApplicationValues(new FormData()),
   );
   assert.equal(empty.ok, false);
   assert.deepEqual(Object.keys(empty.ok ? {} : empty.errors).sort(), [
-    'audience_size',
-    'channels',
-    'country_of_residence',
-    'email_address',
-    'full_name',
-    'handles',
-    'partner_type',
-    'programme_terms_agreed',
-    'promotion_plan',
-    'requested_code',
+    'contact_method',
+    'follower_range',
+    'no_gambling',
+    'promotion_platforms',
   ]);
-  assert.deepEqual(
-    (() => {
-      const result = parse({
-        country_of_residence: 'XX',
-        partner_type: 'influencer',
-        audience_size: 'huge',
-        promotion_plan: 'x'.repeat(501),
-      });
-      return result.ok ? {} : result.errors;
-    })(),
-    {
-      country_of_residence: 'invalid',
-      partner_type: 'invalid',
-      audience_size: 'invalid',
-      promotion_plan: 'too_long',
-    },
-  );
-  const channels = parsePartnerApplication(
-    readPartnerApplicationValues(applicationForm({ channels: ['myspace'] })),
-  );
-  assert.deepEqual(channels.ok ? {} : channels.errors, { channels: 'invalid' });
-
-  // The database rejects the retired type.
+  const invalid = parse({
+    follower_range: 'huge',
+    application_note: 'x'.repeat(501),
+  });
+  assert.deepEqual(invalid.ok ? {} : invalid.errors, {
+    follower_range: 'invalid',
+    application_note: 'too_long',
+  });
+  const platforms = parse({ promotion_platforms: ['myspace'] });
+  assert.deepEqual(platforms.ok ? {} : platforms.errors, {
+    promotion_platforms: 'invalid',
+  });
+  const subset = parse({ promotion_platforms: ['discord'] });
+  assert.deepEqual(subset.ok ? {} : subset.errors, {
+    promotion_platforms: 'invalid',
+  });
+  for (const [method, field, value] of [
+    ['discord', 'discord_username', 'maya.discord'],
+    ['whatsapp', 'whatsapp_number', '+15550101234'],
+    ['telegram', 'telegram_username', '@maya_test'],
+  ] as const) {
+    const missing = parse({ contact_method: method });
+    assert.deepEqual(missing.ok ? {} : missing.errors, { [field]: 'required' });
+    const filled = parse({ contact_method: method, [field]: value });
+    assert.ok(filled.ok);
+    assert.deepEqual(filled.fields.contact, { method, value });
+  }
   const fixture = await createFixture();
   try {
     const subscriberId = await insertSubscriber(
       fixture,
-      'db-ambassador@example.test',
+      'db-kind@example.test',
       'pending',
     );
     await assert.rejects(
       fixture.app.execute({
-        text: `INSERT INTO partner (id, subscriber_id, status_changed_at,
-            submitted_at, full_name, country_of_residence, partner_type,
-            channels, handles, audience_size, promotion_plan, requested_code,
-            programme_terms_agreed)
-          VALUES ($1, $2, $3, $3, 'A', 'SE', 'student_ambassador',
-            ARRAY['tiktok'], ARRAY['@a'], 'under_1k', 'Plan', 'AMBASSADAR',
-            true)`,
+        text: `INSERT INTO partner (id, subscriber_id, status_changed_at, submitted_at, partner_type,
+        social_handles, promotion_platforms, follower_range, contact_method, no_gambling)
+        VALUES ($1, $2, $3, $3, 'standard', '{"tiktok":"@fixture"}',
+          ARRAY['tiktok'], 'under_5000', 'email', true)`,
         values: [randomUUID(), subscriberId, submittedAt],
       }),
       { code: '23514' },
@@ -605,68 +636,116 @@ test('a business name stays optional', async () => {
   }
 });
 
-test('a refused code returns the values and available alternatives, and stores nothing', async () => {
+test('a refused application retains typed values and writes nothing', async () => {
   const fixture = await createFixture();
   try {
-    // A taken code: an existing member's code in the shared registry.
-    const member = await insertSubscriber(
-      fixture,
-      'member@example.test',
-      'verified',
-    );
-    await fixture.owner.execute({
-      text: `UPDATE subscriber SET referral_code = 'TAKENCXDE' WHERE id = $1`,
-      values: [member],
-    });
     const handler = realHandler(fixture);
-    for (const [requested, reason] of [
-      ['CAPCUTDEALS', 'blocked'],
-      ['takencxde', 'taken'],
-      ['no', 'format'],
-    ] as const) {
-      const outcome = await handler(
-        applicationForm({
-          email_address: 'refused@example.test',
-          requested_code: requested,
-          channels: ['discord'],
-        }),
-        '192.0.2.30',
-      );
-      assert.equal(outcome.kind, 'refused', requested);
-      if (outcome.kind !== 'refused') continue;
-      assert.equal(outcome.errors.requested_code, reason, requested);
-      assert.equal(outcome.values.requestedCode, requested);
-      assert.equal(outcome.values.fullName, 'Maya Example');
-      assert.deepEqual(outcome.values.channels, ['discord']);
-      assert.ok(outcome.alternatives.length >= 1);
-      assert.ok(outcome.alternatives.length <= 3);
-      for (const alternative of outcome.alternatives)
-        assert.deepEqual(
-          await createPartnerCodeRules(fixture.app).check(alternative),
-          { outcome: 'available', code: alternative },
-        );
-    }
+    const outcome = await handler(
+      applicationForm({
+        email_address: 'refused@example.test',
+        no_gambling: null,
+      }),
+      '192.0.2.30',
+    );
+    assert.equal(outcome.kind, 'refused');
+    assert.deepEqual(outcome.errors, { no_gambling: 'required' });
+    assert.equal(outcome.values.email_address, 'refused@example.test');
+    assert.equal(outcome.values.handle_tiktok, '@maya');
+    assert.deepEqual(outcome.values.promotion_platforms, ['tiktok', 'youtube']);
     assert.equal(await subscriberRow(fixture, 'refused@example.test'), null);
-    // The code is checked, not reserved: an accepted application writes no
-    // referral_code row (D-050 Q3).
+    assert.equal(
+      (await handler(applicationForm(), '192.0.2.30')).kind,
+      'accepted',
+    );
+    const stored = await fixture.owner.readOne({
+      text: `SELECT requested_code, partner_type, EXISTS (
+          SELECT 1 FROM referral_code WHERE owner_kind = 'partner') AS registered FROM partner`,
+    });
+    assert.deepEqual(stored, {
+      requested_code: null,
+      partner_type: null,
+      registered: false,
+    });
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('non-email contacts enter review directly and a timed-out challenge records nothing', async () => {
+  const fixture = await createFixture();
+  try {
+    const eventNames: unknown[] = [];
+    const unavailable = realHandler(fixture, {
+      turnstile: 'unavailable',
+      onTrack: (name) => eventNames.push(name),
+    });
+    const rejectedContacts = [
+      ['discord', 'discord_username', 'maya.discord'],
+      ['whatsapp', 'whatsapp_number', '+15552020149'],
+      ['telegram', 'telegram_username', '@maya_telegram'],
+    ] as const;
+    for (const [method, field, value] of rejectedContacts) {
+      const timeout = await unavailable(
+        applicationForm({ contact_method: method, [field]: value }),
+        '192.0.2.37',
+      );
+      assert.equal(timeout.kind, 'unavailable');
+      assert.equal(timeout.values[field], value);
+    }
+    for (const table of ['partner', 'subscriber', 'fraud_flag', 'email_send']) {
+      assert.equal(
+        await fixture.owner.readOne({ text: `SELECT 1 FROM ${table}` }),
+        null,
+      );
+    }
+    assert.equal(eventNames.length, 0);
+    const form = applicationForm({
+      contact_method: 'discord',
+      discord_username: 'maya.discord',
+    });
+    const submit = createPartnerSubmitService(fixture.app, {
+      clock: () => submittedAt,
+      screenEmailDomain: allowAll,
+      analytics: {
+        track: async (name) => {
+          eventNames.push(name);
+        },
+      },
+    });
+    const handler = realHandler(fixture, { submit });
+    assert.equal((await handler(form, '192.0.2.37')).kind, 'accepted');
+    assert.deepEqual(eventNames, ['partner_applied']);
+    assert.deepEqual(
+      await fixture.owner.readOne({
+        text: 'SELECT subscriber_id, status, contact_method, contact_value FROM partner',
+      }),
+      {
+        subscriber_id: null,
+        status: 'applied',
+        contact_method: 'discord',
+        contact_value: 'maya.discord',
+      },
+    );
+    assert.equal(
+      await fixture.owner.readOne({ text: 'SELECT 1 FROM subscriber' }),
+      null,
+    );
     assert.equal(
       (
-        await handler(
-          applicationForm({ requested_code: 'mayask' }),
-          '192.0.2.30',
+        await unavailable(
+          applicationForm({ email_address: 'fallback@example.test' }),
+          '192.0.2.38',
         )
       ).kind,
       'accepted',
     );
-    const stored = await fixture.owner.readOne<{
-      requested_code: string;
-      registered: boolean;
-    }>({
-      text: `SELECT requested_code, EXISTS (
-          SELECT 1 FROM referral_code WHERE code = 'MAYASK') AS registered
-        FROM partner`,
-    });
-    assert.deepEqual(stored, { requested_code: 'MAYASK', registered: false });
+    assert.deepEqual(
+      await fixture.owner.readOne({
+        text: "SELECT kind FROM fraud_flag WHERE kind = 'challenge_timeout'",
+      }),
+      { kind: 'challenge_timeout' },
+    );
+    assert.deepEqual(eventNames, ['partner_applied', 'partner_applied']);
   } finally {
     await fixture.dispose();
   }
@@ -687,8 +766,7 @@ test('the application accepts a submission with no age field and refuses one tha
       assert.equal(outcome.kind, 'refused', value);
       if (outcome.kind !== 'refused') continue;
       assert.deepEqual(outcome.errors, {});
-      assert.deepEqual(outcome.alternatives, []);
-      assert.equal(outcome.values.fullName, 'Maya Example');
+      assert.equal(outcome.values.handle_tiktok, '@maya');
     }
     assert.equal(await subscriberRow(fixture, 'aged@example.test'), null);
     const stored = async () =>
@@ -743,7 +821,7 @@ test('confirmation creates or links a member: new, existing pending, existing ve
           status_changed_at = $2 WHERE id = $1`,
         values: [unconfirmed!.id, later],
       }),
-      /only an application confirmed by a verified member/u,
+      /an email application must have a confirmed contact/u,
     );
     const token = await confirmationToken(fixture, 'new@example.test');
     // GET never consumes: the token is consumed only by this POST service.
@@ -987,8 +1065,7 @@ test('the DSR export carries the member’s applications, and erasure clears eve
     await realHandler(fixture)(
       applicationForm({
         email_address: 'dsr@example.test',
-        partner_type: 'standard',
-        company_name: 'DSR Media',
+        application_note: 'DSR Media',
       }),
       '192.0.2.50',
     );
@@ -1000,26 +1077,25 @@ test('the DSR export carries the member’s applications, and erasure clears eve
     assert.ok(subject);
     assert.equal(subjectExportTables.partner, 'subscriber_id=$1');
 
-    await recordPartnerIntake(
-      fixture.app,
-      {
-        email: 'dsr@example.test',
-        kind: 'recovery',
-        challengeTimedOut: false,
-      },
-      submittedAt,
-      emailTokenSecret(),
-    );
-    await recordPartnerIntake(
-      fixture.app,
-      {
-        email: 'separate@example.test',
-        kind: 'recovery',
-        challengeTimedOut: false,
-      },
-      submittedAt,
-      emailTokenSecret(),
-    );
+    const intakeAt = new Date(submittedAt.getTime() + DAY_MS);
+    for (const email of ['dsr@example.test', 'separate@example.test']) {
+      assert.equal(
+        await recordPartnerIntake(
+          fixture.app,
+          {
+            email,
+            kind: 'application',
+            application: testEmailApplication(email),
+            ipPrefixHash: Buffer.alloc(32, 1),
+            screenNoMx: false,
+            challengeTimedOut: false,
+          },
+          intakeAt,
+          emailTokenSecret(),
+        ),
+        true,
+      );
+    }
 
     const lines: string[] = [];
     for await (const line of exportSubject(fixture.app, subject.id))
@@ -1050,7 +1126,10 @@ test('the DSR export carries the member’s applications, and erasure clears eve
       Object.keys(rows[0]!.data).sort(),
       columns.map((column) => column.column_name),
     );
-    assert.equal(rows[0]!.data.full_name, 'Maya Example');
+    assert.deepEqual(rows[0]!.data.social_handles, {
+      tiktok: '@maya',
+      youtube: '@mayayoutube',
+    });
 
     const erasure = createErasureService(fixture.app, {
       clock: () => submittedAt,
@@ -1085,6 +1164,13 @@ test('the DSR export carries the member’s applications, and erasure clears eve
       'promotion_plan',
       'requested_code',
       'company_name',
+      'social_handles',
+      'promotion_platforms',
+      'follower_range',
+      'contact_method',
+      'contact_value',
+      'application_note',
+      'no_gambling',
       'programme_terms_agreed',
     ])
       assert.equal(erased[column], null, column);
@@ -1120,13 +1206,11 @@ test('the retention purge clears rejected and unconfirmed applications after 90 
       const id = randomUUID();
       await fixture.owner.execute({
         text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
-            submitted_at, applied_at, full_name, country_of_residence,
-            partner_type, channels, handles, audience_size, promotion_plan,
-            requested_code, programme_terms_agreed)
+            submitted_at, applied_at, social_handles, promotion_platforms,
+            follower_range, contact_method, no_gambling, application_note)
           VALUES ($1, $2, $3, $4, $4,
             CASE WHEN $3 = 'unconfirmed' THEN NULL ELSE $4::timestamptz END,
-            $5, 'SE', 'standard', ARRAY['other'], ARRAY['@x'], 'under_1k',
-            'Plan', 'CXDE' || translate(upper(substr(md5($5), 1, 6)), '01', 'GH'), true)`,
+            '{"other":"@example"}', ARRAY['other'], 'under_5000', 'email', true, $5)`,
         values: [id, subscriberId, status, at, label],
       });
       return id;
@@ -1152,18 +1236,18 @@ test('the retention purge clears rejected and unconfirmed applications after 90 
     const purged = async (id: string) =>
       (await fixture.owner.readOne<{
         purged: boolean;
-        full_name: string | null;
+        application_note: string | null;
         subscriber_id: string | null;
         status: string;
       }>({
         text: `SELECT personal_data_purged_at IS NOT NULL AS purged,
-            full_name, subscriber_id, status FROM partner WHERE id = $1`,
+            application_note, subscriber_id, status FROM partner WHERE id = $1`,
         values: [id],
       }))!;
     for (const id of [oldUnconfirmed, oldRejected, thirdOld]) {
       const row = await purged(id);
       assert.equal(row.purged, true);
-      assert.equal(row.full_name, null);
+      assert.equal(row.application_note, null);
       assert.equal(row.subscriber_id, null);
     }
     assert.equal((await purged(oldRejected)).status, 'rejected');
@@ -1407,8 +1491,7 @@ test('each recorded application fires one partner_applied after its commit, and 
       kind: 'application',
       application: {
         ...skipped.fields,
-        email,
-        requestedCode: 'SKIPPD',
+        contact: { method: 'email', value: email },
       },
       ip_prefix_hash: createHash('sha256').update('skip').digest(),
       challenge_timed_out: false,
@@ -1449,7 +1532,6 @@ test('each recorded application fires one partner_applied after its commit, and 
     })(
       {
         fields: parsed.fields,
-        requestedCode: 'ROLLBK',
         signupIpPrefixHash: createHash('sha256').update('rb').digest(),
         challengeTimedOut: false,
         challengeToken: 'rolled-back-token',
@@ -1463,7 +1545,6 @@ test('each recorded application fires one partner_applied after its commit, and 
         await processor(connection, intake);
         throw new Error('synthetic failure after the application was written');
       },
-      recovery: async () => assert.fail('unexpected recovery work'),
       reportFailure: async () => {
         failures.push('intake_failed');
       },
@@ -1564,7 +1645,10 @@ test('partner intake survives restart, retries four times, and purges expired wo
   const f = await createFixture();
   try {
     const input = {
-      kind: 'recovery',
+      kind: 'application',
+      application: testEmailApplication('intakeretry@example.test'),
+      ipPrefixHash: Buffer.alloc(32, 1),
+      screenNoMx: false,
       email: 'intakeretry@example.test',
       challengeTimedOut: false,
     } as const;
@@ -1577,8 +1661,7 @@ test('partner intake survives restart, retries four times, and purges expired wo
         reportFailure: async () => {
           alerts.push('intake_failed');
         },
-        application: async () => assert.fail('unexpected application'),
-        recovery: async () => {
+        application: async () => {
           attempts += 1;
           throw new Error('synthetic transient failure');
         },
@@ -1626,7 +1709,11 @@ test('partner intake survives restart, retries four times, and purges expired wo
     assert.equal(
       await recordPartnerIntake(
         f.app,
-        { ...input, email: 'intakepaused@example.test' },
+        {
+          ...input,
+          email: 'intakepaused@example.test',
+          application: testEmailApplication('intakepaused@example.test'),
+        },
         now,
         emailTokenSecret(),
       ),
@@ -1636,7 +1723,6 @@ test('partner intake survives restart, retries four times, and purges expired wo
       clock: () => now,
       reportFailure: async () => assert.fail('unexpected paused alert'),
       application: async () => assert.fail('unexpected paused application'),
-      recovery: async () => assert.fail('unexpected paused recovery'),
       isEnabled: async () => false,
     }).run();
     assert.equal(await receipt(), null);
@@ -1799,4 +1885,185 @@ test('0081 converts the retired partner type and channel and drops the personal 
     ),
     [],
   );
+});
+
+async function beforePartnerSteamLink() {
+  const migrations = fileURLToPath(
+    new URL('../src/server/db/migrations/', import.meta.url),
+  );
+  const legacy = await mkdtemp(join(tmpdir(), 'velskins-before-partner-link-'));
+  try {
+    await cp(migrations, legacy, {
+      recursive: true,
+      filter: (path) => path === migrations || basename(path) < '0091-',
+    });
+    const fixture = await createPartnerFixture('before-E4-06', legacy);
+    return {
+      ...fixture,
+      migrate: () =>
+        runMigrations(fixture.owner, {
+          applicationRolePassword,
+          release: 'E4-06',
+        }),
+    };
+  } finally {
+    await rm(legacy, { recursive: true, force: true });
+  }
+}
+
+test('the E4-06 migration refuses while either kind of intake is unexpired', async (t) => {
+  const f = await beforePartnerSteamLink();
+  t.after(f.dispose);
+
+  for (const kind of ['recovery', 'application']) {
+    const id = randomUUID();
+    await f.owner.execute({
+      text: `INSERT INTO partner_form_intake
+        (id, kind, email_normalised, application, ip_prefix_hash, received_at, next_attempt_at, challenge_timed_out, screen_no_mx)
+        VALUES ($1, $2, 'queued@example.test', $3, $4, $5, $5, false, false)`,
+      values: [
+        id,
+        kind,
+        kind === 'application' ? '{"fullName":"Queued"}' : null,
+        kind === 'application' ? Buffer.alloc(32, 1) : null,
+        new Date('2099-01-01T00:00:00Z'),
+      ],
+    });
+    const row = () =>
+      f.owner.readOne({
+        text: 'SELECT * FROM partner_form_intake WHERE id = $1',
+        values: [id],
+      });
+    const before = await row();
+    await assert.rejects(
+      f.migrate(),
+      /requires draining unexpired partner form intake/u,
+    );
+    assert.deepEqual(await row(), before);
+    assert.equal(
+      await f.owner.readOne({
+        text: "SELECT filename FROM migration_ledger WHERE filename = '0091-partner-steam-link.sql'",
+      }),
+      null,
+    );
+    await f.owner.execute({
+      text: 'DELETE FROM partner_form_intake WHERE id = $1',
+      values: [id],
+    });
+  }
+  assert.deepEqual(await f.migrate(), ['0091-partner-steam-link.sql']);
+});
+
+test('migration refuses a standard partner and keeps the old answers and kind after migration', async (t) => {
+  const f = await beforePartnerSteamLink();
+  t.after(f.dispose);
+  const old = await insertPartner(f, {
+    partnerType: 'standard',
+    legacyBeforeSteamLink: true,
+  });
+  const read = () =>
+    f.owner.readOne({
+      text: 'SELECT partner_type, full_name, requested_code, status FROM partner WHERE id = $1',
+      values: [old.id],
+    });
+  const before = await read();
+  await assert.rejects(f.migrate(), /cannot migrate a standard partner/u);
+  assert.deepEqual(await read(), before);
+
+  await f.owner.execute({
+    text: "UPDATE partner SET partner_type = 'creator' WHERE id = $1",
+    values: [old.id],
+  });
+  assert.deepEqual(await f.migrate(), ['0091-partner-steam-link.sql']);
+  assert.deepEqual(await read(), { ...before, partner_type: 'creator' });
+
+  const approve = createPartnerCommandHandler(
+    createPartnerReviewService(f.app, () => submittedAt),
+    'approve',
+  );
+  const refusal = await approve({
+    actor: 'founder:test',
+    id: old.id,
+    request: new Request('https://velskins.example', {
+      method: 'POST',
+      body: JSON.stringify({ type: 'vendor', code: 'XYZ234' }),
+    }),
+  });
+  assert.equal(refusal.status, 400);
+  assert.equal((await refusal.json()).error.code, 'invalid_input');
+  assert.deepEqual(await read(), { ...before, partner_type: 'creator' });
+  assert.equal(
+    await f.owner.readOne({
+      text: 'SELECT code FROM referral_code WHERE owner_id = $1',
+      values: [old.id],
+    }),
+    null,
+  );
+  assert.equal(
+    await f.owner.readOne({
+      text: "SELECT action FROM audit_log WHERE subject_type = 'partner' AND subject_id = $1",
+      values: [old.id],
+    }),
+    null,
+  );
+  await assert.rejects(
+    f.owner.execute({
+      text: 'INSERT INTO partner (legacy_application) VALUES (true)',
+    }),
+    /legacy application marker is fixed at migration/u,
+  );
+});
+
+test('the intake worker removes old payloads as failed work without recording applications', async (t) => {
+  const f = await createFixture();
+  t.after(f.dispose);
+  for (const kind of ['recovery', 'application']) {
+    await f.owner.execute({
+      text: `INSERT INTO partner_form_intake
+        (id, kind, email_normalised, application, ip_prefix_hash, received_at, next_attempt_at, challenge_timed_out, screen_no_mx)
+        VALUES ($1, $2, 'old@example.test', $3, $4, $5, $5, false, false)`,
+      values: [
+        randomUUID(),
+        kind,
+        kind === 'application' ? '{"fullName":"Old"}' : null,
+        kind === 'application' ? Buffer.alloc(32, 1) : null,
+        submittedAt,
+      ],
+    });
+  }
+  const observed: string[] = [];
+  const record = createPartnerApplicationProcessor(f.app, {
+    clock: () => submittedAt,
+    raiseFraudFlag: async () => {
+      observed.push('fraud');
+    },
+    analytics: {
+      track: async () => {
+        observed.push('event');
+      },
+    },
+  });
+  await createPartnerIntakeJob(f.app, {
+    clock: () => submittedAt,
+    application: async (...args) => {
+      observed.push('application');
+      return record(...args);
+    },
+    reportFailure: async () => {
+      observed.push('failed');
+    },
+  }).run();
+  assert.deepEqual(observed, ['failed', 'failed']);
+  for (const table of [
+    'partner_form_intake',
+    'partner',
+    'subscriber',
+    'fraud_flag',
+    'email_send',
+  ]) {
+    assert.equal(
+      await f.owner.readOne({ text: `SELECT 1 FROM ${table}` }),
+      null,
+    );
+  }
 });

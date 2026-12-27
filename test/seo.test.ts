@@ -129,6 +129,7 @@ test('sitemap routes reconcile with page files and include only the current rule
       file.endsWith('/me.astro') ||
       file.endsWith('/verify.astro') ||
       file === 'src/pages/partners/dashboard.astro' ||
+      file === 'src/pages/partners/signup.astro' ||
       file.endsWith('/404.astro') ||
       file.endsWith('/500.astro')
     )
@@ -168,6 +169,8 @@ test('sitemap routes reconcile with page files and include only the current rule
   assert.ok(!routes.includes('/verify'));
   assert.ok(pageFiles.includes('src/pages/partners/dashboard.astro'));
   assert.ok(!routes.includes('/partners/dashboard'));
+  assert.ok(pageFiles.includes('src/pages/partners/signup.astro'));
+  assert.ok(!routes.includes('/partners/signup'));
   // The branded error pages are noindex and never in the sitemap.
   assert.ok(pageFiles.includes('src/pages/404.astro'));
   assert.ok(pageFiles.includes('src/pages/500.astro'));
@@ -201,6 +204,7 @@ test('robots excludes only the named private and API route prefixes', async (t) 
     'Disallow: /me',
     'Disallow: /verify',
     'Disallow: /partners/dashboard',
+    'Disallow: /partners/signup',
   ]);
   // The noindex error pages stay crawlable: a disallowed page's noindex is
   // never read.

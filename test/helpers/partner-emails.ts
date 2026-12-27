@@ -7,7 +7,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { emailPreviewRenderers } from '../../scripts/design/email-previews.ts';
 import { createCampaignFlagRepository } from '../../src/server/db/campaign-flags.ts';
 import type { QueuedEmailRow } from '../../src/server/db/email.ts';
 import { createPartnerWelcomeRepository } from '../../src/server/db/partner-welcome.ts';
@@ -22,12 +21,8 @@ import { createTransactionalTemplateData } from '../../src/server/email/transact
 import { createTransactionalRenderers } from '../../src/server/email/transactional-templates.ts';
 import {
   partnerDigestTemplate,
-  partnerFirstSignupTemplate,
   partnerInviteTemplate,
-  partnerWelcomeTemplate,
 } from '../../src/server/partner/config.ts';
-import { partnerIntakeJob } from '../../src/server/partner/intake-job.ts';
-import { createPartnerDashboardRecovery } from '../../src/server/partner/dashboard-recovery.ts';
 import {
   partnerDigestData,
   partnerDigestDispatchEligible,
@@ -53,7 +48,6 @@ export const auditedTemplates = Object.freeze([
   'partner_application_received',
   'partner_approved',
   'partner_rejected',
-  'partner_dashboard_link',
   'partner_welcome',
   'partner_first_signup',
   'partner_invite',
@@ -78,8 +72,11 @@ export function registeredRenderers(
 ): ReadonlyMap<string, TemplateRenderer> {
   return new Map([
     ...partnerApplicationRenderers(baseUrl, transactionalDomain, {
-      welcomeCode: (tokenId) =>
-        createPartnerWelcomeRepository(database).codeForDashboardToken(tokenId),
+      welcomeCode: (partnerId, subscriberId) =>
+        createPartnerWelcomeRepository(database).liveCodeForRecipient(
+          partnerId,
+          subscriberId,
+        ),
     }),
     ...createTransactionalRenderers({
       baseUrl,
@@ -132,34 +129,12 @@ export async function queueRemainingTemplates(
   } finally {
     await flags.set('email.broadcast', false, options.actor);
   }
-  // A replacement dashboard link, through the recovery form's service.
-  const standard = await one<{ email: string }>(
-    database,
-    `SELECT s.email FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
-      WHERE p.status = 'active' AND p.partner_type = 'standard'`,
-  );
-  const form = new FormData();
-  form.set('email_address', standard.email);
-  form.set('turnstile_token', 'passed-in-the-audit');
-  assert.equal(
-    await createPartnerDashboardRecovery(database, {
-      isEnabled: async () => true,
-      hashIpPrefix: () => 'e11715'.padEnd(64, '0'),
-      verifyTurnstile: async () => 'verified',
-      tokenSecret: options.tokenSecret,
-      sleep: async () => undefined,
-    })(form, '203.0.113.7'),
-    'accepted',
-  );
-  await partnerIntakeJob(database, clock, async () =>
-    assert.fail('partner intake failed'),
-  ).run();
   // The digest, as its job queues it (business key, period and status-token
   // reference), for the active creator, rendered for the current period.
   const creator = await one<{ subscriber_id: string; email: string }>(
     database,
-    `SELECT p.subscriber_id, s.email FROM partner p
-      JOIN subscriber s ON s.id = p.subscriber_id
+    `SELECT s.id AS subscriber_id, s.email FROM partner p
+      JOIN subscriber s ON s.steam_id64 = p.steam_id64
       WHERE p.status = 'active' AND p.partner_type = 'creator'`,
   );
   const verification = createVerificationService(database, {
@@ -206,14 +181,6 @@ export async function renderAuditedEmails(
     },
     10_000,
   );
-  // E4-06 restores both templates' seeded dispatch.
-  const previewOnly = [
-    [partnerWelcomeTemplate, { token_id: 'dashboard-id' }],
-    [partnerFirstSignupTemplate, { status_token_id: 'status-id' }],
-  ] as const;
-  for (const [template] of previewOnly)
-    assert.equal(queued.filter((row) => row.template === template).length, 0);
-
   const renderers = registeredRenderers(database, options.baseUrl);
   const render = (row: AuditedRow, renderer: TemplateRenderer) =>
     prepareDispatchMessage({
@@ -231,16 +198,27 @@ export async function renderAuditedEmails(
     dispatchRendered.push({ row, message });
   }
 
-  // E4-06 restores dispatch for the seeded creator.
-  assert.equal(
-    await partnerDigestDispatchEligible(database, digest.subscriber_id),
-    false,
-  );
-  const digestRenderer = renderers.get(partnerDigestTemplate);
-  assert.ok(digestRenderer);
-  await assert.rejects(render(digest, digestRenderer), {
-    message: 'email_token_missing',
-  });
+  // The production dispatch predicate also requires the broadcast flag.
+  const flags = createCampaignFlagRepository(database);
+  const previousDigestFlag =
+    (await flags.list(['partners.digest']))[0]?.enabled ?? false;
+  await flags.set('partners.digest', true, options.actor);
+  await flags.set('email.broadcast', true, options.actor);
+  try {
+    assert.equal(
+      await partnerDigestDispatchEligible(database, digest.subscriber_id),
+      true,
+    );
+    const digestRenderer = renderers.get(partnerDigestTemplate);
+    assert.ok(digestRenderer);
+    dispatchRendered.push({
+      row: digest,
+      message: (await render(digest, digestRenderer)).message,
+    });
+  } finally {
+    await flags.set('email.broadcast', false, options.actor);
+    await flags.set('partners.digest', previousDigestFlag, options.actor);
+  }
   const { message } = await render(
     digest,
     partnerDigestRenderer({
@@ -258,26 +236,9 @@ export async function renderAuditedEmails(
       },
     }),
   );
-  const previewRenderers = emailPreviewRenderers(options.baseUrl);
-  const unsubscribePageUrl = new URL('/unsubscribe', options.baseUrl);
-  unsubscribePageUrl.searchParams.set('t', 'unsubscribe-signature');
-  const partnerPreviews = await Promise.all(
-    previewOnly.map(async ([template, payload]) => {
-      const renderer = previewRenderers.get(template);
-      assert.ok(renderer, template);
-      const row = { id: digest.id, email: digest.email, template };
-      const message = await renderer.render({
-        email: row.email,
-        payload,
-        token: async (id) => `${id}-signature`,
-        unsubscribePageUrl: unsubscribePageUrl.toString(),
-      });
-      return { row, message };
-    }),
-  );
   return {
     dispatchRendered,
     digestPreview: { row: digest, message },
-    partnerPreviews,
+    partnerPreviews: [],
   };
 }

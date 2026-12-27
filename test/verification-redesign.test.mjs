@@ -465,6 +465,7 @@ test('verification states, exact figures, native actions and flags render access
       '/partners',
       '/partners/apply',
       '/partners/dashboard',
+      '/partners/signup',
       '/404',
       '/500',
     ]);

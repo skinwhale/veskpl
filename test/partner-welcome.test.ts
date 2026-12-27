@@ -10,6 +10,7 @@ import test, { after, before } from 'node:test';
 
 import { partnerDashboardCopy } from '../src/copy/partner-dashboard.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
+import { createVerificationService } from '../src/server/verification/service.ts';
 import { createPartnerWelcomeRepository } from '../src/server/db/partner-welcome.ts';
 import {
   createEmailService,
@@ -21,7 +22,6 @@ import {
   partnerWelcomeBusinessKey,
   partnerWelcomeTemplate,
 } from '../src/server/partner/config.ts';
-import { createPartnerDashboardService } from '../src/server/partner/dashboard.ts';
 import { createPartnerReviewService } from '../src/server/partner/review.ts';
 import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
 import {
@@ -31,8 +31,8 @@ import {
 import { emailTokenSecret } from '../src/server/verification/token-derivation.ts';
 import {
   createPartnerFixture,
-  insertPartner as insertPartnerRow,
-  type InsertedPartner,
+  insertPartner,
+  linkVerifiedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
 import {
@@ -44,23 +44,8 @@ import { senderName, transactionalDomain } from './helpers/sending-domains.ts';
 const actor = 'founder:test';
 const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
 
-// E4-02 2026-12-24 item 114: the partner owner is a Steam member who sent the
-// e-mail step and verified it through the completion service (item 82's way
-// in), then the partner row is written for that member.
-async function insertPartner(
-  f: PartnerFixture,
-  options: Parameters<typeof insertPartnerRow>[1],
-) {
-  const member = await submitMemberEmail(f.app, membershipInstant);
-  await verifyFixtureMember(f.app, membershipInstant, member.token);
-  return insertPartnerRow(f, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
-}
 const secret = emailTokenSecret();
-const origin = 'https://valstara.com';
+const origin = 'https://velskins.com';
 const now = new Date('2026-11-24T10:00:00.000Z');
 const clock = () => now;
 const contract = { date: '2026-11-24', version: 'partner-v1', reference: null };
@@ -79,11 +64,13 @@ after(async () => {
 function emailService(
   sent: Message[],
   renderers = partnerApplicationRenderers(origin, transactionalDomain, {
-    welcomeCode: (tokenId) =>
-      createPartnerWelcomeRepository(fixture.app).codeForDashboardToken(
-        tokenId,
+    welcomeCode: (partnerId, subscriberId) =>
+      createPartnerWelcomeRepository(fixture.app).liveCodeForRecipient(
+        partnerId,
+        subscriberId,
       ),
   }),
+  expectedDispatchError?: string,
 ) {
   const provider: EmailProvider = {
     id: 'resend',
@@ -101,7 +88,8 @@ function emailService(
     providers: new Map([['resend', provider]]),
     renderers,
     isBroadcastEnabled: async () => false,
-    operatorTask: async () => assert.fail('unexpected failed email'),
+    operatorTask: async ({ code }) =>
+      assert.equal(code, expectedDispatchError, 'unexpected dispatch error'),
   });
 }
 
@@ -121,40 +109,36 @@ async function setFlag(enabled: boolean) {
   );
 }
 
-async function activePartner(): Promise<InsertedPartner & { code: string }> {
+async function activePartner() {
   const partner = await insertPartner(fixture, { status: 'active' });
   assert.ok(partner.code);
   await fixture.owner.readOne({
     text: 'SELECT set_partner_code_active($1, true)',
     values: [partner.id],
   });
-  return { ...partner, code: partner.code };
+  const linked = await linkVerifiedPartner(
+    fixture,
+    partner.id,
+    membershipInstant,
+  );
+  return { ...partner, code: partner.code, email: linked.email, linked };
 }
 
 async function welcomes(partnerId: string) {
   return fixture.owner.list<{
     template: string;
     state: string;
-    payload: { token_id: string };
+    payload: { status_token_id: string };
+    last_error: string | null;
     expires_at: Date | null;
   }>(
     {
-      text: `SELECT template, state, payload, expires_at FROM email_send
+      text: `SELECT template, state, payload, expires_at, last_error FROM email_send
         WHERE business_key = $1`,
       values: [partnerWelcomeBusinessKey(partnerId)],
     },
     10,
   );
-}
-
-async function currentLinkId(partnerId: string) {
-  const row = await fixture.owner.readOne<{
-    dashboard_token_id: string | null;
-  }>({
-    text: 'SELECT dashboard_token_id FROM partner WHERE id = $1',
-    values: [partnerId],
-  });
-  return row?.dashboard_token_id ?? null;
 }
 
 async function queuedWelcome(partner: { id: string }) {
@@ -164,16 +148,8 @@ async function queuedWelcome(partner: { id: string }) {
   assert.ok(row);
   assert.equal(row.template, partnerWelcomeTemplate);
   // A queued payload holds references only; the code is read at dispatch.
-  assert.deepEqual(Object.keys(row.payload), ['token_id']);
+  assert.deepEqual(Object.keys(row.payload), ['status_token_id']);
   return row;
-}
-
-function dashboardService() {
-  return createPartnerDashboardService(fixture.app, {
-    clock,
-    isEnabled: async () => true,
-    tokenSecret: secret,
-  });
 }
 
 test('the welcome holds the dashboard link, the code, the /r/ link and the checklist', async () => {
@@ -181,17 +157,12 @@ test('the welcome holds the dashboard link, the code, the /r/ link and the check
   const partner = await activePartner();
   assert.equal((await welcomeJob().run(partnerWelcomeBatchLimit)) >= 1, true);
   const row = await queuedWelcome(partner);
-  // The welcome's link is the partner's one current dashboard link, and the
-  // mail may not outlive it.
-  assert.equal(await currentLinkId(partner.id), row.payload.token_id);
-  const token = await fixture.owner.readOne<{ expires_at: Date }>({
-    text: 'SELECT expires_at FROM verification_token WHERE id = $1',
-    values: [row.payload.token_id],
-  });
-  assert.equal(row.expires_at?.getTime(), token?.expires_at.getTime());
-  assert.equal(
-    token?.expires_at.getTime(),
-    now.getTime() + 30 * 24 * 60 * 60 * 1000,
+  assert.deepEqual(
+    await fixture.owner.readOne({
+      text: 'SELECT purpose, subscriber_id FROM verification_token WHERE id = $1',
+      values: [row.payload.status_token_id],
+    }),
+    { purpose: 'status', subscriber_id: partner.linked.id },
   );
 
   const sent: Message[] = [];
@@ -217,27 +188,28 @@ test('the welcome holds the dashboard link, the code, the /r/ link and the check
   const hrefs = [
     ...(message.html ?? '').matchAll(/<a\b[^>]*\bhref="([^"]*)"/gu),
   ].map((match) => match[1]!.replaceAll('&amp;', '&'));
-  const dashboard = hrefs.find((href) =>
-    href.startsWith(`${origin}/partners/dashboard?t=`),
+  const dashboard = hrefs.find(
+    (href) => href === `${origin}/partners/dashboard`,
   );
   assert.ok(dashboard, 'the dashboard link is the main action');
   assert.equal(hrefs.indexOf(dashboard), 0, 'the dashboard link is the button');
-  const bearer = new URL(dashboard).searchParams.get('t')!;
-  // The emailed link opens this partner's own dashboard.
-  const view = await dashboardService().read(bearer);
-  assert.equal(view.kind, 'authenticated');
-  assert.equal(view.kind === 'authenticated' ? view.row.id : null, partner.id);
 });
 
 test('the welcome renders a live code and rejects missing or malformed codes', async () => {
   const renderers = (code: string | null) =>
     partnerApplicationRenderers(origin, transactionalDomain, {
-      welcomeCode: async (tokenId) => (tokenId === 'token-id' ? code : null),
+      welcomeCode: async (partnerId, subscriberId) =>
+        partnerId === 'd1a0212e-88c5-4857-a2e7-eb47db6ce6fb' &&
+        subscriberId === 'recipient'
+          ? code
+          : null,
     }).get(partnerWelcomeTemplate)!;
   const render = (code: string | null) =>
     renderers(code).render({
       email: 'partner@example.test',
-      payload: { token_id: 'token-id' },
+      businessKey: 'partner-welcome:d1a0212e-88c5-4857-a2e7-eb47db6ce6fb',
+      subscriberId: 'recipient',
+      payload: { status_token_id: 'status-id' },
       token: async (id) => `${id}-signature`,
       unsubscribePageUrl: `${origin}/unsubscribe?t=u`,
     });
@@ -257,15 +229,15 @@ test('flag off sends nothing; a partner whose code is not live yet waits', async
   await setFlag(false);
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 0);
   assert.equal((await welcomes(partner.id)).length, 0);
-  assert.equal(await currentLinkId(partner.id), null);
 
   // Signed while the flag is off: active, but the code activation is
   // deferred, so the dashboard's link would not credit anyone.
   const pending = await insertPartner(fixture, { status: 'applied' });
   const review = createPartnerReviewService(fixture.app, clock);
-  await review.approve(pending.id, null, actor);
+  await review.approve(pending.id, pending.requestedCode, 'creator', actor);
   await review.contractSent(pending.id, actor);
   await review.contractSigned(pending.id, contract, actor);
+  await linkVerifiedPartner(fixture, pending.id, membershipInstant);
   await setFlag(true);
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
   assert.equal((await welcomes(partner.id)).length, 1);
@@ -294,57 +266,31 @@ test('catch-up is idempotent across retries and concurrent runs, and batch-cappe
     2,
     'the concurrent runs queue each remaining partner once',
   );
-  for (const partner of [first, second, third]) {
-    const row = await queuedWelcome(partner);
-    // A run that lost the race left the winner's link in place.
-    assert.equal(await currentLinkId(partner.id), row.payload.token_id);
-  }
-  const links = await Promise.all(
-    [first, second, third].map((partner) => currentLinkId(partner.id)),
-  );
+  const partners = [first, second, third];
+  const queued = await Promise.all(partners.map(queuedWelcome));
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 0);
-  assert.deepEqual(
-    await Promise.all(
-      [first, second, third].map((partner) => currentLinkId(partner.id)),
-    ),
-    links,
-    'a retry issues no new link',
-  );
-
+  assert.deepEqual(await Promise.all(partners.map(queuedWelcome)), queued);
   for (const limit of [0, partnerWelcomeBatchLimit + 1, 1.5]) {
     await assert.rejects(welcomeJob().run(limit), RangeError);
   }
 });
 
-test('a later activation and a reactivation each get the welcome once; issuing it cancels an earlier link', async () => {
+test('a later activation and a reactivation each get the welcome once', async () => {
   await setFlag(true);
   await welcomeJob().run(partnerWelcomeBatchLimit);
   const review = createPartnerReviewService(fixture.app, clock);
   const partner = await insertPartner(fixture, { status: 'applied' });
-  assert.ok((await review.approve(partner.id, null, actor)).after.code);
+  assert.ok(
+    (await review.approve(partner.id, partner.requestedCode, 'creator', actor))
+      .after.code,
+  );
   await review.contractSent(partner.id, actor);
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 0);
 
   await review.contractSigned(partner.id, contract, actor);
-  // A link the partner already holds (for example from recovery).
-  const earlier = { id: randomUUID() };
-  await fixture.owner.execute({
-    text: `INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at)
-      VALUES ($1, $2, sha256(gen_random_uuid()::text::bytea), 'partner_dashboard', $3)`,
-    values: [
-      earlier.id,
-      partner.subscriberId,
-      new Date(now.getTime() + 86_400_000),
-    ],
-  });
-  await fixture.owner.execute({
-    text: 'UPDATE partner SET dashboard_token_id = $2 WHERE id = $1',
-    values: [partner.id, earlier.id],
-  });
+  await linkVerifiedPartner(fixture, partner.id, membershipInstant);
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
-  const row = await queuedWelcome(partner);
-  assert.notEqual(row.payload.token_id, earlier.id);
-  assert.equal(await currentLinkId(partner.id), row.payload.token_id);
+  await queuedWelcome(partner);
 
   await review.pause(partner.id, actor);
   await review.reactivate(partner.id, actor);
@@ -377,7 +323,6 @@ test('suppression is checked before queueing and again at dispatch', async () =>
   });
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 0);
   assert.equal((await welcomes(before.id)).length, 0);
-  assert.equal(await currentLinkId(before.id), null, 'no link issued');
 
   const during = await activePartner();
   assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
@@ -396,5 +341,65 @@ test('suppression is checked before queueing and again at dispatch', async () =>
     await welcomeJob().run(partnerWelcomeBatchLimit),
     0,
     'never re-sent',
+  );
+});
+
+test('an old welcome payload renders using the business key and never reads the old bearer reference', async () => {
+  const partner = await activePartner();
+  const sent: Message[] = [];
+  const email = emailService(sent);
+  assert.ok(
+    await email.queue({
+      subscriberId: partner.linked.id,
+      businessKey: partnerWelcomeBusinessKey(partner.id),
+      provider: 'resend',
+      template: partnerWelcomeTemplate,
+      payload: { token_id: randomUUID() },
+    }),
+  );
+  await email.dispatch(100);
+  const welcome = sent.find((message) => message.to === partner.email);
+  assert.ok(welcome?.text.includes(`${origin}/r/${partner.code}`));
+  assert.ok(welcome?.text.includes(`${origin}/partners/dashboard`));
+});
+
+test('the welcome renderer rejects a working partner code for another subscriber', async () => {
+  const partner = await activePartner();
+  const other = await submitMemberEmail(fixture.app, membershipInstant);
+  await verifyFixtureMember(fixture.app, membershipInstant, other.token);
+  const sent: Message[] = [];
+  const email = emailService(sent, undefined, 'email_token_missing');
+  const status = await createVerificationService(fixture.app, { clock }).issue(
+    other.id,
+    'status',
+  );
+  assert.ok(
+    await email.queue({
+      subscriberId: other.id,
+      businessKey: partnerWelcomeBusinessKey(partner.id),
+      provider: 'resend',
+      template: partnerWelcomeTemplate,
+      payload: { status_token_id: status.id },
+    }),
+  );
+  await email.dispatch(100);
+  assert.ok(!sent.some((message) => message.to === other.email));
+  assert.equal(
+    (await welcomes(partner.id))[0]?.last_error,
+    'email_token_missing',
+  );
+});
+
+test('a queued welcome fails when the recipient no longer has a live code at dispatch', async () => {
+  const partner = await activePartner();
+  await welcomeJob().run(partnerWelcomeBatchLimit);
+  await queuedWelcome(partner);
+  await createPartnerReviewService(fixture.app, clock).pause(partner.id, actor);
+  const sent: Message[] = [];
+  await emailService(sent, undefined, 'email_token_missing').dispatch(100);
+  assert.ok(!sent.some((message) => message.to === partner.email));
+  assert.equal(
+    (await welcomes(partner.id))[0]?.last_error,
+    'email_token_missing',
   );
 });

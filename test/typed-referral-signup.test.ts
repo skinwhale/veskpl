@@ -5,7 +5,6 @@ import { signupCopy } from '../src/copy/join.ts';
 import { createSignupRoute } from '../src/pages/api/signup.ts';
 import { createCampaignFlagRepository } from '../src/server/db/campaign-flags.ts';
 import { DatabaseUnavailableError } from '../src/server/db/errors.ts';
-import { createPartnerAttributionRepository } from '../src/server/db/partner-attribution.ts';
 import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
 import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
 import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
@@ -22,11 +21,11 @@ import {
   createPartnerFixture,
   insertMember,
   insertPartner,
+  linkVerifiedPartner,
 } from './helpers/partner-review-fixture.ts';
 import {
   createSteamSignInFixture,
   freshSteamId64,
-  verifiedReferrer,
 } from './helpers/steam-sign-in.ts';
 import {
   seedSteamMember,
@@ -330,22 +329,17 @@ test('Steam sign-in resolves signed and typed codes, preserves a single immutabl
     plainMember.id,
   );
   assert.ok(memberCode);
-  // A live partner is a verified member (E4-02 item 11).
   const partner = await insertPartner(fixture, {
     status: 'active',
     code: 'MAYASK',
-    partnerType: 'standard',
-    subscriberId: (await verifiedReferrer(fixture.app, clock())).id,
+    partnerType: 'vendor',
   });
-  await createPartnerAttributionRepository(fixture.app).setCodeActive(
-    partner.id,
-    true,
-  );
-  await insertPartner(fixture, {
+  const linked = await linkVerifiedPartner(fixture, partner.id, clock());
+  const paused = await insertPartner(fixture, {
     status: 'paused',
     code: 'PARKED',
-    subscriberId: (await verifiedReferrer(fixture.app, clock())).id,
   });
+  await linkVerifiedPartner(fixture, paused.id, clock());
 
   const capture = createReferralCaptureService(referralSecret, { clock });
   const signed = (ref: string) =>
@@ -441,7 +435,7 @@ test('Steam sign-in resolves signed and typed codes, preserves a single immutabl
     await submit(label, fields);
     const retried = await state(label);
     assert.equal(retried.edge?.attribution_method, method);
-    assert.equal(retried.subscriber.referred_by_id, partner.subscriberId);
+    assert.equal(retried.subscriber.referred_by_id, linked.id);
     assert.equal(retried.edge?.partner_id, partner.id);
   }
 
@@ -453,12 +447,12 @@ test('Steam sign-in resolves signed and typed codes, preserves a single immutabl
     ['/', '/'],
   );
   const friend = await state('typed-partner');
-  assert.equal(friend.subscriber.referred_by_id, partner.subscriberId);
+  assert.equal(friend.subscriber.referred_by_id, linked.id);
   assert.deepEqual(friend.subscriber.utm, { medium: 'social' });
   assert.equal(friend.subscriber.signup_had_ref, true);
   assert.deepEqual(friend.edge, {
     state: 'attributed',
-    referrer_id: partner.subscriberId,
+    referrer_id: linked.id,
     attribution_method: 'code',
     partner_id: partner.id,
   });
@@ -526,7 +520,7 @@ test('Steam sign-in resolves signed and typed codes, preserves a single immutabl
     referral_code: 'MAYASK',
   });
   const untouched = await state('untouched');
-  assert.equal(untouched.subscriber.referred_by_id, partner.subscriberId);
+  assert.equal(untouched.subscriber.referred_by_id, linked.id);
   assert.equal(untouched.edge?.attribution_method, 'link');
   await submit('standalone', {
     referral_prefill: '',

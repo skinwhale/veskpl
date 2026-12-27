@@ -84,7 +84,11 @@ test(
         ]),
       ],
     );
-    const partner = await seedPartnerDashboard(owner, memberId, emailSecret);
+    const partner = await seedPartnerDashboard(
+      owner,
+      memberId,
+      app.databaseUrl,
+    );
     const origin = `http://127.0.0.1:${app.port}`;
 
     async function responseAt(path, options) {
@@ -273,8 +277,18 @@ test(
       'English routes render no alternates, language menu or language form control',
       async () => {
         const { routes } = await sourcePagePaths();
-        const paths = [...routes, `/partners/dashboard?t=${partner.token}`];
-        const pages = await fetchRoutes(app.port, paths);
+        const pages = await fetchRoutes(app.port, routes);
+        const dashboard = await globalThis.fetch(
+          origin + '/partners/dashboard',
+          {
+            headers: { Cookie: partner.session.cookie },
+          },
+        );
+        pages.set('/partners/dashboard', {
+          status: dashboard.status,
+          headers: dashboard.headers,
+          body: await dashboard.text(),
+        });
         const joining = await signedIn();
         const landing = await globalThis.fetch(origin + '/', {
           headers: { Cookie: joining.cookie },
