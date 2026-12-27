@@ -205,7 +205,7 @@ test('E5-05: every card claim has a source comment beside its copy key', async (
   const copy = await readFile(join(root, 'src/copy/landing.ts'), 'utf8');
   const block = copy.slice(
     copy.indexOf('  traders: {'),
-    copy.indexOf('  final: {'),
+    copy.indexOf('  close: {'),
   );
   for (const key of Object.keys(landingCopy.traders.cards)) {
     const at = block.indexOf(`      ${key}: {`);
@@ -529,4 +529,45 @@ test('E5-04: the forbidden-word scan passes on the built section', () => {
       [],
     );
   }
+});
+
+// --- E5-13 Closing call to action (design spec §4.13, D-230) --------------
+
+// The closing panel, with its closing tag found by depth like How joining
+// works, as the join block inside it holds sections of its own.
+function closing(body) {
+  const opening = /<section\b[^>]*\bid="join-close"[^>]*>/gu;
+  const starts = [...body.matchAll(opening)];
+  assert.equal(starts.length, 1, 'the page renders one closing panel');
+  const start = starts[0].index;
+  const tags = /<(\/?)section\b/gu;
+  tags.lastIndex = start + starts[0][0].length;
+  let depth = 1;
+  for (let tag = tags.exec(body); tag; tag = tags.exec(body)) {
+    depth += tag[1] === '/' ? -1 : 1;
+    if (depth === 0) return body.slice(start, body.indexOf('>', tag.index) + 1);
+  }
+  assert.fail('the closing panel is not closed');
+}
+
+test('E5-13: no e-mail field before Steam sign-in; signed in, the closing panel asks for the e-mail', () => {
+  const signedOut = closing(joinStates['signed-out'].body);
+  assert.match(
+    signedOut,
+    /<form action="\/auth\/steam\/start" method="post">/u,
+  );
+  const button =
+    /<button\b[^>]*\bid="signup-close-steam"[^>]*>([\s\S]*?)<\/button>/u.exec(
+      signedOut,
+    );
+  assert.ok(button, 'the closing Steam button');
+  assert.equal(decode(button[1]), landingCopy.close.steam);
+  assert.doesNotMatch(signedOut, /type="email"/u, 'no e-mail input signed out');
+  assert.doesNotMatch(signedOut, /\bname="email"/u);
+
+  const signedIn = closing(joinStates['signed-in-no-email'].body);
+  assert.match(signedIn, /<form action="\/api\/signup" method="post">/u);
+  assert.match(signedIn, /<input\b[^>]*\bid="signup-close-email"[^>]*>/u);
+  assert.match(signedIn, /type="email"/u);
+  assert.doesNotMatch(signedIn, /id="signup-close-steam"/u);
 });

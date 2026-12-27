@@ -1,0 +1,81 @@
+---
+import Container from '../container.astro';
+import { landingCopy } from '../../copy/landing.ts';
+import { landingCloseHeading } from '../../server/referral/landing-presentation.ts';
+---
+
+{
+  /*
+  The closing call to action (design spec §4.13, mock-up 12): an Ink-800
+  panel with Crimson left and right edges, the heading, the JoinBlock in its
+  compact form (the slot) and one line.
+*/
+}
+<section id="join-close" class="close" aria-labelledby="close-title">
+  <Container class="wrap close__wrap">
+    <div class="close__panel">
+      <h2 id="close-title">{landingCloseHeading()}</h2>
+      <slot />
+      <p class="close__line">{landingCopy.close.line}</p>
+    </div>
+  </Container>
+</section>
+
+<style>
+  .close {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-block-start: var(--section-gap);
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    text-align: center;
+  }
+
+  .close .close__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-6) var(--space-3);
+    background-color: var(--ink-800);
+    border-inline: var(--space-0-5) solid var(--crimson-600);
+    border-radius: var(--radius-card);
+  }
+
+  .close #close-title {
+    margin: var(--space-0);
+    /* Display 2's tallest glyphs can extend below the line box. */
+    padding-block-end: calc(var(--text-display-2) / 10);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    color: var(--bone-50);
+    text-wrap: balance;
+  }
+
+  .close .close__panel > :global(*:not(h2, .close__line)) {
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-10) * 7);
+    margin-block-start: var(--space-4);
+  }
+
+  .close .close__line {
+    margin: var(--space-4) var(--space-0) var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: balance;
+  }
+
+  @media (min-width: 64rem) {
+    .close {
+      margin-block-start: var(--section-gap-wide);
+    }
+
+    .close .close__panel {
+      padding: var(--space-8) var(--space-6);
+    }
+  }
+</style>

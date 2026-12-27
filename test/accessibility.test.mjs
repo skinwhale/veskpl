@@ -1332,7 +1332,7 @@ test('signup and verification text clears AA contrast at rendered font sizes in 
           '#join [data-submit]',
           '#join .signup-marketing',
           '#join-close [data-submit]',
-          '#join-close .close__note',
+          '#join-close .close__line',
           '#signup-email-error',
           '.site-name',
           '.footer-links a',
