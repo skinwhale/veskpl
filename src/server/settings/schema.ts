@@ -3,6 +3,9 @@ import { z } from 'zod';
 const text = z.string().trim().min(1);
 const integer = z.int().nonnegative();
 const positiveInteger = z.int().positive();
+// A Giveaway 1 entry row is one unit (migration 0026), so a kind's value
+// only switches it on (1) or off (0) (E4-07 item 4).
+const entryUnit = z.int().min(0).max(1);
 const bps = integer.max(10_000);
 const minor = z
   .string()
@@ -109,8 +112,8 @@ export const campaignSettingsSchema = z.strictObject({
       imagePath: itemPath.nullable(),
       drawAt: datetime.nullable(),
       entries: z.strictObject({
-        join: integer,
-        referralPerFriend: integer,
+        join: entryUnit,
+        referralPerFriend: entryUnit,
         referralMax: integer,
         xShare: integer,
         discordJoin: integer,

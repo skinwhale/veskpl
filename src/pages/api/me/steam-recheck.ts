@@ -2,7 +2,11 @@ import type { APIRoute } from 'astro';
 
 import { memberStatusCopy } from '../../../copy/member-status.ts';
 import { securityCopy } from '../../../copy/security.ts';
+import { createAnalyticsService } from '../../../server/analytics/service.ts';
+import { createTransactionalEmailProducers } from '../../../server/email/producers.ts';
 import { getFlagService } from '../../../server/flags/app-service.ts';
+import { accrueForRecheck } from '../../../server/giveaway/accrue.ts';
+import { currentRulesFromFiles } from '../../../server/giveaway/current-rules-file.ts';
 import { getCampaignSettings } from '../../../server/settings/index.ts';
 import { verifySessionCsrf } from '../../../server/session/index.ts';
 import {
@@ -139,13 +143,30 @@ export function createSteamRecheckRoute(
 
 function defaultDependencies(): SteamRecheckRouteDependencies {
   return {
-    recheck: (steamId64) =>
-      createSteamRecheck({
-        database: getSessionDatabase(),
-        flags: getFlagService(),
+    recheck: (steamId64) => {
+      const database = getSessionDatabase();
+      const flags = getFlagService();
+      const analytics = createAnalyticsService();
+      return createSteamRecheck({
+        database,
+        flags,
         provider: getSteamProfileProvider(),
         cooldownMinutes: getCampaignSettings().steam.recheckCooldownMinutes,
-      }).recheck(steamId64),
+        // E4-07 item 2: a lifted limit credits the member's Giveaway 1
+        // entries in the lift's own transaction.
+        onLifted: accrueForRecheck({
+          flags,
+          currentRules: () => currentRulesFromFiles(),
+          receipt: createTransactionalEmailProducers(database, () => new Date())
+            .receipt,
+          onEntry: (method) => {
+            void analytics
+              .track('giveaway_entered', { method })
+              .catch(() => {});
+          },
+        }),
+      }).recheck(steamId64);
+    },
   };
 }
 

@@ -64,6 +64,9 @@ export const joinCopy = {
   steam: 'Sign in with Steam',
   submit: 'Send verification e-mail',
   verified: 'You are on the list.',
+  // The Verified state's entry count while Giveaway 1 is open (design spec
+  // §4.4, E4-07): the member's own entries that are not voided.
+  giveawayEntries: (entries: number) => `Your Giveaway 1 entries: ${entries}`,
   // The Verified state's selectable referral link (design spec §4.4, E4-05).
   referralLink: 'Your referral link',
   signInPaused: 'Steam sign-in is paused. Try again later.',

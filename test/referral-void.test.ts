@@ -18,6 +18,7 @@ import { createDrawService } from '../src/server/giveaway/draw.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import { createRankingIntegrityService } from '../src/server/referral/ranking.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import {
   createReferralVoidService,
   normaliseReferralVoidReason,
@@ -213,6 +214,7 @@ async function measure(f: Fixture, referrerId: string) {
       periodStart,
       periodEnd,
       100,
+      getCampaignSettings().campaign.giveaway1.entries,
     )
   ).length;
   const repair = await referral.recomputeCounters(1_000);
@@ -795,7 +797,14 @@ test('before the draw snapshot is committed, a void voids the entry and an un-vo
   const referredId = await subscriber(f.owner);
   const edgeId = await edge(f.owner, a.referrerId, referredId);
   const missing = async () =>
-    (await entries.missingEntitlements(periodStart, periodEnd, 100))
+    (
+      await entries.missingEntitlements(
+        periodStart,
+        periodEnd,
+        100,
+        getCampaignSettings().campaign.giveaway1.entries,
+      )
+    )
       .filter((row) => row.method === 'referral')
       .map((row) => row.sourceEdgeId);
   assert.deepEqual(await missing(), [edgeId]);
