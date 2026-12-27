@@ -10,7 +10,7 @@ Admin authentication (credential + TOTP, kept); CLI and routes for members (by S
 
 1. Every admin write is audited with the actor.
 2. Fraud signals flag; humans decide. No `disqualified` without a recorded human actor.
-3. Signals per OQ-33 (linked IP ranges, devices); never fingerprinting unless an ADR allows it after OQ-33.
+3. Signals: self-referral and linked IP ranges. No device signal and no fingerprinting (OQ-33, answered 2026-12-27).
 4. Admin responses never include tokens or full IPs.
 
 ## Authentication and the write limit (E8-01)

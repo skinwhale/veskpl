@@ -1636,7 +1636,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-09 — Giveaway 1 rules, draw and winner
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** L · **Review:** human
-**Depends on:** E4-07 · **Blocked by:** OQ-18; via E4-07 (PL-OQ-06 answered 2026-12-19 and 2026-12-20)
+**Depends on:** E4-07 · **Blocked by:** via E4-07 (OQ-18 answered 2026-12-27; PL-OQ-06 answered 2026-12-19 and 2026-12-20)
 **References:** [BP §8.4] · [BG §4.5, §7.4] · main OQ-03, OQ-42 · CI-044, CI-049 – CI-051, CI-053, CI-087, CI-099
 **Goal:** the published rules, the audited draw and the winner process for Giveaway 1.
 **Scope in:** rules content from the founder as a new rules version, a placeholder version until then (P-012); draw reusing the drand procedure; activity check per OQ-18; top-twenty review kept; winner verification, 37-day hold and announcement per the answers; prize as a skin (store-credit catalogue removed); winner e-mail content; draw proof page.
@@ -1649,8 +1649,9 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 - The snapshot holds only verified members with `steam_limited` `false` or `null`; ban flags change nothing.
 - `giveaway.open` cannot be switched on while the published rules version is the placeholder.
 - A winner replaced (identity, fake X or Discord entry, Steam account that cannot receive the trade) is recorded with the actor and reason, and the next draw is reproducible too.
-- Per OQ-18's answer for the activity check.
-**Tests:** `test/giveaway-draw.test.ts` (updated) · `test/giveaway-winner.test.ts` (new) · the OQ-18 tests named when it is answered.
+- The draw refuses to take its snapshot until the activity check is recorded as done, with actor and time.
+- A referral entry that a person excluded in the activity check is not in the snapshot; its exclusion is recorded with actor and reason, and nothing is excluded without a person.
+**Tests:** `test/giveaway-draw.test.ts` (updated) · `test/giveaway-winner.test.ts` (new) · the activity-check cases (not recorded, an excluded entry, no automatic exclusion) in `test/giveaway-draw.test.ts`.
 **Founder decisions (2026-12-17):**
 1. **E4-09 owns `giveawayPublishedStart`, the Valstara entry-period date in `src/server/config.ts`.** `new Date('2026-10-01T00:00:00.000Z')` is the start of Valstara's published giveaway. `getGiveawayEntryPeriodStart` uses it, and so does every caller of that function: `draw.ts` and `reconcile.ts` in this entry's Files, and `src/server/flags/service.ts`. E4-09 removes the constant and its date. The entry-period start then comes from the rules version that this entry's recorded answers set (PL-OQ-06). The tests that assert the Valstara date (`test/config.test.ts`) are named under this entry's Tests line with those answers. This picks no date and answers no question. `src/server/config.ts` joins the ticket's Files *(decided by the tech lead: settled by `AGENTS.md` §2 rules 4 and 5, E1-05 item 1 and E10-05's Scope out)*.
 **Founder decisions (2026-12-20, PL-OQ-06):**
@@ -1659,6 +1660,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 4. **Eligible** at the snapshot: a verified member whose `steam_limited` is `false` or `null` (a member who became eligible by re-checking counts). Bans change nothing. No country is excluded.
 5. **The winner:** the founder checks the winner's identity by hand and records the result in the admin area (actor, time, outcome); no ID-check provider. The X link and Discord membership are checked through E4-08's draw check. A winner who fails a check, or whose Steam account cannot receive the trade when the prize is sent, is replaced by a new draw. The 37-day hold stays.
 6. **The rules text** is a placeholder rules version (P-012) until the founder supplies it.
+**Founder decision (2026-12-27, OQ-18):**
+7. **The activity check:** the marketplace supplies a file per SteamID64 with the first trade date and the number of completed trades. Before the draw, referral entries whose referred friend never became active are checked by a person. E4-09 builds the record that the check is done, the per-entry exclusion and the snapshot that respects both; E8-03 builds the import of the file and the list to check *(the split decided by the tech lead: settled by the answer, BP §8.4, E8-03's Goal and `AGENTS.md` §3 rule 20)*.
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -1983,8 +1986,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-10 — Partner program section
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** `partners.enabled` · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01, E4-06, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-24 (PL-OQ-17 answered 2026-12-20)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** E5-01, E4-06, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** — (OQ-24 answered 2026-12-27: the three tools are named; PL-OQ-17 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.10 · mock-up 09 · [BP §8.5] · [BG §5.1, §8] · CI-147
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the two partner cards.
@@ -1992,9 +1995,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Scope out:** —
 **Files:** `src/components/landing/partners.astro` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answers.
+- **The vendor card names MastersPanel, SkinDeck and CS2Dock** (OQ-24, founder, 2026-12-27: Velskins will integrate them). The line speaks of launch, like the rest of the section, and never says that an integration works today, because none is built yet. The names are plain text, with no logos, because none are supplied *(decided by the tech lead: settled by the answer, BG §5.1 and `AGENTS.md` §2 rule 4)*.
 **Security:** —
 **Acceptance criteria:**
-- Commission from `partners.commissionBps`; vendor tool names only if OQ-24 allows.
+- Commission from `partners.commissionBps`; the vendor card names MastersPanel, SkinDeck and CS2Dock as compatible at launch, and nothing says an integration is live today.
 - The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
 **Tests:** `test/landing-sections.test.mjs` (extended).
 **Docs:** —
@@ -2422,35 +2426,46 @@ Item numbers continue from the 2026-12-15 block.
 
 ### E8-02 — Fraud review signals for Steam identities
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** — · **Area:** fraud
-**Milestone:** 8 Admin · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05 · **Blocked by:** OQ-33
+**Milestone:** 8 Admin · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E4-05 · **Blocked by:** — (OQ-33 answered 2026-12-27: no device check on this site)
 **References:** [BP §8.4] · [TD §16] · main OQ-33 · CI-090 – CI-093
-**Goal:** flags for self-referral rings, linked IP ranges and linked devices as the answer defines.
-**Scope in:** signals per the answer; humans decide.
-**Scope out:** fingerprinting (permanently out of scope unless the answer says otherwise through an ADR).
-**Files:** `src/server/fraud/*.ts`, `src/server/db/fraud-flag.ts`, `src/server/db/ip-velocity.ts`.
-**Build:** per the answer.
+**Goal:** flags for self-referral and linked IP ranges, for a person to review.
+**Scope in:** the signals under Build; humans decide.
+**Scope out:** any device signal: no device ID, no extra cookie, no fingerprinting (OQ-33, founder, 2026-12-27; device checks are left to the marketplace).
+**Files:** `src/server/fraud/*.ts`, `src/server/db/fraud-flag.ts`, `src/server/db/ip-velocity.ts`, migration (a new flag kind and its uniqueness, if needed).
+**Build:** per the answer *(the two signals decided by the tech lead: settled by the answer, BP §8.4, CI-090 and `src/server/fraud/AGENTS.md`)*.
+- **Linked IP range:** when a referred member becomes verified and the stored IP-prefix hash equals the referrer's, one flag is raised for that pair.
+- **Velocity:** the existing flag for many joins from one IP range stays, with its existing settings.
+- Self-referral by SteamID64 stays rejected at attribution (E4-05).
+- A flag changes nothing by itself: no attribution, entry, rank or status.
 **Security:** no full IP stored; no `disqualified` without a human actor.
 **Acceptance criteria:**
-- Per the answer.
-**Tests:** `test/fraud-review.test.ts` (updated).
+- A referrer and a referred member with the same IP-prefix hash raise exactly one flag for the pair, also when the check runs twice at the same time; different or missing hashes raise none.
+- A flag leaves the attribution, the giveaway entries and the member's status unchanged until a person decides, and the decision is audited with its actor.
+- No device identifier is read, stored or set; the member session cookie stays the only cookie.
+**Tests:** `test/fraud-review.test.ts` (updated) · `test/ip-velocity.test.ts` (updated) · `test/fraud-flag.test.ts` (updated: one flag per pair under real concurrency).
 **Docs:** [`../modules/admin.md`](../modules/admin.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ### E8-03 — Giveaway 1 entry review and the activity-check import
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** — · **Area:** admin
 **Milestone:** 8 Admin · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-09 · **Blocked by:** OQ-18; via E4-09 (PL-OQ-05 answered 2026-12-20)
+**Depends on:** E4-09 · **Blocked by:** via E4-09 (OQ-18 answered 2026-12-27; PL-OQ-05 answered 2026-12-20)
 **References:** [BP §8.4] · main OQ-18 · CI-053
 **Goal:** the operator checks a drawn winner's X post and Discord membership, and imports the main platform's activity data before the draw.
-**Scope in:** the winner check for X and Discord (PL-OQ-05: entries are granted at once, so only a drawn winner is checked; the X post by a person, Discord membership through E4-08's draw check); import of the activity file the main platform supplies (format per OQ-18), validated with Zod.
+**Scope in:** the winner check for X and Discord (PL-OQ-05: entries are granted at once, so only a drawn winner is checked; the X post by a person, Discord membership through E4-08's draw check); import of the activity file the main platform supplies (CSV with the columns `steam_id64`, `first_trade_at`, `completed_trades`; OQ-18, founder, 2026-12-27), validated with Zod.
 **Scope out:** —
 **Files:** `src/server/giveaway/activity-import.ts` (new), admin routes.
 **Build:** per the answers.
+- **Active** means at least one completed trade in the file *(decided by the tech lead: settled by the answer's columns and BP §8.4, "never became active after launch")*.
+- The import lists every referral entry whose referred friend is not in the file or has no completed trade. A person keeps or excludes each one through E4-09's record; the import excludes nothing.
 **Security:** the import file never enters the repository.
 **Acceptance criteria:**
-- Per the answers.
-**Tests:** named when the answers are recorded.
+- A valid file lists exactly the referral entries whose friend is missing from it or has no completed trade; importing it again changes nothing.
+- A malformed row, a wrong header or a duplicate SteamID64 rejects the whole file and changes nothing.
+- No entry is excluded without a person, and each decision is audited with its actor.
+- A drawn winner's X link and Discord membership result are shown to the operator, and the X post's outcome is recorded with its actor.
+**Tests:** `test/giveaway-activity-import.test.ts` (new) · `test/giveaway-winner.test.ts` (extended: the X and Discord check).
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 

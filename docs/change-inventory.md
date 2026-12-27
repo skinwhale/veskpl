@@ -134,7 +134,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-090 | Velocity, self-referral and domain flags (`src/server/fraud/*`) | CHANGE | Self-referral by SteamID64; linked IP ranges | [BP §8.4], [TD §16] | E8-02 |
 | CI-091 | Allow-domain script | KEEP | — | — | E8-02 |
-| CI-092 | Linked accounts by device | NEW | Per OQ-33 | [BP §8.4], [main: OQ-33] | E8-02 |
+| CI-092 | Linked accounts by device | NEW | Not built here: no device check on this site (OQ-33, answered 2026-12-27) | [BP §8.4], [main: OQ-33] | E8-02 |
 | CI-093 | No `disqualified` without a human actor | KEEP | — | [BP §8.4] | E8-02 |
 | CI-094 | Admin auth (credential + TOTP) | KEEP | — | [TD §17] (admin 2FA) | E8-01 |
 | CI-095 | Admin routes and CLI (`src/pages/api/admin/**`, `src/server/admin/cli.ts`) | CHANGE | Members by SteamID64; partner kinds; no coupon, price or ledger commands | — | E8-01 |
