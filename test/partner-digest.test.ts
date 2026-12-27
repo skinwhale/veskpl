@@ -6,7 +6,8 @@
 // configuration alone, the send-time boundary, a missed window and an empty
 // founder note each skipping their period with one P2, and the rendered
 // message: the closed period's counts, no unverified or voided person
-// counted, and no referred person named.
+// counted, and no referred person named; and (E7-05) the digest and the
+// announcement in Velskins voice for every partner kind, no Valstara string.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -47,6 +48,7 @@ import {
   partnerDigestData,
   partnerDigestRenderer,
 } from '../src/server/partner/digest-template.ts';
+import { partnerAnnouncementRenderer } from '../src/server/partner/announcement-template.ts';
 import { createPartnerLeaderboardJob } from '../src/server/partner/leaderboard.ts';
 import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
 import type { AlertTransport } from '../src/server/verification-rate/p1-webhook.ts';
@@ -74,7 +76,7 @@ import {
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
-const origin = 'https://valstara.com';
+const origin = 'https://velskins.com';
 const monthly: PartnerDigestConfiguration = {
   cadence: 'monthly',
   hour: 9,
@@ -1086,7 +1088,7 @@ test('the rendered digest reports the closed period from confirmed people only a
     );
     // The dashboard uses Steam sign-in, and /me keeps its own link.
     assert.ok(message.text.includes(`${origin}/partners/dashboard`));
-    assert.match(message.text, /https:\/\/valstara\.com\/me\?t=/u);
+    assert.match(message.text, /https:\/\/velskins\.com\/me\?t=/u);
     assert.doesNotMatch(`${message.text}${html}`, /partners\/dashboard\?t=/u);
     // No referred person appears, by address or by name.
     for (const address of [
@@ -1153,6 +1155,119 @@ test('the rendered digest reports the closed period from confirmed people only a
     await withoutNote.dispatch(100);
     assert.deepEqual(sent, []);
     assert.deepEqual(failed, ['render_failed']);
+  } finally {
+    await own.dispose();
+  }
+});
+
+test('the digest and the announcement render in Velskins voice for every partner kind, with no Valstara string', async () => {
+  // E7-05: one active, opted-in partner of each kind receives the digest;
+  // each message, and an announcement rendered for the same audience, names
+  // Velskins and carries no Valstara string anywhere.
+  const own = await createPartnerFixture('partner-digest-kinds');
+  try {
+    const time = testClock('2028-05-01T09:00:00.000Z');
+    for (const key of [
+      'partners.enabled',
+      'partners.digest',
+      'email.broadcast',
+    ] as const)
+      await createCampaignFlagRepository(own.app).set(key, true, actor);
+    const kinds = ['creator', 'community', 'vendor'] as const;
+    const partners = [];
+    for (const partnerType of kinds) {
+      const partner = await insertPartner(own, {
+        status: 'active',
+        partnerType,
+      });
+      await own.owner.execute({
+        text: 'UPDATE partner SET nonessential_email_enabled = true WHERE id = $1',
+        values: [partner.id],
+      });
+      partners.push(partner);
+    }
+    const sent: Message[] = [];
+    const service = createEmailService(own.app, {
+      clock: time.clock,
+      tokenSecret: secret,
+      baseUrl: origin,
+      providers: new Map([['brevo', provider('brevo', broadcastDomain, sent)]]),
+      renderers: new Map([
+        [
+          partnerDigestTemplate,
+          partnerDigestRenderer({
+            baseUrl: origin,
+            sendingDomain: broadcastDomain,
+            data: partnerDigestData(own.app),
+            note: () => note,
+          }),
+        ],
+      ]),
+      isBroadcastEnabled: async () => true,
+      operatorTask: async ({ code }) => assert.fail(code),
+    });
+    const job = createPartnerDigestJob({
+      database: own.app,
+      flags: { isEnabled: async () => true },
+      email: { queue: (input, connection) => service.queue(input, connection) },
+      alerts: alertRecorder().transport,
+      clock: time.clock,
+      schedule: monthly,
+      note: () => note,
+      tokenSecret: secret,
+    });
+    assert.deepEqual(await job.run(), {
+      queued: kinds.length,
+      state: 'completed',
+    });
+    assert.equal((await service.dispatch(100)).sent, kinds.length);
+    assert.deepEqual(
+      sent.map(({ to }) => to).sort(),
+      partners.map(({ email }) => email).sort(),
+    );
+    const copy = partnersCopy.email.digest;
+    for (const message of sent) {
+      assert.equal(
+        message.subject,
+        'Your Velskins partner digest for April 2028',
+      );
+      assert.ok(
+        message.text.includes(
+          'Here is your Velskins partner digest for April 2028.',
+        ),
+      );
+      assert.equal(message.subject, copy.subject('April 2028'));
+      assert.doesNotMatch(
+        `${message.from}${message.subject}${message.text}${message.html ?? ''}`,
+        /valstara/iu,
+      );
+    }
+
+    // The announcement, rendered for the same audience from a content entry.
+    const announcement = partnerAnnouncementRenderer({
+      baseUrl: origin,
+      sendingDomain: broadcastDomain,
+      eligible: async () => true,
+      announcement: (id) => ({
+        id,
+        subject: 'Placeholder announcement subject',
+        paragraphs: ['Placeholder announcement paragraph.'],
+        links: [],
+      }),
+    });
+    const rendered = await announcement.render({
+      businessKey: 'partner_announcement:test',
+      subscriberId: partners[0]!.subscriberId,
+      email: partners[0]!.email,
+      payload: { announcement_id: 'test', status_token_id: randomUUID() },
+      token: async () => 'token',
+      unsubscribePageUrl: `${origin}/unsubscribe`,
+    });
+    const all = `${rendered.from}${rendered.subject}${rendered.text}${rendered.html ?? ''}`;
+    assert.ok(
+      all.includes('An announcement from the Velskins partner programme.'),
+    );
+    assert.doesNotMatch(all, /valstara/iu);
   } finally {
     await own.dispose();
   }

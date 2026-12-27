@@ -30,6 +30,11 @@ Status: authoritative for the target. Tickets E7-01 … E7-05, E4-07, E4-09.
 - **No other member's data** (stand-in P-020 under OQ-19, `docs/open-questions.md` §6): no top-10 section, no handle, rank or figure of anyone else. The note heading stays "A note from the founder:" (stand-in P-021).
 - **Reads** go through `WeeklyTemplateData` (`referralStatus`, `giveawayOpen`), read-only at render time; the dispatcher passes the transactional templates' reader, `createTransactionalTemplateData`, and the `launch` settings.
 
+### The partner digest and announcements (E7-05)
+
+- **Templates** `partner_digest` and `partner_announcement`: broadcasts on the Brevo domain, sent only to an active, unpurged partner with a verified member record who keeps optional programme e-mail on, while their flags (`partners.digest`; `partners.announcements`) and `email.broadcast` are on. They read the same for every partner kind (`creator`, `community`, `vendor`).
+- **Copy** is `partnersCopy.email.digest` and `partnersCopy.email.announcement` in `src/copy/partners.ts`, in Velskins voice; an announcement's subject and text come from its file in `src/content/partner-announcements/`, which ships empty. Both name no one and link the dashboard, which opens with Steam sign-in (E4-06).
+
 ### The launch announcement (E7-04)
 
 - **Template** `launch_announcement`, a broadcast on Brevo and the broadcast domain, built only in the dispatcher's existing Brevo-and-broadcast branch. Copy is `emailCopy.launch` (stand-in P-022, `docs/open-questions.md` §6); its one button opens `site.marketplaceUrl`, read at render time, and rendering refuses while it is empty. That button is the only link in any e-mail that leaves the site origin, and it opens only the exact configured `site.marketplaceUrl`; every other link, in this and every other template, stays on the site origin (founder decision 2026-12-26, `test/email-layout.test.ts`).

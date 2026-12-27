@@ -226,11 +226,11 @@ export const partnersCopy = {
     // reports the period that has just ended, names no one, and carries the
     // founder's note from src/content/partner-digest-note.json.
     digest: {
-      subject: (period: string) => `Your Valstara partner digest for ${period}`,
+      subject: (period: string) => `Your Velskins partner digest for ${period}`,
       preheader:
         'Your confirmed signups, your rank and the waitlist’s growth, with a note from the founder.',
       firstLine: (period: string) =>
-        `Here is your Valstara partner digest for ${period}.`,
+        `Here is your Velskins partner digest for ${period}.`,
       monthLabel: (month: string, year: number) => `${month} ${year}`,
       weekLabel: (week: number, year: number) => `week ${week} of ${year}`,
       months: [
@@ -272,7 +272,7 @@ export const partnersCopy = {
     // digest's audience. The subject and text come from the founder's content
     // file in src/content/partner-announcements/; it names no one.
     announcement: {
-      preheader: 'An announcement from the Valstara partner programme.',
+      preheader: 'An announcement from the Velskins partner programme.',
       dashboard: 'Sign in with Steam to open your dashboard.',
       choice:
         'You receive this announcement because you chose optional partner programme emails. Unsubscribing from it turns off only that choice: your partnership, your waitlist place and your other partner emails are unchanged.',
