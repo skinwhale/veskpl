@@ -5,13 +5,61 @@ import {
 
 import type { DatabaseConnection } from './pool.ts';
 
+/**
+ * The `campaign.giveaway1.entries` values accrual and reconciliation apply
+ * (E4-07). The caller passes the loaded settings; this module reads none.
+ */
+export interface GiveawayEntryLimits {
+  /** `1` credits the joining entry, `0` credits none (E4-07 item 4). */
+  readonly join: number;
+  /** `1` credits one entry per referred friend, `0` none (item 4). */
+  readonly referralPerFriend: number;
+  /** The most friends whose referral entry a member can hold. */
+  readonly referralMax: number;
+  /** The most entry rows a member can hold. */
+  readonly cap: number;
+}
+
+/**
+ * FOUNDER-INPUT P-034: the one place that counts a member's entry rows
+ * towards `referralMax` and `cap`, for accrual and `missingEntitlements`
+ * alike (E4-07 item 9). Every `giveaway_entry` row counts, voided or not, so
+ * a void (a referral void or an erasure) frees no place and an un-void can
+ * never take a member over either limit. Whether a friend's entry cancelled
+ * as fake should free its place is the founder's to decide (PL-OQ-06 (g));
+ * counting only rows whose `voided_at` is null here would make it so.
+ */
+function entryLimitCounts(subscriber: string): string {
+  return `(SELECT count(*)::int AS entry_rows,
+                  count(*) FILTER (WHERE counted.method = 'referral')::int AS referral_rows
+           FROM giveaway_entry counted
+           WHERE counted.subscriber_id = ${subscriber})`;
+}
+
 export interface GiveawayEntryRepository {
   lockSubscriber(subscriberId: string): Promise<{
     status: string;
     isVerified: boolean;
     giveawayRulesVersion: string | null;
     verifiedAt: Date | null;
+    steamLimited: boolean | null;
   } | null>;
+  /** The member's rows as P-034 counts them towards the limits. */
+  limitCounts(
+    subscriberId: string,
+  ): Promise<{ entryRows: number; referralRows: number }>;
+  /**
+   * The member's confirmed edges, to attached friends, with no entry yet,
+   * oldest first: what a lifted limit credits (E4-07 item 2).
+   */
+  uncreditedEdges(
+    referrerId: string,
+    periodStart: Date,
+    periodEnd: Date,
+    limit: number,
+  ): Promise<readonly string[]>;
+  /** The entries a Steam member holds that are not voided (E4-07). */
+  liveEntryCount(steamId64: string): Promise<number>;
   confirmedEdgeBelongsTo(
     sourceEdgeId: string,
     referrerId: string,
@@ -38,11 +86,16 @@ export interface GiveawayEntryRepository {
   confirmedEdgeFor(
     referredId: string,
   ): Promise<{ id: string; referrerId: string } | null>;
-  /** Entitlements with no ledger row yet. */
+  /**
+   * Entitlements with no ledger row yet that `accrue()` would credit: none
+   * for a limited member, for a kind set to `0`, beyond `referralMax`
+   * friends or at `cap` (E4-07 item 8).
+   */
   missingEntitlements(
     start: Date,
     end: Date,
     limit: number,
+    entries: GiveawayEntryLimits,
   ): Promise<
     readonly {
       subscriberId: string;
@@ -62,8 +115,10 @@ export function createGiveawayEntryRepository(
         is_verified: boolean;
         giveaway_rules_version: string | null;
         verified_at: Date | null;
+        steam_limited: boolean | null;
       }>({
-        text: `SELECT status, giveaway_rules_version, verified_at, ${isVerifiedMember('subscriber')} AS is_verified
+        text: `SELECT status, giveaway_rules_version, verified_at, steam_limited,
+                      ${isVerifiedMember('subscriber')} AS is_verified
                FROM subscriber WHERE id = $1 FOR UPDATE`,
         values: [subscriberId],
       });
@@ -74,7 +129,51 @@ export function createGiveawayEntryRepository(
             isVerified: row.is_verified,
             giveawayRulesVersion: row.giveaway_rules_version,
             verifiedAt: row.verified_at,
+            steamLimited: row.steam_limited,
           };
+    },
+    async limitCounts(subscriberId) {
+      const row = await database.readOne<{
+        entry_rows: number;
+        referral_rows: number;
+      }>({
+        text: `SELECT counts.entry_rows, counts.referral_rows
+               FROM ${entryLimitCounts('$1')} counts`,
+        values: [subscriberId],
+      });
+      return {
+        entryRows: row?.entry_rows ?? 0,
+        referralRows: row?.referral_rows ?? 0,
+      };
+    },
+    async uncreditedEdges(referrerId, periodStart, periodEnd, limit) {
+      const rows = await database.list<{ id: string }>(
+        {
+          text: `SELECT e.id::text FROM referral_edge e
+                 JOIN subscriber friend ON friend.id = e.referred_id
+                 WHERE e.referrer_id = $1 AND ${confirmedReferralCredit('e', 'friend')}
+                   AND e.confirmed_at >= $2 AND e.confirmed_at < $3
+                   AND NOT EXISTS (
+                     SELECT 1 FROM giveaway_entry ge
+                     WHERE ge.subscriber_id = e.referrer_id
+                       AND ge.method = 'referral' AND ge.source_edge_id = e.id
+                   )
+                 ORDER BY e.confirmed_at, e.id`,
+          values: [referrerId, periodStart, periodEnd],
+        },
+        limit,
+      );
+      return rows.map((row) => row.id);
+    },
+    async liveEntryCount(steamId64) {
+      const row = await database.readOne<{ entries: number }>({
+        text: `SELECT count(ge.id)::int AS entries
+               FROM subscriber s
+               JOIN giveaway_entry ge ON ge.subscriber_id = s.id
+               WHERE s.steam_id64 = $1 AND ge.voided_at IS NULL`,
+        values: [steamId64],
+      });
+      return row?.entries ?? 0;
     },
     async confirmedEdgeBelongsTo(
       sourceEdgeId,
@@ -144,19 +243,23 @@ export function createGiveawayEntryRepository(
       });
       return row === null ? null : { id: row.id, referrerId: row.referrer_id };
     },
-    async missingEntitlements(start, end, limit) {
+    async missingEntitlements(start, end, limit, entries) {
+      // The same order the reconciliation accrues in, so each member's
+      // candidates are ranked as accrual meets them: referral candidates
+      // beyond `referralMax`, then any candidate beyond `cap`, are left out.
       const rows = await database.list<{
         subscriber_id: string;
         method: 'base' | 'referral';
         source_edge_id: string | null;
       }>(
         {
-          text: `SELECT subscriber_id, method, source_edge_id FROM (
+          text: `WITH entitled AS (
           SELECT s.id AS subscriber_id, 'base'::text AS method,
                  NULL::uuid AS source_edge_id, s.verified_at AS earned_at
           FROM subscriber s
-          WHERE ${isVerifiedMember('s')} AND s.verified_at >= $1
-            AND s.verified_at < $2
+          WHERE $3::int = 1 AND ${isVerifiedMember('s')}
+            AND s.steam_limited IS NOT TRUE
+            AND s.verified_at >= $1 AND s.verified_at < $2
             AND NOT EXISTS (
               SELECT 1 FROM giveaway_entry ge
               WHERE ge.subscriber_id = s.id AND ge.method = 'base'
@@ -167,9 +270,10 @@ export function createGiveawayEntryRepository(
           FROM referral_edge e
           JOIN subscriber s ON s.id = e.referrer_id
           JOIN subscriber referred ON referred.id = e.referred_id
-          WHERE ${confirmedReferralCredit('e', 'referred')}
+          WHERE $4::int = 1 AND ${confirmedReferralCredit('e', 'referred')}
             AND e.confirmed_at >= $1
             AND e.confirmed_at < $2 AND ${isVerifiedMember('s')}
+            AND s.steam_limited IS NOT TRUE
             AND s.verified_at >= $1 AND s.verified_at < $2
             AND referred.verified_at >= $1 AND referred.verified_at < $2
             AND NOT EXISTS (
@@ -177,8 +281,36 @@ export function createGiveawayEntryRepository(
               WHERE ge.subscriber_id = e.referrer_id AND ge.method = 'referral'
                 AND ge.source_edge_id = e.id
             )
-        ) entitled ORDER BY earned_at, subscriber_id, method, source_edge_id`,
-          values: [start, end],
+        ), counted AS (
+          SELECT entitled.*, counts.entry_rows, counts.referral_rows,
+                 row_number() OVER (
+                   PARTITION BY entitled.subscriber_id, entitled.method
+                   ORDER BY entitled.earned_at, entitled.source_edge_id
+                 ) AS kind_rank
+          FROM entitled
+          CROSS JOIN LATERAL ${entryLimitCounts('entitled.subscriber_id')} counts
+        ), within_referral_max AS (
+          SELECT counted.*,
+                 row_number() OVER (
+                   PARTITION BY counted.subscriber_id
+                   ORDER BY counted.earned_at, counted.method,
+                            counted.source_edge_id
+                 ) AS member_rank
+          FROM counted
+          WHERE counted.method <> 'referral'
+             OR counted.referral_rows + counted.kind_rank <= $5::int
+        )
+        SELECT subscriber_id, method, source_edge_id FROM within_referral_max
+        WHERE entry_rows + member_rank <= $6::int
+        ORDER BY earned_at, subscriber_id, method, source_edge_id`,
+          values: [
+            start,
+            end,
+            entries.join,
+            entries.referralPerFriend,
+            entries.referralMax,
+            entries.cap,
+          ],
         },
         limit,
       );

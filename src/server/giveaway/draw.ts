@@ -19,6 +19,7 @@ import { createGiveawayEntryRepository } from '../db/giveaway-entry.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import type { FlagService } from '../flags/types.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 import {
   createTopTwentyReviewGate,
   type TopTwentyReviewGate,
@@ -172,6 +173,7 @@ export function createDrawService(
             periodStart,
             giveawayEntryPeriodEnd,
             1,
+            getCampaignSettings().campaign.giveaway1.entries,
           )
         ).length > 0
       ) {

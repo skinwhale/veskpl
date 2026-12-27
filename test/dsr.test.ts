@@ -38,6 +38,7 @@ import {
 } from '../src/server/dsr/commands.ts';
 import { createEmailQueue } from '../src/server/email/queue.ts';
 import { createEmailService } from '../src/server/email/service.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { createBrevoContactSyncJob } from '../src/server/email/brevo-sync.ts';
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
@@ -1542,7 +1543,17 @@ test('pending confirmation redacts stored and stale leaderboard snapshots and re
   const entries = createGiveawayEntryRepository(f.app);
   const start = new Date('2026-09-01'),
     end = new Date('2026-11-01');
-  assert.equal((await entries.missingEntitlements(start, end, 100)).length, 1);
+  assert.equal(
+    (
+      await entries.missingEntitlements(
+        start,
+        end,
+        100,
+        getCampaignSettings().campaign.giveaway1.entries,
+      )
+    ).length,
+    1,
+  );
   const handle = createHash('sha256')
     .update(p.id)
     .digest('base64url')
@@ -1557,7 +1568,15 @@ test('pending confirmation redacts stored and stale leaderboard snapshots and re
     values: [old, e.time.now, payload],
   });
   await request(f.app, e.service, p.id);
-  assert.deepEqual(await entries.missingEntitlements(start, end, 100), []);
+  assert.deepEqual(
+    await entries.missingEntitlements(
+      start,
+      end,
+      100,
+      getCampaignSettings().campaign.giveaway1.entries,
+    ),
+    [],
+  );
   await f.app.execute({
     text: 'INSERT INTO leaderboard_snapshot(id,as_of,entries) VALUES($1,$2,$3::jsonb)',
     values: [stale, e.time.now, payload],

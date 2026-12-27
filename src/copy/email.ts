@@ -58,12 +58,14 @@ export const emailCopy = {
       rules: 'Read the rules',
     },
   },
+  // E4-07 item 7: the entry receipt, in Velskins voice (BG §4.4, §4.5).
   receipt: {
-    subject: 'Your Valstara giveaway entry receipt',
-    preheader: 'Your entries and the rules version that governs them.',
-    firstLine: 'Your giveaway entries are recorded.',
+    subject: 'Your Giveaway 1 entries are recorded',
+    preheader:
+      'How many entries you hold and the rules version they count under.',
+    firstLine: 'Velskins has recorded your Giveaway 1 entries.',
     count: (entries: number, version: string) =>
-      `You have ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.`,
+      `Giveaway 1: you hold ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.`,
   },
   winner: {
     subject: 'Response needed for your provisional giveaway award',

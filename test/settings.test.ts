@@ -490,6 +490,38 @@ test('strict schema rejects missing keys, invalid formats and inconsistent price
   }
 });
 
+test('E4-07 item 4: entries.join and entries.referralPerFriend accept only 0 or 1', () => {
+  for (const key of ['join', 'referralPerFriend'] as const) {
+    const withValue = (value: unknown) => ({
+      ...defaults,
+      campaign: {
+        ...defaults.campaign,
+        giveaway1: {
+          ...defaults.campaign.giveaway1,
+          entries: { ...defaults.campaign.giveaway1.entries, [key]: value },
+        },
+      },
+    });
+    for (const value of [0, 1])
+      assert.equal(
+        campaignSettingsSchema.safeParse(withValue(value)).success,
+        true,
+        `${key} = ${value}`,
+      );
+    for (const value of [2, -1, 0.5]) {
+      const result = campaignSettingsSchema.safeParse(withValue(value));
+      assert.equal(result.success, false, `${key} = ${value}`);
+      assert.ok(
+        result.error?.issues.some(
+          (issue) =>
+            issue.path.join('.') === `campaign.giveaway1.entries.${key}`,
+        ),
+        `${key} = ${value}`,
+      );
+    }
+  }
+});
+
 test('competition places must be strict positive ranges in ascending non-overlapping order', () => {
   const invalidRanges = [
     [{ from: 0, to: 1 }],
