@@ -29,11 +29,22 @@ const decode = (value) =>
     .replace(/\s+/gu, ' ')
     .trim();
 
+// node:test starts every top-level before() hook at once, and concurrent
+// migrations collide on the shared roles ("tuple concurrently updated"), so
+// every render in this file waits for the app build and the render before it.
+let renders;
+const renderInTurn = (options) => {
+  const rendered = (renders ?? ensureAppBuild()).then(() =>
+    renderLanding(options),
+  );
+  renders = rendered.catch(() => {});
+  return rendered;
+};
+
 let page;
 
 before(async () => {
-  await ensureAppBuild();
-  page = (await renderLanding()).body;
+  page = (await renderInTurn()).body;
 });
 
 // --- E5-03 Trust strip (design spec §4.3, PL-OQ-12 a) ---------------------
@@ -254,15 +265,15 @@ const joinStates = {};
 
 before(async () => {
   // One after another: concurrent migrations collide on the shared roles.
-  const signedIn = await renderLanding({
+  const signedIn = await renderInTurn({
     flags: [signupOn, ...flagPair(true, true)],
     signedIn: true,
   });
-  const sent = await renderLanding({
+  const sent = await renderInTurn({
     flags: flagPair(true, false),
     memberStatus: 'pending',
   });
-  const verified = await renderLanding({
+  const verified = await renderInTurn({
     flags: flagPair(false, true),
     memberStatus: 'verified',
   });
@@ -579,7 +590,7 @@ let partnerPages;
 
 before(async () => {
   partnerPages = {
-    on: (await renderLanding({ flags: [partnersOn] })).body,
+    on: (await renderInTurn({ flags: [partnersOn] })).body,
   };
 });
 
