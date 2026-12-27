@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { emailCopy } from '../../copy/email.ts';
 import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
@@ -12,10 +14,9 @@ import {
 } from './application.ts';
 import {
   dashboardPath,
-  dashboardRecoveryPath,
-  partnerDashboardRecoveryTemplate,
   partnerFirstSignupTemplate,
   partnerInviteThreshold,
+  partnerWelcomeBusinessKey,
   partnerWelcomeTemplate,
 } from './config.ts';
 import {
@@ -29,12 +30,15 @@ import {
  * application reaches `applied`. E11.7-06: "approved" at `approve`, and
  * "rejected" only when `reject --template` asks for it (D-052 Q2). None
  * carries an application field; each links the member's own status page.
- * E11.7-11 (D-057): the partner welcome, with a fresh private dashboard link,
+ * E11.7-11 (D-057): the partner welcome, with the dashboard address,
  * the code, `/r/{CODE}` link and three-step checklist.
  */
 export interface PartnerRendererDependencies {
-  /** The partner code of a welcome's dashboard link, read at dispatch. */
-  readonly welcomeCode?: (tokenId: string) => Promise<string | null>;
+  /** The live code owned by the welcome recipient at dispatch. */
+  readonly welcomeCode?: (
+    partnerId: string,
+    subscriberId: string,
+  ) => Promise<string | null>;
 }
 
 export function partnerApplicationRenderers(
@@ -155,41 +159,24 @@ export function partnerApplicationRenderers(
       });
     },
   };
-  const dashboardLink: TemplateRenderer = {
-    kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl }) {
-      if (typeof payload.token_id !== 'string' || payload.token_id === '') {
-        throw new Error('email_template_reference_missing');
-      }
-      const target = new URL(dashboardPath, origin);
-      target.searchParams.set('t', await token(payload.token_id));
-      const copy = emailTemplates.partner_dashboard_link();
-      return renderEmailDocument({
-        from,
-        to: email,
-        unsubscribePageUrl,
-        document: {
-          subject: copy.subject,
-          preheader: copy.preheader,
-          paragraphs: [copy.body],
-          links: [{ label: copy.action, url: target.toString() }],
-        },
-      });
-    },
-  };
   const welcome: TemplateRenderer = {
     kind: 'transactional',
-    async render({ email, payload, token, unsubscribePageUrl }) {
-      if (typeof payload.token_id !== 'string' || payload.token_id === '') {
-        throw new Error('email_template_reference_missing');
-      }
-      const bearer = await token(payload.token_id);
-      const code = await welcomeCode(payload.token_id);
-      if (code === null || !/^[A-Z0-9]{4,16}$/u.test(code)) {
+    async render({ email, businessKey, subscriberId, unsubscribePageUrl }) {
+      const prefix = partnerWelcomeBusinessKey('');
+      const parsed = z
+        .uuid()
+        .safeParse(
+          businessKey?.startsWith(prefix)
+            ? businessKey.slice(prefix.length)
+            : null,
+        );
+      const code =
+        parsed.success && subscriberId !== undefined
+          ? await welcomeCode(parsed.data, subscriberId)
+          : null;
+      if (code === null || !/^[A-Z0-9]{4,16}$/u.test(code))
         throw new Error('email_token_missing');
-      }
       const dashboard = new URL(dashboardPath, origin);
-      dashboard.searchParams.set('t', bearer);
       const link = new URL(`/r/${code}`, origin).toString();
       const copy = emailTemplates.partner_welcome();
       return renderEmailDocument({
@@ -211,9 +198,7 @@ export function partnerApplicationRenderers(
       });
     },
   };
-  // E11.7-12: the first confirmed partner signup. It carries no new
-  // dashboard link, because issuing one would cancel the welcome's link; the
-  // replacement request is the partner's own choice.
+  // The first confirmed signup links to the Steam-authenticated dashboard.
   const firstSignup: TemplateRenderer = {
     kind: 'transactional',
     async render({ email, payload, token, unsubscribePageUrl }) {
@@ -230,7 +215,7 @@ export function partnerApplicationRenderers(
           links: [
             {
               label: copy.action,
-              url: new URL(dashboardRecoveryPath, origin).toString(),
+              url: new URL(dashboardPath, origin).toString(),
             },
             { label: emailCopy.status, url: status },
           ],
@@ -243,7 +228,6 @@ export function partnerApplicationRenderers(
     [partnerReceivedTemplate, received],
     [partnerApprovedTemplate, approved],
     [partnerRejectedTemplate, rejected],
-    [partnerDashboardRecoveryTemplate, dashboardLink],
     [partnerWelcomeTemplate, welcome],
     [partnerFirstSignupTemplate, firstSignup],
   ]);

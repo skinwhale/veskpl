@@ -1,18 +1,41 @@
 # Module: partner
 
-Status: authoritative for the target; PL-OQ-17 answered 2026-12-20. Tickets E2-04, E4-06, E5-10, E5-15, E7-05. ADR-006.
+PL-OQ-17 defines the application and review flow. The application and dashboard layouts are developed in E5-10 and E5-15. E7-05 owns the remaining digest and announcement copy.
 
-## Responsibilities
+## Applications and review
 
-Partner kinds `creator`, `community`, `vendor`; application intake without sign-in (the PL-OQ-17 fields and the no-gambling confirmation) with Turnstile; admin review lifecycle (approve with a kind and a code set by the founder, reject, contract sent/signed, pause, terminate, reactivate, change kind, note — kept); partner code (contract format, set and changed by the founder, unique without regard to case); the per-partner sign-up link that links the partner's Steam account, once; dashboard by Steam sign-in (link, code, completed referrals, status); digest and announcements; retention of rejected applications (kept purge).
+Applicants enter their social handles, choose which of those platforms they would promote on, select a follower range and supply one contact method. The note is optional. The confirmation that they do not promote gambling sites is required. A confirmed application does not join the waitlist or enter a giveaway.
 
-Until E4-06, inherited application intake selects only e-mail-only subscriber rows, and dashboard-link recovery selects only the subscriber who owns a partner record. A Steam member who shares the address is outside both lookups. E4-06 removes dashboard-link recovery: the dashboard opens by Steam sign-in, and the digest's and announcement's dashboard links point at `/partners/dashboard` (plan E4-06, fifth Build item).
+E-mail applications use double opt-in on a contact row without a SteamID64. Discord, WhatsApp and Telegram applications enter review on validated submission and create no subscriber. The founder verifies these contacts by hand. A Turnstile timeout leaves the typed values in the form. Non-e-mail submissions receive 503 without recording anything. E-mail takes the existing stricter rate limit and records the challenge-timeout flag when applicable.
 
-## Invariants
+Drain the previous release's queued partner form intake before migrating. Migration 0091 locks the intake table against writes and refuses while either kind of work is unexpired. The worker removes old payloads as failed work without acting on their contents. The migration also refuses while any legacy partner has kind `standard` (FOUNDER-INPUT P-030). Old application answers stay under the existing purge. Approval of an old application returns 400 `invalid_input` (FOUNDER-INPUT P-031).
 
-1. Commission terms are stated from `partners.commissionBps` (20 % of the seller fee, BP §8.5); this site pays nothing.
-2. Non-gambling: the required confirmation on the application and the founder's screening (PL-OQ-17); partners with gambling sponsors are not approved (BG §8).
-3. The application accepts `standard` and `creator` until E4-06 applies the target kinds.
-4. Application data minimised to the answered fields; every admin action audited.
+Approval requires a founder-chosen kind (`creator`, `community` or `vendor`) and code. Codes follow the main platform's format and blocklist and are unique regardless of case. Review mail goes only to confirmed addresses. The founder can replace a code from approval onward, while its registry row still has an owner. Replacement retires the old code permanently, preserves every existing attribution and writes `partner.code_changed`. The new code is registered inactive and uses the same activation path as the original.
 
-E2-03 removed the welcome discount from attribution and partner sharing. Partner invite and first-signup mail use `partner/notification-mail.ts` and `db/partner-notification-mail.ts` with the same recipients, schedule and batch cap. Attribution retains its partner ID, method and signup count. E2-04 removed the print route, QR downloads, message templates and kit from the dashboard, and removed their links and instructions from the welcome email. The welcome still issues a private dashboard link and shows the referral link and code. E2-06 removes survey-category counts from the dashboard and digest.
+The review CSV preserves its columns, order and paging. It includes unpurged contracted partners with a verified linked member and a confirmed, unsuppressed application inbox. E-mail columns come from the application inbox and counts come from the linked member. New applications leave FULL_NAME empty (FOUNDER-INPUT P-032).
+
+## Steam linking and dashboard
+
+After contract signing, an authenticated admin can issue a single-use link expiring after `partners.signupLinkTtlDays`. Issuance replaces the previous link. The URL is returned once with no-store, the database holds only its token hash, and issuance audit detail is empty. A linked partner cannot get another link or rebind to a different Steam account.
+
+The native sign-up form carries the query through its own POST. The signed Steam state includes the link ID. The verified callback links and consumes the link in one transaction after the joining gate. A used, expired or replaced link does not link an account. The same applies to a link for a partner already bound to Steam or an account already bound to a partner. A limited new account's acknowledgement step keeps the link unconsumed. The person can reopen the link after the member record exists.
+
+`partners.enabled` defaults off. The dashboard opens through the linked Steam session. A partner's code resolves and new partner edges accrue only while the programme is enabled, the partner is active and its linked Steam member is verified. The linked member is the referrer. The application contact never counts. The dashboard shows its own partner's facts and the retained snapshot's ranked names and counts. Settings writes require the session's CSRF token and a signed tag matching the current stored name settings.
+
+Commission is stated from `partners.commissionBps`, as a share of the seller fee for life. This site pays nothing.
+
+Historical `partner_dashboard` rows are reached only by the shared purge, export and erasure paths until they expire.
+
+## Partner mail
+
+The auto-invite still requires a verified member at the referral threshold, marketing consent and an unsuppressed address. It excludes a member already linked to any partner or whose confirmed address is held by an unpurged, separately confirmed e-mail application. Unconfirmed applications and unlinked applications using another contact method do not exclude the member.
+
+The welcome and first-signup mail link to `/partners/dashboard` and tell the recipient to sign in with Steam. A welcome resolves the live code through the partner in its send-once key and checks that the queued recipient still owns it. Historical welcome token references are ignored.
+
+Optional mail uses the linked, verified Steam member's confirmed address. The linked member is the subject of counts and unsubscribe tokens. Marketing consent is neither required nor read for this mail. The digest and announcements link to the dashboard. Their opt-out turns off only that partner's optional mail. Suppression is checked again at dispatch.
+
+## Data requests
+
+FOUNDER-INPUT P-029. A Steam-session data request includes the partner directly linked to that SteamID64. Deleting through that session purges that partner and clears the link in the request transaction. Member erasure is then fulfilled through the existing queue.
+
+A confirmed mailbox covers its own application, without disclosing the linked SteamID64. When both rows independently confirmed the same inbox, one mailbox confirmation can cover both rows under P-014. Erasure of the application contact detaches historical edges that used that row as the referrer. Edges referred by the linked Steam member keep their endpoints when only the application contact is erased. Erasure of that member detaches its edges.

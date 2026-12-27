@@ -19,7 +19,7 @@ export function createPartnerExportRoute(
       return new Response(body, {
         headers: {
           'Cache-Control': 'no-store',
-          'Content-Disposition': 'attachment; filename="valstara-partners.csv"',
+          'Content-Disposition': 'attachment; filename="velskins-partners.csv"',
           'Content-Type': 'text/csv; charset=utf-8',
           'X-Content-Type-Options': 'nosniff',
         },

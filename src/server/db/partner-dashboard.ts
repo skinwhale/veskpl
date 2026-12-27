@@ -22,16 +22,11 @@ export interface PartnerSettings {
   readonly displayNameDisclosureVersion: number | null;
 }
 
-interface CurrentLink extends DashboardOwner {
-  readonly expires_at: Date;
-  readonly link_id: string;
-}
-
 export interface PartnerDashboardRow
-  extends CurrentLink, LeaderboardNameSettings {
+  extends DashboardOwner, LeaderboardNameSettings {
   readonly status: 'active' | 'paused';
   readonly code: string;
-  readonly partner_type: string;
+  readonly partner_type: 'creator' | 'community' | 'vendor';
   readonly contract_signed_at: string;
   readonly contract_version: string;
   readonly nonessential_email_enabled: boolean;
@@ -46,56 +41,23 @@ const eligible = `p.status IN ('active', 'paused')
   AND p.personal_data_purged_at IS NULL
   AND s.status NOT IN ('erasure_pending', 'erased')`;
 
-const currentLink = `FROM partner p
-    JOIN subscriber s ON s.id = p.subscriber_id
-    JOIN verification_token t ON t.id = p.dashboard_token_id
-      AND t.subscriber_id = s.id AND t.purpose = 'partner_dashboard'`;
+const linkedPartner = `FROM partner p
+    JOIN subscriber s ON s.steam_id64 = p.steam_id64`;
 
 export function createPartnerDashboardRepository(database: DatabaseConnection) {
   return {
-    // Lock in subscriber -> partner order, as activation and erasure do.
-    // Only the subscriber who owns a partner record can recover its link: a
-    // member who merely shares the address is never selected (E4-02).
-    lockSubscriberForRecovery(address: string) {
-      return database.readOne<{ id: string }>({
-        text: `SELECT s.id FROM subscriber s
-          WHERE s.email_normalised = $1
-            AND s.status NOT IN ('erasure_pending', 'erased')
-            AND EXISTS (SELECT 1 FROM partner p WHERE p.subscriber_id = s.id)
-          ORDER BY s.id FOR UPDATE OF s`,
-        values: [address],
-      });
-    },
-
-    lockEligibleOwner(subscriberId: string) {
-      return database.readOne<DashboardOwner>({
-        text: `SELECT p.id, p.subscriber_id FROM partner p
-          JOIN subscriber s ON s.id = p.subscriber_id
-          WHERE s.id = $1 AND ${eligible} FOR UPDATE OF p`,
-        values: [subscriberId],
-      });
-    },
-
-    setCurrentLink(partnerId: string, tokenId: string) {
-      return database.execute({
-        text: 'UPDATE partner SET dashboard_token_id = $2 WHERE id = $1',
-        values: [partnerId, tokenId],
-      });
-    },
-
-    read(tokenHash: Buffer, now: Date) {
+    read(steamId64: string) {
       return database.readOne<PartnerDashboardRow>({
         text: `
           WITH owner AS (
-            SELECT p.id, p.subscriber_id, p.status, p.partner_type, c.code,
+            SELECT p.id, s.id AS subscriber_id, p.status, p.partner_type, c.code,
               p.contract_signed_at::text, p.contract_version,
               p.display_name, p.display_name_disclosure_version,
               p.show_on_leaderboard, p.nonessential_email_enabled,
-              (c.active AND ${isVerifiedMember('s')}) AS active_code,
-              t.id AS link_id, t.expires_at
-            ${currentLink}
+              (c.active AND ${isVerifiedMember('s')}) AS active_code
+            ${linkedPartner}
             JOIN referral_code c ON c.owner_kind = 'partner' AND c.owner_id = p.id
-            WHERE ${eligible} AND t.token_hash = $1 AND t.expires_at > $2
+            WHERE ${eligible} AND p.steam_id64 = $1
           ), owned AS (
             SELECT e.state, e.voided_at, e.created_at, e.referred_id, e.referred_verified_on_detachment
             FROM referral_edge e JOIN owner o ON o.subscriber_id = e.referrer_id
@@ -115,48 +77,17 @@ export function createPartnerDashboardRepository(database: DatabaseConnection) {
             COALESCE((SELECT jsonb_agg(weeks ORDER BY week DESC) FROM weeks), '[]') AS weeks
           FROM owner o
         `,
-        values: [tokenHash, now],
+        values: [steamId64],
       });
     },
 
-    lockLinkSubscriber(partnerId: string, linkId: string) {
-      return database.readOne<{ id: string }>({
-        text: `SELECT s.id ${currentLink}
-          WHERE p.id = $1 AND t.id = $2 AND ${eligible} FOR UPDATE OF s`,
-        values: [partnerId, linkId],
-      });
-    },
-
-    lockCurrentLink(partnerId: string, linkId: string) {
-      return database.readOne<CurrentLink & LeaderboardNameSettings>({
-        text: `SELECT p.id, p.subscriber_id, t.id AS link_id, t.expires_at,
-          p.display_name, p.display_name_disclosure_version, p.show_on_leaderboard
-          ${currentLink}
-          WHERE p.id = $1 AND t.id = $2 AND ${eligible}
+    lockOwnedSettings(partnerId: string, steamId64: string) {
+      return database.readOne<LeaderboardNameSettings & { id: string }>({
+        text: `SELECT p.id, p.display_name, p.display_name_disclosure_version, p.show_on_leaderboard
+          ${linkedPartner}
+          WHERE p.id = $1 AND p.steam_id64 = $2 AND ${eligible}
           FOR UPDATE OF p`,
-        values: [partnerId, linkId],
-      });
-    },
-
-    consumeSettings(input: {
-      readonly id: string;
-      readonly subscriberId: string;
-      readonly hash: Buffer;
-      readonly expiresAt: Date;
-      readonly now: Date;
-    }) {
-      return database.execute({
-        text: `INSERT INTO verification_token
-          (id, subscriber_id, token_hash, purpose, expires_at, consumed_at)
-          VALUES ($1, $2, $3, 'partner_dashboard_settings', $4, $5)
-          ON CONFLICT DO NOTHING`,
-        values: [
-          input.id,
-          input.subscriberId,
-          input.hash,
-          input.expiresAt,
-          input.now,
-        ],
+        values: [partnerId, steamId64],
       });
     },
 

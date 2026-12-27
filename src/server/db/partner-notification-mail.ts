@@ -26,7 +26,15 @@ export interface FirstSignupCandidate {
  */
 const inviteEligible = `${isVerifiedMember('s')}
   AND s.marketing_consent_at IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM partner p WHERE p.subscriber_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM partner p WHERE p.steam_id64 = s.steam_id64)
+  AND NOT EXISTS (
+    SELECT 1 FROM partner p JOIN subscriber contact ON contact.id = p.subscriber_id
+    WHERE p.personal_data_purged_at IS NULL
+      AND (p.contact_method = 'email' OR p.legacy_application)
+      AND p.status <> 'unconfirmed' AND p.applied_at IS NOT NULL
+      AND contact.steam_id64 IS NULL AND contact.verified_at IS NOT NULL
+      AND contact.email_normalised = s.email_normalised
+  )
   AND NOT EXISTS (SELECT 1 FROM suppression x
     WHERE x.email_normalised = s.email_normalised)
   AND (SELECT count(*) FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
@@ -43,7 +51,7 @@ const firstSignupEligible = `p.status IN ('active', 'paused')
   AND EXISTS (SELECT 1 FROM email_send w
     WHERE w.business_key = 'partner-welcome:' || p.id::text)
   AND EXISTS (SELECT 1 FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
-    WHERE e.partner_id = p.id AND ${confirmedReferralCredit('e', 'friend')})`;
+    WHERE e.partner_id = p.id AND e.referrer_id = s.id AND ${confirmedReferralCredit('e', 'friend')})`;
 
 export function createPartnerNotificationMailRepository(
   database: DatabaseConnection,
@@ -78,8 +86,8 @@ export function createPartnerNotificationMailRepository(
     findFirstSignupDue(limit: number) {
       return database.list<FirstSignupCandidate>(
         {
-          text: `SELECT p.id AS partner_id, p.subscriber_id
-            FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          text: `SELECT p.id AS partner_id, s.id AS subscriber_id
+            FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
             WHERE ${firstSignupEligible}
               AND NOT EXISTS (SELECT 1 FROM email_send m
                 WHERE m.business_key = 'partner-first-signup:' || p.id::text)
@@ -95,8 +103,8 @@ export function createPartnerNotificationMailRepository(
     lockFirstSignupEligible(partnerId: string, subscriberId: string) {
       return database.readOne<{ id: string }>({
         text: `SELECT p.id FROM partner p
-          JOIN subscriber s ON s.id = p.subscriber_id
-          WHERE p.id = $1 AND p.subscriber_id = $2 AND ${firstSignupEligible}
+          JOIN subscriber s ON s.steam_id64 = p.steam_id64
+          WHERE p.id = $1 AND s.id = $2 AND ${firstSignupEligible}
           FOR UPDATE OF p`,
         values: [partnerId, subscriberId],
       });

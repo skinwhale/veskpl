@@ -72,6 +72,8 @@ export interface TemplateRenderer {
     readonly recipient: DispatchRecipient;
   }) => Promise<boolean>;
   render(input: {
+    readonly businessKey?: string;
+    readonly subscriberId?: string;
     readonly email: string;
     readonly payload: Readonly<Record<string, unknown>>;
     readonly token: (id: string) => Promise<string>;
@@ -182,6 +184,8 @@ export async function prepareDispatchMessage(input: {
   const unsubscribe = await token(row.unsubscribe_token_id, 'unsubscribe');
   const targets = unsubscribeTargets(baseUrl, unsubscribe);
   const message = await renderer.render({
+    businessKey: row.business_key,
+    subscriberId: row.subscriber_id,
     email: recipient,
     payload: row.payload,
     token: (id) => token(id),

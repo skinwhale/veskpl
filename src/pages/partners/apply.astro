@@ -1,6 +1,5 @@
 ---
 import Button from '../../components/button.astro';
-import { partnerDashboardCopy } from '../../copy/partner-dashboard.ts';
 import Field from '../../components/field.astro';
 import Icon from '../../components/icon.astro';
 import Input from '../../components/input.astro';
@@ -10,23 +9,20 @@ import TaskCard from '../../layouts/task-card.astro';
 import TaskNotice from '../../layouts/task-notice.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { partnersCopy } from '../../copy/partners.ts';
-import { verificationCopy } from '../../copy/verification.ts';
-import { getConfig, getGiveawayEntryPeriodStart } from '../../server/config.ts';
-import countryDocument from '../../content/partner-countries.json';
+import { getConfig } from '../../server/config.ts';
 import { getFlagService } from '../../server/flags/app-service.ts';
-import { giveawayEntriesOpen } from '../../server/giveaway/member-entry.ts';
 import type { PartnerApplicationOutcome } from '../../server/partner/application.ts';
 import {
-  dashboardRecoveryPath,
+  partnerApplicationLimits as limits,
   partnerAudienceSizes,
   partnerChannels,
-  partnerTypes,
 } from '../../server/partner/config.ts';
 import type { PartnerConfirmationOutcome } from '../../server/partner/confirm.ts';
-import { presentDashboardRecovery } from '../../server/partner/dashboard-presentation.ts';
 import {
+  contactField,
+  contactInputs,
   emptyPartnerApplicationValues,
-  parseCountries,
+  partnerContactMethods,
 } from '../../server/partner/fields.ts';
 import {
   partnerApplyPrefillEmail,
@@ -36,79 +32,41 @@ import {
 import {
   runPartnerApplication,
   runPartnerConfirmation,
-  runPartnerDashboardRecovery,
 } from '../../server/partner/runtime.ts';
 
-// E11.7-05: the partner application. The page handles its own POST, as /dsr
-// does: the application form is Turnstile-protected and rate-limited, and the
-// emailed link's confirmation is authenticated by its single-use token. GET
-// never consumes a token. A refused application renders back with what was
-// typed and the code's alternatives, with no JavaScript (Turnstile aside).
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-const recovery =
-  Astro.url.searchParams.get('operation') === 'dashboard-recovery';
-// This view carries no bearer. An origin-only referrer lets its native POST
-// pass the normal origin guard, with no path or query in the referrer.
-Astro.response.headers.set(
-  'Referrer-Policy',
-  recovery ? 'strict-origin' : 'no-referrer',
-);
-const copy = partnersCopy.apply;
-const recoveryCopy = partnerDashboardCopy.recovery;
-const pageCopy = recovery ? recoveryCopy : copy;
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+const pageCopy = partnersCopy.apply;
+const copy = pageCopy;
 const fields = copy.fields;
-const partnerCountries = parseCountries(countryDocument);
 const tokenParameter = Astro.url.searchParams.get('token');
-const flags = getFlagService();
-const isOn = (key: 'partners.enabled' | 'giveaway.open') =>
-  flags.isEnabled(key).catch(() => false);
-
+const outcome = Astro.request.method === 'POST';
 let application: PartnerApplicationOutcome | null = null;
 let confirmation: PartnerConfirmationOutcome | null = null;
 let postedToken: string | null = null;
-const recoveryView = recovery
-  ? presentDashboardRecovery(
-      Astro.request.method === 'POST'
-        ? await runPartnerDashboardRecovery(Astro).catch(
-            () => 'unavailable' as const,
-          )
-        : (await isOn('partners.enabled'))
-          ? null
-          : 'paused',
-      partnerDashboardCopy,
-    )
-  : null;
-if (!recovery && Astro.request.method === 'POST') {
+if (outcome) {
   const form = await Astro.request.formData().catch(() => new FormData());
   if (form.has('token')) {
     const value = form.get('token');
     postedToken = typeof value === 'string' ? value : '';
-    try {
-      confirmation = await runPartnerConfirmation(
-        postedToken,
-        Astro.clientAddress,
-      );
-    } catch {
-      confirmation = { kind: 'unavailable' };
-    }
+    confirmation = await runPartnerConfirmation(
+      postedToken,
+      Astro.clientAddress,
+    ).catch(() => ({ kind: 'unavailable' as const }));
   } else {
-    try {
-      application = await runPartnerApplication(form, Astro.clientAddress);
-    } catch {
-      application = {
-        kind: 'unavailable',
+    application = await runPartnerApplication(form, Astro.clientAddress).catch(
+      () => ({
+        kind: 'unavailable' as const,
         values: emptyPartnerApplicationValues,
-      };
-    }
+      }),
+    );
   }
 }
 const enabled =
-  !recovery && application === null && confirmation === null
-    ? await isOn('partners.enabled')
-    : true;
-// E11.7-12 (D-070): the auto-invite's link pre-fills one form field from its
-// own query value, checked and never stored. The E11-05 guard exempts only
-// this exact call on this page.
+  outcome ||
+  (await getFlagService()
+    .isEnabled('partners.enabled')
+    .catch(() => false));
 const view = partnerApplyView(
   {
     enabled,
@@ -119,83 +77,40 @@ const view = partnerApplyView(
   },
   copy,
 );
-Astro.response.status = recoveryView?.status ?? view.status;
-const confirmToken = postedToken ?? tokenParameter ?? '';
-const showMembership = !recovery && view.form === 'application';
-const giveawayOpen =
-  showMembership &&
-  (await isOn('giveaway.open')) &&
-  giveawayEntriesOpen(new Date(), getGiveawayEntryPeriodStart());
-const membership = partnerMembershipLine({ giveawayOpen }, copy);
-const values = view.values;
-const errors = view.errors;
-const errorId = (field: string) =>
-  errors[field as keyof typeof errors] === undefined
-    ? undefined
-    : `partner-${field}-error`;
-const outcome = Astro.request.method === 'POST';
+Astro.response.status = view.status;
+const { values, errors } = view;
+const errorId = (field: keyof typeof errors) =>
+  errors[field] === undefined ? undefined : `partner-${field}-error`;
 ---
 
 <BaseLayout title={pageCopy.title} description={pageCopy.description}>
   <TaskCard
-    heading={recoveryView === null ? view.heading : recoveryCopy.title}
-    icon={recoveryView === null ? view.icon : 'mail'}
-    tone={recoveryView === null ? view.tone : 'neutral'}
-    state={recoveryView === null ? view.state : 'dashboard-recovery'}
-    line={recoveryView?.line ?? view.line}
-    notice={recoveryView === null ? view.notice : null}
+    heading={view.heading}
+    icon={view.icon}
+    tone={view.tone}
+    state={view.state}
+    line={view.line}
+    notice={view.notice}
     outcome={outcome}
     redesign
-    pinnedPicture={recoveryView === null && view.form === 'application'}
+    pinnedPicture={view.form === 'application'}
   >
     {
-      recoveryView !== null ? (
-        recoveryView.form && (
-          <>
-            <noscript>
-              <TaskNotice
-                tone="info"
-                message={verificationCopy.resend.javaScriptRequired}
-              />
-            </noscript>
-            <form
-              class="task-card__form"
-              method="post"
-              action={dashboardRecoveryPath}
-            >
-              <Field
-                controlId="dashboard-recovery-address"
-                label={recoveryCopy.address}
-              >
-                <Input
-                  id="dashboard-recovery-address"
-                  name="email_address"
-                  type="email"
-                  autocomplete="email"
-                  required
-                  maxlength="254"
-                />
-              </Field>
-              <div
-                class="cf-turnstile"
-                data-sitekey={getConfig().turnstileSiteKey}
-                data-size="compact"
-                data-response-field-name="turnstile_token"
-              />
-              <div class="task-card__actions">
-                <Button type="submit">{recoveryCopy.submit}</Button>
-              </div>
-            </form>
-          </>
-        )
-      ) : view.form === 'confirm' ? (
+      view.form === 'confirm' && (
         <form class="task-card__form" method="post" action={'/partners/apply'}>
-          <input type="hidden" name="token" value={confirmToken} />
+          <input
+            type="hidden"
+            name="token"
+            value={postedToken ?? tokenParameter ?? ''}
+          />
           <div class="task-card__actions">
             <Button type="submit">{copy.confirm.button}</Button>
           </div>
         </form>
-      ) : view.form === 'application' ? (
+      )
+    }
+    {
+      view.form === 'application' && (
         <>
           <noscript>
             <TaskNotice tone="info" message={copy.noJavaScript} />
@@ -206,291 +121,180 @@ const outcome = Astro.request.method === 'POST';
             action={'/partners/apply'}
             data-partner-application
           >
-            <Field
-              controlId="partner-full-name"
-              label={fields.fullName}
-              error={errors.full_name}
-              errorId={errorId('full_name')}
-            >
-              <Input
-                id="partner-full-name"
-                name="full_name"
-                autocomplete="name"
-                required
-                maxlength="200"
-                value={values.fullName}
-                invalid={errors.full_name !== undefined}
-                aria-describedby={errorId('full_name')}
-              />
-            </Field>
-            <Field
-              controlId="partner-email"
-              label={fields.emailAddress}
-              description={fields.emailAddressDescription}
-              descriptionId="partner-address-description"
-              error={errors.email_address}
-              errorId={errorId('email_address')}
-            >
-              <Input
-                id="partner-email"
-                name="email_address"
-                type="email"
-                autocomplete="email"
-                required
-                maxlength="254"
-                value={values.email}
-                invalid={errors.email_address !== undefined}
-                aria-describedby={[
-                  'partner-address-description',
-                  errorId('email_address'),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </Field>
-            <Field
-              controlId="partner-country"
-              label={fields.country}
-              description={fields.countryDescription}
-              descriptionId="partner-country-description"
-              error={errors.country_of_residence}
-              errorId={errorId('country_of_residence')}
-            >
-              <Select
-                id="partner-country"
-                name="country_of_residence"
-                required
-                invalid={errors.country_of_residence !== undefined}
-                aria-describedby={[
-                  'partner-country-description',
-                  errorId('country_of_residence'),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                <option value="" selected={values.countryOfResidence === ''}>
-                  {fields.countryPrompt}
-                </option>
-                {partnerCountries.map((country) => (
-                  <option
-                    value={country.code}
-                    selected={values.countryOfResidence === country.code}
-                  >
-                    {country.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              controlId="partner-type"
-              label={fields.partnerType}
-              error={errors.partner_type}
-              errorId={errorId('partner_type')}
-            >
-              <Select
-                id="partner-type"
-                name="partner_type"
-                required
-                invalid={errors.partner_type !== undefined}
-                aria-describedby={errorId('partner_type')}
-              >
-                <option value="" selected={values.partnerType === ''}>
-                  {fields.typePrompt}
-                </option>
-                {partnerTypes.map((type) => (
-                  <option value={type} selected={values.partnerType === type}>
-                    {fields.types[type]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              controlId="partner-company"
-              label={fields.companyName}
-              description={fields.companyNameDescription}
-              descriptionId="partner-company-description"
-              error={errors.company_name}
-              errorId={errorId('company_name')}
-            >
-              <Input
-                id="partner-company"
-                name="company_name"
-                autocomplete="organization"
-                maxlength="200"
-                value={values.companyName}
-                invalid={errors.company_name !== undefined}
-                aria-describedby={[
-                  'partner-company-description',
-                  errorId('company_name'),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </Field>
             <fieldset
               class="partner-apply__group"
-              aria-describedby={errorId('channels')}
+              aria-describedby="partner-handles-description"
             >
-              <legend class="partner-apply__legend">{fields.channels}</legend>
-              {partnerChannels.map((channel) => (
+              <legend class="partner-apply__legend">{fields.handles}</legend>
+              <p id="partner-handles-description">
+                {fields.handlesDescription}
+              </p>
+              {partnerChannels.map((platform) => {
+                const name = `handle_${platform}` as const;
+                const id = `partner-${name}`;
+                return (
+                  <Field
+                    controlId={id}
+                    label={fields.platforms[platform]}
+                    error={errors[name]}
+                    errorId={errorId(name)}
+                  >
+                    <Input
+                      id={id}
+                      name={name}
+                      value={values[name]}
+                      maxlength={limits.handleLength}
+                      invalid={errors[name] !== undefined}
+                      aria-describedby={errorId(name)}
+                    />
+                  </Field>
+                );
+              })}
+            </fieldset>
+            <fieldset
+              class="partner-apply__group"
+              aria-describedby={errorId('promotion_platforms')}
+            >
+              <legend class="partner-apply__legend">
+                {fields.promotionPlatforms}
+              </legend>
+              {partnerChannels.map((platform) => (
                 <label class="task-card__choice">
                   <span class="task-card__control">
                     <input
-                      name="channels"
                       type="checkbox"
-                      value={channel}
-                      checked={values.channels.includes(channel)}
+                      name="promotion_platforms"
+                      value={platform}
+                      checked={values.promotion_platforms.includes(platform)}
                     />
                     <span class="task-card__box" aria-hidden="true">
                       <Icon name="check" size="sm" />
                     </span>
                   </span>
-                  <span>{fields.channelOptions[channel]}</span>
+                  <span>{fields.platforms[platform]}</span>
                 </label>
               ))}
-              {errors.channels !== undefined && (
-                <p class="partner-apply__error" id={errorId('channels')}>
-                  <Icon name="alert-circle" size="base" />
-                  <span>{errors.channels}</span>
+              {errors.promotion_platforms && (
+                <p
+                  class="partner-apply__error"
+                  id={errorId('promotion_platforms')}
+                >
+                  {errors.promotion_platforms}
                 </p>
               )}
             </fieldset>
             <Field
-              controlId="partner-handles"
-              label={fields.handles}
-              description={fields.handlesDescription}
-              descriptionId="partner-handles-description"
-              error={errors.handles}
-              errorId={errorId('handles')}
-            >
-              <Input
-                id="partner-handles"
-                name="handles"
-                required
-                maxlength="2200"
-                value={values.handles}
-                invalid={errors.handles !== undefined}
-                aria-describedby={[
-                  'partner-handles-description',
-                  errorId('handles'),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </Field>
-            <Field
-              controlId="partner-audience"
-              label={fields.audienceSize}
-              error={errors.audience_size}
-              errorId={errorId('audience_size')}
+              controlId="partner-follower-range"
+              label={fields.followerRange}
+              error={errors.follower_range}
+              errorId={errorId('follower_range')}
             >
               <Select
-                id="partner-audience"
-                name="audience_size"
+                id="partner-follower-range"
+                name="follower_range"
                 required
-                invalid={errors.audience_size !== undefined}
-                aria-describedby={errorId('audience_size')}
+                invalid={errors.follower_range !== undefined}
+                aria-describedby={errorId('follower_range')}
               >
-                <option value="" selected={values.audienceSize === ''}>
-                  {fields.audiencePrompt}
+                <option value="" selected={values.follower_range === ''}>
+                  {fields.followerPrompt}
                 </option>
-                {partnerAudienceSizes.map((size) => (
-                  <option value={size} selected={values.audienceSize === size}>
-                    {fields.audienceOptions[size]}
+                {partnerAudienceSizes.map((range) => (
+                  <option
+                    value={range}
+                    selected={values.follower_range === range}
+                  >
+                    {fields.followerOptions[range]}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field
-              controlId="partner-plan"
-              label={fields.promotionPlan}
-              description={fields.promotionPlanDescription}
-              descriptionId="partner-plan-description"
-              error={errors.promotion_plan}
-              errorId={errorId('promotion_plan')}
+            <fieldset
+              class="partner-apply__group"
+              aria-describedby={errorId('contact_method')}
             >
-              <Input
-                id="partner-plan"
-                name="promotion_plan"
-                required
-                maxlength="500"
-                value={values.promotionPlan}
-                invalid={errors.promotion_plan !== undefined}
-                aria-describedby={[
-                  'partner-plan-description',
-                  errorId('promotion_plan'),
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </Field>
+              <legend class="partner-apply__legend">
+                {fields.contactMethod}
+              </legend>
+              {partnerContactMethods.map((method) => {
+                const name = contactField[method];
+                const id = `partner-${name}`;
+                return (
+                  <>
+                    <label class="task-card__choice">
+                      <input
+                        type="radio"
+                        name="contact_method"
+                        value={method}
+                        required
+                        checked={values.contact_method === method}
+                      />
+                      <span>{fields.contact[method].method}</span>
+                    </label>
+                    <Field
+                      controlId={id}
+                      label={fields.contact[method].label}
+                      error={errors[name]}
+                      errorId={errorId(name)}
+                    >
+                      <Input
+                        id={id}
+                        name={name}
+                        value={values[name]}
+                        type={contactInputs[method].type}
+                        maxlength={contactInputs[method].maxLength}
+                        invalid={errors[name] !== undefined}
+                        aria-describedby={errorId(name)}
+                      />
+                    </Field>
+                  </>
+                );
+              })}
+              {errors.contact_method && (
+                <p class="partner-apply__error" id={errorId('contact_method')}>
+                  {errors.contact_method}
+                </p>
+              )}
+            </fieldset>
             <Field
-              controlId="partner-code"
-              label={fields.requestedCode}
-              description={fields.requestedCodeDescription}
-              descriptionId="partner-code-description"
-              error={errors.requested_code}
-              errorId={errorId('requested_code')}
+              controlId="partner-application-note"
+              label={fields.note}
+              error={errors.application_note}
+              errorId={errorId('application_note')}
             >
-              <Input
-                id="partner-code"
-                class="partner-apply__code"
-                name="requested_code"
-                required
-                maxlength="16"
-                autocapitalize="characters"
-                spellcheck="false"
-                value={values.requestedCode}
-                invalid={errors.requested_code !== undefined}
-                aria-describedby={[
-                  'partner-code-description',
-                  errorId('requested_code'),
-                  view.alternatives.length > 0
-                    ? 'partner-code-alternatives'
-                    : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-            </Field>
-            {view.alternatives.length > 0 && (
-              <div
-                class="partner-apply__alternatives"
-                id="partner-code-alternatives"
-                data-code-alternatives
+              <textarea
+                id="partner-application-note"
+                name="application_note"
+                class="partner-apply__note"
+                maxlength={limits.note}
+                aria-invalid={
+                  errors.application_note !== undefined ? 'true' : undefined
+                }
+                aria-describedby={errorId('application_note')}
               >
-                <p>{copy.alternatives}</p>
-                <ul>
-                  {view.alternatives.map((code) => (
-                    <li class="partner-apply__alternative">{code}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                {values.application_note}
+              </textarea>
+            </Field>
             <div class="partner-apply__consent">
               <label class="task-card__choice task-card__choice--strong">
                 <span class="task-card__control">
                   <input
-                    name="programme_terms_agreed"
+                    name="no_gambling"
                     type="checkbox"
                     value="yes"
                     required
-                    checked={values.programmeTermsAgreed}
-                    aria-describedby={errorId('programme_terms_agreed')}
+                    checked={values.no_gambling}
+                    aria-describedby={errorId('no_gambling')}
                   />
                   <span class="task-card__box" aria-hidden="true">
                     <Icon name="check" size="sm" />
                   </span>
                 </span>
-                <span>{fields.terms}</span>
+                <span>{fields.noGambling}</span>
               </label>
-              {errors.programme_terms_agreed !== undefined && (
-                <p
-                  class="partner-apply__error"
-                  id={errorId('programme_terms_agreed')}
-                >
-                  <Icon name="alert-circle" size="base" />
-                  <span>{errors.programme_terms_agreed}</span>
+              {errors.no_gambling && (
+                <p class="partner-apply__error" id={errorId('no_gambling')}>
+                  {errors.no_gambling}
                 </p>
               )}
               <div class="partner-apply__links">
@@ -503,17 +307,7 @@ const outcome = Astro.request.method === 'POST';
               </div>
             </div>
             <p class="partner-apply__membership" data-partner-membership>
-              {membership.line}
-              {membership.giveawayDisclosure && (
-                <>
-                  {' '}
-                  {copy.freeEntryDisclosure}{' '}
-                  <TextLink href={'/giveaway/rules'}>
-                    {copy.giveawayRulesLink}
-                  </TextLink>
-                  {copy.giveawayRulesLinkEnd}
-                </>
-              )}
+              {partnerMembershipLine(copy)}
             </p>
             <div
               class="cf-turnstile"
@@ -526,19 +320,17 @@ const outcome = Astro.request.method === 'POST';
             </div>
           </form>
         </>
-      ) : null
+      )
     }
     {
-      recoveryView === null && view.applyAgain ? (
+      view.applyAgain && (
         <TextLink class="task-card__link" href={'/partners/apply'} arrow>
           {copy.invalid.apply}
         </TextLink>
-      ) : null
+      )
     }
     {
-      (recoveryView === null
-        ? view.form === 'application'
-        : recoveryView.form) && (
+      view.form === 'application' && (
         <script
           is:inline
           src="https://challenges.cloudflare.com/turnstile/v0/api.js"
@@ -586,40 +378,14 @@ const outcome = Astro.request.method === 'POST';
     color: var(--rose-400);
   }
 
-  /* Codes are set in the monospace token (epic rule 10). */
-  :global(.partner-apply__code),
-  .partner-apply__alternative {
-    font-family: var(--font-mono);
-  }
-
-  .partner-apply__alternatives {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin-block-start: calc(-1 * var(--space-1-5));
-    color: var(--ash-300);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-  }
-
-  .partner-apply__alternatives ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .partner-apply__alternative {
-    padding-block: var(--space-0-5);
-    padding-inline: var(--space-1-5);
-    color: var(--bone-50);
-    font-size: var(--step-2);
-    line-height: var(--leading-2);
-    background-color: var(--ink-900);
+  .partner-apply__note {
+    padding: var(--space-1-5);
+    border: var(--line) solid var(--ink-650);
     border-radius: var(--radius-control);
-    user-select: all;
+    color: var(--bone-50);
+    background: var(--ink-900);
+    font: inherit;
+    resize: vertical;
   }
 
   .partner-apply__consent {

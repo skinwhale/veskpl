@@ -1,254 +1,198 @@
-import countryDocument from '../../content/partner-countries.json' with { type: 'json' };
+import { z } from 'zod';
 
 import {
   partnerApplicationLimits as limits,
   partnerAudienceSizes,
   partnerChannels,
-  partnerTypes,
-  type PartnerAudienceSize,
-  type PartnerChannel,
-  type PartnerType,
 } from './config.ts';
 
-/**
- * The partner application's fields: exactly the brief's §3.2 list, and no
- * address, phone, payout or tax field (E11.7-05). The form's control names
- * are these keys; the `partner` table's columns mirror them, and a test
- * reconciles the three.
- */
-export const partnerApplicationFieldNames = [
-  'full_name',
-  'email_address',
-  'country_of_residence',
-  'partner_type',
-  'channels',
-  'handles',
-  'audience_size',
-  'promotion_plan',
-  'requested_code',
-  'programme_terms_agreed',
-  'company_name',
+const platform = z.enum(partnerChannels);
+export const partnerContactMethods = [
+  'email',
+  'discord',
+  'whatsapp',
+  'telegram',
 ] as const;
+
+const handle = z
+  .string()
+  .trim()
+  .min(1)
+  .max(limits.handleLength)
+  .regex(/^[^\p{Cc}\p{Bidi_Control}]+$/u);
+const contact = z.discriminatedUnion('method', [
+  z.strictObject({
+    method: z.literal('email'),
+    value: z.string().trim().min(1).max(limits.email),
+  }),
+  z.strictObject({
+    method: z.literal('discord'),
+    value: z
+      .string()
+      .trim()
+      .regex(/^@?[A-Za-z0-9_.]{2,32}(?:#[0-9]{4})?$/u),
+  }),
+  z.strictObject({
+    method: z.literal('whatsapp'),
+    value: z
+      .string()
+      .trim()
+      .regex(/^\+[1-9][0-9]{6,14}$/u),
+  }),
+  z.strictObject({
+    method: z.literal('telegram'),
+    value: z
+      .string()
+      .trim()
+      .regex(/^@?[A-Za-z0-9_]{5,32}$/u),
+  }),
+]);
+
+export const applicationDetails = z
+  .strictObject({
+    socialHandles: z
+      .partialRecord(platform, handle)
+      .refine((handles) => Object.keys(handles).length > 0),
+    promotionPlatforms: z.array(platform).min(1).max(partnerChannels.length),
+    followerRange: z.enum(partnerAudienceSizes),
+    note: z.string().trim().min(1).max(limits.note).nullable(),
+    noGambling: z.literal(true),
+  })
+  .refine(
+    ({ socialHandles, promotionPlatforms }) =>
+      promotionPlatforms.every((name) => socialHandles[name] !== undefined),
+    { path: ['promotionPlatforms'] },
+  );
+
+const applicationSchema = z.strictObject({
+  details: applicationDetails,
+  contact,
+});
+export const emailApplicationSchema = applicationSchema.extend({
+  contact: z.strictObject({
+    method: z.literal('email'),
+    value: z.string().trim().min(1).max(limits.email),
+  }),
+});
+export type PartnerApplicationFields = z.infer<typeof applicationSchema>;
+
+export const partnerApplicationFieldNames = [
+  ...partnerChannels.map((name) => `handle_${name}` as const),
+  'promotion_platforms',
+  'follower_range',
+  'contact_method',
+  'email_address',
+  'discord_username',
+  'whatsapp_number',
+  'telegram_username',
+  'application_note',
+  'no_gambling',
+] as const;
+
 export type PartnerApplicationField =
   (typeof partnerApplicationFieldNames)[number];
-
-export interface PartnerCountry {
-  readonly code: string;
-  readonly name: string;
-}
-
-export function parseCountries(value: unknown): readonly PartnerCountry[] {
-  const countries = (value as { countries?: unknown }).countries;
-  if (!Array.isArray(countries) || countries.length === 0) {
-    throw new Error('The partner country list is empty.');
-  }
-  const seen = new Set<string>();
-  return Object.freeze(
-    countries.map((entry: unknown) => {
-      const { code, name } = (entry ?? {}) as Record<string, unknown>;
-      if (
-        typeof code !== 'string' ||
-        !/^[A-Z]{2}$/u.test(code) ||
-        typeof name !== 'string' ||
-        name.trim() === '' ||
-        seen.has(code)
-      ) {
-        throw new Error('The partner country list has an invalid entry.');
-      }
-      seen.add(code);
-      return Object.freeze({ code, name });
-    }),
-  );
-}
-
-/** The country dropdown, from `src/content/partner-countries.json`. */
-export const partnerCountries = parseCountries(countryDocument);
-const countryCodes = new Set(partnerCountries.map(({ code }) => code));
-
-/** What the visitor typed, kept as strings so a refused form renders back. */
-export interface PartnerApplicationValues {
-  readonly fullName: string;
-  readonly email: string;
-  readonly countryOfResidence: string;
-  readonly partnerType: string;
-  readonly channels: readonly string[];
-  readonly handles: string;
-  readonly audienceSize: string;
-  readonly promotionPlan: string;
-  readonly requestedCode: string;
-  readonly programmeTermsAgreed: boolean;
-  readonly companyName: string;
-}
-
-export const emptyPartnerApplicationValues: PartnerApplicationValues =
-  Object.freeze({
-    fullName: '',
-    email: '',
-    countryOfResidence: '',
-    partnerType: '',
-    channels: Object.freeze([]),
-    handles: '',
-    audienceSize: '',
-    promotionPlan: '',
-    requestedCode: '',
-    programmeTermsAgreed: false,
-    companyName: '',
-  });
-
-/** A validated application, ready to store. */
-export interface PartnerApplicationFields {
-  readonly fullName: string;
-  readonly email: string;
-  readonly countryOfResidence: string;
-  readonly partnerType: PartnerType;
-  readonly channels: readonly PartnerChannel[];
-  readonly handles: readonly string[];
-  readonly audienceSize: PartnerAudienceSize;
-  readonly promotionPlan: string;
-  readonly requestedCode: string;
-  readonly companyName: string | null;
-}
-
-/** Why a field was refused; the page maps each to its copy. */
 export type PartnerFieldError = 'required' | 'too_long' | 'invalid';
 
-export type PartnerFieldParse =
-  | { readonly ok: true; readonly fields: PartnerApplicationFields }
-  | {
-      readonly ok: false;
-      readonly errors: Readonly<
-        Partial<Record<PartnerApplicationField, PartnerFieldError>>
-      >;
-    };
+export const contactInputs = {
+  email: { type: 'email', maxLength: limits.email },
+  discord: { type: 'text', maxLength: 38 },
+  whatsapp: { type: 'tel', maxLength: 16 },
+  telegram: { type: 'text', maxLength: 33 },
+} as const;
 
-function text(form: FormData, name: PartnerApplicationField): string {
-  const value = form.get(name);
-  return typeof value === 'string' ? value : '';
-}
+export const contactField = {
+  email: 'email_address',
+  discord: 'discord_username',
+  whatsapp: 'whatsapp_number',
+  telegram: 'telegram_username',
+} as const;
 
-/** Reads the submitted form into strings, ignoring every unknown control. */
+export type PartnerApplicationValues = Readonly<
+  Record<
+    Exclude<PartnerApplicationField, 'promotion_platforms' | 'no_gambling'>,
+    string
+  > & { promotion_platforms: readonly string[]; no_gambling: boolean }
+>;
+
 export function readPartnerApplicationValues(
   form: FormData,
 ): PartnerApplicationValues {
+  const text = Object.fromEntries(
+    partnerApplicationFieldNames.map((key) => {
+      const value = form.get(key);
+      return [key, typeof value === 'string' ? value : ''];
+    }),
+  ) as Record<PartnerApplicationField, string>;
   return {
-    fullName: text(form, 'full_name'),
-    email: text(form, 'email_address'),
-    countryOfResidence: text(form, 'country_of_residence'),
-    partnerType: text(form, 'partner_type'),
-    channels: form
-      .getAll('channels')
+    ...text,
+    promotion_platforms: form
+      .getAll('promotion_platforms')
       .filter((value): value is string => typeof value === 'string'),
-    handles: text(form, 'handles'),
-    audienceSize: text(form, 'audience_size'),
-    promotionPlan: text(form, 'promotion_plan'),
-    requestedCode: text(form, 'requested_code'),
-    programmeTermsAgreed: form.get('programme_terms_agreed') === 'yes',
-    companyName: text(form, 'company_name'),
+    no_gambling: form.get('no_gambling') === 'yes',
   };
 }
 
-/** Handles and links are separated by commas, spaces or new lines. */
-export function splitHandles(value: string): string[] {
-  return value
-    .split(/[\s,]+/u)
-    .map((handle) => handle.trim())
-    .filter((handle) => handle !== '');
-}
+export const emptyPartnerApplicationValues = readPartnerApplicationValues(
+  new FormData(),
+);
 
-function oneOf<Value extends string>(
-  allowed: readonly Value[],
-  value: string,
-): value is Value {
-  return (allowed as readonly string[]).includes(value);
-}
+export function parsePartnerApplication(values: PartnerApplicationValues) {
+  const method = z.enum(partnerContactMethods).safeParse(values.contact_method);
+  const selected = method.success
+    ? contactField[method.data]
+    : 'contact_method';
+  const checked = applicationSchema.safeParse({
+    details: {
+      socialHandles: Object.fromEntries(
+        partnerChannels
+          .map((name) => [name, values[`handle_${name}`].trim()] as const)
+          .filter(([, value]) => value !== ''),
+      ),
+      promotionPlatforms: [...new Set(values.promotion_platforms)],
+      followerRange: values.follower_range,
+      note: values.application_note.trim() || null,
+      noGambling: values.no_gambling,
+    },
+    contact: { method: values.contact_method, value: values[selected] },
+  });
+  if (checked.success) return { ok: true, fields: checked.data } as const;
 
-/**
- * Validates every field except the code's registry rules, which the submit
- * service runs next (E11.7-01). The company name stays optional.
- */
-export function parsePartnerApplication(
-  values: PartnerApplicationValues,
-): PartnerFieldParse {
   const errors: Partial<Record<PartnerApplicationField, PartnerFieldError>> =
     {};
-  const required = (
-    field: PartnerApplicationField,
-    value: string,
-    maximum: number,
-  ): string => {
-    const trimmed = value.trim();
-    if (trimmed === '') errors[field] = 'required';
-    else if (trimmed.length > maximum) errors[field] = 'too_long';
-    return trimmed;
-  };
-  const optional = (
-    field: PartnerApplicationField,
-    value: string,
-    maximum: number,
-  ): string | null => {
-    const trimmed = value.trim();
-    if (trimmed === '') return null;
-    if (trimmed.length > maximum) errors[field] = 'too_long';
-    return trimmed;
-  };
-
-  const fullName = required('full_name', values.fullName, limits.fullName);
-  // The address keeps its exact form: normalisation runs in the service.
-  if (values.email === '') errors.email_address = 'required';
-  else if (values.email.length > limits.email) {
-    errors.email_address = 'too_long';
+  for (const issue of checked.error.issues) {
+    const [section, key, name] = issue.path;
+    let field: PartnerApplicationField;
+    switch (key) {
+      case 'socialHandles':
+        field =
+          typeof name === 'string' && platform.safeParse(name).success
+            ? (`handle_${name}` as PartnerApplicationField)
+            : 'promotion_platforms';
+        break;
+      case 'promotionPlatforms':
+        field = 'promotion_platforms';
+        break;
+      case 'followerRange':
+        field = 'follower_range';
+        break;
+      case 'note':
+        field = 'application_note';
+        break;
+      case 'noGambling':
+        field = 'no_gambling';
+        break;
+      default:
+        field = section === 'contact' ? selected : 'promotion_platforms';
+    }
+    const value = values[field];
+    errors[field] =
+      issue.code === 'too_big'
+        ? 'too_long'
+        : value === false ||
+            value === '' ||
+            (Array.isArray(value) && value.length === 0)
+          ? 'required'
+          : 'invalid';
   }
-  if (!countryCodes.has(values.countryOfResidence)) {
-    errors.country_of_residence =
-      values.countryOfResidence === '' ? 'required' : 'invalid';
-  }
-  if (!oneOf(partnerTypes, values.partnerType)) {
-    errors.partner_type = values.partnerType === '' ? 'required' : 'invalid';
-  }
-  const channels = [...new Set(values.channels)];
-  if (channels.length === 0) errors.channels = 'required';
-  else if (!channels.every((channel) => oneOf(partnerChannels, channel))) {
-    errors.channels = 'invalid';
-  }
-  const handles = splitHandles(values.handles);
-  if (handles.length === 0) errors.handles = 'required';
-  else if (
-    handles.length > limits.handles ||
-    handles.some((handle) => handle.length > limits.handleLength)
-  ) {
-    errors.handles = 'too_long';
-  }
-  if (!oneOf(partnerAudienceSizes, values.audienceSize)) {
-    errors.audience_size = values.audienceSize === '' ? 'required' : 'invalid';
-  }
-  const promotionPlan = required(
-    'promotion_plan',
-    values.promotionPlan,
-    limits.promotionPlan,
-  );
-  if (values.requestedCode.trim() === '') errors.requested_code = 'required';
-  if (!values.programmeTermsAgreed) errors.programme_terms_agreed = 'required';
-
-  const companyName = optional(
-    'company_name',
-    values.companyName,
-    limits.companyName,
-  );
-
-  if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    fields: {
-      fullName,
-      email: values.email,
-      countryOfResidence: values.countryOfResidence,
-      partnerType: values.partnerType as PartnerType,
-      channels: channels as PartnerChannel[],
-      handles,
-      audienceSize: values.audienceSize as PartnerAudienceSize,
-      promotionPlan,
-      requestedCode: values.requestedCode.trim(),
-      companyName,
-    },
-  };
+  return { ok: false, errors } as const;
 }

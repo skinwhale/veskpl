@@ -36,6 +36,8 @@ export const auditActions = [
   'partner.terminated',
   'partner.reactivated',
   'partner.type_changed',
+  'partner.signup_link_issued',
+  'partner.code_changed',
   'partner.note_replaced',
   'partner.exported',
   'partner.optional_email_withdrawn',

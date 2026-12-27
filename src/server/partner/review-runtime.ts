@@ -1,4 +1,6 @@
 import { createAuditService } from '../audit/service.ts';
+import { getCampaignSettings } from '../settings/index.ts';
+import { createPartnerSignupIssuer } from './signup-link.ts';
 import { getConfig } from '../config.ts';
 import { createPool, type DatabasePool } from '../db/pool.ts';
 
@@ -22,6 +24,14 @@ let database: DatabasePool | undefined;
 function getDatabase(): DatabasePool {
   database ??= createPool(getConfig().databaseUrl);
   return database;
+}
+
+export function getPartnerSignupIssuer() {
+  const { site, partners } = getCampaignSettings();
+  return createPartnerSignupIssuer(getDatabase(), {
+    canonicalHost: site.canonicalHost,
+    signupLinkTtlDays: partners.signupLinkTtlDays,
+  });
 }
 
 export function getPartnerReviewService(): PartnerReviewService {

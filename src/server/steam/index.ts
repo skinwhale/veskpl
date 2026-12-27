@@ -17,6 +17,12 @@ import {
 import { withTransaction } from '../db/transaction.ts';
 import { getFlagService } from '../flags/app-service.ts';
 import type { FlagService } from '../flags/types.ts';
+import { dashboardPath } from '../partner/config.ts';
+import {
+  findPartnerSignupLink,
+  linkPartnerToSteam,
+  partnerSignupPath,
+} from '../partner/signup-link.ts';
 import {
   carriedReferral,
   createReferralCaptureService,
@@ -292,7 +298,7 @@ export function createSteamSignIn(options: SteamFlowOptions) {
   }
 
   return {
-    async start(input: SteamRouteInput): Promise<string> {
+    async start(input: SteamRouteInput, signupToken?: string): Promise<string> {
       try {
         const now = clock();
         const rejection = await admit('steam-start', input, now);
@@ -306,10 +312,23 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           formType === null
             ? null
             : await input.request.formData().catch(() => null);
+        const link =
+          signupToken !== undefined &&
+          (await options.flags.isEnabled('partners.enabled'))
+            ? await findPartnerSignupLink(
+                options.database,
+                signupToken,
+                clock(),
+              )
+            : null;
+        if (signupToken !== undefined && link === null)
+          return partnerSignupPath;
         // With `referral.enabled` off, start carries no capture and no
         // typed code (E4-05).
         const referralOn =
-          form !== null && (await options.flags.isEnabled('referral.enabled'));
+          link === null &&
+          form !== null &&
+          (await options.flags.isEnabled('referral.enabled'));
         const field = referralFormField.safeParse(
           form?.get('referral_capture'),
         );
@@ -321,6 +340,7 @@ export function createSteamSignIn(options: SteamFlowOptions) {
         // carries the SteamID64 of the session that saw it (decision 6).
         const current = readSessionCookie(input.cookies);
         const ack =
+          link === null &&
           form !== null &&
           limitedAckField.safeParse(form.get('steam_limited_ack')).success
             ? ((await sessions.resolve(current, false))?.steamId64 ?? null)
@@ -333,6 +353,7 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           hashSessionToken(token),
           clock(),
           ack,
+          link?.id ?? null,
         );
         const location = options.provider.start(signed);
         setSessionCookie(input.cookies, token, stateLifetimeMs / 1_000);
@@ -459,6 +480,14 @@ export function createSteamSignIn(options: SteamFlowOptions) {
                 );
               }
             }
+            const linked =
+              contents.partnerSignupLinkId !== undefined &&
+              (await linkPartnerToSteam(
+                connection,
+                contents.partnerSignupLinkId,
+                member,
+                clock,
+              ));
             const session = await createMemberSessionService(
               connection,
               options.settings,
@@ -469,8 +498,9 @@ export function createSteamSignIn(options: SteamFlowOptions) {
               ...session,
               created,
               member,
-              location:
-                member.status === 'signed_in' || member.status === 'pending'
+              location: linked
+                ? dashboardPath
+                : member.status === 'signed_in' || member.status === 'pending'
                   ? '/'
                   : '/me',
             };

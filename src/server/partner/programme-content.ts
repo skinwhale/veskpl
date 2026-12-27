@@ -1,5 +1,7 @@
 import programmeDocument from '../../content/partner-programme.json' with { type: 'json' };
 
+import { getCampaignSettings } from '../settings/index.ts';
+
 export interface PartnerProgrammeSection {
   readonly heading: string;
   readonly paragraphs: readonly string[];
@@ -22,12 +24,17 @@ function nonEmpty(value: unknown, label: string): string {
 /** Validates `src/content/partner-programme.json`, the `/partners` page's prose. */
 export function parsePartnerProgrammeContent(
   value: unknown,
+  commissionBps = getCampaignSettings().partners.commissionBps,
 ): PartnerProgrammeContent {
   const document = (value ?? {}) as Record<string, unknown>;
   const sections = document.sections;
   if (!Array.isArray(sections) || sections.length === 0) {
     throw new Error('The partner programme content needs sections.');
   }
+  const commission = new Intl.NumberFormat('en', {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  }).format(commissionBps / 10_000);
   return Object.freeze({
     title: nonEmpty(document.title, 'a title'),
     description: nonEmpty(document.description, 'a description'),
@@ -42,7 +49,12 @@ export function parsePartnerProgrammeContent(
         return Object.freeze({
           heading: nonEmpty(entry.heading, 'a section heading'),
           paragraphs: Object.freeze(
-            paragraphs.map((paragraph) => nonEmpty(paragraph, 'a paragraph')),
+            paragraphs.map((paragraph) =>
+              nonEmpty(paragraph, 'a paragraph').replaceAll(
+                '{commission}',
+                commission,
+              ),
+            ),
           ),
         });
       }),

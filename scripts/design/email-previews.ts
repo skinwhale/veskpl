@@ -44,8 +44,7 @@ const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   partner_application_received: { status_token_id: 'status-id' },
   partner_approved: { status_token_id: 'status-id' },
   partner_rejected: { status_token_id: 'status-id' },
-  partner_dashboard_link: { token_id: 'dashboard-id' },
-  partner_welcome: { token_id: 'dashboard-id' },
+  partner_welcome: { status_token_id: 'status-id' },
   partner_first_signup: { status_token_id: 'status-id' },
   partner_invite: { status_token_id: 'status-id' },
   partner_digest: { period: '2026-10', status_token_id: 'status-id' },
@@ -186,6 +185,8 @@ export async function renderEmailPreviews(
       template,
       message: await renderer.render({
         email: 'reader@example.test',
+        businessKey: 'partner-welcome:0eaee01c-c3ac-4f35-b25b-d593950bc3a8',
+        subscriberId: 'eed3590d-cd74-480d-ad21-b4a8aa718cb2',
         payload,
         token: async (id) => `${id}-signature`,
         unsubscribePageUrl: unsubscribePageUrl.toString(),

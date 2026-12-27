@@ -33,6 +33,7 @@ export function ownData(
   if (table === 'member_session') delete result.token_hash;
   if (table === 'verification_token') result.dsr_co_subject_id = null;
   if (table === 'subscriber') result.referred_by_id = null;
+  if (table === 'partner') result.steam_id64 = null;
   if (table === 'referral_edge') {
     if (result.referrer_id !== id) {
       result.referrer_id = null;

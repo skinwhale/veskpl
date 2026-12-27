@@ -17,6 +17,7 @@ import { campaignFlagRegistry } from '../flags/registry.ts';
 import { maintenanceLoopIntervalMs } from '../subscriber/heartbeat-file.ts';
 import { deriveEmailToken } from '../verification/token-derivation.ts';
 
+import { emailApplicationSchema } from './fields.ts';
 import {
   partnerApplicationMailLimit,
   partnerApplicationMailWindowMs,
@@ -93,7 +94,6 @@ export function createPartnerIntakeJob(
   dependencies: {
     readonly clock: () => Date;
     readonly application: ProcessIntake;
-    readonly recovery: ProcessIntake;
     readonly reportFailure: () => Promise<void>;
     readonly isEnabled?: (connection: DatabaseConnection) => Promise<boolean>;
   },
@@ -112,6 +112,13 @@ export function createPartnerIntakeJob(
           const subject = await work.lockSubject(candidate.email_normalised);
           const item = await work.claim(candidate.id, dependencies.clock());
           if (item === null) return null;
+          if (
+            item.kind !== 'application' ||
+            !emailApplicationSchema.safeParse(item.application).success
+          ) {
+            await work.remove(item.id);
+            return false;
+          }
           const succeeded = await tryInSavepoint(connection, async () => {
             await lockPartnerActivationFlag(connection);
             const enabled = dependencies.isEnabled
@@ -129,7 +136,7 @@ export function createPartnerIntakeJob(
               !(await work.suppressed(item.email_normalised))?.suppressed
             ) {
               afterCommit =
-                (await dependencies[item.kind](connection, item)) ?? undefined;
+                (await dependencies.application(connection, item)) ?? undefined;
             }
             return true;
           });

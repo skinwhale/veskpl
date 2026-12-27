@@ -67,7 +67,6 @@ COPY --chown=node:node --from=build /app/src/copy ./src/copy
 COPY --chown=node:node --from=build /app/src/styles/tokens.css ./src/styles/tokens.css
 COPY --chown=node:node --from=build /app/src/content/giveaway-rules ./src/content/giveaway-rules
 COPY --chown=node:node --from=build /app/src/content/giveaway-award-catalog.json ./src/content/giveaway-award-catalog.json
-COPY --chown=node:node --from=build /app/src/content/partner-countries.json ./src/content/partner-countries.json
 # E11.7-13: the partner digest, rendered by the maintenance worker, reads the
 # founder's note.
 COPY --chown=node:node --from=build /app/src/content/partner-digest-note.json ./src/content/partner-digest-note.json
