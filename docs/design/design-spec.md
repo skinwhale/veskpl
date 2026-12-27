@@ -126,6 +126,8 @@ Three items with 1.5 px line icons: "We never ask for your Steam API key" · "Ve
 
 Step numbers: Ink-700 badge with Bone number (PL-OQ-12 h). Copy keys `landing.joining.*`, `join.*`.
 
+- **Implemented (E5-04, 2026-12-27):** `src/components/landing/how-joining.astro` and `src/components/landing/steps.astro`, placed in `src/pages/index.astro` right after the trust strip, which now follows the hero directly (§4.3). The section holds the heading, the subline, three static step cards and then the landing page's main join block inside the unchanged `<div id="join">`, centred at 560 px; no card changes with the visitor's state or holds a form, and the join block alone carries every state, with its masked sent message (founder decision 2026-12-27 item 1). Step 03 renders the table's text with `giveaway.open` and `referral.enabled` both on, "Get your giveaway entry" / "Claim your entry to Giveaway 1." with only `giveaway.open`, "Get your referral link" / "Claim your referral link." with only `referral.enabled`, and is not rendered with both off (item 2). The subline ("Join the waitlist for launch updates and the community draw.", without the draw while `giveaway.open` is off) and step 02's line are registered stand-in P-028 (item 3), in place of the "launch access" subline above. The badge is the Ink-700 tile with a Bone number in IBM Plex Mono. One column below 768 px, two from 768 px, the three cards in one row from 1024 px.
+
 ### 4.5 Built for traders who sell — mock-up 04, ticket E5-05
 
 Heading "Built for traders who sell"; subline from the copy layer (the mock-up's subline is placeholder copy). Six cards in a 3 × 2 grid:

@@ -88,19 +88,44 @@ export const landingCopy = {
     heading: 'Signups are paused',
     body: "We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon.",
   },
-  how: {
-    heading: 'Join in two steps.',
-    headingLine: 'Then share your link to earn rewards.',
-    // While referral.enabled is off.
-    headingLineWithoutReferrals: 'Then watch for our email.',
-    steps: ['Enter your email address', 'Confirm your email'],
-    joinLine: 'Joining is free. No credit card and no password.',
-    confirmLine: 'Follow the link in our email to confirm your place.',
-    illustration: {
-      join: 'Join',
-      confirmSubject: 'Confirm your place',
-      confirmSender: 'Valstara waitlist',
-      confirm: 'Confirm',
+  // design spec §4.4 (mock-up 03, E5-04): the heading, the subline and three
+  // static step cards; step 03 names only what is switched on (founder
+  // decision 2026-12-27 item 2).
+  joining: {
+    heading: 'How joining works', // design spec §4.4
+    // FOUNDER-INPUT P-028: source BG §9.2; shown while `giveaway.open` is on.
+    subline: 'Join the waitlist for launch updates and the community draw.',
+    // FOUNDER-INPUT P-028: source BG §9.2; shown while `giveaway.open` is off.
+    sublineWithoutGiveaway: 'Join the waitlist for launch updates.',
+    steps: {
+      // design spec §4.4 (BP §8.4, TD §17)
+      steam: {
+        title: 'Sign in with Steam',
+        line: 'Your skins stay in your inventory.',
+      },
+      email: {
+        title: 'Verify your e-mail', // design spec §4.4 (BP §8.4)
+        // FOUNDER-INPUT P-028: source PL-OQ-12, joining flow.
+        line: 'After you sign in, enter your e-mail address and confirm it from the e-mail we send.',
+      },
+      // design spec §4.4 (BP §8.4); the parts are its own words.
+      claim: {
+        // `giveaway.open` and `referral.enabled` on
+        both: {
+          title: 'Get your giveaway entry and referral link',
+          line: 'Claim your entry to Giveaway 1 and your referral link.',
+        },
+        // only `giveaway.open` on
+        giveaway: {
+          title: 'Get your giveaway entry',
+          line: 'Claim your entry to Giveaway 1.',
+        },
+        // only `referral.enabled` on
+        referral: {
+          title: 'Get your referral link',
+          line: 'Claim your referral link.',
+        },
+      },
     },
   },
   rewards: {
