@@ -8,6 +8,16 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -20,7 +30,9 @@ import {
   designThemes,
   settlePage,
 } from '../scripts/design/layout-checks.mjs';
+import { landingCopy } from '../src/copy/landing.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
+import { partnerProgrammeContent } from '../src/server/partner/programme-content.ts';
 import { partnerApplicationFieldNames } from '../src/server/partner/fields.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { displayNameDisclosureVersion } from '../src/server/partner/config.ts';
@@ -99,11 +111,11 @@ let name;
 let appUrl;
 let app;
 
-async function startApp() {
+async function startApp(cwd = root) {
   return startAppServer({
     label: 'Partner pages',
     readyPath: '/privacy',
-    cwd: root,
+    cwd,
     nodeArguments: ['--import', siteverifyStub],
     env: () => ({
       ADMIN_CREDENTIAL: 'partner-pages-admin-credential-32-chars',
@@ -249,6 +261,131 @@ test('/partners states the founder’s terms and positioning line, with an apply
   assert.match(html, /href="\/partners\/apply"/u);
   assert.equal((html.match(/<h1\b/gu) ?? []).length, 1);
   assert.doesNotMatch(html, /challenges\.cloudflare\.com/u);
+});
+
+// E5-15 (D-238 items 1 to 4): the §4.10 cards and the "FAQ for partners" on
+// /partners, and the reply line of the application's success states.
+const percent = (bps) =>
+  new Intl.NumberFormat('en', {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  }).format(bps / 10_000);
+
+function partnerCard(html, kind) {
+  const match = new RegExp(
+    `<li\\b[^>]*data-partner-card="${kind}"[^>]*>([\\s\\S]*?)</li>`,
+    'u',
+  ).exec(html);
+  assert.ok(match, `the ${kind} card renders`);
+  return match[1];
+}
+
+// Both §4.10 cards, through the landing's own keys, with their ?kind= links
+// and the commission from the given basis points; no "Partner program"
+// heading is repeated.
+function assertPartnerCards(html, commissionBps) {
+  const kinds = landingCopy.partners;
+  const creator = partnerCard(html, 'creator');
+  assert.match(creator, /<h2\b[^>]*>Creator and community partners<\/h2>/u);
+  assert.ok(
+    visibleText(creator).includes(kinds.creator.body(percent(commissionBps))),
+    'the creator card states the commission from partners.commissionBps',
+  );
+  assert.match(
+    creator,
+    /<a\b[^>]*href="\/partners\/apply\?kind=creator"[^>]*>\s*Apply as partner\s*<\/a>/u,
+  );
+  const vendor = partnerCard(html, 'vendor');
+  assert.match(vendor, /<h2\b[^>]*>Bulk vendors<\/h2>/u);
+  for (const line of [kinds.vendor.body, kinds.vendor.tools])
+    assert.ok(visibleText(vendor).includes(line), line);
+  assert.match(
+    vendor,
+    /<a\b[^>]*href="\/partners\/apply\?kind=vendor"[^>]*>\s*Apply for vendor access\s*<\/a>/u,
+  );
+  assert.ok(visibleText(html).includes(kinds.subline));
+  assert.doesNotMatch(
+    html,
+    new RegExp(`<h[1-6]\\b[^>]*>\\s*${kinds.heading}\\s*</h[1-6]>`, 'u'),
+  );
+}
+
+function partnerFaq(html) {
+  const match =
+    /<section\b[^>]*data-partner-faq[^>]*>([\s\S]*?)<\/section>/u.exec(html);
+  assert.ok(match, 'the FAQ for partners renders');
+  return match[1];
+}
+
+test('/partners shows the §4.10 cards with their ?kind= links and the commission from partners.commissionBps', async () => {
+  const response = await get('/partners');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assertPartnerCards(html, getCampaignSettings().partners.commissionBps);
+  // The cards sit beside the terms, never inside the prose article.
+  const article =
+    /<article\b[^>]*document__prose[^>]*>([\s\S]*?)<\/article>/u.exec(html);
+  assert.ok(article);
+  assert.doesNotMatch(article[1], /data-partner-card/u);
+});
+
+test('/partners shows the FAQ for partners after the terms summary as native details, with no island or FAQ structured data', async () => {
+  const html = await (await get('/partners')).text();
+  const { commissionBps, replyWithinDays } = getCampaignSettings().partners;
+  const faq = { body: partnerFaq(html) };
+  // After the terms summary: every paragraph of the content file comes first.
+  const decoded = decode(html);
+  const faqAt = decoded.search(/<section\b[^>]*data-partner-faq/u);
+  assert.ok(faqAt > 0);
+  for (const section of partnerProgrammeContent.sections)
+    for (const paragraph of section.paragraphs) {
+      const at = decoded.indexOf(paragraph);
+      assert.ok(at >= 0 && at < faqAt, `"${paragraph}" before the FAQ`);
+    }
+  assert.match(
+    faq.body,
+    new RegExp(`<h2\\b[^>]*>${partnersCopy.faq.heading}</h2>`, 'u'),
+  );
+  const copy = partnersCopy.faq;
+  const expected = [
+    [copy.commission.question, copy.commission.answer(percent(commissionBps))],
+    [copy.referral.question, copy.referral.answer],
+    [copy.review.question, copy.review.answer(replyWithinDays)],
+    [copy.approval.question, copy.approval.answer],
+    [copy.promotion.question, copy.promotion.answer],
+    [copy.payment.question, copy.payment.answer],
+  ];
+  const items = [
+    ...faq.body.matchAll(
+      /<details\b([^>]*)>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gu,
+    ),
+  ];
+  assert.deepEqual(
+    items.map(([, , summary, answer]) => [
+      visibleText(summary).trim(),
+      visibleText(answer).trim(),
+    ]),
+    expected,
+  );
+  // Collapsed, native and static: no open item, no island, no script, and
+  // no FAQPage structured data (that belongs to the landing's FAQ).
+  for (const [, attributes] of items)
+    assert.doesNotMatch(attributes, /\bopen\b/u);
+  assert.doesNotMatch(faq.body, /<script\b|<astro-island\b/u);
+  assert.doesNotMatch(html, /FAQPage/u);
+  assert.doesNotMatch(faq.body, /application\/ld\+json/u);
+  assert.ok(
+    copy.commission
+      .answer(percent(commissionBps))
+      .includes(percent(commissionBps)),
+  );
+  assert.ok(
+    copy.review
+      .answer(replyWithinDays)
+      .includes(
+        `within ${replyWithinDays} ${replyWithinDays === 1 ? 'day' : 'days'}`,
+      ),
+  );
 });
 
 test('/partners/apply renders exactly the field schema’s controls, with Turnstile and the membership line', async () => {
@@ -1229,6 +1366,144 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
   }
 });
 
+// A root whose config/campaign.json sets the given partners.* settings; the
+// app reads config/campaign.json from its working directory at boot.
+async function rootWithPartnerSettings(partners) {
+  const settingsRoot = await mkdtemp(join(tmpdir(), 'velskins-partner-pages-'));
+  await cp(join(root, 'config'), join(settingsRoot, 'config'), {
+    recursive: true,
+  });
+  for (const linked of ['dist', 'node_modules', 'package.json'])
+    await symlink(join(root, linked), join(settingsRoot, linked));
+  const configPath = join(settingsRoot, 'config/campaign.json');
+  const campaign = JSON.parse(await readFile(configPath, 'utf8'));
+  Object.assign(campaign.partners, partners);
+  await writeFile(configPath, JSON.stringify(campaign));
+  return settingsRoot;
+}
+
+async function restartApp(cwd = root) {
+  await app.stop();
+  app = await startApp(cwd);
+}
+
+const replyLines = (html) =>
+  [...html.matchAll(/<p\b[^>]*data-partner-reply[^>]*>([\s\S]*?)<\/p>/gu)].map(
+    ([, line]) => visibleText(line).trim(),
+  );
+
+async function confirmationToken(email) {
+  const partner = await database.query(
+    `SELECT p.confirmation_token_id FROM partner p
+     JOIN subscriber s ON s.id = p.subscriber_id
+     WHERE s.email_normalised = $1`,
+    [email],
+  );
+  assert.equal(partner.rows.length, 1);
+  return deriveEmailToken(
+    partner.rows[0].confirmation_token_id,
+    process.env.EMAIL_TOKEN_SECRET,
+  );
+}
+
+test('the apply success states say when the reply comes, from partners.replyWithinDays', async () => {
+  await database.query(
+    "DELETE FROM rate_limit_bucket WHERE key LIKE 'partner:apply:ip:%'",
+  );
+  const days = getCampaignSettings().partners.replyWithinDays;
+  const line = `We reply within ${days} ${days === 1 ? 'day' : 'days'}.`;
+  assert.equal(partnersCopy.apply.replyWithin(days), line);
+
+  // The form and a refused application carry no reply line.
+  assert.deepEqual(replyLines(await (await get('/partners/apply')).text()), []);
+  const refused = await post(
+    '/partners/apply',
+    applicationFields({
+      email_address: 'replylinerefused@gmail.com',
+      no_gambling: null,
+    }),
+  );
+  assert.equal(refused.status, 400);
+  assert.deepEqual(replyLines(await refused.text()), []);
+
+  // An e-mail application: accepted, then confirmed through its link.
+  const email = 'replylineapplicant@gmail.com';
+  const accepted = await post(
+    '/partners/apply',
+    applicationFields({ email_address: email }),
+  );
+  assert.equal(accepted.status, 200);
+  const acceptedHtml = await accepted.text();
+  assert.match(acceptedHtml, /data-task-state="accepted"/u);
+  assert.ok(
+    visibleText(acceptedHtml).includes(partnersCopy.apply.accepted.line),
+  );
+  assert.deepEqual(replyLines(acceptedHtml), [line]);
+  await drainIntake();
+  const confirmed = await post('/partners/apply', {
+    token: await confirmationToken(email),
+  });
+  assert.equal(confirmed.status, 200);
+  const confirmedHtml = await confirmed.text();
+  assert.match(confirmedHtml, /data-task-state="confirmed"/u);
+  assert.deepEqual(replyLines(confirmedHtml), [line]);
+
+  // An application with another contact method: received at once.
+  const received = await post(
+    '/partners/apply',
+    applicationFields({
+      contact_method: 'discord',
+      email_address: null,
+      discord_username: 'replyline_partner',
+    }),
+  );
+  assert.equal(received.status, 200);
+  const receivedHtml = await received.text();
+  assert.match(receivedHtml, /data-task-state="accepted"/u);
+  assert.ok(
+    visibleText(receivedHtml).includes(partnersCopy.apply.received.line),
+  );
+  assert.deepEqual(replyLines(receivedHtml), [line]);
+});
+
+test('with partners.replyWithinDays at 1 the reply says "day", and /partners follows both partner settings', async (t) => {
+  const settingsRoot = await rootWithPartnerSettings({
+    replyWithinDays: 1,
+    commissionBps: 1500,
+  });
+  t.after(() => rm(settingsRoot, { recursive: true, force: true }));
+  await restartApp(settingsRoot);
+  try {
+    const html = await (await get('/partners')).text();
+    assertPartnerCards(html, 1500);
+    const faq = visibleText(partnerFaq(html));
+    assert.ok(
+      faq.includes(
+        'Partners earn 15% of the seller fee generated by the people they refer, for life.',
+      ),
+    );
+    assert.ok(
+      faq.includes(
+        'The founder reviews each application and replies within 1 day.',
+      ),
+    );
+
+    await database.query(
+      "DELETE FROM rate_limit_bucket WHERE key LIKE 'partner:apply:ip:%'",
+    );
+    const accepted = await post(
+      '/partners/apply',
+      applicationFields({ email_address: 'replylineoneday@gmail.com' }),
+    );
+    assert.equal(accepted.status, 200);
+    assert.deepEqual(replyLines(await accepted.text()), [
+      'We reply within 1 day.',
+    ]);
+  } finally {
+    await restartApp();
+  }
+});
+
 test('flag off shows an honest paused message and accepts nothing', async () => {
   await app.stop();
   await database.query(
@@ -1265,4 +1540,36 @@ test('flag off shows an honest paused message and accepts nothing', async () => 
   assert.match(await dashboard.text(), /The partner programme is paused/u);
   const signup = await get('/partners/signup');
   assert.doesNotMatch(await signup.text(), /challenges\.cloudflare\.com/u);
+});
+
+test('with partners.enabled off /partners renders in full and its apply buttons lead to the paused application', async () => {
+  await app.stop();
+  await database.query(
+    `INSERT INTO campaign_flag (key, enabled, updated_by)
+     VALUES ('partners.enabled', false, 'partner-pages-test')
+     ON CONFLICT (key) DO UPDATE SET enabled = false`,
+  );
+  app = await startApp();
+  const response = await get('/partners');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assertPartnerCards(html, getCampaignSettings().partners.commissionBps);
+  assert.equal(
+    [...partnerFaq(html).matchAll(/<details\b/gu)].length,
+    6,
+    'the FAQ renders in full',
+  );
+  const text = visibleText(html);
+  for (const section of partnerProgrammeContent.sections)
+    assert.ok(text.includes(section.heading), section.heading);
+  assert.match(html, /href="\/partners\/apply"/u);
+  for (const kind of ['creator', 'vendor']) {
+    const paused = await get(`/partners/apply?kind=${kind}`);
+    assert.equal(paused.status, 200);
+    const pausedHtml = await paused.text();
+    assert.match(pausedHtml, /data-task-state="paused"/u);
+    assert.ok(visibleText(pausedHtml).includes(partnersCopy.apply.paused));
+    assert.doesNotMatch(pausedHtml, /data-partner-application/u);
+    assert.deepEqual(replyLines(pausedHtml), []);
+  }
 });

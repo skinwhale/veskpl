@@ -10,6 +10,7 @@ import TaskNotice from '../../layouts/task-notice.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { partnersCopy } from '../../copy/partners.ts';
 import { getConfig } from '../../server/config.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
 import { getFlagService } from '../../server/flags/app-service.ts';
 import type { PartnerApplicationOutcome } from '../../server/partner/application.ts';
 import {
@@ -79,6 +80,12 @@ const view = partnerApplyView(
 );
 Astro.response.status = view.status;
 const { values, errors } = view;
+// E5-15 (design spec §5): a success state says when the reply comes, from
+// `partners.replyWithinDays`.
+const replyLine =
+  view.tone === 'success'
+    ? copy.replyWithin(getCampaignSettings().partners.replyWithinDays)
+    : null;
 const errorId = (field: keyof typeof errors) =>
   errors[field] === undefined ? undefined : `partner-${field}-error`;
 ---
@@ -95,6 +102,13 @@ const errorId = (field: keyof typeof errors) =>
     redesign
     pinnedPicture={view.form === 'application'}
   >
+    {
+      replyLine !== null && (
+        <p class="partner-apply__reply" data-partner-reply>
+          {replyLine}
+        </p>
+      )
+    }
     {
       view.form === 'confirm' && (
         <form class="task-card__form" method="post" action={'/partners/apply'}>
@@ -402,6 +416,14 @@ const errorId = (field: keyof typeof errors) =>
 
   .partner-apply__links :global(a) {
     min-block-size: var(--tap-min);
+  }
+
+  .partner-apply__reply {
+    margin: 0;
+    color: var(--ash-300);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
   }
 
   .partner-apply__membership {
