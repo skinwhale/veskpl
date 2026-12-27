@@ -71,7 +71,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
 | CI-045 | Entry accrual stamped with rules version and hash (`src/server/giveaway/accrue.ts`) | CHANGE | Entries: 1 for joining; 1 per referred friend who joins and verifies, max 3; cap 10 | [BP §8.4], [BG §4.5, §7.4] | E4-07 |
-| CI-046 | Valstara rules content (`src/content/giveaway-rules/VAL-GW-LAUNCH-*.md`, 5 × €300, Hong Kong promoter) | REMOVE | Velskins rules are founder input, published before opening, never changed | [BP §8.4] | E4-07 |
+| CI-046 | Valstara rules content (`src/content/giveaway-rules/VAL-GW-LAUNCH-*.md`, 5 × €300, Hong Kong promoter) | REMOVE | Velskins rules are founder input, published before opening, never changed | [BP §8.4] | E4-09 |
 | CI-047 | Entries for sharing on X and joining Discord | NEW | Per PL-OQ-05 | [BP §8.4], [BG §7.4] | E4-08 |
 | CI-048 | Entry cap of 10 per person | NEW | "max about 10 entries" | [BP §8.4] | E4-07 |
 | CI-049 | drand-based reproducible draw (`src/server/giveaway/draw.ts`) | KEEP | Audited draw; never an AI picks | [BG §4.5, §7.4], [OQ PL-OQ-06] | E4-09 |
