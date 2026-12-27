@@ -18,8 +18,8 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 | PL-OQ-02 | Pre-launch go-live date | BP gap | No (schedule) | — (plan §5 dates) | 2026-12-22 |
 | PL-OQ-03 | Exact launch date, time and time zone for the countdown | BP gap | No | — (E4-10 setting) | 2027-01-05 |
 | PL-OQ-04 | Keep other languages, or English only and remove the language layer | Gap | **Answered 2026-12-20: English only** | — (E2-07 unblocked) | — |
-| PL-OQ-05 | How X-share and Discord-join entries are verified | BG/BP gap | **Answered 2026-12-20: instant entries; the site checks the Discord code (A)** | — (E4-08 waits for E4-07; E8-03 for OQ-18 and E4-09) | — |
-| PL-OQ-06 | Giveaway 1: prize, draw date, eligibility, draw procedure, winner checks | BP gap | **Answered 2026-12-19 and 2026-12-20** ((e) is main OQ-18) | — (E4-09 waits for OQ-18 and E4-07) | — |
+| PL-OQ-05 | How X-share and Discord-join entries are verified | BG/BP gap | **Answered 2026-12-20: instant entries; the site checks the Discord code (A)** | — (E4-08 waits for E4-07; E8-03 for E4-09) | — |
+| PL-OQ-06 | Giveaway 1: prize, draw date, eligibility, draw procedure, winner checks | BP gap | **Answered 2026-12-19 and 2026-12-20** ((e) is main OQ-18, answered 2026-12-27) | — (E4-09 waits for E4-07) | — |
 | PL-OQ-07 | What the pre-launch leaderboard ranks, and how the "pre-launch referral competition" relates to the BP competition | Contradiction mock-up ↔ BP | **Answered 2026-12-20: option 1** | — (E4-12 unblocked) | — |
 | PL-OQ-08 | Referral competition prize ladder | Contradiction BP ↔ founder note | **Answered 2026-12-20: $10,000 / $5,000 / $2,500 items and 7 × $300 balance; starts with the public pre-launch campaign; one prize per referrer** | — (E4-12 unblocked) | — |
 | PL-OQ-09 | Export semantics: who is exported, `attributedAt`, partner statuses, `displayName`, voided referrals | Gap in the contract mapping | **Answered 2026-12-20: export everything; the main platform adds support later** | — (E6-02 unblocked) | — |
@@ -49,12 +49,12 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 | OQ-14 | Commission eligibility | **Part (a) answered 2026-12-27:** only approved partners in the partner program earn commission; regular users do not, and are not told that they do. Parts (b) and (c), payout and reversal, concern the main platform only and stay open there | — (E5-08 waits only for E4-12) |
 | OQ-15 | Campaign currency | **Answered 2026-12-20: USD** (recorded in the main repository). Every campaign value is stated in USD; USD is the marketplace's main currency, with display in other currencies | — (E4-12, E5-07, E5-08, E5-09 no longer wait for it) |
 | OQ-17 | Attribution after launch | Copy "referrals stay attributed after launch"; post-launch `/r/{code}` on the main site | E5-08 (copy), E6-03 |
-| OQ-18 | Giveaway 1 activity check | The marketplace's "active after launch" data for the draw | **E4-09, E8-03 blocked** |
+| OQ-18 | Giveaway 1 activity check | **Answered 2026-12-27: yes, as recommended.** The marketplace supplies a file with `steam_id64`, `first_trade_at` and `completed_trades`; entries of referred friends who never became active are checked by a person before the draw | — (E4-09 waits for E4-07, E8-03 for E4-09) |
 | OQ-19 | Leaderboard identity | **Answered 2026-12-27:** the public leaderboard shows the Steam profile name. `displayName` of a `user` in the export follows it (PL-OQ-09 (d)) | — (E4-12 and E6-02 unblocked; E5-09 waits only for E4-12) |
 | OQ-20 | Giveaway 2 draw procedure | Giveaway 2 is now the referral competition's draw for 2nd to 10th place (PL-OQ-08, 2026-12-20); its procedure is decided with the main platform's campaigns | E4-12 (text only) |
 | OQ-21 | Steam profile data | **Answered 2026-12-19: yes, as recommended** (recorded in the main repository). Persona, avatar and the limited-account check with Velskins' own key; the joining rules are E4-03's founder decisions (decision 3 amended 2026-12-20 by PL-OQ-12), the evidence is VF-02 | E4-03 (unblocked), E4-07 (waits for E4-03) |
-| OQ-24 | Vendor API and multi-market tools | The vendor card's compatibility claim (MastersPanel, SkinDeck, CS2Dock) | **E5-10 blocked** |
-| OQ-33 | Device identification | BP §8.4 "accounts linked by IP or device are flagged" | **E8-02 blocked** |
+| OQ-24 | Vendor API and multi-market tools | **Answered 2026-12-27 for this site:** the vendor card names MastersPanel, SkinDeck and CS2Dock, because Velskins will integrate them. Parts (a) and (b), trade reports and the tools' technical needs, concern the main platform only and stay open there | — (E5-10 unblocked) |
+| OQ-33 | Device identification | **Answered 2026-12-27 for this site:** no device check before launch; self-referral and linked IP ranges are flagged. Device checks are left to the marketplace, where the question stays open | — (E8-02 unblocked) |
 | OQ-41 | Number font | IBM Plex Mono until decided (non-blocking) | E3-02 |
 | OQ-42 | Prize fulfilment | How Giveaway 1 prize is delivered | E4-09 (via PL-OQ-06) |
 | OQ-47 | Trustpilot score | No score is shown pre-launch; link hidden until set | E5-01 |
@@ -103,7 +103,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 4. **At the draw**, a drawn winner's X link and Discord code are checked. A missing or fake post, or a fake code, disqualifies the winner, and a new draw follows (as E4-03 decision 4).
 **Answered (founder, 2026-12-20): option A.** The site checks each Discord code when it is entered. The Velskins bot works through Discord's interactions endpoint: Discord sends the site a signed request with the member's Discord user ID and the time they joined the server, and the site answers with a one-time code only that member sees. No separate bot program runs. The dialog accepts only a code the bot issued, unused and unexpired, and grants the entry at once. Server membership is checked only for a drawn winner, through Discord, at the draw. The rule is **"a member of the Velskins Discord server when drawn"**: leaving and rejoining before the draw counts. The site does not track members who leave (option C). Options B and C were not chosen.
 A Verify-first check of the interactions endpoint and the member lookup is E4-08's first step, before it builds on them *(decided by the tech lead)*.
-**Blocks:** E4-08 and E8-03 until 2026-12-20. E4-08 now waits only for E4-07; E8-03 waits for OQ-18 and E4-09.
+**Blocks:** E4-08 and E8-03 until 2026-12-20. E4-08 now waits only for E4-07; E8-03 waits for E4-09 (OQ-18 answered 2026-12-27).
 
 ### PL-OQ-06 — Giveaway 1 details
 **Source:** BP §8.4 (~$1,500 skin, funded by Velskins, "drawn a few weeks after launch", entries, "rules disqualify fake accounts", activity and linked-account checks, 37-day hold, identity verification for winners); BG §4.5 ("Drawn on [date] in an audited draw; the winner is verified and announced in Discord"; "non-limited Steam account").
@@ -117,8 +117,8 @@ A Verify-first check of the interactions endpoint and the member lookup is E4-08
 - (d) **Steam bans (VAC, game, trade, community) do not affect eligibility.** A winner whose Steam account cannot receive a trade when the prize is sent is replaced by a new draw. **No country is excluded for now**; the question comes back with the legal texts (P-011). *(The founder's answer to excluded countries was the bare "Q5." after "same with Q4", recorded as agreeing with the recommendation.)* Eligibility is otherwise as before: a waitlist member whose Steam account is not limited. PL-OQ-12 sets how a limited member can re-check and become eligible.
 - (f) **The founder checks the winner's identity by hand.** No ID-check provider is used for Giveaway 1. The 37-day prize hold stays (BP §8.4).
 - (g) **The rules text is a placeholder for now**, like the legal pages (stand-in P-012). The real rules must be published as a rules version before `giveaway.open` is switched on, because every entry records the rules version it was made under.
-- (e) The activity check on referred friends' entries is main OQ-18, still open.
-**Blocks:** E4-09 until 2026-12-20 for this question. E4-09 now waits for OQ-18 and E4-07.
+- (e) The activity check on referred friends' entries is main OQ-18, answered 2026-12-27 (§2).
+**Blocks:** E4-09 until 2026-12-20 for this question. E4-09 now waits for E4-07 (OQ-18 answered 2026-12-27).
 
 ### PL-OQ-07 — The pre-launch leaderboard and the "pre-launch referral competition"
 **Source:** Mock-up 08 ("Pre-launch Referral Competition", "Top 10 referrers share $15,000 in prizes", columns Rank, User/Partner, Referrals, Net Fee Generated, Current Prize). Founder note: show the leaderboard so visitors see activity. BP §8.4: the referral competition **starts after Giveaway 2** (after launch) and is **ranked by net fee revenue**, which only exists once trades happen; TD §15: meters and leaderboard are computed on the main platform. BG §7.4: leaderboards public at all times.
@@ -250,7 +250,7 @@ This amends E4-03 decision 3 ("decided once, at joining").
 3. (e) **The partner code is set by the founder, never generated.** It follows the main platform's code format and the blocklist (E4-04). Codes are unique without regard to case: `XYZ123`, `xyz123` and `XyZ123` are the same code, so a second one is refused. The founder can change a partner's code later in the admin area. Partners cannot request a change on the site; they ask through their contact channel.
 4. **The partner sign-up link.** After approval and the signed contract, the founder generates a sign-up link for that one partner in the admin area and sends it through the partner's chosen contact method. It is not a referral link and must not look like one. Through it the partner signs in with Steam once, and the site links that Steam account to that partner. The link works for that one partner, once *(single use, an expiry of `partners.signupLinkTtlDays`, default 14 days, and a new link replacing the old one: decided by the tech lead)*. After that, the partner opens the dashboard by signing in with Steam.
 5. **Platforms offered** in the form: X, YouTube, Twitch, Kick, TikTok, Instagram, Discord, Reddit and Other.
-**Blocks:** E4-06 until 2026-12-20; now unblocked. E4-06 is done, so E5-15, E6-02 and E7-05 are unblocked too; E5-10 waits only for OQ-24.
+**Blocks:** E4-06 until 2026-12-20; now unblocked. E4-06 is done, so E5-15, E6-02 and E7-05 are unblocked too; E5-10 is unblocked (OQ-24 answered 2026-12-27).
 
 ### PL-OQ-18 — Social handles and contact address
 **Source:** BG §2.5, §11.3 (claim @velskins or @velskinscom by hand); mock-up 12 footer icons (X, YouTube, TikTok, Instagram, Discord, Reddit); BG §7.1 (no Facebook).
