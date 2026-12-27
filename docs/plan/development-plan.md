@@ -1754,6 +1754,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 - **Public name (OQ-19, founder, 2026-12-27):** every row of the public leaderboard shows the person's Steam profile name (`subscriber.steam_persona`, stored by E4-03), a regular user and a partner alike. The founder's answer names no setting to hide it, so this ticket builds none.
 - **No stored name:** when the profile fetch failed and no name is stored, the row keeps the anonymous handle the copied leaderboard shows today, until a name is stored. It never shows a SteamID64, e-mail or referral code *(decided by the tech lead: settled by `AGENTS.md` §2 rule 4 and `src/server/leaderboard/AGENTS.md` rule 2)*.
 - **Rule texts:** `AGENTS.md` §3 rule 9 speaks of the name "a member chose to show", and `src/server/leaderboard/AGENTS.md` rule 1 says this ticket is blocked. This ticket brings both lines in line with the answer in its own pull request *(decided by the tech lead: settled by the answer and `AGENTS.md` §3 rule 18)*.
+- **E4-12's migration joins the database suite's migration pins.** It takes the next free number after the last migration on `origin/main` when E4-12 merges. In `test/db.test.ts` it is appended as the last element of each pinned migration list, `appliedCount` becomes the matching count, and a table it adds joins the pinned table list. Every other assertion stays; if one refuses the migration, stop and report. Because it changes `test/db.test.ts`, E4-12 never runs beside another ticket that adds a migration *(decided by the tech lead: settled by this entry's Files, the matching Build items of E4-08 and E4-09, and §5 ("tickets that change the same files never run together"))*.
 **Security:** the public response carries only rank, the chosen public name and the count; no SteamID64.
 **Acceptance criteria:**
 - One public leaderboard ranks regular users and partners together by completed referrals, with no prize attached; only verified members are ranked (I1).
@@ -1761,7 +1762,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 - The public response holds rank, public name and count only: no SteamID64, e-mail, avatar or referral code.
 - `campaign.competition.*` holds PL-OQ-08's ladder and is validated; nothing reads `campaign.giveaway2.*`.
 - With `leaderboard.public` off, no name is served.
-**Tests:** `test/leaderboard-integrity.test.ts` (rewritten: ranking, names, the changed and the missing name, the public response, the flag off) · `test/leaderboard-snapshot.test.ts` (updated) · `test/config.test.ts` (extended: `campaign.competition.*`).
+**Tests:** `test/leaderboard-integrity.test.ts` (rewritten: ranking, names, the changed and the missing name, the public response, the flag off) · `test/leaderboard-snapshot.test.ts` (updated) · `test/config.test.ts` (extended: `campaign.competition.*`) · `test/db.test.ts` (its migration in the pins only) *(decided by the tech lead: settled by the Build item above)*.
 **Docs:** [`../modules/campaigns.md`](../modules/campaigns.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `campaign.competition.entryUnitMinor`, removes `campaign.giveaway2.*`), `AGENTS.md` §3 rule 9 and `src/server/leaderboard/AGENTS.md` rule 1 (the public name).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -2460,12 +2461,13 @@ Item numbers continue from the 2026-12-15 block.
 - **Velocity:** the existing flag for many joins from one IP range stays, with its existing settings.
 - Self-referral by SteamID64 stays rejected at attribution (E4-05).
 - A flag changes nothing by itself: no attribution, entry, rank or status.
+- **A migration, if E8-02 needs one, joins the database suite's migration pins.** It takes the next free number after the last migration on `origin/main` when E8-02 merges. In `test/db.test.ts` it is appended as the last element of each pinned migration list, `appliedCount` becomes the matching count, and a table it adds joins the pinned table list. Every other assertion stays; if one refuses the migration, stop and report. Because it then changes `test/db.test.ts`, E8-02 never runs beside another ticket that adds a migration. If E8-02 adds no migration, `test/db.test.ts` does not change *(decided by the tech lead: settled by this entry's Files, the matching Build items of E4-08 and E4-09, and §5 ("tickets that change the same files never run together"))*.
 **Security:** no full IP stored; no `disqualified` without a human actor.
 **Acceptance criteria:**
 - A referrer and a referred member with the same IP-prefix hash raise exactly one flag for the pair, also when the check runs twice at the same time; different or missing hashes raise none.
 - A flag leaves the attribution, the giveaway entries and the member's status unchanged until a person decides, and the decision is audited with its actor.
 - No device identifier is read, stored or set; the member session cookie stays the only cookie.
-**Tests:** `test/fraud-review.test.ts` (updated) · `test/ip-velocity.test.ts` (updated) · `test/fraud-flag.test.ts` (updated: one flag per pair under real concurrency).
+**Tests:** `test/fraud-review.test.ts` (updated) · `test/ip-velocity.test.ts` (updated) · `test/fraud-flag.test.ts` (updated: one flag per pair under real concurrency) · `test/db.test.ts` (its migration in the pins only, if it adds one) *(decided by the tech lead: settled by the Build item above)*.
 **Docs:** [`../modules/admin.md`](../modules/admin.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
