@@ -59,6 +59,11 @@ export interface DispatchRecipient {
 
 export interface TemplateRenderer {
   readonly kind: 'transactional' | 'broadcast';
+  /** Leave queued mail untouched while its programme is paused. */
+  readonly dispatchEnabled?: (
+    connection: DatabaseConnection,
+    lock: boolean,
+  ) => Promise<boolean>;
   /**
    * The renderer's own dispatch consent check, re-run for every send inside
    * the dispatch transaction. Suppression is always checked first, for every
@@ -373,6 +378,8 @@ export function createEmailService(
       const now = dependencies.clock();
       const row = await repo.lockDue(candidate.id, candidate.attempts, now);
       if (row === null) return null;
+      if ((await renderer.dispatchEnabled?.(connection, true)) === false)
+        return null;
       const startedAt = row.submission_started_at;
       if (
         startedAt != null &&
@@ -433,6 +440,8 @@ export function createEmailService(
         dependencies.clock(),
       );
       if (row === null) return null;
+      if ((await renderer.dispatchEnabled?.(connection, true)) === false)
+        return null;
       if (
         renderer.kind === 'broadcast' &&
         !(await dependencies.isBroadcastEnabled().catch(() => false))
@@ -564,12 +573,16 @@ export function createEmailService(
         .isBroadcastEnabled()
         .catch(() => false);
       const providerIds = [...dependencies.providers.keys()];
-      const activeTemplates = [...dependencies.renderers.entries()]
-        .filter(
-          ([, renderer]) =>
-            renderer.kind === 'transactional' || broadcastEnabled,
+      const activeTemplates = (
+        await Promise.all(
+          [...dependencies.renderers].map(async ([template, renderer]) =>
+            (renderer.kind === 'transactional' || broadcastEnabled) &&
+            (await renderer.dispatchEnabled?.(database, false)) !== false
+              ? template
+              : null,
+          ),
         )
-        .map(([template]) => template);
+      ).filter((template) => template !== null);
       const repo = createEmailRepository(database);
       const ready = await repo.listDue(
         now,

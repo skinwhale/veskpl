@@ -1,3 +1,7 @@
+import {
+  createCampaignFlagRepository,
+  lockPartnerActivationFlag,
+} from './campaign-flags.ts';
 import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
@@ -22,6 +26,17 @@ const eligible = `p.status = 'active' AND p.personal_data_purged_at IS NULL
 const owner = `FROM partner p
   JOIN subscriber s ON s.steam_id64 = p.steam_id64
   JOIN referral_code c ON c.owner_kind = 'partner' AND c.owner_id = p.id`;
+
+export async function readPartnerWelcomeDispatchOverride(
+  connection: DatabaseConnection,
+  lock: boolean,
+): Promise<boolean | undefined> {
+  if (lock) await lockPartnerActivationFlag(connection);
+  const [flag] = await createCampaignFlagRepository(connection).list([
+    'partners.enabled',
+  ]);
+  return flag?.enabled;
+}
 
 export function createPartnerWelcomeRepository(database: DatabaseConnection) {
   return {

@@ -1,12 +1,14 @@
 import { z } from 'zod';
 
 import { emailCopy } from '../../copy/email.ts';
+import { readPartnerWelcomeDispatchOverride } from '../db/partner-welcome.ts';
 import { emailTemplates } from '../email/template-copy.ts';
 import type { TemplateRenderer } from '../email/service.ts';
 import {
   renderEmailDocument,
   senderAddress,
 } from '../email/template-layout.ts';
+import { campaignFlagRegistry } from '../flags/registry.ts';
 
 import {
   partnerConfirmationTemplate,
@@ -161,6 +163,9 @@ export function partnerApplicationRenderers(
   };
   const welcome: TemplateRenderer = {
     kind: 'transactional',
+    dispatchEnabled: async (connection, lock) =>
+      (await readPartnerWelcomeDispatchOverride(connection, lock)) ??
+      campaignFlagRegistry['partners.enabled'],
     async render({ email, businessKey, subscriberId, unsubscribePageUrl }) {
       const prefix = partnerWelcomeBusinessKey('');
       const parsed = z

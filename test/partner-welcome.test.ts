@@ -248,6 +248,31 @@ test('flag off sends nothing; a partner whose code is not live yet waits', async
   assert.equal((await welcomes(pending.id)).length, 1);
 });
 
+test('a queued welcome waits while the programme is paused and sends once after it resumes', async () => {
+  await setFlag(true);
+  const sent: Message[] = [];
+  const email = emailService(sent);
+  await email.dispatch(100);
+  sent.length = 0;
+  const partner = await activePartner();
+  assert.equal(await welcomeJob().run(partnerWelcomeBatchLimit), 1);
+  const queued = await queuedWelcome(partner);
+
+  await setFlag(false);
+  assert.equal((await email.dispatch(100)).sent, 0);
+  assert.deepEqual(sent, []);
+  assert.deepEqual(await welcomes(partner.id), [queued]);
+
+  await setFlag(true);
+  assert.equal((await email.dispatch(100)).sent, 1);
+  assert.equal((await email.dispatch(100)).sent, 0);
+  assert.deepEqual(
+    sent.map(({ to }) => to),
+    [partner.email],
+  );
+  assert.equal((await welcomes(partner.id))[0]?.state, 'sent');
+});
+
 test('catch-up is idempotent across retries and concurrent runs, and batch-capped', async () => {
   await setFlag(true);
   await welcomeJob().run(partnerWelcomeBatchLimit);
