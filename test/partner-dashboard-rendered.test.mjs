@@ -312,6 +312,7 @@ test('the dashboard passes axe and the layout checks at 320 and 1440 in both the
 });
 
 test('the welcome email’s dashboard link opens the live dashboard', async () => {
+  const emailOrigin = 'https://velskins.example';
   const owner = new URL(appUrl);
   owner.username = new URL(databaseUrl).username;
   owner.password = new URL(databaseUrl).password;
@@ -322,7 +323,7 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
     const email = createEmailService(pool, {
       clock,
       tokenSecret: secret,
-      baseUrl: 'https://valstara.com',
+      baseUrl: emailOrigin,
       providers: new Map([
         [
           'resend',
@@ -341,17 +342,13 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
           },
         ],
       ]),
-      renderers: partnerApplicationRenderers(
-        'https://valstara.com',
-        transactionalDomain,
-        {
-          welcomeCode: (partnerId, subscriberId) =>
-            createPartnerWelcomeRepository(pool).liveCodeForRecipient(
-              partnerId,
-              subscriberId,
-            ),
-        },
-      ),
+      renderers: partnerApplicationRenderers(emailOrigin, transactionalDomain, {
+        welcomeCode: (partnerId, subscriberId) =>
+          createPartnerWelcomeRepository(pool).liveCodeForRecipient(
+            partnerId,
+            subscriberId,
+          ),
+      }),
       isBroadcastEnabled: async () => false,
       operatorTask: async () => assert.fail('unexpected failed email'),
     });
@@ -378,6 +375,7 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
       ['/partners/dashboard'],
     );
     const [link] = links;
+    assert.equal(link.origin, 'https://velskins.example');
     assert.equal(link.search, '');
     const dashboard = await get(link.pathname, welcomed.session);
     assert.equal(dashboard.status, 200);

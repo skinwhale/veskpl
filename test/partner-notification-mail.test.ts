@@ -58,7 +58,7 @@ import {
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
-const origin = 'https://valstara.com';
+const origin = 'https://velskins.example';
 const now = new Date('2026-11-24T10:00:00.000Z');
 const clock = () => now;
 const contract = { date: '2026-11-24', version: 'partner-v1', reference: null };
@@ -558,6 +558,9 @@ test('the first-signup email goes once per partner, on the first confirmed partn
   // Both e-mails use the Steam-authenticated dashboard without a bearer.
   assert.doesNotMatch(message.html ?? '', /\/partners\/dashboard\?t=/u);
   assert.match(message.text, /\/partners\/dashboard\b/u);
+  assert.ok(
+    message.text.includes('https://velskins.example/partners/dashboard'),
+  );
 });
 
 test('a voided signup, a partner without a welcome and flag off send no first-signup email', async () => {
