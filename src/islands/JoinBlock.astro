@@ -101,7 +101,7 @@ const limitedCopy = joinCopy.steamProfile.limited;
           />
         )}
         <Button id={`${prefix}-steam`} type="submit" data-join-first>
-          {joinCopy.steam}
+          {variant === 'close' ? landingCopy.close.steam : joinCopy.steam}
         </Button>
         <p>{STEAM_API_KEY_WARNING}</p>
         <p>{VERIFY_EXACT_URL}</p>

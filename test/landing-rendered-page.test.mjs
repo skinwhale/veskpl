@@ -21,9 +21,8 @@ import { landingCopy } from '../src/copy/landing.ts';
 import { joinCopy, signupFormCopy } from '../src/copy/join.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
 import {
+  landingCloseHeading,
   landingFaq,
-  landingHeroNote,
-  landingLaunchLine,
 } from '../src/server/referral/landing-presentation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { giveawayCard, renderLanding } from './helpers/landing-render.mjs';
@@ -73,10 +72,10 @@ test('with signup.enabled on, the landing page renders the signup form and every
   // The guarantee's name is a link in a sentence, so sentences that may name
   // it are compared without their links.
   const withoutLinks = body.replaceAll(/<\/?a\b[^>]*>/gu, '');
-  // The note stands above the closing form, and the launch date beside it.
-  // E5-02 named rewrite (2026-12-26): the hero has no note (design spec §4.2).
-  assert.equal(body.split(landingHeroNote()).length - 1, 1);
-  assert.ok(rendersCopy(body, landingLaunchLine()));
+  // E5-13 item 3 (founder-authorised 2026-12-27): the closing panel's heading
+  // renders once and its line renders (design spec §4.13).
+  assert.equal(body.split(landingCloseHeading()).length - 1, 1);
+  assert.ok(rendersCopy(body, landingCopy.close.line));
   assert.ok(rendersCopy(body, joinCopy.submit));
   // E5-04 named rewrite (founder-authorised 2026-12-27): How joining works.
   assert.ok(rendersCopy(body, landingCopy.joining.heading));

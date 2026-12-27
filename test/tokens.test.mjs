@@ -1281,10 +1281,10 @@ test('select, links and landing decorations use their assigned colour roles', as
       'var(--focus-width) solid var(--crimson-rose-400)',
     ],
     [
-      'components/landing/close-section.astro',
-      '.close__note :global(.icon)',
-      'color',
-      'var(--ash-300)',
+      'components/landing/closing.astro',
+      '.close .close__panel',
+      'border-inline',
+      'var(--space-0-5) solid var(--crimson-600)',
     ],
   ];
   const actual = await Promise.all(

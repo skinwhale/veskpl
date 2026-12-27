@@ -10,14 +10,9 @@ function launchMonth(): string {
   }).format(new Date(`${month}-01`));
 }
 
-/** The reassurance line above both signup forms. */
-export function landingHeroNote(): string {
-  return landingCopy.hero.note;
-}
-
-/** The closing signup's launch line, from the configured public-launch date. */
-export function landingLaunchLine(): string {
-  return landingCopy.final.launch(launchMonth());
+/** The closing panel's heading, with the month from `launch.month`. */
+export function landingCloseHeading(): string {
+  return landingCopy.close.heading(launchMonth());
 }
 
 export interface LandingFaqItem {
