@@ -274,6 +274,37 @@ test('Caddy logs no query string, client address or forwarding header on any pat
   assert.deepEqual(secretsIn(text, marks), [], text);
 });
 
+// A bare site-level `log` (an access log with no options) writes through the
+// filtered default logger. Its lines carry response headers, and the
+// HTTP-to-HTTPS redirect's Location repeats the query, so the filter drops
+// them too (threat model §3).
+test('a bare site-level access log writes through the same redaction', async () => {
+  const production = await readFile(caddyfileUrl, 'utf8');
+  const withAccessLog = production.replace(
+    /^(https?:\/\/\{\$SITE_HOST\} \{\n)/gmu,
+    '$1\tlog\n',
+  );
+  assert.equal(
+    withAccessLog.split('\tlog\n').length,
+    3,
+    'both site blocks gained an access log',
+  );
+  const path = join(directory, 'Caddyfile.access-log');
+  await writeFile(path, withAccessLog);
+  const { text, marks } = await exercise(path);
+  const accessEntries = entries(text).filter(
+    (entry) => entry.logger === 'http.log.access',
+  );
+  assert.ok(
+    accessEntries.some((entry) => entry.status === 301),
+    `the redirect was access-logged:\n${text}`,
+  );
+  for (const entry of accessEntries) {
+    assert.equal(entry.resp_headers, undefined);
+  }
+  assert.deepEqual(secretsIn(text, marks), [], text);
+});
+
 // AGENTS.md §6: the same run without the redaction finds every marker, so the
 // test above fails when the redaction is taken out of the Caddyfile.
 test('without the redaction block the same run finds the markers and the address', async () => {

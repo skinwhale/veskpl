@@ -1,11 +1,15 @@
 {
 	admin 127.0.0.1:2019
 
-	# Every logger writes through this one, `http.log.error` included, for
-	# every site block and path. A query string can carry a single-use token,
-	# and a client address is personal data, so no line keeps the query, the
-	# peer or client address, or any request header (Cf-Connecting-Ip,
-	# X-Forwarded-For, and a Referer that can repeat a token URL). E10-08,
+	# Every log line Caddy writes goes through this one logger, `http.log.error`
+	# included, for every site block and path. A query string can carry a
+	# single-use token, and a client address is personal data, so no line keeps
+	# the query, the peer or client address, any request header
+	# (Cf-Connecting-Ip, X-Forwarded-For, and a Referer that can repeat a token
+	# URL), or any response header (the HTTP-to-HTTPS redirect's Location
+	# repeats the query). A bare site-level `log` writes through this logger
+	# too; a site-level `log` with its own output, format or level is a separate
+	# logger this filter does not cover. E10-08,
 	# test/caddy-log-redaction.test.mjs.
 	log default {
 		output stderr
@@ -17,6 +21,7 @@
 				request>remote_port delete
 				request>client_ip delete
 				request>headers delete
+				resp_headers delete
 			}
 		}
 	}
