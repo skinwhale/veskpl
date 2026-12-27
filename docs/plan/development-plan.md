@@ -132,7 +132,7 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 | 9 Analytics and SEO | E9 | 2 | GATE-5 |
 | 10 Hardening and go-live | E10 | 8 | GATE-5 |
 
-**Register order.** The register lists the tickets that can run now in milestone order, with a gate after each group. **Every blocked ticket sits in one block after E9 and before the E10 audits**, because the orchestrator makes a gate wait for every row before it: a blocked row placed before GATE-1 would hold up all later work. When an open question is answered, its tickets become `auto` where they stand and run as soon as their dependencies are done; GATE-5 audits them together with E9 and the E10 audits. A dependency map written by the tech lead (orchestrator) lets unblocked tickets of one group run side by side; tickets that change the same files never run together.
+**Register order.** The register lists the tickets that can run now in milestone order, with a gate after each group. **Every blocked ticket sits in one block after E9 and before the E10 audits**, because the orchestrator makes a gate wait for every row before it: a blocked row placed before GATE-1 would hold up all later work. When an open question is answered, its tickets become `auto` where they stand and run as soon as their dependencies are done. A ticket that waits only for other tickets is `auto` from the start (founder decision 2026-12-27), because the orchestrator holds it until its dependencies are done; GATE-5 audits them together with E9 and the E10 audits. A dependency map written by the tech lead (orchestrator) lets unblocked tickets of one group run side by side; tickets that change the same files never run together.
 
 **E2-07 runs before E3-04** (founder decision D-066 item 2, 2026-12-20, the authorisation register rule 6 requires). PL-OQ-04 was answered after GATE-1, so E2-07 first sat in the answered block. It now sits in the register directly before E3-04, so that E3-04 and the later copy tickets change English sources with no installed translation left. GATE-2 stays where it is and audits E2-07 together with E3 and E4; GATE-5 no longer covers it. E2-05 stays in the answered block *(decided by the tech lead: settled by founder decision D-066 item 2 and [`ticket-register.md`](ticket-register.md) rules 2 and 6)*.
 
@@ -1608,8 +1608,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E4-08 — Giveaway 1 entries for sharing on X and joining Discord
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `giveaway.social_entries` (new, default off) · **Area:** giveaway
-**Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-07 · **Blocked by:** via E4-07 (PL-OQ-05 answered 2026-12-20)
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E4-07 · **Blocked by:** — (PL-OQ-05 answered 2026-12-20)
 **References:** [BP §8.4] · [BG §7.4] · PL-OQ-05, PL-OQ-12 · CI-047, CI-195
 **Goal:** a member earns the X-share and Discord-join entries at once from a dialog in the member area, and a drawn winner's X link and Discord membership can be checked at the draw.
 **Scope in:**
@@ -1635,8 +1635,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E4-09 — Giveaway 1 rules, draw and winner
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
-**Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** L · **Review:** human
-**Depends on:** E4-07 · **Blocked by:** via E4-07 (OQ-18 answered 2026-12-27; PL-OQ-06 answered 2026-12-19 and 2026-12-20)
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** L · **Review:** human
+**Depends on:** E4-07, E4-08 *(decided by the tech lead: settled by this entry's decision 5, which checks the winner through E4-08's draw check, and `AGENTS.md` §3 rule 20)* · **Blocked by:** — (OQ-18 answered 2026-12-27; PL-OQ-06 answered 2026-12-19 and 2026-12-20)
 **References:** [BP §8.4] · [BG §4.5, §7.4] · main OQ-03, OQ-42 · CI-044, CI-049 – CI-051, CI-053, CI-087, CI-099
 **Goal:** the published rules, the audited draw and the winner process for Giveaway 1.
 **Scope in:** rules content from the founder as a new rules version, a placeholder version until then (P-012); draw reusing the drand procedure; activity check per OQ-18; top-twenty review kept; winner verification, 37-day hold and announcement per the answers; prize as a skin (store-credit catalogue removed); winner e-mail content; draw proof page.
@@ -1929,8 +1929,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-07 — Giveaway 1 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `giveaway.open` · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-07, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** via E4-07 (PL-OQ-12 c, h answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** E5-01, E4-07, E4-08 and E4-09 *(decided by the tech lead: settled by design spec §4.7, whose X and Discord rows open E4-08's dialogs and whose last state shows E4-09's winner and draw proof link, and `AGENTS.md` §3 rule 20)*, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** — (PL-OQ-12 c, h answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.7 · mock-up 06 · founder note · [BG §4.5, §6.5] · CI-144
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the Giveaway 1 prize and entries, clearly a draw.
@@ -1948,8 +1948,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-08 — Referral program and Giveaway 2 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `referral.enabled` · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-05, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)*, E5-14 *(decided by the tech lead: settled by this entry's Scope in, which puts the `CopyLink` island on the referral link E5-14 builds on `/me`, E5-14's Files and Tests lines, which rewrite that page and `test/member-page.test.mjs` and the `/me` captures of `scripts/design/full-contact-sheet.mjs` and their labels in `test/e11-5-12-contact-sheet-manifest.test.mjs`, §5 ("tickets that change the same files never run together") and the register order)* · **Blocked by:** via E4-12 (OQ-14 answered 2026-12-27: only approved partners earn commission; PL-OQ-12 b, d, g answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** E5-01, E4-05, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)*, E5-14 *(decided by the tech lead: settled by this entry's Scope in, which puts the `CopyLink` island on the referral link E5-14 builds on `/me`, E5-14's Files and Tests lines, which rewrite that page and `test/member-page.test.mjs` and the `/me` captures of `scripts/design/full-contact-sheet.mjs` and their labels in `test/e11-5-12-contact-sheet-manifest.test.mjs`, §5 ("tickets that change the same files never run together") and the register order)* · **Blocked by:** — (OQ-14 answered 2026-12-27: only approved partners earn commission; PL-OQ-12 b, d, g answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.8 · mock-up 07 · founder note · [BP §8.4] · main OQ-17 · CI-145
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the member's referral link and the Giveaway 2 announcement.
@@ -1967,8 +1967,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-09 — Referral competition: prize ladder and leaderboard
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `leaderboard.public` · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** via E4-12 (OQ-19 answered 2026-12-27: the Steam profile name; PL-OQ-07, PL-OQ-08, OQ-15 answered 2026-12-20)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** E5-01, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** — (OQ-19 answered 2026-12-27: the Steam profile name; PL-OQ-07, PL-OQ-08, OQ-15 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.9 · mock-up 08 · founder note · [BP §8.4] · CI-146
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** a competition section nobody confuses with Giveaway 1, with the full top-10 ladder and the leaderboard beside the first prize.
@@ -2449,8 +2449,8 @@ Item numbers continue from the 2026-12-15 block.
 
 ### E8-03 — Giveaway 1 entry review and the activity-check import
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** — · **Area:** admin
-**Milestone:** 8 Admin · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-09 · **Blocked by:** via E4-09 (OQ-18 answered 2026-12-27; PL-OQ-05 answered 2026-12-20)
+**Milestone:** 8 Admin · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E4-09 · **Blocked by:** — (OQ-18 answered 2026-12-27; PL-OQ-05 answered 2026-12-20)
 **References:** [BP §8.4] · main OQ-18 · CI-053
 **Goal:** the operator checks a drawn winner's X post and Discord membership, and imports the main platform's activity data before the draw.
 **Scope in:** the winner check for X and Discord (PL-OQ-05: entries are granted at once, so only a drawn winner is checked; the X post by a person, Discord membership through E4-08's draw check); import of the activity file the main platform supplies (CSV with the columns `steam_id64`, `first_trade_at`, `completed_trades`; OQ-18, founder, 2026-12-27), validated with Zod.
@@ -2535,7 +2535,7 @@ Item numbers continue from the 2026-12-15 block.
 
 **Goal:** the site that goes live has passed accessibility, privacy, claims, capacity and legacy-brand audits, and goes live by a written runbook. *8 tickets; none is blocked; two are manual.*
 
-**What go-live waits for:** no E10 ticket has a **Blocked by** entry, but E10-01, E10-02, E10-03, E10-04 and E10-05 each depend on blocked tickets of E4–E8 (their **Depends on** lines: every E5 ticket, every E4 ticket, E4-09, every earlier ticket), and GATE-5, which E10-06 and E10-07 follow, waits for every register row before it, the blocked block included (§5, register order). E10-04 also depends on blocked tickets, E4-07, E4-12 and E5-09, through its **Depends on** line *(decided by the tech lead: settled by E10-04's **Depends on** line and the blocking table of [`ticket-register.md`](ticket-register.md))*. GATE-5 and go-live therefore wait for the answers to every question in the register's blocking table: OQ-07, OQ-14, OQ-18, OQ-19, OQ-24 and OQ-33. Whether the site may go live with any blocked ticket left out is the founder's decision; this plan does not make it, and no dependency changes here *(decided by the tech lead: settled by the **Depends on** lines of E10-01, E10-02, E10-03 and E10-05, E10-03 item 4, §5 (register order) and the blocking table of [`ticket-register.md`](ticket-register.md))*.
+**What go-live waits for:** no E10 ticket has a **Blocked by** entry, but E10-01, E10-02, E10-03, E10-04 and E10-05 each depend on blocked tickets of E4–E8 (their **Depends on** lines: every E5 ticket, every E4 ticket, E4-09, every earlier ticket), and GATE-5, which E10-06 and E10-07 follow, waits for every register row before it, the blocked block included (§5, register order). E10-04 also depends on blocked tickets, E4-07, E4-12 and E5-09, through its **Depends on** line *(decided by the tech lead: settled by E10-04's **Depends on** line and the blocking table of [`ticket-register.md`](ticket-register.md))*. The questions that blocked tickets here (OQ-07, OQ-14, OQ-18, OQ-19, OQ-24 and OQ-33) were answered for this site on 2026-12-27, so GATE-5 and go-live wait for the tickets themselves. Whether the site may go live with any blocked ticket left out is the founder's decision; this plan does not make it, and no dependency changes here *(decided by the tech lead: settled by the **Depends on** lines of E10-01, E10-02, E10-03 and E10-05, E10-03 item 4, §5 (register order) and the blocking table of [`ticket-register.md`](ticket-register.md))*.
 
 **Exit criteria:** GATE-5 GO; the go-live runbook executed; production readiness signed off by the founder.
 
