@@ -1,15 +1,18 @@
 ---
 import Section from '../section.astro';
+import Icon from '../icon.astro';
 import { landingCopy } from '../../copy/landing.ts';
 
 // Design spec §4.11 (mock-up 10): the five steps of a trade with Ink-700
 // number badges, and two illustrative status bars marked as examples. The
 // release wording is OQ-07's answer (2026-12-27): no hour or date is shown,
-// so the mock-up's release date is not carried over.
+// so the mock-up's release date is not carried over. BG §6.5: the amber
+// warning bar carries the clock icon, the teal bar the check-circle; both are
+// decorative, as the text says the state.
 const { trading } = landingCopy;
 const examples = [
-  { key: 'pending', text: trading.examples.pending },
-  { key: 'released', text: trading.examples.released },
+  { key: 'pending', icon: 'clock', text: trading.examples.pending },
+  { key: 'released', icon: 'check-circle', text: trading.examples.released },
 ] as const;
 ---
 
@@ -47,7 +50,8 @@ const examples = [
             ]}
             data-trade-example={example.key}
           >
-            {example.text}
+            <Icon name={example.icon} size="sm" />
+            <span>{example.text}</span>
           </li>
         ))
       }
@@ -89,7 +93,7 @@ const examples = [
     color: var(--bone-50);
     background-color: var(--ink-700);
     border: var(--border-thin) solid var(--ink-600);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-control);
     font-family: var(--font-mono);
     font-size: var(--step-1);
   }
@@ -123,6 +127,9 @@ const examples = [
   }
   /* Illustrative bars: amber while protected, teal once released. */
   .trading__example {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
     padding: var(--space-1) var(--space-2);
     background-color: var(--ink-800);
     border: var(--border-thin) solid currentColor;

@@ -775,6 +775,23 @@ test('E5-11: the two status bars are illustrative, each marked as an example', (
   assert.match(html, /aria-label="Example trade status"/u);
 });
 
+test('E5-11: each status bar carries its decorative icon (BG §6.5)', () => {
+  const html = tradingSection(page);
+  const icons = [
+    ...html.matchAll(
+      /<li\b[^>]*\bdata-trade-example="([a-z]+)"[^>]*>\s*<svg\b([^>]*)>/gu,
+    ),
+  ].map(([, key, attrs]) => [
+    key,
+    /\bicon--(clock|check-circle)\b/u.exec(attrs)?.[1],
+    /aria-hidden="true"/u.test(attrs),
+  ]);
+  assert.deepEqual(icons, [
+    ['pending', 'clock', true],
+    ['released', 'check-circle', true],
+  ]);
+});
+
 test('E5-11: the section sits before the FAQ and passes the forbidden-word scan', () => {
   const trading = page.search(/<section\b[^>]*\bid="trading"/u);
   const faq = page.search(/<section\b[^>]*\bid="faq"/u);
