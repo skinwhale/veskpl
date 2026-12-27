@@ -153,7 +153,7 @@ async function harness(): Promise<Harness> {
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
-  const home = await mkdtemp(join(tmpdir(), 'valstara-partner-cli-'));
+  const home = await mkdtemp(join(tmpdir(), 'velskins-partner-cli-'));
   return {
     fixture,
     origin: `http://127.0.0.1:${port}`,
@@ -383,6 +383,7 @@ test('the command line takes a partner from review to termination, and streams t
   );
   const shown = await run('partners', 'show', partner.id);
   assert.ok(shown.includes('status: active'));
+  assert.ok(shown.includes('social_handles: tiktok: @handle'));
   assert.ok(shown.includes('contract_reference: signfree-42'));
   assert.ok(shown.includes('notes: Met at the fair.'));
   assert.ok(

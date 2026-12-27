@@ -348,10 +348,15 @@ const partnerCommands: Readonly<Record<string, AdminCommand>> = {
     describe(body) {
       const partner = record(body.partner);
       const referrals = record(body.referrals);
-      const lines = Object.entries(partner).map(
-        ([key, value]) =>
-          `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`,
-      );
+      const lines = Object.entries(partner).map(([key, value]) => {
+        if (key === 'social_handles' && value != null) {
+          const handles = Object.entries(record(value))
+            .map(([platform, handle]) => `${platform}: ${String(handle)}`)
+            .join(', ');
+          return `${key}: ${handles}`;
+        }
+        return `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`;
+      });
       lines.push(
         `referrals: ${String(referrals.confirmed)} confirmed, ${String(
           referrals.pending,
