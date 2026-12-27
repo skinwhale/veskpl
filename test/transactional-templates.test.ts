@@ -285,13 +285,10 @@ test('E8-03 receipt and winner use immutable rules links and the winner deadline
 });
 
 test('E8-03 rendered subjects and bodies contain no forbidden copy', async () => {
-  // E7-02 item 7: the receipt and winner keep their Valstara copy until
-  // E4-07 and E4-09 change it; no other template is exempt.
+  // E7-02 item 7: the winner keeps its Valstara copy until E4-09 changes
+  // it; no other template is exempt.
   const legacyRenderedTerms = new Set(['valstara']);
-  const legacyTemplates = new Set([
-    'giveaway_entry_receipt',
-    'giveaway_winner',
-  ]);
+  const legacyTemplates = new Set(['giveaway_winner']);
   const policy = JSON.parse(
     readFileSync('scripts/forbidden-copy.json', 'utf8'),
   ) as {

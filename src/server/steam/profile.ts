@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
-import type { DatabasePool } from '../db/pool.ts';
+import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import {
   createSteamAvatarRepository,
   isSteamAvatarHolder,
@@ -445,12 +445,23 @@ export type SteamRecheckOutcome =
   | { readonly kind: 'still_limited' }
   | { readonly kind: 'failed' };
 
+/**
+ * A step a lifted limit runs on the lift's connection, inside its
+ * transaction, only when the lift changed the row (E4-07 item 2). A throw
+ * rolls the lift back. The function it returns runs after the commit.
+ */
+export type SteamLiftStep = (
+  connection: DatabaseConnection,
+  subscriberId: string,
+) => Promise<() => void>;
+
 export interface SteamRecheckOptions {
   readonly database: DatabasePool;
   readonly flags: Pick<FlagService, 'isEnabled'>;
   readonly provider: Pick<SteamProfileProvider, 'limited'>;
   readonly cooldownMinutes: number;
   readonly clock?: () => Date;
+  readonly onLifted?: SteamLiftStep;
 }
 
 /**
@@ -460,6 +471,8 @@ export interface SteamRecheckOptions {
  * when Steam now says the account is not limited. Still limited or a failed
  * check changes nothing. Each press counts against the member's cooldown
  * in `rate_limit_bucket`; a store failure throws, so the limit fails closed.
+ * A lift that changed the row runs `onLifted` in the same transaction, so
+ * the lift and what it credits commit together or not at all (E4-07).
  */
 export function createSteamRecheck(options: SteamRecheckOptions) {
   const clock = options.clock ?? (() => new Date());
@@ -493,12 +506,22 @@ export function createSteamRecheck(options: SteamRecheckOptions) {
       const limited = await options.provider.limited(steamId64);
       if (limited === null) return { kind: 'failed' };
       if (limited) return { kind: 'still_limited' };
-      const changed = await withTransaction(options.database, (connection) =>
-        createSubscriberRepository(connection).liftSteamLimit(
-          member.id,
-          clock(),
-        ),
+      const { changed, afterCommit } = await withTransaction(
+        options.database,
+        async (connection) => {
+          const lifted = await createSubscriberRepository(
+            connection,
+          ).liftSteamLimit(member.id, clock());
+          return {
+            changed: lifted,
+            afterCommit:
+              lifted === 1 && options.onLifted !== undefined
+                ? await options.onLifted(connection, member.id)
+                : null,
+          };
+        },
       );
+      afterCommit?.();
       return changed === 1 ? { kind: 'lifted' } : { kind: 'not_limited' };
     },
   };

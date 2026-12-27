@@ -11,6 +11,8 @@ import { landingCopy } from '../copy/landing.ts';
 import { joinCopy, signupFormCopy, steamLimitHelpUrl } from '../copy/join.ts';
 import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from '../copy/security.ts';
 import { purposeLifetimeMs } from '../server/verification/service.ts';
+import { memberEntryCount } from '../server/giveaway/member-entry.ts';
+import { getSessionDatabase } from '../server/session/runtime.ts';
 import { getConfig } from '../server/config.ts';
 import { getCampaignSettings } from '../server/settings/index.ts';
 
@@ -73,6 +75,13 @@ const expiryHours = purposeLifetimeMs.verify / 3_600_000;
 const contactEmail =
   state === 'steam-limited' ? getCampaignSettings().contact.email : null;
 const limitedCopy = joinCopy.steamProfile.limited;
+// E4-07: the Verified state's entry count, read for the session's own
+// member and only while `giveaway.open` is on (design spec §4.4).
+const session = Astro.locals.landingSession ?? null;
+const entryCount =
+  state === 'verified' && giveawayEnabled && session !== null
+    ? await memberEntryCount(getSessionDatabase(), session.steamId64)
+    : null;
 ---
 
 <velskins-join-block
@@ -210,6 +219,13 @@ const limitedCopy = joinCopy.steamProfile.limited;
     )
   }
   {state === 'verified' && <p role="status">{joinCopy.verified}</p>}
+  {
+    entryCount !== null && (
+      <p class="join-entry-count" data-giveaway-entries>
+        {joinCopy.giveawayEntries(entryCount)}
+      </p>
+    )
+  }
   {
     /*
     The member's own referral link (design spec §4.4, E4-05): a selectable
@@ -901,6 +917,11 @@ const limitedCopy = joinCopy.steamProfile.limited;
 
   velskins-join-block .signup-referral__input {
     font-family: var(--font-mono);
+  }
+
+  /* The Verified state's entry count, 8px under the line (E4-07). */
+  velskins-join-block .join-entry-count {
+    margin-block-start: var(--space-1);
   }
 
   /* The Verified state's referral link: the whole link, selectable, 16px

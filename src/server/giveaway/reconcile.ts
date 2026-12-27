@@ -5,6 +5,7 @@ import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createTransactionalEmailProducers } from '../email/producers.ts';
 import type { FlagService } from '../flags/types.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 
 import {
   createGiveawayAccrualServiceInTransaction,
@@ -48,7 +49,12 @@ export function createGiveawayEntryReconciliationJob(
           rules !== null
             ? await createGiveawayEntryRepository(
                 connection,
-              ).missingEntitlements(periodStart!, giveawayEntryPeriodEnd, limit)
+              ).missingEntitlements(
+                periodStart!,
+                giveawayEntryPeriodEnd,
+                limit,
+                getCampaignSettings().campaign.giveaway1.entries,
+              )
             : [];
         let accrued = 0;
         if (rules !== null && candidates.length > 0) {

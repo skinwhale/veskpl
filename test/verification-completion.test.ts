@@ -11,6 +11,7 @@ import { createReferralRepository } from '../src/server/db/referral.ts';
 import { createWeeklyCampaignRepository } from '../src/server/db/weekly-campaign.ts';
 import { createStrandedReferralReconciliationJob } from '../src/server/referral/reconcile-stranded.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { sourceBucket } from '../src/server/analytics/funnel.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
@@ -588,6 +589,7 @@ test('I1: neither a confirmed mailbox without Steam nor Steam without a confirme
           new Date('2026-09-08T00:00:00Z'),
           new Date('2026-09-09T00:00:00Z'),
           10,
+          getCampaignSettings().campaign.giveaway1.entries,
         )
       )
         .map(({ method, subscriberId }) => ({ method, subscriberId }))
