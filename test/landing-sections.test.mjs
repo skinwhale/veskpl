@@ -205,7 +205,7 @@ test('E5-05: every card claim has a source comment beside its copy key', async (
   const copy = await readFile(join(root, 'src/copy/landing.ts'), 'utf8');
   const block = copy.slice(
     copy.indexOf('  traders: {'),
-    copy.indexOf('  final: {'),
+    copy.indexOf('  close: {'),
   );
   for (const key of Object.keys(landingCopy.traders.cards)) {
     const at = block.indexOf(`      ${key}: {`);

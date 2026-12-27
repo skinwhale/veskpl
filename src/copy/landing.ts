@@ -25,8 +25,6 @@ export const landingCopy = {
     signIn: layoutCopy.signInLabel, // design spec §4.2
     verifyUrl: VERIFY_EXACT_URL, // copy rules §3, BG §2.5
     apiKey: STEAM_API_KEY_WARNING, // copy rules §3, BG §6.8
-    // The line above the closing signup (2026-12-08): joining is free.
-    note: 'Free to join. No credit card needed.',
   },
   // design spec §4.2: the receipt at the example price
   // (`comparison.defaultPriceMinor`), every figure from the comparison
@@ -185,8 +183,6 @@ export const landingCopy = {
         `The public launch is in ${month}. Join the waitlist and we'll email you when the store opens.`,
     },
   },
-  // The closing signup. The note is the hero's; the launch date comes from
-  // the launch configuration.
   // design spec §4.3 (mock-up 02, E5-03): the three trust statements.
   trust: {
     apiKey: STEAM_API_KEY_WARNING, // copy rules §3 (trust strip), BG §6.8
@@ -237,9 +233,13 @@ export const landingCopy = {
       },
     },
   },
-  final: {
-    headingWithoutOffers: 'Join the Valstara waitlist',
-    launch: (month: string) =>
-      `We open to everyone in ${month}. Join and we'll email you.`,
+  // design spec §4.13 (mock-up 12, E5-13): the closing call to action.
+  close: {
+    // BG tagline + BP §1, design spec §4.13; the month comes from `launch.month`.
+    heading: (month: string) => `Know what you keep. Launching ${month}.`,
+    // design spec §4.13 (PL-OQ-12 e): the compact JoinBlock's signed-out label.
+    steam: 'Join the waitlist with Steam',
+    // design spec §4.13, word for word (BG §6.8, PL-OQ-12 a).
+    line: 'We will never ask for your Steam API key · No gambling, ever.',
   },
 } as const;

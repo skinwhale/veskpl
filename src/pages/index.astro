@@ -1,7 +1,7 @@
 ---
 import Container from '../components/container.astro';
 import ComparisonSection from '../components/landing/comparison.astro';
-import CloseSection from '../components/landing/close-section.astro';
+import Closing from '../components/landing/closing.astro';
 import FaqSection from '../components/landing/faq-section.astro';
 import Hero from '../components/landing/hero.astro';
 import TrustStrip from '../components/landing/trust-strip.astro';
@@ -31,11 +31,7 @@ import { getFlagService } from '../server/flags/app-service.ts';
 import { campaignFlagRegistry } from '../server/flags/registry.ts';
 import { landingGiveaway } from '../server/giveaway/landing-presentation.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
-import {
-  landingFaq,
-  landingHeroNote,
-  landingLaunchLine,
-} from '../server/referral/landing-presentation.ts';
+import { landingFaq } from '../server/referral/landing-presentation.ts';
 import {
   createReferralCaptureService,
   referralPrefill,
@@ -52,7 +48,6 @@ const referralEnabled = enabled('referral.enabled');
 const giveawayEnabled = enabled('giveaway.open');
 const leaderboardEnabled = enabled('leaderboard.public');
 const rules = giveawayEnabled ? currentRules() : null;
-const heroNote = landingHeroNote();
 const giveaway = rules && landingGiveaway(rules, referralEnabled);
 const faqItems = landingFaq();
 const signedReferralCapture = landingReferralField(
@@ -199,13 +194,9 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 
     {
       !emailStepPaused && (
-        <CloseSection
-          heading={landingCopy.final.headingWithoutOffers}
-          launch={landingLaunchLine()}
-          note={heroNote}
-        >
+        <Closing>
           <JoinBlock variant="close" {...joinProps} />
-        </CloseSection>
+        </Closing>
       )
     }
   </div>

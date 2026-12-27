@@ -8,9 +8,8 @@ import { landingGiveaway } from '../src/server/giveaway/landing-presentation.ts'
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import {
+  landingCloseHeading,
   landingFaq,
-  landingHeroNote,
-  landingLaunchLine,
 } from '../src/server/referral/landing-presentation.ts';
 
 const words = (value: string): number => value.trim().split(/\s+/u).length;
@@ -79,10 +78,9 @@ function landingCardsOverBudget(exceptions: readonly string[]): string[] {
 
 function landingLinesOverBudget(exceptions: readonly string[]): string[] {
   const lines = {
-    'landingHeroNote()': landingHeroNote(),
+    'landingCopy.close.line': landingCopy.close.line,
     'landingCopy.paused.body': landingCopy.paused.body,
     ...rewardLines,
-    'landingLaunchLine()': landingLaunchLine(),
     'landingCopy.faq.line': landingCopy.faq.line,
     'landingCopy.faq.emailAction': landingCopy.faq.emailAction,
   };
@@ -99,7 +97,7 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
     landingCopy.rewards.heading,
     rewards.prize(giveawayRules),
     landingCopy.faq.heading,
-    landingCopy.final.headingWithoutOffers,
+    landingCloseHeading(),
   ];
   for (const heading of headings) assert.ok(words(heading) <= 7, heading);
 
