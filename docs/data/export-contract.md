@@ -9,7 +9,7 @@ Two UTF-8 files, one JSON object per line, `\n` line ends, no trailing blank lin
 - `partners.jsonl` — one `PrelaunchPartnerLine` per partner (including kind `user` for regular referrers, per PL-OQ-09 d).
 - `attributions.jsonl` — one `PrelaunchAttributionLine` per attributed referred member.
 
-**Beyond the contract (PL-OQ-09, answered 2026-12-20).** The export also carries the site's own lines: every member (Steam-only sign-ins too, with the e-mail when verified), every partner's status, both timestamps of each referral (the Steam sign-in with the code, and the e-mail completion) and voided referrals marked as voided. A voided referral never becomes an attribution. E6-02 defines their schemas and documents them in this file. The main platform adds support for them when its development starts; nothing here waits for it.
+**Beyond the contract (PL-OQ-09, answered 2026-12-20).** The export also carries the site's own lines: every member (Steam-only sign-ins too, with the e-mail when verified), every partner's status, both timestamps of each referral (the Steam sign-in with the code, and the e-mail completion) and voided referrals marked as voided. A voided referral never becomes an attribution. A partner row with no kind, code or approval time yet (an application not approved) is not a `partners.jsonl` line: it appears only on the partner-status line, with its status and those three fields absent (plan E6-02, Build). E6-02 defines their schemas and documents them in this file. The main platform adds support for them when its development starts; nothing here waits for it.
 
 ## Schemas (exactly as the main spec)
 
