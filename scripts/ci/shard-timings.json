@@ -19,6 +19,7 @@
   "test/brevo-provider.test.ts": 0.2,
   "test/brevo-sync.test.ts": 2.2,
   "test/broadcast-seed.test.ts": 1,
+  "test/caddy-log-redaction.test.mjs": 4.7,
   "test/changed-tests.test.mjs": 25.3,
   "test/ci-pipeline.test.mjs": 0.2,
   "test/ci-red-paths.test.mjs": 0.1,
