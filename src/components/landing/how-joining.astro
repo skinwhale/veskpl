@@ -1,0 +1,44 @@
+---
+import Section from '../section.astro';
+import Steps from './steps.astro';
+import { landingCopy } from '../../copy/landing.ts';
+
+interface Props {
+  giveawayEnabled: boolean;
+  referralEnabled: boolean;
+}
+
+// Design spec §4.4 (mock-up 03): the heading, the subline, the three step
+// cards, then the landing page's main join block, which the page passes in
+// with its `#join` anchor (founder decision 2026-12-27 item 1). The subline
+// names the draw only while `giveaway.open` is on (item 3).
+const { giveawayEnabled, referralEnabled } = Astro.props;
+const { joining } = landingCopy;
+const subline = giveawayEnabled
+  ? joining.subline
+  : joining.sublineWithoutGiveaway;
+---
+
+<Section
+  id="how-joining"
+  class="how-joining"
+  aria-labelledby="how-joining-title"
+>
+  <Fragment slot="heading">
+    <h2 id="how-joining-title">{joining.heading}</h2>
+    <p>{subline}</p>
+  </Fragment>
+  <Steps {giveawayEnabled} {referralEnabled} />
+  <slot />
+</Section>
+
+<style>
+  /*
+    The page margin of the sections around it (24px at every width, as the
+    trust strip's and the traders section's).
+  */
+  .how-joining {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+  }
+</style>

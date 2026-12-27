@@ -207,10 +207,12 @@ test('the header copy carries the design spec links, the targets that exist and 
       ['faq', 'FAQ'],
     ],
   );
+  // E5-04 named rewrite (founder-authorised 2026-12-27): How joining works.
   assert.deepEqual(layoutCopy.existingNavTargets, [
     'faq',
     '/partners',
     'comparison',
+    'how-joining',
   ]);
   assert.equal(layoutCopy.joinAnchor, '#join');
   assert.equal(layoutCopy.joinLabel, 'Join the waitlist');

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { joinCopy } from '../src/copy/join.ts';
 import { landingCopy } from '../src/copy/landing.ts';
 import { scanForbiddenCopy } from '../scripts/ci/security-gates.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
@@ -80,13 +81,15 @@ test('E5-03: the trust copy is the copy rules\u2019 required trust-strip phrase 
   );
 });
 
-test('E5-03: the trust strip stands after the hero and the join block, before How joining works', () => {
+// E5-04 named rewrite (founder-authorised 2026-12-27): the join block moved
+// into How joining works.
+test('E5-03: the trust strip stands after the hero, before How joining works and its join block', () => {
   const strip = trustStrip(page).index;
   const hero = page.search(/<h1\b/u);
+  const how = page.search(/<section\b[^>]*\bid="how-joining"/u);
   const join = page.search(/\bid="join"/u);
-  const how = page.search(/<section\b[^>]*\bid="how/u);
   assert.ok(hero >= 0 && join >= 0 && how >= 0);
-  assert.ok(hero < strip && join < strip && strip < how);
+  assert.ok(hero < strip && strip < how && how < join);
 });
 
 test('E5-03: the forbidden-word scan passes on the built trust strip', () => {
@@ -235,4 +238,295 @@ test('E5-05: the forbidden-word scan passes on the built traders section, and no
     [],
   );
   assert.doesNotMatch(decode(html), /instant payout/iu);
+});
+
+// --- E5-04 How joining works (design spec §4.4, PL-OQ-12 h) ---------------
+
+const signupOn = { key: 'signup.enabled', enabled: true };
+const flagPair = (giveaway, referral) => [
+  { key: 'giveaway.open', enabled: giveaway },
+  { key: 'referral.enabled', enabled: referral },
+];
+// One rendered page per join state, each against its own real database. The
+// four pages also cover the four flag combinations of founder decision
+// 2026-12-27 item 2 (the default page: both off).
+const joinStates = {};
+
+before(async () => {
+  // One after another: concurrent migrations collide on the shared roles.
+  const signedIn = await renderLanding({
+    flags: [signupOn, ...flagPair(true, true)],
+    signedIn: true,
+  });
+  const sent = await renderLanding({
+    flags: flagPair(true, false),
+    memberStatus: 'pending',
+  });
+  const verified = await renderLanding({
+    flags: flagPair(false, true),
+    memberStatus: 'verified',
+  });
+  Object.assign(joinStates, {
+    'signed-out': { body: page, giveaway: false, referral: false },
+    'signed-in-no-email': {
+      body: signedIn.body,
+      giveaway: true,
+      referral: true,
+    },
+    'email-sent': { body: sent.body, giveaway: true, referral: false },
+    verified: { body: verified.body, giveaway: false, referral: true },
+  });
+});
+
+// The section with its closing tag found by depth, as the join block inside
+// it holds sections of its own.
+function howJoining(body) {
+  const opening = /<section\b[^>]*\bid="how-joining"[^>]*>/gu;
+  const starts = [...body.matchAll(opening)];
+  assert.equal(starts.length, 1, 'the page renders one How joining works');
+  const start = starts[0].index;
+  const innerStart = start + starts[0][0].length;
+  const tags = /<(\/?)section\b/gu;
+  tags.lastIndex = innerStart;
+  let depth = 1;
+  for (let tag = tags.exec(body); tag; tag = tags.exec(body)) {
+    depth += tag[1] === '/' ? -1 : 1;
+    if (depth === 0) {
+      const end = body.indexOf('>', tag.index) + 1;
+      return [body.slice(start, end), body.slice(innerStart, tag.index)];
+    }
+  }
+  assert.fail('How joining works is not closed');
+}
+
+function stepsOf(inner) {
+  const list =
+    /<ol\b[^>]*class="[^"]*\bsteps\b[^"]*"[^>]*>([\s\S]*?)<\/ol>/u.exec(inner);
+  assert.ok(list, 'the section renders its step list');
+  return {
+    markup: list[0],
+    steps: [
+      ...list[1].matchAll(
+        /<li\b[^>]*data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/gu,
+      ),
+    ].map(([, key, content]) => ({
+      key,
+      badge: decode(
+        /<span\b[^>]*class="[^"]*\bsteps__badge\b[^"]*"[^>]*>([\s\S]*?)<\/span>/u.exec(
+          content,
+        )?.[1] ?? '',
+      ),
+      title: decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(content)[1]),
+      line: decode(/<p\b[^>]*>([\s\S]*?)<\/p>/u.exec(content)[1]),
+    })),
+  };
+}
+
+const { joining } = landingCopy;
+
+function expectedSteps(giveaway, referral) {
+  const claim =
+    giveaway && referral
+      ? joining.steps.claim.both
+      : giveaway
+        ? joining.steps.claim.giveaway
+        : referral
+          ? joining.steps.claim.referral
+          : null;
+  return [
+    { key: 'steam', badge: '01', ...joining.steps.steam },
+    { key: 'email', badge: '02', ...joining.steps.email },
+    ...(claim ? [{ key: 'claim', badge: '03', ...claim }] : []),
+  ];
+}
+
+test('E5-04: step 03 and the subline name only what is switched on, for all four flag combinations', () => {
+  assert.deepEqual(
+    Object.values(joinStates).map(({ giveaway, referral }) => [
+      giveaway,
+      referral,
+    ]),
+    [
+      [false, false],
+      [true, true],
+      [true, false],
+      [false, true],
+    ],
+    'the four pages cover the four combinations',
+  );
+  for (const [state, { body, giveaway, referral }] of Object.entries(
+    joinStates,
+  )) {
+    const [, inner] = howJoining(body);
+    assert.equal(
+      decode(/<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(inner)[1]),
+      'How joining works',
+      state,
+    );
+    assert.equal(
+      decode(/<\/h2>\s*<p\b[^>]*>([\s\S]*?)<\/p>/u.exec(inner)[1]),
+      giveaway
+        ? 'Join the waitlist for launch updates and the community draw.'
+        : 'Join the waitlist for launch updates.',
+      state,
+    );
+    assert.deepEqual(
+      stepsOf(inner).steps,
+      expectedSteps(giveaway, referral),
+      state,
+    );
+  }
+  // The spec's own words (design spec §4.4), word for word.
+  const titles = Object.fromEntries(
+    Object.values(joinStates).map(({ body, giveaway, referral }) => [
+      `${giveaway}/${referral}`,
+      stepsOf(howJoining(body)[1]).steps.find((step) => step.key === 'claim'),
+    ]),
+  );
+  assert.equal(titles['false/false'], undefined);
+  assert.deepEqual(
+    [titles['true/true'].title, titles['true/true'].line],
+    [
+      'Get your giveaway entry and referral link',
+      'Claim your entry to Giveaway 1 and your referral link.',
+    ],
+  );
+  assert.deepEqual(
+    [titles['true/false'].title, titles['true/false'].line],
+    ['Get your giveaway entry', 'Claim your entry to Giveaway 1.'],
+  );
+  assert.deepEqual(
+    [titles['false/true'].title, titles['false/true'].line],
+    ['Get your referral link', 'Claim your referral link.'],
+  );
+});
+
+test('E5-04: with giveaway.open and referral.enabled off, the steps and subline promise no giveaway or referral', () => {
+  const [, inner] = howJoining(joinStates['signed-out'].body);
+  const beforeJoin = inner.slice(0, inner.search(/\bid="join"/u));
+  assert.equal(stepsOf(inner).steps.length, 2);
+  assert.doesNotMatch(decode(beforeJoin), /giveaway|referral|draw|entry/iu);
+});
+
+test('E5-04: the section holds the heading, the subline, the steps, then the #join block; the steps hold no form', () => {
+  for (const [state, { body }] of Object.entries(joinStates)) {
+    const [, inner] = howJoining(body);
+    const heading = inner.search(/<h2\b/u);
+    const subline = inner.search(/<\/h2>\s*<p\b/u);
+    const steps = inner.search(/<ol\b[^>]*class="[^"]*\bsteps\b/u);
+    const join = inner.search(/<div id="join"/u);
+    const block = inner.search(/<velskins-join-block\b/u);
+    assert.ok(
+      heading >= 0 &&
+        heading < subline &&
+        subline < steps &&
+        steps < join &&
+        join < block,
+      state,
+    );
+    assert.equal(body.split('id="join"').length - 1, 1, `${state}: one #join`);
+    // Static cards: no control, no form and no state of their own.
+    const { markup } = stepsOf(inner);
+    assert.doesNotMatch(
+      markup,
+      /<(form|button|input|a)\b|data-join-state/u,
+      state,
+    );
+  }
+});
+
+test('E5-04: the join block alone carries each state, rendered against the real database', () => {
+  const blockOf = (body) => {
+    const [, inner] = howJoining(body);
+    const block =
+      /<velskins-join-block\b[^>]*data-join-state="([^"]+)"[^>]*>([\s\S]*?)<\/velskins-join-block>/u.exec(
+        inner.slice(inner.search(/<div id="join"/u)),
+      );
+    assert.ok(block, 'the join block is inside #join');
+    return { state: block[1], content: block[2] };
+  };
+  for (const [state, { body }] of Object.entries(joinStates)) {
+    assert.equal(blockOf(body).state, state);
+  }
+  // Signed out: the Steam sign-in form; signed in: the e-mail field.
+  assert.match(blockOf(joinStates['signed-out'].body).content, /<form\b/u);
+  assert.doesNotMatch(
+    blockOf(joinStates['signed-out'].body).content,
+    /type="email"/u,
+  );
+  assert.match(
+    blockOf(joinStates['signed-in-no-email'].body).content,
+    /<input\b[^>]*type="email"/u,
+  );
+  // Sent: the masked address once in the section, in the join block and not
+  // in a step card, and the full address nowhere on the page.
+  const sent = joinStates['email-sent'].body;
+  assert.match(
+    decode(blockOf(sent).content),
+    new RegExp(`${joinCopy.sentAddress} j\\*\\*\\*@gmail\\.com\\.`, 'u'),
+  );
+  const [, sentSection] = howJoining(sent);
+  assert.equal(
+    sentSection.split('j***@gmail.com').length - 1,
+    1,
+    'one sent message in the section',
+  );
+  assert.ok(!stepsOf(sentSection).markup.includes('@'), 'no address in a step');
+  assert.ok(!sent.includes('join@gmail.com'), 'no full e-mail address');
+  // Verified: the verified line.
+  assert.ok(
+    decode(blockOf(joinStates.verified.body).content).includes(
+      joinCopy.verified,
+    ),
+  );
+});
+
+test('E5-04: each step badge is an Ink-700 tile with a Bone number', async () => {
+  const source = await readFile(
+    join(root, 'src/components/landing/steps.astro'),
+    'utf8',
+  );
+  const rule = /\.steps__badge \{([^}]*)\}/u.exec(source)?.[1] ?? '';
+  assert.match(rule, /background-color: var\(--ink-700\);/u);
+  assert.match(rule, /(^|\s)color: var\(--bone-50\);/u);
+  assert.doesNotMatch(source, /crimson/u, 'no crimson badge (PL-OQ-12 h)');
+  const [, inner] = howJoining(joinStates['signed-in-no-email'].body);
+  assert.deepEqual(
+    stepsOf(inner).steps.map((step) => step.badge),
+    ['01', '02', '03'],
+  );
+  assert.equal(
+    (
+      inner.match(
+        /class="[^"]*\bsteps__badge\b[^"]*"[^>]*aria-hidden="true"/gu,
+      ) ?? []
+    ).length,
+    3,
+  );
+});
+
+test('E5-04: no #how section or #how link is left on the page', () => {
+  for (const [state, { body }] of Object.entries(joinStates)) {
+    assert.doesNotMatch(body, /\bid="how"/u, state);
+    assert.doesNotMatch(body, /href="[^"]*#how"/u, state);
+    assert.match(
+      body,
+      /href="#how-joining"/u,
+      `${state}: the nav links the section`,
+    );
+  }
+});
+
+test('E5-04: the forbidden-word scan passes on the built section', () => {
+  for (const { body } of Object.values(joinStates)) {
+    const [html] = howJoining(body);
+    assert.deepEqual(
+      scanForbiddenCopy(
+        [{ path: 'dist/client/index.html', content: html }],
+        policy,
+        { builtHtml: true },
+      ),
+      [],
+    );
+  }
 });

@@ -52,12 +52,19 @@ const rewardLines = {
   'Rewards verified referrals': rewards.verifiedOnly,
 };
 
+const { joining } = landingCopy;
+
 // The landing card, step and badge text, by key, under the 15-word card
 // budget.
 function landingCards(): ReadonlyArray<readonly [key: string, text: string]> {
   return [
-    ...landingCopy.how.steps.map(
-      (step, index) => [`landingCopy.how.steps[${index}]`, step] as const,
+    // E5-04 named rewrite (founder-authorised 2026-12-27): the
+    // `landing.joining.*` step titles.
+    ['landingCopy.joining.steps.steam.title', joining.steps.steam.title],
+    ['landingCopy.joining.steps.email.title', joining.steps.email.title],
+    ...Object.entries(joining.steps.claim).map(
+      ([key, step]) =>
+        [`landingCopy.joining.steps.claim.${key}.title`, step.title] as const,
     ),
     ...Object.entries(rewardLines),
     ['Rewards draw date', rewards.draw('1 September 2027')],
@@ -88,7 +95,7 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
   const headings = [
     landingCopy.hero.heading,
     landingCopy.paused.heading,
-    landingCopy.how.heading,
+    landingCopy.joining.heading,
     landingCopy.rewards.heading,
     rewards.prize(giveawayRules),
     landingCopy.faq.heading,

@@ -69,7 +69,7 @@
 | 47 | E4-09 | Giveaway 1 rules, draw and winner | Epic E4 — Content and flows | todo | manual |
 | 48 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | todo | manual |
 | 49 | E5-03 | Trust strip | Epic E5 — Front-end redesign, page by page | done | auto |
-| 50 | E5-04 | How joining works | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 50 | E5-04 | How joining works | Epic E5 — Front-end redesign, page by page | done | auto |
 | 51 | E5-05 | Built for traders who sell | Epic E5 — Front-end redesign, page by page | done | auto |
 | 52 | E5-07 | Giveaway 1 section | Epic E5 — Front-end redesign, page by page | todo | manual |
 | 53 | E5-08 | Referral program and Giveaway 2 section | Epic E5 — Front-end redesign, page by page | todo | manual |
