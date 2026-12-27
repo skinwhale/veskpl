@@ -13,7 +13,7 @@ import {
   fixtureSteamId,
   seedMemberSession,
 } from './helpers/member-session-fixture.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 const steamEndpoint = 'https://steamcommunity.com/openid/login';
 const name = '__Host-velskins_session';
@@ -56,7 +56,7 @@ test(
   { timeout: 180_000 },
   async (t) => {
     await ensureAppBuild();
-    const fixture = await ageFixture('E4-01-cookie-privacy');
+    const fixture = await migratedDatabase('E4-01-cookie-privacy');
     t.after(fixture.dispose);
     // E5-14: member.dashboard defaults to off; this audit's /api/me routes
     // answer with it on.

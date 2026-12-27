@@ -832,6 +832,7 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
   const f = await fixture();
   t.after(() => f.close());
   const entrants: string[] = [];
+  const friends: string[] = [];
   for (const [label, count] of [
     ['one', 4],
     ['two', 3],
@@ -848,10 +849,13 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
     for (let index = 1; index < count; index += 1) {
       const friend = await submitMemberEmail(f.owner, now);
       await verifyFixtureMember(f.owner, now, friend.token);
+      // Each verified friend also earns their own base entry.
+      await seedGiveawayEntryRows(f.owner, friend.id, 1);
       referredIds.push(friend.id);
     }
     await seedGiveawayEntryRows(f.owner, id, count, { referredIds });
     entrants.push(id);
+    friends.push(...referredIds);
   }
   const edgesOfOne = await f.owner.list<{ id: string; referred_id: string }>(
     {
@@ -872,14 +876,22 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
   );
 
   await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
-    entrants.map((subscriberId) => ({ subscriberId, outcome: 'cleared' })),
+    [...entrants, ...friends].map((subscriberId) => ({
+      subscriberId,
+      outcome: 'cleared',
+    })),
     'operator',
   );
   const clock = { value: commitAt };
+  const alerts: unknown[] = [];
   const draws = createDrawService(
     f.app,
     { isEnabled: async () => true },
-    { send: async () => undefined },
+    {
+      send: async (alert) => {
+        alerts.push(alert.detail);
+      },
+    },
     {
       clock: () => clock.value,
       config: {
@@ -930,7 +942,7 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
     ),
   });
   const committed = await evidence();
-  assert.equal(Number(committed.draw?.snapshot_count), 8);
+  assert.equal(Number(committed.draw?.snapshot_count), 8 + friends.length);
 
   // Voided after commitment: the edge is voided, the giveaway is not touched.
   const late = edgesOfOne[1]!;
@@ -950,7 +962,7 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
   assert.deepEqual(await evidence(), committed);
 
   clock.value = new Date(commitment.targetRoundAt.getTime() + 1_000);
-  assert.equal(await draws.advancePending(), true);
+  assert.equal(await draws.advancePending(), true, JSON.stringify(alerts));
   assert.equal(await draws.reproduceDraw(commitment.id), true);
   const published = await f.owner.readOne<{ state: string }>({
     text: 'SELECT state FROM giveaway_draw WHERE id = $1',

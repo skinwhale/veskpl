@@ -5,6 +5,10 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import { runMigrations } from '../src/server/db/migration.ts';
+import {
+  awardBatchLimit,
+  createGiveawayAwardRepository,
+} from '../src/server/db/giveaway-award.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { createAwardService } from '../src/server/giveaway/award.ts';
@@ -109,7 +113,11 @@ async function person(owner: DatabasePool): Promise<string> {
   return member.id;
 }
 
-async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
+async function publishedDraw(
+  owner: DatabasePool,
+  people: readonly string[],
+  prizeCount = 1,
+) {
   const drawId = randomUUID();
   const entryIds: string[] = [];
   const committed = new Date(timestamp.getTime() - 10 * 60_000);
@@ -137,13 +145,13 @@ async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
       text: `INSERT INTO giveaway_draw_selection
                (draw_id, position, subscriber_id, entry_id, is_winner)
              VALUES ($1, $2, $3, $4, $5)`,
-      values: [drawId, index + 1, subscriberId, entryId, index === 0],
+      values: [drawId, index + 1, subscriberId, entryId, index < prizeCount],
     });
   }
   await owner.execute({
     text: `UPDATE giveaway_draw SET snapshot_committed_at = $2,
              entry_snapshot_hash = decode($3, 'hex'), snapshot_count = $4,
-             prize_count = 1, rules_version = $5,
+             prize_count = $9, rules_version = $5,
              rules_sha256 = decode($6, 'hex'),
              drand_chain_hash = decode($7, 'hex'), drand_chain_info = '{}'::jsonb,
              target_round = 1, target_round_at = $8
@@ -157,6 +165,7 @@ async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
       'ab'.repeat(32),
       'ef'.repeat(32),
       new Date(committed.getTime() + 6 * 60_000),
+      prizeCount,
     ],
   });
   await owner.execute({
@@ -174,7 +183,7 @@ async function publishedDraw(owner: DatabasePool, people: readonly string[]) {
       new Date(committed.getTime() + 60_000),
       '12'.repeat(32),
       '34'.repeat(48),
-      JSON.stringify([people[0]]),
+      JSON.stringify(people.slice(0, prizeCount)),
       timestamp,
     ],
   });
@@ -203,6 +212,35 @@ const common = {
   challengeTimedOut: false,
   publicityPermission: false,
 };
+
+test('E2-05 winnerPage returns double-digit positions in numeric order across pages', async () => {
+  const db = await fixture();
+  try {
+    const winnerCount = awardBatchLimit + 1;
+    const people: string[] = [];
+    for (let index = 0; index < winnerCount + 1; index += 1) {
+      people.push(await person(db.owner));
+    }
+    const { drawId } = await publishedDraw(db.owner, people, winnerCount);
+    const awards = createGiveawayAwardRepository(db.app);
+    const first = await awards.winnerPage(drawId, null);
+    assert.deepEqual(
+      first.map(({ position }) => position),
+      Array.from({ length: awardBatchLimit }, (_, index) => String(index + 1)),
+    );
+    const second = await awards.winnerPage(
+      drawId,
+      first[first.length - 1]!.position,
+    );
+    assert.deepEqual(
+      second.map(({ position }) => position),
+      [String(winnerCount)],
+    );
+    assert.deepEqual(await awards.winnerPage(drawId, String(winnerCount)), []);
+  } finally {
+    await db.close();
+  }
+});
 
 test('notifications are one row per winner under real concurrency; only winner can answer', async () => {
   const db = await fixture();
@@ -276,7 +314,6 @@ test('notifications are one row per winner under real concurrency; only winner c
         awardId: awardRow!.id,
         token: outsiderToken.token,
         country: 'US',
-        ageConfirmed: true,
         skillAnswer: '',
       }),
       'accepted',
@@ -337,7 +374,6 @@ test('sanctions and wrong Canadian answer replace from the ordered reserve', asy
           awardId: row!.id,
           token: token.token,
           country: 'CA',
-          ageConfirmed: true,
           skillAnswer: mode === 'skill' ? '49' : '50',
         }),
         'replaced',
@@ -362,7 +398,7 @@ test('sanctions and wrong Canadian answer replace from the ordered reserve', asy
   }
 });
 
-test('age failure and response deadline replace; empty sanctions list permits Canada', async () => {
+test('a wrong Canadian answer and the response deadline replace; empty sanctions list permits Canada', async () => {
   const db = await fixture();
   try {
     const winner = await person(db.owner);
@@ -383,8 +419,7 @@ test('age failure and response deadline replace; empty sanctions list permits Ca
         awardId: row!.id,
         token: token.token,
         country: 'CA',
-        ageConfirmed: false,
-        skillAnswer: '50',
+        skillAnswer: '49',
       }),
       'replaced',
     );
@@ -397,6 +432,45 @@ test('age failure and response deadline replace; empty sanctions list permits Ca
       text: 'SELECT state FROM giveaway_award',
     });
     assert.equal(final?.state, 'exhausted');
+  } finally {
+    await db.close();
+  }
+});
+
+test('the candidate reason check rejects age and accepts the four remaining reasons (E2-05)', async () => {
+  const db = await fixture();
+  try {
+    const winner = await person(db.owner);
+    const reserve = await person(db.owner);
+    await publishedDraw(db.owner, [winner, reserve]);
+    await service(db.app, () => timestamp).initialize();
+    const mark = (reason: string) =>
+      db.owner.execute({
+        text: `UPDATE giveaway_award_candidate
+               SET outcome = 'replaced', reason = $2, checked_at = $3
+               WHERE subscriber_id = $1`,
+        values: [winner, reason, timestamp],
+      });
+    const reset = () =>
+      db.owner.execute({
+        text: `UPDATE giveaway_award_candidate
+               SET outcome = 'awaiting', reason = NULL, checked_at = NULL
+               WHERE subscriber_id = $1`,
+        values: [winner],
+      });
+    await assert.rejects(() => mark('age'), {
+      code: '23514',
+      constraint: 'giveaway_award_candidate_reason_check',
+    });
+    for (const reason of ['sanctions', 'skill', 'deadline', 'erasure']) {
+      assert.equal(await mark(reason), 1, reason);
+      const stored = await db.owner.readOne<{ reason: string }>({
+        text: 'SELECT reason FROM giveaway_award_candidate WHERE subscriber_id = $1',
+        values: [winner],
+      });
+      assert.equal(stored?.reason, reason);
+      assert.equal(await reset(), 1, reason);
+    }
   } finally {
     await db.close();
   }
@@ -424,7 +498,6 @@ test('replacement value and substitution expiry keep the confirmed winner', asyn
           awardId: row!.id,
           token: token.token,
           country: 'CA',
-          ageConfirmed: true,
           skillAnswer: '50',
         }),
         'substitution_offered',
@@ -603,7 +676,6 @@ for (const retainedState of ['confirmed', 'delivered'] as const)
           awardId: awarded!.id,
           token: token.token,
           country: 'SE',
-          ageConfirmed: true,
           skillAnswer: '',
         }),
         'confirmed',

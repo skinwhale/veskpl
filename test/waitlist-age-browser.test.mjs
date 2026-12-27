@@ -6,49 +6,31 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
-import axe from 'axe-core';
 import { testPool } from './helpers/pg-pool.ts';
 
-import {
-  atRestContext,
-  checkPageLayout,
-  designThemes,
-  designWidths,
-  settlePage,
-} from '../scripts/design/layout-checks.mjs';
+import { atRestContext } from '../scripts/design/layout-checks.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { securityCopy } from '../src/copy/security.ts';
-import { createPool } from '../src/server/db/pool.ts';
 import { seedMemberSession } from './helpers/member-session-fixture.ts';
 import { attachPageSession } from './helpers/session-page.mjs';
-import {
-  seedSteamMember,
-  seedSteamSession,
-} from './helpers/steam-member-fixture.ts';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
-import { entranceEnded } from './helpers/motion.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 
-// E11.8-06: the privacy, accessibility and layout suites on every signup
-// placement (the landing hero and its mobile bar) and on /me, with `waitlist.age_13` and `giveaway.open` on, so
-// the 13+ form, its two boxes and the /me giveaway box are what is checked.
-// The flag-off form is what the existing suites already check
-// (test/signup-form-rendered-page.test.mjs, test/accessibility.test.mjs).
-// The checks are the site's own: the E11-05 crawl's cookie, storage and
-// off-origin rules with Turnstile the one sanctioned host, axe-core's WCAG
-// 2.2 AA rules and the final-design layout harness, at every design width in
-// both themes.
+// E2-05 (PL-OQ-13) removed the 13+ form and its privacy, accessibility and
+// layout cases; the form every visitor sees is what the existing suites
+// check (test/signup-form-rendered-page.test.mjs, test/accessibility.test.mjs).
+// What stays: /me offers no giveaway widget to a session without a member,
+// and the giveaway route refuses that session, with `giveaway.open` on.
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
 const browserContainer = `velskins-age13-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
-const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -75,9 +57,7 @@ let server;
 let origin;
 let admin;
 let databaseName;
-let checkedPaths;
 let memberSession;
-let landingSession;
 let memberFixtureUrl;
 
 async function startBrowserServer() {
@@ -162,30 +142,14 @@ before(async () => {
     },
   );
   const database = testPool({ connectionString: databaseUrl });
-  // The flags are set as rows: the enable command refuses waitlist.age_13
-  // until E11.8-07, which is what this ticket ships.
   await database.query(
     `INSERT INTO campaign_flag (key, enabled, updated_by)
-     VALUES ('waitlist.age_13', true, 'e11-8-06-test'),
-            ('giveaway.open', true, 'e11-8-06-test'),
+     VALUES ('giveaway.open', true, 'e11-8-06-test'),
             ('signup.enabled', true, 'e11-8-06-test')`,
   );
   memberFixtureUrl = databaseUrl;
   memberSession = await seedMemberSession(databaseUrl);
   await database.end();
-  const memberDatabase = createPool(databaseUrl);
-  try {
-    const clock = () => new Date('2026-11-27T00:00:00.000Z');
-    const member = await seedSteamMember(memberDatabase, clock());
-    landingSession = await seedSteamSession(
-      memberDatabase,
-      member.steam_id64,
-      clock,
-    );
-  } finally {
-    await memberDatabase.close();
-  }
-  checkedPaths = ['/', '/me'];
   server = await startAppServer({
     label: 'E11.8-06 browser checks',
     cwd: root,
@@ -225,221 +189,6 @@ after(async () => {
     await admin.query(`DROP DATABASE IF EXISTS "${databaseName}"`);
     await admin.end();
   }
-});
-
-/** Turnstile's script is the one sanctioned off-origin request; stub it. */
-async function stubTurnstile(context) {
-  await context.route(`https://${turnstileHost}/**`, (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: '' }),
-  );
-}
-
-async function attachLandingSession(page) {
-  // Send the session only on the app-side document fetch. The browser
-  // receives the rendered landing without setting a cookie.
-  await page.route(`${origin}/**`, async (route) => {
-    const request = route.request();
-    const response =
-      request.isNavigationRequest() && new URL(request.url()).pathname === '/'
-        ? await route.fetch({
-            headers: { ...request.headers(), Cookie: landingSession.cookie },
-          })
-        : await route.fetch();
-    await route.fulfill({ response });
-  });
-}
-
-test('privacy: with the flag on, the 13+ form and /me set no cookie, store nothing and request nothing off-origin but Turnstile', async () => {
-  for (const path of checkedPaths) {
-    const context = await browser.newContext();
-    try {
-      await stubTurnstile(context);
-      const page = await context.newPage();
-      if (path === '/me')
-        await attachPageSession(
-          page,
-          origin,
-          `http://127.0.0.1:${server.port}`,
-          memberSession.cookie,
-        );
-      else await attachLandingSession(page);
-      const offOrigin = [];
-      const setCookies = [];
-      page.on('request', (request) => {
-        const host = new URL(request.url()).host;
-        if (new URL(request.url()).origin !== origin) offOrigin.push(host);
-      });
-      page.on('response', async (response) => {
-        if ((await response.headerValue('set-cookie')) !== null)
-          setCookies.push(response.url());
-      });
-      const response = await page.goto(`${origin}${path}`, {
-        waitUntil: 'networkidle',
-      });
-      assert.equal(response?.status(), 200, path);
-      if (!path.startsWith('/me')) {
-        // The two boxes render unticked and tick independently; typing and
-        // ticking stores nothing either.
-        const marketing = page.locator('#signup-marketing');
-        const giveaway = page.locator('#signup-giveaway');
-        assert.equal(await marketing.isChecked(), false, path);
-        assert.equal(await giveaway.isChecked(), false, path);
-        assert.equal(await marketing.inputValue(), 'v2', path);
-        await page
-          .locator('label.signup-giveaway[for="signup-giveaway"]')
-          .click();
-        assert.equal(await giveaway.isChecked(), true, path);
-        assert.equal(await marketing.isChecked(), false, path);
-        await page
-          .locator('label.signup-marketing[for="signup-marketing"]')
-          .click();
-        await page
-          .locator('label.signup-giveaway[for="signup-giveaway"]')
-          .click();
-        assert.equal(await giveaway.isChecked(), false, path);
-        assert.equal(await marketing.isChecked(), true, path);
-        await page.fill('#signup-email', 'age13-browser@example.test');
-        await page.waitForLoadState('networkidle');
-      } else {
-        assert.equal(
-          await page
-            .getByRole('heading', { name: securityCopy.signedIn })
-            .count(),
-          1,
-        );
-        assert.equal(await page.locator('[name="giveaway_opt_in"]').count(), 0);
-      }
-      assert.deepEqual(
-        [...new Set(offOrigin)].filter((host) => host !== turnstileHost),
-        [],
-        `${path} off-origin requests`,
-      );
-      assert.deepEqual(setCookies, [], `${path} Set-Cookie`);
-      assert.deepEqual(await context.cookies(), [], `${path} cookies`);
-      assert.deepEqual(
-        await page.evaluate(() => ({
-          local: Object.keys(globalThis.localStorage),
-          session: Object.keys(globalThis.sessionStorage),
-        })),
-        { local: [], session: [] },
-        `${path} storage`,
-      );
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-async function axeViolations(page) {
-  await entranceEnded(page);
-  await settlePage(page);
-  if (!(await page.evaluate(() => 'axe' in globalThis)))
-    await page.addScriptTag({ content: axe.source });
-  return page.evaluate(
-    async (tags) =>
-      (
-        await globalThis.axe.run(globalThis.document, {
-          resultTypes: ['violations'],
-          runOnly: { type: 'tag', values: tags },
-        })
-      ).violations.map((violation) => ({
-        id: violation.id,
-        impact: violation.impact,
-        nodes: violation.nodes.map((node) => node.target.join(' ')),
-      })),
-    wcag22aaTags,
-  );
-}
-
-test('accessibility: zero WCAG 2.2 AA violations on every placement and /me with the flag on, at every design width in both themes', async () => {
-  const found = [];
-  for (const path of checkedPaths)
-    for (const colorScheme of designThemes) {
-      // Each width is a fresh load read at rest, as the layout harness reads
-      // it, so no scroll reveal or entrance is caught mid-fade.
-      const context = await browser.newContext({
-        ...atRestContext,
-        colorScheme,
-        viewport: { width: designWidths[0], height: 900 },
-      });
-      try {
-        await stubTurnstile(context);
-        const page = await context.newPage();
-        if (path === '/me')
-          await attachPageSession(
-            page,
-            origin,
-            `http://127.0.0.1:${server.port}`,
-            memberSession.cookie,
-          );
-        else await attachLandingSession(page);
-        for (const width of designWidths) {
-          await page.setViewportSize({ width, height: 900 });
-          const response = await page.goto(`${origin}${path}`, {
-            waitUntil: 'load',
-            timeout: 60_000,
-          });
-          assert.equal(response?.status(), 200, path);
-          // The landing's closing form carries its own.
-          assert.equal(
-            await page.locator('[name="giveaway_opt_in"]').count(),
-            path === '/' ? 2 : 0,
-            `${path} has the expected giveaway boxes`,
-          );
-          const violations = await axeViolations(page);
-          if (violations.length > 0)
-            found.push({ path, width, colorScheme, violations });
-        }
-      } finally {
-        await context.close();
-      }
-    }
-  assert.deepEqual(found, [], `axe found violations: ${JSON.stringify(found)}`);
-});
-
-test('layout: the final-design checks pass on every placement and /me with the flag on, at every design width in both themes', async () => {
-  const found = [];
-  for (const path of checkedPaths)
-    for (const colorScheme of designThemes) {
-      const context = await browser.newContext({
-        ...atRestContext,
-        colorScheme,
-        viewport: { width: designWidths[0], height: 900 },
-      });
-      try {
-        await stubTurnstile(context);
-        const page = await context.newPage();
-        if (path === '/me')
-          await attachPageSession(
-            page,
-            origin,
-            `http://127.0.0.1:${server.port}`,
-            memberSession.cookie,
-          );
-        else await attachLandingSession(page);
-        for (const width of designWidths) {
-          await page.setViewportSize({ width, height: 900 });
-          const response = await page.goto(`${origin}${path}`, {
-            waitUntil: 'load',
-            timeout: 60_000,
-          });
-          assert.equal(response?.status(), 200, path);
-          if (path.startsWith('/me')) {
-            assert.equal(
-              await page.locator('form[action="/auth/sign-out"]').isVisible(),
-              true,
-              `the sign-out form is visible at ${width}px in ${colorScheme}`,
-            );
-          }
-          const issues = await checkPageLayout(page);
-          if (issues.length > 0)
-            found.push({ path, width, colorScheme, issues });
-        }
-      } finally {
-        await context.close();
-      }
-    }
-  assert.deepEqual(found, [], `layout issues: ${JSON.stringify(found)}`);
 });
 
 test('the session page offers no giveaway widget to a visitor without a member', async () => {

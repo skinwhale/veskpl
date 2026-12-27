@@ -106,11 +106,8 @@ export function createMarketingRoute(
       const marketing = z
         .enum(['on', 'off'])
         .safeParse(formData?.get('marketing'));
-      const ageAffirmation = z
-        .literal('yes')
-        .nullable()
-        .safeParse(formData?.get('marketing_age_affirmed'));
-      if (!marketing.success || !ageAffirmation.success)
+      // E2-05 (PL-OQ-13): the site accepts no age confirmation.
+      if (!marketing.success || formData?.has('marketing_age_affirmed'))
         return reject('invalid_input');
 
       const ipPrefixHash =
@@ -120,35 +117,8 @@ export function createMarketingRoute(
         marketing: marketing.data,
         steamId64: session.steamId64,
         version: marketingOptInCopy.version,
-        ageAffirmed: ageAffirmation.data === 'yes',
       });
       if (outcome === 'rate_limited') return reject('rate_limited');
-      if (outcome === 'affirmation_required') {
-        return meAnswer(
-          'marketing',
-          request,
-          jsonResponse(400, {
-            error: {
-              code: 'invalid_input',
-              message: memberStatusCopy.marketing.sixteen.required,
-            },
-          }),
-          'invalid_input',
-        );
-      }
-      if (outcome === 'grant_paused') {
-        return meAnswer(
-          'marketing',
-          request,
-          jsonResponse(503, {
-            error: {
-              code: 'unavailable',
-              message: memberStatusCopy.marketing.grantPaused,
-            },
-          }),
-          'unavailable',
-        );
-      }
       if (outcome === 'disabled') {
         return meAnswer(
           'marketing',

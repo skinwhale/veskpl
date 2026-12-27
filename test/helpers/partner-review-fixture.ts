@@ -162,6 +162,8 @@ export async function insertPartner(
     readonly email?: string;
     readonly marketing?: boolean;
     readonly subscriberId?: string;
+    /** For fixtures migrated to a schema before 0090. */
+    readonly legacyAgeColumn?: true;
   } = {},
 ): Promise<InsertedPartner> {
   const status = options.status ?? 'applied';
@@ -189,12 +191,12 @@ export async function insertPartner(
     text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
         submitted_at, applied_at, full_name, country_of_residence,
         partner_type, channels, handles, audience_size, promotion_plan,
-        requested_code, age_confirmed, programme_terms_agreed,
+        requested_code, ${options.legacyAgeColumn ? 'age_confirmed, ' : ''}programme_terms_agreed,
         contract_sent_at, contract_signed_at, contract_version)
       VALUES ($1, $2, $3, $4, $4,
         CASE WHEN $3 = 'unconfirmed' THEN NULL ELSE $5::timestamptz END,
         $6, 'SE', $7, ARRAY['tiktok'], ARRAY['@handle'], '1k_10k',
-        'Short videos.', $8, true, true,
+        'Short videos.', $8, ${options.legacyAgeColumn ? 'true, ' : ''}true,
         CASE WHEN $9::boolean THEN $4::timestamptz END,
         CASE WHEN $10::boolean THEN ($4 AT TIME ZONE 'UTC')::date END,
         CASE WHEN $10::boolean THEN 'v1' END)`,

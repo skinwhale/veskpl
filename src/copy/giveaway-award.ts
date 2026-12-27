@@ -15,7 +15,6 @@ export const giveawayAwardCopy = {
   checks: {
     heading: 'Confirm your eligibility',
     country: 'Country of residence (two-letter country code)',
-    age: 'I confirm that I am 18 or older.',
     skill: 'If you live in Canada: what is (8 × 7) − 6?',
     publicity:
       'I separately permit use of a photograph or testimonial I provide.',

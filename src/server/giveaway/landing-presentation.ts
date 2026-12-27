@@ -1,5 +1,4 @@
 import { landingCopy } from '../../copy/landing.ts';
-import type { GiveawayBoxPolicy } from './age-policy.ts';
 import type { RulesRevision } from './rules.ts';
 
 export function landingGiveaway(
@@ -8,7 +7,6 @@ export function landingGiveaway(
     'html' | 'rulesVersion' | 'prizeCount' | 'prizeApproxRetailValueEur'
   >,
   referralEnabled: boolean,
-  policy: GiveawayBoxPolicy,
 ) {
   const copy = landingCopy.rewards;
   // The published article supplies the date, including when a newer revision
@@ -23,31 +21,12 @@ export function landingGiveaway(
     );
   }
 
-  const entry = policy.boxRequiredForEveryone
-    ? copy.optInEntry
-    : referralEnabled
-      ? copy.legacyEntries
-      : copy.legacyOwnEntry;
-  const ownEntryCondition = policy.boxRequiredForEveryone
-    ? null
-    : copy.legacyOwnEntryCondition;
-  let referralEntry = null;
-  if (referralEnabled) {
-    if (policy.boxRequiredForEveryone) {
-      referralEntry = policy.referralEntryWithoutGiveawayBox
-        ? copy.friendOptInOptional
-        : copy.friendOptInRequired;
-    } else if (!policy.referralEntryWithoutGiveawayBox) {
-      referralEntry = copy.legacyFriendEntryCondition;
-    }
-  }
+  const entry = referralEnabled ? copy.legacyEntries : copy.legacyOwnEntry;
 
   return {
     heading: copy.prize(rules),
     prizeCount: rules.prizeCount,
     drawDate: copy.draw(date),
     entry,
-    ownEntryCondition,
-    referralEntry,
   };
 }

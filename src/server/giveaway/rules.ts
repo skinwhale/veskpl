@@ -18,10 +18,6 @@ export const giveawayRulesSchema = z.object({
     z.array(z.string().min(1)).min(1),
   ]),
   sha256: z.string().regex(/^[a-f0-9]{64}$/u),
-  // E11.8-06: true on a revision that makes the 18+ giveaway box the way to
-  // enter (E11.8-07 publishes the first). Absent on every earlier revision,
-  // which permit entry by verification alone.
-  entryRequiresGiveawayBox: z.boolean().optional(),
 });
 
 export type GiveawayRulesData = z.infer<typeof giveawayRulesSchema>;
@@ -36,8 +32,6 @@ export interface RulesRevision {
   revision: number;
   prizeCount: number;
   prizeApproxRetailValueEur: number;
-  /** Present only on a revision that makes the 18+ box the way to enter. */
-  entryRequiresGiveawayBox?: true;
 }
 
 export function compareRulesRevisions(
@@ -153,9 +147,6 @@ export function rulesEntryStamp(data: GiveawayRulesData) {
   return {
     rulesVersion: data.rulesVersion,
     sha256: data.sha256,
-    ...(data.entryRequiresGiveawayBox === true
-      ? { entryRequiresGiveawayBox: true as const }
-      : {}),
   };
 }
 

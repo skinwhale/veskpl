@@ -33,14 +33,6 @@ const copy = landingCopy.rewards;
             <div class="rewards__copy">
               <h3>{giveaway.heading}</h3>
               <p data-giveaway-entry>{giveaway.entry}</p>
-              {giveaway.ownEntryCondition && (
-                <p data-giveaway-own-entry-condition>
-                  {giveaway.ownEntryCondition}
-                </p>
-              )}
-              {giveaway.referralEntry && (
-                <p data-giveaway-referral-entry>{giveaway.referralEntry}</p>
-              )}
               <p>
                 {copy.freeEntry} · {copy.age}
               </p>

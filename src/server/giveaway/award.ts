@@ -71,7 +71,6 @@ export interface AwardCheckInput {
   readonly token: string;
   readonly ipPrefixHash: string;
   readonly country: string;
-  readonly ageConfirmed: boolean;
   readonly skillAnswer: string;
   readonly publicityPermission: boolean;
   readonly challengeTimedOut: boolean;
@@ -213,7 +212,7 @@ export function createAwardService(
   async function replace(
     connection: DatabaseConnection,
     award: AwardRow,
-    reason: 'age' | 'sanctions' | 'skill' | 'deadline' | 'erasure',
+    reason: 'sanctions' | 'skill' | 'deadline' | 'erasure',
     now: Date,
   ): Promise<AwardOutcome> {
     const repo = createGiveawayAwardRepository(connection);
@@ -446,7 +445,6 @@ export function createAwardService(
           return replace(connection, award, 'deadline', now);
         }
         if (!/^[A-Z]{2}$/u.test(input.country)) return 'invalid_input';
-        if (!input.ageConfirmed) return replace(connection, award, 'age', now);
         if (sanctioned.has(input.country))
           return replace(connection, award, 'sanctions', now);
         const skillPassed =

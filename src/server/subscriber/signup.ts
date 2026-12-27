@@ -13,7 +13,6 @@ import {
   lockVerifiedAddress,
 } from '../db/verified-address.ts';
 import { isVerifiedMember } from '../db/verified-member.ts';
-import type { AgePolicy } from '../giveaway/age-policy.ts';
 import type { UtmParameters } from '../referral/capture.ts';
 import type { FraudScreenFlag, ScreenResult } from '../fraud/service.ts';
 import { consumeRateLimit } from '../ratelimit/consume.ts';
@@ -39,8 +38,6 @@ export interface SignupInput {
   readonly marketingOptInVersion?: string | null;
   readonly signupIpPrefixHash?: Buffer | null;
   readonly verificationUrl: (token: string) => string;
-  readonly agePolicy?: AgePolicy;
-  readonly giveawayOptIn?: boolean;
 }
 
 export interface SignupServiceDependencies {
@@ -99,8 +96,6 @@ export function createSignupService(
     if (screen.reject !== undefined) return { kind: screen.reject };
 
     const now = clock();
-    const agePolicy = input.agePolicy ?? '18_plus';
-    // FOUNDER-INPUT P-016: write the policy alongside the first pending address.
     const accepted = await withTransaction(database, async (connection) => {
       await lockVerifiedAddress(connection, normalised.normalised);
       const repository = createSubscriberRepository(connection);
@@ -111,19 +106,14 @@ export function createSignupService(
           outcome: existing ?? { kind: 'session_required' as const },
           canMail: false,
         };
-      const marketingVersion =
-        member.admission_age_policy === '13_plus' && agePolicy === '18_plus'
-          ? null
-          : (input.marketingOptInVersion ?? null);
+      const marketingVersion = input.marketingOptInVersion ?? null;
       await repository.acceptEmail(member, {
         email: normalised.raw,
         emailNormalised: normalised.normalised,
         emailDomain: normalised.domain,
         prefixHash: input.signupIpPrefixHash ?? null,
         now,
-        agePolicy,
         marketingVersion,
-        giveawayOptIn: agePolicy === '13_plus' && input.giveawayOptIn === true,
       });
       const refused = await hasOtherVerifiedOwner(
         connection,

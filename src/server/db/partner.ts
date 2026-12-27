@@ -60,11 +60,11 @@ export function createPartnerRepository(
             created_subscriber, confirmation_token_id, full_name,
             country_of_residence, partner_type, channels, handles,
             audience_size, promotion_plan, requested_code,
-            company_name, age_confirmed, programme_terms_agreed
+            company_name, programme_terms_agreed
           )
           VALUES (
             $1, $2, 'unconfirmed', $3, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-            $12, $13, $14, true, true
+            $12, $13, $14, true
           )
         `,
         values: [
@@ -180,7 +180,6 @@ export const purgedPersonalFields = `
   promotion_plan = NULL,
   requested_code = NULL,
   company_name = NULL,
-  age_confirmed = NULL,
   programme_terms_agreed = NULL,
   contract_reference = NULL,
   notes = NULL`;

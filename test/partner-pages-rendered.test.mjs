@@ -201,7 +201,6 @@ function applicationFields(overrides = {}) {
     ['audience_size', '1k_10k'],
     ['promotion_plan', 'Weekly price round-ups for my community.'],
     ['requested_code', 'RENDERMAYA'],
-    ['age_confirmed', 'yes'],
     ['programme_terms_agreed', 'yes'],
   ].filter(([key]) => !(key in overrides));
   for (const [key, value] of Object.entries(overrides))
@@ -267,7 +266,6 @@ test('/partners/apply renders exactly the field schema’s controls, with Turnst
   assert.doesNotMatch(form, /<option value="[A-Z]{2}"[^>]*selected/u);
   const text = visibleText(form);
   assert.ok(text.includes(partnersCopy.apply.membership.waitlist));
-  assert.ok(text.includes(partnersCopy.apply.ageStatement));
   // giveaway.open is off by default, so no giveaway claim is made.
   assert.ok(!text.includes(partnersCopy.apply.freeEntryDisclosure));
 });
@@ -292,8 +290,7 @@ test('the auto-invite link pre-fills the email field only, and a malformed value
   // Checkbox options carry their own fixed values; no typed field but the
   // address is filled.
   const typed = values.filter(
-    ([name]) =>
-      !['channels', 'age_confirmed', 'programme_terms_agreed'].includes(name),
+    ([name]) => !['channels', 'programme_terms_agreed'].includes(name),
   );
   assert.deepEqual(typed, [['email_address', address]]);
 

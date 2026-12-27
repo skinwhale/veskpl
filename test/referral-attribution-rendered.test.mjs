@@ -24,7 +24,7 @@ import {
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
 import { freshSteamId64 } from './helpers/steam-sign-in.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 const steamEndpoint = 'https://steamcommunity.com/openid/login';
 const partnerCode = 'RENDEREDREF2';
@@ -137,7 +137,7 @@ test(
   { timeout: 180_000 },
   async (t) => {
     await ensureAppBuild();
-    const fixture = await ageFixture('GATE-2-rendered-attribution');
+    const fixture = await migratedDatabase('GATE-2-rendered-attribution');
     t.after(fixture.dispose);
     const now = new Date();
     const memberReferrer = await submitMemberEmail(fixture.app, now);
@@ -275,7 +275,7 @@ test(
   { timeout: 300_000 },
   async (t) => {
     await ensureAppBuild();
-    const fixture = await ageFixture('GATE-3-comparison-attribution');
+    const fixture = await migratedDatabase('GATE-3-comparison-attribution');
     t.after(fixture.dispose);
     const now = new Date();
     const referrer = await submitMemberEmail(fixture.app, now);
@@ -409,7 +409,9 @@ test(
   { timeout: 180_000 },
   async (t) => {
     await ensureAppBuild();
-    const fixture = await ageFixture('GATE-3-comparison-cache-attribution');
+    const fixture = await migratedDatabase(
+      'GATE-3-comparison-cache-attribution',
+    );
     t.after(fixture.dispose);
     const now = new Date();
     const referrers = [];

@@ -829,10 +829,10 @@ test('list filters by status, type and --since on applied_at, and pages at most 
       text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
           submitted_at, applied_at, full_name, country_of_residence,
           partner_type, channels, handles, audience_size, promotion_plan,
-          requested_code, age_confirmed, programme_terms_agreed)
+          requested_code, programme_terms_agreed)
         SELECT gen_random_uuid(), id, 'applied', $1, $1, $2, 'Bulk', 'SE',
           'standard', ARRAY['other'], ARRAY['@x'], 'under_1k', 'Plan',
-          'BULK23', true, true
+          'BULK23', true
         FROM subscriber WHERE email LIKE 'bulk%@example.test'`,
       values: [bulkAt, new Date('2026-11-15T00:00:00.000Z')],
     });

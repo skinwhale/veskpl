@@ -32,7 +32,7 @@ import {
   type SteamRoute,
 } from './helpers/steam-profile-fixture.ts';
 import { seedSteamSession } from './helpers/steam-member-fixture.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 // E4-03: the joining gate between Steam sign-in and the e-mail step
 // (founder decisions 1 to 7, 9 and 14), through the real callback, signed
@@ -52,7 +52,7 @@ function healthy(limited: '0' | '1' = '0'): Handlers {
 }
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const database = await ageFixture('E4-03-join-steam-gate');
+  const database = await migratedDatabase('E4-03-join-steam-gate');
   t.after(database.dispose);
   let now = Date.parse('2026-12-27T10:00:00Z');
   const clock = () => new Date(now);

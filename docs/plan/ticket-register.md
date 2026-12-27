@@ -60,7 +60,7 @@
 | 38 | GATE-3 | QA gate 3 — E5 + E7 + E8 | E5 + E7 + E8 | done | auto |
 | 39 | E9-01 | Funnel analytics for the Velskins joining flow | Epic E9 — Analytics and SEO | done | auto |
 | 40 | E9-02 | Titles, sitemaps, social cards and `llms.txt` | Epic E9 — Analytics and SEO | done | auto |
-| 41 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 41 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | done | auto |
 | 42 | E3-03 | Logo mark, favicon and touch icon | Epic E3 — Brand foundation | done | auto |
 | 43 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | done | auto |
 | 44 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | todo | auto |

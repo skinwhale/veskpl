@@ -197,7 +197,7 @@ test("the export's columns: one row per contracted partner, in the founder's ord
           full_name = NULL, country_of_residence = NULL, channels = NULL,
           handles = NULL, audience_size = NULL, promotion_plan = NULL,
           requested_code = NULL,
-          company_name = NULL, age_confirmed = NULL,
+          company_name = NULL,
           programme_terms_agreed = NULL, personal_data_purged_at = now()
         WHERE id = $1`,
       values: [purged.id],
@@ -344,11 +344,11 @@ test("the export's paging: it streams pages of at most 500 rows from one snapsho
       text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
           submitted_at, applied_at, full_name, country_of_residence,
           partner_type, channels, handles, audience_size, promotion_plan,
-          requested_code, age_confirmed, programme_terms_agreed,
+          requested_code, programme_terms_agreed,
           contract_sent_at, contract_signed_at, contract_version)
         SELECT gen_random_uuid(), id, 'active', $1, $1, $1, 'Paged partner',
           'SE', 'standard', ARRAY['other'], ARRAY['@x'], 'under_1k', 'Plan',
-          'PAGE23', true, true, $1, '2026-11-01', 'v1'
+          'PAGE23', true, $1, '2026-11-01', 'v1'
         FROM subscriber WHERE email LIKE 'page%@example.test'`,
       values: [at],
     });

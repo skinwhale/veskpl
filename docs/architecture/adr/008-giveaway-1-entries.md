@@ -8,5 +8,7 @@
 
 **Consequences.** E4-07, E4-08, E4-09.
 
+**Age confirmation (PL-OQ-13, answered 2026-12-20).** Steam's own age requirement applies. E2-05 removes the copied giveaway opt-in and age checks from accrual, reconciliation, the draw and award verification.
+
 **Sources.** BP §8.4 · BG §4.5, §7.4.
 **Open parts.** Activity check (OQ-18) and fulfilment (OQ-42). Answered 2026-12-20: X/Discord verification (PL-OQ-05: entries at once, the Discord code checked by the site, a drawn winner checked); prize, date, procedure and winner checks (PL-OQ-06; the founder checks the winner's identity by hand in place of OQ-03's KYC); a limited member's re-check, after which their earlier referred friends count (PL-OQ-12).

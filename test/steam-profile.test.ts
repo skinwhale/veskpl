@@ -32,7 +32,7 @@ import {
   summaryBody,
   xmlPage,
 } from './helpers/steam-profile-fixture.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 // E4-03: SteamProfileProvider (VF-02), the avatar store and its route.
 
@@ -278,13 +278,13 @@ test('the avatar is fetched by hash from Steam, checked to be a JPEG within the 
 async function databaseFixture(t: {
   after: (fn: () => Promise<void>) => void;
 }) {
-  const database = await ageFixture('E4-03-steam-profile');
+  const database = await migratedDatabase('E4-03-steam-profile');
   t.after(database.dispose);
   return database;
 }
 
 async function insertSteamMember(
-  database: Awaited<ReturnType<typeof ageFixture>>,
+  database: Awaited<ReturnType<typeof migratedDatabase>>,
   steamId64: string,
   avatarRef: string | null,
   status: 'signed_in' | 'verified' = 'signed_in',
@@ -293,11 +293,10 @@ async function insertSteamMember(
   const address = status === 'verified' ? `${memberId}@example.test` : null;
   await database.owner.execute({
     text: `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised,
-        email_domain, verified_at, admission_age_policy, steam_avatar_ref,
+        email_domain, verified_at, steam_avatar_ref,
         steam_persona, steam_limited, steam_checked_at)
       VALUES ($1, $2, $3, $4, $4, CASE WHEN $4::text IS NULL THEN NULL ELSE 'example.test' END,
         CASE WHEN $4::text IS NULL THEN NULL ELSE now() END,
-        CASE WHEN $4::text IS NULL THEN NULL ELSE '18_plus' END,
         $5, 'Fixture', false, now())`,
     values: [memberId, steamId64, status, address, avatarRef],
   });

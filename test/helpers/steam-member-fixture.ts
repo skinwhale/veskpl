@@ -17,12 +17,7 @@ import { createVerificationCompletionService } from '../../src/server/verificati
 export async function submitMemberEmail(
   database: DatabasePool,
   now: Date,
-  fields: Partial<
-    Pick<
-      SignupInput,
-      'email' | 'agePolicy' | 'giveawayOptIn' | 'marketingOptInVersion'
-    >
-  > = {},
+  fields: Partial<Pick<SignupInput, 'email' | 'marketingOptInVersion'>> = {},
   capture: Parameters<typeof seedSteamMember>[2] = null,
 ) {
   const member = await seedSteamMember(database, now, capture);
@@ -75,7 +70,6 @@ export const signedInMember: SteamMember = {
   email_normalised: null,
   email_submitted_at: null,
   verified_at: null,
-  admission_age_policy: null,
   utm: null,
   signup_had_ref: false,
 };

@@ -20,8 +20,8 @@ import { renderLanding } from './helpers/landing-render.mjs';
 
 // E5-12 (founder decisions 1 and 2, 2026-12-26): the served landing page
 // renders the seven questions of design spec §4.12, in its order, every one
-// collapsed, under every combination of referral.enabled, giveaway.open and
-// waitlist.age_13, with FAQPage structured data built from the same items.
+// collapsed, under every combination of referral.enabled and giveaway.open,
+// with FAQPage structured data built from the same items.
 // Each render reads its flags from a real database.
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -106,21 +106,19 @@ function faqPageData(section) {
 }
 
 const combinations = [
-  { referral: true, giveaway: true, age13: false },
-  { referral: true, giveaway: false, age13: false },
-  { referral: false, giveaway: true, age13: false },
-  { referral: false, giveaway: false, age13: false },
-  { referral: true, giveaway: true, age13: true },
+  { referral: true, giveaway: true },
+  { referral: true, giveaway: false },
+  { referral: false, giveaway: true },
+  { referral: false, giveaway: false },
 ];
 
-for (const { referral, giveaway, age13 } of combinations) {
-  test(`with referral.enabled ${referral ? 'on' : 'off'}, giveaway.open ${giveaway ? 'on' : 'off'} and waitlist.age_13 ${age13 ? 'on' : 'off'}, #faq renders the seven collapsed questions in order, with their FAQPage data`, async () => {
+for (const { referral, giveaway } of combinations) {
+  test(`with referral.enabled ${referral ? 'on' : 'off'} and giveaway.open ${giveaway ? 'on' : 'off'}, #faq renders the seven collapsed questions in order, with their FAQPage data`, async () => {
     const { body } = await renderLanding({
       root: emptyContactRoot,
       flags: [
         { key: 'referral.enabled', enabled: referral },
         { key: 'giveaway.open', enabled: giveaway },
-        { key: 'waitlist.age_13', enabled: age13 },
       ],
     });
     const section = faqSection(body);

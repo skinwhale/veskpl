@@ -145,7 +145,7 @@ async function landing(
         text: `UPDATE subscriber
           SET status = 'pending', email = 'join@gmail.com',
               email_normalised = 'join@gmail.com', email_domain = 'gmail.com',
-              email_submitted_at = now(), admission_age_policy = '18_plus'
+              email_submitted_at = now()
           WHERE id = $1`,
         values: [member.id],
       });
@@ -161,7 +161,7 @@ async function landing(
         text: `UPDATE subscriber
           SET status = 'pending', email = 'join@gmail.com',
               email_normalised = 'join@gmail.com', email_domain = 'gmail.com',
-              email_submitted_at = now(), admission_age_policy = '18_plus'
+              email_submitted_at = now()
           WHERE id = $1`,
         values: [member.id],
       });
@@ -669,7 +669,6 @@ test('the trust-facts wrapper renders only when its slot is filled', async (t) =
     state: 'signed-in-no-email',
     csrf: 'facts-slot-csrf',
     giveawayEnabled: false,
-    ageThirteen: false,
   };
   const wrappers = (html) => html.match(/class="signup-facts"/gu)?.length ?? 0;
 
@@ -709,7 +708,7 @@ test('when the address is already verified, the island reloads the server-render
   await database.execute({
     text: `UPDATE subscriber SET status = 'pending', email = 'join@gmail.com',
       email_normalised = 'join@gmail.com', email_domain = 'gmail.com',
-      email_submitted_at = CURRENT_TIMESTAMP, admission_age_policy = '18_plus'
+      email_submitted_at = CURRENT_TIMESTAMP
       WHERE id = $1`,
     values: [member.id],
   });

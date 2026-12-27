@@ -31,7 +31,7 @@ import {
   fixtureSteamId,
   fixtureSessionSettings,
 } from './helpers/member-session-fixture.ts';
-import { ageFixture } from './helpers/waitlist-age-fixture.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 
 const origin = 'https://velskins.example';
 const steam = 'https://steamcommunity.com/openid/login';
@@ -85,7 +85,7 @@ function assertRedirect(response: Response, location: string) {
 }
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
-  const database = await ageFixture('E4-01-openid');
+  const database = await migratedDatabase('E4-01-openid');
   t.after(database.dispose);
   let now = instant;
   let enabled = true;

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
 import { getIpVelocityConfiguration } from '../config.ts';
-import { createCampaignFlagRepository } from '../db/campaign-flags.ts';
 import { createFraudFlagRepository } from '../db/fraud-flag.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { createFraudService } from '../fraud/service.ts';
@@ -24,12 +23,6 @@ export function partnerIntakeJob(
     recovery: createPartnerRecoveryProcessor(pool, clock, emailTokenSecret()),
     application: createPartnerApplicationProcessor(pool, {
       clock,
-      async agePolicy(connection) {
-        const [flag] = await createCampaignFlagRepository(connection).list([
-          'waitlist.age_13',
-        ]);
-        return flag?.enabled ? '13_plus' : '18_plus';
-      },
       raiseFraudFlag: (subscriberId, kind, detail, connection) =>
         fraud.raise(subscriberId, kind, detail, connection),
       flagDuplicateIdentity: (subscriberId, connection) =>

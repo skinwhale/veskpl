@@ -454,12 +454,7 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
     html = await capture('checks', winnerPath, await get(winnerPath), 200);
     body = card(html, 'checks');
     assert.match(body, /name="step" type="hidden" value="checks"/u);
-    for (const field of [
-      'country',
-      'age_confirmed',
-      'skill_answer',
-      'publicity_permission',
-    ])
+    for (const field of ['country', 'skill_answer', 'publicity_permission'])
       assert.match(body, new RegExp(`name="${field}"`, 'u'));
     assert.match(body, /class="cf-turnstile"/u);
     assert.equal(count(body, /button--primary/gu), 1);
@@ -488,7 +483,7 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
     );
     assert.match(card(html, 'exhausted'), /No reserve remains/u);
     await award(
-      "state='confirmed', country_of_residence='DE', age_confirmed=true, sanctions_passed=true",
+      "state='confirmed', country_of_residence='DE', sanctions_passed=true",
     );
     html = await capture(
       'confirmed',

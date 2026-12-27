@@ -4,10 +4,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { setTimeout as systemSleep } from 'node:timers/promises';
 
-import {
-  marketingOptInVersionsByAgePolicy,
-  marketingOptInWordingByVersion,
-} from '../../copy/marketing.ts';
+import { marketingOptInAcceptedVersions } from '../../copy/marketing.ts';
 import { sourceBucket } from '../../server/analytics/funnel.ts';
 import { createAnalyticsService } from '../../server/analytics/service.ts';
 import { securityCopy } from '../../copy/security.ts';
@@ -17,10 +14,6 @@ import { DatabaseUnavailableError } from '../../server/db/errors.ts';
 import { createFraudFlagRepository } from '../../server/db/fraud-flag.ts';
 import { createPool, type DatabasePool } from '../../server/db/pool.ts';
 import { getFlagService } from '../../server/flags/app-service.ts';
-import {
-  currentAgePolicy,
-  type AgePolicy,
-} from '../../server/giveaway/age-policy.ts';
 import {
   createFraudService,
   type FraudService,
@@ -98,11 +91,6 @@ function errorMessages(): Record<SignupErrorCode, string> {
 
 export interface SignupRouteDependencies {
   readonly isSignupEnabled: () => Promise<boolean>;
-  /**
-   * E11.8-06: the age policy in force (`waitlist.age_13`). Absent, the 18+
-   * policy, which is the flag's fail-safe default.
-   */
-  readonly currentAgePolicy?: () => Promise<AgePolicy>;
   readonly verifyTurnstile: (token: string) => Promise<TurnstileOutcome>;
   /**
    * E12-06: the waiting room. A slot to do the signup's work in, or null when
@@ -206,48 +194,30 @@ function errorResponse(
 interface ValidBody {
   readonly email: string;
   readonly marketingOptInVersion: string | null;
-  /**
-   * The age policy the form was rendered under (E11.8-06, D-083). The 13+
-   * form carries it as `age_policy`; a form without the field is the 18+
-   * form every flag-off page renders.
-   */
-  readonly formAgePolicy: AgePolicy;
-  readonly giveawayOptIn: boolean;
 }
 
 const signupBody = z.object({
   email: z.string().min(1).max(maxEmailLength),
   marketingOptInVersion: z
     .string()
-    .refine((value) => Object.hasOwn(marketingOptInWordingByVersion, value))
+    .refine((value) =>
+      (marketingOptInAcceptedVersions as readonly string[]).includes(value),
+    )
     .nullable(),
-  formAgePolicy: z.enum(['18_plus', '13_plus']),
-  giveawayOptIn: z.literal('yes').nullable(),
 });
+
+/**
+ * E2-05 (PL-OQ-13): the site asks no age question, so a body that carries
+ * an age field, or the copied giveaway box, is refused.
+ */
+const ageFields = ['age_policy', 'giveaway_opt_in'] as const;
 
 function validateBody(formData: FormData): ValidBody | null {
   const body = signupBody.safeParse({
     email: formData.get('email'),
     marketingOptInVersion: formData.get('marketing_opt_in'),
-    formAgePolicy: formData.get('age_policy') ?? '18_plus',
-    giveawayOptIn: formData.get('giveaway_opt_in'),
   });
-  if (!body.success) return null;
-  return { ...body.data, giveawayOptIn: body.data.giveawayOptIn === 'yes' };
-}
-
-/**
- * Whether a body rendered under the current age policy carries only that
- * form's choices: a marketing version shown under the policy (retained
- * versions included), and the giveaway box only on the 13+ form.
- */
-function fitsAgePolicy(body: ValidBody, policy: AgePolicy): boolean {
-  const versions: readonly string[] = marketingOptInVersionsByAgePolicy[policy];
-  return (
-    (body.marketingOptInVersion === null ||
-      versions.includes(body.marketingOptInVersion)) &&
-    (!body.giveawayOptIn || policy === '13_plus')
-  );
+  return body.success ? body.data : null;
 }
 
 export function createSignupRoute(
@@ -410,6 +380,10 @@ export function createSignupRoute(
       const existing = existingSignup(
         await dependencies.findMember(session.steamId64),
       );
+      if (existing?.kind === 'session_required')
+        return rejected('session_required');
+      if (ageFields.some((field) => formData.has(field)))
+        return rejected('invalid_input');
       if (existing !== null) return accepted(existing);
     } catch (error) {
       return dependencyRejection(error);
@@ -421,30 +395,6 @@ export function createSignupRoute(
       return rejected('invalid_input');
     }
 
-    // 4. E11.8-06 (D-083): a form rendered under the other age policy, in
-    // either direction, never joins. The visitor loads the current form and
-    // its age statement and boxes. Nothing has touched the subscriber yet, so
-    // the answer is the same whatever the address.
-    let agePolicy: AgePolicy;
-    try {
-      agePolicy = (await dependencies.currentAgePolicy?.()) ?? '18_plus';
-    } catch (error) {
-      return dependencyRejection(error);
-    }
-    if (body.formAgePolicy !== agePolicy) {
-      return {
-        response: emailStepAnswer(
-          request,
-          jsonResponse(signupErrorCatalogue.invalid_input, {
-            error: { code: 'invalid_input', message: signupCopy.formChanged },
-          }),
-          'invalid_input',
-        ),
-      };
-    }
-    if (!fitsAgePolicy(body, agePolicy)) {
-      return rejected('invalid_input');
-    }
     let outcome: SignupOutcome;
     try {
       outcome = await dependencies.signup({
@@ -452,8 +402,6 @@ export function createSignupRoute(
         email: body.email,
         marketingOptInVersion: body.marketingOptInVersion,
         signupIpPrefixHash: prefixHash,
-        agePolicy,
-        giveawayOptIn: body.giveawayOptIn,
         verificationUrl: (token) => {
           const verificationUrl = new URL('/verify', request.url);
           verificationUrl.searchParams.set('token', token);
@@ -498,7 +446,6 @@ function defaultDependencies(): SignupRouteDependencies {
   const analytics = createAnalyticsService();
   return {
     isSignupEnabled: () => getFlagService().isEnabled('signup.enabled'),
-    currentAgePolicy: () => currentAgePolicy(getFlagService()),
     // Server-side verification lives in the turnstile module, the only consumer
     // of the secret. The raw client address is not forwarded to the provider —
     // it stays in the truncate-then-hash rate-limit path (standing rule 9).

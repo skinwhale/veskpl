@@ -53,11 +53,9 @@ const referralOff = { key: 'referral.enabled', enabled: false };
 // Referral's code default is off (E4-05); the referral variants seed it on.
 const referralOn = { key: 'referral.enabled', enabled: true };
 const leaderboardOff = { key: 'leaderboard.public', enabled: false };
-const age13On = { key: 'waitlist.age_13', enabled: true };
 
-// Keep the original Switches.dc.html scenarios and check both opt-in settings
-// through the real route. F is a rollback: waitlist.age_13 stays off and the
-// changed current rules still require the box.
+// Keep the original Switches.dc.html scenarios through the real route. F
+// renders a changed published rules revision.
 const variants = {
   A: {
     referral: true,
@@ -99,18 +97,6 @@ const variants = {
     referral: false,
     flags: [referralOff],
     rows: [],
-    leaderboard: true,
-  },
-  H: {
-    referral: true,
-    flags: [giveawayOn, age13On, referralOn],
-    rows: ['giveaway'],
-    leaderboard: true,
-  },
-  I: {
-    referral: false,
-    flags: [giveawayOn, age13On, referralOff],
-    rows: ['giveaway'],
     leaderboard: true,
   },
 };
@@ -169,20 +155,8 @@ async function buildChangedFixture(rulesArticle) {
     .replace('€300', '€350')
     .replace('€1,500', '€1,400')
     .replace('1 September 2027', '2 September 2027')
-    .replace('prizeCount: 4', 'prizeCount: 4\nentryRequiresGiveawayBox: true')
     .replace(/sha256: '[a-f0-9]{64}'/u, `sha256: '${revisedHash}'`);
   await writeFile(join(root, rulesPath), rules);
-
-  const agePath = join(root, 'src/server/giveaway/age-policy.ts');
-  const settings = await readFile(agePath, 'utf8');
-  await writeFile(
-    agePath,
-    replaceOnce(
-      settings,
-      'referralEntryWithoutGiveawayBox: false,',
-      'referralEntryWithoutGiveawayBox: true,',
-    ),
-  );
 
   await execFileAsync(join(projectRoot, 'node_modules/.bin/astro'), ['build'], {
     cwd: root,
@@ -422,26 +396,12 @@ test('all flag variants show their ordered rows and leaderboard link, and no sup
 });
 
 test('visible giveaway variants present the active entry policy and the common disclosures', async () => {
-  const retainedOwn =
-    'Members who joined under the 13+ policy also need a giveaway opt-in.';
-  const retainedFriend =
-    'Friends who joined under the 13+ policy need a giveaway opt-in by confirmation.';
-  const required =
-    'Get 1 more per friend who verifies and has opted in by confirmation.';
-  const optional =
-    "Get 1 more per friend who verifies. Your friend's opt-in is optional.";
-  const ownBox = 'Verify and tick the separate giveaway box to get 1 entry.';
-  for (const [name, entry, ownCondition, bonus] of [
-    [
-      'A',
-      '1 entry when you verify, 1 more for each friend who verifies.',
-      retainedOwn,
-      retainedFriend,
-    ],
-    ['C', '1 entry when you verify.', retainedOwn, null],
-    ['F', ownBox, null, optional],
-    ['H', ownBox, null, required],
-    ['I', ownBox, null, null],
+  const withReferrals =
+    '1 entry when you verify, 1 more for each friend who verifies.';
+  for (const [name, entry] of [
+    ['A', withReferrals],
+    ['C', '1 entry when you verify.'],
+    ['F', withReferrals],
   ]) {
     const { context, page } = await openVariant(name, { width: 390 });
     try {
@@ -450,15 +410,14 @@ test('visible giveaway variants present the active entry policy and the common d
         await row.locator('[data-giveaway-entry]').innerText(),
         entry,
       );
-      assert.deepEqual(
+      // E2-05: no age or opt-in condition is stated.
+      assert.equal(
         await row
-          .locator('[data-giveaway-own-entry-condition]')
-          .allInnerTexts(),
-        ownCondition ? [ownCondition] : [],
-      );
-      assert.deepEqual(
-        await row.locator('[data-giveaway-referral-entry]').allInnerTexts(),
-        bonus ? [bonus] : [],
+          .locator(
+            '[data-giveaway-own-entry-condition], [data-giveaway-referral-entry]',
+          )
+          .count(),
+        0,
       );
       assert.equal(
         await row.getByText('No purchase necessary · 18 and over').isVisible(),
