@@ -17,38 +17,55 @@ const examples = [
   <Fragment slot="heading">
     <h2 id="trading-title">{trading.heading}</h2>
   </Fragment>
-  <ol class="trading__steps" role="list">
-    {
-      trading.steps.map((step, index) => (
-        <li class="trading__step" data-trade-step={step.key}>
-          <span class="trading__badge" aria-hidden="true">
-            {index + 1}
-          </span>
-          <div class="trading__text">
-            <h3>{step.title}</h3>
-            {'line' in step && <p>{step.line}</p>}
-          </div>
-        </li>
-      ))
-    }
-  </ol>
-  <ul class="trading__examples" role="list" aria-label={trading.examples.label}>
-    {
-      examples.map((example) => (
-        <li
-          class:list={['trading__example', `trading__example--${example.key}`]}
-          data-trade-example={example.key}
-        >
-          {example.text}
-        </li>
-      ))
-    }
-  </ul>
+  <div class="trading__body">
+    <ol class="trading__steps" role="list">
+      {
+        trading.steps.map((step, index) => (
+          <li class="trading__step" data-trade-step={step.key}>
+            <span class="trading__badge" aria-hidden="true">
+              {index + 1}
+            </span>
+            <div class="trading__text">
+              <h3>{step.title}</h3>
+              {'line' in step && <p>{step.line}</p>}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+    <ul
+      class="trading__examples"
+      role="list"
+      aria-label={trading.examples.label}
+    >
+      {
+        examples.map((example) => (
+          <li
+            class:list={[
+              'trading__example',
+              `trading__example--${example.key}`,
+            ]}
+            data-trade-example={example.key}
+          >
+            {example.text}
+          </li>
+        ))
+      }
+    </ul>
+  </div>
 </Section>
 
 <style>
   .trading {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
     padding-block-end: var(--section-gap);
+  }
+  .trading__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
   }
   .trading__steps {
     display: grid;
@@ -99,7 +116,8 @@ const examples = [
   .trading__examples {
     display: grid;
     gap: var(--space-1);
-    margin: var(--space-4) var(--space-0) var(--space-0);
+    align-content: start;
+    margin: var(--space-0);
     padding: var(--space-0);
     list-style: none;
   }
