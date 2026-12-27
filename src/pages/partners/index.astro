@@ -1,13 +1,81 @@
 ---
+import Accordion from '../../components/accordion.astro';
+import Button from '../../components/button.astro';
+import Card from '../../components/card.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DocumentPage from '../../layouts/document-page.astro';
+import { landingCopy } from '../../copy/landing.ts';
+import { partnersCopy } from '../../copy/partners.ts';
 import { partnerProgrammeContent } from '../../server/partner/programme-content.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
 
 const programme = partnerProgrammeContent;
 
 // E11.7-05: the public partner programme page. Its prose is the content file
-// `src/content/partner-programme.json`; the apply card sits beside it. Like
-// the trust pages it ships no client JavaScript beyond the page-view emitter.
+// `src/content/partner-programme.json` (the terms summary); the apply card
+// sits beside it. E5-15 (design spec §5) adds the §4.10 cards through the
+// landing's own keys, without the section's "Partner program" heading, and
+// the "FAQ for partners" as native <details>, after the terms summary. The
+// page reads no flag (D-238 item 4): with `partners.enabled` off its buttons
+// lead to the paused application. Like the trust pages it ships no client
+// JavaScript beyond the page-view emitter, and no FAQ structured data.
+const { commissionBps, replyWithinDays } = getCampaignSettings().partners;
+const commission = new Intl.NumberFormat('en', {
+  style: 'percent',
+  maximumFractionDigits: 2,
+}).format(commissionBps / 10_000);
+
+const kinds = landingCopy.partners;
+const cards = [
+  {
+    key: 'creator',
+    title: kinds.creator.title,
+    lines: [kinds.creator.body(commission)],
+    action: kinds.creator.action,
+    href: kinds.creator.href,
+  },
+  {
+    key: 'vendor',
+    title: kinds.vendor.title,
+    lines: [kinds.vendor.body, kinds.vendor.tools],
+    action: kinds.vendor.action,
+    href: kinds.vendor.href,
+  },
+] as const;
+
+const faq = partnersCopy.faq;
+const questions = [
+  {
+    key: 'commission',
+    question: faq.commission.question,
+    answer: faq.commission.answer(commission),
+  },
+  {
+    key: 'referral',
+    question: faq.referral.question,
+    answer: faq.referral.answer,
+  },
+  {
+    key: 'review',
+    question: faq.review.question,
+    answer: faq.review.answer(replyWithinDays),
+  },
+  {
+    key: 'approval',
+    question: faq.approval.question,
+    answer: faq.approval.answer,
+  },
+  {
+    key: 'promotion',
+    question: faq.promotion.question,
+    answer: faq.promotion.answer,
+  },
+  {
+    key: 'payment',
+    question: faq.payment.question,
+    answer: faq.payment.answer,
+  },
+] as const;
 ---
 
 <BaseLayout title={programme.title} description={programme.description}>
@@ -25,5 +93,145 @@ const programme = partnerProgrammeContent;
         ))
       }
     </article>
+    <div class="partner-kinds" data-partner-kinds>
+      <p class="partner-kinds__line">{kinds.subline}</p>
+      <ul class="partner-kinds__grid" role="list">
+        {
+          cards.map((card) => (
+            <li data-partner-card={card.key}>
+              <Card class="partner-kinds__card">
+                <h2 class="partner-kinds__title">{card.title}</h2>
+                {card.lines.map((line) => (
+                  <p class="partner-kinds__body">{line}</p>
+                ))}
+                <Button
+                  href={card.href}
+                  variant="secondary"
+                  class="partner-kinds__action"
+                >
+                  {card.action}
+                </Button>
+              </Card>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <section
+      class="partner-faq"
+      aria-labelledby="partner-faq-title"
+      data-partner-faq
+    >
+      <h2 id="partner-faq-title" class="partner-faq__title">{faq.heading}</h2>
+      <div class="partner-faq__list">
+        {
+          questions.map((item) => (
+            <Accordion summary={item.question} data-partner-faq-item={item.key}>
+              {item.answer}
+            </Accordion>
+          ))
+        }
+      </div>
+    </section>
   </DocumentPage>
 </BaseLayout>
+
+<style>
+  /* The cards and the FAQ follow the prose on the document's own grid: one
+     column below 64rem, and from 64rem columns 1-6 beside the side card,
+     as the prose (document-page.astro). They sit outside the prose article
+     so its link and list styles never reach the buttons and cards. */
+  .partner-kinds,
+  .partner-faq {
+    grid-column: 1;
+    min-inline-size: 0;
+    max-inline-size: var(--measure);
+    margin-block-start: var(--space-6);
+  }
+
+  .partner-kinds__line {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+  }
+
+  .partner-kinds__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: var(--space-2) var(--space-0) var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+
+  .partner-kinds__grid > li {
+    display: flex;
+  }
+
+  .partner-kinds :global(.partner-kinds__card) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .partner-kinds__title {
+    margin: var(--space-0);
+    color: var(--bone-50);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    text-wrap: balance;
+  }
+
+  .partner-kinds__body {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+
+  /* The button sits on the card's last line, whatever the copy's length. */
+  .partner-kinds :global(.partner-kinds__action) {
+    align-self: flex-start;
+    margin-block-start: auto;
+  }
+
+  .partner-faq__title {
+    margin: var(--space-0);
+    color: var(--bone-50);
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  .partner-faq__list {
+    margin-block-start: var(--space-1-5);
+  }
+
+  /* Two cards share a row from 48rem, while the column is the full width;
+     beside the side card from 64rem they stack again (design spec §3.3). */
+  @media (min-width: 48rem) {
+    .partner-kinds__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .partner-kinds,
+    .partner-faq {
+      grid-column: 1 / span 6;
+      margin-block-start: var(--space-8);
+    }
+
+    .partner-kinds__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
