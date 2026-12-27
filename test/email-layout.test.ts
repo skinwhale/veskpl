@@ -37,7 +37,6 @@ const preheaders: Readonly<Record<string, string>> = {
   partner_application_received: partnersCopy.email.received.preheader,
   partner_approved: partnersCopy.email.approved.preheader,
   partner_rejected: partnersCopy.email.rejected.preheader,
-  partner_dashboard_link: partnerDashboardCopy.mail.preheader,
   partner_welcome: partnerDashboardCopy.welcome.preheader,
   partner_first_signup: partnersCopy.email.firstSignup.preheader,
   partner_invite: partnersCopy.email.invite.preheader,
@@ -64,12 +63,10 @@ const mainActions: Readonly<Record<string, string>> = {
   partner_application_received: '/partners',
   partner_approved: '/partners',
   partner_rejected: '/me',
-  partner_dashboard_link: '/partners/dashboard',
   partner_welcome: '/partners/dashboard',
-  partner_first_signup: '/partners/apply',
+  partner_first_signup: '/partners/dashboard',
   partner_invite: '/partners/apply',
-  // The digest's button is the dashboard replacement request.
-  partner_digest: '/partners/apply',
+  partner_digest: '/partners/dashboard',
   weekly_campaign_update: '/me',
   launch_announcement: new URL(previewMarketplaceUrl()).pathname,
 };
@@ -379,11 +376,10 @@ test('E11.5-11 every template carries its hidden preheader from the copy layer',
     emailCopy.verify.firstLine,
   );
   // E11.7-05 added the partner application's two emails, and E11.7-06 the
-  // "approved" and "rejected" emails. E11.7-09 adds dashboard recovery, and
-  // E11.7-11 the partner welcome. E11.7-12 adds the first-signup email and
+  // "approved" and "rejected" emails. E11.7-11 adds the partner welcome. E11.7-12 adds the first-signup email and
   // the auto-invite. E11.7-15 adds E11.7-13's digest, which the previews
   // had left out. E7-04 adds the launch announcement.
-  assert.equal(new Set(Object.values(preheaders)).size, 18);
+  assert.equal(new Set(Object.values(preheaders)).size, 17);
 });
 
 test('E11.5-11 the layout is at most 600px wide and its one button is at least 44px tall', () => {

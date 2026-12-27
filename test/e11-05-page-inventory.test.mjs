@@ -195,7 +195,7 @@ async function withDatabase(run) {
   }
 }
 
-async function seedEmailLinkedPages(database) {
+async function seedEmailLinkedPages(database, applicationUrl) {
   const verifiedId = randomUUID();
   const pendingId = randomUUID();
   await database.query(
@@ -302,9 +302,9 @@ async function seedEmailLinkedPages(database) {
   const dashboard = await seedPartnerDashboard(
     database,
     verifiedId,
-    emailTokenSecret,
+    applicationUrl,
   );
-  return { ...tokens, awardId, dashboard: dashboard.token };
+  return { ...tokens, awardId, dashboard: dashboard.session };
 }
 
 async function withServer(databaseUrl, run, cwd = undefined) {
@@ -617,7 +617,7 @@ async function crawl(
     const query = pageUrl.searchParams;
     if (pathname === '/partners/dashboard') {
       const headers = await response.allHeaders();
-      assert.equal(headers['referrer-policy'], 'no-referrer', path);
+      assert.equal(headers['referrer-policy'], 'same-origin', path);
       assert.equal(headers['cache-control'], 'private, no-store', path);
       assert.equal(headers['x-robots-tag'], 'noindex', path);
       assert.equal(headers['set-cookie'], undefined, path);
@@ -631,32 +631,19 @@ async function crawl(
           })),
         );
       assert.equal(scripts.length, 0, `${path} must ship no executable script`);
-      const authenticated = query.has('t') && query.get('t') !== 'invalid';
+      const authenticated = sessionCookie !== undefined;
       assert.equal(
         await page.locator('input[name="settings_token"]').count(),
         authenticated ? 1 : 0,
       );
-      assert.equal(
-        await page
-          .locator('a[href="/partners/apply?operation=dashboard-recovery"]')
-          .count(),
-        1,
-      );
-    }
-    if (
-      pathname === '/partners/apply' &&
-      query.get('operation') === 'dashboard-recovery'
-    ) {
-      const form = page.locator('form:has(.cf-turnstile)');
-      assert.equal(await form.locator('input[type="email"]').count(), 1);
-      assert.equal(
-        await form
-          .locator(
-            'input[name="settings_token"], input[name="token"], input[name="t"]',
-          )
-          .count(),
-        0,
-      );
+      if (!authenticated) {
+        assert.equal(
+          await page
+            .locator('main form[action="/auth/steam/start"][method="post"]')
+            .count(),
+          1,
+        );
+      }
     }
     if (pathname === '/dsr' && query.has('t')) {
       assert.ok(
@@ -823,7 +810,7 @@ test(
     const remote = await startBrowser();
     try {
       await withDatabase(async (database, databaseUrl) => {
-        const tokens = await seedEmailLinkedPages(database);
+        const tokens = await seedEmailLinkedPages(database, databaseUrl);
         const session = await seedMemberSession(databaseUrl);
         const appDatabase = createPool(databaseUrl);
         let joinSession;
@@ -832,7 +819,7 @@ test(
           joinSession = await seedSteamSession(appDatabase, member.steam_id64);
           await database.query(
             `INSERT INTO campaign_flag (key, enabled, updated_by)
-             VALUES ('signup.enabled', true, 'privacy-audit')
+             VALUES ('signup.enabled', true, 'privacy-audit'), ('partners.enabled', true, 'privacy-audit')
              ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled`,
           );
         } finally {
@@ -850,9 +837,7 @@ test(
           '/dsr?operation=delete',
           '/dsr?operation=delete&t=invalid',
           '/partners/apply?token=invalid',
-          '/partners/apply?operation=dashboard-recovery',
-          '/partners/dashboard?t=invalid',
-          `/partners/dashboard?t=${encodeURIComponent(tokens.dashboard)}`,
+          '/partners/signup',
         ];
         assert.ok(inventory.routes.includes('/404'));
         assert.ok(inventory.routes.includes('/500'));
@@ -892,6 +877,39 @@ test(
           await crawl(remote.browser, origin, '/me', undefined, {
             sessionCookie: session.cookie,
           });
+          await crawl(
+            remote.browser,
+            origin,
+            '/partners/dashboard',
+            undefined,
+            {
+              sessionCookie: tokens.dashboard.cookie,
+            },
+          );
+          const native = await remote.browser.newPage({
+            javaScriptEnabled: false,
+          });
+          try {
+            const local = new URL(origin);
+            local.hostname = 'host.docker.internal';
+            await native.route('https://steamcommunity.com/**', (route) =>
+              route.abort(),
+            );
+            await native.goto(new URL('/partners/dashboard', local).href);
+            const form = native.locator(
+              'main form[action="/auth/steam/start"][method="post"]',
+            );
+            assert.equal(await form.count(), 1);
+            const submitted = native.waitForResponse(
+              (result) =>
+                new URL(result.url()).pathname === '/auth/steam/start' &&
+                result.request().method() === 'POST',
+            );
+            await form.locator('button[type="submit"]').press('Enter');
+            assert.notEqual((await submitted).status(), 403);
+          } finally {
+            await native.close();
+          }
           assert.equal(observations.length, paths.length);
         });
         await withServer(unreachableDatabaseUrl, async (origin) => {

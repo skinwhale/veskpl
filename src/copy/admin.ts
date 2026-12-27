@@ -34,12 +34,17 @@ export const adminCopy = {
     signedBeforeSent: 'A contract cannot be signed before it was sent.',
     status:
       'A status is one of applied, approved, contract_sent, active, paused, terminated or rejected.',
-    type: 'A type is one of standard or creator.',
+    type: 'Choose creator, community or vendor.',
+    code: 'This partner command requires a valid code and an eligible application.',
+    legacyApplication:
+      'This application must be submitted again using the current form.',
     notes: 'Notes are 1 to 2,000 characters, with no email or IP address.',
   },
   partnerListInvalid:
     'Filter by status, type, since (YYYY-MM-DD), stale=true or after, each at most once.',
   partnerBodyInvalid: 'The request body does not match this partner command.',
+  partnerSignupLinkUnavailable:
+    'A sign-up link requires an eligible partner without a linked Steam account.',
   partnerNotFound: 'No partner application exists with that id.',
   partnerPurged:
     'That application’s personal data has been purged, so it cannot change.',

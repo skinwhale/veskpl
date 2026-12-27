@@ -1,0 +1,61 @@
+---
+import Button from '../../components/button.astro';
+import { partnersCopy } from '../../copy/partners.ts';
+import { VERIFY_EXACT_URL } from '../../copy/security.ts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import TaskCard from '../../layouts/task-card.astro';
+import { getFlagService } from '../../server/flags/app-service.ts';
+import { findPartnerSignupLink } from '../../server/partner/signup-link.ts';
+import { getSessionDatabase } from '../../server/session/runtime.ts';
+import { getSteamSignIn, steamRedirect } from '../../server/steam/index.ts';
+
+const copy = partnersCopy.signup;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+
+const tokens = Astro.url.searchParams.getAll('t');
+const token = tokens.length === 1 ? (tokens[0] ?? '') : '';
+
+if (Astro.request.method === 'POST') {
+  const redirect = steamRedirect(await getSteamSignIn().start(Astro, token));
+  redirect.headers.set('X-Robots-Tag', 'noindex');
+  return redirect;
+}
+
+const enabled = await getFlagService()
+  .isEnabled('partners.enabled')
+  .catch(() => false);
+const link =
+  enabled && token !== ''
+    ? await findPartnerSignupLink(
+        getSessionDatabase(),
+        token,
+        new Date(),
+      ).catch(() => null)
+    : null;
+---
+
+<BaseLayout title={copy.title} description={copy.description}>
+  <meta slot="head" name="robots" content="noindex" />
+  <TaskCard
+    heading={link === null ? copy.invalidHeading : copy.heading}
+    line={link === null ? copy.invalidLine : copy.line}
+    icon="link"
+    state={link === null ? 'invalid' : 'link'}
+    redesign
+  >
+    <!-- The browser posts its current URL. The response never echoes the query. -->
+    {
+      link !== null && (
+        <form class="task-card__form" method="post">
+          <p>{copy.limitedAccount}</p>
+          <div class="task-card__actions">
+            <Button type="submit">{copy.signIn}</Button>
+            <p>{VERIFY_EXACT_URL}</p>
+          </div>
+        </form>
+      )
+    }
+  </TaskCard>
+</BaseLayout>

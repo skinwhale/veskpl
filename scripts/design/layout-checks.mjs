@@ -31,6 +31,7 @@ export const enforcedPages = Object.freeze([
   '/partners',
   '/partners/apply',
   '/partners/dashboard',
+  '/partners/signup',
   '/404',
   '/500',
 ]);

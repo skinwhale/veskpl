@@ -182,7 +182,11 @@ async function assertMeWithoutMember() {
 }
 
 test('every signup placement states the 18+ age of the giveaway alone, with no giveaway box and no age field', async () => {
-  await setFlags({ 'giveaway.open': true, 'signup.enabled': true });
+  await setFlags({
+    'giveaway.open': true,
+    'signup.enabled': true,
+    'partners.enabled': true,
+  });
   for (const path of signupPlacements) {
     const html = await page(path, server, landingSession.cookie);
     const lines = ageLines(html);
@@ -209,15 +213,10 @@ test('every signup placement states the 18+ age of the giveaway alone, with no g
     );
     assert.doesNotMatch(decode(html), /16 or over/u);
   }
-  // D-050 unchanged: confirming joins the waitlist and enters the giveaway.
   const applyHtml = await page('/partners/apply');
   const apply = membership(applyHtml);
-  assert.ok(
-    apply.startsWith(
-      `${partnersCopy.apply.membership.waitlistAndGiveaway} ${partnersCopy.apply.freeEntryDisclosure}`,
-    ),
-    apply,
-  );
+  assert.equal(apply, partnersCopy.apply.membership);
+  assert.doesNotMatch(apply, /waitlist|giveaway/iu);
   assert.doesNotMatch(applyHtml, /name="age_confirmed"/u);
 });
 
@@ -226,7 +225,7 @@ test(
   assertMeWithoutMember,
 );
 
-test('partner and ambassador application copy offers only a waitlist join before the giveaway entry period', async () => {
+test('the partner application explains contact and review before the giveaway entry period', async () => {
   const clock = `data:text/javascript,${encodeURIComponent(`
     import { mock } from 'node:test';
     mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-26T23:59:59.999Z') });
@@ -243,7 +242,8 @@ test('partner and ambassador application copy offers only a waitlist join before
   });
   try {
     const html = await page('/partners/apply', beforeEntries);
-    assert.equal(membership(html), partnersCopy.apply.membership.waitlist);
+    assert.equal(membership(html), partnersCopy.apply.membership);
+    assert.doesNotMatch(membership(html), /waitlist|giveaway/iu);
     assert.doesNotMatch(html, /name="age_confirmed"/u);
   } finally {
     await beforeEntries.stop();

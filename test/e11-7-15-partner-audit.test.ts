@@ -18,12 +18,6 @@ import { promisify } from 'node:util';
 import { emailPreviewRenderers } from '../scripts/design/email-previews.ts';
 import { siteOrigin } from '../src/server/seo.ts';
 import {
-  partnerDigestTemplate,
-  partnerFirstSignupTemplate,
-  partnerWelcomeTemplate,
-} from '../src/server/partner/config.ts';
-
-import {
   copyIssues,
   sentenceCaseIssues,
 } from './helpers/partner-copy-audit.mjs';
@@ -139,14 +133,7 @@ test('every new and changed email renders from the seeded programme through the 
     });
   assert.deepEqual(
     [...new Set(dispatchRendered.map(({ row }) => row.template))].sort(),
-    auditedTemplates
-      .filter(
-        (template) =>
-          template !== partnerDigestTemplate &&
-          template !== partnerWelcomeTemplate &&
-          template !== partnerFirstSignupTemplate,
-      )
-      .sort(),
+    [...auditedTemplates].sort(),
   );
   // Each audited template is on the review sheet's preview set too.
   const previews = emailPreviewRenderers('https://valstara.com');

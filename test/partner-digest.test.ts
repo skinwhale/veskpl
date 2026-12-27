@@ -58,6 +58,7 @@ import { createVerificationService } from '../src/server/verification/service.ts
 import {
   createPartnerFixture,
   insertPartner as insertPartnerRow,
+  linkVerifiedPartner,
   insertReferral as insertReferralRow,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
@@ -234,11 +235,19 @@ async function insertPartner(
   fixture: PartnerFixture,
   options: Parameters<typeof insertPartnerRow>[1],
 ) {
-  const member = await submitMemberEmail(fixture.app, membershipInstant);
-  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
-  if (options?.marketing) {
-    // The fixture starts with existing consent so the audit can isolate
-    // the digest's unsubscribe event.
+  const partner = await insertPartnerRow(fixture, options);
+  if (
+    partner.code === null ||
+    !['active', 'paused', 'terminated'].includes(options?.status ?? 'applied')
+  )
+    return partner;
+  const member = await linkVerifiedPartner(
+    fixture,
+    partner.id,
+    membershipInstant,
+  );
+  if (options?.marketing === true) {
+    // Seed consent independently so the opt-out assertions can isolate the optional programme setting.
     await fixture.owner.execute({
       text: `UPDATE subscriber SET marketing_consent_at = $2,
         marketing_consent_version = 'v1', marketing_consent_source = 'signup'
@@ -246,11 +255,7 @@ async function insertPartner(
       values: [member.id, membershipInstant],
     });
   }
-  return insertPartnerRow(fixture, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
+  return { ...partner, subscriberId: member.id, email: member.email };
 }
 
 async function insertReferral(
@@ -1079,12 +1084,8 @@ test('the rendered digest reports the closed period from confirmed people only a
       message.text,
       /Your partner leaderboard rank: 2 \(as of May 1, 2028, 09:00 AM UTC\)/u,
     );
-    // It links the replacement request and /me, and issues no dashboard link.
-    assert.ok(
-      message.text.includes(
-        `${origin}/partners/apply?operation=dashboard-recovery`,
-      ),
-    );
+    // The dashboard uses Steam sign-in, and /me keeps its own link.
+    assert.ok(message.text.includes(`${origin}/partners/dashboard`));
     assert.match(message.text, /https:\/\/valstara\.com\/me\?t=/u);
     assert.doesNotMatch(`${message.text}${html}`, /partners\/dashboard\?t=/u);
     // No referred person appears, by address or by name.

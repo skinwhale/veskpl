@@ -1,8 +1,25 @@
 // E11.7-06: a migrated scratch database and partner rows in any lifecycle
 // status, shared by the partner review, export and command-line tests. This
 // module only exports helpers; run on its own it does nothing.
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { createCampaignFlagRepository } from '../../src/server/db/campaign-flags.ts';
+import { createDsrRepository } from '../../src/server/db/dsr.ts';
+import { createPartnerRepository } from '../../src/server/db/partner.ts';
+import { createPartnerConfirmationService } from '../../src/server/partner/confirm.ts';
+import { createPartnerReviewService } from '../../src/server/partner/review.ts';
+import { createSubscriberRepository } from '../../src/server/db/subscriber.ts';
+import { withTransaction } from '../../src/server/db/transaction.ts';
+import { activatePartnerCode } from '../../src/server/partner/activation.ts';
+import {
+  emptyPartnerApplicationValues,
+  parsePartnerApplication,
+} from '../../src/server/partner/fields.ts';
+import {
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './steam-member-fixture.ts';
 import { runMigrations } from '../../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../../src/server/db/pool.ts';
 import type { PartnerStatus } from '../../src/server/db/partner-review.ts';
@@ -53,6 +70,18 @@ export function partnerErasure(
       form.set('token', token);
       return () => execute('delete', form, `test-${id}`);
     },
+    async mailboxConfirmation(email: string) {
+      const [subject, coSubject] = await createDsrRepository(
+        fixture.app,
+      ).resolveMailbox(email);
+      assert.ok(subject);
+      const { token } = await createVerificationService(fixture.app, {
+        clock,
+      }).issue(subject.id, 'dsr_delete', coSubject?.id);
+      const form = new FormData();
+      form.set('token', token);
+      return () => execute('delete', form, `test-${subject.id}`);
+    },
     fulfil: erasure.run,
   };
 }
@@ -81,6 +110,11 @@ export async function createPartnerFixture(
     ...(directory === undefined ? {} : { directory }),
   });
   const app = createPool(appUrl.toString());
+  await createCampaignFlagRepository(app).set(
+    'partners.enabled',
+    true,
+    'test:partners',
+  );
   return {
     owner,
     app,
@@ -141,6 +175,7 @@ export interface InsertedPartner {
   readonly subscriberId: string;
   readonly email: string;
   readonly code: string | null;
+  readonly requestedCode: string;
 }
 
 /**
@@ -164,6 +199,7 @@ export async function insertPartner(
     readonly subscriberId?: string;
     /** For fixtures migrated to a schema before 0090. */
     readonly legacyAgeColumn?: true;
+    readonly legacyBeforeSteamLink?: true;
   } = {},
 ): Promise<InsertedPartner> {
   const status = options.status ?? 'applied';
@@ -175,6 +211,7 @@ export async function insertPartner(
           ...(options.marketing === undefined
             ? {}
             : { marketing: options.marketing }),
+          ...(status === 'unconfirmed' ? { status: 'pending' } : {}),
         })
       : { id: options.subscriberId, email: options.email ?? '' };
   const id = randomUUID();
@@ -187,8 +224,9 @@ export async function insertPartner(
   );
   const signed = ['active', 'paused', 'terminated'].includes(status);
   const partnerType = options.partnerType ?? 'creator';
-  await fixture.owner.execute({
-    text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
+  if (options.legacyAgeColumn || options.legacyBeforeSteamLink)
+    await fixture.owner.execute({
+      text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
         submitted_at, applied_at, full_name, country_of_residence,
         partner_type, channels, handles, audience_size, promotion_plan,
         requested_code, ${options.legacyAgeColumn ? 'age_confirmed, ' : ''}programme_terms_agreed,
@@ -200,19 +238,44 @@ export async function insertPartner(
         CASE WHEN $9::boolean THEN $4::timestamptz END,
         CASE WHEN $10::boolean THEN ($4 AT TIME ZONE 'UTC')::date END,
         CASE WHEN $10::boolean THEN 'v1' END)`,
-    values: [
-      id,
-      member.id,
-      status,
-      at,
-      options.appliedAt ?? at,
-      options.fullName ?? `Partner ${suffix}`,
-      partnerType,
-      requestedCode,
-      sent,
-      signed,
-    ],
-  });
+      values: [
+        id,
+        member.id,
+        status,
+        at,
+        options.appliedAt ?? at,
+        options.fullName ?? `Partner ${suffix}`,
+        partnerType,
+        requestedCode,
+        sent,
+        signed,
+      ],
+    });
+  else
+    await fixture.owner.execute({
+      text: `INSERT INTO partner (
+        id, subscriber_id, status, status_changed_at, submitted_at, applied_at, partner_type,
+        social_handles, promotion_platforms, follower_range, contact_method, no_gambling,
+        contract_sent_at, contract_signed_at, contract_version
+      )
+      VALUES ($1, $2, $3, $4, $4, CASE WHEN $3 = 'unconfirmed' THEN NULL ELSE $5::timestamptz END,
+        $6, '{"tiktok":"@handle"}', ARRAY['tiktok'], '5000_19999', 'email', true,
+        CASE WHEN $7::boolean THEN $4::timestamptz END,
+        CASE WHEN $8::boolean THEN ($4 AT TIME ZONE 'UTC')::date END,
+        CASE WHEN $8::boolean THEN 'v1' END)`,
+      values: [
+        id,
+        member.id,
+        status,
+        at,
+        options.appliedAt ?? at,
+        ['unconfirmed', 'applied', 'rejected'].includes(status)
+          ? null
+          : partnerType,
+        sent,
+        signed,
+      ],
+    });
   let code: string | null = null;
   const registered =
     options.code !== undefined
@@ -234,7 +297,13 @@ export async function insertPartner(
     });
     code = registered;
   }
-  return { id, subscriberId: member.id, email: member.email, code };
+  return {
+    id,
+    subscriberId: member.id,
+    email: member.email,
+    code,
+    requestedCode,
+  };
 }
 
 /** A referred member with an edge from `referrerId`. */
@@ -283,4 +352,94 @@ export async function insertReferral(
     ],
   });
   return { referredId: member.id, email: member.email, edgeId };
+}
+
+export function testEmailApplication(email: string) {
+  const parsed = parsePartnerApplication({
+    ...emptyPartnerApplicationValues,
+    handle_tiktok: '@fixture',
+    promotion_platforms: ['tiktok'],
+    follower_range: '5000_19999',
+    contact_method: 'email',
+    email_address: email,
+    no_gambling: true,
+  });
+  assert.ok(parsed.ok);
+  return parsed.fields;
+}
+
+/** The contact stays independent. Test members confirm through the e-mail step. */
+export async function linkVerifiedPartner(
+  fixture: PartnerFixture,
+  partnerId: string,
+  at = new Date('2026-11-02T10:00:00.000Z'),
+  fields: Parameters<typeof submitMemberEmail>[2] = {},
+) {
+  const member = await submitMemberEmail(fixture.app, at, fields);
+  await verifyFixtureMember(fixture.app, at, member.token);
+  await bindVerifiedPartner(fixture, partnerId, member);
+  return member;
+}
+
+export async function bindVerifiedPartner(
+  fixture: PartnerFixture,
+  partnerId: string,
+  member: { id: string; steamId64: string },
+) {
+  await withTransaction(fixture.app, async (connection) => {
+    const subject = await createSubscriberRepository(
+      connection,
+    ).findSteamMember(member.steamId64, true);
+    assert.ok(subject);
+    // The lifecycle tests use a fixture link without issuing an admin URL.
+    assert.equal(
+      await fixture.owner.execute({
+        text: 'UPDATE partner SET steam_id64 = $2 WHERE id = $1 AND steam_id64 IS NULL',
+        values: [partnerId, member.steamId64],
+      }),
+      1,
+    );
+    await activatePartnerCode(connection, partnerId, member.id);
+  });
+}
+
+/** Confirm the independent e-mail application before making it a contracted fixture. */
+export async function insertConfirmedPartner(
+  fixture: PartnerFixture,
+  email: string,
+  at: Date,
+) {
+  const contact = await insertMember(fixture, { email, status: 'pending', at });
+  const clock = () => at;
+  const issued = await createVerificationService(fixture.app, { clock }).issue(
+    contact.id,
+    'partner_application',
+  );
+  const id = randomUUID();
+  await createPartnerRepository(fixture.app).insertApplication({
+    id,
+    subscriberId: contact.id,
+    createdSubscriber: true,
+    confirmationTokenId: issued.id,
+    submittedAt: at,
+    fields: testEmailApplication(email),
+  });
+  const confirm = createPartnerConfirmationService(fixture.app, {
+    clock,
+    isEnabled: async () => true,
+    consumeIpRateLimit: async () => 1,
+  });
+  assert.deepEqual(await confirm(issued.token, randomUUID()), {
+    kind: 'confirmed',
+  });
+  const review = createPartnerReviewService(fixture.app, clock);
+  const code = `P${id.slice(0, 8).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`;
+  await review.approve(id, code, 'creator', 'test:partners');
+  await review.contractSent(id, 'test:partners');
+  await review.contractSigned(
+    id,
+    { date: at.toISOString().slice(0, 10), version: 'v1' },
+    'test:partners',
+  );
+  return { id, subscriberId: contact.id, email, code };
 }

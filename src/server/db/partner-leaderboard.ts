@@ -47,7 +47,7 @@ export function createPartnerLeaderboardRepository(db: DatabaseConnection) {
       await db.execute({
         text: `DECLARE ${rankingCursor} NO SCROLL CURSOR FOR
           SELECT p.id AS partner_id, totals.confirmed_signups
-          FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
           CROSS JOIN LATERAL (
             SELECT count(*)::int AS confirmed_signups
             FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
@@ -93,7 +93,7 @@ export function createPartnerLeaderboardRepository(db: DatabaseConnection) {
         text: `SELECT snap.as_of, (
           SELECT ranked.rank FROM partner_leaderboard_rank ranked
           JOIN partner p ON p.id = ranked.partner_id
-          JOIN subscriber s ON s.id = p.subscriber_id
+          JOIN subscriber s ON s.steam_id64 = p.steam_id64
           WHERE ranked.partner_id = $1 AND ${eligible}
         ) AS rank
         FROM partner_leaderboard_snapshot snap WHERE snap.singleton AND snap.as_of IS NOT NULL`,
@@ -114,7 +114,7 @@ export function createPartnerLeaderboardRepository(db: DatabaseConnection) {
               SELECT * FROM partner_leaderboard_rank WHERE partner_id = $1 AND rank > $2
             ) ranked
             JOIN partner p ON p.id = ranked.partner_id
-            JOIN subscriber s ON s.id = p.subscriber_id
+            JOIN subscriber s ON s.steam_id64 = p.steam_id64
             WHERE ${eligible}
           ) current_row
         ), '[]') AS rows

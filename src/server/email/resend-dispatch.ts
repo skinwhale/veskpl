@@ -86,10 +86,10 @@ export function createResendDispatcher(
                 config.emailBaseUrl,
                 transactionalDomain,
                 {
-                  welcomeCode: (tokenId) =>
+                  welcomeCode: (partnerId, subscriberId) =>
                     createPartnerWelcomeRepository(
                       database,
-                    ).codeForDashboardToken(tokenId),
+                    ).liveCodeForRecipient(partnerId, subscriberId),
                 },
               ),
               ...createTransactionalRenderers({

@@ -41,7 +41,7 @@ export function createPartnerAnnouncementRepository(db: DatabaseConnection) {
     async countDue(announcementId: string): Promise<number> {
       const row = await db.readOne<{ count: number }>({
         text: `SELECT count(*)::int AS count
-          FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
           WHERE ${partnerOptionalMailAudience} AND ${partnerOptionalMailUnsuppressed}
             AND ${notYetQueued}`,
         values: [keyPrefix(announcementId)],
@@ -66,8 +66,8 @@ export function createPartnerAnnouncementRepository(db: DatabaseConnection) {
       assertLimit(limit);
       return db.list<PartnerAnnouncementCandidate>(
         {
-          text: `SELECT p.id AS partner_id, p.subscriber_id
-            FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          text: `SELECT p.id AS partner_id, s.id AS subscriber_id
+            FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
             WHERE ${partnerOptionalMailAudience} AND ${partnerOptionalMailUnsuppressed}
               AND ${notYetQueued}
             ORDER BY p.id`,

@@ -13,15 +13,12 @@ import { testPool } from './helpers/pg-pool.ts';
 import { checkPageLayout } from '../scripts/design/layout-checks.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { createPartnerWelcomeRepository } from '../src/server/db/partner-welcome.ts';
+import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
 import { createPool } from '../src/server/db/pool.ts';
 import { createEmailService } from '../src/server/email/service.ts';
 import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
 import { createPartnerWelcomeJob } from '../src/server/partner/welcome.ts';
-import {
-  deriveEmailToken,
-  emailTokenSecret,
-  hashEmailToken,
-} from '../src/server/verification/token-derivation.ts';
+import { emailTokenSecret } from '../src/server/verification/token-derivation.ts';
 import {
   containerOwnerArguments,
   removeOrphanedContainers,
@@ -66,7 +63,7 @@ async function verifiedMember(email, at) {
   try {
     const member = await submitMemberEmail(pool, now, { email });
     await verifyFixtureMember(pool, now, member.token);
-    return member.id;
+    return member;
   } finally {
     await pool.close();
   }
@@ -77,30 +74,16 @@ async function seedPartner(
   status,
   { partnerType = 'creator', confirmed = 0 } = {},
 ) {
-  const partnerId = randomUUID();
-  const linkId = randomUUID();
   const email = `${code.toLowerCase()}@example.test`;
-  // E4-02 2026-12-24 item 114: the owner and every friend are Steam members
-  // who sent the e-mail step and verified it through the completion service
-  // (item 82's way in); the partner and referral rows follow for them.
-  const subscriberId = await verifiedMember(email, '2026-11-01T00:00:00Z');
-  await database.query(
-    `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
-      submitted_at, applied_at, full_name, country_of_residence, partner_type,
-      channels, handles, audience_size, promotion_plan, requested_code,
-      programme_terms_agreed, contract_sent_at, contract_signed_at,
-      contract_version)
-    VALUES ($1, $2, 'active', '2026-11-02Z', '2026-11-02Z', '2026-11-02Z',
-      'Dashboard Fixture', 'SE', $4, ARRAY['tiktok'], ARRAY['@fixture'],
-      'under_1k', 'A video', $3, true, '2026-11-02Z', '2026-11-02',
-      'fixture-v1')`,
-    [partnerId, subscriberId, code, partnerType],
+  const member = await verifiedMember(email, '2026-11-01T00:00:00Z');
+  const subscriberId = member.id;
+  const { partnerId, session } = await seedPartnerDashboard(
+    database,
+    subscriberId,
+    appUrl,
+    code,
+    { type: partnerType },
   );
-  await database.query(
-    "INSERT INTO referral_code (code, owner_kind, owner_id) VALUES ($1, 'partner', $2)",
-    [code, partnerId],
-  );
-  await database.query('SELECT set_partner_code_active($1, true)', [partnerId]);
   if (status === 'paused') {
     await database.query("UPDATE partner SET status = 'paused' WHERE id = $1", [
       partnerId,
@@ -109,7 +92,10 @@ async function seedPartner(
   // Confirmed, non-voided partner referrals: the dashboard's count.
   for (let index = 0; index < confirmed; index += 1) {
     const referred = `f${index}-${email}`;
-    const referredId = await verifiedMember(referred, '2026-11-03T00:00:00Z');
+    const { id: referredId } = await verifiedMember(
+      referred,
+      '2026-11-03T00:00:00Z',
+    );
     await database.query(
       'UPDATE subscriber SET referred_by_id = $2 WHERE id = $1',
       [referredId, subscriberId],
@@ -121,17 +107,7 @@ async function seedPartner(
       [randomUUID(), subscriberId, referredId, partnerId, index],
     );
   }
-  const token = deriveEmailToken(linkId, secret);
-  await database.query(
-    `INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at)
-      VALUES ($1, $2, $3, 'partner_dashboard', '2099-01-01Z')`,
-    [linkId, subscriberId, hashEmailToken(token)],
-  );
-  await database.query(
-    'UPDATE partner SET dashboard_token_id = $2 WHERE id = $1',
-    [partnerId, linkId],
-  );
-  return { partnerId, subscriberId, code, token, email };
+  return { partnerId, subscriberId, code, session, email };
 }
 
 async function startApp() {
@@ -181,14 +157,17 @@ before(async () => {
       },
     },
   );
+  await database.query(
+    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('partners.enabled', true, 'test:dashboard')",
+  );
   active = await seedPartner('DASH2345', 'active');
   await seedPartner('PAUSED2345', 'paused');
   await seedPartner('LADDER2345', 'active', {
-    partnerType: 'standard',
+    partnerType: 'vendor',
     confirmed: 22,
   });
   await seedPartner('STANDARD2345', 'active', {
-    partnerType: 'standard',
+    partnerType: 'vendor',
   });
   app = await startApp();
 
@@ -237,6 +216,7 @@ before(async () => {
   assert.match(output, /Listening on/u);
   browser = await connectBrowser(
     'ws://127.0.0.1:' + (await publishedPort(browserContainer, 3000)) + '/',
+    { exposeNetwork: '<loopback>' },
   );
 });
 
@@ -263,12 +243,13 @@ after(async () => {
 });
 
 const hostOrigin = () => 'http://127.0.0.1:' + app.port;
-const browserOrigin = () => 'http://host.docker.internal:' + app.port;
-const get = (path) => globalThis.fetch(hostOrigin() + path);
-const dashboardPath = (token) =>
-  `/partners/dashboard?t=${encodeURIComponent(token)}`;
+const get = (path, session) =>
+  globalThis.fetch(hostOrigin() + path, {
+    headers: session === undefined ? {} : { Cookie: session.cookie },
+  });
+const dashboardPath = '/partners/dashboard';
 test('the dashboard passes axe and the layout checks at 320 and 1440 in both themes', async () => {
-  const path = dashboardPath(active.token);
+  const path = dashboardPath;
   for (const width of [320, 1440]) {
     for (const colorScheme of ['light', 'dark']) {
       const context = await browser.newContext({
@@ -278,7 +259,18 @@ test('the dashboard passes axe and the layout checks at 320 and 1440 in both the
       });
       try {
         const page = await context.newPage();
-        await page.goto(browserOrigin() + path);
+        await context.addCookies([
+          {
+            name: '__Host-velskins_session',
+            value: active.session.token,
+            domain: new URL(hostOrigin()).hostname,
+            path: '/',
+            secure: true,
+            httpOnly: true,
+            sameSite: 'Lax',
+          },
+        ]);
+        await page.goto(hostOrigin() + path);
         assert.equal(
           await page
             .locator('#partner-settings input[name="settings_token"]')
@@ -320,6 +312,7 @@ test('the dashboard passes axe and the layout checks at 320 and 1440 in both the
 });
 
 test('the welcome email’s dashboard link opens the live dashboard', async () => {
+  const emailOrigin = 'https://velskins.example';
   const owner = new URL(appUrl);
   owner.username = new URL(databaseUrl).username;
   owner.password = new URL(databaseUrl).password;
@@ -330,7 +323,7 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
     const email = createEmailService(pool, {
       clock,
       tokenSecret: secret,
-      baseUrl: 'https://valstara.com',
+      baseUrl: emailOrigin,
       providers: new Map([
         [
           'resend',
@@ -349,14 +342,13 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
           },
         ],
       ]),
-      renderers: partnerApplicationRenderers(
-        'https://valstara.com',
-        transactionalDomain,
-        {
-          welcomeCode: (tokenId) =>
-            createPartnerWelcomeRepository(pool).codeForDashboardToken(tokenId),
-        },
-      ),
+      renderers: partnerApplicationRenderers(emailOrigin, transactionalDomain, {
+        welcomeCode: (partnerId, subscriberId) =>
+          createPartnerWelcomeRepository(pool).liveCodeForRecipient(
+            partnerId,
+            subscriberId,
+          ),
+      }),
       isBroadcastEnabled: async () => false,
       operatorTask: async () => assert.fail('unexpected failed email'),
     });
@@ -383,12 +375,13 @@ test('the welcome email’s dashboard link opens the live dashboard', async () =
       ['/partners/dashboard'],
     );
     const [link] = links;
-    const dashboard = await get(link.pathname + link.search);
+    assert.equal(link.origin, 'https://velskins.example');
+    assert.equal(link.search, '');
+    const dashboard = await get(link.pathname, welcomed.session);
     assert.equal(dashboard.status, 200);
     assert.match(await dashboard.text(), /name="settings_token"/u);
-    // The seeded fixture link was replaced by the welcome's.
-    const replaced = await get(dashboardPath(welcomed.token));
-    assert.doesNotMatch(await replaced.text(), /name="settings_token"/u);
+    const signedOut = await get(link.pathname);
+    assert.doesNotMatch(await signedOut.text(), /name="settings_token"/u);
   } finally {
     await pool.close();
   }

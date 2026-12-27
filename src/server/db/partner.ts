@@ -1,3 +1,4 @@
+import type { PartnerApplicationFields } from '../partner/fields.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 /** The largest batch the retention purge clears in one statement (standing rule 13). */
@@ -5,19 +6,11 @@ export const partnerPurgeBatchLimit = 500;
 
 export interface PartnerApplicationInsert {
   readonly id: string;
-  readonly subscriberId: string;
+  readonly subscriberId: string | null;
   readonly createdSubscriber: boolean;
-  readonly confirmationTokenId: string;
+  readonly confirmationTokenId: string | null;
   readonly submittedAt: Date;
-  readonly fullName: string;
-  readonly countryOfResidence: string;
-  readonly partnerType: string;
-  readonly channels: readonly string[];
-  readonly handles: readonly string[];
-  readonly audienceSize: string;
-  readonly promotionPlan: string;
-  readonly requestedCode: string;
-  readonly companyName: string | null;
+  readonly fields: PartnerApplicationFields;
 }
 
 export interface PartnerConfirmationTarget {
@@ -52,36 +45,39 @@ export function createPartnerRepository(
   database: DatabaseConnection,
 ): PartnerRepository {
   return {
-    async insertApplication(input) {
+    async insertApplication({
+      id,
+      subscriberId,
+      submittedAt,
+      createdSubscriber,
+      confirmationTokenId,
+      fields,
+    }) {
+      const { details, contact } = fields;
       await database.execute({
         text: `
           INSERT INTO partner (
-            id, subscriber_id, status, status_changed_at, submitted_at,
-            created_subscriber, confirmation_token_id, full_name,
-            country_of_residence, partner_type, channels, handles,
-            audience_size, promotion_plan, requested_code,
-            company_name, programme_terms_agreed
+            id, subscriber_id, status, status_changed_at, submitted_at, applied_at,
+            created_subscriber, confirmation_token_id, social_handles, promotion_platforms,
+            follower_range, contact_method, contact_value, application_note, no_gambling
           )
-          VALUES (
-            $1, $2, 'unconfirmed', $3, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-            $12, $13, $14, true
-          )
+          VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         `,
         values: [
-          input.id,
-          input.subscriberId,
-          input.submittedAt,
-          input.createdSubscriber,
-          input.confirmationTokenId,
-          input.fullName,
-          input.countryOfResidence,
-          input.partnerType,
-          [...input.channels],
-          [...input.handles],
-          input.audienceSize,
-          input.promotionPlan,
-          input.requestedCode,
-          input.companyName,
+          id,
+          subscriberId,
+          contact.method === 'email' ? 'unconfirmed' : 'applied',
+          submittedAt,
+          contact.method === 'email' ? null : submittedAt,
+          createdSubscriber,
+          confirmationTokenId,
+          JSON.stringify(details.socialHandles),
+          details.promotionPlatforms,
+          details.followerRange,
+          contact.method,
+          contact.method === 'email' ? null : contact.value,
+          details.note,
+          details.noGambling,
         ],
       });
     },
@@ -182,4 +178,11 @@ export const purgedPersonalFields = `
   company_name = NULL,
   programme_terms_agreed = NULL,
   contract_reference = NULL,
-  notes = NULL`;
+  notes = NULL,
+  social_handles = NULL,
+  promotion_platforms = NULL,
+  follower_range = NULL,
+  contact_method = NULL,
+  contact_value = NULL,
+  application_note = NULL,
+  no_gambling = NULL`;

@@ -116,6 +116,16 @@ export const adminRouteRegistry = defineAdminRouteRegistry([
     methods: [{ method: 'POST', audit: 'required' }],
   },
   {
+    source: 'src/pages/api/admin/partners/[id]/signup-link.ts',
+    pathname: '/api/admin/partners/:id/signup-link',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
+  {
+    source: 'src/pages/api/admin/partners/[id]/code.ts',
+    pathname: '/api/admin/partners/:id/code',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
+  {
     source: 'src/pages/api/admin/partners/[id]/reject.ts',
     pathname: '/api/admin/partners/:id/reject',
     methods: [{ method: 'POST', audit: 'required' }],

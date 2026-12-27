@@ -1,6 +1,11 @@
 import type { APIRoute } from 'astro';
 
-const privatePages = ['/me', '/verify', '/partners/dashboard'];
+const privatePages = [
+  '/me',
+  '/verify',
+  '/partners/dashboard',
+  '/partners/signup',
+];
 
 export const GET: APIRoute = async () => {
   const disallowed = ['/api/admin/', '/api/', ...privatePages];

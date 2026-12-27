@@ -1,5 +1,4 @@
 import { createEmailRepository } from '../db/email.ts';
-import { createPartnerDashboardRepository } from '../db/partner-dashboard.ts';
 import { createPartnerWelcomeRepository } from '../db/partner-welcome.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
@@ -15,9 +14,7 @@ import { partnerWelcomeBusinessKey, partnerWelcomeTemplate } from './config.ts';
 // E11.7-11 (D-057): the partner welcome. It goes once to every partner who
 // is active with a live code: in a catch-up for those already active when it
 // ships, and on the first maintenance cycle after any later activation or
-// reactivation of a partner who never had it. The welcome carries a fresh
-// private dashboard link, issued under E11.7-09's rules: issuing it cancels
-// any earlier link, in the same transaction that queues the mail.
+// reactivation of a partner who never had it. The dashboard opens with Steam sign-in.
 
 export const partnerWelcomeBatchLimit = 100;
 
@@ -55,33 +52,23 @@ export function createPartnerWelcomeJob(
         await createEmailRepository(connection).recipient(subscriberId);
       if (recipient === null || recipient.suppressed) return false;
 
-      const link = await createVerificationService(connection, {
+      const status = await createVerificationService(connection, {
         clock,
         ...(dependencies.tokenSecret === undefined
           ? {}
           : { tokenSecret: dependencies.tokenSecret }),
-      }).issue(subscriberId, 'partner_dashboard');
+      }).issue(subscriberId, 'status');
       const queued = await email.queue(
         {
           businessKey: partnerWelcomeBusinessKey(partner.id),
           subscriberId,
           template: partnerWelcomeTemplate,
           provider: 'resend',
-          payload: { token_id: link.id },
-          expiresAt: link.expiresAt,
+          payload: { status_token_id: status.id },
         },
         connection,
       );
-      // Another run welcomed this partner first: keep their current link.
       if (!queued) throw new AlreadyWelcomed();
-      if (
-        (await createPartnerDashboardRepository(connection).setCurrentLink(
-          partner.id,
-          link.id,
-        )) !== 1
-      ) {
-        throw new Error('The welcome dashboard link could not be set.');
-      }
       return true;
     }).catch((error: unknown) => {
       if (error instanceof AlreadyWelcomed) return false;

@@ -73,7 +73,7 @@ import {
   PartnerAnnouncementRefusedError,
 } from '../src/server/partner/announcement.ts';
 import {
-  dashboardRecoveryPath,
+  dashboardPath,
   partnerAnnouncementBusinessKey,
   partnerAnnouncementTemplate,
   partnerFirstSignupTemplate,
@@ -88,13 +88,9 @@ import { createVerificationService } from '../src/server/verification/service.ts
 import {
   createPartnerFixture,
   insertPartner as insertPartnerRow,
-  type InsertedPartner,
+  linkVerifiedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
-import {
-  submitMemberEmail,
-  verifyFixtureMember,
-} from './helpers/steam-member-fixture.ts';
 import {
   broadcastDomain,
   senderName,
@@ -166,12 +162,20 @@ async function announcement(
 async function insertPartner(
   fixture: PartnerFixture,
   options: Parameters<typeof insertPartnerRow>[1] = {},
-): Promise<InsertedPartner> {
-  const member = await submitMemberEmail(fixture.app, membershipInstant);
-  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
-  if (options.marketing === true) {
-    // The fixture starts with existing consent, as insertMember gave it, so
-    // the audit can isolate the announcement's unsubscribe event.
+) {
+  const partner = await insertPartnerRow(fixture, options);
+  if (
+    partner.code === null ||
+    !['active', 'paused', 'terminated'].includes(options?.status ?? 'applied')
+  )
+    return partner;
+  const member = await linkVerifiedPartner(
+    fixture,
+    partner.id,
+    membershipInstant,
+  );
+  if (options?.marketing === true) {
+    // Seed consent independently so the opt-out assertions can isolate the optional programme setting.
     await fixture.owner.execute({
       text: `UPDATE subscriber SET marketing_consent_at = $2,
         marketing_consent_version = 'v1', marketing_consent_source = 'signup'
@@ -179,11 +183,7 @@ async function insertPartner(
       values: [member.id, membershipInstant],
     });
   }
-  return insertPartnerRow(fixture, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
+  return { ...partner, subscriberId: member.id, email: member.email };
 }
 
 async function setFlag(key: FlagKey, on: boolean) {
@@ -192,7 +192,7 @@ async function setFlag(key: FlagKey, on: boolean) {
 
 async function audiencePartner(
   options: { readonly optedIn?: boolean; readonly marketing?: boolean } = {},
-): Promise<InsertedPartner> {
+) {
   const partner = await insertPartner(fixture, {
     status: 'active',
     marketing: options.marketing ?? false,
@@ -1481,11 +1481,11 @@ test('the rendered announcement carries the subject, the prose and its links in 
   assert.ok(html.includes(escape(copy.preheader)));
   // The announcement's first link is the button; then its other link, the
   // dashboard request and the status page, in both parts.
-  const recovery = new URL(dashboardRecoveryPath, origin).toString();
+  const dashboard = new URL(dashboardPath, origin).toString();
   const links = [
     ['programme page', `${origin}/partners`],
     ['ask a question', `${origin}/privacy`],
-    [copy.action, recovery],
+    [copy.action, dashboard],
   ];
   for (const [label, url] of links) {
     assert.ok(message.text.includes(`${label}: ${url}`), `text link ${label}`);
@@ -1516,11 +1516,11 @@ test('the rendered announcement carries the subject, the prose and its links in 
   assert.match(
     plainHtml,
     new RegExp(
-      `class="v-button"[^>]*>\\s*<a href="${escape(recovery).replace(/[.?]/gu, '\\$&')}"`,
+      `class="v-button"[^>]*>\\s*<a href="${escape(dashboard).replace(/[.?]/gu, '\\$&')}"`,
       'u',
     ),
   );
-  assert.equal(plainHtml.split(`href="${escape(recovery)}"`).length - 1, 1);
+  assert.equal(plainHtml.split(`href="${escape(dashboard)}"`).length - 1, 1);
 });
 
 test('an announcement file missing or broken at dispatch fails the send rather than sending something else', async () => {

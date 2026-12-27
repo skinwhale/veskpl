@@ -3,8 +3,6 @@ import { formatSnapshotTimestamp } from '../../islands/leaderboard.ts';
 import type { PartnerDashboardRow } from '../db/partner-dashboard.ts';
 import { siteOrigin } from '../seo.ts';
 
-import type { DashboardRecoveryOutcome } from './dashboard-recovery.ts';
-
 export function presentPartnerDashboard(row: PartnerDashboardRow) {
   const copy = partnerDashboardCopy;
   const activeLink = row.status === 'active' && row.active_code;
@@ -30,26 +28,4 @@ export function presentPartnerDashboard(row: PartnerDashboardRow) {
  */
 export function presentSnapshotTime(asOf: string): string {
   return formatSnapshotTimestamp(asOf);
-}
-
-export function presentDashboardRecovery(
-  outcome: DashboardRecoveryOutcome | null,
-  copy = partnerDashboardCopy,
-) {
-  switch (outcome) {
-    case null:
-      return { status: 200, form: true, line: copy.recovery.line };
-    case 'accepted':
-      return { status: 200, form: false, line: copy.recovery.accepted };
-    case 'paused':
-      return { status: 503, form: false, line: copy.paused };
-    case 'challenge_failed':
-      return { status: 400, form: true, line: copy.recovery.challenge };
-    case 'invalid_email':
-      return { status: 400, form: true, line: copy.recovery.invalid };
-    case 'rate_limited':
-      return { status: 429, form: false, line: copy.recovery.limited };
-    case 'unavailable':
-      return { status: 503, form: false, line: copy.recovery.unavailable };
-  }
 }

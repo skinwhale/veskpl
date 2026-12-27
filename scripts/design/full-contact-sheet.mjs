@@ -828,6 +828,9 @@ function taskEntries() {
         record: true,
       },
     ),
+    task('partners-signup', '/partners/signup', '/partners/signup', {
+      record: true,
+    }),
     task('dsr-export-request', '/dsr', exportPath, { record: true }),
     task('dsr-delete-request', '/dsr', deletePath),
     task('dsr-export-confirm', '/dsr', `${exportPath}&t=emailed-link`),

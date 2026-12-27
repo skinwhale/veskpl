@@ -104,18 +104,26 @@ async function createDatabaseFixture() {
   );
   const session = await seedMemberSession(applicationUrl.toString());
   await database.query(
-    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test:accessibility')",
+    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test:accessibility'), ('partners.enabled', true, 'test:accessibility')",
   );
   const partnerDashboard = await seedPartnerDashboard(
     database,
     subscriberId,
-    process.env.EMAIL_TOKEN_SECRET,
+    applicationUrl.toString(),
+  );
+  const signup = await seedPartnerDashboard(
+    database,
+    subscriberId,
+    applicationUrl.toString(),
+    'SEGNUP23456',
+    { issueSignup: true },
   );
 
   return {
     applicationUrl: applicationUrl.toString(),
     database,
     partnerDashboard,
+    signup,
     session,
     async dispose() {
       await database.end();
@@ -368,6 +376,7 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
     '/partners',
     '/partners/apply',
     '/partners/dashboard',
+    '/partners/signup',
     '/privacy',
     '/terms',
     '/unsubscribe',
@@ -497,7 +506,7 @@ test('/me passes WCAG 2.2 AA in its leave-confirm, no-e-mail and pending states 
   }
 });
 
-test('the authenticated partner dashboard and recovery form pass WCAG 2.2 AA in both themes', async () => {
+test('the authenticated partner dashboard and sign-up form pass WCAG 2.2 AA in both themes', async () => {
   for (const colorScheme of themes) {
     const context = await browser.newContext({
       colorScheme,
@@ -505,9 +514,26 @@ test('the authenticated partner dashboard and recovery form pass WCAG 2.2 AA in 
     });
     try {
       const page = await context.newPage();
-      const dashboard = await page.goto(
-        `${browserOrigin}/partners/dashboard?t=${databaseFixture.partnerDashboard.token}`,
-      );
+      await page.route(`${browserOrigin}/**`, async (route) => {
+        if (new URL(route.request().url()).pathname !== '/partners/dashboard') {
+          await route.fulfill({ response: await route.fetch() });
+          return;
+        }
+        const response = await globalThis.fetch(
+          hostOrigin + '/partners/dashboard',
+          {
+            headers: {
+              Cookie: databaseFixture.partnerDashboard.session.cookie,
+            },
+          },
+        );
+        await route.fulfill({
+          status: response.status,
+          headers: Object.fromEntries(response.headers),
+          body: globalThis.Buffer.from(await response.arrayBuffer()),
+        });
+      });
+      const dashboard = await page.goto(`${browserOrigin}/partners/dashboard`);
       assert.equal(dashboard?.status(), 200);
       assert.equal(
         await page.getByRole('button', { name: 'Save settings' }).count(),
@@ -525,15 +551,12 @@ test('the authenticated partner dashboard and recovery form pass WCAG 2.2 AA in 
             globalThis.innerWidth,
         ),
       );
-      await page.getByRole('link', { name: 'Send me a new link' }).click();
-      assert.equal(
-        await page.getByRole('textbox', { name: 'Email address' }).count(),
-        1,
-      );
+      await page.goto(browserOrigin + databaseFixture.signup.signupPath);
+      assert.equal(await page.locator('main form[method=post]').count(), 1);
       assert.deepEqual(
         await axeViolations(page),
         [],
-        `partner recovery in ${colorScheme}`,
+        `partner sign-up in ${colorScheme}`,
       );
     } finally {
       await context.close();
@@ -578,9 +601,20 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
-    const dashboard = `${hostOrigin}/partners/dashboard?t=${databaseFixture.partnerDashboard.token}`;
+    await context.addCookies([
+      {
+        name: '__Host-velskins_session',
+        value: databaseFixture.partnerDashboard.session.token,
+        domain: new URL(hostOrigin).hostname,
+        path: '/',
+        secure: true,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const dashboard = `${hostOrigin}/partners/dashboard`;
     const initial = await page.goto(dashboard);
-    assert.equal(initial?.headers()['referrer-policy'], 'no-referrer');
+    assert.equal(initial?.headers()['referrer-policy'], 'same-origin');
     await page
       .getByRole('textbox', { name: 'Display name' })
       .fill('Native Riley');
@@ -596,9 +630,11 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
       page.getByRole('button', { name: 'Save settings' }).press('Enter'),
     ]);
     const headers = await posted.request().allHeaders();
-    assert.equal(headers.origin, 'null');
+    assert.equal(headers.origin, hostOrigin);
     assert.equal(headers['sec-fetch-site'], 'same-origin');
-    assert.equal(headers.referer, undefined);
+    assert.ok(headers.referer);
+    assert.equal(new URL(headers.referer).origin, hostOrigin);
+    assert.equal(new URL(headers.referer).search, '');
     assert.equal(posted.status(), 303);
     const saved = await databaseFixture.database.query(
       'SELECT display_name, show_on_leaderboard FROM partner WHERE id = $1',
@@ -607,6 +643,32 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
     assert.deepEqual(saved.rows, [
       { display_name: 'Native Riley', show_on_leaderboard: true },
     ]);
+
+    await context.clearCookies();
+    await page.route('https://steamcommunity.com/openid/**', (route) =>
+      route.fulfill({ status: 200, body: '' }),
+    );
+    const signupUrl = new URL(databaseFixture.signup.signupPath, hostOrigin);
+    await page.goto(signupUrl.href);
+    const signupForm = page.locator('main form[method=post]');
+    const [submitted] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url() === signupUrl.href &&
+          response.request().method() === 'POST',
+      ),
+      signupForm.locator('button[type=submit]').press('Enter'),
+    ]);
+    const signupHeaders = await submitted.request().allHeaders();
+    assert.equal(submitted.status(), 303);
+    assert.equal(signupHeaders.origin, 'null');
+    assert.equal(signupHeaders.referer, undefined);
+    const destination = new URL(submitted.headers().location);
+    assert.equal(destination.origin, 'https://steamcommunity.com');
+    assert.equal(destination.pathname, '/openid/login');
+    const token = signupUrl.searchParams.get('t');
+    assert.ok(token);
+    assert.equal(destination.href.includes(token), false);
   } finally {
     await context?.close();
     relay.kill();

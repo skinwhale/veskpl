@@ -390,6 +390,7 @@ test('the member page and the leaderboard render every state from their sources,
       '/partners',
       '/partners/apply',
       '/partners/dashboard',
+      '/partners/signup',
       '/404',
       '/500',
     ]);

@@ -10,7 +10,7 @@ import {
   senderAddress,
 } from '../email/template-layout.ts';
 
-import { dashboardRecoveryPath } from './config.ts';
+import { dashboardPath } from './config.ts';
 import {
   partnerDigestFlagsOn,
   partnerDigestPeriodRange,
@@ -176,7 +176,7 @@ export function partnerDigestRenderer(
           links: [
             {
               label: copy.action,
-              url: new URL(dashboardRecoveryPath, origin).toString(),
+              url: new URL(dashboardPath, origin).toString(),
             },
             { label: emailCopy.status, url: status.toString() },
           ],

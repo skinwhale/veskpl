@@ -57,14 +57,12 @@ test('the waitlist.age_13 flag and the age columns are gone', async (t) => {
   assert.deepEqual(triggers, []);
 });
 
-test('the application line follows the giveaway alone (D-050)', () => {
-  const membership = partnersCopy.apply.membership;
-  assert.deepEqual(partnerMembershipLine({ giveawayOpen: true }), {
-    line: membership.waitlistAndGiveaway,
-    giveawayDisclosure: true,
-  });
-  assert.deepEqual(partnerMembershipLine({ giveawayOpen: false }), {
-    line: membership.waitlist,
-    giveawayDisclosure: false,
-  });
+test('the application line explains contact and review independently of the giveaway', () => {
+  const membership = partnerMembershipLine();
+  assert.equal(membership, partnersCopy.apply.membership);
+  assert.equal(
+    membership,
+    'The founder reviews your application and replies through your chosen contact method. If you choose e-mail, confirm your address first.',
+  );
+  assert.doesNotMatch(membership, /waitlist|giveaway/iu);
 });

@@ -17,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 import type { APIContext, APIRoute } from 'astro';
 
+import { createChangePartnerCodeRoute } from '../src/pages/api/admin/partners/[id]/code.ts';
+import { createPartnerSignupLinkRoute } from '../src/pages/api/admin/partners/[id]/signup-link.ts';
+import { createPartnerSignupIssuer } from '../src/server/partner/signup-link.ts';
 import { createApprovePartnerRoute } from '../src/pages/api/admin/partners/[id]/approve.ts';
 import { createContractSentPartnerRoute } from '../src/pages/api/admin/partners/[id]/contract-sent.ts';
 import { createContractSignedPartnerRoute } from '../src/pages/api/admin/partners/[id]/contract-signed.ts';
@@ -40,36 +43,10 @@ import { createPartnerReviewService } from '../src/server/partner/review.ts';
 
 import {
   createPartnerFixture,
-  insertPartner as insertPartnerRow,
+  insertPartner,
+  linkVerifiedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
-import {
-  submitMemberEmail,
-  verifyFixtureMember,
-} from './helpers/steam-member-fixture.ts';
-
-const membershipInstant = new Date('2026-11-01T10:00:00.000Z');
-
-// E4-02 item 11: the export lists only partners whose member is verified
-// (Steam sign-in and a confirmed e-mail), so each partner's member joins
-// through the e-mail step and verifies before its partner row is written.
-async function insertPartner(
-  fixture: PartnerFixture,
-  options: Parameters<typeof insertPartnerRow>[1] = {},
-) {
-  const member = await submitMemberEmail(
-    fixture.app,
-    membershipInstant,
-    options.email === undefined ? {} : { email: options.email },
-  );
-  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
-  return insertPartnerRow(fixture, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
-}
-
 const cliPath = fileURLToPath(
   new URL('../src/server/admin/cli.ts', import.meta.url),
 );
@@ -95,6 +72,14 @@ async function harness(): Promise<Harness> {
   );
   const commandRoutes: Record<string, APIRoute> = {
     approve: createApprovePartnerRoute(service),
+    code: createChangePartnerCodeRoute(service),
+    'signup-link': createPartnerSignupLinkRoute(
+      createPartnerSignupIssuer(
+        fixture.app,
+        { canonicalHost: 'velskins.example', signupLinkTtlDays: 14 },
+        () => instant,
+      ),
+    ),
     reject: createRejectPartnerRoute(service),
     'contract-sent': createContractSentPartnerRoute(service),
     'contract-signed': createContractSignedPartnerRoute(service),
@@ -168,7 +153,7 @@ async function harness(): Promise<Harness> {
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
-  const home = await mkdtemp(join(tmpdir(), 'valstara-partner-cli-'));
+  const home = await mkdtemp(join(tmpdir(), 'velskins-partner-cli-'));
   return {
     fixture,
     origin: `http://127.0.0.1:${port}`,
@@ -226,7 +211,7 @@ test('authentication refusal: every partner command refuses without the authenti
   const invocations: Record<string, readonly string[]> = {
     'partners list': ['--stale'],
     'partners show': [partner.id],
-    'partners approve': [partner.id, '--code', 'MAYASK'],
+    'partners approve': [partner.id, '--type', 'creator', '--code', 'MAYASK'],
     'partners reject': [partner.id, '--template'],
     'partners contract-sent': [partner.id],
     'partners contract-signed': [
@@ -239,7 +224,7 @@ test('authentication refusal: every partner command refuses without the authenti
     'partners pause': [partner.id],
     'partners terminate': [partner.id],
     'partners reactivate': [partner.id],
-    'partners set-type': [partner.id, 'standard'],
+    'partners set-type': [partner.id, 'vendor'],
     'partners note': [partner.id, '--text', 'A note'],
     'partners export': [],
     // E11.7-16.
@@ -269,7 +254,7 @@ test('authentication refusal: every partner command refuses without the authenti
   // At the API, a missing or wrong code is the same 401 on every partner
   // route, and nothing is read, written or audited.
   // E11.7-16 adds POST /api/admin/partners/announce.
-  assert.equal(partnerRoutes.length, 13);
+  assert.equal(partnerRoutes.length, 15);
   for (const route of partnerRoutes) {
     const path = route.pathname.replace(':id', partner.id);
     for (const method of route.methods) {
@@ -319,14 +304,22 @@ test('the command line takes a partner from review to termination, and streams t
   assert.match(
     listed[0] ?? '',
     new RegExp(
-      `^${partner.id}  applied  creator  MAYASK  Maya Example  maya\\.cli@example\\.test  applied `,
+      `^${partner.id}  applied  -  -  -  maya\\.cli@example\\.test  applied `,
       'u',
     ),
   );
   assert.equal(listed[1], '1 partners.');
 
   assert.deepEqual(
-    await run('partners', 'approve', partner.id, '--code', 'maya2326'),
+    await run(
+      'partners',
+      'approve',
+      partner.id,
+      '--type',
+      'creator',
+      '--code',
+      'maya2326',
+    ),
     [
       `Partner ${partner.id}: applied -> approved.`,
       'Code: MAYA2326 (not live).',
@@ -369,9 +362,10 @@ test('the command line takes a partner from review to termination, and streams t
     ),
     [
       `Partner ${partner.id}: contract_sent -> active.`,
-      'Code: MAYA2326 (live).',
+      'Code: MAYA2326 (not live).',
     ],
   );
+  await linkVerifiedPartner(h.fixture, partner.id, instant);
   assert.deepEqual(await run('partners', 'pause', partner.id), [
     `Partner ${partner.id}: active -> paused.`,
     'Code: MAYA2326 (not live).',
@@ -380,8 +374,8 @@ test('the command line takes a partner from review to termination, and streams t
     `Partner ${partner.id}: paused -> active.`,
     'Code: MAYA2326 (live).',
   ]);
-  assert.deepEqual(await run('partners', 'set-type', partner.id, 'standard'), [
-    `Partner ${partner.id} is now standard.`,
+  assert.deepEqual(await run('partners', 'set-type', partner.id, 'vendor'), [
+    `Partner ${partner.id} is now vendor.`,
   ]);
   assert.deepEqual(
     await run('partners', 'note', partner.id, '--text', 'Met at the fair.'),
@@ -389,6 +383,7 @@ test('the command line takes a partner from review to termination, and streams t
   );
   const shown = await run('partners', 'show', partner.id);
   assert.ok(shown.includes('status: active'));
+  assert.ok(shown.includes('social_handles: tiktok: @handle'));
   assert.ok(shown.includes('contract_reference: signfree-42'));
   assert.ok(shown.includes('notes: Met at the fair.'));
   assert.ok(
@@ -416,7 +411,7 @@ test('the command line takes a partner from review to termination, and streams t
   );
   assert.equal(
     lines[1],
-    `maya.cli@example.test,maya.cli@example.test,${partner.id},Maya Example,active,standard,MAYA2326,2026-11-22,v1,0,0,false`,
+    `maya.cli@example.test,maya.cli@example.test,${partner.id},,active,vendor,MAYA2326,2026-11-22,v1,0,0,false`,
   );
   assert.equal(lines[2], '');
 

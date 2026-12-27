@@ -7,6 +7,7 @@ import { dsrCopy } from '../../copy/dsr.ts';
 import { createAuditService } from '../audit/service.ts';
 import { createDsrRepository } from '../db/dsr.ts';
 import type { DatabasePool } from '../db/pool.ts';
+import { createDsrPartnerRepository } from '../db/dsr-partner.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createEmailQueue } from '../email/queue.ts';
 import { consumeRateLimit } from '../ratelimit/consume.ts';
@@ -219,6 +220,11 @@ export function createDsrService(
       if (operation === 'delete') {
         for (const { id } of subjects)
           await deps.erasure.request(connection, id);
+        if (session !== null)
+          await createDsrPartnerRepository(connection).purgeLinked(
+            session.steamId64,
+            now,
+          );
         await connection.execute({ text: 'COMMIT' });
         for (const { id } of subjects) redactLeaderboardSubject(id);
         return { kind: 'pending' };
@@ -234,6 +240,13 @@ export function createDsrService(
       }
       async function* exportSubjects() {
         for (const { id } of subjects) yield* exportSubject(connection, id);
+        if (session !== null) {
+          const row = await createDsrPartnerRepository(connection).exportLinked(
+            session.steamId64,
+          );
+          if (row !== null)
+            yield JSON.stringify({ table: 'partner', data: row.data }) + '\n';
+        }
       }
       const iterator = exportSubjects();
       const encoder = new TextEncoder();

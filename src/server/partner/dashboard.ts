@@ -9,10 +9,8 @@ import {
 import type { DatabasePool } from '../db/pool.ts';
 import { createRateLimitBucketRepository } from '../db/rate-limit-bucket.ts';
 import { withTransaction } from '../db/transaction.ts';
-import {
-  deriveEmailToken,
-  hashEmailToken,
-} from '../verification/token-derivation.ts';
+import { verifySessionCsrf } from '../session/index.ts';
+import { deriveEmailToken } from '../verification/token-derivation.ts';
 
 import {
   displayNameDisclosureVersion,
@@ -26,10 +24,9 @@ export const displayNameMaxLength = 200;
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const digest = '[A-Za-z0-9_-]{43}';
 const settingsShape = new RegExp(
-  `^(${uuid})[.](${uuid})[.](${uuid})[.]${displayNameDisclosureVersion}[.](${digest})[.](${digest})$`,
+  `^(${uuid})[.](${uuid})[.](${digest})[.](${digest})$`,
   'u',
 );
-const bearerShape = /^[A-Za-z0-9_-]{43}$/u;
 
 function signaturesMatch(expected: string, supplied: string) {
   return timingSafeEqual(Buffer.from(expected), Buffer.from(supplied));
@@ -53,27 +50,26 @@ function nameSettingsTag(
 
 function signSettings(
   partnerId: string,
-  linkId: string,
   settings: LeaderboardNameSettings,
   secret: string,
 ) {
   const nonce = randomUUID();
   const tag = nameSettingsTag(nonce, settings, secret);
-  const claims = `${partnerId}.${linkId}.${nonce}.${displayNameDisclosureVersion}.${tag}`;
+  const claims = `${partnerId}.${nonce}.${tag}`;
   return `${claims}.${deriveEmailToken(`partner_dashboard_settings:${claims}`, secret)}`;
 }
 
 function verifySettings(token: string, secret: string) {
   const match = settingsShape.exec(token);
   if (match === null) return null;
-  const [, partnerId, linkId, nonce, tag, signature] =
-    match as RegExpExecArray & [string, string, string, string, string, string];
+  const [, partnerId, nonce, tag, signature] = match as RegExpExecArray &
+    [string, string, string, string, string];
   const expected = deriveEmailToken(
-    `partner_dashboard_settings:${partnerId}.${linkId}.${nonce}.${displayNameDisclosureVersion}.${tag}`,
+    `partner_dashboard_settings:${partnerId}.${nonce}.${tag}`,
     secret,
   );
   return signaturesMatch(expected, signature)
-    ? { partnerId, linkId, nonce, tag }
+    ? { partnerId, nonce, tag }
     : null;
 }
 
@@ -145,7 +141,12 @@ function qualifyName(
 
 export type DashboardSettingsOutcome =
   | { readonly kind: 'invalid' | 'rate_limited' | 'paused' | 'unavailable' }
-  | { readonly kind: 'invalid_input' | 'saved'; readonly bearer: string };
+  | { readonly kind: 'invalid_input' | 'saved' };
+
+interface DashboardSession {
+  readonly steamId64: string;
+  readonly csrf: string;
+}
 
 interface DashboardDependencies {
   readonly clock?: () => Date;
@@ -170,31 +171,25 @@ export function createPartnerDashboardService(
   const clock = dependencies.clock ?? (() => new Date());
 
   return {
-    async read(bearer: string) {
+    async read(session: DashboardSession | null) {
       if (!(await isEnabled())) return { kind: 'paused' } as const;
-      if (!bearerShape.test(bearer)) return { kind: 'invalid' } as const;
-
+      if (session === null) return { kind: 'signed_out' } as const;
       const row = await createPartnerDashboardRepository(database).read(
-        hashEmailToken(bearer),
-        clock(),
+        session.steamId64,
       );
-      if (
-        row === null ||
-        !signaturesMatch(deriveEmailToken(row.link_id, tokenSecret), bearer)
-      ) {
-        return { kind: 'invalid' } as const;
-      }
+      if (row === null) return { kind: 'invalid' } as const;
       const needsNameConfirmation = needsLeaderboardNameConfirmation(row);
       return {
         kind: 'authenticated',
         row,
-        settingsToken: signSettings(row.id, row.link_id, row, tokenSecret),
+        settingsToken: signSettings(row.id, row, tokenSecret),
         needsNameConfirmation,
         leaderboard: await readPartnerLeaderboard(database, row.id),
       } as const;
     },
 
     async save(
+      session: DashboardSession | null,
       form: FormData,
       hashedPrefix: string | null,
     ): Promise<DashboardSettingsOutcome> {
@@ -208,33 +203,7 @@ export function createPartnerDashboardService(
       try {
         return await withTransaction(database, async (connection) => {
           const repository = createPartnerDashboardRepository(connection);
-          const link =
-            claims !== null &&
-            (await repository.lockLinkSubscriber(
-              claims.partnerId,
-              claims.linkId,
-            )) !== null
-              ? await repository.lockCurrentLink(
-                  claims.partnerId,
-                  claims.linkId,
-                )
-              : null;
           const now = clock();
-          // Claim the nonce first. A replaced link or a competing submit cannot
-          // insert a usable claim. A failed write rolls its claim back.
-          const consumed =
-            claims !== null &&
-            link !== null &&
-            typeof token === 'string' &&
-            link.expires_at > now &&
-            (await repository.consumeSettings({
-              id: claims.nonce,
-              subscriberId: link.subscriber_id,
-              expiresAt: link.expires_at,
-              hash: hashEmailToken(token),
-              now,
-            })) === 1;
-
           if (
             hashedPrefix === null ||
             (await createRateLimitBucketRepository(connection).consume(
@@ -246,8 +215,18 @@ export function createPartnerDashboardService(
             throw new Rollback('rate_limited');
           }
           if (!(await isEnabled())) throw new Rollback('paused');
-          if (!consumed || link === null || claims === null)
+          if (
+            session === null ||
+            claims === null ||
+            form.getAll('csrf').length !== 1 ||
+            !verifySessionCsrf(session.csrf, form.get('csrf'))
+          )
             return { kind: 'invalid' };
+          const link = await repository.lockOwnedSettings(
+            claims.partnerId,
+            session.steamId64,
+          );
+          if (link === null) return { kind: 'invalid' };
 
           if (
             !signaturesMatch(
@@ -257,14 +236,13 @@ export function createPartnerDashboardService(
           ) {
             return { kind: 'invalid' };
           }
-          const bearer = deriveEmailToken(link.link_id, tokenSecret);
           const settings = readPartnerSettings(form);
-          if (settings === null) return { kind: 'invalid_input', bearer };
+          if (settings === null) return { kind: 'invalid_input' };
           const next = qualifyName(settings, link);
           if ((await repository.saveSettings(link.id, next)) !== 1) {
             throw new Error('The partner settings could not be updated.');
           }
-          return { kind: 'saved', bearer };
+          return { kind: 'saved' };
         });
       } catch (error) {
         if (error instanceof Rollback) return { kind: error.kind };

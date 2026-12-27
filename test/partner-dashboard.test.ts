@@ -2,29 +2,18 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { after, before } from 'node:test';
 
-import {
-  createEmailService,
-  type EmailProvider,
-} from '../src/server/email/service.ts';
 import { displayNameDisclosureVersion } from '../src/server/partner/config.ts';
 import {
   createPartnerDashboardService,
   readPartnerSettings,
 } from '../src/server/partner/dashboard.ts';
 import {
-  createPartnerDashboardRecovery,
-  createPartnerRecoveryProcessor,
-} from '../src/server/partner/dashboard-recovery.ts';
-import { createPartnerIntakeJob } from '../src/server/partner/intake.ts';
-import { createPartnerDashboardRepository } from '../src/server/db/partner-dashboard.ts';
-import { createPartnerIntakeRepository } from '../src/server/db/partner-intake.ts';
-import {
+  seedSteamSession,
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
 import { createPartnerLeaderboardJob } from '../src/server/partner/leaderboard.ts';
 import { createPartnerApplicationPurgeJob } from '../src/server/partner/retention.ts';
-import { partnerApplicationRenderers } from '../src/server/partner/templates.ts';
 import {
   deriveEmailToken,
   emailTokenSecret,
@@ -33,16 +22,15 @@ import {
 import {
   createPartnerFixture,
   insertPartner,
+  insertConfirmedPartner,
   insertReferral as insertReferralRow,
+  linkVerifiedPartner,
   partnerErasure,
-  type InsertedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
-import { transactionalDomain } from './helpers/sending-domains.ts';
 
 let fixture: PartnerFixture;
 const initialTime = new Date('2026-11-23T10:00:00Z');
-const thirtyDays = 30 * 24 * 60 * 60 * 1000;
 const fifteenMinutes = 15 * 60 * 1000;
 const secret = emailTokenSecret();
 
@@ -72,29 +60,33 @@ async function insertReferral(
   });
 }
 
-// The partner board ranks only verified members (E4-02 item 11), so its
-// owners here are verified Steam members, as in the partner leaderboard suite.
 async function insertMemberPartner(
   fixture: PartnerFixture,
   options: Parameters<typeof insertPartner>[1],
+  linkedEmail?: string,
 ) {
-  const member = await submitMemberEmail(fixture.app, membershipInstant);
-  await verifyFixtureMember(fixture.app, membershipInstant, member.token);
-  return insertPartner(fixture, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
+  const partner =
+    linkedEmail === undefined
+      ? await insertPartner(fixture, options)
+      : await insertConfirmedPartner(fixture, linkedEmail, membershipInstant);
+  const member = await linkVerifiedPartner(
+    fixture,
+    partner.id,
+    initialTime,
+    linkedEmail === undefined ? {} : { email: linkedEmail },
+  );
+  const session = await seedSteamSession(
+    fixture.app,
+    member.steamId64,
+    () => initialTime,
+  );
+  return { ...partner, member, session };
 }
 
 function form(fields: Record<string, string>) {
   const result = new FormData();
   for (const [key, value] of Object.entries(fields)) result.set(key, value);
   return result;
-}
-
-function recoveryForm(address: string, challenge = 'valid') {
-  return form({ email_address: address, turnstile_token: challenge });
 }
 
 function settingsForm(token: string, name: string, show = false) {
@@ -112,56 +104,13 @@ function scenario() {
   let enabled = true;
   const clock = () => current;
   const isEnabled = async () => enabled;
-  const calls: string[] = [];
-  let monotonic = 0;
-  let membershipChecks = 0;
-  const recovery = createPartnerRecoveryProcessor(fixture.app, clock, secret);
-  const job = createPartnerIntakeJob(fixture.app, {
-    clock,
-    isEnabled,
-    application: async () => assert.fail('unexpected application work'),
-    recovery: async (connection, intake) => {
-      membershipChecks += 1;
-      await recovery(connection, intake);
-    },
-    reportFailure: async () => assert.fail('unexpected recovery failure'),
-  });
   const dashboard = createPartnerDashboardService(fixture.app, {
     clock,
     isEnabled,
     tokenSecret: secret,
   });
-  const recover = createPartnerDashboardRecovery(fixture.app, {
-    clock,
-    tokenSecret: secret,
-    async isEnabled() {
-      calls.push('flag');
-      return enabled;
-    },
-    async verifyTurnstile(token) {
-      calls.push('challenge');
-      return token.startsWith('valid')
-        ? 'verified'
-        : token === 'unavailable'
-          ? 'unavailable'
-          : 'rejected';
-    },
-    hashIpPrefix(address) {
-      calls.push('prefix');
-      return address;
-    },
-    monotonicClock: () => monotonic,
-    async sleep(ms) {
-      monotonic += ms;
-    },
-  });
   return {
     dashboard,
-    recover,
-    calls,
-    job,
-    elapsed: () => monotonic,
-    membershipChecks: () => membershipChecks,
     clock,
     advance(ms: number) {
       current = new Date(current.getTime() + ms);
@@ -169,39 +118,22 @@ function scenario() {
     pauseProgramme() {
       enabled = false;
     },
+    save(session: DashboardSession, fields: FormData, prefix: string) {
+      fields.set('csrf', session.csrf);
+      return dashboard.save(session, fields, prefix);
+    },
   };
 }
 
-async function currentLink(partner: InsertedPartner) {
-  return fixture.owner.readOne<{
-    id: string;
-    expires_at: Date;
-    token_hash: Buffer;
-  }>({
-    text: `SELECT token.id, token.expires_at, token.token_hash
-      FROM partner JOIN verification_token token ON token.id = partner.dashboard_token_id
-      WHERE partner.id = $1`,
-    values: [partner.id],
-  });
-}
+type DashboardSession = NonNullable<
+  Parameters<ReturnType<typeof createPartnerDashboardService>['read']>[0]
+>;
 
-async function requestLink(
+async function settingsFor(
   state: ReturnType<typeof scenario>,
-  partner: InsertedPartner,
-  prefix = randomUUID(),
+  session: DashboardSession,
 ) {
-  assert.equal(
-    await state.recover(recoveryForm(partner.email), prefix),
-    'accepted',
-  );
-  await state.job.run();
-  const link = await currentLink(partner);
-  assert.ok(link);
-  return { ...link, bearer: deriveEmailToken(link.id, secret) };
-}
-
-async function settingsFor(state: ReturnType<typeof scenario>, bearer: string) {
-  const view = await state.dashboard.read(bearer);
+  const view = await state.dashboard.read(session);
   assert.equal(view.kind, 'authenticated');
   return view.settingsToken;
 }
@@ -252,183 +184,112 @@ test('settings parsing trims names and rejects identifiers, control characters a
   );
 });
 
-test('a new 30-day link cancels the old bearer and its settings token; expiry and tamper share the same result', async () => {
+test('a stored bearer credential opens only the signed-out dashboard and remains unconsumed', async () => {
   const state = scenario();
   const partner = await insertPartner(fixture, { status: 'active' });
-  const original = await requestLink(state, partner);
-  assert.equal(
-    original.expires_at.getTime() - state.clock().getTime(),
-    thirtyDays,
-  );
-  assert.deepEqual(original.token_hash, hashEmailToken(original.bearer));
-  const settings = await settingsFor(state, original.bearer);
-
-  state.advance(fifteenMinutes);
-  const current = await requestLink(state, partner);
-  assert.notEqual(current.id, original.id);
-  const invalid = { kind: 'invalid' };
-  assert.deepEqual(await state.dashboard.read(original.bearer), invalid);
+  const tokenId = randomUUID();
+  const token = deriveEmailToken(tokenId, secret);
+  await fixture.owner.execute({
+    text: `INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at)
+      VALUES ($1, $2, $3, 'partner_dashboard', '2099-01-01Z')`,
+    values: [tokenId, partner.subscriberId, hashEmailToken(token)],
+  });
+  const legacyLink = new URL('/partners/dashboard', 'https://velskins.example');
+  legacyLink.searchParams.set('t', token);
+  assert.equal(legacyLink.searchParams.get('t'), token);
+  assert.deepEqual(await state.dashboard.read(null), { kind: 'signed_out' });
   assert.deepEqual(
-    await state.dashboard.save(settingsForm(settings, 'Old link'), 'rotation'),
-    invalid,
+    await fixture.owner.readOne({
+      text: 'SELECT consumed_at FROM verification_token WHERE id = $1',
+      values: [tokenId],
+    }),
+    { consumed_at: null },
   );
-  assert.deepEqual(
-    await state.dashboard.read(
-      (current.bearer[0] === 'x' ? 'y' : 'x') + current.bearer.slice(1),
-    ),
-    invalid,
-  );
-  const fresh = await settingsFor(state, current.bearer);
-  state.advance(thirtyDays);
-  assert.deepEqual(await state.dashboard.read(current.bearer), invalid);
-  assert.deepEqual(
-    await state.dashboard.save(settingsForm(fresh, 'Expired'), 'rotation'),
-    invalid,
-  );
-  assert.equal((await settingsRow(partner.id))?.display_name, null);
 });
 
-test('partner recovery and the intake worker never select a Steam member who only shares the address', async () => {
+test('active and paused partners can read and save through their session; termination ends both', async () => {
   const state = scenario();
-  const email = 'shared-partner-recovery@example.test';
-  const member = await submitMemberEmail(fixture.app, state.clock(), { email });
-  await verifyFixtureMember(fixture.app, state.clock(), member.token);
-  const intake = createPartnerIntakeRepository(fixture.app);
-  const recovery = createPartnerDashboardRepository(fixture.app);
-  assert.equal(await intake.lockSubject(email), null);
-  assert.equal(await recovery.lockSubscriberForRecovery(email), null);
-
-  const partner = await insertPartner(fixture, { status: 'active', email });
-  assert.equal((await intake.lockSubject(email))?.id, partner.subscriberId);
+  const partner = await insertMemberPartner(fixture, { status: 'active' });
   assert.equal(
-    (await recovery.lockSubscriberForRecovery(email))?.id,
-    partner.subscriberId,
+    (await state.dashboard.read(partner.session)).kind,
+    'authenticated',
   );
-  const memberRow = () =>
-    fixture.owner.readOne({
-      text: 'SELECT * FROM subscriber WHERE id=$1',
-      values: [member.id],
-    });
-  const before = await memberRow();
-  const link = await requestLink(state, partner);
-  assert.deepEqual(
-    await fixture.owner.list(
-      {
-        text: `SELECT id,subscriber_id FROM verification_token
-      WHERE subscriber_id IN ($1,$2) AND purpose='partner_dashboard'`,
-        values: [member.id, partner.subscriberId],
-      },
-      3,
-    ),
-    [{ id: link.id, subscriber_id: partner.subscriberId }],
-  );
-  assert.deepEqual(
-    await fixture.owner.list(
-      {
-        text: 'SELECT subscriber_id FROM email_send WHERE business_key=$1',
-        values: [`partner-dashboard-link:${link.id}`],
-      },
-      3,
-    ),
-    [{ subscriber_id: partner.subscriberId }],
-  );
-  assert.deepEqual(await memberRow(), before);
-});
-
-test('active and paused partners can recover, read and save; termination ends all three', async () => {
-  const state = scenario();
-  const partner = await insertPartner(fixture, { status: 'active' });
-  const initial = await requestLink(state, partner);
   await fixture.owner.execute({
     text: "UPDATE partner SET status = 'paused', status_changed_at = $2 WHERE id = $1",
     values: [partner.id, state.clock()],
   });
   state.advance(fifteenMinutes);
-  const paused = await requestLink(state, partner);
-  assert.deepEqual(await state.dashboard.read(initial.bearer), {
-    kind: 'invalid',
-  });
-  const formToken = await settingsFor(state, paused.bearer);
+  const formToken = await settingsFor(state, partner.session);
   assert.deepEqual(
-    await state.dashboard.save(
+    await state.save(
+      partner.session,
       settingsForm(formToken, 'Paused partner'),
       'paused',
     ),
-    { kind: 'saved', bearer: paused.bearer },
+    { kind: 'saved' },
   );
-  const pending = await settingsFor(state, paused.bearer);
+  const pending = await settingsFor(state, partner.session);
   await fixture.owner.execute({
     text: "UPDATE partner SET status = 'terminated', status_changed_at = $2 WHERE id = $1",
     values: [partner.id, state.clock()],
   });
-  assert.deepEqual(await state.dashboard.read(paused.bearer), {
+  assert.deepEqual(await state.dashboard.read(partner.session), {
     kind: 'invalid',
   });
   assert.deepEqual(
-    await state.dashboard.save(settingsForm(pending, 'Terminated'), 'paused'),
-    { kind: 'invalid' },
-  );
-  state.advance(fifteenMinutes);
-  const before = await fixture.owner.readOne({
-    text: "SELECT count(*)::int FROM email_send WHERE subscriber_id = $1 AND template = 'partner_dashboard_link'",
-    values: [partner.subscriberId],
-  });
-  const terminated = await state.recover(
-    recoveryForm(partner.email),
-    'terminated',
-  );
-  assert.equal(
-    terminated,
-    await state.recover(
-      recoveryForm('no-such-partner@example.test'),
-      'terminated',
+    await state.save(
+      partner.session,
+      settingsForm(pending, 'Terminated'),
+      'paused',
     ),
-  );
-  await state.job.run();
-  assert.equal(await currentLink(partner), null);
-  assert.deepEqual(
-    await fixture.owner.readOne({
-      text: "SELECT count(*)::int FROM email_send WHERE subscriber_id = $1 AND template = 'partner_dashboard_link'",
-      values: [partner.subscriberId],
-    }),
-    before,
+    { kind: 'invalid' },
   );
   assert.equal((await settingsRow(partner.id))?.display_name, 'Paused partner');
 });
 
-test('settings are purpose-bound, fresh per load and single-use under real concurrency', async () => {
+test('settings require the owning linked session and its CSRF token', async () => {
   const state = scenario();
-  const one = await insertPartner(fixture, { status: 'active' });
-  const two = await insertPartner(fixture, { status: 'active' });
-  const first = await requestLink(state, one);
-  const second = await requestLink(state, two);
-  const token = await settingsFor(state, first.bearer);
-  assert.notEqual(token, await settingsFor(state, first.bearer));
-  const tampered = token.replace(first.id, second.id);
+  const one = await insertMemberPartner(fixture, { status: 'active' });
+  const two = await insertMemberPartner(fixture, { status: 'active' });
+  const member = await submitMemberEmail(fixture.app, initialTime);
+  const unlinked = await seedSteamSession(
+    fixture.app,
+    member.steamId64,
+    state.clock,
+  );
+  const token = await settingsFor(state, one.session);
+  assert.notEqual(token, await settingsFor(state, one.session));
+  const settings = settingsForm(token, 'Riley', true);
+
   assert.deepEqual(
-    await state.dashboard.save(
-      settingsForm(tampered, 'Cross partner'),
+    await state.dashboard.save(one.session, settings, 'missing-csrf'),
+    { kind: 'invalid' },
+  );
+  settings.set('csrf', two.session.csrf);
+  assert.deepEqual(
+    await state.dashboard.save(one.session, settings, 'wrong-csrf'),
+    { kind: 'invalid' },
+  );
+  assert.deepEqual(await state.save(two.session, settings, 'cross-partner'), {
+    kind: 'invalid',
+  });
+  assert.deepEqual(await state.save(unlinked, settings, 'unlinked'), {
+    kind: 'invalid',
+  });
+  assert.deepEqual(
+    await state.save(
+      one.session,
+      settingsForm(token.replace(one.id, two.id), 'Cross partner'),
       'tamper',
     ),
     { kind: 'invalid' },
   );
-  assert.deepEqual(
-    await state.dashboard.save(
-      settingsForm(first.bearer, 'Wrong purpose'),
-      'tamper',
-    ),
-    { kind: 'invalid' },
-  );
-  const results = await Promise.all([
-    state.dashboard.save(settingsForm(token, 'Riley', true), 'concurrent'),
-    state.dashboard.save(settingsForm(token, 'Morgan', true), 'concurrent'),
-  ]);
-  assert.deepEqual(results.map(({ kind }) => kind).sort(), [
-    'invalid',
-    'saved',
-  ]);
+
+  assert.deepEqual(await state.save(one.session, settings, 'own-partner'), {
+    kind: 'saved',
+  });
   assert.deepEqual(await settingsRow(one.id), {
-    display_name: results[0]?.kind === 'saved' ? 'Riley' : 'Morgan',
+    display_name: 'Riley',
     display_name_disclosure_version: displayNameDisclosureVersion,
     show_on_leaderboard: true,
     nonessential_email_enabled: true,
@@ -439,24 +300,19 @@ test('settings are purpose-bound, fresh per load and single-use under real concu
     show_on_leaderboard: false,
     nonessential_email_enabled: false,
   });
-  const claims = await fixture.owner.readOne({
-    text: "SELECT count(*)::int FROM verification_token WHERE subscriber_id = $1 AND purpose = 'partner_dashboard_settings' AND consumed_at IS NOT NULL AND expires_at = $2",
-    values: [one.subscriberId, first.expires_at],
-  });
-  assert.deepEqual(claims, { count: 1 });
 });
 
-test('a failed settings write rolls back the claim and the same token can be retried', async () => {
+test('a failed settings write changes nothing and the same form can be retried', async () => {
   const state = scenario();
-  const partner = await insertPartner(fixture, { status: 'active' });
-  const link = await requestLink(state, partner);
-  const token = await settingsFor(state, link.bearer);
+  const partner = await insertMemberPartner(fixture, { status: 'active' });
+  const token = await settingsFor(state, partner.session);
   await fixture.owner.execute({
     text: "ALTER TABLE partner ADD CONSTRAINT test_settings_write_failure CHECK (display_name <> 'Induce failure')",
   });
   try {
     assert.deepEqual(
-      await state.dashboard.save(
+      await state.save(
+        partner.session,
         settingsForm(token, 'Induce failure'),
         'atomic',
       ),
@@ -464,11 +320,12 @@ test('a failed settings write rolls back the claim and the same token can be ret
     );
     assert.equal((await settingsRow(partner.id))?.display_name, null);
     assert.deepEqual(
-      await state.dashboard.save(settingsForm(token, 'Retried'), 'atomic'),
-      {
-        kind: 'saved',
-        bearer: link.bearer,
-      },
+      await state.save(
+        partner.session,
+        settingsForm(token, 'Retried'),
+        'atomic',
+      ),
+      { kind: 'saved' },
     );
   } finally {
     await fixture.owner.execute({
@@ -477,19 +334,19 @@ test('a failed settings write rolls back the claim and the same token can be ret
   }
 });
 
-test('the flag pauses reads, mail and settings, and invalid settings attempts spend the IP bucket', async () => {
+test('the flag pauses reads and settings, and invalid settings attempts spend the IP bucket', async () => {
   const state = scenario();
-  const partner = await insertPartner(fixture, { status: 'active' });
-  const link = await requestLink(state, partner);
-  const token = await settingsFor(state, link.bearer);
+  const partner = await insertMemberPartner(fixture, { status: 'active' });
+  const token = await settingsFor(state, partner.session);
   for (let attempt = 0; attempt < 5; attempt += 1) {
     assert.deepEqual(
-      await state.dashboard.save(new FormData(), 'settings-limit'),
+      await state.save(partner.session, new FormData(), 'settings-limit'),
       { kind: 'invalid' },
     );
   }
   assert.deepEqual(
-    await state.dashboard.save(
+    await state.save(
+      partner.session,
       settingsForm(token, 'Rate limited'),
       'settings-limit',
     ),
@@ -497,201 +354,39 @@ test('the flag pauses reads, mail and settings, and invalid settings attempts sp
   );
   assert.equal((await settingsRow(partner.id))?.display_name, null);
   state.pauseProgramme();
-  assert.deepEqual(await state.dashboard.read(link.bearer), { kind: 'paused' });
+  assert.deepEqual(await state.dashboard.read(partner.session), {
+    kind: 'paused',
+  });
   assert.deepEqual(
-    await state.dashboard.save(
+    await state.save(
+      partner.session,
       settingsForm(token, 'Programme paused'),
       'another',
     ),
     { kind: 'paused' },
   );
-  state.advance(fifteenMinutes);
-  assert.equal(
-    await state.recover(recoveryForm(partner.email), 'another'),
-    'paused',
-  );
-  assert.equal((await currentLink(partner))?.id, link.id);
   assert.equal((await settingsRow(partner.id))?.display_name, null);
-});
-
-test('Turnstile runs before flag, rate and normalisation; address and IP limits are independent and uniform', async () => {
-  const state = scenario();
-  const partner = await insertPartner(fixture, {
-    status: 'active',
-    email: 'dashlimit@gmail.com',
-  });
-  assert.equal(
-    await state.recover(recoveryForm(partner.email, ''), 'blocked'),
-    'challenge_failed',
-  );
-  assert.deepEqual(state.calls, ['challenge']);
-  assert.equal(await currentLink(partner), null);
-  const before = state.elapsed();
-  const first = await state.recover(
-    recoveryForm('D.A.S.H.LIMIT+test@gmail.com'),
-    'prefix-a',
-  );
-  const firstElapsed = state.elapsed() - before;
-  const second = await state.recover(
-    recoveryForm('unknown-dash@example.test'),
-    'prefix-a',
-  );
-  assert.equal(first, 'accepted');
-  assert.equal(second, first);
-  assert.equal(firstElapsed, 500);
-  assert.equal(state.elapsed() - before - firstElapsed, firstElapsed);
-  assert.equal(state.membershipChecks(), 0);
-  assert.equal(await currentLink(partner), null);
-  await state.job.run();
-  const link = await currentLink(partner);
-  assert.ok(link);
-  assert.equal(
-    await state.recover(recoveryForm(partner.email), 'dedup-prefix'),
-    'accepted',
-  );
-  await state.job.run();
-  assert.equal((await currentLink(partner))?.id, link.id);
-  assert.equal(
-    await state.recover(
-      recoveryForm(partner.email, 'valid-new-partner'),
-      'prefix-b',
-    ),
-    'rate_limited',
-  );
-  assert.equal(
-    await state.recover(
-      recoveryForm('unknown-dash+another@example.test', 'valid-new-unknown'),
-      'prefix-b',
-    ),
-    'rate_limited',
-  );
-
-  for (const address of [
-    'limit-one@example.test',
-    'limit-two@example.test',
-    'limit-three@example.test',
-  ]) {
-    assert.equal(
-      await state.recover(recoveryForm(address), 'prefix-a'),
-      'accepted',
-    );
-  }
-  assert.equal(
-    await state.recover(recoveryForm('limit-four@example.test'), 'prefix-a'),
-    'rate_limited',
-  );
-  assert.equal(
-    await state.recover(recoveryForm('malformed'), 'prefix-b'),
-    'invalid_email',
-  );
-  await state.job.run();
-});
-
-test('unavailable Turnstile applies a strict bucket and flags eligible recovery; suppression is rechecked at dispatch', async () => {
-  const state = scenario();
-  const recipient = await insertPartner(fixture, { status: 'active' });
-  const suppressed = await insertPartner(fixture, { status: 'active' });
-  assert.equal(
-    await state.recover(recoveryForm(recipient.email, 'unavailable'), 'strict'),
-    'accepted',
-  );
-  assert.equal(
-    await state.recover(
-      recoveryForm('strict-miss@example.test', 'unavailable'),
-      'strict',
-    ),
-    'accepted',
-  );
-  assert.equal(
-    await state.recover(
-      recoveryForm(suppressed.email, 'unavailable'),
-      'strict',
-    ),
-    'rate_limited',
-  );
-  await state.job.run();
-  assert.deepEqual(
-    await fixture.owner.readOne({
-      text: "SELECT count(*)::int FROM fraud_flag WHERE subscriber_id = $1 AND kind = 'challenge_timeout'",
-      values: [recipient.subscriberId],
-    }),
-    { count: 1 },
-  );
-  const link = await currentLink(recipient);
-  assert.ok(link);
-  await fixture.owner.execute({
-    text: "INSERT INTO suppression (email_normalised, reason, source) VALUES ($1, 'complaint', 'resend')",
-    values: [suppressed.email],
-  });
-  assert.equal(
-    await state.recover(recoveryForm(suppressed.email), 'ordinary'),
-    'accepted',
-  );
-  await state.job.run();
-  assert.equal(await currentLink(suppressed), null);
-
-  const sent: string[] = [];
-  const provider: EmailProvider = {
-    id: 'resend',
-    sendingDomain: transactionalDomain,
-    capabilities: { broadcast: false, contactSync: false, dailyFreeCap: 100 },
-    async send({ message }) {
-      sent.push(message.to);
-      return { providerMessageId: randomUUID() };
-    },
-  };
-  const service = createEmailService(fixture.app, {
-    clock: state.clock,
-    tokenSecret: secret,
-    baseUrl: 'https://valstara.com',
-    providers: new Map([['resend', provider]]),
-    renderers: partnerApplicationRenderers(
-      'https://valstara.com',
-      transactionalDomain,
-    ),
-    isBroadcastEnabled: async () => false,
-    operatorTask: async () => assert.fail('unexpected failed email'),
-  });
-  await fixture.owner.execute({
-    text: "INSERT INTO suppression (email_normalised, reason, source) VALUES ($1, 'complaint', 'resend')",
-    values: [recipient.email],
-  });
-  const summary = await service.dispatch(100);
-  assert.ok(summary.suppressed > 0);
-  assert.ok(!sent.includes(recipient.email));
-  assert.deepEqual(
-    await fixture.owner.readOne({
-      text: 'SELECT state, last_error FROM email_send WHERE business_key = $1',
-      values: [`partner-dashboard-link:${link.id}`],
-    }),
-    { state: 'failed', last_error: 'recipient_ineligible' },
-  );
 });
 
 test('counts include only the owner’s eligible edges', async () => {
   const state = scenario();
-  const partner = await insertPartner(fixture, {
+  const partner = await insertMemberPartner(fixture, {
     status: 'active',
-    partnerType: 'standard',
+    partnerType: 'vendor',
   });
-  const other = await insertPartner(fixture, { status: 'active' });
-  await insertReferral(fixture, partner.subscriberId);
-  await insertReferral(fixture, partner.subscriberId, {
+  const other = await insertMemberPartner(fixture, { status: 'active' });
+  await insertReferral(fixture, partner.member.id);
+  await insertReferral(fixture, partner.member.id, {
     createdAt: new Date('2026-11-11T01:02:03Z'),
   });
-  await insertReferral(fixture, partner.subscriberId, {
+  await insertReferral(fixture, partner.member.id, {
     state: 'attributed',
   });
-  await insertReferral(fixture, partner.subscriberId, {
+  await insertReferral(fixture, partner.member.id, {
     voided: true,
   });
-  await insertReferral(fixture, other.subscriberId);
-  await fixture.app.readOne({
-    text: 'SELECT set_partner_code_active($1, true)',
-    values: [partner.id],
-  });
-  const link = await requestLink(state, partner);
-  const view = await state.dashboard.read(link.bearer);
+  await insertReferral(fixture, other.member.id);
+  const view = await state.dashboard.read(partner.session);
   assert.equal(view.kind, 'authenticated');
   const { row } = view;
   assert.deepEqual([row.confirmed, row.pending, row.voided], [2, 1, 1]);
@@ -703,15 +398,15 @@ test('counts include only the owner’s eligible edges', async () => {
   assert.doesNotMatch(JSON.stringify(row), /@example\.test/u);
 });
 
-test('saved settings enter subject export and erasure clears settings and both token purposes', async () => {
+test('saved settings enter subject export and erasure clears settings', async () => {
   const state = scenario();
-  const partner = await insertPartner(fixture, { status: 'active' });
-  const link = await requestLink(state, partner);
+  const partner = await insertMemberPartner(fixture, { status: 'active' });
   assert.equal(
     (
-      await state.dashboard.save(
+      await state.save(
+        partner.session,
         settingsForm(
-          await settingsFor(state, link.bearer),
+          await settingsFor(state, partner.session),
           'Erasure Riley',
           true,
         ),
@@ -744,40 +439,34 @@ test('saved settings enter subject export and erasure clears settings and both t
     show_on_leaderboard: false,
     nonessential_email_enabled: false,
   });
-  assert.equal(await currentLink(partner), null);
-  assert.deepEqual(
-    await fixture.owner.readOne({
-      text: "SELECT count(*)::int FROM verification_token WHERE subscriber_id = $1 AND purpose LIKE 'partner_dashboard%'",
-      values: [partner.subscriberId],
-    }),
-    { count: 0 },
-  );
 });
 
 test('legacy names stay private through email-only saves, then qualify and withdraw against the retained board', async () => {
   const state = scenario();
   const viewer = await insertMemberPartner(fixture, { status: 'active' });
-  const first = await insertMemberPartner(fixture, {
-    status: 'active',
-    fullName: 'Application Alpha',
-  });
+  const sharedInbox = 'retained-board@example.test';
+  const first = await insertMemberPartner(
+    fixture,
+    {
+      status: 'active',
+      fullName: 'Application Alpha',
+    },
+    sharedInbox,
+  );
   const second = await insertMemberPartner(fixture, {
     status: 'active',
     fullName: 'Application Beta',
   });
   for (let i = 0; i < 3; i += 1) {
-    await insertReferral(fixture, first.subscriberId);
-    await insertReferral(fixture, second.subscriberId);
+    await insertReferral(fixture, first.member.id);
+    await insertReferral(fixture, second.member.id);
   }
-  await insertReferral(fixture, first.subscriberId);
+  await insertReferral(fixture, first.member.id);
   await fixture.owner.execute({
     text: `UPDATE partner SET display_name = CASE WHEN id = $1 THEN 'Legacy Alpha' ELSE 'Legacy Beta' END,
       show_on_leaderboard = (id = $1) WHERE id IN ($1, $2)`,
     values: [first.id, second.id],
   });
-  const viewerLink = await requestLink(state, viewer);
-  const firstLink = await requestLink(state, first);
-  const secondLink = await requestLink(state, second);
   const boardJob = createPartnerLeaderboardJob(
     fixture.app,
     async () => true,
@@ -798,7 +487,7 @@ test('legacy names stay private through email-only saves, then qualify and withd
   }
 
   async function readBoard() {
-    const view = await state.dashboard.read(viewerLink.bearer);
+    const view = await state.dashboard.read(viewer.session);
     assert.equal(view.kind, 'authenticated');
     assert.equal(view.leaderboard?.asOf, initialTime.toISOString());
     return view.leaderboard.entries
@@ -807,23 +496,25 @@ test('legacy names stay private through email-only saves, then qualify and withd
       .sort();
   }
   assert.deepEqual(await readBoard(), ['Partner', 'Partner']);
-  const legacy = await state.dashboard.read(firstLink.bearer);
+  const legacy = await state.dashboard.read(first.session);
   assert.equal(legacy.kind, 'authenticated');
   assert.equal(legacy.row.display_name, 'Legacy Alpha');
   assert.equal(legacy.needsNameConfirmation, true);
 
-  const claims = `${first.id}.${firstLink.id}.${randomUUID()}`;
+  const claims = `${first.id}.${randomUUID()}`;
   const oldToken = `${claims}.${deriveEmailToken(`partner_dashboard_settings:${claims}`, secret)}`;
   assert.deepEqual(
-    await state.dashboard.save(
+    await state.save(
+      first.session,
       settingsForm(oldToken, 'Old form', true),
       'version',
     ),
     { kind: 'invalid' },
   );
-  const tamperedVersion = legacy.settingsToken.replace('.1.', '.2.');
+  const tamperedVersion = legacy.settingsToken.replace(first.id, second.id);
   assert.deepEqual(
-    await state.dashboard.save(
+    await state.save(
+      first.session,
       settingsForm(tamperedVersion, 'Tampered form', true),
       'version',
     ),
@@ -834,7 +525,7 @@ test('legacy names stay private through email-only saves, then qualify and withd
   const emailOnly = settingsForm(legacy.settingsToken, 'Legacy Alpha');
   emailOnly.set('nonessential_email_enabled', 'yes');
   assert.equal(
-    (await state.dashboard.save(emailOnly, 'email-only')).kind,
+    (await state.save(first.session, emailOnly, 'email-only')).kind,
     'saved',
   );
   assert.deepEqual(await settingsRow(first.id), {
@@ -845,44 +536,46 @@ test('legacy names stay private through email-only saves, then qualify and withd
   });
   assert.deepEqual(await readBoard(), ['Partner', 'Partner']);
 
-  const staleEarlierForm = await settingsFor(state, secondLink.bearer);
+  const staleEarlierForm = await settingsFor(state, second.session);
   const firstConfirmed = settingsForm(
-    await settingsFor(state, firstLink.bearer),
+    await settingsFor(state, first.session),
     'Legacy Alpha',
   );
   firstConfirmed.set('confirm_leaderboard_name', 'yes');
   const secondConfirmed = settingsForm(
-    await settingsFor(state, secondLink.bearer),
+    await settingsFor(state, second.session),
     'Legacy Beta',
     true,
   );
   secondConfirmed.set('confirm_leaderboard_name', 'yes');
   assert.equal(
-    (await state.dashboard.save(firstConfirmed, 'first-confirmed')).kind,
+    (await state.save(first.session, firstConfirmed, 'first-confirmed')).kind,
     'saved',
   );
   assert.equal(
-    (await state.dashboard.save(secondConfirmed, 'second-confirmed')).kind,
+    (await state.save(second.session, secondConfirmed, 'second-confirmed'))
+      .kind,
     'saved',
   );
   assert.deepEqual(await readBoard(), ['L. A.', 'Legacy Beta']);
   assert.equal((await settingsRow(first.id))?.show_on_leaderboard, false);
 
-  const staleFullNameForm = await settingsFor(state, secondLink.bearer);
+  const staleFullNameForm = await settingsFor(state, second.session);
   const withdrawFullName = settingsForm(
-    await settingsFor(state, secondLink.bearer),
+    await settingsFor(state, second.session),
     'Legacy Beta',
   );
   withdrawFullName.set('nonessential_email_enabled', 'yes');
   assert.equal(
-    (await state.dashboard.save(withdrawFullName, 'withdraw-full-name')).kind,
+    (await state.save(second.session, withdrawFullName, 'withdraw-full-name'))
+      .kind,
     'saved',
   );
   assert.deepEqual(await readBoard(), ['L. A.', 'L. B.']);
   const staleEmailOnly = settingsForm(staleFullNameForm, 'Legacy Beta', true);
   staleEmailOnly.delete('nonessential_email_enabled');
   assert.deepEqual(
-    await state.dashboard.save(staleEmailOnly, 'stale-email-only'),
+    await state.save(second.session, staleEmailOnly, 'stale-email-only'),
     { kind: 'invalid' },
   );
   assert.deepEqual(await readBoard(), ['L. A.', 'L. B.']);
@@ -893,8 +586,9 @@ test('legacy names stay private through email-only saves, then qualify and withd
   );
   assert.equal(
     (
-      await state.dashboard.save(
-        settingsForm(await settingsFor(state, secondLink.bearer), '', true),
+      await state.save(
+        second.session,
+        settingsForm(await settingsFor(state, second.session), '', true),
         'withdraw-all',
       )
     ).kind,
@@ -907,7 +601,8 @@ test('legacy names stay private through email-only saves, then qualify and withd
   );
 
   assert.deepEqual(
-    await state.dashboard.save(
+    await state.save(
+      second.session,
       settingsForm(staleEarlierForm, 'Legacy Beta'),
       'earlier-form-after-clear',
     ),
@@ -922,7 +617,7 @@ test('legacy names stay private through email-only saves, then qualify and withd
 
   const erase = partnerErasure(fixture, async () => {});
   await (
-    await erase.signedConfirmation(first.subscriberId)
+    await erase.mailboxConfirmation(sharedInbox)
   )();
   assert.deepEqual(await readBoard(), ['Partner']);
   assert.equal(
@@ -940,19 +635,18 @@ test('legacy names stay private through email-only saves, then qualify and withd
 test('a replacement for an earlier name qualifies under the current wording on the cached board', async () => {
   const state = scenario();
   const partner = await insertMemberPartner(fixture, { status: 'active' });
-  await insertReferral(fixture, partner.subscriberId);
+  await insertReferral(fixture, partner.member.id);
   await fixture.owner.execute({
     text: "UPDATE partner SET display_name = 'Earlier Name', show_on_leaderboard = true WHERE id = $1",
     values: [partner.id],
   });
-  const link = await requestLink(state, partner);
   state.advance(60 * 60 * 1000);
   await createPartnerLeaderboardJob(
     fixture.app,
     async () => true,
     state.clock,
   ).run();
-  const before = await state.dashboard.read(link.bearer);
+  const before = await state.dashboard.read(partner.session);
   assert.equal(before.kind, 'authenticated');
   assert.equal(before.needsNameConfirmation, true);
   assert.ok(before.leaderboard);
@@ -963,7 +657,8 @@ test('a replacement for an earlier name qualifies under the current wording on t
 
   assert.equal(
     (
-      await state.dashboard.save(
+      await state.save(
+        partner.session,
         settingsForm(before.settingsToken, 'Replacement Name', true),
         'replace-earlier-name',
       )
@@ -974,7 +669,7 @@ test('a replacement for an earlier name qualifies under the current wording on t
     (await settingsRow(partner.id))?.display_name_disclosure_version,
     displayNameDisclosureVersion,
   );
-  const after = await state.dashboard.read(link.bearer);
+  const after = await state.dashboard.read(partner.session);
   assert.equal(after.kind, 'authenticated');
   assert.equal(after.needsNameConfirmation, false);
   assert.equal(after.leaderboard?.asOf, before.leaderboard.asOf);

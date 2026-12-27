@@ -157,11 +157,7 @@ test('founder note and announcement content keep their exact URLs in both parts'
   assert.ok(
     partner.text.includes(`${partnersCopy.email.announcement.dashboard}`),
   );
-  assert.ok(
-    hrefs(partner.html).includes(
-      `${baseUrl}/partners/apply?operation=dashboard-recovery`,
-    ),
-  );
+  assert.ok(hrefs(partner.html).includes(`${baseUrl}/partners/dashboard`));
 });
 
 test('email links keep queries, fragments, mailto, permanent codes and the one-click header', async () => {

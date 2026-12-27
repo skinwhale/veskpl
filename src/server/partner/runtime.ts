@@ -1,11 +1,16 @@
+import type { AstroCookies } from 'astro';
+
 import { getConfig } from '../config.ts';
 import { createPool, type DatabasePool } from '../db/pool.ts';
 import { getFlagService } from '../flags/app-service.ts';
 import { createFraudService } from '../fraud/service.ts';
 import { currentRules } from '../giveaway/rules-catalog.ts';
-import { createPartnerCodeRules } from '../referral/partner-code.ts';
 import { consumeRateLimit } from '../ratelimit/consume.ts';
 import { hashedIpPrefix } from '../ratelimit/ip-prefix.ts';
+import {
+  resolvePageSession,
+  resolveRenderSession,
+} from '../session/runtime.ts';
 import { verifyTurnstileToken } from '../turnstile/verify.ts';
 import { emailTokenSecret } from '../verification/token-derivation.ts';
 
@@ -20,7 +25,6 @@ import {
   type PartnerConfirmationOutcome,
 } from './confirm.ts';
 import { createPartnerDashboardService } from './dashboard.ts';
-import { createPartnerDashboardRecovery } from './dashboard-recovery.ts';
 
 let database: DatabasePool | undefined;
 function getDatabase(): DatabasePool {
@@ -38,30 +42,29 @@ export function partnerDashboard() {
 }
 
 interface DashboardFormRequest {
+  readonly cookies: AstroCookies;
   readonly request: Request;
   readonly clientAddress: string;
+}
+
+export async function readPartnerDashboard(
+  context: Pick<DashboardFormRequest, 'cookies'>,
+) {
+  const session = await resolveRenderSession(context.cookies, false);
+  return {
+    view: await partnerDashboard().read(session),
+    csrf: session?.csrf,
+  };
 }
 
 export async function savePartnerDashboardSettings(
   context: DashboardFormRequest,
 ) {
   return partnerDashboard().save(
+    await resolvePageSession(context.cookies, false),
     await context.request.formData().catch(() => new FormData()),
     hashedIpPrefix(context.clientAddress, getConfig().ipPrefixPepper),
   );
-}
-
-export async function runPartnerDashboardRecovery(
-  context: DashboardFormRequest,
-) {
-  const form = await context.request.formData().catch(() => new FormData());
-  return createPartnerDashboardRecovery(getDatabase(), {
-    isEnabled,
-    hashIpPrefix: (address) =>
-      hashedIpPrefix(address, getConfig().ipPrefixPepper),
-    verifyTurnstile: (token) => verifyTurnstileToken(token),
-    tokenSecret: emailTokenSecret(),
-  })(form, context.clientAddress);
 }
 
 /** `/partners/apply`'s submit, wired to the application's services. */
@@ -90,7 +93,6 @@ export function runPartnerApplication(
         partnerApplicationIpWindowMs,
         now,
       ),
-    checkCode: (requested) => createPartnerCodeRules(pool).check(requested),
     submit: createPartnerSubmitService(pool, {
       screenEmailDomain: (domain) => fraud.screen({ domain }),
     }),

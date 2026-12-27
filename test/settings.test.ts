@@ -61,7 +61,7 @@ const defaults = {
     },
   },
   leaderboard: { publicRows: 10, snapshotMinutes: 15 },
-  partners: { commissionBps: 2000, replyWithinDays: 7 },
+  partners: { commissionBps: 2000, replyWithinDays: 7, signupLinkTtlDays: 14 },
   session: { maxAgeDays: 30, idleDays: 14 },
   steam: { profileRefreshHours: 24, recheckCooldownMinutes: 10 },
   verification: { tokenHours: 168 },

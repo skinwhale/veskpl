@@ -41,7 +41,9 @@ import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { emailTokenSecret } from '../src/server/verification/token-derivation.ts';
 import {
   createPartnerFixture,
-  insertPartner as insertPartnerRow,
+  insertPartner,
+  insertConfirmedPartner,
+  linkVerifiedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
 import {
@@ -56,7 +58,7 @@ import {
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
-const origin = 'https://valstara.com';
+const origin = 'https://velskins.example';
 const now = new Date('2026-11-24T10:00:00.000Z');
 const clock = () => now;
 const contract = { date: '2026-11-24', version: 'partner-v1', reference: null };
@@ -77,7 +79,7 @@ async function insertMember(
     readonly status?: 'pending' | 'verified';
     readonly marketing?: boolean;
   } = {},
-): Promise<{ id: string; email: string }> {
+): Promise<{ id: string; email: string; steamId64: string }> {
   const member = await submitMemberEmail(f.app, membershipInstant);
   if (options.status !== 'pending')
     await verifyFixtureMember(f.app, membershipInstant, member.token);
@@ -88,24 +90,7 @@ async function insertMember(
         WHERE id = $1`,
       values: [member.id, membershipInstant],
     });
-  return { id: member.id, email: member.email };
-}
-
-async function insertPartner(
-  f: PartnerFixture,
-  options: Parameters<typeof insertPartnerRow>[1],
-) {
-  if (options?.subscriberId !== undefined) return insertPartnerRow(f, options);
-  const member = await insertMember(f, {
-    ...(options?.marketing === undefined
-      ? {}
-      : { marketing: options.marketing }),
-  });
-  return insertPartnerRow(f, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
+  return { id: member.id, email: member.email, steamId64: member.steamId64 };
 }
 
 before(async () => {
@@ -143,9 +128,10 @@ function emailService(sent: Message[], broadcast = true) {
     ]),
     renderers: new Map([
       ...partnerApplicationRenderers(origin, transactionalDomain, {
-        welcomeCode: (tokenId) =>
-          createPartnerWelcomeRepository(fixture.app).codeForDashboardToken(
-            tokenId,
+        welcomeCode: (partnerId, subscriberId) =>
+          createPartnerWelcomeRepository(fixture.app).liveCodeForRecipient(
+            partnerId,
+            subscriberId,
           ),
       }),
       [partnerInviteTemplate, partnerInviteRenderer(origin, broadcastDomain)],
@@ -258,11 +244,21 @@ async function drain() {
 async function activePartner() {
   const partner = await insertPartner(fixture, { status: 'applied' });
   const review = createPartnerReviewService(fixture.app, clock);
-  const approved = await review.approve(partner.id, null, actor);
+  const approved = await review.approve(
+    partner.id,
+    partner.requestedCode,
+    'creator',
+    actor,
+  );
   assert.ok(approved.after.code);
   await review.contractSent(partner.id, actor);
   await review.contractSigned(partner.id, contract, actor);
-  return { ...partner, code: approved.after.code };
+  const linked = await linkVerifiedPartner(
+    fixture,
+    partner.id,
+    membershipInstant,
+  );
+  return { ...partner, code: approved.after.code, email: linked.email };
 }
 
 // ── The auto-invite ────────────────────────────────────────────────────────
@@ -421,15 +417,47 @@ test('flag off, broadcast off or an existing application queues no invite', asyn
     'queued',
   );
 
-  // A member who already applied is not invited to apply.
-  const applicant = await referrer(partnerInviteThreshold);
+  const linked = await referrer(partnerInviteThreshold);
+  const contract = await insertPartner(fixture, { status: 'active' });
+  await fixture.owner.execute({
+    text: 'UPDATE partner SET steam_id64 = $2 WHERE id = $1',
+    values: [contract.id, linked.steamId64],
+  });
+
+  const confirmed = await referrer(partnerInviteThreshold);
+  const application = await insertConfirmedPartner(
+    fixture,
+    confirmed.email,
+    membershipInstant,
+  );
+  const records = () =>
+    fixture.owner.list(
+      {
+        text: `SELECT id, steam_id64, email, status, verified_at FROM subscriber
+      WHERE id IN ($1, $2) ORDER BY id`,
+        values: [confirmed.id, application.subscriberId],
+      },
+      2,
+    );
+  const before = await records();
+  assert.equal(before.length, 2);
+  assert.ok(before.some((row) => row.steam_id64 === null));
+  assert.ok(before.every((row) => row.verified_at !== null));
+  assert.equal(await inviteJob().run(limit), 0);
+  assert.deepEqual(await rows(partnerInviteBusinessKey(linked.id)), []);
+  assert.deepEqual(await rows(partnerInviteBusinessKey(confirmed.id)), []);
+  assert.deepEqual(await records(), before);
+
+  const unconfirmed = await referrer(partnerInviteThreshold);
   await insertPartner(fixture, {
     status: 'unconfirmed',
-    subscriberId: applicant.id,
-    email: applicant.email,
+    email: unconfirmed.email,
   });
-  assert.equal(await inviteJob().run(limit), 0);
-  assert.deepEqual(await rows(partnerInviteBusinessKey(applicant.id)), []);
+  assert.equal(await inviteJob().run(limit), 1);
+  assert.equal(
+    (await rows(partnerInviteBusinessKey(unconfirmed.id))).length,
+    1,
+  );
 });
 
 test('the invite renders from the broadcast domain, with the application link carrying only the recipient’s address', async () => {
@@ -527,11 +555,11 @@ test('the first-signup email goes once per partner, on the first confirmed partn
   assert.ok(friendEmail);
   assert.ok(!message.text.includes(friendEmail.email));
   assert.ok(!(message.html ?? '').includes(friendEmail.email));
-  // No new dashboard link: the welcome's link stays the current one.
+  // Both e-mails use the Steam-authenticated dashboard without a bearer.
   assert.doesNotMatch(message.html ?? '', /\/partners\/dashboard\?t=/u);
-  assert.match(
-    message.text,
-    /\/partners\/apply\?operation=dashboard-recovery/u,
+  assert.match(message.text, /\/partners\/dashboard\b/u);
+  assert.ok(
+    message.text.includes('https://velskins.example/partners/dashboard'),
   );
 });
 

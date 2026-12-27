@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 
 import { createAuditService } from '../audit/service.ts';
 import { redactAuditDetail } from '../audit/redact-detail.ts';
@@ -104,6 +105,8 @@ export type PartnerInputProblem =
   | 'signedBeforeSent'
   | 'status'
   | 'type'
+  | 'code'
+  | 'legacyApplication'
   | 'notes';
 
 /** The request itself is malformed. */
@@ -147,7 +150,7 @@ export class PartnerReviewRefusedError extends Error {
 export interface PartnerReviewState {
   readonly status: PartnerStatus;
   readonly status_changed_at: string;
-  readonly partner_type: string;
+  readonly partner_type: string | null;
   readonly code: string | null;
   readonly code_active: boolean | null;
   readonly contract_sent_at: string | null;
@@ -195,7 +198,13 @@ export interface PartnerReviewService {
   show(id: string, actor: string): Promise<PartnerShowResult>;
   approve(
     id: string,
-    code: string | null,
+    code: unknown,
+    kind: unknown,
+    actor: string,
+  ): Promise<PartnerCommandResult>;
+  changeCode(
+    id: string,
+    code: unknown,
     actor: string,
   ): Promise<PartnerCommandResult>;
   reject(
@@ -220,8 +229,11 @@ export interface PartnerReviewService {
   note(id: string, text: unknown, actor: string): Promise<PartnerCommandResult>;
 }
 
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+export const partnerIdInput = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu,
+  );
 const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/u;
 // eslint-disable-next-line no-control-regex -- refusing control characters is the point
 const lineControlCharacter = /[\u0000-\u001f\u007f]/u;
@@ -230,7 +242,7 @@ const lineControlCharacter = /[\u0000-\u001f\u007f]/u;
 const notesControlCharacter = /[\u0000-\u0008\u000b-\u001f\u007f]/u;
 
 function assertPartnerId(id: string): void {
-  if (!uuidPattern.test(id)) {
+  if (!partnerIdInput.safeParse(id).success) {
     throw new PartnerReviewInputError('partnerId');
   }
 }
@@ -345,6 +357,42 @@ function auditState(row: PartnerReviewRow): AuditDetail {
   };
 }
 
+const codeInput = z.string().trim().min(1);
+
+async function requireAvailableCode(
+  connection: DatabaseConnection,
+  code: string,
+  row: PartnerReviewRow,
+) {
+  const check = await createPartnerCodeRules(connection).check(code);
+  if (check.outcome === 'refused') {
+    throw new PartnerReviewRefusedError('code_refused', {
+      status: row.status,
+      codeReason: check.reason,
+      alternatives: check.alternatives,
+    });
+  }
+  return check.code;
+}
+
+async function registerCode(
+  connection: DatabaseConnection,
+  code: string,
+  row: PartnerReviewRow,
+) {
+  if (
+    !(await createPartnerReviewRepository(connection).registerCode(
+      code,
+      row.id,
+    ))
+  ) {
+    throw new PartnerReviewRefusedError('code_refused', {
+      status: row.status,
+      codeReason: 'taken',
+    });
+  }
+}
+
 export function createPartnerReviewService(
   database: DatabasePool,
   clock: () => Date = () => new Date(),
@@ -380,10 +428,17 @@ export function createPartnerReviewService(
   /** Issues a status link and queues one review email (hard rule 5). */
   async function queueReviewEmail(
     connection: DatabaseConnection,
-    subscriberId: string,
+    subscriberId: string | null,
     template: string,
     businessKey: string,
   ): Promise<boolean> {
+    if (
+      subscriberId === null ||
+      !(await createPartnerReviewRepository(connection).hasConfirmedMailbox(
+        subscriberId,
+      ))
+    )
+      return false;
     const statusToken = await createVerificationService(connection, {
       clock,
     }).issue(subscriberId, 'status');
@@ -411,6 +466,7 @@ export function createPartnerReviewService(
     to: PartnerStatus,
     action: AuditAction,
     options: {
+      readonly kind?: PartnerType;
       readonly contract?: (
         row: PartnerReviewRow,
         now: Date,
@@ -436,6 +492,7 @@ export function createPartnerReviewService(
       const changesActivation =
         to === 'active' || to === 'paused' || to === 'terminated';
       if (changesActivation) await repository.lockActivationSubscriber(rawId);
+      if (options.after) await repository.lockApplicationContact(rawId);
       const row = await lockForCommand(connection, rawId);
       if (!from.includes(row.status)) {
         throw new PartnerReviewRefusedError('wrong_status', {
@@ -451,20 +508,21 @@ export function createPartnerReviewService(
         to,
         now,
         contract,
+        options.kind,
       );
       if (updated !== 1) {
         throw new Error('The partner transition could not be recorded.');
       }
-      if (changesActivation && row.subscriber_id !== null) {
+      if (changesActivation && row.referrer_id !== null) {
         if (to === 'active') {
-          await activatePartnerCode(connection, row.id, row.subscriber_id);
+          await activatePartnerCode(connection, row.id, row.referrer_id);
         } else {
           await createPartnerAttributionRepository(connection).setCodeActive(
             row.id,
             false,
           );
           await createReferralRepository(connection).recomputeReferralCounter(
-            row.subscriber_id,
+            row.referrer_id,
           );
         }
       }
@@ -604,14 +662,14 @@ export function createPartnerReviewService(
           last_activity_at: null,
         };
         const referrals =
-          partner.subscriber_id === null
+          partner.referrer_id === null
             ? empty
-            : await repository.referralSummary(partner.subscriber_id);
+            : await repository.referralSummary(partner.referrer_id);
         const flaggedReferrals =
-          partner.subscriber_id === null
+          partner.referrer_id === null
             ? []
             : await repository.flaggedReferrals(
-                partner.subscriber_id,
+                partner.referrer_id,
                 partnerFlaggedReferralLimit,
               );
         await createAuditService(connection).record({
@@ -632,8 +690,11 @@ export function createPartnerReviewService(
       });
     },
 
-    approve(id, rawCode, actor) {
-      let chosen: string | null = null;
+    async approve(id, rawCode, rawKind, actor) {
+      const code = codeInput.safeParse(rawCode);
+      if (!code.success) throw new PartnerReviewInputError('code');
+      const kind = z.enum(partnerTypes).safeParse(rawKind);
+      if (!kind.success) throw new PartnerReviewInputError('type');
       return transition(
         id,
         actor,
@@ -641,45 +702,19 @@ export function createPartnerReviewService(
         'approved',
         'partner.approved',
         {
-          // The code rules run again, so a code taken or blocked since the
-          // application was submitted is refused here and nothing changes.
+          kind: kind.data,
           before: async (connection, row) => {
-            const requested = rawCode ?? row.requested_code;
-            if (requested === null) {
-              throw new PartnerReviewRefusedError('purged', {
-                status: row.status,
-              });
-            }
-            const rules = createPartnerCodeRules(connection);
-            const check = await rules.check(requested);
-            if (check.outcome === 'refused') {
-              throw new PartnerReviewRefusedError('code_refused', {
-                status: row.status,
-                codeReason: check.reason,
-                alternatives: check.alternatives,
-              });
-            }
-            const registered = await createPartnerReviewRepository(
+            // FOUNDER-INPUT P-031: approval requires a new-form application.
+            if (row.legacy_application)
+              throw new PartnerReviewInputError('legacyApplication');
+            const chosen = await requireAvailableCode(
               connection,
-            ).registerCode(check.code, row.id);
-            if (!registered) {
-              // Taken between the check and the insert: report it as the rules
-              // would, with alternatives.
-              const again = await rules.check(check.code);
-              throw new PartnerReviewRefusedError('code_refused', {
-                status: row.status,
-                codeReason:
-                  again.outcome === 'refused' ? again.reason : 'taken',
-                alternatives:
-                  again.outcome === 'refused' ? again.alternatives : [],
-              });
-            }
-            chosen = check.code;
+              code.data,
+              row,
+            );
+            await registerCode(connection, chosen, row);
           },
           after: async (connection, row) => {
-            if (row.subscriber_id === null) {
-              throw new Error('An approved partner has its member link.');
-            }
             const mailQueued = await queueReviewEmail(
               connection,
               row.subscriber_id,
@@ -689,14 +724,45 @@ export function createPartnerReviewService(
             return {
               mailQueued,
               detail: {
-                code_changed_at_approval:
-                  rawCode !== null && chosen !== row.requested_code,
+                code_changed_at_approval: false,
                 approval_mail_queued: mailQueued,
               },
             };
           },
         },
       );
+    },
+
+    async changeCode(id, rawCode, rawActor) {
+      assertPartnerId(id);
+      const actor = assertHumanActor(rawActor);
+      const code = codeInput.safeParse(rawCode);
+      if (!code.success) throw new PartnerReviewInputError('code');
+      return withTransaction(database, async (connection) => {
+        const repository = createPartnerReviewRepository(connection);
+        await repository.lockActivationSubscriber(id);
+        const row = await lockForCommand(connection, id);
+        if (row.code === null) throw new PartnerReviewInputError('code');
+        const next = await requireAvailableCode(connection, code.data, row);
+        if (!(await repository.retireCode(row.code, row.id))) {
+          throw new PartnerReviewInputError('code');
+        }
+        await registerCode(connection, next, row);
+        await record(connection, 'partner.code_changed', actor, row.id, {
+          old_code: row.code,
+          new_code: next,
+        });
+        if (row.referrer_id !== null)
+          await activatePartnerCode(connection, row.id, row.referrer_id);
+        const changed = await repository.lock(row.id);
+        if (changed === null) throw new Error('The partner could not be read.');
+        return {
+          partnerId: row.id,
+          before: reviewState(row),
+          after: reviewState(changed),
+          mailQueued: null,
+        };
+      });
     },
 
     reject(id, sendTemplate, actor) {
@@ -710,9 +776,6 @@ export function createPartnerReviewService(
           after: async (connection, row) => {
             let mailQueued = false;
             if (sendTemplate) {
-              if (row.subscriber_id === null) {
-                throw new Error('A rejected application has its member link.');
-              }
               mailQueued = await queueReviewEmail(
                 connection,
                 row.subscriber_id,
@@ -786,6 +849,11 @@ export function createPartnerReviewService(
       return withTransaction(database, async (connection) => {
         const repository = createPartnerReviewRepository(connection);
         const row = await lockForCommand(connection, id);
+        if (row.status === 'applied' || row.partner_type === null) {
+          throw new PartnerReviewRefusedError('wrong_status', {
+            status: row.status,
+          });
+        }
         if ((await repository.setType(row.id, partnerType)) !== 1) {
           throw new Error('The partner type could not be recorded.');
         }
