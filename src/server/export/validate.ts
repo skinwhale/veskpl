@@ -5,19 +5,42 @@ import { join } from 'node:path';
 import type { z } from 'zod';
 
 import { PrelaunchAttributionLine, PrelaunchPartnerLine } from './contract.ts';
+import {
+  PrelaunchMemberLine,
+  PrelaunchPartnerStatusLine,
+  PrelaunchReferralLine,
+} from './site-lines.ts';
 
 // Checks an export directory against the main platform's import contract
 // (docs/data/export-contract.md, ADR-012). Like the main import (main spec
 // §2.1 rule 1), every line is checked and every invalid line is reported by
 // its 1-based number. Files are read as a stream, one line at a time, so the
-// memory used does not grow with the export. E6-02 adds its own lines' files;
-// until then only the two contract files are checked and any other file in
-// the directory is left alone.
+// memory used does not grow with the export. By default only the two contract
+// files are checked; the pre-launch export (E6-02) checks its own three files
+// as well, each against its documented schema.
+
+interface ExportFileSchema {
+  readonly name: string;
+  readonly schema: z.ZodType;
+}
 
 export const contractFiles = [
   { name: 'partners.jsonl', schema: PrelaunchPartnerLine },
   { name: 'attributions.jsonl', schema: PrelaunchAttributionLine },
 ] as const;
+
+/** The site's own lines (docs/data/export-contract.md, E6-02). */
+export const siteFiles = [
+  { name: 'members.jsonl', schema: PrelaunchMemberLine },
+  { name: 'partner-statuses.jsonl', schema: PrelaunchPartnerStatusLine },
+  { name: 'referrals.jsonl', schema: PrelaunchReferralLine },
+] as const;
+
+/** Every file the pre-launch export writes, in the order it writes them. */
+export const prelaunchExportFiles = [
+  ...contractFiles,
+  ...siteFiles,
+] as const satisfies readonly ExportFileSchema[];
 
 export interface ExportLineError {
   readonly file: string;
@@ -138,18 +161,22 @@ export async function validateJsonLinesFile(
   return { file, lines: line, errors };
 }
 
-/** Validates `partners.jsonl` and `attributions.jsonl` in `directory`. */
+/**
+ * Validates `partners.jsonl` and `attributions.jsonl` in `directory`, or every
+ * file `files` names.
+ */
 export async function validateExportDirectory(
   directory: string,
+  files: readonly ExportFileSchema[] = contractFiles,
 ): Promise<ExportValidationReport> {
-  const files: ExportFileReport[] = [];
-  for (const { name, schema } of contractFiles) {
-    files.push(
+  const reports: ExportFileReport[] = [];
+  for (const { name, schema } of files) {
+    reports.push(
       await validateJsonLinesFile(join(directory, name), name, schema),
     );
   }
-  const valid = files.every((report) => report.errors.length === 0);
-  return { valid, code: valid ? null : 'invalid_input', files };
+  const valid = reports.every((report) => report.errors.length === 0);
+  return { valid, code: valid ? null : 'invalid_input', files: reports };
 }
 
 /** One line per problem, `<code> <file>:<line>: <message>`. */
