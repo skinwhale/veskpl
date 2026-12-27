@@ -74,6 +74,7 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 |---|---|---|---|---|
 | `partners.commissionBps` | bps of the seller fee | `2000` | Decided | BP §8.5 |
 | `partners.replyWithinDays` | integer | `7` | Default (configurable) | — |
+| `partners.signupLinkTtlDays` | integer | `14` | Default (configurable) | PL-OQ-17 |
 
 ## Identity and sessions
 

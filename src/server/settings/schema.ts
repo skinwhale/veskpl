@@ -140,6 +140,7 @@ export const campaignSettingsSchema = z.strictObject({
   partners: z.strictObject({
     commissionBps: bps,
     replyWithinDays: positiveInteger,
+    signupLinkTtlDays: positiveInteger,
   }),
   session: z.strictObject({
     maxAgeDays: positiveInteger,
