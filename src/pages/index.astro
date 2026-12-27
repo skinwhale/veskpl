@@ -177,7 +177,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
         How joining works holds the landing page's main join block, with the
         #join anchor the hero's "Join the waitlist", the header's Join and
         every other #join link land on (E5-02 founder decision 1, E5-04
-        founder decision 1). The block alone carries every state.
+        founder decision 1). The block alone carries every view of joining.
       */
     }
     <HowJoining {giveawayEnabled} {referralEnabled}>
@@ -235,7 +235,8 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
   }
   /*
     The join block's place in How joining works (E5-04 founder decision 1):
-    below the step cards, centred and at most 560px wide. The div is the
+    below the step cards, centred and at most 560px wide, with design spec
+    §3.3's 48px above it below 768px. The div is the
     block's stacking context at the dock's layer, so the sticky bar of the
     island paints above the later sections.
   */
@@ -246,7 +247,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-block-start: var(--space-4);
+    padding-block-start: var(--space-6);
   }
   .landing-join :global(velskins-join-block) {
     inline-size: 100%;
