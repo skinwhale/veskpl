@@ -1,0 +1,119 @@
+---
+import Button from '../button.astro';
+import Card from '../card.astro';
+import Section from '../section.astro';
+import { landingCopy } from '../../copy/landing.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+
+// Design spec §4.10 (mock-up 09): the creator and community card and the bulk
+// vendor card. The commission comes from `partners.commissionBps`; the page
+// places this section only while `partners.enabled` is on, because both
+// buttons lead to the partner application.
+const { partners } = landingCopy;
+const { commissionBps } = getCampaignSettings().partners;
+const commission = new Intl.NumberFormat('en', {
+  style: 'percent',
+  maximumFractionDigits: 2,
+}).format(commissionBps / 10_000);
+
+const cards = [
+  {
+    key: 'creator',
+    title: partners.creator.title,
+    lines: [partners.creator.body(commission)],
+    action: partners.creator.action,
+    href: partners.creator.href,
+  },
+  {
+    key: 'vendor',
+    title: partners.vendor.title,
+    lines: [partners.vendor.body, partners.vendor.tools],
+    action: partners.vendor.action,
+    href: partners.vendor.href,
+  },
+] as const;
+---
+
+<Section id="partners" class="partners" aria-labelledby="partners-title">
+  <Fragment slot="heading">
+    <h2 id="partners-title">{partners.heading}</h2>
+    <p>{partners.subline}</p>
+  </Fragment>
+  <ul class="partners__grid" role="list">
+    {
+      cards.map((card) => (
+        <li data-partner-card={card.key}>
+          <Card class="partners__card">
+            <h3>{card.title}</h3>
+            {card.lines.map((line) => (
+              <p>{line}</p>
+            ))}
+            <Button
+              href={card.href}
+              variant="secondary"
+              class="partners__action"
+            >
+              {card.action}
+            </Button>
+          </Card>
+        </li>
+      ))
+    }
+  </ul>
+</Section>
+
+<style>
+  .partners {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    padding-block-end: var(--section-gap);
+  }
+  .partners__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+  .partners__grid > li {
+    display: flex;
+  }
+  .partners :global(.partners__card) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .partners h3 {
+    margin: var(--space-0);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    text-wrap: balance;
+  }
+  .partners__grid p {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+  /* The button sits on the card's last line, whatever the copy's length. */
+  .partners :global(.partners__action) {
+    align-self: flex-start;
+    margin-block-start: auto;
+  }
+  @media (min-width: 48rem) {
+    .partners__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+  @media (min-width: 64rem) {
+    .partners {
+      padding-block-end: var(--section-gap-wide);
+    }
+  }
+</style>
