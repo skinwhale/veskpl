@@ -78,7 +78,8 @@ test('with signup.enabled on, the landing page renders the signup form and every
   assert.equal(body.split(landingHeroNote()).length - 1, 1);
   assert.ok(rendersCopy(body, landingLaunchLine()));
   assert.ok(rendersCopy(body, joinCopy.submit));
-  assert.ok(rendersCopy(body, landingCopy.how.heading));
+  // E5-04 named rewrite (founder-authorised 2026-12-27): How joining works.
+  assert.ok(rendersCopy(body, landingCopy.joining.heading));
   assert.ok(rendersCopy(body, landingCopy.rewards.heading));
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
   // for the rendered flag state (giveaway.open off, its registered default).
@@ -96,7 +97,9 @@ test('with signup.enabled on, the landing page renders the signup form and every
 
 test('sections and header targets follow the landing brief in DOM order', async () => {
   const { body } = await renderLanding();
-  const anchors = ['join', 'how', 'rewards', 'faq', 'join-close'];
+  // E5-04 named rewrite (founder-authorised 2026-12-27): #join sits inside
+  // How joining works.
+  const anchors = ['how-joining', 'join', 'rewards', 'faq', 'join-close'];
   const positions = anchors.map((id) => body.indexOf(`id="${id}"`));
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual(

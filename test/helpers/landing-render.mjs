@@ -117,11 +117,14 @@ async function fetchLanding(port, path, sessionCookie) {
 // first flag read already reflects them (its in-process cache starts empty).
 // `paths` fetches one or more paths from the same running server. The single
 // path is returned unwrapped so the common case reads as before.
+// `memberStatus` ('pending' or 'verified') signs in a member who has sent, or
+// sent and confirmed, an e-mail address (E5-04: one page per join state).
 export async function renderLanding({
   flags = [],
   paths = ['/'],
   root,
-  signedIn = false,
+  memberStatus,
+  signedIn = memberStatus !== undefined,
 } = {}) {
   const fixture = await createDatabaseFixture();
   let app;
@@ -142,6 +145,23 @@ export async function renderLanding({
           null,
           new Date(),
         );
+        if (memberStatus !== undefined) {
+          await database.execute({
+            text: `UPDATE subscriber
+              SET status = 'pending', email = 'join@gmail.com',
+                  email_normalised = 'join@gmail.com', email_domain = 'gmail.com',
+                  email_submitted_at = now()
+              WHERE steam_id64 = $1`,
+            values: [steamId64],
+          });
+        }
+        if (memberStatus === 'verified') {
+          await database.execute({
+            text: `UPDATE subscriber SET status = 'verified', verified_at = now()
+              WHERE steam_id64 = $1`,
+            values: [steamId64],
+          });
+        }
         const { token } = await createMemberSessionService(
           database,
           getCampaignSettings().session,
