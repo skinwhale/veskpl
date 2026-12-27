@@ -44,7 +44,7 @@ Snapshot SHA-256: `525c0e4a5683f365ccf731bd2184e7b9d3828ec88f505df78703a334490cf
 |---|---|---|
 | `externalPartnerId` | `partner.id` (UUID) | Decided |
 | `kind` | partner kind; `user` for a member referrer | Decided by ADR-006; `user` rows per PL-OQ-09 (d) |
-| `displayName` | partner's public name; for `user`, per OQ-19 | Open (OQ-19) |
+| `displayName` | partner's public name; for `user`, the Steam profile name | OQ-19, answered 2026-12-27 |
 | `steamId64` | partner's SteamID64 | Open (PL-OQ-17 a, PL-OQ-09 f) |
 | `referralCode` | the partner's or member's code (ADR-005 format) | Decided |
 | `approvedAt` | partner approval time; for `user`, membership verification time | Open (PL-OQ-09 c, d) |

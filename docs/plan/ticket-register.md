@@ -65,10 +65,10 @@
 | 43 | E3-03 | Logo mark, favicon and touch icon | Epic E3 — Brand foundation | done | auto |
 | 44 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | done | auto |
 | 45 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | done | auto |
-| 46 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | todo | manual |
+| 46 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | todo | auto |
 | 47 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | todo | manual |
 | 48 | E4-09 | Giveaway 1 rules, draw and winner | Epic E4 — Content and flows | todo | manual |
-| 49 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | todo | manual |
+| 49 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | todo | auto |
 | 50 | E5-03 | Trust strip | Epic E5 — Front-end redesign, page by page | done | auto |
 | 51 | E5-04 | How joining works | Epic E5 — Front-end redesign, page by page | done | auto |
 | 52 | E5-05 | Built for traders who sell | Epic E5 — Front-end redesign, page by page | done | auto |
@@ -76,12 +76,12 @@
 | 54 | E5-08 | Referral program and Giveaway 2 section | Epic E5 — Front-end redesign, page by page | todo | manual |
 | 55 | E5-09 | Referral competition: prize ladder and leaderboard | Epic E5 — Front-end redesign, page by page | todo | manual |
 | 56 | E5-10 | Partner program section | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 57 | E5-11 | How trading works at launch | Epic E5 — Front-end redesign, page by page | todo | manual |
+| 57 | E5-11 | How trading works at launch | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 58 | E5-13 | Closing call to action | Epic E5 — Front-end redesign, page by page | done | auto |
-| 59 | E5-15 | Partner pages: information, application and dashboard | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 60 | E6-02 | The partners and attributions export | Epic E6 — Export contract | todo | manual |
+| 59 | E5-15 | Partner pages: information, application and dashboard | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 60 | E6-02 | The partners and attributions export | Epic E6 — Export contract | todo | auto |
 | 61 | E6-03 | Export run procedure and the freeze at launch | Epic E6 — Export contract | todo | manual |
-| 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | todo | manual |
+| 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | todo | auto |
 | 63 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | todo | manual |
 | 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | todo | manual |
 | 65 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
@@ -99,19 +99,13 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 
 | Ticket | Blocked by | Kind | Becomes `auto` when |
 |---|---|---|---|
-| E4-07 | E4-03 | Dependency | E4-03 is done |
 | E4-08 | E4-07 | Dependency | E4-07 is done |
 | E4-09 | OQ-18; E4-07 | Main-platform question; dependency | OQ-18 is answered and E4-07 is done |
-| E4-12 | OQ-19 | Main-platform question | OQ-19 is answered |
 | E5-07 | E4-07 | Dependency | E4-07 is done |
-| E5-08 | OQ-14; E4-12 | Main-platform question; dependency | OQ-14 is answered and E4-12 is done |
-| E5-09 | OQ-19; E4-12 | Main-platform question; dependency | OQ-19 is answered and E4-12 is done |
-| E5-10 | OQ-24; E4-06 | Main-platform question; dependency | OQ-24 is answered and E4-06 is done |
-| E5-11 | OQ-07 | Main-platform question | OQ-07 is answered |
-| E5-15 | E4-06 | Dependency | E4-06 is done |
-| E6-02 | OQ-19; E4-06 | Main-platform question; dependency | OQ-19 is answered and E4-06 is done |
+| E5-08 | E4-12 | Dependency | E4-12 is done |
+| E5-09 | E4-12 | Dependency | E4-12 is done |
+| E5-10 | OQ-24 | Main-platform question | OQ-24 is answered |
 | E6-03 | E6-02 | Dependency | E6-02 is done (stays `manual`) |
-| E7-05 | E4-06 | Dependency | E4-06 is done |
 | E8-02 | OQ-33 | Main-platform question | OQ-33 is answered |
 | E8-03 | OQ-18; E4-09 | Main-platform question; dependency | OQ-18 is answered and E4-09 is done |
 
@@ -122,11 +116,11 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 | E1 Baseline and tooling | 6 | 0 | 1 (E1-04) |
 | E2 Remove | 8 | 0 | 0 |
 | E3 Brand foundation | 5 | 0 | 0 |
-| E4 Content and flows | 12 | 4 | 0 |
-| E5 Front-end redesign | 16 | 6 | 0 |
-| E6 Export contract | 3 | 2 | 1 (E6-03) |
-| E7 E-mails | 5 | 1 | 0 |
+| E4 Content and flows | 12 | 2 | 0 |
+| E5 Front-end redesign | 16 | 4 | 0 |
+| E6 Export contract | 3 | 1 | 1 (E6-03) |
+| E7 E-mails | 5 | 0 | 0 |
 | E8 Admin | 3 | 2 | 0 |
 | E9 Analytics and SEO | 2 | 0 | 0 |
 | E10 Hardening and go-live | 8 | 0 | 2 (E10-06, E10-07) |
-| **Total** | **68** (+ 4 gates) | **15** | **4** |
+| **Total** | **68** (+ 4 gates) | **9** | **4** |

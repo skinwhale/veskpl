@@ -176,21 +176,21 @@ Each card's claim names its source in a comment beside the copy key; the claims 
 - **Visual distinction from §4.9:** Giveaway 1 is a draw among eligible entries (BG §4.5 wording: prize, draw, entry, randomly selected, audited draw), a single prize card and the entries checklist; no ranks, no leaderboard.
 - **Copy keys:** `landing.giveaway1.*`.
 
-### 4.8 Referral program and Giveaway 2 — mock-up 07, ticket E5-08 (blocked: OQ-14), data E4-05/E4-12
+### 4.8 Referral program and Giveaway 2 — mock-up 07, ticket E5-08, data E4-05/E4-12
 
 `id="referrals"`. Heading "Referral program and Giveaway 2", subline "Referrals made now stay attributed after launch." (PL-OQ-12 d, OQ-17).
 
-- **Your personal referral link (left card):** signed out → disabled field "Sign in with Steam to get your link" and the Steam button; signed in, not verified → "Verify your e-mail to get your link"; verified → link `https://{site.canonicalHost}/r/{code}`, code, copy button (island, falls back to a selectable field), count of completed referrals. Chip "Attributed after launch" neutral outline (PL-OQ-12 b). Commission wording for regular users only when OQ-14 is answered.
+- **Your personal referral link (left card):** signed out → disabled field "Sign in with Steam to get your link" and the Steam button; signed in, not verified → "Verify your e-mail to get your link"; verified → link `https://{site.canonicalHost}/r/{code}`, code, copy button (island, falls back to a selectable field), count of completed referrals. Chip "Attributed after launch" neutral outline (PL-OQ-12 b). No commission wording for regular users: only approved partners earn commission (OQ-14, answered 2026-12-27).
 - **The referral draw (right card):** BP §8.4's Giveaway 2 is now the referral competition's draw for 2nd to 10th place (PL-OQ-08, answered 2026-12-20). The card shows the 2nd-place item's image and name from `campaign.competition.prizes` and "Every {entryUnit} of net fee revenue your referred users generate = 1 entry. 2nd to 10th place are drawn at random." (PL-OQ-12 g; `campaign.competition.entryUnitMinor`, USD). A meter shows **only after launch** (TD §15: meters are computed on the main platform); before launch the card says "The meter starts at launch."
 - **Responsive:** cards stack below `md`.
 - **Copy keys:** `landing.referrals.*`, `landing.giveaway2.*`.
 
-### 4.9 Referral competition — mock-up 08, ticket E5-09 (blocked: OQ-19), data E4-12
+### 4.9 Referral competition — mock-up 08, ticket E5-09, data E4-12
 
 `id="competition"`. Heading "Referral competition" (PL-OQ-07, answered 2026-12-20). Subline from settings: "Top {topN} referrers share {pool} in prizes." (`campaign.competition.topN` 10; `campaign.competition.poolMinor` $19,600, PL-OQ-08; USD, OQ-15). Directly under it, always shown: **"Joining the waitlist does not enter you in the competition. 1st place goes to the referrer whose referred users generate the most net fee revenue. 2nd to 10th place are drawn: every {entryUnit} of net fee revenue gives 1 entry. The competition has started: friends you refer now count. Their net fee revenue is counted from launch, and the competition ends when it reaches the prizes' value. One prize per person."** (start, end and one prize per referrer: PL-OQ-08, answered 2026-12-20.)
 
 - **Prize ladder (left):** first place card large with image (`campaign.competition.prizes[0]`: the AWP | Dragon Lore (FN), about $10,000, PL-OQ-08); below it, smaller cards for 2nd and 3rd (items of about $5,000 and $2,500) with image, value and a "Drawn" tag; then one row "4th–10th: $300 on-site balance each, drawn" with the line "On-site balance buys items. It cannot be withdrawn." The ladder renders exactly `campaign.competition.prizes`; empty → "Prizes are announced with the rules."
-- **Leaderboard (right, next to the first-place prize):** table of the top `leaderboard.publicRows` rows: Rank · Name (OQ-19) · completed referrals (PL-OQ-07 option 1). "Net fee generated" and "Current prize" columns are not shown before launch (no data exists). Snapshot time "Updated {time}". Empty → "The leaderboard fills as referrals are confirmed." Error → "The leaderboard is unavailable right now." (cached snapshot served when possible).
+- **Leaderboard (right, next to the first-place prize):** table of the top `leaderboard.publicRows` rows: Rank · Name (the Steam profile name, OQ-19, answered 2026-12-27) · completed referrals (PL-OQ-07 option 1). "Net fee generated" and "Current prize" columns are not shown before launch (no data exists). Snapshot time "Updated {time}". Empty → "The leaderboard fills as referrals are confirmed." Error → "The leaderboard is unavailable right now." (cached snapshot served when possible).
 - **Footer line:** "{holdDays}-day hold on prizes. Winners must pass identity verification." (`campaign.competition.prizeHoldDays` = 37, BP §8.4; OQ-03).
 - **Responsive:** ladder above the table below `lg`; the table scrolls horizontally inside its card below `sm` with the Rank and Name columns visible.
 - **Copy keys:** `landing.competition.*`, `leaderboard.*`.
@@ -204,9 +204,9 @@ Heading "Partner program", subline "For creators, communities and bulk vendors."
 
 Copy keys `landing.partners.*`.
 
-### 4.11 How trading works at launch — mock-up 10, ticket E5-11 (blocked: OQ-07)
+### 4.11 How trading works at launch — mock-up 10, ticket E5-11
 
-Numbered list (Ink-700 badges): 1 Buyer pays from on-site balance · 2 Seller is notified and sends the Steam trade offer · 3 Velskins verifies the trade on Steam · 4 7-day Trade Protection · 5 Automatic release. An **illustrative** status bar ("Example: Day 3 of 7 — Pending Trade Protection", amber; "Example: Verified and released", teal) marked as an example; the release-timing wording is OQ-07 and the date in the mock-up is placeholder (no date shown). Sources BP §4.2, TD §7–§8, BG §9.9. Copy keys `landing.trading.*`.
+Numbered list (Ink-700 badges): 1 Buyer pays from on-site balance · 2 Seller is notified and sends the Steam trade offer · 3 Velskins verifies the trade on Steam · 4 7-day Trade Protection · 5 Automatic release. An **illustrative** status bar ("Example: Day 3 of 7 — Pending Trade Protection", amber; "Example: Verified and released", teal) marked as an example; the release wording is OQ-07's answer (2026-12-27): once Steam's 7-day Trade Protection has ended and Steam confirms the trade, Velskins releases the money, with no hour or date promised; the date in the mock-up is placeholder (no date shown). Sources BP §4.2, TD §7–§8, BG §9.9. Copy keys `landing.trading.*`.
 
 ### 4.12 FAQ — mock-up 11, ticket E5-12
 
