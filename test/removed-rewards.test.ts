@@ -68,7 +68,10 @@ test('0080 removes the reward schema, preserves edge protections and retires que
 
   const { owner, app } = fixture;
   const { id: subscriberId } = await insertMember(fixture);
-  const person = await insertPartner(fixture, { status: 'active' });
+  const person = await insertPartner(fixture, {
+    status: 'active',
+    legacyAgeColumn: true,
+  });
   const { id: referredId } = await insertMember(fixture);
   const edgeId = randomUUID();
   await app.execute({

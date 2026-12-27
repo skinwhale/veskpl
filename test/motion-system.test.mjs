@@ -7,8 +7,8 @@ import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
 
 import { designWidths, openRoute } from '../scripts/design/layout-checks.mjs';
-import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
-import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
+import { publishedPort } from './helpers/listen-port.mjs';
+import { startRenderedSiteServer } from './helpers/rendered-site.mjs';
 import {
   focusMotionIssues,
   motionUnderReducedMotion,
@@ -82,23 +82,10 @@ let app;
 let browserOrigin;
 
 before(async () => {
-  await ensureAppBuild();
-  app = await startAppServer({
+  app = await startRenderedSiteServer({
     label: 'Motion system test',
-    env: () => ({
-      ADMIN_CREDENTIAL: 'motion-system-admin-credential-32-chars',
-      ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-      DATABASE_URL: 'postgresql://unused:unused@127.0.0.1:55432/unused-motion',
-      HOST: '0.0.0.0',
-      IP_PREFIX_PEPPER: 'motion-system-prefix-pepper',
-      REFERRAL_SIGNING_SECRET: 'motion-system-referral-secret',
-      RESEND_API_KEY: 'motion-system-resend-key',
-      RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
-      RESEND_KEY_MODE: 'test',
-      RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
-      RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      TURNSTILE_SECRET_KEY: 'motion-system-turnstile-secret',
-    }),
+    host: '0.0.0.0',
+    flags: { 'partners.enabled': true },
   });
   browserOrigin = `http://host.docker.internal:${app.port}`;
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -161,7 +148,7 @@ after(async () => {
     browserServer.kill('SIGTERM');
     await exited;
   }
-  await app?.stop();
+  await app?.dispose();
 });
 
 async function openFixture({
