@@ -8,6 +8,7 @@ import TrustStrip from '../components/landing/trust-strip.astro';
 import TradersSection from '../components/landing/traders.astro';
 import HowJoining from '../components/landing/how-joining.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
+import PartnersSection from '../components/landing/partners.astro';
 import { landingCopy } from '../copy/landing.ts';
 import JoinBlock from '../islands/JoinBlock.astro';
 import { joinCopy } from '../copy/join.ts';
@@ -47,6 +48,7 @@ const signupEnabled = enabled('signup.enabled');
 const referralEnabled = enabled('referral.enabled');
 const giveawayEnabled = enabled('giveaway.open');
 const leaderboardEnabled = enabled('leaderboard.public');
+const partnersEnabled = enabled('partners.enabled');
 const rules = giveawayEnabled ? currentRules() : null;
 const giveaway = rules && landingGiveaway(rules, referralEnabled);
 const faqItems = landingFaq();
@@ -189,6 +191,8 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     <ComparisonSection />
 
     <GiveawaySection {giveaway} {referralEnabled} {leaderboardEnabled} />
+
+    {partnersEnabled && <PartnersSection />}
 
     <FaqSection items={faqItems} />
 
