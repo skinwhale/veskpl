@@ -10,4 +10,4 @@
 
 **Sources.** Main spec §1, §2.1 · TD §15.
 **Amended (founder, 2026-12-20, PL-OQ-09).** The site exports everything it holds that the marketplace may need: the two contract files unchanged, plus its own documented lines for members, partner statuses, both timestamps and voided referrals. "No member list is handed over beyond the contract" no longer holds. The main platform adds support for the extra lines when its development starts; nothing here waits for it.
-**Open parts.** `displayName`: OQ-19. (PL-OQ-09 and PL-OQ-15 answered 2026-12-20.)
+**Open parts.** None. (`displayName`: OQ-19 answered 2026-12-27; PL-OQ-09 and PL-OQ-15 answered 2026-12-20.)

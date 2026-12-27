@@ -96,7 +96,7 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 12. **Giveaway entries stamp the rules version and hash; entry never depends on marketing consent.**
 13. **A draw is published only when it reproduces.**
 14. **No full IP address stored, logged or returned.**
-15. **No personal data in analytics events or public responses** (except the chosen public leaderboard name, OQ-19).
+15. **No personal data in analytics events or public responses** (except the Steam profile name on the public leaderboard, OQ-19, answered 2026-12-27).
 16. **The audit log is append-only.** No code sets `disqualified` without a recorded human actor.
 17. **Batch caps on every sweep, export and bulk operation; every waiting state has an expiry and a fallback.**
 18. **Business logic in server modules; only `src/server/db` issues SQL; third parties only through provider modules.**
@@ -1587,8 +1587,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E4-07 — Giveaway 1 entries: joining, referred friends and the cap
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `giveaway.open` · **Area:** giveaway
-**Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05, E4-03 · **Blocked by:** via E4-03 (PL-OQ-12 answered 2026-12-20: referral entries count after a re-check; PL-OQ-13 answered 2026-12-20: no age question)
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E4-05, E4-03 · **Blocked by:** — (PL-OQ-12 answered 2026-12-20: referral entries count after a re-check; PL-OQ-13 answered 2026-12-20: no age question)
 **References:** [BP §8.4] · [BG §4.5, §7.4] · [ADR-008](../architecture/adr/008-giveaway-1-entries.md) · CI-045, CI-046, CI-048, CI-052, CI-087, CI-114, CI-178
 **Goal:** verified members with non-limited Steam accounts accrue Giveaway 1 entries exactly as BP §8.4 says.
 **Scope in:** 1 entry for joining; 1 per referred friend who becomes a verified member, at most `campaign.giveaway1.entries.referralMax` (3); total capped at `campaign.giveaway1.entries.cap` (10); stamping rules version and hash; Valstara rules content removed; eligibility with no age condition (PL-OQ-13, answered 2026-12-20) and the joining result E4-03 records (`subscriber.steam_limited`: `true` is not eligible; `false` and `null` are eligible, E4-03 decisions 3 and 4); when the member's re-check turns `true` into `false` (E4-03 decision 3, amended 2026-12-20), the joining entry is credited at once, and so is one referral entry for each friend who had already become a verified member through the member's link, up to the limits above (PL-OQ-12, answered 2026-12-20); entry receipt e-mail content.
@@ -1718,19 +1718,26 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E4-12 — Giveaway 2 and referral competition data, and the pre-launch leaderboard
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `leaderboard.public` · **Area:** campaigns
-**Milestone:** 4 Content and flows · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E4-05, E4-06 *(decided by the tech lead: settled by this entry's Files, where `src/server/db/partner-leaderboard.ts` falls under E4-06's `src/server/db/partner*.ts` and E4-06's migration changes the `partner` table, and this entry's Scope in, whose merged leaderboard ranks partners through `partner.steam_id64`, the SteamID64 of the Steam member that E4-06's sign-up link links to the partner (E4-06 Scope in), joined to `subscriber.steam_id64`; `partner.subscriber_id` is the application's contact, not the linked member, and is not the join (settled by [`../data/model.md`](../data/model.md), the `partner` row); `AGENTS.md` §3 rule 20. E4-06 is not blocked, so the blocking table does not change)* · **Blocked by:** OQ-19 (PL-OQ-07, PL-OQ-08 and OQ-15 answered 2026-12-20; OQ-06, OQ-20 text only)
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E4-05, E4-06 *(decided by the tech lead: settled by this entry's Files, where `src/server/db/partner-leaderboard.ts` falls under E4-06's `src/server/db/partner*.ts` and E4-06's migration changes the `partner` table, and this entry's Scope in, whose merged leaderboard ranks partners through `partner.steam_id64`, the SteamID64 of the Steam member that E4-06's sign-up link links to the partner (E4-06 Scope in), joined to `subscriber.steam_id64`; `partner.subscriber_id` is the application's contact, not the linked member, and is not the join (settled by [`../data/model.md`](../data/model.md), the `partner` row); `AGENTS.md` §3 rule 20. E4-06 is not blocked, so the blocking table does not change)* · **Blocked by:** — (OQ-19 answered 2026-12-27: the Steam profile name; PL-OQ-07, PL-OQ-08 and OQ-15 answered 2026-12-20; OQ-06, OQ-20 text only)
 **References:** [BP §8.4] · [TD §15] · [BG §7.4] · founder note · mock-up 07, 08 · CI-040 – CI-043, CI-176, CI-192
 **Goal:** the data the Giveaway 2 and competition sections show, and a leaderboard that ranks what the founder decides.
 **Scope in:** settings `campaign.competition.*` read and validated, holding PL-OQ-08's ladder (1st place ranked, 2nd to 10th drawn, 1 entry per `campaign.competition.entryUnitMinor`, USD); `campaign.giveaway2.*` folded into it and removed, because Giveaway 2 is now the competition's draw (PL-OQ-08, 2026-12-20); one leaderboard (member and partner snapshots merged) ranking completed referrals with no prize attached (PL-OQ-07 option 1), showing the public name per OQ-19; snapshot job kept; Valstara's leaderboard ranking rules replaced.
 **Scope out:** the sections (E5-08, E5-09); the post-launch meter (main platform).
-**Files:** `src/server/leaderboard/*.ts`, `src/server/db/leaderboard-snapshot.ts`, `src/server/db/partner-leaderboard.ts`, `src/server/db/ranking.ts`, `src/pages/api/leaderboard.ts`, `src/islands/leaderboard.ts`, migration.
+**Files:** `src/server/leaderboard/*.ts`, `src/server/db/leaderboard-snapshot.ts`, `src/server/db/partner-leaderboard.ts`, `src/server/db/ranking.ts`, `src/pages/api/leaderboard.ts`, `src/islands/leaderboard.ts`, `src/copy/leaderboard.ts` (only the sentence that says people are shown as anonymous handles), migration.
 **Build:** per the answers.
+- **Public name (OQ-19, founder, 2026-12-27):** every row of the public leaderboard shows the person's Steam profile name (`subscriber.steam_persona`, stored by E4-03), a regular user and a partner alike. The founder's answer names no setting to hide it, so this ticket builds none.
+- **No stored name:** when the profile fetch failed and no name is stored, the row keeps the anonymous handle the copied leaderboard shows today, until a name is stored. It never shows a SteamID64, e-mail or referral code *(decided by the tech lead: settled by `AGENTS.md` §2 rule 4 and `src/server/leaderboard/AGENTS.md` rule 2)*.
+- **Rule texts:** `AGENTS.md` §3 rule 9 speaks of the name "a member chose to show", and `src/server/leaderboard/AGENTS.md` rule 1 says this ticket is blocked. This ticket brings both lines in line with the answer in its own pull request *(decided by the tech lead: settled by the answer and `AGENTS.md` §3 rule 18)*.
 **Security:** the public response carries only rank, the chosen public name and the count; no SteamID64.
 **Acceptance criteria:**
-- Per the answers; only verified members ranked (I1).
-**Tests:** `test/leaderboard-integrity.test.ts` (rewritten); named when the answers are recorded.
-**Docs:** [`../modules/campaigns.md`](../modules/campaigns.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `campaign.competition.entryUnitMinor`, removes `campaign.giveaway2.*`).
+- One public leaderboard ranks regular users and partners together by completed referrals, with no prize attached; only verified members are ranked (I1).
+- Each row shows the Steam profile name; a name that changed on Steam shows in the first snapshot after E4-03's refresh stored it; a row with no stored name shows the anonymous handle.
+- The public response holds rank, public name and count only: no SteamID64, e-mail, avatar or referral code.
+- `campaign.competition.*` holds PL-OQ-08's ladder and is validated; nothing reads `campaign.giveaway2.*`.
+- With `leaderboard.public` off, no name is served.
+**Tests:** `test/leaderboard-integrity.test.ts` (rewritten: ranking, names, the changed and the missing name, the public response, the flag off) · `test/leaderboard-snapshot.test.ts` (updated) · `test/config.test.ts` (extended: `campaign.competition.*`).
+**Docs:** [`../modules/campaigns.md`](../modules/campaigns.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `campaign.competition.entryUnitMinor`, removes `campaign.giveaway2.*`), `AGENTS.md` §3 rule 9 and `src/server/leaderboard/AGENTS.md` rule 1 (the public name).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ## Epic E5 — Front-end redesign, page by page
@@ -1939,7 +1946,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-08 — Referral program and Giveaway 2 section
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `referral.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-05, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)*, E5-14 *(decided by the tech lead: settled by this entry's Scope in, which puts the `CopyLink` island on the referral link E5-14 builds on `/me`, E5-14's Files and Tests lines, which rewrite that page and `test/member-page.test.mjs` and the `/me` captures of `scripts/design/full-contact-sheet.mjs` and their labels in `test/e11-5-12-contact-sheet-manifest.test.mjs`, §5 ("tickets that change the same files never run together") and the register order)* · **Blocked by:** OQ-14; via E4-12 (PL-OQ-12 b, d, g answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
+**Depends on:** E5-01, E4-05, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)*, E5-14 *(decided by the tech lead: settled by this entry's Scope in, which puts the `CopyLink` island on the referral link E5-14 builds on `/me`, E5-14's Files and Tests lines, which rewrite that page and `test/member-page.test.mjs` and the `/me` captures of `scripts/design/full-contact-sheet.mjs` and their labels in `test/e11-5-12-contact-sheet-manifest.test.mjs`, §5 ("tickets that change the same files never run together") and the register order)* · **Blocked by:** via E4-12 (OQ-14 answered 2026-12-27: only approved partners earn commission; PL-OQ-12 b, d, g answered 2026-12-20: follow BG; OQ-15 answered 2026-12-20: USD)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.8 · mock-up 07 · founder note · [BP §8.4] · main OQ-17 · CI-145
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the member's referral link and the Giveaway 2 announcement.
@@ -1949,7 +1956,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Build:** per the design spec and the answers.
 **Security:** the link shown only to its member.
 **Acceptance criteria:**
-- States render as specified; no commission wording for regular users unless OQ-14 says so.
+- States render as specified; regular users are not told that they earn commission: only approved partners in the partner program do (OQ-14, founder, 2026-12-27).
 - The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
 **Tests:** `test/landing-sections.test.mjs` (extended) · `test/member-page.test.mjs` (extended) · `test/e11-5-12-contact-sheet-manifest.test.mjs` (updated: `me-copy-failed` restored to the `/me` label list and to 'clipboard failure captures deny a write even where the browser permits it') *(decided by the tech lead: settled by this entry's Scope in and Files, and E5-14's contact-sheet item)*.
 **Docs:** —
@@ -1958,7 +1965,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-09 — Referral competition: prize ladder and leaderboard
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** `leaderboard.public` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** standard
-**Depends on:** E5-01, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-19; via E4-12 (PL-OQ-07, PL-OQ-08, OQ-15 answered 2026-12-20)
+**Depends on:** E5-01, E4-12, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** via E4-12 (OQ-19 answered 2026-12-27: the Steam profile name; PL-OQ-07, PL-OQ-08, OQ-15 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.9 · mock-up 08 · founder note · [BP §8.4] · CI-146
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** a competition section nobody confuses with Giveaway 1, with the full top-10 ladder and the leaderboard beside the first prize.
@@ -1977,7 +1984,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E5-10 — Partner program section
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** `partners.enabled` · **Area:** front end
 **Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01, E4-06, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-24; via E4-06 (PL-OQ-17 answered 2026-12-20)
+**Depends on:** E5-01, E4-06, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-24 (PL-OQ-17 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.10 · mock-up 09 · [BP §8.5] · [BG §5.1, §8] · CI-147
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the two partner cards.
@@ -1995,8 +2002,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-11 — How trading works at launch
 **Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E5-01, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** OQ-07
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** E5-01, E5-03 *(decided by the tech lead: settled by E5-03's Tests line, which creates `test/landing-sections.test.mjs` for the E5 section tickets, this entry's Tests line, which extends it, `AGENTS.md` §3 rule 20 and the register order)* · **Blocked by:** — (OQ-07 answered 2026-12-27)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §4.11 · mock-up 10 · [BP §4.2] · [TD §7, §8] · [BG §9.9] · CI-148
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** the five steps of a trade, with the release wording OQ-07 fixes.
@@ -2004,9 +2011,10 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Scope out:** —
 **Files:** `src/components/landing/trading.astro` (new), `src/copy/landing.ts`, `src/pages/index.astro` (to place the section) *(decided by the tech lead: settled by design spec §4, which places every section on the landing page `/` in its order, and E5-02's and E5-03's Files, which list the page for the same reason)*.
 **Build:** per the design spec and the answer.
+- **Release wording (OQ-07, founder, 2026-12-27):** Steam protects a trade for 7 days (Trade Protection). Once the protection has ended and Steam confirms the trade, Velskins releases the money. The section says this and names no hour or date for the release.
 **Security:** —
 **Acceptance criteria:**
-- Release wording matches the answer; the mock-up's date appears nowhere.
+- Release wording matches the answer: after the 7-day Trade Protection, on Steam's confirmation, with no promised hour; the mock-up's date appears nowhere.
 - The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
 **Tests:** `test/landing-sections.test.mjs` (extended).
 **Docs:** —
@@ -2110,8 +2118,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E5-15 — Partner pages: information, application and dashboard
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `partners.enabled` · **Area:** front end
-**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E5-01, E4-06 · **Blocked by:** via E4-06 (PL-OQ-17 answered 2026-12-20)
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E5-01, E4-06 · **Blocked by:** — (PL-OQ-17 answered 2026-12-20)
 **References:** [`../design/design-spec.md`](../design/design-spec.md) §5 · mock-up 09 · [BP §8.5] · CI-062, CI-063, CI-065
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** `/partners`, `/partners/apply`, `/partners/signup` (the sign-up link, `?t={token}`, by E4-06's fourth Build item) and `/partners/dashboard` in the Velskins shell *(decided by the tech lead: settled by E4-06's fourth Build item)*.
@@ -2183,8 +2191,8 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 
 ### E6-02 — The partners and attributions export
 **Model:** Opus 5.5 — High · **Priority:** High · **Flag:** — · **Area:** export
-**Milestone:** 6 Export contract · **Lane:** A · **Status:** blocked · **Effort:** M · **Review:** human
-**Depends on:** E6-01, E4-05, E4-06 · **Blocked by:** OQ-19; via E4-06 (PL-OQ-09 answered 2026-12-20: export everything)
+**Milestone:** 6 Export contract · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E6-01, E4-05, E4-06 · **Blocked by:** — (OQ-19 answered 2026-12-27: `displayName` of a `user` is the Steam profile name; PL-OQ-09 answered 2026-12-20: export everything)
 **References:** [`../data/export-contract.md`](../data/export-contract.md) · [`../change-inventory.md`](../change-inventory.md) §4 · [TD §15] · CI-103, CI-105
 **Goal:** everything the pre-launch site holds that the marketplace may need: `partners.jsonl` and `attributions.jsonl` in the main contract unchanged, and the site's own documented lines for members, partner status, both timestamps and voided referrals (PL-OQ-09).
 **Scope in:** the export per PL-OQ-09 as answered: every member (Steam-only sign-ins too), every timestamp, every partner in every status, referrers, and voided referrals marked as voided; the extra lines' schemas, documented in [`../data/export-contract.md`](../data/export-contract.md) and validated like the contract's; deterministic order; byte-identical re-runs; batch-capped reads. The Valstara attribution export (`src/server/db/attribution-export.ts`, `src/server/partner/attribution-export.ts`, `scripts/export-attribution.ts`) is already gone: E2-08 removes it *(decided by the tech lead: settled by E2-08 item 4)*.
@@ -2351,8 +2359,8 @@ Item numbers continue from the 2026-12-15 block.
 
 ### E7-05 — Partner digest and announcement e-mails
 **Model:** Opus 5.5 — Low · **Priority:** Low · **Flag:** `partners.digest`, `partners.announcements` · **Area:** e-mail
-**Milestone:** 7 E-mails · **Lane:** C · **Status:** blocked · **Effort:** S · **Review:** standard
-**Depends on:** E7-01, E4-06 · **Blocked by:** via E4-06 (PL-OQ-17)
+**Milestone:** 7 E-mails · **Lane:** C · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** E7-01, E4-06 · **Blocked by:** — (PL-OQ-17 answered 2026-12-20)
 **References:** [BP §8.4] · CI-068, CI-069
 **Goal:** the partner e-mails in Velskins voice for the new kinds.
 **Scope in:** digest and announcement templates and content folder.
