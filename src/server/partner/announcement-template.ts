@@ -24,7 +24,8 @@ import { dashboardPath } from './config.ts';
 // member record and an active, unpurged partner who keeps optional programme
 // email on. The email service checks suppression first. The subject and text
 // are read from the announcement's content file at dispatch; the mail names
-// no one, links the dashboard replacement request as the digest does, and
+// no one, links the partner dashboard (which opens with Steam sign-in) as
+// the digest does, and
 // carries the member's status link.
 
 export interface PartnerAnnouncementRendererDependencies {
@@ -81,7 +82,7 @@ export function partnerAnnouncementRenderer(
         url: new URL(dashboardPath, origin).toString(),
       };
       // The announcement's own links come first, so its first link is the
-      // button; without one, the replacement request is.
+      // button; without one, the dashboard link is.
       const [first = recovery, ...rest] = announcement.links.map(
         ({ label, path }): EmailLink => ({
           label,

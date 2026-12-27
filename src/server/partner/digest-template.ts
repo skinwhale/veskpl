@@ -24,8 +24,8 @@ import {
 // consent check: the digest flags, an active and unpurged partner, a verified
 // member record and the partner's optional-email choice, read again for every
 // send. The email service checks suppression first. The mail holds counts
-// only and names no one; it issues no dashboard link, because that would
-// cancel the partner's current one, and links the replacement request.
+// only and names no one; it links the partner dashboard, which opens with
+// Steam sign-in.
 
 export interface PartnerDigestData {
   readonly confirmedInPeriod: number;
