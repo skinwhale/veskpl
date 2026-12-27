@@ -258,8 +258,9 @@ function partnerStatusesPage(
     );
 }
 
-// Every edge whose friend still has a SteamID64; an edge whose friend was
-// erased (detached, or an erased row) is not exported (item 10).
+// Every edge whose friend still has a SteamID64. A detached edge, whichever
+// end was erased, has no `referred_id` (erasure clears it) and is not
+// exported, nor is an edge whose friend row is erased (items 10 and 11).
 function referralsPage(
   connection: DatabaseClient,
 ): ExportPage<ExportReferralRow> {

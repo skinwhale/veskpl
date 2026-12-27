@@ -210,6 +210,10 @@ async function purgePartner(fixture: PartnerFixture, partnerId: string) {
 }
 
 const longName = 'L'.repeat(200);
+// The longest names the columns hold. Their checks count code points, as
+// Zod's length limits do, so an emoji is one character on both sides.
+const emojiPersona = '\u{1F600}'.repeat(128);
+const emojiOwnName = '\u{1F600}'.repeat(200);
 const surrogateName = `${'s'.repeat(63)}\u{1F600}tail`;
 
 let fixture: PartnerFixture;
@@ -220,8 +224,9 @@ const world = {} as {
   members: Record<string, Member>;
   user: Member;
   noNameReferrer: Member;
-  erasedReferrerFriend: Member;
+  noNameReferrerFriend: Member;
   erasedFriend: Member;
+  detachedEdge: string;
   friends: Record<
     'credited' | 'attributed' | 'rejected' | 'voided' | 'left' | 'detached',
     Member
@@ -272,6 +277,10 @@ before(async () => {
     status: 'signed_in',
     persona: null,
   });
+  world.members.emojiName = await insertSteamMember(fixture, {
+    status: 'signed_in',
+    persona: emojiPersona,
+  });
   world.members.erasure_pending = await insertSteamMember(fixture, {
     status: 'verified',
   });
@@ -304,7 +313,11 @@ before(async () => {
   const erasedReferrer = await insertSteamMember(fixture, {
     status: 'verified',
   });
-  await insertEdge(fixture, erasedReferrer.id, world.friends.detached.id);
+  world.detachedEdge = await insertEdge(
+    fixture,
+    erasedReferrer.id,
+    world.friends.detached.id,
+  );
   // An edge whose friend is erased below (item 10).
   world.erasedFriend = await insertSteamMember(fixture, { status: 'verified' });
   await insertEdge(fixture, world.user.id, world.erasedFriend.id);
@@ -313,13 +326,13 @@ before(async () => {
     status: 'verified',
     persona: null,
   });
-  world.erasedReferrerFriend = await insertSteamMember(fixture, {
+  world.noNameReferrerFriend = await insertSteamMember(fixture, {
     status: 'verified',
   });
   await insertEdge(
     fixture,
     world.noNameReferrer.id,
-    world.erasedReferrerFriend.id,
+    world.noNameReferrerFriend.id,
   );
 
   // A partner in every status (items 6 and 9), approved ones with their
@@ -344,6 +357,7 @@ before(async () => {
       await recordApproval(fixture, partner.id);
     }
   }
+  await setOwnName(fixture, world.partners.approved!, emojiOwnName);
   world.linked = await insertSteamMember(fixture, {
     status: 'verified',
     persona: 'Linked Persona',
@@ -587,7 +601,7 @@ test('item 1: attributed-only, rejected, voided, detached and left edges are not
   }
 });
 
-test('item 1: attributed-only, rejected, voided and left edges are referral lines', () => {
+test('item 1: attributed-only, rejected, voided and left edges are referral lines; a detached edge is neither', async () => {
   const expected = {
     attributed: { state: 'attributed' },
     rejected: { state: 'rejected', rejectedReason: 'manual' },
@@ -623,6 +637,32 @@ test('item 1: attributed-only, rejected, voided and left edges are referral line
       kind,
     );
   }
+  // Item 11: the detached edge (its referrer erased) is on neither file, and
+  // its friend keeps their own member line.
+  const detached = world.friends.detached;
+  const edge = await fixture.owner.readOne<{
+    referrer_id: string | null;
+    referred_id: string | null;
+  }>({
+    text: 'SELECT referrer_id, referred_id FROM referral_edge WHERE id = $1',
+    values: [world.detachedEdge],
+  });
+  assert.deepEqual({ ...edge }, { referrer_id: null, referred_id: null });
+  for (const file of ['referrals.jsonl', 'attributions.jsonl'] as const) {
+    assert.deepEqual(
+      byKey(file, 'referredSteamId64', detached.steamId64),
+      [],
+      file,
+    );
+    assert.equal(files[file].includes(detached.steamId64), false, file);
+  }
+  assert.deepEqual(
+    byKey('members.jsonl', 'steamId64', detached.steamId64).map((line) => [
+      line.memberId,
+      line.status,
+    ]),
+    [[detached.id, 'verified']],
+  );
 });
 
 test('a voided referral appears only as a voided record, never as an attribution', () => {
@@ -749,7 +789,7 @@ test('item 4: display names come from one function, shortened without splitting 
     byKey(
       'attributions.jsonl',
       'referredSteamId64',
-      world.erasedReferrerFriend.steamId64,
+      world.noNameReferrerFriend.steamId64,
     ),
     [],
   );
@@ -918,6 +958,20 @@ test('item 8: the member line carries exactly the documented fields, and the e-m
     world.members.noPersona!.id,
   );
   assert.equal('steamName' in (noPersona ?? {}), false);
+  // The longest Steam name the column holds is exported whole.
+  const [emoji] = byKey(
+    'members.jsonl',
+    'memberId',
+    world.members.emojiName!.id,
+  );
+  assert.equal(emoji?.steamName, emojiPersona);
+  assert.equal(
+    PrelaunchMemberLine.safeParse({
+      ...verified,
+      steamName: `${emojiPersona}x`,
+    }).success,
+    false,
+  );
   assert.equal(
     PrelaunchMemberLine.safeParse({ ...verified, limited: false }).success,
     false,
@@ -975,6 +1029,15 @@ test('item 9: a purged partner has only its id, status and times; contact detail
   });
   assert.equal(statusLine('active')?.steamId64, world.linked.steamId64);
   assert.equal(statusLine('paused')?.displayName, undefined);
+  // The longest own name the column holds is carried whole.
+  assert.equal(statusLine('approved')?.displayName, emojiOwnName);
+  assert.equal(
+    PrelaunchPartnerStatusLine.safeParse({
+      ...statusLine('approved'),
+      displayName: `${emojiOwnName}x`,
+    }).success,
+    false,
+  );
   assert.equal(
     PrelaunchPartnerStatusLine.safeParse({
       ...contact,
