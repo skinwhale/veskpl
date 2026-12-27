@@ -142,6 +142,7 @@
     "src/components/landing/join-block-native-widgets.astro",
     "src/components/landing/join-block-resend-form.astro",
     "src/components/landing/keep-card.astro",
+    "src/components/landing/partners.astro",
     "src/components/landing/steps.astro",
     "src/components/landing/traders.astro",
     "src/components/landing/trust-strip.astro",
