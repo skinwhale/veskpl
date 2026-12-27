@@ -26,7 +26,7 @@ Members' SteamID64s, Steam personas, verified e-mail addresses and consent recor
 | Enumeration of members or e-mails | Identical responses for every address; no counts or positions in public responses | E4-02 |
 | Admin compromise | Credential + TOTP; audited writes; no tokens in responses. Every admin write (any `/api/admin/` request other than `GET` and `HEAD`, the member lookup included) is limited to 60 per 15 minutes per hashed IP prefix before the credential check, so guessing the credential and code is capped; the 61st answers `429 rate_limited` with `Retry-After`, and a missing client address, missing limiter wiring or a failing bucket store answers `503 unavailable` with nothing run (fail closed). The full IP is never stored, logged or returned | E8-01 |
 | Draw manipulation | Seed round committed in advance, snapshot hash, reproducible draw, top-twenty human review | E4-09 |
-| Export leak | Files 0600 outside the web root, never committed, hand-over channel per founder; only contract fields | E6-02, E6-03 |
+| Export leak | Files 0600 in a new 0700 directory outside the repository and the web root, never committed, hand-over channel per founder; only the fields documented in [`../data/export-contract.md`](../data/export-contract.md): the two contract files and the site's member, partner-status and referral lines (PL-OQ-09), each a strict schema checked before writing and validated after. No contact details, application answers, avatar, limited-account flag, bans, UTM tags, marketing consent or admin void notes; no member who left or asked to be deleted, and no edge of an erased friend (stand-ins P-038 to P-044) | E6-02, E6-03 |
 | Third-party tracking | Privacy gate: one cookie, zero first-party browser-storage keys, Turnstile on protected forms only, and proxied avatars | E2-08, E4-01, E4-03, E10-02 |
 | Secrets in the repository | `.env.example` placeholders only; secret scanning in CI (copied gate) | E1-01, E1-03 |
 
@@ -41,9 +41,9 @@ Logs are structured JSON with a `request_id`. **Redacted:** session, verificatio
 | Data | Why | Kept |
 |---|---|---|
 | SteamID64 | Identity, attribution, export | Membership; exported per PL-OQ-09 |
-| Steam persona, avatar | Display, public leaderboard name per OQ-19 | Membership; refreshed |
+| Steam persona, avatar | Display, public leaderboard name per OQ-19 | Membership; refreshed; the persona is exported per PL-OQ-09 |
 | Limited-account flag | Giveaway eligibility (BG §7.4) | Membership |
-| E-mail, consent records | Verification, updates, giveaway contact | Membership; copied expiry for unverified |
+| E-mail, consent records | Verification, updates, giveaway contact | Membership; copied expiry for unverified; a verified e-mail is exported per PL-OQ-09, consent records are not |
 | Session records | Sign-in | Until expiry |
 | Truncated hashed IP prefixes | Rate limits, fraud | Copied retention |
 | Partner application fields | Review | Copied purge for rejected |
