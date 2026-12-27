@@ -76,7 +76,7 @@
 | 54 | E5-09 | Referral competition: prize ladder and leaderboard | Epic E5 — Front-end redesign, page by page | todo | manual |
 | 55 | E5-10 | Partner program section | Epic E5 — Front-end redesign, page by page | todo | manual |
 | 56 | E5-11 | How trading works at launch | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 57 | E5-13 | Closing call to action | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 57 | E5-13 | Closing call to action | Epic E5 — Front-end redesign, page by page | done | auto |
 | 58 | E5-15 | Partner pages: information, application and dashboard | Epic E5 — Front-end redesign, page by page | todo | manual |
 | 59 | E6-02 | The partners and attributions export | Epic E6 — Export contract | todo | manual |
 | 60 | E6-03 | Export run procedure and the freeze at launch | Epic E6 — Export contract | todo | manual |
