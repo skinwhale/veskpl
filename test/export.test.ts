@@ -225,6 +225,8 @@ const world = {} as {
   user: Member;
   noNameReferrer: Member;
   noNameReferrerFriend: Member;
+  lapsedReferrer: Member;
+  lapsedReferrerFriend: Member;
   erasedFriend: Member;
   detachedEdge: string;
   friends: Record<
@@ -333,6 +335,20 @@ before(async () => {
     fixture,
     world.noNameReferrer.id,
     world.noNameReferrerFriend.id,
+  );
+  // A referrer no longer verified, who keeps a verified_at, a code and a
+  // Steam name, has no user line (item 2).
+  world.lapsedReferrer = await insertSteamMember(fixture, {
+    status: 'disqualified',
+    verified: true,
+  });
+  world.lapsedReferrerFriend = await insertSteamMember(fixture, {
+    status: 'verified',
+  });
+  await insertEdge(
+    fixture,
+    world.lapsedReferrer.id,
+    world.lapsedReferrerFriend.id,
   );
 
   // A partner in every status (items 6 and 9), approved ones with their
@@ -716,6 +732,31 @@ test('item 2: a user line for a still-verified referrer of an attribution line',
       [],
     );
   }
+  // A referrer no longer verified, with a verified_at, a code and a Steam
+  // name kept, has no user line; the friend's credited edge is a referral
+  // line only.
+  const lapsed = world.lapsedReferrer;
+  const lapsedFriend = world.lapsedReferrerFriend;
+  assert.ok(lapsed.code);
+  assert.deepEqual(byKey('partners.jsonl', 'externalPartnerId', lapsed.id), []);
+  assert.equal(files['partners.jsonl'].includes(lapsed.steamId64), false);
+  assert.deepEqual(
+    byKey('attributions.jsonl', 'referredSteamId64', lapsedFriend.steamId64),
+    [],
+  );
+  assert.deepEqual(
+    byKey('referrals.jsonl', 'referredSteamId64', lapsedFriend.steamId64),
+    [
+      {
+        referredSteamId64: lapsedFriend.steamId64,
+        referrerId: lapsed.id,
+        state: 'confirmed',
+        attributedAt: iso(attributedAt),
+        confirmedAt: iso(confirmedAt),
+        voided: false,
+      },
+    ],
+  );
 });
 
 test('item 3: a member linked to an exported partner keeps the SteamID64 on the partner line only', () => {
