@@ -75,8 +75,10 @@ test('E6-02 is one of the ADR-004 islands and has no personal-rank path', async 
   const islands = (await readdir(islandDirectory))
     .filter((path) => path.endsWith('.astro'))
     .sort();
+  // E5-08 named rewrite (founder-authorised 2026-12-28): CopyLink.
   assert.deepEqual(islands, [
     'Comparison.astro',
+    'CopyLink.astro',
     'Countdown.astro',
     'JoinBlock.astro',
     'Leaderboard.astro',

@@ -1,0 +1,105 @@
+---
+import Button from '../components/button.astro';
+import Icon from '../components/icon.astro';
+import { landingCopy } from '../copy/landing.ts';
+
+/*
+  The CopyLink island (ADR-004, design spec §6), placed only where the
+  member's own referral link renders: the landing referral card, the join
+  block's Verified state and /me (E5-08). It wraps the read-only, labelled
+  field in its slot, which stays the fallback without JavaScript; the button
+  shows once the script runs.
+*/
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+const { copyLink } = landingCopy;
+---
+
+<velskins-copy-link
+  class:list={['copy-link', className]}
+  data-copied={copyLink.copied}
+  data-copy-failed={copyLink.failed}
+>
+  <div class="copy-link__field"><slot /></div>
+  <div class="copy-link__action" data-copy-link-action hidden>
+    <Button variant="secondary" data-copy-link-button>
+      <Icon name="copy" size="base" />
+      <span>{copyLink.copy}</span>
+    </Button>
+  </div>
+  <p class="copy-link__status" aria-live="polite" data-copy-link-status></p>
+</velskins-copy-link>
+
+<script>
+  import { registerCopyLink } from './copy-link.ts';
+
+  registerCopyLink();
+</script>
+
+<style>
+  /* The field, then the button beside it from 48rem; the status line under
+     both, taking room only while it holds a message. */
+  velskins-copy-link {
+    display: grid;
+    grid-template-areas:
+      'field'
+      'action'
+      'status';
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-0);
+    column-gap: var(--space-1);
+    align-items: end;
+    min-inline-size: var(--space-0);
+  }
+
+  .copy-link__field {
+    grid-area: field;
+    min-inline-size: var(--space-0);
+  }
+
+  .copy-link__action:not([hidden]) {
+    display: flex;
+    grid-area: action;
+    margin-block-start: var(--space-1);
+  }
+
+  .copy-link__action :global(.button) {
+    inline-size: 100%;
+  }
+
+  .copy-link__status {
+    grid-area: status;
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  .copy-link__status:not(:empty) {
+    margin-block-start: var(--space-1);
+  }
+
+  velskins-copy-link[data-copy-state='copied'] .copy-link__status {
+    color: var(--bone-50);
+  }
+
+  @media (min-width: 48rem) {
+    velskins-copy-link {
+      grid-template-areas:
+        'field action'
+        'status status';
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .copy-link__action:not([hidden]) {
+      margin-block-start: var(--space-0);
+    }
+
+    .copy-link__action :global(.button) {
+      inline-size: auto;
+    }
+  }
+</style>

@@ -14,6 +14,7 @@ import {
   securityCopy,
 } from '../copy/security.ts';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import CopyLink from '../islands/CopyLink.astro';
 import { createMarketingRepository } from '../server/db/marketing.ts';
 import { createReferralRepository } from '../server/db/referral.ts';
 import { createSubscriberRepository } from '../server/db/subscriber.ts';
@@ -346,24 +347,27 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                   {memberStatusCopy.referral.heading}
                 </h2>
                 {/*
-                  The copy button's fallback, a read-only selectable field
-                  (design spec §4.8, §6). E5-08 adds the CopyLink island.
+                  The CopyLink island (E5-08) around a read-only selectable
+                  field, its fallback without JavaScript (design spec §4.8,
+                  §6).
                 */}
                 {referralCode !== null && (
-                  <Field
-                    controlId="me-referral-link"
-                    label={memberStatusCopy.referral.linkLabel}
-                  >
-                    <Input
-                      id="me-referral-link"
-                      class="me-referral-link"
-                      type="text"
-                      value={referralLandingUrl(referralCode)}
-                      readonly
-                      spellcheck={false}
-                      data-me-referral-link
-                    />
-                  </Field>
+                  <CopyLink>
+                    <Field
+                      controlId="me-referral-link"
+                      label={memberStatusCopy.referral.linkLabel}
+                    >
+                      <Input
+                        id="me-referral-link"
+                        class="me-referral-link"
+                        type="text"
+                        value={referralLandingUrl(referralCode)}
+                        readonly
+                        spellcheck={false}
+                        data-me-referral-link
+                      />
+                    </Field>
+                  </CopyLink>
                 )}
                 <p class="me-row me-row--fact">
                   <span>{memberStatusCopy.completedReferrals}</span>

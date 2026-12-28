@@ -2,6 +2,7 @@
 import Button from '../components/button.astro';
 import Checkbox from '../components/checkbox.astro';
 import Field from '../components/field.astro';
+import CopyLink from './CopyLink.astro';
 import Icon from '../components/icon.astro';
 import Input from '../components/input.astro';
 import TextLink from '../components/text-link.astro';
@@ -228,26 +229,27 @@ const entryCount =
   }
   {
     /*
-    The member's own referral link (design spec §4.4, E4-05): a selectable
-    field, the copy-link button's fallback (§6). E5-08 adds the button.
+    The member's own referral link (design spec §4.4, E4-05) with the
+    CopyLink button (E5-08); the selectable field is its fallback (§6).
   */
   }
   {
     state === 'verified' && referralLink !== undefined && (
-      <Field
-        controlId={`${prefix}-referral-link`}
-        label={joinCopy.referralLink}
-        class="join-referral-link"
-      >
-        <Input
-          id={`${prefix}-referral-link`}
-          class="join-referral-link__input"
-          type="text"
-          value={referralLink}
-          readonly
-          spellcheck={false}
-        />
-      </Field>
+      <CopyLink class="join-referral-link">
+        <Field
+          controlId={`${prefix}-referral-link`}
+          label={joinCopy.referralLink}
+        >
+          <Input
+            id={`${prefix}-referral-link`}
+            class="join-referral-link__input"
+            type="text"
+            value={referralLink}
+            readonly
+            spellcheck={false}
+          />
+        </Field>
+      </CopyLink>
     )
   }
   {

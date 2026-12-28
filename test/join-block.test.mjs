@@ -363,7 +363,7 @@ test('with referral or the e-mail step off, the signed-out form carries no typed
 test('the Verified state shows the member their own referral link only while referral is on', async (t) => {
   for (const referral of [true, false]) {
     await t.test(referral ? 'on' : 'off', async (t) => {
-      const { join, member, database } = await landing(t, {
+      const { page, join, member, database } = await landing(t, {
         flags: { 'referral.enabled': referral },
         memberStatus: 'verified',
       });
@@ -394,6 +394,56 @@ test('the Verified state shows the member their own referral link only while ref
         await link.evaluate((node) =>
           node.value.slice(node.selectionStart, node.selectionEnd),
         ),
+        await link.inputValue(),
+      );
+
+      // E5-08: the CopyLink island wraps the field. The page is served over
+      // plain http, where the browser offers no clipboard, so the first
+      // press fails: the link is selected and the visitor told to copy it.
+      const island = join.locator('velskins-copy-link');
+      assert.equal(await island.count(), 1);
+      assert.equal(
+        await island.locator('#' + (await link.getAttribute('id'))).count(),
+        1,
+      );
+      const copy = island.getByRole('button', {
+        name: landingCopy.copyLink.copy,
+        exact: true,
+      });
+      const status = island.locator('[data-copy-link-status]');
+      await link.evaluate((node) => node.setSelectionRange(0, 0));
+      await copy.click();
+      await join
+        .locator('velskins-copy-link[data-copy-state="failed"]')
+        .waitFor();
+      assert.equal(await status.innerText(), landingCopy.copyLink.failed);
+      assert.equal(await status.getAttribute('aria-live'), 'polite');
+      assert.deepEqual(
+        await link.evaluate((node) => [
+          globalThis.document.activeElement === node,
+          node.value.slice(node.selectionStart, node.selectionEnd),
+        ]),
+        [true, await link.inputValue()],
+      );
+
+      // With a clipboard, the press writes the link and announces it.
+      await page.evaluate(() => {
+        Object.defineProperty(globalThis.navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            writeText: async (text) => {
+              globalThis.copiedLink = text;
+            },
+          },
+        });
+      });
+      await copy.click();
+      await join
+        .locator('velskins-copy-link[data-copy-state="copied"]')
+        .waitFor();
+      assert.equal(await status.innerText(), landingCopy.copyLink.copied);
+      assert.equal(
+        await page.evaluate(() => globalThis.copiedLink),
         await link.inputValue(),
       );
     });

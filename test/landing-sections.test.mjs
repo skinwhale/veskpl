@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { joinCopy } from '../src/copy/join.ts';
 import { landingCopy } from '../src/copy/landing.ts';
+import { durationTokenMs } from '../src/islands/copy-link.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { scanForbiddenCopy } from '../scripts/ci/security-gates.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
@@ -806,4 +808,277 @@ test('E5-11: the section sits before the FAQ and passes the forbidden-word scan'
     ),
     [],
   );
+});
+
+// --- E5-08 Referral program and Giveaway 2 (design spec §4.8, D-246) ------
+
+const referralOn = { key: 'referral.enabled', enabled: true };
+const ownCode = 'REFCD2345678';
+let referralPages;
+
+before(async () => {
+  // One after another: concurrent migrations collide on the shared roles.
+  // With a ref in the URL, so the page signs its one referral field.
+  const signedOut = await renderInTurn({
+    flags: [referralOn],
+    paths: ['/?ref=FRNDC2345678'],
+  });
+  const verified = await renderInTurn({
+    flags: [referralOn],
+    memberStatus: 'verified',
+    referral: { code: ownCode, completed: 2 },
+  });
+  const verifiedOff = await renderInTurn({
+    memberStatus: 'verified',
+    referral: { code: ownCode, completed: 2 },
+  });
+  referralPages = {
+    off: page,
+    verifiedOff: verifiedOff.body,
+    signedOut: signedOut.body,
+    // E5-04's signed-in page has referral.enabled on.
+    notVerified: joinStates['signed-in-no-email'].body,
+    verified: verified.body,
+  };
+});
+
+function referralsSection(body) {
+  const sections = [
+    ...body.matchAll(
+      /<section\b[^>]*\bid="referrals"[^>]*>[\s\S]*?<\/section>/gu,
+    ),
+  ];
+  assert.equal(sections.length, 1, 'the page renders one referrals section');
+  return sections[0];
+}
+
+const referralCard = (section) =>
+  /<article\b[^>]*data-referral-card="([a-z-]+)"[^>]*>([\s\S]*?)<\/article>/u.exec(
+    section,
+  );
+const drawCard = (section) =>
+  /<article\b[^>]*data-giveaway2-card[^>]*>([\s\S]*?)<\/article>/u.exec(
+    section,
+  )?.[1];
+// The CopyLink island's markup, or its script inline or bundled. Its
+// stylesheet may ship with the page's CSS, which runs nothing.
+const copyLinkShips = (body) =>
+  /<velskins-copy-link\b|data-copy-link/u.test(body) ||
+  [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu)].some(
+    ([, attributes, content]) =>
+      /CopyLink\.astro/u.test(attributes) ||
+      content.includes('velskins-copy-link'),
+  );
+
+test('E5-08: the heading, the subline and the referral draw card render in every flag state', () => {
+  for (const [name, body] of Object.entries(referralPages)) {
+    const [section] = referralsSection(body);
+    const heading = /<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(section);
+    assert.equal(
+      decode(heading?.[1] ?? ''),
+      landingCopy.referrals.heading,
+      name,
+    );
+    assert.ok(
+      decode(section).includes(landingCopy.referrals.subline),
+      `${name}: the subline`,
+    );
+    assert.ok(drawCard(section), `${name}: the referral draw card`);
+  }
+});
+
+test('E5-08: referral.enabled off, no referral-link card, link or CopyLink renders, signed out or verified', () => {
+  for (const body of [referralPages.off, referralPages.verifiedOff]) {
+    const [section] = referralsSection(body);
+    assert.equal(referralCard(section), null);
+    assert.doesNotMatch(section, /referrals-link|data-referrals-chip/u);
+    assert.doesNotMatch(body, new RegExp(ownCode, 'u'));
+    assert.equal(copyLinkShips(body), false, 'no CopyLink markup or script');
+    assert.ok(!decode(section).includes(landingCopy.referrals.attributed));
+  }
+});
+
+test('E5-08: referral.enabled on and signed out, the card shows the disabled field, the Steam button and the neutral chip', () => {
+  const [section] = referralsSection(referralPages.signedOut);
+  const [, state, card] = referralCard(section);
+  assert.equal(state, 'signed-out');
+  assert.equal(
+    decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(card)[1]),
+    landingCopy.referrals.title,
+  );
+  const field = /<input\b[^>]*data-referrals-disabled[^>]*>/u.exec(card)?.[0];
+  assert.ok(field, 'the disabled field');
+  assert.match(field, /\sdisabled\b/u);
+  assert.match(
+    field,
+    new RegExp(`placeholder="${landingCopy.referrals.signedOut}"`, 'u'),
+  );
+  assert.match(card, /<label\b[^>]*for="referrals-link"/u);
+  const steam =
+    /<form\b[^>]*action="\/auth\/steam\/start"[^>]*method="post"[^>]*>([\s\S]*?)<\/form>/u.exec(
+      card,
+    );
+  assert.ok(steam, 'the Steam button');
+  assert.equal(decode(steam[1]), landingCopy.referrals.signIn);
+  // The page's one signed referral field, as the hero's form carries it.
+  const captured = /name="referral_capture" type="hidden" value="([^"]+)"/u;
+  const signedField = captured.exec(steam[1])?.[1];
+  assert.ok(signedField, 'the Steam form carries the signed field');
+  const hero =
+    /<form\b[^>]*class="landing-hero__steam"[^>]*>([\s\S]*?)<\/form>/u.exec(
+      referralPages.signedOut,
+    );
+  assert.equal(captured.exec(hero?.[1] ?? '')?.[1], signedField);
+  const chip = /<span\b[^>]*data-referrals-chip[^>]*>/u.exec(card)?.[0];
+  assert.ok(chip);
+  assert.match(chip, /\bpill--neutral\b/u);
+  assert.ok(decode(card).includes(landingCopy.referrals.attributed));
+  assert.doesNotMatch(section, /pill--verified/u, 'no teal chip');
+  assert.doesNotMatch(card, /velskins-copy-link/u);
+});
+
+test('E5-08: referral.enabled on, signed in but not verified, the card asks for the e-mail and shows no link', () => {
+  const [section] = referralsSection(referralPages.notVerified);
+  const [, state, card] = referralCard(section);
+  assert.equal(state, 'not-verified');
+  const field = /<input\b[^>]*data-referrals-disabled[^>]*>/u.exec(card)?.[0];
+  assert.match(field, /\sdisabled\b/u);
+  assert.match(
+    field,
+    new RegExp(`placeholder="${landingCopy.referrals.notVerified}"`, 'u'),
+  );
+  assert.doesNotMatch(card, /auth\/steam\/start|velskins-copy-link|ref=/u);
+  assert.ok(decode(card).includes(landingCopy.referrals.attributed));
+});
+
+test('E5-08: referral.enabled on and verified, the card shows the member’s own /?ref= link in CopyLink, the code and the completed referrals', () => {
+  const [section] = referralsSection(referralPages.verified);
+  const [, state, card] = referralCard(section);
+  assert.equal(state, 'verified');
+  const island =
+    /<velskins-copy-link\b[^>]*>([\s\S]*?)<\/velskins-copy-link>/u.exec(card);
+  assert.ok(island, 'CopyLink wraps the link');
+  assert.match(
+    island[0],
+    new RegExp(`data-copied="${landingCopy.copyLink.copied}"`, 'u'),
+  );
+  const field = /<input\b[^>]*id="referrals-link"[^>]*>/u.exec(island[1])?.[0];
+  assert.ok(field);
+  assert.match(field, /\sreadonly\b/u);
+  assert.doesNotMatch(field, /\sdisabled\b/u);
+  // Founder decision 2026-12-28 item 1: referralLandingUrl, not /r/.
+  const { canonicalHost } = getCampaignSettings().site;
+  assert.match(
+    field,
+    new RegExp(
+      `value="https://${canonicalHost.replaceAll('.', '\\.')}/\\?ref=${ownCode}"`,
+      'u',
+    ),
+  );
+  assert.doesNotMatch(section, /\/r\//u);
+  // Without JavaScript the button stays hidden and the field is the fallback.
+  assert.match(island[1], /data-copy-link-action[^>]*\shidden\b/u);
+  assert.equal(
+    decode(
+      /<dd\b[^>]*data-referrals-code[^>]*>([\s\S]*?)<\/dd>/u.exec(card)[1],
+    ),
+    ownCode,
+  );
+  assert.equal(
+    decode(
+      /<dd\b[^>]*data-referrals-completed[^>]*>([\s\S]*?)<\/dd>/u.exec(card)[1],
+    ),
+    '2',
+  );
+  assert.ok(decode(card).includes(landingCopy.referrals.completed));
+  assert.ok(decode(card).includes(landingCopy.referrals.attributed));
+  assert.doesNotMatch(card, /data-referrals-disabled|auth\/steam\/start/u);
+  assert.equal(copyLinkShips(referralPages.verified), true);
+  // The landing card, the join block and the closing join block.
+  assert.equal(
+    [...referralPages.verified.matchAll(/<velskins-copy-link\b/gu)].length,
+    3,
+  );
+});
+
+test('E5-08: the referral draw card shows the 2nd-place item from settings, the entry rule and that the meter starts at launch', () => {
+  const competition = getCampaignSettings().campaign.competition;
+  const second = competition.prizes.find(
+    (prize) => prize.places.from <= 2 && prize.places.to >= 2,
+  );
+  assert.equal(second.imagePath ?? null, null, 'no image until PL-OQ-19');
+  const card = drawCard(referralsSection(page)[0]);
+  assert.equal(
+    decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(card)[1]),
+    landingCopy.giveaway2.title,
+  );
+  // No image: the neutral tile with the item name (design spec §7).
+  assert.match(card, /data-giveaway2-tile/u);
+  assert.doesNotMatch(card, /<img\b/u);
+  assert.equal(
+    decode(
+      /<span\b[^>]*data-giveaway2-name[^>]*>([\s\S]*?)<\/span>/u.exec(card)[1],
+    ),
+    second.label,
+  );
+  assert.equal(
+    decode(/<p\b[^>]*data-giveaway2-rules[^>]*>([\s\S]*?)<\/p>/u.exec(card)[1]),
+    'Every $10 of net fee revenue your referred users generate = 1 entry. 2nd to 10th place are drawn at random.',
+  );
+  assert.equal(
+    decode(/<p\b[^>]*data-giveaway2-meter[^>]*>([\s\S]*?)<\/p>/u.exec(card)[1]),
+    'The meter starts at launch.',
+  );
+  // The meter itself is the main platform's (Scope out).
+  assert.doesNotMatch(card, /<meter\b|role="progressbar"/u);
+});
+
+test('E5-08: regular users are not told that they earn commission (OQ-14)', () => {
+  for (const body of Object.values(referralPages)) {
+    const text = decode(referralsSection(body)[0]);
+    assert.doesNotMatch(text, /commission|\bearn|for life|reward/iu);
+  }
+  for (const value of [
+    ...Object.values(landingCopy.referrals),
+    landingCopy.giveaway2.entry('$10'),
+    landingCopy.giveaway2.drawn('2nd', '10th'),
+    landingCopy.giveaway2.meter,
+  ])
+    assert.doesNotMatch(String(value), /commission|\bearn|for life/iu);
+});
+
+test('E5-08: the section sits after the giveaway section and before the partner program, and passes the forbidden-word scan', () => {
+  const body = referralPages.verified;
+  const [html, ,] = referralsSection(body);
+  const referrals = body.indexOf(html);
+  const giveaway = body.search(/<section\b[^>]*\bid="rewards"/u);
+  const trading = body.search(/<section\b[^>]*\bid="trading"/u);
+  assert.ok(giveaway >= 0 && trading >= 0);
+  assert.ok(giveaway < referrals && referrals < trading);
+  const partnersPage = partnerPages.on;
+  assert.ok(
+    referralsSection(partnersPage).index <
+      partnersPage.indexOf(partnersSection(partnersPage)),
+  );
+  assert.match(
+    body,
+    /<a\b[^>]*href="\/#referrals"|<a\b[^>]*href="#referrals"/u,
+  );
+  const asBuilt = { path: 'dist/client/index.html', content: html };
+  assert.deepEqual(
+    scanForbiddenCopy([asBuilt], policy, { builtHtml: true }),
+    [],
+  );
+  assert.ok(
+    policy.approvedPaths.includes('src/components/landing/referrals.astro'),
+  );
+  assert.ok(policy.approvedPaths.includes('src/islands/CopyLink.astro'));
+});
+
+test('E5-08: the CopyLink hold reads the duration token in milliseconds', () => {
+  assert.equal(durationTokenMs('2s'), 2_000);
+  assert.equal(durationTokenMs(' 150ms '), 150);
+  assert.equal(durationTokenMs('0.5s'), 500);
+  assert.equal(durationTokenMs(''), 0);
+  assert.equal(durationTokenMs('soon'), 0);
 });
