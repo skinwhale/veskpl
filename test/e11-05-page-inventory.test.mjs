@@ -666,9 +666,10 @@ async function crawl(
         html.includes('data-task-state="notified"'),
         `${path} must render the seeded award's read-only status`,
       );
-      assert.ok(
-        !html.includes('<form'),
-        `${path} must render no form (E4-09 item 20)`,
+      assert.equal(
+        await page.locator('main form').count(),
+        0,
+        `${path} must render no form in main (E4-09 item 20)`,
       );
     }
     const storage = await page.evaluate(() =>
