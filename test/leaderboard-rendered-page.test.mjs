@@ -518,3 +518,155 @@ test('E5-09: leaderboard.public off, the landing section keeps its heading, dist
     await setLeaderboardFlag(true);
   }
 });
+
+// --- E5-09 founder decision 1: the rendered empty and error states and the
+// design spec §3.6 10 s skeleton limit (design spec §4.9) ------------------
+
+// Opens /leaderboard with its board in place and /api/leaderboard answered
+// by `handler`, and resolves once the island has asked for a snapshot.
+async function boardWithEndpoint(context, handler, { clock } = {}) {
+  await setLeaderboardFlag(true);
+  await renderedOnceFlag('/leaderboard', (html) =>
+    html.includes('<velskins-leaderboard'),
+  );
+  const page = await context.newPage();
+  if (clock !== undefined) await page.clock.install({ time: clock });
+  let requested;
+  const firstRequest = new Promise((resolve) => {
+    requested = resolve;
+  });
+  await page.route('**/api/leaderboard', async (route) => {
+    requested();
+    await handler(route);
+  });
+  await page.goto(`${browserOrigin}/leaderboard`);
+  const board = page.locator('velskins-leaderboard');
+  await board.scrollIntoViewIfNeeded();
+  await firstRequest;
+  return { page, board };
+}
+
+const boardState = (board) => board.getAttribute('data-state');
+const boardStatus = async (board) =>
+  (await board.locator('[data-leaderboard-status]').textContent())?.trim();
+
+test('E5-09: an empty snapshot renders the §4.9 empty line, with no rows and no meta line', async () => {
+  const context = await browser.newContext();
+  try {
+    const { page, board } = await boardWithEndpoint(context, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          as_of: '2026-09-21T10:02:00.000Z',
+          entries: [],
+        }),
+      }),
+    );
+    await page
+      .locator('velskins-leaderboard[data-state="empty"]')
+      .waitFor({ timeout: 12_000 });
+    assert.equal(await boardStatus(board), leaderboardCopy.empty);
+    assert.equal(
+      await board.locator('[data-leaderboard-status]').isVisible(),
+      true,
+    );
+    assert.equal(await board.locator('.leaderboard-entry').count(), 0);
+    assert.equal(
+      await board.locator('[data-leaderboard-meta]').isHidden(),
+      true,
+    );
+    assert.equal(
+      await board.locator('.leaderboard-state__icon--empty').isVisible(),
+      true,
+    );
+    assert.equal(
+      await board.locator('.leaderboard-state__icon--unavailable').isVisible(),
+      false,
+    );
+    assert.equal(await board.locator('.leaderboard-scroll').isVisible(), false);
+  } finally {
+    await context.close();
+  }
+});
+
+test('E5-09: a failing endpoint with no snapshot renders the §4.9 error line and the alert icon', async () => {
+  const context = await browser.newContext();
+  try {
+    const { page, board } = await boardWithEndpoint(context, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: { code: 'internal', message: 'Something went wrong.' },
+        }),
+      }),
+    );
+    await page
+      .locator('velskins-leaderboard[data-state="unavailable"]')
+      .waitFor({ timeout: 12_000 });
+    assert.equal(await boardStatus(board), leaderboardCopy.unavailable);
+    assert.equal(
+      await board.locator('[data-leaderboard-status]').isVisible(),
+      true,
+    );
+    assert.equal(
+      await board.locator('.leaderboard-state__icon--unavailable').isVisible(),
+      true,
+    );
+    assert.equal(
+      await board.locator('.leaderboard-state__icon--empty').isVisible(),
+      false,
+    );
+    assert.equal(await board.locator('.leaderboard-entry').count(), 0);
+    assert.equal(
+      await board.locator('[data-leaderboard-meta]').isHidden(),
+      true,
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test('E5-09: a hanging endpoint keeps the skeleton until 10 s, then shows the §4.9 error line', async () => {
+  const context = await browser.newContext();
+  const held = [];
+  try {
+    // The endpoint never answers; the page's clock is Playwright's.
+    const { board } = await boardWithEndpoint(
+      context,
+      (route) => {
+        held.push(route);
+      },
+      { clock: new Date('2026-09-21T10:02:00.000Z') },
+    );
+    assert.equal(await boardState(board), 'loading');
+    assert.equal(
+      await board.locator('.leaderboard-skeleton').isVisible(),
+      true,
+    );
+
+    await board.page().clock.runFor(9_000);
+    assert.equal(await boardState(board), 'loading', 'still loading at 9 s');
+    assert.equal(await boardStatus(board), leaderboardCopy.loading);
+    assert.equal(
+      await board.locator('.leaderboard-skeleton').isVisible(),
+      true,
+    );
+
+    await board.page().clock.runFor(1_000);
+    assert.equal(await boardState(board), 'unavailable', 'error at 10 s');
+    assert.equal(await boardStatus(board), leaderboardCopy.unavailable);
+    assert.equal(
+      await board.locator('.leaderboard-skeleton').isVisible(),
+      false,
+    );
+    assert.equal(
+      await board.locator('.leaderboard-state__icon--unavailable').isVisible(),
+      true,
+    );
+  } finally {
+    await Promise.all(held.map((route) => route.abort().catch(() => {})));
+    await context.close();
+  }
+});
