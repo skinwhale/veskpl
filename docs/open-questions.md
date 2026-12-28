@@ -228,10 +228,11 @@ This amends E4-03 decision 3 ("decided once, at joining").
 **Recommendation:** (a) freeze and export at launch minus 24 h, re-export after the freeze for the final import; (b) the marketplace takes `velskins.com`; the pre-launch site moves read-only to a subdomain until the Giveaway 1 draw and prize hold end; (c) nothing beyond the attribution; (d) founder/legal.
 **Answered (founder, 2026-12-20):**
 - (a) **Sign-ups, referrals and entries freeze 24 hours before launch.** The final export runs after the freeze, and the marketplace imports it.
+  **Completed 2026-12-28:** it is one hard deadline. Nothing confirmed after the freeze counts, for sign-ups, referrals or Giveaway 1 entries; people who have not confirmed get a reminder the day before. The founder downloads the export files over an encrypted connection and uploads them on the marketplace's owner-only import page (E6-03, E4-09 item 11).
 - (b) **The marketplace takes `velskins.com`, and the pre-launch site moves, read-only, to a subdomain.** The marketplace links to it from low-key places such as the footer and the member dashboard, with links like "Giveaways" and "Referral competition". They open the read-only pre-launch pages with the draws, the rules and the leaderboard. The subdomain is named before launch.
 - (c) **Nothing beyond the imported profile and attribution** (PL-OQ-09).
 - (d) **The pre-launch database is deleted once all of these hold:** the prize hold has ended, the import has been checked, everything for the giveaways and the referral competition is complete and confirmed, and all data the marketplace needs has been exported and imported.
-**Blocks:** E6-03 and E10-06 until 2026-12-20. E6-03 now waits for E6-02.
+**Blocks:** E6-03 and E10-06 until 2026-12-20. E6-03 is unblocked (E6-02 is done).
 
 ### PL-OQ-16 — E-mail providers
 **Source:** The copy sends through Resend (transactional) and Brevo (broadcast), with paid tiers gating some flags. TD §4 names an `EmailProvider` for the main platform without a vendor. Any paid service is a founder decision.
