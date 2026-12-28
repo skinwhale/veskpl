@@ -75,6 +75,7 @@
   "test/fraud-screen.test.ts": 7.6,
   "test/geo-header-scan.test.mjs": 0.1,
   "test/giveaway-accrual.test.ts": 23,
+  "test/giveaway-activity-import.test.ts": 3.6,
   "test/giveaway-beacon.test.ts": 1.3,
   "test/giveaway-draw-route.test.ts": 0.8,
   "test/giveaway-draw-worker.test.ts": 0.2,

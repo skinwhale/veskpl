@@ -17,6 +17,8 @@
 `giveaway_award_candidate`
 `giveaway_entry_review`
 `giveaway_winner_check`
+`giveaway_activity_list`
+`giveaway_x_post_check`
 `giveaway_draw_void`
 `fraud_flag`
 `email_send`

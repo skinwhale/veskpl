@@ -133,6 +133,7 @@ test('the required audit action registry is complete', () => {
     'giveaway.activity_check_completed',
     'giveaway.entry_kept',
     'giveaway.entry_excluded',
+    'giveaway.activity_imported',
   ]);
 });
 
