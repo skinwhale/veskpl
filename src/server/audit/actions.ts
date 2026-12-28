@@ -51,6 +51,8 @@ export const auditActions = [
   'giveaway.activity_check_completed',
   'giveaway.entry_kept',
   'giveaway.entry_excluded',
+  // E8-03: the activity-check import (D-263 item 1).
+  'giveaway.activity_imported',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

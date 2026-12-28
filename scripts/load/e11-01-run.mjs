@@ -9,6 +9,9 @@ import { promisify } from 'node:util';
 import pg from 'pg';
 
 import { generateTotp } from '../../src/server/admin-auth/totp.ts';
+import { steamCallback } from '../chaos/steam-stub.mjs';
+import { checkLoadTarget } from './target.mjs';
+import { signupAdmission } from '../../src/server/ratelimit/admission.ts';
 import { referralCodeAlphabet } from '../../src/server/referral/config.ts';
 import {
   hostileIdentity,
@@ -49,24 +52,22 @@ if (
     'Set LOAD_BASE_URL, LOAD_REQUEST_ORIGIN, LOAD_DATABASE_URL, all three LOAD_*_CONTAINER values, and the disposable LOAD_ADMIN_* credentials.',
   );
 }
-if (
-  new URL(baseUrl).hostname !== 'localhost' &&
-  new URL(baseUrl).hostname !== '127.0.0.1'
-) {
-  throw new Error('The E11-01 load runner accepts only a loopback target.');
-}
-if (new URL(requestOrigin).hostname !== 'valstara.com') {
-  throw new Error(
-    'The trusted-proxy probe must use the configured Valstara Host.',
-  );
-}
+checkLoadTarget(baseUrl, requestOrigin);
 
 const runId = randomBytes(4).toString('hex');
 const database = new pg.Client({ connectionString: databaseUrl });
 await database.connect();
 const httpAgent = new Agent({ keepAlive: true, maxSockets: 512 });
 const stage = (name) =>
-  process.stderr.write(`E11-01 ${name} ${new Date().toISOString()}\n`);
+  process.stderr.write(`E10-04 ${name} ${new Date().toISOString()}\n`);
+const requestHost = new URL(requestOrigin).host;
+// The fixture account block is separate from the chaos accounts and CSV rows.
+const steamAccountBase =
+  76561199000000000n + (BigInt(`0x${runId}`) % 20_000n) * 32_768n;
+let nextAccount = steamAccountBase;
+const steamIdsByEmail = new Map();
+const waitingRoom = { turnedAway: 0 };
+const signIn = { started: 0, completed: 0, failures: {} };
 const signupRateLimitWindowMs = 15 * 60 * 1_000;
 
 function newSummary() {
@@ -95,50 +96,137 @@ function observe(summary, status, latency, expectedSnapshot, responseBody) {
     summary.wrongSnapshot += 1;
 }
 
+function siteRequest(path, { method = 'GET', form, prefix, cookie }) {
+  const body =
+    form === undefined
+      ? undefined
+      : new globalThis.URLSearchParams(form).toString();
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      new URL(path, baseUrl),
+      {
+        method,
+        agent: httpAgent,
+        headers: {
+          Host: requestHost,
+          'X-Forwarded-For': prefix,
+          ...(cookie === undefined ? {} : { Cookie: cookie }),
+          ...(body === undefined
+            ? {}
+            : {
+                Origin: requestOrigin,
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Length': Buffer.byteLength(body),
+              }),
+        },
+      },
+      (incoming) => {
+        const chunks = [];
+        incoming.on('data', (chunk) => chunks.push(chunk));
+        incoming.on('end', () =>
+          resolve({
+            status: incoming.statusCode,
+            headers: incoming.headers,
+            body: Buffer.concat(chunks).toString(),
+          }),
+        );
+        incoming.on('error', reject);
+      },
+    );
+    request.setTimeout(120_000, () =>
+      request.destroy(new Error('load request timed out')),
+    );
+    request.on('error', reject);
+    request.end(body);
+  });
+}
+
+function sessionCookie(response) {
+  const cookie = response.headers['set-cookie']
+    ?.map((value) => value.split(';', 1)[0])
+    .find((value) => value.startsWith('__Host-velskins_session='));
+  if (!cookie) throw new Error('Steam redirect did not set a session cookie');
+  return cookie;
+}
+
 async function postSignup(identity, summary) {
   const began = monotonicMs();
+  let phase = 'Steam start';
   try {
-    const body = new globalThis.URLSearchParams({
-      email: identity.email,
-      turnstile_token: 'XXXX.DUMMY.TOKEN.XXXX',
-    }).toString();
+    let steamId = steamIdsByEmail.get(identity.email);
+    if (steamId === undefined) {
+      steamId = String(nextAccount++);
+      steamIdsByEmail.set(identity.email, steamId);
+    }
+    // The burst from a shared prefix probes the e-mail limiter independently
+    // of Steam's separate limiter. Its sessions are started on distinct prefixes.
+    const prefix = identity.authPrefix ?? identity.prefix;
+    const start = await siteRequest('/auth/steam/start', {
+      method: 'POST',
+      form: {},
+      prefix,
+    });
+    assert.equal(start.status, 303);
+    const callback = steamCallback(
+      start.headers.location,
+      requestOrigin,
+      steamId,
+      new Date(),
+      randomBytes(20).toString('base64'),
+    );
+    signIn.started += 1;
+    phase = 'Steam callback';
+    const complete = await siteRequest(callback, {
+      prefix,
+      cookie: sessionCookie(start),
+    });
+    assert.equal(complete.status, 303);
+    if (complete.headers.location !== '/')
+      throw new Error('Steam callback did not return to the e-mail step');
+    const cookie = sessionCookie(complete);
+    phase = 'e-mail form';
+    const page = await siteRequest('/', { prefix, cookie });
+    assert.equal(page.status, 200);
+    const csrf = /name="csrf" type="hidden" value="([A-Za-z0-9_-]+)"/u.exec(
+      page.body,
+    )?.[1];
+    if (!csrf)
+      throw new Error('Signed-in page did not render the e-mail form token');
+    signIn.completed += 1;
+    phase = 'e-mail submission';
     const requestStartedAt = new Date();
-    const response = await new Promise((resolve, reject) => {
-      const request = httpRequest(
-        new URL('/api/signup', baseUrl),
-        {
-          method: 'POST',
-          agent: httpAgent,
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Content-Length': Buffer.byteLength(body),
-            Host: new URL(requestOrigin).host,
-            Origin: requestOrigin,
-            'X-Forwarded-For': identity.prefix,
-          },
-        },
-        (incoming) => {
-          incoming.resume();
-          incoming.on('end', () => resolve(incoming));
-          incoming.on('error', reject);
-        },
-      );
-      request.setTimeout(120_000, () =>
-        request.destroy(new Error('signup request timed out')),
-      );
-      request.on('error', reject);
-      request.end(body);
+    const response = await siteRequest('/api/signup', {
+      method: 'POST',
+      prefix: identity.prefix,
+      cookie,
+      form: {
+        email: identity.email,
+        csrf,
+        turnstile_token: 'local-load-challenge',
+      },
     });
     const responseEndedAt = new Date();
-    if (response.statusCode === 429) {
+    if (response.status === 429) {
       summary.waitObservations.push({
         header: response.headers['retry-after'],
         requestStartedAt,
         responseEndedAt,
       });
     }
-    observe(summary, response.statusCode, monotonicMs() - began);
-  } catch {
+    if (
+      response.status === 503 &&
+      response.headers['retry-after'] ===
+        String(signupAdmission.retryAfterSeconds)
+    ) {
+      waitingRoom.turnedAway += 1;
+    }
+    observe(summary, response.status, monotonicMs() - began);
+  } catch (error) {
+    const label =
+      error instanceof assert.AssertionError
+        ? `${phase}: expected ${error.expected}, got ${error.actual}`
+        : phase;
+    signIn.failures[label] = (signIn.failures[label] ?? 0) + 1;
     summary.transportErrors += 1;
   }
 }
@@ -253,7 +341,7 @@ async function seedReferralCodes() {
      FROM chosen JOIN unnest($3::text[]) WITH ORDINALITY AS codes(code, n)
        ON codes.n = chosen.n
      WHERE s.id = chosen.id`,
-    [`e1101-export-${runId}-%`, profile.referralCodes, codes],
+    [`e1004-export-${runId}-%`, profile.referralCodes, codes],
   );
   assert.equal(rowCount, profile.referralCodes);
   return rowCount;
@@ -406,7 +494,7 @@ async function warmConnections() {
     const tasks = Array.from({ length: 10 }, (_, index) =>
       postSignup(
         {
-          email: `e1101-warm-${runId}-${attempt}-${index}@gmail.com`,
+          email: `e1004-warm-${runId}-${attempt}-${index}@gmail.com`,
           prefix: `2001:db8:${runId.slice(0, 4)}:${(0xf000 + attempt * 10 + index).toString(16)}::1`,
         },
         warmSignup,
@@ -443,12 +531,13 @@ async function warmConnections() {
 
 async function seedExport() {
   await database.query(
-    `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at)
-     SELECT gen_random_uuid(), 'e1101-export-' || $1::text || '-' || n || '@gmail.com',
-       'e1101-export-' || $1::text || '-' || n || '@gmail.com',
-       'gmail.com', 'verified', CURRENT_TIMESTAMP
+    `INSERT INTO subscriber (id, email, email_normalised, email_domain, status, verified_at, steam_id64)
+     SELECT gen_random_uuid(), 'e1004-export-' || $1::text || '-' || n || '@gmail.com',
+       'e1004-export-' || $1::text || '-' || n || '@gmail.com',
+       'gmail.com', 'verified', CURRENT_TIMESTAMP,
+       '80' || lpad($3::bigint::text, 10, '0') || lpad(n::text, 5, '0')
      FROM generate_series(1, $2::int) AS n`,
-    [runId, profile.exportRows],
+    [runId, profile.exportRows, BigInt(`0x${runId}`).toString()],
   );
 }
 
@@ -458,7 +547,7 @@ async function verifySignup(expected) {
   } = await database.query(
     `SELECT count(*)::int AS rows, count(DISTINCT email_normalised)::int AS distinct_rows
      FROM subscriber WHERE email_normalised LIKE $1`,
-    [`e1101-${runId}-%`],
+    [`e1004-${runId}-%`],
   );
   const {
     rows: [emails],
@@ -469,7 +558,7 @@ async function verifySignup(expected) {
        count(*) FILTER (WHERE e.state = 'failed')::int AS failed
      FROM email_send e JOIN subscriber s ON s.id = e.subscriber_id
      WHERE s.email_normalised LIKE $1 AND e.template = 'verification_test'`,
-    [`e1101-${runId}-%`],
+    [`e1004-${runId}-%`],
   );
   const {
     rows: [queue],
@@ -644,8 +733,8 @@ try {
   stage('leaderboard page complete');
   pageQueries = await queryCounts();
   // Both uncacheable page renders at spike rate, concurrently with signups
-  // at the sustained rate (the E12-06 combined profile, founder decision
-  // 2026-11-13). The signups join the row and mail invariants below.
+  // at the sustained rate (E10-04 profile). The signups join the row and
+  // mail invariants below.
   [combinedSignup, combinedLanding, combinedPage] = await Promise.all([
     runPhase(profile.signupRate, profile.pageSeconds, (index) =>
       postSignup(
@@ -784,6 +873,8 @@ try {
   }
   outcome = {
     status: 'passed',
+    signIn,
+    waitingRoom,
     runId,
     startedAt,
     profile,
@@ -839,6 +930,8 @@ try {
 } catch (error) {
   outcome = {
     status: 'failed',
+    signIn,
+    waitingRoom,
     runId,
     startedAt,
     profile,

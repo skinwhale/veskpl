@@ -83,11 +83,11 @@
 | 61 | E6-03 | Export run procedure and the freeze at launch | Epic E6 — Export contract | todo | manual |
 | 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | done | auto |
 | 63 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | done | auto |
-| 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | todo | auto |
+| 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | done | auto |
 | 65 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
 | 66 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
 | 67 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
-| 68 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | todo | auto |
+| 68 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | done | auto |
 | 69 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
 | 70 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
 | 71 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |

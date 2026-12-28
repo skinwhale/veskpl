@@ -650,16 +650,21 @@ sudo systemctl enable --now velskins-oom-watch.timer
 
 Its first run only records where to start.
 
-## E11-01 disposable load exercise
+## E10-04 disposable load exercise
 
 `scripts/load/docker-compose.load.yml` overlays the production Compose file only
 for the local load exercise. Its variables are not application boot settings.
 Keep the values and the test database outside the repository; the runner accepts
-only a loopback target.
+only a loopback target. Use the canonical Host from `site.canonicalHost` and
+set `EMAIL_BASE_URL` to the same origin as `LOAD_REQUEST_ORIGIN`. The overlay
+mounts the local Steam and Turnstile fakes. Set `STEAM_WEB_API_KEY` to a
+synthetic value that passes the boot schema, and use disposable test-mode
+mail credentials. Start only the `app` service and its dependencies so the
+mail queue is drained by the load sink.
 
 | Variable                    | Purpose                                                                                            |
 | --------------------------- | -------------------------------------------------------------------------------------------------- |
-| `VELSKINS_LOAD_SCRIPTS_DIR` | Absolute host path of `scripts/load`, mounted read-only into the test app for the fake email sink  |
+| `VELSKINS_LOAD_SCRIPTS_DIR` | Absolute host path of `scripts/load`, mounted read-only for the provider fakes and mail sink       |
 | `LOAD_APP_PORT`             | Optional loopback app port override; default is `54323`                                            |
 | `LOAD_POSTGRES_PORT`        | Optional loopback PostgreSQL port override; default is `55436`                                     |
 | `LOAD_BASE_URL`             | Loopback app URL used by the runner                                                                |

@@ -101,5 +101,18 @@ export const adminCopy = {
       'That decision cannot be recorded now: it is already recorded, it does not apply to this record in its state, or the activity check or a draw snapshot has closed it.',
     tooEarly: 'The trade check can be recorded only once the hold has ended.',
     unavailable: 'The giveaway command is temporarily unavailable.',
+    // E8-03: the activity-check import and the winner view. A refused file is
+    // named by its line only; nothing from the file is repeated.
+    activityImportInvalid:
+      'Send the activity file as a text/csv body of at most 8 MiB and 100,000 rows.',
+    activityImportLine: (line: number) =>
+      `The activity file is refused at line ${String(line)}. Each line after the header steam_id64,first_trade_at,completed_trades holds one SteamID64 once, a UTC first trade time ending in Z (empty exactly when the count is 0) and a completed trade count, unquoted.`,
+    activityImportTooEarly:
+      'The activity file is accepted only once Giveaway 1 entries have closed.',
+    activityImportClosed:
+      'The activity file is no longer accepted: the activity check is recorded or a draw snapshot is committed.',
+    activityListInvalid:
+      'Send no query, or only cursor set to the next_cursor of the previous page.',
+    xPostInvalid: 'Send { "outcome": "passed" or "failed" }.',
   },
 } as const;
