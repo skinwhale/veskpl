@@ -733,8 +733,8 @@ try {
   stage('leaderboard page complete');
   pageQueries = await queryCounts();
   // Both uncacheable page renders at spike rate, concurrently with signups
-  // at the sustained rate (the E12-06 combined profile, founder decision
-  // 2026-11-13). The signups join the row and mail invariants below.
+  // at the sustained rate (E10-04 profile). The signups join the row and
+  // mail invariants below.
   [combinedSignup, combinedLanding, combinedPage] = await Promise.all([
     runPhase(profile.signupRate, profile.pageSeconds, (index) =>
       postSignup(

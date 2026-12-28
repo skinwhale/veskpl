@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { posix, resolve } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
-import { steamCallback, stubSteamFetch } from '../scripts/chaos/steam-stub.mjs';
+import { steamCallback } from '../scripts/chaos/steam-stub.mjs';
 import { checkLoadTarget } from '../scripts/load/target.mjs';
 import { createSteamOpenIdProvider } from '../src/server/steam/openid.ts';
 import { createSteamProfileProvider } from '../src/server/steam/profile.ts';
@@ -85,8 +89,14 @@ test('E10-04 traffic has nine unique addresses per ten, with distinct normal pre
   );
 });
 
-test('the load target requires loopback and the configured Host', () => {
-  const origin = `http://${getCampaignSettings().site.canonicalHost}`;
+test('the load target requires loopback and the configured Host', (t) => {
+  const { site } = getCampaignSettings();
+  const originalHost = site.canonicalHost;
+  t.after(() => {
+    site.canonicalHost = originalHost;
+  });
+  site.canonicalHost = 'load.example.test';
+  const origin = 'http://load.example.test';
   assert.doesNotThrow(() => checkLoadTarget('http://127.0.0.1:54323', origin));
   assert.doesNotThrow(() => checkLoadTarget('http://localhost:54323', origin));
   assert.throws(
@@ -97,21 +107,73 @@ test('the load target requires loopback and the configured Host', () => {
     () => checkLoadTarget('http://127.0.0.1:54323', 'http://example.test'),
     /site\.canonicalHost/u,
   );
+  assert.throws(
+    () => checkLoadTarget('http://127.0.0.1:54323', 'http://velskins.com'),
+    /site\.canonicalHost/u,
+  );
 });
 
-test('the load stub completes OpenID and serves the Steam profile without forwarding', async () => {
+test('the Compose preload completes OpenID and serves the Steam profile without forwarding', async (t) => {
+  const { stdout } = await promisify(execFile)(
+    'docker',
+    [
+      'compose',
+      '-f',
+      'scripts/load/docker-compose.load.yml',
+      'config',
+      '--no-consistency',
+      '--format',
+      'json',
+    ],
+    {
+      cwd: fileURLToPath(new URL('..', import.meta.url)),
+      env: {
+        ...process.env,
+        VELSKINS_LOAD_SCRIPTS_DIR: fileURLToPath(
+          new URL('../scripts/load', import.meta.url),
+        ),
+      },
+      timeout: 10_000,
+    },
+  );
+  const { app } = JSON.parse(stdout).services;
+  const preload = /(?:^|\s)--import=(\S+)/u.exec(
+    app.environment.NODE_OPTIONS ?? '',
+  );
+  assert.ok(preload, 'The load app must import the provider preload');
+  const mount = app.volumes.find(
+    (volume) =>
+      volume.type === 'bind' && volume.target === posix.dirname(preload[1]),
+  );
+  assert.ok(mount, 'The load app must mount the provider preload');
+  assert.equal(
+    resolve(mount.source, posix.basename(preload[1])),
+    fileURLToPath(
+      new URL('../scripts/load/provider-preload.mjs', import.meta.url),
+    ),
+  );
+
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+  // Install the guard before the preload captures the original fetch.
+  const network = t.mock.fn(() => {
+    assert.fail('Steam must never fall through to the network');
+  });
+  globalThis.fetch = network;
+  await import('../scripts/load/provider-preload.mjs');
+  const steam = globalThis.fetch;
+
   const origin = 'http://example.test';
   const steamId = '76561199000000001';
   const clock = () => new Date('2026-12-29T01:02:03Z');
   const calls = [];
-  const steam = stubSteamFetch(() => {
-    assert.fail('Steam must never fall through to the network');
-  });
-  const fetch = (input, init) => {
+  globalThis.fetch = (input, init) => {
     calls.push([new URL(input).pathname, init?.body?.get('openid.mode')]);
     return steam(input, init);
   };
-  const provider = createSteamOpenIdProvider(origin, { clock, fetch });
+  const provider = createSteamOpenIdProvider(origin, { clock });
   const callback = new URL(
     steamCallback(
       provider.start('state'),
@@ -144,7 +206,7 @@ test('the load stub completes OpenID and serves the Steam profile without forwar
     /Unexpected Steam sign-in redirect/u,
   );
 
-  const profile = createSteamProfileProvider({ fetch, key: '0'.repeat(32) });
+  const profile = createSteamProfileProvider({ key: '0'.repeat(32) });
   assert.equal((await profile.summary(steamId)).kind, 'profile');
   assert.equal((await profile.bans(steamId)).vacBanned, false);
   assert.equal(await profile.limited(steamId), false);
@@ -154,4 +216,5 @@ test('the load stub completes OpenID and serves the Steam profile without forwar
     (await steam('https://steamcommunity.com/unexpected')).status,
     404,
   );
+  assert.equal(network.mock.callCount(), 0);
 });
