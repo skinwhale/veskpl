@@ -680,7 +680,9 @@ test('the built site says the waitlist closed once the freeze has passed, with t
       await rm(directory, { recursive: true, force: true });
     }
   };
-  const [open, closed] = await Promise.all([pages(ahead), pages(passed)]);
+  // One after the other: two migrations at once collide on the shared role.
+  const open = await pages(ahead);
+  const closed = await pages(passed);
   assert.ok(!open.landing.includes(joinCopy.closed));
   assert.ok(open.link.includes(verificationCopy.invalid));
   assert.ok(closed.landing.includes(joinCopy.closed));
