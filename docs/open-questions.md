@@ -18,7 +18,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 | PL-OQ-02 | Pre-launch go-live date | BP gap | No (schedule) | — (plan §5 dates) | 2026-12-22 |
 | PL-OQ-03 | Exact launch date, time and time zone for the countdown | BP gap | No | — (E4-10 setting) | 2027-01-05 |
 | PL-OQ-04 | Keep other languages, or English only and remove the language layer | Gap | **Answered 2026-12-20: English only** | — (E2-07 unblocked) | — |
-| PL-OQ-05 | How X-share and Discord-join entries are verified | BG/BP gap | **Answered 2026-12-20: instant entries; the site checks the Discord code (A)** | — (E4-08 waits for the test Discord application and server, plan §2 P-13; E8-03 for E4-09) | — |
+| PL-OQ-05 | How X-share and Discord-join entries are verified | BG/BP gap | **Answered 2026-12-20: instant entries; the site checks the Discord code (A)** | — (E4-08 unblocked, VF-03 done 2026-12-28; E8-03 waits for E4-09) | — |
 | PL-OQ-06 | Giveaway 1: prize, draw date, eligibility, draw procedure, winner checks | BP gap | **Answered 2026-12-19 and 2026-12-20** ((e) is main OQ-18, answered 2026-12-27) | — (E4-09 waits for E4-07) | — |
 | PL-OQ-07 | What the pre-launch leaderboard ranks, and how the "pre-launch referral competition" relates to the BP competition | Contradiction mock-up ↔ BP | **Answered 2026-12-20: option 1** | — (E4-12 unblocked) | — |
 | PL-OQ-08 | Referral competition prize ladder | Contradiction BP ↔ founder note | **Answered 2026-12-20: $10,000 / $5,000 / $2,500 items and 7 × $300 balance; starts with the public pre-launch campaign; one prize per referrer** | — (E4-12 unblocked) | — |
@@ -103,7 +103,7 @@ Sources: **BP** = Business Plan v1.1, **BG** = Brand Guidelines v1.0, **TD** = T
 4. **At the draw**, a drawn winner's X link and Discord code are checked. A missing or fake post, or a fake code, disqualifies the winner, and a new draw follows (as E4-03 decision 4).
 **Answered (founder, 2026-12-20): option A.** The site checks each Discord code when it is entered. The Velskins bot works through Discord's interactions endpoint: Discord sends the site a signed request with the member's Discord user ID and the time they joined the server, and the site answers with a one-time code only that member sees. No separate bot program runs. The dialog accepts only a code the bot issued, unused and unexpired, and grants the entry at once. Server membership is checked only for a drawn winner, through Discord, at the draw. The rule is **"a member of the Velskins Discord server when drawn"**: leaving and rejoining before the draw counts. The site does not track members who leave (option C). Options B and C were not chosen.
 A Verify-first check of the interactions endpoint and the member lookup is E4-08's first step, before it builds on them *(decided by the tech lead)*.
-**Blocks:** E4-08 and E8-03 until 2026-12-20. E4-08 now waits for the test Discord application and server (plan §2 P-13); E8-03 waits for E4-09 (OQ-18 answered 2026-12-27).
+**Blocks:** E4-08 and E8-03 until 2026-12-20. E4-08 is unblocked (VF-03 done 2026-12-28); E8-03 waits for E4-09 (OQ-18 answered 2026-12-27).
 
 ### PL-OQ-06 — Giveaway 1 details
 **Source:** BP §8.4 (~$1,500 skin, funded by Velskins, "drawn a few weeks after launch", entries, "rules disqualify fake accounts", activity and linked-account checks, 37-day hold, identity verification for winners); BG §4.5 ("Drawn on [date] in an audited draw; the winner is verified and announced in Discord"; "non-limited Steam account").
