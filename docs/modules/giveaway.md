@@ -52,6 +52,10 @@ Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 —
 - **Checks.** The founder records the identity check (`identity`, while the award is notified; a pass confirms the award) and, from `hold_until` on, the trade check (`trade`) through `POST /api/admin/giveaway/awards/{id}/check`, each `passed` or `failed`, audited as `giveaway.award_checked` with the actor. An award becomes `confirmed` or `delivered` only with a passed identity check (database trigger).
 - **Replacement.** `POST /api/admin/giveaway/awards/{id}/replace` replaces a winner for `identity` or `trade` (after that check was recorded as failed) or for a fake X or Discord entry (`x_entry`, `discord_entry`, from E4-08's draw check). The response-deadline sweep replaces a winner who is still notified at the deadline with reason `deadline`, and erasure replaces a provisional winner with reason `erasure`; only these two use the actor `system:award`. A replacement records the candidate as `replaced` with its reason and actor, marks the award `exhausted` and writes `giveaway.award_replaced`; a replacement draw then draws the prize.
 
+## Landing and member checklist (E5-07, D-264)
+
+The Giveaway 1 landing section uses the registered prize and draw settings. A value requires its currency. The entries card is shared with `/me`. With `giveaway.open` on, its ticks and count come from one read of the verified session member’s non-voided entries grouped by method. Social rows follow `giveaway.social_entries` and reuse the existing native entry forms. After the freeze, the rows are read-only. Once a proof is published, the card shows a nameless announcement and the public proof link. While entries are open or the draw is pending, signed-out landing responses bypass the origin render cache so the section can reflect the freeze and publication without a flag change. With `giveaway.open` off, the card shows the rules-publication notice.
+
 ## Not this module
 
 Giveaway 2 and the referral competition are announced here but run on the main platform after launch ([`campaigns.md`](campaigns.md)).

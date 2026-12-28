@@ -39,6 +39,7 @@ export const layoutCopy = {
     '/partners',
     'comparison',
     'how-joining',
+    'giveaway',
     'referrals',
   ] satisfies readonly NavTarget[],
   signInLabel: 'Sign in with Steam', // design spec §4.1

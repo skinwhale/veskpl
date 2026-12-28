@@ -69,6 +69,7 @@ const designWidths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
 // founder-authorised 2026-12-28: #referrals).
 const sectionLinks = [
   ['#how-joining', 'How it works'],
+  ['#giveaway', 'Giveaway'],
   ['#referrals', 'Referrals'],
   ['/partners', 'Partners'],
   ['#comparison', 'Fees'],

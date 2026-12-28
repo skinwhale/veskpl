@@ -1,0 +1,482 @@
+---
+import Button from '../button.astro';
+import Icon from '../icon.astro';
+import TextLink from '../text-link.astro';
+import SocialEntryDialog from '../giveaway/social-entry-dialog.astro';
+import { giveaway1Copy, giveawaySocialCopy } from '../../copy/giveaway.ts';
+import type { MemberEntries } from '../../server/giveaway/member-entry.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+
+/*
+  The Giveaway 1 entries checklist (E5-07, design spec §4.7 and §6), on the
+  landing page's entries card and on /me. Every tick and the count come from
+  the member's own live entries by method (founder decision 2); nothing is
+  worked out here. The states:
+  - `giveaway.open` off: "Entries open when the rules are published." and no
+    checklist;
+  - a published draw (FOUNDER-INPUT P-054): one nameless line and the link to
+    /giveaway/draw, no checklist; no name, SteamID, avatar or award state;
+  - open or closed: the rows with their entry values. Only a verified member
+    sees ticks and the count; signed out, the sign-in line; signed in but not
+    verified, the confirm line (FOUNDER-INPUT P-055); a session with no
+    member, neither (founder decision 5). Past the freeze, the closed line
+    (FOUNDER-INPUT P-055) and no actionable row.
+  - a limited account (PL-OQ-12): "Not eligible for giveaways", every row
+    greyed out and not clickable, and the link to the re-check.
+  The X and Discord rows show only with `giveaway.social_entries` on; for an
+  eligible verified member they open E4-08's dialogs, which post to
+  /api/me/giveaway and come back to /me.
+*/
+type Viewer = 'signed-out' | 'no-member' | 'not-verified' | 'verified';
+
+interface Props {
+  /** The heading's id, unique on the page. */
+  headingId: string;
+  headingLevel: 'h2' | 'h3';
+  open: boolean;
+  drawn: boolean;
+  closed: boolean;
+  viewer: Viewer;
+  limited: boolean;
+  /** The member's own entries; only for a verified member. */
+  entries: MemberEntries | null;
+  social: boolean;
+  csrf: string | null;
+  discordServerUrl: string | null;
+  recheckHref: string;
+  memberPage?: boolean;
+}
+
+const {
+  headingId,
+  headingLevel: Heading,
+  open,
+  drawn,
+  closed,
+  viewer,
+  limited,
+  entries,
+  social,
+  csrf,
+  discordServerUrl,
+  recheckHref,
+  memberPage = false,
+} = Astro.props;
+const copy = giveaway1Copy.entries;
+const values = getCampaignSettings().campaign.giveaway1.entries;
+
+const phase = !open ? 'not-open' : drawn ? 'drawn' : closed ? 'closed' : 'open';
+const own = viewer === 'verified' ? entries : null;
+const checklist = phase === 'open' || phase === 'closed';
+// The X and Discord rows act only for a verified member while entries are
+// open; a limited member sees them greyed out (E4-08, PL-OQ-12).
+const socialRows = social && checklist;
+const socialMember = socialRows && viewer === 'verified' && csrf !== null;
+const actionable = socialMember && phase === 'open' && !limited;
+
+type RowKey = 'join' | 'referral' | 'x' | 'discord';
+const rows: {
+  key: RowKey;
+  label: string;
+  value: string;
+  ticked: boolean;
+  held?: string;
+}[] = [
+  ...(values.join > 0
+    ? [
+        {
+          key: 'join' as const,
+          label: copy.rows.join,
+          value: copy.value(values.join),
+          ticked: own?.join === true,
+        },
+      ]
+    : []),
+  ...(values.referralPerFriend > 0 && values.referralMax > 0
+    ? [
+        {
+          key: 'referral' as const,
+          label: copy.rows.referral,
+          value: copy.referralValue(
+            values.referralPerFriend,
+            values.referralMax,
+          ),
+          ticked: own !== null && own.referrals > 0,
+          ...(own === null
+            ? {}
+            : { held: copy.referralCount(own.referrals, values.referralMax) }),
+        },
+      ]
+    : []),
+  ...(socialRows && values.xShare > 0
+    ? [
+        {
+          key: 'x' as const,
+          label: memberPage ? giveawaySocialCopy.x.action : copy.rows.x,
+          value: copy.value(values.xShare),
+          ticked: own?.x === true,
+        },
+      ]
+    : []),
+  ...(socialRows && values.discordJoin > 0
+    ? [
+        {
+          key: 'discord' as const,
+          label: memberPage
+            ? giveawaySocialCopy.discord.action
+            : copy.rows.discord,
+          value: copy.value(values.discordJoin),
+          ticked: own?.discord === true,
+        },
+      ]
+    : []),
+];
+const socialEntry = (key: RowKey) =>
+  key === 'x' || key === 'discord' ? key : null;
+// An eligible member's X or Discord row that is not yet ticked opens its
+// dialog.
+const opens = (key: 'x' | 'discord') =>
+  actionable && rows.some((row) => row.key === key && !row.ticked);
+const line =
+  phase === 'closed'
+    ? copy.closed
+    : viewer === 'signed-out'
+      ? copy.signedOut
+      : viewer === 'not-verified'
+        ? copy.confirmEmail
+        : null;
+---
+
+<div
+  class:list={['entries', limited && checklist && 'entries--limited']}
+  data-entries={phase}
+  data-entries-viewer={viewer}
+  {...memberPage && socialMember
+    ? { 'data-me-social': limited ? 'limited' : 'eligible' }
+    : {}}
+>
+  <Heading id={headingId} class="entries__heading">
+    {
+      own !== null && checklist ? (
+        <span data-entries-count>{copy.count(own.total, values.cap)}</span>
+      ) : (
+        copy.heading
+      )
+    }
+  </Heading>
+
+  {phase === 'not-open' && <p data-entries-not-open>{copy.notOpen}</p>}
+
+  {
+    phase === 'drawn' && (
+      <div class="entries__drawn" data-entries-drawn>
+        <p>{copy.drawn}</p>
+        <TextLink href="/giveaway/draw" arrow data-entries-draw-proof>
+          {copy.drawProof}
+        </TextLink>
+      </div>
+    )
+  }
+
+  {
+    checklist && limited && (
+      <div class="entries__limited" data-entries-not-eligible>
+        <p>
+          <Icon name="alert-circle" size="base" class="entries__limited-icon" />
+          <span>{copy.notEligible}</span>
+        </p>
+        <TextLink href={recheckHref} arrow data-entries-recheck>
+          {copy.recheck}
+        </TextLink>
+      </div>
+    )
+  }
+
+  {
+    checklist && (
+      <ul class="entries__list" aria-labelledby={headingId}>
+        {rows.map((row) => {
+          const entry = socialEntry(row.key);
+          const memberRow = entry !== null && socialMember;
+          const dialog = `me-social-${entry}-dialog`;
+          return (
+            <li
+              class="entries__row"
+              data-entries-row={row.key}
+              {...(row.ticked ? { 'data-entries-ticked': '' } : {})}
+              {...(memberRow ? { 'data-me-social-entry': entry } : {})}
+            >
+              <span class="entries__tick" aria-hidden="true">
+                {row.ticked && <Icon name="check" size="sm" />}
+              </span>
+              <span class="entries__label">
+                {memberRow && !row.ticked && phase === 'open' ? (
+                  !limited ? (
+                    <Button
+                      variant="ghost"
+                      class="entries__action"
+                      data-me-social-action={entry}
+                      {...{
+                        commandfor: dialog,
+                        command: 'show-modal',
+                        popovertarget: dialog,
+                      }}
+                    >
+                      {row.label}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      class="entries__action"
+                      disabled
+                      data-me-social-action={entry}
+                    >
+                      {row.label}
+                    </Button>
+                  )
+                ) : (
+                  <span>{row.label}</span>
+                )}
+                {row.ticked && (
+                  <span
+                    class="entries__hidden"
+                    {...(memberRow ? { 'data-me-social-done': '' } : {})}
+                  >
+                    {copy.collected}
+                  </span>
+                )}
+              </span>
+              <span class="entries__value">
+                {row.held !== undefined && (
+                  <span class="entries__held" data-entries-held>
+                    {row.held}
+                  </span>
+                )}
+                <span>{row.value}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
+
+  {
+    checklist && line !== null && (
+      <p class="entries__line" data-entries-line>
+        {line}
+      </p>
+    )
+  }
+
+  {csrf !== null && opens('x') && <SocialEntryDialog entry="x" csrf={csrf} />}
+  {
+    csrf !== null && opens('discord') && (
+      <SocialEntryDialog
+        entry="discord"
+        csrf={csrf}
+        serverUrl={discordServerUrl}
+      />
+    )
+  }
+
+  <div class="entries__footer" data-entries-footer>
+    <p>{copy.eligibility}</p>
+    {
+      open && (
+        <TextLink href="/giveaway/rules" arrow data-entries-rules>
+          {copy.rulesLink}
+        </TextLink>
+      )
+    }
+  </div>
+</div>
+
+<style>
+  /* Keep a tab stop visible immediately when focus crosses a section. */
+  :global(html):has(.entries :focus-visible) {
+    scroll-behavior: auto;
+  }
+
+  .entries {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-inline-size: var(--space-0);
+  }
+
+  .entries__heading {
+    margin: var(--space-0);
+    color: var(--bone-50);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    letter-spacing: var(--tracking-display);
+  }
+
+  /* The count is a figure: mono with tabular figures (BG §6.6). */
+  .entries__heading [data-entries-count] {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .entries p {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+
+  .entries__list {
+    display: grid;
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+
+  /* One row: the tick, the label and the entry value, on one line from
+     48rem and the value under the label below it. */
+  .entries__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-1-5);
+    row-gap: var(--space-0-5);
+    align-items: center;
+    min-block-size: var(--tap-min);
+    padding-block: var(--space-1);
+    border-block-end: var(--border-thin) solid var(--ink-600);
+  }
+
+  .entries__row:last-child {
+    border-block-end: none;
+  }
+
+  .entries__tick {
+    display: inline-flex;
+    grid-row: span 2;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-2-5);
+    block-size: var(--space-2-5);
+    box-sizing: border-box;
+    color: var(--ink-900);
+    border: var(--border-check) solid var(--ash-500);
+    border-radius: var(--radius-check);
+  }
+
+  [data-entries-ticked] .entries__tick {
+    background-color: var(--bone-50);
+    border-color: var(--bone-50);
+  }
+
+  .entries__label {
+    color: var(--bone-50);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+  }
+
+  /* The X and Discord actions read as the row's label, underlined. */
+  .entries :global(.entries__action) {
+    min-block-size: var(--tap-min);
+    padding-inline: var(--space-0);
+    font-size: var(--step-2);
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: var(--space-0-5);
+    background-color: transparent;
+  }
+
+  .entries__value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    color: var(--ash-300);
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .entries__held {
+    color: var(--bone-50);
+  }
+
+  .entries__hidden {
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .entries__limited {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .entries__limited p {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    color: var(--bone-50);
+  }
+
+  .entries :global(.entries__limited-icon) {
+    flex: none;
+    color: var(--rose-400);
+  }
+
+  /* PL-OQ-12: a limited member's rows are greyed out and not clickable. */
+  .entries--limited .entries__list {
+    color: var(--ash-500);
+  }
+
+  .entries--limited .entries__label,
+  .entries--limited .entries__value,
+  .entries--limited .entries__held {
+    color: var(--ash-500);
+  }
+
+  .entries__line {
+    padding-block-start: var(--space-0-5);
+  }
+
+  .entries__drawn {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .entries__drawn p {
+    color: var(--bone-50);
+  }
+
+  .entries :global(.text-link--arrow) {
+    justify-self: start;
+    min-block-size: var(--tap-min);
+    box-sizing: border-box;
+  }
+
+  .entries__footer {
+    display: grid;
+    gap: var(--space-1);
+    margin-block-start: auto;
+    padding-block-start: var(--space-2);
+    border-block-start: var(--border-thin) solid var(--ink-600);
+  }
+
+  @media (min-width: 48rem) {
+    .entries__row {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .entries__tick {
+      grid-row: auto;
+    }
+
+    .entries__value {
+      justify-content: flex-end;
+      text-align: end;
+    }
+  }
+</style>

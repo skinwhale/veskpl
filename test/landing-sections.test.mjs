@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { giveaway1Copy } from '../src/copy/giveaway.ts';
 import { joinCopy } from '../src/copy/join.ts';
 import { landingCopy } from '../src/copy/landing.ts';
 import { leaderboardCopy } from '../src/copy/leaderboard.ts';
@@ -1060,7 +1061,7 @@ test('E5-08: the section sits after the giveaway section and before the partner 
   const body = referralPages.verified;
   const [html, ,] = referralsSection(body);
   const referrals = body.indexOf(html);
-  const giveaway = body.search(/<section\b[^>]*\bid="rewards"/u);
+  const giveaway = body.search(/<section\b[^>]*\bid="giveaway"/u);
   const trading = body.search(/<section\b[^>]*\bid="trading"/u);
   assert.ok(giveaway >= 0 && trading >= 0);
   assert.ok(giveaway < referrals && referrals < trading);
@@ -1435,4 +1436,224 @@ test('E5-09: the section sits after the referral section and before the partner 
   assert.ok(
     policy.approvedPaths.includes('src/components/landing/competition.astro'),
   );
+});
+
+const giveawayOpen = { key: 'giveaway.open', enabled: true };
+const socialOn = { key: 'giveaway.social_entries', enabled: true };
+const dashboardOn = { key: 'member.dashboard', enabled: true };
+const giveawaySection = (body) => {
+  const section =
+    /<section\b[^>]*\bid="giveaway"[^>]*>[\s\S]*?<\/section>/u.exec(body)?.[0];
+  assert.ok(section);
+  return section;
+};
+const giveawayRow = (body, kind) =>
+  new RegExp(`<li\\b[^>]*data-entries-row="${kind}"[^>]*>`, 'u').exec(
+    body,
+  )?.[0];
+const giveawayCopy = giveaway1Copy.entries;
+
+test('E5-07: flag off gives the neutral prize and rules-publication notice', () => {
+  const section = giveawaySection(page);
+  assert.ok(decode(section).includes(giveaway1Copy.heading));
+  assert.ok(decode(section).includes(giveaway1Copy.prize.notSet));
+  assert.ok(decode(section).includes(giveawayCopy.notOpen));
+  assert.doesNotMatch(
+    section,
+    /data-entries-row|data-entries-count|data-entries-rules|<img\b/u,
+  );
+  assert.deepEqual(
+    scanForbiddenCopy(
+      [{ path: 'dist/client/index.html', content: section }],
+      policy,
+      { builtHtml: true },
+    ),
+    [],
+  );
+});
+
+test('E5-07: only a verified session receives its count and individual ticks on both pages', async () => {
+  const flags = [giveawayOpen, socialOn, dashboardOn];
+  const out = giveawaySection((await renderInTurn({ flags })).body);
+  assert.ok(decode(out).includes(giveawayCopy.signedOut));
+  assert.match(out, /href="\/giveaway\/rules"/u);
+  assert.match(out, /data-entries-row="discord"/u);
+  assert.doesNotMatch(
+    out,
+    /data-entries-count|data-entries-ticked|data-me-social-action/u,
+  );
+
+  for (const memberCase of [
+    {},
+    { memberStatus: 'pending' },
+    { noMember: true },
+  ]) {
+    const [landing, me] = await renderInTurn({
+      flags,
+      signedIn: true,
+      ...memberCase,
+      paths: ['/', '/me'],
+    });
+    for (const body of [giveawaySection(landing.body), me.body]) {
+      assert.match(body, /data-entries-row="join"/u);
+      assert.doesNotMatch(
+        body,
+        /data-entries-count|data-entries-ticked|data-me-social-action/u,
+      );
+      assert.equal(
+        decode(body).includes(giveawayCopy.confirmEmail),
+        memberCase.noMember !== true,
+      );
+    }
+  }
+
+  const [landing, me] = await renderInTurn({
+    flags,
+    memberStatus: 'verified',
+    entries: { referrals: 2, social: ['x_share'] },
+    paths: ['/', '/me'],
+  });
+  for (const result of [landing, me]) {
+    const body =
+      result === landing ? giveawaySection(result.body) : result.body;
+    assert.equal(result.cacheControl, 'private, no-store');
+    assert.ok(decode(body).includes(giveawayCopy.count(4, 10)));
+    for (const kind of ['join', 'referral', 'x']) {
+      assert.match(giveawayRow(body, kind), /data-entries-ticked/u, kind);
+    }
+    assert.ok(decode(body).includes(giveawayCopy.referralCount(2, 3)));
+    assert.doesNotMatch(giveawayRow(body, 'discord'), /data-entries-ticked/u);
+    assert.doesNotMatch(body, /id="me-social-x-dialog"/u);
+    assert.match(body, /commandfor="me-social-discord-dialog"/u);
+    assert.match(body, /id="me-social-discord-dialog"/u);
+  }
+});
+
+test('E5-07: a limited member sees disabled social actions and the re-check link', async () => {
+  const { body } = await renderInTurn({
+    flags: [giveawayOpen, socialOn],
+    memberStatus: 'verified',
+    limited: true,
+  });
+  const section = giveawaySection(body);
+  assert.ok(decode(section).includes(giveawayCopy.notEligible));
+  assert.match(section, /href="\/me#me-steam-title"/u);
+  for (const kind of ['x', 'discord']) {
+    const action = new RegExp(
+      `<button\\b[^>]*data-me-social-action="${kind}"[^>]*>`,
+      'u',
+    ).exec(section)?.[0];
+    assert.match(action, /\sdisabled(?:[\s>])/u);
+  }
+  assert.doesNotMatch(section, /commandfor=|<dialog/u);
+});
+
+async function giveawaySettingsRoot(t, prize, launchAt) {
+  const campaign = JSON.parse(
+    await readFile(join(root, 'config/campaign.json'), 'utf8'),
+  );
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-giveaway-'));
+  t.after(() => rm(fixture, { recursive: true, force: true }));
+  await mkdir(join(fixture, 'config'));
+  Object.assign(campaign.campaign.giveaway1, prize);
+  if (launchAt !== undefined) campaign.launch.at = launchAt;
+  await writeFile(
+    join(fixture, 'config/campaign.json'),
+    JSON.stringify(campaign),
+  );
+  await symlink(join(root, 'dist'), join(fixture, 'dist'));
+  await symlink(
+    join(root, 'config/comparison.json'),
+    join(fixture, 'config/comparison.json'),
+  );
+  return fixture;
+}
+
+test('E5-07: after the freeze the member keeps the count and ticks without actions', async (t) => {
+  const { body } = await renderInTurn({
+    root: await giveawaySettingsRoot(t, {}, '2024-01-02T00:00:00Z'),
+    flags: [giveawayOpen, socialOn],
+    memberStatus: 'verified',
+    entries: { referrals: 0, social: ['discord_join'] },
+  });
+  const section = giveawaySection(body);
+  assert.match(section, /data-entries="closed"/u);
+  assert.ok(decode(section).includes(giveawayCopy.closed));
+  assert.ok(decode(section).includes(giveawayCopy.count(2, 10)));
+  assert.match(giveawayRow(section, 'discord'), /data-entries-ticked/u);
+  assert.doesNotMatch(
+    section,
+    /data-me-social-action|<dialog|data-entries-drawn/u,
+  );
+});
+
+test('E5-07: a published draw replaces the checklist with the nameless proof link', async () => {
+  const [landing, me] = await renderInTurn({
+    flags: [giveawayOpen, socialOn, dashboardOn],
+    publishedDraw: true,
+    memberStatus: 'verified',
+    paths: ['/', '/me'],
+  });
+  for (const body of [giveawaySection(landing.body), me.body]) {
+    assert.match(body, /data-entries="drawn"/u);
+    assert.ok(decode(body).includes(giveawayCopy.drawn));
+    assert.match(body, /href="\/giveaway\/draw"/u);
+    assert.doesNotMatch(
+      body,
+      /Test Draw Winner|76561198000404001|winner@example\.test|data-entries-count|data-entries-row|data-me-social-action/u,
+    );
+  }
+});
+
+test('E5-07: the signed-out landing sees a new proof without a flag change', async () => {
+  const [beforeDraw, afterDraw] = await renderInTurn({
+    flags: [giveawayOpen],
+    publishedDraw: 'after-first-response',
+    paths: ['/', '/'],
+  });
+  assert.match(giveawaySection(beforeDraw.body), /data-entries="open"/u);
+  assert.match(giveawaySection(afterDraw.body), /data-entries="drawn"/u);
+  assert.equal(afterDraw.flagGeneration, beforeDraw.flagGeneration);
+});
+
+test('E5-07: partial prize settings show only the configured prize facts', async (t) => {
+  for (const prize of [
+    { prizeValueMinor: '81234' },
+    {
+      prizeValueMinor: '81234',
+      currency: 'USD',
+      imagePath: 'public/images/items/test-draw-item.webp',
+    },
+    {
+      prizeName: 'Configured prize name',
+      prizeValueMinor: '81234',
+      drawAt: '2027-07-01T00:00:00Z',
+    },
+    {
+      prizeName: 'Configured prize name',
+      prizeValueMinor: '81234',
+      currency: 'USD',
+    },
+  ]) {
+    const { body } = await renderInTurn({
+      root: await giveawaySettingsRoot(t, prize),
+      flags: [giveawayOpen],
+    });
+    const section = giveawaySection(body);
+    assert.match(section, /data-giveaway-prize-tile/u);
+    assert.doesNotMatch(
+      section,
+      /data-giveaway-prize-empty|card--rarity|StatTrak|Souvenir|data-entries-row="(?:x|discord)"/u,
+    );
+    assert.equal(
+      section.includes('Configured prize name'),
+      prize.prizeName !== undefined,
+    );
+    assert.equal(section.includes('$812.34'), prize.currency !== undefined);
+    assert.equal(section.includes('July 1, 2027'), prize.drawAt !== undefined);
+    assert.equal(
+      section.includes('src="/images/items/test-draw-item.webp"'),
+      prize.imagePath !== undefined,
+    );
+  }
 });

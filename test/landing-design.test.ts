@@ -12,13 +12,6 @@ import {
 
 const words = (value: string): number => value.trim().split(/\s+/u).length;
 
-const rewards = landingCopy.rewards;
-// E4-09 item 28: the giveaway card's lines leave with the card.
-const rewardLines = {
-  'Rewards leaderboard link': rewards.leaderboardLink,
-  'Rewards verified referrals': rewards.verifiedOnly,
-};
-
 const { joining } = landingCopy;
 
 // The landing card, step and badge text, by key, under the 15-word card
@@ -33,7 +26,6 @@ function landingCards(): ReadonlyArray<readonly [key: string, text: string]> {
       ([key, step]) =>
         [`landingCopy.joining.steps.claim.${key}.title`, step.title] as const,
     ),
-    ...Object.entries(rewardLines),
   ];
 }
 
@@ -47,7 +39,6 @@ function landingLinesOverBudget(exceptions: readonly string[]): string[] {
   const lines = {
     'landingCopy.close.line': landingCopy.close.line,
     'landingCopy.paused.body': landingCopy.paused.body,
-    ...rewardLines,
     'landingCopy.faq.line': landingCopy.faq.line,
     'landingCopy.faq.emailAction': landingCopy.faq.emailAction,
   };
@@ -61,7 +52,6 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
     landingCopy.hero.heading,
     landingCopy.paused.heading,
     landingCopy.joining.heading,
-    landingCopy.rewards.heading,
     landingCopy.faq.heading,
     landingCloseHeading(),
   ];

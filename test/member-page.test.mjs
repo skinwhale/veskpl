@@ -989,7 +989,9 @@ test(
       async () => {
         const body = await page('/me', sessions.eligible);
         assert.match(body, /data-me-social="eligible"/u);
-        assert.ok(body.includes(giveawaySocialCopy.section.heading));
+        assert.match(body, /data-entries="open"/u);
+        assert.match(body, /data-entries-row="x"/u);
+        assert.match(body, /data-entries-row="discord"/u);
         for (const entry of ['x', 'discord']) {
           const action = actionOf(body, entry);
           assert.ok(action, entry);
@@ -1110,7 +1112,6 @@ test(
             /data-me-social|me-social-|<dialog\b[^>]*id="me-social/u,
           );
           for (const text of [
-            giveawaySocialCopy.section.heading,
             giveawaySocialCopy.x.action,
             giveawaySocialCopy.discord.action,
             giveawaySocialCopy.results.xGranted,

@@ -93,11 +93,10 @@ const localEnvironment = Object.freeze({
 // each changes what it renders, independently of the others:
 // - signup.enabled: the signup form card, or the paused panel in its place
 //   (and, with it, the mobile sticky bar);
-// - referral.enabled: the referral reward card, and the rewards footer row;
-// - giveaway.open: the giveaway reward card, and the form's giveaway
+// - referral.enabled: the referral-link card;
+// - giveaway.open: the Giveaway 1 entries card, and the form's giveaway
 //   microline and consent wording (JoinBlock's giveawayEnabled);
-// - leaderboard.public: the leaderboard link in the rewards footer, which
-//   also keeps that row when referral is off;
+// - leaderboard.public: the leaderboard table in the referral competition;
 // - auth.steam: the Steam sign-in button or the sign-in-paused state.
 // The landing is captured in all thirty-two combinations. The remaining
 // flags are covered where they change a page or affect a server process.
@@ -112,11 +111,11 @@ export const flagAnalysis = Object.freeze({
   'signup.enabled':
     'landing variant: the form card or the paused panel (and no sticky bar)',
   'referral.enabled':
-    'landing variant: the referral reward card and the rewards footer row; also /verify (referral card and meter)',
+    'landing variant: the referral-link card; also /verify (referral card and meter)',
   'giveaway.open':
-    'landing variant: the giveaway reward card, the form microline and consent wording; also /giveaway/award',
+    'landing variant: the Giveaway 1 entries card, the form microline and consent wording; also /giveaway/award',
   'leaderboard.public':
-    'landing variant: the leaderboard link in the rewards footer; also /leaderboard (paused)',
+    'landing variant: the leaderboard table in the referral competition; also /leaderboard (paused)',
   'member.dashboard':
     'not read by the landing; /me (the dashboard is unavailable)',
   'auth.steam':

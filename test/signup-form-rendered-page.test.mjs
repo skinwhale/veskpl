@@ -743,7 +743,7 @@ test('the closing form submits on its own, shows its own success panel and retir
     // The hero form is untouched, and the bar no longer asks for an address.
     assert.equal(await page.locator('#join [data-success]').isVisible(), false);
     assert.equal(await page.locator('#signup-email').inputValue(), '');
-    await page.locator('#rewards').scrollIntoViewIfNeeded();
+    await page.locator('#giveaway').scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     assert.equal(await page.locator('[data-dock]').isVisible(), false);
     assert.deepEqual(await context.cookies(), []);
