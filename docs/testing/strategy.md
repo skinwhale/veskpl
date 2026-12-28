@@ -111,6 +111,8 @@ E4-09 retired the copied giveaway rules, cutover-version and prize-limit fixture
 
 The test inputs below record copied behaviour from `7b80e2a`. The named owner removes each fixture when it changes or removes that behaviour. E10-05 requires the fixture directory to be empty or absent.
 
+Four fixtures outlived the tickets they name: `interface-icons.txt` (E3-05), `signup-error-codes.txt` and `subject-export-inventory.txt` (E4-02) and `privacy-model-inventory.txt` (E5-16) are still on `main` after those tickets were done, and no open ticket removes them. `signup-error-codes.txt` is read by nothing. The founder assigns their removal before E10-05 starts (the E10-05 entry of [`../plan/development-plan.md`](../plan/development-plan.md)).
+
 | Previous input | Test or script | Replacement and owner |
 |---|---|---|
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
