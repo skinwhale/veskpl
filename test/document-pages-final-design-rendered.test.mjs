@@ -109,6 +109,14 @@ before(async () => {
     assert.equal(response.status, 200, route);
     await response.arrayBuffer();
   }
+  // E4-09 item 38: the headed fixture's own server starts here too, before
+  // the browser, as the shipped pages' server does.
+  const fixture = await headedRulesFixture();
+  const headed = await globalThis.fetch(
+    'http://127.0.0.1:' + fixture.server.port + headedRoute,
+  );
+  assert.equal(headed.status, 200, headedRoute);
+  await headed.arrayBuffer();
 
   await removeOrphanedContainers();
   browserServer = spawn(
