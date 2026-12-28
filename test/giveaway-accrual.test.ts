@@ -25,12 +25,17 @@ import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review
 import {
   accrueForRecheck,
   createGiveawayAccrualService,
-  giveawayEntryPeriodEnd,
 } from '../src/server/giveaway/accrue.ts';
+import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import { createDrawService } from '../src/server/giveaway/draw.ts';
-import { memberEntryCount } from '../src/server/giveaway/member-entry.ts';
+import {
+  giveawayPrizeValue,
+  memberEntryCount,
+  presentMemberEntries,
+} from '../src/server/giveaway/member-entry.ts';
 import { createGiveawayEntryReconciliationJob } from '../src/server/giveaway/reconcile.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
+import { createSocialEntryService } from '../src/server/giveaway/social-entry.ts';
 import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { resolvePageSession } from '../src/server/session/runtime.ts';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
@@ -49,33 +54,57 @@ const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
   brevo: { tier: 'paid' as const, cap: 301 },
 };
-const createFlagService = (
-  database: Parameters<typeof createBaseFlagService>[0],
-  giveaway: Parameters<typeof createBaseFlagService>[1] = {},
-) => createBaseFlagService(database, { ...giveaway, emailQuota: paidQuota });
-
 const baseUrl =
   process.env.TEST_DATABASE_URL ??
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
+// E4-09 item 22 rule (a) and item 26 rule (e): sample published rules
+// versions in item 15's pattern, with `placeholder: false` and `entriesFrom`
+// set, so the entry-period start of item 16 is the start below.
+const entriesFrom = '2026-10-01T00:00:00.000Z';
 const firstRules = {
-  rulesVersion: 'VAL-GW-LAUNCH-20260925-r1',
+  rulesVersion: 'VS-GW1-20260925-r1',
   sha256: 'ab'.repeat(32),
+  placeholder: false,
+  entriesFrom,
 };
 const secondRules = {
-  rulesVersion: 'VAL-GW-LAUNCH-20261015-r1',
+  rulesVersion: 'VS-GW1-20261015-r1',
   sha256: 'cd'.repeat(32),
+  placeholder: false,
+  entriesFrom,
 };
+const periodStart = new Date(entriesFrom);
 const fixedTime = new Date('2026-10-01T12:00:00.000Z');
-// E11.8-05: the current revision closes entries at 23:59:59 UTC on
-// 31 August 2027, so this is the first instant that earns nothing.
-const entriesClosed = new Date('2027-09-01T00:00:00.000Z');
+// E4-09 item 11: a sample freeze (24 hours before a sample `launch.at`), the
+// first instant that earns nothing.
+const entriesClosed = new Date('2027-07-14T12:00:00.000Z');
+const createFlagService = (
+  database: Parameters<typeof createBaseFlagService>[0],
+  giveaway: Parameters<typeof createBaseFlagService>[1] = {},
+) =>
+  createBaseFlagService(database, {
+    currentRules: async () => firstRules,
+    periodStart,
+    ...giveaway,
+    emailQuota: paidQuota,
+  });
 
 test('maintenance reads the published revision and hash used by Astro', async () => {
+  // The shipped current version is the placeholder (P-012, P-048); the
+  // stamp is what its content file holds.
+  const source = await readFile(
+    'src/content/giveaway-rules/VS-GW1-20261228-r1.md',
+    'utf8',
+  );
+  const field = (name: string) =>
+    source.match(new RegExp(`^${name}: '?([^'\\n]*)'?$`, 'mu'))?.[1];
   assert.deepEqual(await currentRulesFromFiles(), {
-    rulesVersion: 'VAL-GW-LAUNCH-20261126-r1',
-    sha256: '47f6a7662f6884d92498e296adf53aa69a7de4265acec0f47179bad8fbf7f722',
+    rulesVersion: field('rulesVersion'),
+    sha256: field('sha256'),
+    placeholder: field('placeholder') === 'true',
+    entriesFrom: field('entriesFrom') === 'null' ? null : field('entriesFrom'),
   });
 });
 
@@ -172,10 +201,12 @@ test('flag-off and every ineligible status accrue nothing', async () => {
       'verified',
     ]) {
       const id = await subscriber(f, status);
-      await createGiveawayAccrualService(f.app, flags, () => firstRules).accrue(
-        id,
-        'base',
-      );
+      await createGiveawayAccrualService(
+        f.app,
+        flags,
+        () => firstRules,
+        periodStart,
+      ).accrue(id, 'base');
       assert.equal((await entries(f.owner, id)).length, 0, status);
     }
     assert.deepEqual(
@@ -183,6 +214,7 @@ test('flag-off and every ineligible status accrue nothing', async () => {
         f.app,
         flags,
         async () => firstRules,
+        periodStart,
       ).run(10),
       { checked: 0, accrued: 0 },
     );
@@ -195,10 +227,12 @@ test('flag-off and every ineligible status accrue nothing', async () => {
       'disqualified',
     ]) {
       const id = await subscriber(f, status);
-      await createGiveawayAccrualService(f.app, flags, () => firstRules).accrue(
-        id,
-        'base',
-      );
+      await createGiveawayAccrualService(
+        f.app,
+        flags,
+        () => firstRules,
+        periodStart,
+      ).accrue(id, 'base');
       assert.equal((await entries(f.owner, id)).length, 0, status);
     }
   } finally {
@@ -218,7 +252,12 @@ test('I1: neither Steam alone nor an e-mail-only verified row earns a giveaway e
       values: [emailOnly, fixedTime],
     });
     await flags.set('giveaway.open', true, 'e4-02-test');
-    const accrue = createGiveawayAccrualService(f.app, flags, () => firstRules);
+    const accrue = createGiveawayAccrualService(
+      f.app,
+      flags,
+      () => firstRules,
+      periodStart,
+    );
     for (const id of [steamOnly.id, emailOnly]) {
       assert.equal(await accrue.accrue(id, 'base'), false);
       assert.deepEqual(await entries(f.owner, id), []);
@@ -247,7 +286,7 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
         f.app,
         flags,
         () => firstRules,
-        undefined,
+        periodStart,
         () => fixedTime,
         undefined,
         (method) => eventMethods.push(method),
@@ -307,6 +346,7 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
       f.app,
       flags,
       () => secondRules,
+      periodStart,
     );
     await revisedService.accrue(referrer, 'referral', secondEdgeId);
     await revisedService.accrue(referrer, 'referral', edgeId);
@@ -389,7 +429,7 @@ test('a direct signup without referral, purchase or marketing consent earns one 
     await flags.set('giveaway.open', true, 'e7-04-test');
     const complete = createVerificationCompletionService(f.app, {
       clock: () => fixedTime,
-      giveaway: { flags, currentRules: () => firstRules },
+      giveaway: { flags, currentRules: () => firstRules, periodStart },
     });
     assert.equal((await complete(token)).outcome, 'verified');
     const record = await f.owner.readOne<{
@@ -499,6 +539,7 @@ test('an unconfirmed or foreign edge cannot earn a referral entry; malformed rul
       f.app,
       flags,
       () => firstRules,
+      periodStart,
     );
     await service.accrue(referrer, 'referral', edgeId);
     assert.equal((await entries(f.owner, referrer)).length, 0);
@@ -510,10 +551,15 @@ test('an unconfirmed or foreign edge cannot earn a referral entry; malformed rul
     await service.accrue(referrer, 'referral', edgeId);
     assert.equal((await entries(f.owner, referrer)).length, 0);
     await assert.rejects(
-      createGiveawayAccrualService(f.app, flags, () => ({
-        ...firstRules,
-        sha256: 'invalid',
-      })).accrue(referrer, 'base'),
+      createGiveawayAccrualService(
+        f.app,
+        flags,
+        () => ({
+          ...firstRules,
+          sha256: 'invalid',
+        }),
+        periodStart,
+      ).accrue(referrer, 'base'),
       /rules hash is invalid/u,
     );
     assert.equal((await entries(f.owner, referrer)).length, 0);
@@ -548,7 +594,7 @@ test('verification transaction credits the verified person and their referrer on
     });
     const complete = createVerificationCompletionService(f.app, {
       clock: () => fixedTime,
-      giveaway: { flags, currentRules: () => firstRules },
+      giveaway: { flags, currentRules: () => firstRules, periodStart },
       onCommitted: ({ giveawayMethods }) =>
         eventMethods.push(...giveawayMethods),
     });
@@ -598,6 +644,7 @@ test('flag-on reconciliation restores missed entries, audits counts, and reruns 
       f.app,
       flags,
       () => firstRules,
+      periodStart,
     );
     await service.accrue(referrer, 'base');
     assert.equal((await entries(f.owner, referrer)).length, 0);
@@ -610,7 +657,7 @@ test('flag-on reconciliation restores missed entries, audits counts, and reruns 
       f.app,
       flags,
       async () => secondRules,
-      undefined,
+      periodStart,
       () => fixedTime,
       (method) => eventMethods.push(method),
     );
@@ -678,6 +725,7 @@ test('reconciliation keeps an existing referral entry and cannot mint one from a
       f.app,
       flags,
       () => firstRules,
+      periodStart,
     );
     assert.equal(await accrual.accrue(referrer, 'referral', earned), true);
     const before = await entries(f.owner, referrer);
@@ -706,7 +754,7 @@ test('reconciliation keeps an existing referral entry and cannot mint one from a
       f.app,
       flags,
       async () => secondRules,
-      undefined,
+      periodStart,
       () => fixedTime,
     );
     assert.deepEqual(await reconcile.run(10), { checked: 0, accrued: 0 });
@@ -780,10 +828,27 @@ test('reconciliation caps each run and excludes post-close and disqualified peop
     // with the owner role to exercise the job's per-run cap on a fresh gap.
     await flags.set('giveaway.open', true, 'e7-03-test');
     await f.owner.execute({ text: 'DELETE FROM giveaway_entry' });
+    // E4-09 item 11: the close is the sample freeze, injected.
+    const closedAccrual = () =>
+      createGiveawayAccrualService(
+        f.app,
+        flags,
+        () => firstRules,
+        periodStart,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        entriesClosed,
+      );
     const job = createGiveawayEntryReconciliationJob(
       f.app,
       flags,
       async () => firstRules,
+      periodStart,
+      undefined,
+      undefined,
+      entriesClosed,
     );
     assert.deepEqual(await job.run(1), { checked: 1, accrued: 1 });
     assert.equal(
@@ -802,11 +867,7 @@ test('reconciliation caps each run and excludes post-close and disqualified peop
       false,
     );
     assert.equal(
-      await createGiveawayAccrualService(f.app, flags, () => firstRules).accrue(
-        entitled,
-        'referral',
-        lateEdgeId,
-      ),
+      await closedAccrual().accrue(entitled, 'referral', lateEdgeId),
       false,
     );
     await assert.rejects(job.run(1_001), RangeError);
@@ -814,15 +875,13 @@ test('reconciliation caps each run and excludes post-close and disqualified peop
       f.app,
       flags,
       async () => firstRules,
+      periodStart,
+      undefined,
+      undefined,
+      entriesClosed,
     );
     assert.deepEqual(await afterClose.run(1), { checked: 0, accrued: 0 });
-    assert.equal(
-      await createGiveawayAccrualService(f.app, flags, () => firstRules).accrue(
-        late,
-        'base',
-      ),
-      false,
-    );
+    assert.equal(await closedAccrual().accrue(late, 'base'), false);
   } finally {
     await f.dispose();
   }
@@ -842,7 +901,7 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
     }> {
       const { id, token } = await submitMemberEmail(
         f.app,
-        new Date('2027-08-31T12:00:00.000Z'),
+        new Date(entriesClosed.getTime() - 12 * 60 * 60 * 1_000),
       );
       const edgeId = randomUUID();
       await f.owner.execute({
@@ -855,13 +914,19 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
     const verifyAt = (at: Date) =>
       createVerificationCompletionService(f.app, {
         clock: () => at,
-        giveaway: { flags, currentRules: () => firstRules },
+        // E4-09 item 11: the close is the sample freeze, injected.
+        giveaway: {
+          flags,
+          currentRules: () => firstRules,
+          periodStart,
+          periodEnd: entriesClosed,
+        },
       });
 
-    // The last instant inside 23:59:59 UTC on 31 August 2027.
+    // The last instant before the close.
     const inside = await referredPerson();
     assert.equal(
-      (await verifyAt(new Date('2027-08-31T23:59:59.999Z'))(inside.token))
+      (await verifyAt(new Date(entriesClosed.getTime() - 1))(inside.token))
         .outcome,
       'verified',
     );
@@ -874,8 +939,8 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
       [null, inside.edgeId],
     );
 
-    // 00:00 UTC on 1 September 2027: verification and the referral both
-    // complete, and neither earns an entry.
+    // At the closing instant: verification and the referral both complete,
+    // and neither earns an entry.
     const after = await referredPerson();
     assert.equal(
       (await verifyAt(entriesClosed)(after.token)).outcome,
@@ -898,6 +963,10 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
         f.app,
         flags,
         async () => firstRules,
+        periodStart,
+        undefined,
+        undefined,
+        entriesClosed,
       ).run(10),
       { checked: 0, accrued: 0 },
     );
@@ -916,7 +985,6 @@ type Method = 'base' | 'referral';
 
 const shipped: GiveawayEntryLimits =
   getCampaignSettings().campaign.giveaway1.entries;
-const periodStart = new Date('2026-10-01T00:00:00.000Z');
 const noReceipt = async () => false;
 
 function stubFlags(on: readonly FlagKey[] = ['giveaway.open']) {
@@ -995,13 +1063,14 @@ function accrual(
     noReceipt,
     onEntry,
     entries,
+    entriesClosed,
   );
 }
 
 const missing = (f: Fixture, entries: GiveawayEntryLimits = shipped) =>
   createGiveawayEntryRepository(f.app).missingEntitlements(
     periodStart,
-    giveawayEntryPeriodEnd,
+    entriesClosed,
     1_000,
     entries,
   );
@@ -1216,6 +1285,7 @@ function recheckFor(
       flags,
       currentRules: options.rules ?? (() => firstRules),
       periodStart,
+      periodEnd: entriesClosed,
       receipt: createTransactionalEmailProducers(f.app, () => fixedTime)
         .receipt,
       onEntry: (method) => options.events?.push(method),
@@ -1586,7 +1656,15 @@ test('E4-07 item 8: a limited member, a member at the cap and a referrer at refe
       reviewIds.map((subscriberId) => ({ subscriberId, outcome: 'cleared' })),
       'operator',
     );
-    const commitAt = new Date(drawChain.genesis_time * 1000);
+    // E4-09 item 27 rule (f): the activity check is recorded by a person,
+    // and the draw is given the close and the winner response days.
+    assert.equal(
+      await createActivityCheckService(f.app, {
+        flags: { isEnabled: async () => true },
+      }).complete('founder:test'),
+      'recorded',
+    );
+    const commitAt = entriesClosed;
     const draws = createDrawService(
       f.app,
       { isEnabled: async () => true },
@@ -1602,7 +1680,6 @@ test('E4-07 item 8: a limited member, a member at the cap and a referrer at refe
           prizeCount: 1,
           rulesVersion: 'fixture-v1',
           rulesSha256: 'ab'.repeat(32),
-          bundleContentsListed: true,
         }),
         fetch: async (input) => {
           const url = String(input);
@@ -1613,6 +1690,7 @@ test('E4-07 item 8: a limited member, a member at the cap and a referrer at refe
         },
         periodStart,
         drawOpensAt: commitAt,
+        winnerResponseDays: 7,
         reconcile: async () => undefined,
       },
     );
@@ -1803,6 +1881,284 @@ test('E4-07 seeded property: for any referral graph and settings, no member hold
         },
       ),
       { seed: 20261227, numRuns: 1_000 },
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('E4-09 item 11: an entry of each method earns just before the close and not at it, and reconciliation after the close credits only the earlier ones', async () => {
+  const f = await fixture();
+  try {
+    const justBefore = new Date(entriesClosed.getTime() - 1);
+    const afterClose = new Date(entriesClosed.getTime() + 60 * 60 * 1_000);
+    const steamIdOf = async (id: string) =>
+      (await f.owner.readOne<{ steam_id64: string }>({
+        text: 'SELECT steam_id64 FROM subscriber WHERE id = $1',
+        values: [id],
+      }))!.steam_id64;
+    const verifiedAt = async (id: string, at: Date) =>
+      f.owner.execute({
+        text: 'UPDATE subscriber SET verified_at = $2 WHERE id = $1',
+        values: [id, at],
+      });
+    /** A verified Steam member who confirmed their e-mail at `at`. */
+    async function memberAt(at: Date): Promise<string> {
+      const id = await member(f);
+      await verifiedAt(id, at);
+      return id;
+    }
+    /** A friend who became a verified member through the link at `at`. */
+    async function friendAt(referrerId: string, at: Date) {
+      const friend = await friendOf(f, referrerId, at);
+      await verifiedAt(friend.friendId, at);
+      return friend;
+    }
+    const service = accrual(f);
+    const referrer = await member(f);
+
+    // Joining: verified just before the close earns the joining entry;
+    // verified at the close earns nothing.
+    const joinedBefore = await memberAt(justBefore);
+    const joinedAtClose = await memberAt(entriesClosed);
+    assert.equal(await service.accrue(joinedBefore, 'base'), true);
+    assert.equal(await service.accrue(joinedAtClose, 'base'), false);
+
+    // A friend: confirmed just before the close earns the referral entry;
+    // confirmed at the close earns nothing.
+    const friendBefore = await friendAt(referrer, justBefore);
+    const friendAtClose = await friendAt(referrer, entriesClosed);
+    assert.equal(
+      await service.accrue(referrer, 'referral', friendBefore.edgeId),
+      true,
+    );
+    assert.equal(
+      await service.accrue(referrer, 'referral', friendAtClose.edgeId),
+      false,
+    );
+
+    // The X share and the Discord join: done just before the close earns the
+    // entry; done at the close is refused, and no Discord code is used up.
+    const social = (at: Date) =>
+      createSocialEntryService(f.app, {
+        flags: stubFlags(['giveaway.open', 'giveaway.social_entries']),
+        currentRules: () => firstRules,
+        entries: getCampaignSettings().campaign.giveaway1.entries,
+        discordCodeTtlMinutes: 30,
+        pepper: 'e4-09-test-pepper',
+        discord: {
+          guildMembership: async () => {
+            throw new Error('The draw check must not be called here.');
+          },
+        },
+        clock: () => at,
+        periodStart,
+        periodEnd: entriesClosed,
+      });
+    const discordCode = async (at: Date, discordUserId: string) => {
+      const issued = await social(at).issueDiscordCode({
+        discordUserId,
+        joinedAt: at,
+      });
+      assert.equal(issued.kind, 'issued');
+      return issued.kind === 'issued' ? issued.code : '';
+    };
+    const socialBefore = await member(f);
+    const socialAtClose = await member(f);
+    assert.deepEqual(
+      await social(justBefore).submit({
+        steamId64: await steamIdOf(socialBefore),
+        entry: 'x_share',
+        value: 'https://x.com/someone/status/1876543210',
+      }),
+      { kind: 'granted', entry: 'x_share' },
+    );
+    assert.deepEqual(
+      await social(entriesClosed).submit({
+        steamId64: await steamIdOf(socialAtClose),
+        entry: 'x_share',
+        value: 'https://x.com/someone/status/1876543211',
+      }),
+      { kind: 'refused', reason: 'not_eligible' },
+    );
+    assert.deepEqual(
+      await social(justBefore).submit({
+        steamId64: await steamIdOf(socialBefore),
+        entry: 'discord_join',
+        value: await discordCode(justBefore, '900000000000000911'),
+      }),
+      { kind: 'granted', entry: 'discord_join' },
+    );
+    const codeAtClose = await discordCode(entriesClosed, '900000000000000912');
+    assert.deepEqual(
+      await social(entriesClosed).submit({
+        steamId64: await steamIdOf(socialAtClose),
+        entry: 'discord_join',
+        value: codeAtClose,
+      }),
+      { kind: 'refused', reason: 'not_eligible' },
+    );
+    const unusedCode = await f.owner.readOne<{ count: number }>({
+      text: `SELECT count(*)::int AS count FROM giveaway_discord_code
+             WHERE discord_user_id = '900000000000000912'`,
+    });
+    assert.equal(unusedCode?.count, 1);
+    const kinds = async (id: string) =>
+      (
+        await f.owner.list<{ method: string }>(
+          {
+            text: `SELECT method FROM giveaway_entry
+                   WHERE subscriber_id = $1 ORDER BY method`,
+            values: [id],
+          },
+          20,
+        )
+      ).map((row) => row.method);
+    assert.deepEqual(await kinds(socialBefore), ['discord_join', 'x_share']);
+    assert.deepEqual(await kinds(socialAtClose), []);
+
+    // Missed while nothing accrued them: a member and a friend just before
+    // the close, and a member and a friend at it.
+    const missedBefore = await memberAt(justBefore);
+    const missedAtClose = await memberAt(entriesClosed);
+    const missedFriendBefore = await friendAt(referrer, justBefore);
+    const missedFriendAtClose = await friendAt(referrer, entriesClosed);
+
+    // The reconciliation after the close credits only what was earned before
+    // it: the joining entries of everyone verified before the close, and the
+    // referral entry of the friend confirmed before it.
+    const reconcile = createGiveawayEntryReconciliationJob(
+      f.app,
+      stubFlags(),
+      async () => firstRules,
+      periodStart,
+      () => afterClose,
+      undefined,
+      entriesClosed,
+    );
+    assert.deepEqual(await reconcile.run(100), { checked: 7, accrued: 7 });
+    assert.deepEqual(await reconcile.run(100), { checked: 0, accrued: 0 });
+    for (const id of [
+      referrer,
+      joinedBefore,
+      friendBefore.friendId,
+      socialBefore,
+      socialAtClose,
+      missedBefore,
+      missedFriendBefore.friendId,
+    ])
+      assert.equal((await counts(f, id)).base, 1, id);
+    for (const id of [
+      joinedAtClose,
+      friendAtClose.friendId,
+      missedAtClose,
+      missedFriendAtClose.friendId,
+    ])
+      assert.deepEqual(await kinds(id), [], id);
+    const sources = await f.owner.list<{ source_edge_id: string }>(
+      {
+        text: `SELECT source_edge_id::text FROM giveaway_entry
+               WHERE subscriber_id = $1 AND method = 'referral'`,
+        values: [referrer],
+      },
+      10,
+    );
+    assert.deepEqual(
+      sources.map((row) => row.source_edge_id).sort(),
+      [friendBefore.edgeId, missedFriendBefore.edgeId].sort(),
+    );
+    assert.deepEqual(
+      (await missing(f)).filter((row) =>
+        [
+          joinedAtClose,
+          friendAtClose.friendId,
+          missedAtClose,
+          missedFriendAtClose.friendId,
+          referrer,
+        ].includes(row.subscriberId),
+      ),
+      [],
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('E5-07 presents checklist ticks independently and caps the displayed friend count', () => {
+  assert.deepEqual(
+    presentMemberEntries(
+      { base: 0, referral: 4, xShare: 1, discordJoin: 0 },
+      3,
+    ),
+    {
+      join: false,
+      referrals: 3,
+      x: true,
+      discord: false,
+      total: 5,
+    },
+  );
+  assert.deepEqual(
+    presentMemberEntries(
+      { base: 1, referral: 0, xShare: 0, discordJoin: 1 },
+      3,
+    ),
+    {
+      join: true,
+      referrals: 0,
+      x: false,
+      discord: true,
+      total: 2,
+    },
+  );
+});
+
+test('E5-07 formats minor units only when the value and currency are both set', () => {
+  for (const [minor, currency, value] of [
+    [null, 'USD', null],
+    [1234n, null, null],
+    [123400n, 'USD', '$1,234'],
+    [1234n, 'USD', '$12.34'],
+    [1234n, 'JPY', '¥1,234'],
+  ] as const) {
+    assert.equal(
+      giveawayPrizeValue({ prizeValueMinor: minor, currency }),
+      value,
+    );
+  }
+});
+
+test('E5-07 counts only the session member’s live rows by method', async () => {
+  const f = await fixture();
+  try {
+    const member = await subscriber(f, 'verified');
+    const other = await subscriber(f, 'verified');
+    await seedGiveawayEntryRows(f.owner, member, 2);
+    await seedGiveawayEntryRows(f.owner, member, 1, {
+      includeBase: false,
+      voidedAt: fixedTime,
+    });
+    await seedGiveawayEntryRows(f.owner, other, 3);
+    for (const [id, method] of [
+      [member, 'x_share'],
+      [other, 'discord_join'],
+    ]) {
+      await f.owner.execute({
+        text: `INSERT INTO giveaway_entry
+          (id, subscriber_id, method, entries, rules_version, rules_sha256)
+          VALUES (gen_random_uuid(), $1, $2, 1, $3, decode($4, 'hex'))`,
+        values: [id, method, firstRules.rulesVersion, firstRules.sha256],
+      });
+    }
+
+    assert.deepEqual(
+      await createGiveawayEntryRepository(f.app).liveEntriesByMethod(member),
+      {
+        base: 1,
+        referral: 1,
+        xShare: 1,
+        discordJoin: 0,
+      },
     );
   } finally {
     await f.dispose();

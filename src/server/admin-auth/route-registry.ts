@@ -56,6 +56,46 @@ export const adminRouteRegistry = defineAdminRouteRegistry([
     pathname: '/api/admin/draw',
     methods: [{ method: 'POST', audit: 'required' }],
   },
+  // E4-09 item 19: the activity check and the winner process.
+  {
+    source: 'src/pages/api/admin/giveaway/activity-check.ts',
+    pathname: '/api/admin/giveaway/activity-check',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
+  {
+    source: 'src/pages/api/admin/giveaway/entries/[id]/review.ts',
+    pathname: '/api/admin/giveaway/entries/:id/review',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
+  {
+    source: 'src/pages/api/admin/giveaway/awards/[id]/check.ts',
+    pathname: '/api/admin/giveaway/awards/:id/check',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
+  {
+    source: 'src/pages/api/admin/giveaway/awards/[id]/replace.ts',
+    pathname: '/api/admin/giveaway/awards/:id/replace',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
+  // E8-03 (D-263 item 3): the activity-check import and the winner view.
+  {
+    source: 'src/pages/api/admin/giveaway/activity-import.ts',
+    pathname: '/api/admin/giveaway/activity-import',
+    methods: [
+      { method: 'GET', audit: 'read-only' },
+      { method: 'POST', audit: 'required' },
+    ],
+  },
+  {
+    source: 'src/pages/api/admin/giveaway/awards/[id]/index.ts',
+    pathname: '/api/admin/giveaway/awards/:id',
+    methods: [{ method: 'GET', audit: 'read-only' }],
+  },
+  {
+    source: 'src/pages/api/admin/giveaway/awards/[id]/x-post.ts',
+    pathname: '/api/admin/giveaway/awards/:id/x-post',
+    methods: [{ method: 'POST', audit: 'required' }],
+  },
   {
     source: 'src/pages/api/admin/fraud.ts',
     pathname: '/api/admin/fraud',

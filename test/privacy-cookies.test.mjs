@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
+import { giveawaySocialCopy } from '../src/copy/giveaway.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import { securityCopy } from '../src/copy/security.ts';
 import { createMemberSessionService } from '../src/server/session/index.ts';
@@ -201,7 +202,7 @@ test(
     const page = await request('/me', { cookie: signedIn });
     const csrf = csrfFrom(await page.text());
     // E4-02 2026-12-24 item 118: each route answers this signed_in member as
-    // items 38 and 108 (leave, marketing) and E4-01 item 22 (giveaway) say.
+    // items 38 and 108 (leave, marketing) and E4-08 item 4 (giveaway) say.
     const expectedAnswers = {
       leave: [
         400,
@@ -218,8 +219,11 @@ test(
         },
       ],
       giveaway: [
-        401,
-        { code: 'session_required', message: securityCopy.sessionRequired },
+        503,
+        {
+          code: 'unavailable',
+          message: giveawaySocialCopy.results.unavailable,
+        },
       ],
     };
     for (const [route, [status, error]] of Object.entries(expectedAnswers)) {

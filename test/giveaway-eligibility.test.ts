@@ -16,10 +16,25 @@ const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
   brevo: { tier: 'paid' as const, cap: 301 },
 };
+// E4-09 item 26 rule (e): a sample published rules version in item 15's
+// pattern, not the placeholder, and the entry start item 16 derives from it.
+const sampleEntriesFrom = '2026-10-01T00:00:00.000Z';
+const sampleRules = {
+  rulesVersion: 'VS-GW1-20270115-r1',
+  sha256: 'ab'.repeat(32),
+  placeholder: false,
+  entriesFrom: sampleEntriesFrom,
+};
 const createFlagService = (
   database: Parameters<typeof createBaseFlagService>[0],
   giveaway: Parameters<typeof createBaseFlagService>[1] = {},
-) => createBaseFlagService(database, { ...giveaway, emailQuota: paidQuota });
+) =>
+  createBaseFlagService(database, {
+    currentRules: async () => sampleRules,
+    periodStart: new Date(sampleEntriesFrom),
+    ...giveaway,
+    emailQuota: paidQuota,
+  });
 
 const baseUrl =
   process.env.TEST_DATABASE_URL ??

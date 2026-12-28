@@ -1,11 +1,13 @@
 import { appendFile, readFile } from 'node:fs/promises';
 
+import { stubSteamFetch } from './steam-stub.mjs';
+
 const originalFetch = globalThis.fetch;
 async function mode(name) {
   return (await readFile(`/run/chaos/${name}-mode`, 'utf8')).trim();
 }
 
-globalThis.fetch = async (input, init) => {
+globalThis.fetch = stubSteamFetch(async (input, init) => {
   const url = input instanceof globalThis.Request ? input.url : String(input);
   if (url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
     const token = new globalThis.URLSearchParams(init?.body).get('response');
@@ -39,4 +41,4 @@ globalThis.fetch = async (input, init) => {
     return new globalThis.Response(null, { status: 204 });
   }
   return originalFetch(input, init);
-};
+});

@@ -202,7 +202,7 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
     payload: { token_id: status.id },
   });
   await f.owner.execute({
-    text: `INSERT INTO giveaway_entry(id,subscriber_id,method,entries,rules_version,rules_sha256) VALUES($1,$2,'base',1,'VAL-GW-LAUNCH-20260925-r1',decode($3,'hex'))`,
+    text: `INSERT INTO giveaway_entry(id,subscriber_id,method,entries,rules_version,rules_sha256) VALUES($1,$2,'base',1,'VS-GW1-20260925-r1',decode($3,'hex'))`,
     values: [randomUUID(), p.id, 'ab'.repeat(32)],
   });
   await f.owner.execute({
@@ -220,7 +220,7 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
   await assert.rejects(
     f.app.execute({
       text: `INSERT INTO giveaway_entry(id,subscriber_id,method,entries,rules_version,rules_sha256)
-      VALUES($1,$2,'base',1,'VAL-GW-LAUNCH-20260925-r1',decode($3,'hex'))`,
+      VALUES($1,$2,'base',1,'VS-GW1-20260925-r1',decode($3,'hex'))`,
       values: [randomUUID(), p.id, 'ab'.repeat(32)],
     }),
     /cannot accrue entries/,

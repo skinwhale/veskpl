@@ -1,22 +1,22 @@
 import { createHash } from 'node:crypto';
 import { z } from 'astro/zod';
 
+// FOUNDER-INPUT P-048: the Velskins rules-version schema (decision 15). The
+// founder, with legal advice, decides which limits a published Giveaway 1
+// rules version must meet (PL-OQ-06 a and g).
 export const giveawayRulesSchema = z.object({
-  rulesVersion: z.string().regex(/^VAL-GW-[A-Z0-9]+-\d{8}-r[1-9]\d*$/u),
+  rulesVersion: z.string().regex(/^VS-GW1-\d{8}-r[1-9]\d*$/u),
+  portTarget: z.literal('/giveaway/rules'),
   publishedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
   revision: z.number().int().positive(),
-  portTarget: z.literal('/giveaway/rules'),
   title: z.string().min(1),
   description: z.string().min(1),
   versionLabel: z.string().min(1),
   earlierVersionsNote: z.string().min(1),
-  prizeCount: z.number().int().positive(),
-  prizeApproxRetailValueEur: z.number().positive(),
-  conservativeUsdPerEur: z.number().positive(),
-  bundleContents: z.union([
-    z.literal('to be announced'),
-    z.array(z.string().min(1)).min(1),
-  ]),
+  prizeCount: z.number().int().positive().nullable(),
+  prizeValueUsd: z.number().positive().nullable(),
+  placeholder: z.boolean(),
+  entriesFrom: z.iso.datetime().nullable(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/u),
 });
 
@@ -30,8 +30,10 @@ export interface RulesRevision {
   description: string;
   publishedOn: string;
   revision: number;
-  prizeCount: number;
-  prizeApproxRetailValueEur: number;
+  prizeCount: number | null;
+  prizeValueUsd: number | null;
+  placeholder: boolean;
+  entriesFrom: string | null;
 }
 
 export function compareRulesRevisions(
@@ -42,44 +44,6 @@ export function compareRulesRevisions(
     ? left.revision - right.revision
     : left.publishedOn.localeCompare(right.publishedOn);
 }
-
-const requiredHeadings = [
-  'Who runs this giveaway',
-  'Who can enter',
-  'How to enter — no purchase necessary',
-  'Entry period',
-  'Prizes',
-  "If a product isn't available",
-  'Your chances of winning',
-  'How winners are chosen',
-  'Winner checks',
-  'Taxes',
-  'Disqualification',
-  'Winner publicity',
-  'Your data',
-  'Changes to these rules',
-  'Governing law',
-] as const;
-
-const requiredStatements = [
-  /no purchase or payment is necessary/iu,
-  /18 or older/iu,
-  /one registration per person/iu,
-  /no person can win more than one prize/iu,
-  /number of eligible entries you hold divided by the total number of eligible entries/iu,
-  /winners are responsible for any taxes/iu,
-  /country of residence/iu,
-  /don.t need your postal address/iu,
-  /sanctions laws/iu,
-  /if you live in Canada, correctly answer a short mathematical skill-testing question/iu,
-  /within 14 days/iu,
-  /laws of Hong Kong/iu,
-  /3NITY DIGITAL LIMITED/iu,
-  /79886556/u,
-  /a person reviews every case before anyone is disqualified/iu,
-  /(?:compliance@subslush\.com|support@valstara\.com) within 14 days/iu,
-  /separate permission/iu,
-] as const;
 
 function escapeHtml(value: string): string {
   return value.replaceAll(/[&<>"']/gu, (character) => {
@@ -108,27 +72,6 @@ export function renderRulesArticle(
   );
 }
 
-function validateSections(body: string): void {
-  const headings = [...body.matchAll(/^## (\d+)\. ([^\n]+)$/gmu)];
-  if (headings.length !== requiredHeadings.length) {
-    throw new Error('Giveaway rules must contain all 15 required sections.');
-  }
-  for (const [index, heading] of headings.entries()) {
-    const expected = `${index + 1}. ${requiredHeadings[index]}`;
-    if (`${heading[1]}. ${heading[2]}` !== expected) {
-      throw new Error(
-        `Giveaway rules section ${index + 1} is missing or changed.`,
-      );
-    }
-    const sectionEnd = headings[index + 1]?.index ?? body.length;
-    if (
-      !body.slice((heading.index ?? 0) + heading[0].length, sectionEnd).trim()
-    ) {
-      throw new Error(`Giveaway rules section ${index + 1} has no content.`);
-    }
-  }
-}
-
 export function validateRulesMetadata(filePath: string, input: unknown) {
   const data = giveawayRulesSchema.parse(input);
   if (filePath.split('/').at(-1) !== `${data.rulesVersion}.md`) {
@@ -143,10 +86,13 @@ export function validateRulesMetadata(filePath: string, input: unknown) {
   return data;
 }
 
+/** What an entry stamps, and what the entry period and the flag read. */
 export function rulesEntryStamp(data: GiveawayRulesData) {
   return {
     rulesVersion: data.rulesVersion,
     sha256: data.sha256,
+    placeholder: data.placeholder,
+    entriesFrom: data.entriesFrom,
   };
 }
 
@@ -164,46 +110,14 @@ export function validateRulesRevision(input: {
   ) {
     throw new Error('Giveaway rules contain a placeholder marker.');
   }
-  validateSections(input.body);
-  for (const statement of requiredStatements) {
-    if (!statement.test(input.body)) {
-      throw new Error(
-        `Giveaway rules are missing a required statement: ${statement.source}`,
-      );
+  if (!data.placeholder) {
+    // The US$5,000 pool limit, for every published version (P-048).
+    if (data.prizeCount === null || data.prizeValueUsd === null) {
+      throw new Error('Giveaway rules must state the prize count and value.');
     }
-  }
-  if (data.prizeApproxRetailValueEur > 449) {
-    throw new Error('A giveaway prize exceeds €449.');
-  }
-  const poolUsd =
-    data.prizeCount *
-    data.prizeApproxRetailValueEur *
-    data.conservativeUsdPerEur;
-  if (poolUsd >= 5000) {
-    throw new Error('The giveaway prize pool must stay below US$5,000.');
-  }
-  const totalEur = data.prizeCount * data.prizeApproxRetailValueEur;
-  if (
-    !input.body.includes(`${data.prizeCount} prizes`) ||
-    !input.body.includes(`€${data.prizeApproxRetailValueEur}`) ||
-    !input.body.includes(`€${totalEur.toLocaleString('en-US')}`)
-  ) {
-    throw new Error(
-      'Giveaway prize text does not match its structured values.',
-    );
-  }
-  if (data.bundleContents === 'to be announced') {
-    if (
-      !/goods in the bundle will be listed on this page before the draw/iu.test(
-        input.body,
-      )
-    ) {
-      throw new Error(
-        'Unannounced bundle contents need a pre-draw listing promise.',
-      );
+    if (data.prizeCount * data.prizeValueUsd >= 5000) {
+      throw new Error('The giveaway prize pool must stay below US$5,000.');
     }
-  } else if (data.bundleContents.some((item) => !input.body.includes(item))) {
-    throw new Error('Every listed bundle item must appear in the prize text.');
   }
 
   const html = renderRulesArticle(data, input.renderedHtml);
@@ -221,7 +135,9 @@ export function validateRulesRevision(input: {
     publishedOn: data.publishedOn,
     revision: data.revision,
     prizeCount: data.prizeCount,
-    prizeApproxRetailValueEur: data.prizeApproxRetailValueEur,
+    prizeValueUsd: data.prizeValueUsd,
+    placeholder: data.placeholder,
+    entriesFrom: data.entriesFrom,
   };
 }
 

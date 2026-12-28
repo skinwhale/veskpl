@@ -27,6 +27,8 @@ export const campaignFlagRegistry = Object.freeze({
   // joining are exactly as E4-02 left them (docs/features/README.md).
   'steam.profile': false,
   'email.launch_announcement': false,
+  // E4-08: the X-share and Discord-join entries on /me and the Discord bot.
+  'giveaway.social_entries': false,
 } as const);
 
 export type FlagKey = keyof typeof campaignFlagRegistry;

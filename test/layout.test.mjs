@@ -214,6 +214,7 @@ test('the header copy carries the design spec links, the targets that exist and 
     '/partners',
     'comparison',
     'how-joining',
+    'giveaway',
     'referrals',
   ]);
   assert.equal(layoutCopy.joinAnchor, '#join');

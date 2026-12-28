@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
+import { seedGiveawayEntryRows } from './giveaway-entry-rows.ts';
 import { testPool } from './pg-pool.ts';
 
 import { startAppServer } from './listen-port.mjs';
@@ -113,6 +114,56 @@ async function fetchLanding(port, path, sessionCookie) {
   throw new Error('Landing rendered-page test server did not start.');
 }
 
+const winnerSteamId = '76561198000404001';
+const drawRules = 'VS-GW1-20260925-r1';
+
+async function seedPublishedDraw(database) {
+  const draw = randomUUID();
+  const winner = randomUUID();
+  const entry = randomUUID();
+  await database.query(
+    `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised,
+      email_domain, verified_at, steam_persona)
+     VALUES ($1, $2, 'verified', 'winner@example.test', 'winner@example.test',
+      'example.test', now(), 'Test Draw Winner')`,
+    [winner, winnerSteamId],
+  );
+  await database.query(
+    "INSERT INTO giveaway_draw (id, executed_by) VALUES ($1, 'landing-rendered-page-test')",
+    [draw],
+  );
+  await database.query(
+    "INSERT INTO giveaway_entry (id, subscriber_id, method, entries, rules_version, rules_sha256) VALUES ($1,$2,'base',1,$3,decode(repeat('ab',32),'hex'))",
+    [entry, winner, drawRules],
+  );
+  await database.query(
+    "INSERT INTO giveaway_draw_snapshot_row (draw_id,entry_id,subscriber_id,method,rules_version,rules_sha256) VALUES ($1,$2,$3,'base',$4,decode(repeat('ab',32),'hex'))",
+    [draw, entry, winner, drawRules],
+  );
+  await database.query(
+    'INSERT INTO giveaway_draw_selection (draw_id,position,subscriber_id,entry_id,is_winner) VALUES ($1,1,$2,$3,true)',
+    [draw, winner, entry],
+  );
+  await database.query(
+    `UPDATE giveaway_draw SET snapshot_committed_at='2026-10-01T00:00:00Z',
+      entry_snapshot_hash=decode(repeat('cd',32),'hex'), snapshot_count=1,
+      prize_count=1, rules_version=$2, rules_sha256=decode(repeat('ab',32),'hex'),
+      drand_chain_hash=decode(repeat('ef',32),'hex'), drand_chain_info='{}',
+      target_round=1, target_round_at='2026-10-01T00:06:00Z' WHERE id=$1`,
+    [draw, drawRules],
+  );
+  await database.query(
+    `UPDATE giveaway_draw SET state='published', seed=repeat('ab',32),
+      seed_generated_at='2026-10-01T00:01:00Z', beacon_round=1,
+      beacon_randomness=decode(repeat('12',32),'hex'),
+      beacon_signature=decode(repeat('34',48),'hex'), beacon_relay_used='test',
+      beacon_verified_relays='["one","two"]', winners=$2::jsonb,
+      reproduced_at='2026-10-01T00:02:00Z', published_at='2026-10-01T00:02:00Z'
+      WHERE id=$1`,
+    [draw, JSON.stringify([winner])],
+  );
+}
+
 // `flags` seeds `campaign_flag` rows before the server boots, so the server's
 // first flag read already reflects them (its in-process cache starts empty).
 // `paths` fetches one or more paths from the same running server. The single
@@ -121,12 +172,17 @@ async function fetchLanding(port, path, sessionCookie) {
 // sent and confirmed, an e-mail address (E5-04: one page per join state).
 // `referral` ({ code, completed }) gives a verified member a referral code and
 // that many completed referrals: verified friends on confirmed edges (E5-08).
+// publishedDraw can seed a proof before boot or after the first response (E5-07).
 export async function renderLanding({
   flags = [],
   paths = ['/'],
   root,
   memberStatus,
   signedIn = memberStatus !== undefined,
+  noMember = false,
+  limited = false,
+  entries,
+  publishedDraw = false,
   referral,
 } = {}) {
   const fixture = await createDatabaseFixture();
@@ -138,16 +194,21 @@ export async function renderLanding({
         [key, enabled, 'landing-rendered-page-test'],
       );
     }
+    if (publishedDraw === true) await seedPublishedDraw(fixture.database);
     let sessionCookie;
     if (signedIn) {
       const database = createPool(fixture.databaseUrl);
       try {
         const steamId64 = '76561198000402001';
-        await createSubscriberRepository(database).createSteamMember(
-          steamId64,
-          null,
-          new Date(),
-        );
+        const subscribers = createSubscriberRepository(database);
+        if (limited) {
+          await database.execute({
+            text: "INSERT INTO subscriber (id, steam_id64, status, steam_limited) VALUES (gen_random_uuid(), $1, 'signed_in', true)",
+            values: [steamId64],
+          });
+        } else if (!noMember) {
+          await subscribers.createSteamMember(steamId64, null, new Date());
+        }
         if (memberStatus !== undefined) {
           await database.execute({
             text: `UPDATE subscriber
@@ -191,6 +252,22 @@ export async function renderLanding({
             });
           }
         }
+        if (entries !== undefined) {
+          const member = await subscribers.findSteamMember(steamId64);
+          await seedGiveawayEntryRows(
+            database,
+            member.id,
+            1 + entries.referrals,
+          );
+          for (const method of entries.social) {
+            await database.execute({
+              text: `INSERT INTO giveaway_entry
+                      (id, subscriber_id, method, entries, rules_version, rules_sha256)
+                     VALUES (gen_random_uuid(),$1,$2,1,$3,decode(repeat('ab',32),'hex'))`,
+              values: [member.id, method, drawRules],
+            });
+          }
+        }
         const { token } = await createMemberSessionService(
           database,
           getCampaignSettings().session,
@@ -204,6 +281,9 @@ export async function renderLanding({
     const responses = [];
     for (const path of paths) {
       responses.push(await fetchLanding(app.port, path, sessionCookie));
+      if (responses.length === 1 && publishedDraw === 'after-first-response') {
+        await seedPublishedDraw(fixture.database);
+      }
     }
     return paths.length === 1 ? responses[0] : responses;
   } catch (error) {
@@ -224,13 +304,4 @@ export async function renderLanding({
       await fixture.dispose();
     }
   }
-}
-
-export function giveawayCard(body) {
-  const card =
-    /<article\b[^>]*data-giveaway-card[^>]*>([\s\S]*?)<\/article>/u.exec(
-      body,
-    )?.[1];
-  if (!card) throw new Error('The rendered landing page has no giveaway card.');
-  return card;
 }

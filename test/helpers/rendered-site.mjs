@@ -1,5 +1,15 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -27,15 +37,66 @@ const adminUrl =
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 
+/**
+ * A published sample rules version, not the placeholder, and the waitlist
+ * start that, with its `entriesFrom`, derives the entry-period start (E4-09
+ * item 26 rule (e)).
+ */
+export const sampleGiveawayRules = {
+  rulesVersion: 'VS-GW1-20260925-r1',
+  entriesFrom: '2026-10-01T00:00:00.000Z',
+  waitlistLiveAt: '2026-10-01T00:00:00.000Z',
+};
+
+/**
+ * A root whose every entry links to the project's, except
+ * `src/content/giveaway-rules`, which holds only the sample version. The
+ * server reads the rules files from its working directory.
+ */
+async function sampleRulesRoot() {
+  const directory = await mkdtemp(join(tmpdir(), 'velskins-sample-rules-'));
+  const overlay = async (from, to, keep) => {
+    for (const name of await readdir(from))
+      if (name !== keep) await symlink(join(from, name), join(to, name));
+  };
+  await overlay(projectRoot, directory, 'src');
+  await mkdir(join(directory, 'src'));
+  await overlay(join(projectRoot, 'src'), join(directory, 'src'), 'content');
+  await mkdir(join(directory, 'src/content'));
+  await overlay(
+    join(projectRoot, 'src/content'),
+    join(directory, 'src/content'),
+    'giveaway-rules',
+  );
+  await mkdir(join(directory, 'src/content/giveaway-rules'));
+  const { rulesVersion, entriesFrom } = sampleGiveawayRules;
+  await writeFile(
+    join(directory, 'src/content/giveaway-rules', `${rulesVersion}.md`),
+    `---\nrulesVersion: ${rulesVersion}\nportTarget: /giveaway/rules\n` +
+      `publishedOn: '2026-09-25'\nrevision: 1\n` +
+      `title: Velskins Giveaway 1 rules\n` +
+      `description: The rules for Velskins Giveaway 1.\n` +
+      `versionLabel: 'Rules version:'\n` +
+      `earlierVersionsNote: Earlier versions stay available at their own permanent addresses.\n` +
+      `prizeCount: 5\nprizeValueUsd: 300\nplaceholder: false\n` +
+      `entriesFrom: '${entriesFrom}'\n` +
+      `sha256: '${'ab'.repeat(32)}'\n---\n\nFixture rules.\n`,
+  );
+  return directory;
+}
+
 export async function startRenderedSiteServer({
   label = 'Rendered site',
   host = '127.0.0.1',
   root = projectRoot,
   flags = {},
   turnstileFixture = false,
+  // Serve the sample rules version in place of the shipped one.
+  sampleRules = false,
 } = {}) {
   // A fixture root already has its own build.
   if (root === projectRoot) await ensureAppBuild();
+  const rulesRoot = sampleRules ? await sampleRulesRoot() : null;
   const name = `velskins_rendered_site_${randomUUID().replaceAll('-', '')}`;
   const admin = testPool({ connectionString: adminUrl });
   const url = new URL(adminUrl);
@@ -52,6 +113,8 @@ export async function startRenderedSiteServer({
     );
     await admin.query(`DROP DATABASE IF EXISTS "${name}"`);
     await admin.end();
+    if (rulesRoot !== null)
+      await rm(rulesRoot, { recursive: true, force: true });
   };
   try {
     await admin.query(`CREATE DATABASE "${name}"`);
@@ -80,7 +143,7 @@ export async function startRenderedSiteServer({
     server = await startAppServer({
       label,
       readyPath: '/robots.txt',
-      cwd: root,
+      cwd: rulesRoot ?? root,
       // Handle SIGTERM so Node writes V8 coverage for the rendered pages.
       // Preload the handler so the server can use any `root`'s own build.
       nodeArguments: [
@@ -114,6 +177,9 @@ export async function startRenderedSiteServer({
         // Cloudflare's always-pass test secret, as the browser suites use.
         TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
         HOST: host,
+        ...(rulesRoot === null
+          ? {}
+          : { WAITLIST_LIVE_AT: sampleGiveawayRules.waitlistLiveAt }),
       }),
     });
   } catch (error) {

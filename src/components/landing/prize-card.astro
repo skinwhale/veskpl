@@ -1,0 +1,82 @@
+---
+import Card from '../card.astro';
+import { giveaway1Copy } from '../../copy/giveaway.ts';
+
+interface Props {
+  name: string | null;
+  announced: boolean;
+  value: string | null;
+  imagePath: string | null;
+}
+
+const { name, value, imagePath, announced } = Astro.props;
+const copy = giveaway1Copy.prize;
+const image = imagePath?.slice('public'.length);
+---
+
+<Card class="giveaway-prize" data-giveaway-prize>
+  {
+    !announced ? (
+      <p data-giveaway-prize-empty>{copy.notSet}</p>
+    ) : (
+      <>
+        {name !== null && image !== undefined && (
+          <h3 data-giveaway-prize-name>{name}</h3>
+        )}
+        {value !== null && (
+          <p class="giveaway-prize__value" data-giveaway-prize-value>
+            {copy.value(value)}
+          </p>
+        )}
+        <div class="giveaway-prize__tile" data-giveaway-prize-tile>
+          {image === undefined ? (
+            name !== null && <h3 data-giveaway-prize-name>{name}</h3>
+          ) : (
+            <img src={image} alt="" loading="lazy" decoding="async" />
+          )}
+        </div>
+      </>
+    )
+  }
+</Card>
+
+<style>
+  .giveaway-prize {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    justify-content: center;
+    min-inline-size: var(--space-0);
+    border-block-start: var(--border-rarity) solid var(--crimson-600);
+  }
+
+  .giveaway-prize__tile {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    padding: var(--space-2);
+    text-align: center;
+    aspect-ratio: 16 / 9;
+    background: var(--ink-900);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+
+  .giveaway-prize__tile img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+  }
+
+  .giveaway-prize h3,
+  .giveaway-prize p {
+    margin: var(--space-0);
+    overflow-wrap: anywhere;
+  }
+
+  .giveaway-prize__value {
+    color: var(--ash-300);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

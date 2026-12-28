@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -37,6 +38,29 @@ import {
 import { connectBrowser } from './helpers/site-theme.mjs';
 
 const execFileAsync = promisify(execFile);
+// E4-09 item 22 (b): the rules versions are the content directory's, latest
+// last by publication date and revision; every one but the latest is
+// archived.
+const rulesVersionRoutes = readdirSync(
+  new URL('../src/content/giveaway-rules/', import.meta.url),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => {
+    const match = /-(\d{8})-r([1-9]\d*)\.md$/u.exec(name);
+    assert.ok(match, name);
+    return {
+      route: `/giveaway/rules/${name.slice(0, -3)}`,
+      date: match[1],
+      revision: Number(match[2]),
+    };
+  })
+  .sort((left, right) =>
+    left.date === right.date
+      ? left.revision - right.revision
+      : left.date.localeCompare(right.date),
+  )
+  .map(({ route }) => route);
+const archivedRulesRoutes = rulesVersionRoutes.slice(0, -1);
 // No fixed ports: the app server gets a reserved port below the kernel's
 // ephemeral range and Docker allocates the browser server's host port (see
 // test/helpers/listen-port.mjs).
@@ -372,6 +396,8 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
     '/500',
     '/dsr',
     '/giveaway/award',
+    // E4-09 item 18 (P-049): the draw proof page.
+    '/giveaway/draw',
     '/giveaway/rules',
     '/leaderboard',
     '/me',
@@ -680,7 +706,7 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
 test('the site shell passes the layout checks on every rendered page', async () => {
   await assertShellLayout(browser, browserOrigin, [
     ...(await renderedRoutes()),
-    '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
+    ...rulesVersionRoutes,
   ]);
 });
 
@@ -1330,52 +1356,52 @@ function contrastRatio(first, second) {
 }
 
 test('the archived giveaway notice link has a 3:1 keyboard focus indicator in both themes', async () => {
-  for (const colorScheme of themes) {
-    const context = await browser.newContext({
-      colorScheme,
-      reducedMotion: 'reduce',
-    });
-    try {
-      const page = await context.newPage();
-      const selector = '.rules-archived-notice a';
-      await page.goto(
-        `${browserOrigin}/giveaway/rules/VAL-GW-LAUNCH-20260925-r1`,
-      );
-      await tabTo(page, selector);
-      const { visible, width, outline, background } = await page
-        .locator(selector)
-        .evaluate((link) => {
-          const style = globalThis.getComputedStyle(link);
-          const canvas = globalThis.document.createElement('canvas');
-          const pixel = canvas.getContext('2d');
-          pixel.fillStyle = globalThis.getComputedStyle(
-            globalThis.document.body,
-          ).backgroundColor;
-          pixel.fillRect(0, 0, 1, 1);
-          pixel.fillStyle = globalThis.getComputedStyle(
-            link.closest('.rules-archived-notice'),
-          ).backgroundColor;
-          pixel.fillRect(0, 0, 1, 1);
-          const [red, green, blue] = pixel.getImageData(0, 0, 1, 1).data;
-          return {
-            visible:
-              link.matches(':focus-visible') && style.outlineStyle === 'solid',
-            width: style.outlineWidth,
-            outline: style.outlineColor,
-            background: `rgb(${red}, ${green}, ${blue})`,
-          };
-        });
-      assert.ok(visible, colorScheme);
-      assert.equal(width, '2px', colorScheme);
-      const ratio = contrastRatio(outline, background);
-      assert.ok(
-        ratio >= 3,
-        `${colorScheme} focus contrast: ${ratio.toFixed(2)}:1`,
-      );
-    } finally {
-      await context.close();
+  for (const archivedRoute of archivedRulesRoutes)
+    for (const colorScheme of themes) {
+      const context = await browser.newContext({
+        colorScheme,
+        reducedMotion: 'reduce',
+      });
+      try {
+        const page = await context.newPage();
+        const selector = '.rules-archived-notice a';
+        await page.goto(`${browserOrigin}${archivedRoute}`);
+        await tabTo(page, selector);
+        const { visible, width, outline, background } = await page
+          .locator(selector)
+          .evaluate((link) => {
+            const style = globalThis.getComputedStyle(link);
+            const canvas = globalThis.document.createElement('canvas');
+            const pixel = canvas.getContext('2d');
+            pixel.fillStyle = globalThis.getComputedStyle(
+              globalThis.document.body,
+            ).backgroundColor;
+            pixel.fillRect(0, 0, 1, 1);
+            pixel.fillStyle = globalThis.getComputedStyle(
+              link.closest('.rules-archived-notice'),
+            ).backgroundColor;
+            pixel.fillRect(0, 0, 1, 1);
+            const [red, green, blue] = pixel.getImageData(0, 0, 1, 1).data;
+            return {
+              visible:
+                link.matches(':focus-visible') &&
+                style.outlineStyle === 'solid',
+              width: style.outlineWidth,
+              outline: style.outlineColor,
+              background: `rgb(${red}, ${green}, ${blue})`,
+            };
+          });
+        assert.ok(visible, colorScheme);
+        assert.equal(width, '2px', colorScheme);
+        const ratio = contrastRatio(outline, background);
+        assert.ok(
+          ratio >= 3,
+          `${colorScheme} focus contrast: ${ratio.toFixed(2)}:1`,
+        );
+      } finally {
+        await context.close();
+      }
     }
-  }
 });
 
 test('signup and verification text clears AA contrast at rendered font sizes in both themes', async () => {

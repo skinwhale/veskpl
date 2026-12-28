@@ -130,6 +130,10 @@ test('the required audit action registry is complete', () => {
     'giveaway.opted_in',
     'subscriber.looked_up',
     'email.launch_announcement_queued',
+    'giveaway.activity_check_completed',
+    'giveaway.entry_kept',
+    'giveaway.entry_excluded',
+    'giveaway.activity_imported',
   ]);
 });
 

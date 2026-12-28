@@ -32,10 +32,28 @@ export const subjectExportTables = {
   partner_leaderboard_rank:
     'partner_id IN (SELECT id FROM partner WHERE subscriber_id=$1::uuid)',
   giveaway_entry: 'subscriber_id=$1',
+  // E4-08: the member's X post link and linked Discord user (decision 9).
+  // Erasure deletes these rows; a Discord code has no member link.
+  giveaway_social_entry: 'subscriber_id=$1',
   giveaway_draw_snapshot_row: 'subscriber_id=$1',
   giveaway_draw_selection: 'subscriber_id=$1',
   giveaway_award: 'subscriber_id=$1',
   giveaway_award_candidate: 'subscriber_id=$1',
+  // FOUNDER-INPUT P-052: the activity check's decision on the member's
+  // referral entries, with any reason the founder typed (E4-09 item 31).
+  giveaway_entry_review:
+    'entry_id IN (SELECT id FROM giveaway_entry WHERE subscriber_id=$1::uuid)',
+  // FOUNDER-INPUT P-052: the identity and trade checks on the member's prize.
+  giveaway_winner_check:
+    'award_id IN (SELECT id FROM giveaway_award WHERE subscriber_id=$1::uuid)',
+  // FOUNDER-INPUT P-053: that one of the member's referral entries is on the
+  // activity-check list (E8-03). Nothing from the marketplace file is kept,
+  // and the friend's SteamID64 is not exported. Erasure keeps the rows.
+  giveaway_activity_list:
+    'entry_id IN (SELECT id FROM giveaway_entry WHERE subscriber_id=$1::uuid)',
+  // FOUNDER-INPUT P-053: the outcome recorded on the member's winning X post.
+  giveaway_x_post_check:
+    'award_id IN (SELECT id FROM giveaway_award WHERE subscriber_id=$1::uuid)',
   giveaway_draw_void: 'subscriber_id=$1',
   fraud_flag: `subscriber_id=$1 OR (kind='duplicate_identity'
     AND detail->'matched_subscriber_ids' @> jsonb_build_array($1::text))`,

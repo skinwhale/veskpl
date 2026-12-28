@@ -44,6 +44,8 @@ const defaults = {
         cap: 10,
       },
       prizeHoldDays: 37,
+      // FOUNDER-INPUT P-050: empty until the founder sets it (E4-09 item 20).
+      winnerResponseDays: null,
     },
     competition: {
       topN: 10,
@@ -58,6 +60,7 @@ const defaults = {
   partners: { commissionBps: 2000, replyWithinDays: 7, signupLinkTtlDays: 14 },
   session: { maxAgeDays: 30, idleDays: 14 },
   steam: { profileRefreshHours: 24, recheckCooldownMinutes: 10 },
+  giveaway: { discordCodeTtlMinutes: 30 },
   verification: { tokenHours: 168 },
   email: {
     fromName: 'Velskins',
@@ -254,6 +257,7 @@ test('the boot module accepts both defaults and a filled configuration', async (
         currency: 'EUR',
         imagePath: 'public/images/items/field-tested.webp',
         drawAt: '2027-07-20T14:30:00.125Z',
+        winnerResponseDays: 7,
       },
       competition: {
         ...defaults.campaign.competition,
@@ -287,6 +291,7 @@ test('the boot module accepts both defaults and a filled configuration', async (
     9_007_199_254_740_993n,
   );
   assert.equal(parsed.campaign.competition.poolMinor, 800_000n);
+  assert.equal(parsed.campaign.giveaway1.winnerResponseDays, 7);
   assert.equal(parsed.campaign.competition.prizes[1].valueMinor, 65_000n);
   assert.equal(parsed.launch.at, settings.launch.at);
 });

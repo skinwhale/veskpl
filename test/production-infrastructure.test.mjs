@@ -180,10 +180,6 @@ test('the production image is multi-stage, health-checked, and non-root', async 
   assert.match(dockerfile, /^HEALTHCHECK /m);
   assert.match(
     dockerfile,
-    /^COPY --chown=node:node --from=build \/app\/src\/content\/giveaway-award-catalog\.json \.\/src\/content\/giveaway-award-catalog\.json$/m,
-  );
-  assert.match(
-    dockerfile,
     /CMD \["sh", "-c", "node \.\/src\/server\/config\.ts && exec node \.\/dist\/server\/entry\.mjs"\]/,
   );
 });
@@ -272,8 +268,6 @@ test('production Compose uses the SHA image and hard-disables swap', async () =>
     'DRAND_RELAY_URLS',
     'EMAIL_BASE_URL',
     'EMAIL_TOKEN_SECRET',
-    'GIVEAWAY_SANCTIONED_COUNTRIES',
-    'GIVEAWAY_SUBSTITUTION_DAYS',
     // GATE-8: the partner-form intake job runs in maintenance and reads the
     // IP-velocity settings.
     'IP_VELOCITY_THRESHOLD',

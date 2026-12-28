@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
@@ -27,6 +28,15 @@ import {
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+
+// E4-09 item 22 (b): every published rules version's route, read from the
+// content directory.
+const rulesVersionRoutes = readdirSync(
+  new URL('../src/content/giveaway-rules/', import.meta.url),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => `/giveaway/rules/${name.slice(0, -3)}`)
+  .sort();
 
 const executeFile = promisify(execFile);
 const databaseUrl =
@@ -455,13 +465,12 @@ test('verification states, exact figures, native actions and flags render access
       '/terms',
       '/privacy',
       '/giveaway/rules',
-      '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
-      '/giveaway/rules/VAL-GW-LAUNCH-20261001-r1',
-      '/giveaway/rules/VAL-GW-LAUNCH-20261009-r1',
-      '/giveaway/rules/VAL-GW-LAUNCH-20261126-r1',
+      ...rulesVersionRoutes,
       '/unsubscribe',
       '/dsr',
       '/giveaway/award',
+      // E4-09 item 18 (P-049): the draw proof page.
+      '/giveaway/draw',
       '/partners',
       '/partners/apply',
       '/partners/dashboard',

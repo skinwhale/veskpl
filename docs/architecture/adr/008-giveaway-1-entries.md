@@ -12,3 +12,5 @@
 
 **Sources.** BP §8.4 · BG §4.5, §7.4.
 **Open parts.** Fulfilment (OQ-42). Answered 2026-12-27: the activity check (OQ-18: a file from the marketplace, checked by a person before the draw). Answered 2026-12-20: X/Discord verification (PL-OQ-05: entries at once, the Discord code checked by the site, a drawn winner checked); prize, date, procedure and winner checks (PL-OQ-06; the founder checks the winner's identity by hand in place of OQ-03's KYC); a limited member's re-check, after which their earlier referred friends count (PL-OQ-12).
+
+**Checklist presentation (E5-07, D-264).** The landing page and member dashboard show verified members their own non-voided ledger counts by method. The published state links to the public draw proof and carries no winner identity or award state (P-054).

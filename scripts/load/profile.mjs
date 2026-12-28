@@ -35,7 +35,7 @@ export function signupIdentity(index, runId) {
   const group = Math.floor(index / 10);
   const unique = index % 10 !== 9;
   const number = unique ? index - group : index - group - 1;
-  const email = `e1101-${runId}-${number}@gmail.com`;
+  const email = `e1004-${runId}-${number}@gmail.com`;
   const prefix = `2001:db8:${(
     (Number.parseInt(runId.slice(0, 4), 16) + Math.floor(index / 65536)) %
     65536
@@ -59,7 +59,8 @@ export function referralCodeFor(index, runId, codes, alphabet) {
 
 export function hostileIdentity(index, runId) {
   return {
-    email: `e1101-${runId}-hostile-${index}@gmail.com`,
+    email: `e1004-${runId}-hostile-${index}@gmail.com`,
+    authPrefix: `2001:db8:fffe:${index.toString(16)}::1`,
     prefix: `2001:db8:ffff:${runId.slice(0, 4)}::1`,
   };
 }

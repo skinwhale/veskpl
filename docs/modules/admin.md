@@ -4,7 +4,7 @@ Status: authoritative for the target. Tickets E8-01, E8-02, E8-03, E4-06, E4-09.
 
 ## Responsibilities
 
-Admin authentication (credential + TOTP, kept); CLI and routes for members (by SteamID64 or e-mail), referrals (void/unvoid), partners (lifecycle with the new kinds), fraud review, giveaway draw and award, source report, health; CSV export with SteamID64 columns; the append-only audit log.
+Admin authentication (credential + TOTP, kept); CLI and routes for members (by SteamID64 or e-mail), referrals (void/unvoid), partners (lifecycle with the new kinds), fraud review, giveaway draw and award (the activity check and its per-entry decisions, the winner's identity and trade checks and replacements, E4-09), source report, health; CSV export with SteamID64 columns; the append-only audit log.
 
 ## Invariants
 
@@ -25,6 +25,7 @@ Admin authentication (credential + TOTP, kept); CLI and routes for members (by S
 - **Member lookup.** `POST /api/admin/members/lookup` and `members lookup <steam-id64|email>` take exactly one identifier. A SteamID64 matches that Steam member whatever its status; an e-mail is normalised first and matches only the Steam member who verified it. The answer is `steam_id64`, `status` and the verified e-mail (or `null`); no match is `{ "member": null }`. Each lookup writes one `subscriber.looked_up` audit row in the same transaction: `subject_type` `subscriber`, `subject_id` the matched subscriber's id or the text `unknown` when nothing matched (as `dsr.requested` records an unmatched requester), and a detail of only `identifier` (`steam_id64` or `email`) and `matched`. The submitted identifier is never written to the audit log, a log or a URL (`src/server/admin/member-lookup.ts`, `src/server/db/member-lookup.ts`).
 - **Referral void and unvoid** take the referred member's SteamID64 (`referrals void|unvoid <steam-id64> --reason "<why>"`); the route resolves it to the referred subscriber and runs the existing transaction and audit with the internal id. A SteamID64 that names no member answers as an unknown subscriber.
 - **`partners show`** prints social handles as platform and handle pairs. It prints each flagged referral by the referred member's SteamID64, or `no SteamID64`. The route's `flagged_referrals` entries carry `referred_steam_id64`.
+- **Giveaway 1 activity import and winner view** (E8-03): `POST` and `GET /api/admin/giveaway/activity-import` import the main platform's activity file and read the list of referral entries to check; `GET /api/admin/giveaway/awards/{id}` shows a drawn winner's X link and Discord check, and `POST /api/admin/giveaway/awards/{id}/x-post` records the X post's outcome. All four are gated on `giveaway.open`; both `POST`s are audited, both `GET`s read-only ([giveaway module](giveaway.md), [API surface](../api/README.md)).
 - **Admin CSV** (`GET /api/admin/export.csv`, `velskins-waitlist.csv`): the header E2-06 and E2-08 leave plus `steam_id64` as the ninth column, read and written as text ([API surface](../api/README.md#admin-csv)). There is no member CSV command on the command line.
 
 ## Fraud review signals (E8-02)

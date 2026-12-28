@@ -36,6 +36,14 @@ function entryLimitCounts(subscriber: string): string {
            WHERE counted.subscriber_id = ${subscriber})`;
 }
 
+/** A member's live entries by `giveaway_entry.method` (E5-07). */
+export interface LiveEntriesByMethod {
+  readonly base: number;
+  readonly referral: number;
+  readonly xShare: number;
+  readonly discordJoin: number;
+}
+
 export interface GiveawayEntryRepository {
   lockSubscriber(subscriberId: string): Promise<{
     status: string;
@@ -55,16 +63,22 @@ export interface GiveawayEntryRepository {
   uncreditedEdges(
     referrerId: string,
     periodStart: Date,
-    periodEnd: Date,
+    /** The close (E4-09 item 11); `null` while entries have no close yet. */
+    periodEnd: Date | null,
     limit: number,
   ): Promise<readonly string[]>;
   /** The entries a Steam member holds that are not voided (E4-07). */
   liveEntryCount(steamId64: string): Promise<number>;
+  /**
+   * The member's own entries that are not voided, counted by method (E5-07
+   * founder decision 2): the entries checklist ticks each row from these.
+   */
+  liveEntriesByMethod(subscriberId: string): Promise<LiveEntriesByMethod>;
   confirmedEdgeBelongsTo(
     sourceEdgeId: string,
     referrerId: string,
     periodStart: Date,
-    periodEnd: Date,
+    periodEnd: Date | null,
     requireAttachedFriend?: boolean,
   ): Promise<boolean>;
   insertEntry(input: {
@@ -93,7 +107,8 @@ export interface GiveawayEntryRepository {
    */
   missingEntitlements(
     start: Date,
-    end: Date,
+    /** The close (E4-09 item 11); `null` while entries have no close yet. */
+    end: Date | null,
     limit: number,
     entries: GiveawayEntryLimits,
   ): Promise<
@@ -152,7 +167,8 @@ export function createGiveawayEntryRepository(
           text: `SELECT e.id::text FROM referral_edge e
                  JOIN subscriber friend ON friend.id = e.referred_id
                  WHERE e.referrer_id = $1 AND ${confirmedReferralCredit('e', 'friend')}
-                   AND e.confirmed_at >= $2 AND e.confirmed_at < $3
+                   AND e.confirmed_at >= $2
+                   AND ($3::timestamptz IS NULL OR e.confirmed_at < $3)
                    AND NOT EXISTS (
                      SELECT 1 FROM giveaway_entry ge
                      WHERE ge.subscriber_id = e.referrer_id
@@ -175,6 +191,28 @@ export function createGiveawayEntryRepository(
       });
       return row?.entries ?? 0;
     },
+    async liveEntriesByMethod(subscriberId) {
+      const row = await database.readOne<{
+        base: number;
+        referral: number;
+        x_share: number;
+        discord_join: number;
+      }>({
+        text: `SELECT count(*) FILTER (WHERE method = 'base')::int AS base,
+                      count(*) FILTER (WHERE method = 'referral')::int AS referral,
+                      count(*) FILTER (WHERE method = 'x_share')::int AS x_share,
+                      count(*) FILTER (WHERE method = 'discord_join')::int AS discord_join
+               FROM giveaway_entry
+               WHERE subscriber_id = $1 AND voided_at IS NULL`,
+        values: [subscriberId],
+      });
+      return {
+        base: row?.base ?? 0,
+        referral: row?.referral ?? 0,
+        xShare: row?.x_share ?? 0,
+        discordJoin: row?.discord_join ?? 0,
+      };
+    },
     async confirmedEdgeBelongsTo(
       sourceEdgeId,
       referrerId,
@@ -186,7 +224,8 @@ export function createGiveawayEntryRepository(
         text: `SELECT EXISTS (
                  SELECT 1 FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
                  WHERE e.id = $1 AND e.referrer_id = $2 AND ${confirmedReferralCredit('e', 'friend')}
-                   AND e.confirmed_at >= $3 AND e.confirmed_at < $4
+                   AND e.confirmed_at >= $3
+                   AND ($4::timestamptz IS NULL OR e.confirmed_at < $4)
                    AND (NOT $5::boolean OR friend.id IS NOT NULL)
                ) AS present`,
         values: [
@@ -259,7 +298,8 @@ export function createGiveawayEntryRepository(
           FROM subscriber s
           WHERE $3::int = 1 AND ${isVerifiedMember('s')}
             AND s.steam_limited IS NOT TRUE
-            AND s.verified_at >= $1 AND s.verified_at < $2
+            AND s.verified_at >= $1
+            AND ($2::timestamptz IS NULL OR s.verified_at < $2)
             AND NOT EXISTS (
               SELECT 1 FROM giveaway_entry ge
               WHERE ge.subscriber_id = s.id AND ge.method = 'base'
@@ -272,10 +312,13 @@ export function createGiveawayEntryRepository(
           JOIN subscriber referred ON referred.id = e.referred_id
           WHERE $4::int = 1 AND ${confirmedReferralCredit('e', 'referred')}
             AND e.confirmed_at >= $1
-            AND e.confirmed_at < $2 AND ${isVerifiedMember('s')}
+            AND ($2::timestamptz IS NULL OR e.confirmed_at < $2)
+            AND ${isVerifiedMember('s')}
             AND s.steam_limited IS NOT TRUE
-            AND s.verified_at >= $1 AND s.verified_at < $2
-            AND referred.verified_at >= $1 AND referred.verified_at < $2
+            AND s.verified_at >= $1
+            AND ($2::timestamptz IS NULL OR s.verified_at < $2)
+            AND referred.verified_at >= $1
+            AND ($2::timestamptz IS NULL OR referred.verified_at < $2)
             AND NOT EXISTS (
               SELECT 1 FROM giveaway_entry ge
               WHERE ge.subscriber_id = e.referrer_id AND ge.method = 'referral'

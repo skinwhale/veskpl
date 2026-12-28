@@ -39,7 +39,6 @@ import {
 } from '../src/server/export/validate.ts';
 import { createPartnerConfirmationService } from '../src/server/partner/confirm.ts';
 import {
-  freezeLeadMs,
   getCampaignSettings,
   getFreezeAt,
   isFrozen,
@@ -82,6 +81,7 @@ import {
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const run = promisify(execFile);
 
+const freezeLeadMs = 24 * 60 * 60 * 1_000;
 const freezeAt = new Date('2027-01-14T12:00:00.000Z');
 const launchAt = new Date(freezeAt.getTime() + freezeLeadMs);
 const justBefore = new Date(freezeAt.getTime() - 1);
@@ -133,7 +133,6 @@ const signInFixture = (now: Date, freeze: Date | null) =>
   });
 
 test('the freeze is 24 hours before launch.at, and there is none while launch.at is empty', async () => {
-  assert.equal(freezeLeadMs, 86_400_000);
   // The shipped settings hold no launch time yet, so nothing is frozen.
   assert.equal(getCampaignSettings().launch.at, null);
   assert.equal(getFreezeAt(), null);

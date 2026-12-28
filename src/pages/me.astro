@@ -7,6 +7,8 @@ import Icon, { type IconName } from '../components/icon.astro';
 import Input from '../components/input.astro';
 import Pill from '../components/pill.astro';
 import TextLink from '../components/text-link.astro';
+import Entries from '../components/landing/entries.astro';
+import { giveawaySocialCopy } from '../copy/giveaway.ts';
 import { memberStatusCopy } from '../copy/member-status.ts';
 import {
   STEAM_API_KEY_WARNING,
@@ -27,8 +29,9 @@ import {
   memberPageState,
 } from '../server/referral/status-presentation.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
-import { isFrozen } from '../server/settings/index.ts';
 import { steamDisplay } from '../server/steam/profile.ts';
+import { giveawayChecklist } from '../server/giveaway/member-entry.ts';
+import { getCampaignSettings, isFrozen } from '../server/settings/index.ts';
 import { z } from 'zod';
 
 // The member page (E5-14, design spec §5). Server-rendered, no island and no
@@ -114,9 +117,10 @@ const profileEnabled =
 const steam = await steamDisplay(getSessionDatabase(), member, profileEnabled);
 // The states that show the e-mail status (signed in, pending, verified),
 // and never while confirming leave: exactly where `inboxStatus` is set.
-// E6-03: a re-check can only add entries, so it closes at the freeze.
-const recheckOpen = profileEnabled && !isFrozen(new Date());
 const steamLimited = member?.steam_limited === true && inboxStatus !== null;
+// E6-03: a re-check can only add entries, so it closes at the freeze.
+const canRecheckSteam =
+  steamLimited && profileEnabled && session !== null && !isFrozen(new Date());
 // The re-check's outcome, from its native 303 (decision 8).
 const steamOutcome = z
   .enum(['lifted', 'limited', 'failed', 'cooldown'])
@@ -140,16 +144,51 @@ const steamNotice: { tone: 'success' | 'error'; message: string } | null =
                   : memberStatusCopy.steam.cooldown,
           };
 
+const showGiveaway = session !== null && inboxStatus !== null;
+const giveawayOpen = showGiveaway && (await flags.isEnabled('giveaway.open'));
+const socialEnabled =
+  showGiveaway && (await flags.isEnabled('giveaway.social_entries'));
+const giveaway = await giveawayChecklist(
+  getSessionDatabase(),
+  giveawayOpen,
+  verified?.id ?? null,
+);
+const discordServerUrl = getCampaignSettings().social.discord;
+// The result of a submission, from its native 303.
+const socialResults = giveawaySocialCopy.results;
+const socialStates = {
+  'x-granted': { tone: 'success', message: socialResults.xGranted },
+  'discord-granted': { tone: 'success', message: socialResults.discordGranted },
+  'not-eligible': { tone: 'error', message: socialResults.notEligible },
+  'invalid-link': { tone: 'error', message: socialResults.invalidLink },
+  'invalid-code': { tone: 'error', message: socialResults.invalidCode },
+  'already-entered': { tone: 'error', message: socialResults.alreadyEntered },
+  'discord-taken': { tone: 'error', message: socialResults.discordTaken },
+  'cap-reached': { tone: 'error', message: socialResults.capReached },
+  'rate-limited': { tone: 'error', message: socialResults.rateLimited },
+  unavailable: { tone: 'error', message: socialResults.unavailable },
+  error: { tone: 'error', message: socialResults.error },
+} as const;
+const socialOutcome = z
+  .enum(Object.keys(socialStates) as [keyof typeof socialStates])
+  .safeParse(Astro.url.searchParams.get('giveaway')).data;
+const socialNotice =
+  socialEnabled && verified !== null && socialOutcome !== undefined
+    ? socialStates[socialOutcome]
+    : null;
+
 const notice: { tone: 'success' | 'error'; message: string } | null =
   steamNotice !== null
     ? steamNotice
-    : query.marketing === 'saved' && verified !== null
-      ? { tone: 'success', message: memberStatusCopy.marketing.saved }
-      : query.marketing === 'error' && verified !== null
-        ? { tone: 'error', message: memberStatusCopy.marketing.error }
-        : query.leave === 'error' && verified !== null
-          ? { tone: 'error', message: memberStatusCopy.leave.error }
-          : null;
+    : socialNotice !== null
+      ? socialNotice
+      : query.marketing === 'saved' && verified !== null
+        ? { tone: 'success', message: memberStatusCopy.marketing.saved }
+        : query.marketing === 'error' && verified !== null
+          ? { tone: 'error', message: memberStatusCopy.marketing.error }
+          : query.leave === 'error' && verified !== null
+            ? { tone: 'error', message: memberStatusCopy.leave.error }
+            : null;
 
 // The page's heading is the session's: "Signed in" where E4-03 puts the
 // persona, or "Signed out". A state that replaces the member's details
@@ -303,7 +342,7 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                 <TextLink href={memberStatusCopy.steam.instructionsUrl} arrow>
                   {memberStatusCopy.steam.instructions}
                 </TextLink>
-                {recheckOpen && session !== null && (
+                {canRecheckSteam && (
                   <form
                     action="/api/me/steam-recheck"
                     method="post"
@@ -378,6 +417,30 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                     {String(completedReferrals ?? 0)}
                   </span>
                 </p>
+              </section>
+            )
+          }
+          {
+            showGiveaway && session !== null && (
+              <section class="me-block" aria-labelledby="me-giveaway-title">
+                <Entries
+                  {...giveaway}
+                  headingId="me-giveaway-title"
+                  headingLevel="h2"
+                  viewer={
+                    member === null
+                      ? 'no-member'
+                      : verified === null
+                        ? 'not-verified'
+                        : 'verified'
+                  }
+                  limited={member?.steam_limited === true}
+                  social={socialEnabled}
+                  csrf={session.csrf}
+                  {discordServerUrl}
+                  recheckHref={canRecheckSteam ? '#me-steam-title' : null}
+                  memberPage
+                />
               </section>
             )
           }
@@ -657,6 +720,8 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
     font-family: var(--font-mono);
     font-size: var(--step-1);
   }
+
+  /* E4-08: one row per entry action, each its own line. */
 
   /* Each link is a 44px target, so the rows need no further gap. */
   .me-links {

@@ -67,6 +67,8 @@ export interface VerificationCompletionDependencies {
   readonly giveaway?: {
     flags: Pick<FlagService, 'isEnabled'>;
     currentRules: () => CurrentGiveawayRules;
+    periodStart?: Date | null;
+    periodEnd?: Date | null;
   };
   /** Test-only fault injection that proves the whole completion rolls back. */
   readonly afterStep?: (step: VerificationCompletionStep) => Promise<void>;
@@ -171,8 +173,10 @@ export async function completeVerificationInTransaction(
       connection,
       dependencies.giveaway.flags,
       dependencies.giveaway.currentRules,
-      undefined,
+      dependencies.giveaway.periodStart,
       producers.receipt,
+      undefined,
+      dependencies.giveaway.periodEnd,
     ).accrueForVerification(subscriberId);
   }
   if (fresh) {

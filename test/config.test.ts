@@ -105,8 +105,6 @@ test('E1-12 validates and types the complete application environment', () => {
     emailBaseUrl: 'http://localhost:4321',
     emailTokenSecret: validEnvironment.EMAIL_TOKEN_SECRET,
     drand: null,
-    giveawaySanctionedCountries: [],
-    giveawaySubstitutionDays: 14,
     host: '127.0.0.1',
     ipPrefixPepper: 'local-test-prefix-pepper',
     ipVelocity: { threshold: 10, windowMinutes: 60 },
@@ -116,6 +114,10 @@ test('E1-12 validates and types the complete application environment', () => {
     resendApiKey: 'local-test-resend-key',
     resendWebhookSecret: validEnvironment.RESEND_WEBHOOK_SECRET,
     steamWebApiKey: null,
+    discordPublicKey: null,
+    discordBotToken: null,
+    discordApplicationId: null,
+    discordGuildId: null,
     brevoWebhookToken: validEnvironment.BREVO_WEBHOOK_TOKEN,
     resendWebhookGapMinutes: 120,
     resendDomainAuthentication: {
@@ -625,23 +627,34 @@ test('E7-05 requires two distinct drand relay origins', () => {
   );
 });
 
-test('E7-03 validates launch time and uses the later of launch and published start', () => {
-  assert.equal(getGiveawayEntryPeriodStart({ NODE_ENV: 'production' }), null);
+test('E7-03 validates launch time and uses the later of launch and the rules entriesFrom', () => {
+  // E4-09 item 16: a sample rules version's entriesFrom; the placeholder
+  // version has none, and then entries have no start.
+  const sampleRules = { entriesFrom: '2027-01-15T00:00:00.000Z' };
   assert.equal(
-    getGiveawayEntryPeriodStart({ NODE_ENV: 'test' })?.toISOString(),
-    '2026-10-01T00:00:00.000Z',
+    getGiveawayEntryPeriodStart({ NODE_ENV: 'production' }, sampleRules),
+    null,
   );
   assert.equal(
-    getGiveawayEntryPeriodStart({
-      WAITLIST_LIVE_AT: '2026-09-30T12:00:00.000Z',
-    })?.toISOString(),
-    '2026-10-01T00:00:00.000Z',
+    getGiveawayEntryPeriodStart(
+      { WAITLIST_LIVE_AT: '2027-01-20T12:00:00.000Z' },
+      { entriesFrom: null },
+    ),
+    null,
   );
   assert.equal(
-    getGiveawayEntryPeriodStart({
-      WAITLIST_LIVE_AT: '2026-10-02T12:00:00.000Z',
-    })?.toISOString(),
-    '2026-10-02T12:00:00.000Z',
+    getGiveawayEntryPeriodStart(
+      { WAITLIST_LIVE_AT: '2027-01-14T12:00:00.000Z' },
+      sampleRules,
+    )?.toISOString(),
+    '2027-01-15T00:00:00.000Z',
+  );
+  assert.equal(
+    getGiveawayEntryPeriodStart(
+      { WAITLIST_LIVE_AT: '2027-01-16T12:00:00.000Z' },
+      sampleRules,
+    )?.toISOString(),
+    '2027-01-16T12:00:00.000Z',
   );
   for (const value of [
     '2026-10-02T12:00:00Z',

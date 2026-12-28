@@ -14,11 +14,18 @@ const baseUrl =
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 
-/** The published rules revision the flag service's reconciliation reads. */
+/**
+ * The published rules revision the flag service's reconciliation reads: a
+ * sample, not the placeholder, with the entry start it derives (E4-09 item
+ * 26 rule (e)).
+ */
 const testRules: CurrentGiveawayRules = {
-  rulesVersion: 'VEL-GW-TEST-r1',
+  rulesVersion: 'VS-GW1-20260925-r1',
   sha256: 'ab'.repeat(32),
+  placeholder: false,
+  entriesFrom: '2026-10-01T00:00:00.000Z',
 };
+const testPeriodStart = new Date('2026-10-01T00:00:00.000Z');
 
 export interface MigratedDatabase {
   readonly owner: DatabasePool;
@@ -58,6 +65,7 @@ export async function migratedDatabase(
           brevo: { tier: 'paid', cap: 301 },
         },
         currentRules: async () => testRules,
+        periodStart: testPeriodStart,
       }),
     async dispose() {
       await app.close();

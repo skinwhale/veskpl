@@ -157,9 +157,50 @@ const relatedPolicyFields = {
       'voided_by_referral_void',
       'created_at',
     ],
+  }, // E4-08: the member's social-entry records and the bot's codes.
+  giveaway_social_entry: {
+    'Giveaway entries': [
+      'subscriber_id',
+      'kind',
+      'x_post_url',
+      'discord_user_id',
+      'discord_joined_at',
+      'created_at',
+    ],
   },
+  giveaway_discord_code: {
+    'Giveaway entries': [
+      'code_hash',
+      'discord_user_id',
+      'discord_joined_at',
+      'expires_at',
+    ],
+  },
+  // E4-09: the activity check, its per-entry decisions and the winner checks.
+  giveaway_activity_check: {
+    'Giveaway entries': ['id', 'completed_by', 'completed_at'],
+  },
+  giveaway_entry_review: {
+    'Giveaway entries': [
+      'entry_id',
+      'decision',
+      'reviewed_by',
+      'reason',
+      'reviewed_at',
+    ],
+  },
+  giveaway_winner_check: {
+    'Giveaway entries': [
+      'award_id',
+      'check_kind',
+      'outcome',
+      'checked_by',
+      'checked_at',
+    ],
+  },
+
   giveaway_award: {
-    "A provisional winner's country of residence": [
+    'Giveaway entries': [
       'id',
       'draw_id',
       'prize_slot',
@@ -170,22 +211,14 @@ const relatedPolicyFields = {
       'state',
       'notified_at',
       'response_deadline_at',
-      'country_of_residence',
-      'sanctions_passed',
-      'skill_passed',
-      'substitution_state',
-      'substitution_offered_at',
-      'substitution_deadline_at',
-      'substitution_offer',
-      'substitution',
-      'publicity_permission',
       'delivered_at',
       'created_at',
       'updated_at',
+      'hold_until',
     ],
   },
   giveaway_award_candidate: {
-    "A provisional winner's country of residence": [
+    'Giveaway entries': [
       'draw_id',
       'selection_position',
       'award_id',
@@ -193,6 +226,7 @@ const relatedPolicyFields = {
       'outcome',
       'reason',
       'checked_at',
+      'replaced_by',
     ],
   },
   fraud_flag: {

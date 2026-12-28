@@ -7,16 +7,20 @@ services:
     ports:
       - '127.0.0.1:${LOAD_POSTGRES_PORT:-55436}:5432'
   app:
+    environment:
+      NODE_ENV: development
+      NODE_OPTIONS: --import=/app/scripts/load/provider-preload.mjs
     depends_on:
       umami:
         condition: service_healthy
-    networks:
+    networks: !override
       - backend
-      - outbound
+      - load_db
     ports:
       - '127.0.0.1:${LOAD_APP_PORT:-54323}:4321'
     volumes:
       - ${VELSKINS_LOAD_SCRIPTS_DIR:?Set VELSKINS_LOAD_SCRIPTS_DIR to the absolute scripts/load path}:/app/scripts/load:ro
+      - ${VELSKINS_LOAD_SCRIPTS_DIR:?Set VELSKINS_LOAD_SCRIPTS_DIR to the absolute scripts/load path}/../chaos:/app/scripts/chaos:ro
 
 networks:
   load_db:
