@@ -183,6 +183,7 @@
     "src/islands/CopyLink.astro",
     "src/islands/Countdown.astro",
     "src/islands/JoinBlock.astro",
+    "src/islands/Leaderboard.astro",
     "src/layouts/BaseLayout.astro",
     "src/layouts/document-page.astro",
     "src/layouts/giveaway-rules-page.astro",
