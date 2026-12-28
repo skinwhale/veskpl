@@ -18,6 +18,9 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readdirSync } from 'node:fs';
+import { cp, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -70,6 +73,23 @@ const routes = [...legalRoutes, ...rulesRoutes];
 // page at 390, 768, 1024 and 1440.
 const drawnWidths = () => [390, 768, 1024, 1440];
 
+const serverEnv = () => ({
+  ADMIN_CREDENTIAL: 'document-final-admin-credential-32-chars',
+  ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+  DATABASE_URL:
+    process.env.TEST_DATABASE_URL ??
+    'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres',
+  HOST: '0.0.0.0',
+  IP_PREFIX_PEPPER: 'document-final-prefix-pepper',
+  REFERRAL_SIGNING_SECRET: 'document-final-referral-secret',
+  RESEND_API_KEY: 'document-final-resend-key',
+  RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
+  RESEND_KEY_MODE: 'test',
+  RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
+  RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
+  TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+});
+
 let app;
 let browserServer;
 let browser;
@@ -80,22 +100,7 @@ before(async () => {
   app = await startAppServer({
     label: 'Document pages final design',
     readyPath: '/privacy',
-    env: () => ({
-      ADMIN_CREDENTIAL: 'document-final-admin-credential-32-chars',
-      ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-      DATABASE_URL:
-        process.env.TEST_DATABASE_URL ??
-        'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres',
-      HOST: '0.0.0.0',
-      IP_PREFIX_PEPPER: 'document-final-prefix-pepper',
-      REFERRAL_SIGNING_SECRET: 'document-final-referral-secret',
-      RESEND_API_KEY: 'document-final-resend-key',
-      RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
-      RESEND_KEY_MODE: 'test',
-      RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
-      RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
-    }),
+    env: serverEnv,
   });
   hostOrigin = 'http://127.0.0.1:' + app.port;
   origin = 'http://host.docker.internal:' + app.port;
@@ -163,17 +168,86 @@ after(async () => {
     browserServer.kill('SIGTERM');
     await exited;
   }
+  await headedFixture?.then(
+    ({ server }) => server.stop(),
+    () => {},
+  );
+  if (headedDirectory)
+    await rm(headedDirectory, { recursive: true, force: true });
   await app?.stop();
 });
 
-async function openPage(route, { width, colorScheme = 'light', motion }) {
+// E4-09 item 38: the shipped placeholder has no heading anchors, so no side
+// card. A fixture rules article with two h2 headings with ids, rendered
+// through the same rules layout in a temporary copy of the site and served
+// by its own app server, so every stylesheet, font and script loads from
+// the origin, carries the card-rise and contents assertions. The shipped
+// article and its recorded hash do not change.
+const headedRoute = '/headed-rules-fixture';
+const fixtureParagraphs = (from) =>
+  Array.from(
+    { length: 24 },
+    (_, index) => `<p>Fixture paragraph ${from + index}.</p>`,
+  ).join('');
+let headedFixture;
+let headedDirectory;
+function headedRulesFixture() {
+  headedFixture ??= (async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'velskins-headed-final-'));
+    // The server serves the copy's built assets, so the copy stays until
+    // after().
+    headedDirectory = directory;
+    await Promise.all(
+      ['src', 'public', 'config', 'astro.config.mjs', 'package.json'].map(
+        (path) =>
+          cp(join(root, path), join(directory, path), { recursive: true }),
+      ),
+    );
+    await symlink(join(root, 'node_modules'), join(directory, 'node_modules'));
+    const html =
+      '<h1>Rules fixture</h1>' +
+      '<h2 id="first">First section</h2>' +
+      fixtureParagraphs(1) +
+      '<h2 id="second">Second section</h2>' +
+      fixtureParagraphs(25);
+    await writeFile(
+      join(directory, 'src/pages/headed-rules-fixture.astro'),
+      `---
+import GiveawayRulesPage from '../layouts/giveaway-rules-page.astro';
+import { currentRules } from '../server/giveaway/rules-catalog.ts';
+const revision = { ...currentRules(), html: ${JSON.stringify(html)} };
+---
+<GiveawayRulesPage revision={revision} />
+`,
+    );
+    await executeFile(join(root, 'node_modules/.bin/astro'), ['build'], {
+      cwd: directory,
+    });
+    const server = await startAppServer({
+      label: 'Headed rules fixture',
+      readyPath: headedRoute,
+      cwd: directory,
+      env: serverEnv,
+    });
+    return {
+      server,
+      origin: 'http://host.docker.internal:' + server.port,
+    };
+  })();
+  return headedFixture;
+}
+
+async function openPage(
+  route,
+  { width, colorScheme = 'light', motion, at = origin },
+) {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
     colorScheme,
     reducedMotion: motion ? 'no-preference' : 'reduce',
   });
   const page = await context.newPage();
-  await page.goto(origin + route);
+  await page.goto(at + route);
   return { context, page };
 }
 
@@ -559,48 +633,82 @@ function readEntrance(page) {
   });
 }
 
-test('the band and the side card rise in at first paint within 600ms and the title never moves', async () => {
-  for (const [route, width] of [
-    ['/giveaway/rules', 1440],
-    ...archivedRoutes.map((route) => [route, 390]),
+// The band's entrance: the eyebrow and summary rise, the title never moves,
+// and there is no join bar. With `card`, the side card rises too.
+function assertBandEntrance(entrance, label, { card }) {
+  const rest = { opacity: '1', translate: 'none', transform: 'none' };
+  const risen = (state) => /^0px 12px$/u.test(state.translate);
+  // The eyebrow (index 0) and the summary (index 2) rise 12px over
+  // --duration-enter, one --stagger step apart per index. Nothing fades,
+  // so every word is readable from first paint.
+  for (const [part, delay] of [
+    ['eyebrow', 0],
+    ['summary', 120],
   ]) {
-    const { context, page } = await openPage(route, { width, motion: true });
+    const read = entrance[part];
+    assert.equal(read.name, 'motion-enter-shift', `${label} ${part}`);
+    assert.equal(read.delay, delay, `${label} ${part} delay`);
+    assert.equal(read.duration, 400, `${label} ${part} duration`);
+    assert.equal(read.start.opacity, '1', `${label} ${part} start`);
+    assert.ok(risen(read.start), `${label} ${part} rises`);
+    assert.deepEqual(read.end, rest, `${label} ${part} rest`);
+  }
+  // The title is the content's H1, inside the article: never animated.
+  assert.equal(entrance.title.name, 'none', `${label} title`);
+  assert.deepEqual(entrance.title.start, rest, `${label} title at rest`);
+  if (card) {
+    // The side card (index 3) only rises: its controls are at full
+    // opacity and usable from first paint.
+    assert.equal(entrance.card.name, 'motion-enter-shift', label);
+    assert.equal(entrance.card.delay, 180, `${label} card delay`);
+    assert.equal(entrance.card.start.opacity, '1', `${label} card opacity`);
+    assert.ok(risen(entrance.card.start), `${label} card rises`);
+    assert.deepEqual(entrance.card.end, rest, `${label} card rest`);
+  } else {
+    // E4-09 item 38: the heading-free placeholder has no side card.
+    assert.equal(entrance.card, null, `${label} has no side card`);
+  }
+  for (const part of card
+    ? ['eyebrow', 'summary', 'card']
+    : ['eyebrow', 'summary'])
+    assert.ok(
+      Math.round(entrance[part].endTime) <= 580,
+      `${label} ${part} ends: ${entrance[part].endTime}`,
+    );
+  assert.equal(entrance.bar, null, `${label} has no join bar`);
+}
+
+test('the band and the side card rise in at first paint within 600ms and the title never moves', async () => {
+  // E4-09 item 38: the shipped placeholder at 1440px, with no side card.
+  {
+    const { context, page } = await openPage('/giveaway/rules', {
+      width: 1440,
+      motion: true,
+    });
     try {
-      const entrance = await readEntrance(page);
-      const label = `${route} ${width}px`;
-      const rest = { opacity: '1', translate: 'none', transform: 'none' };
-      const risen = (state) => /^0px 12px$/u.test(state.translate);
-      // The eyebrow (index 0) and the summary (index 2) rise 12px over
-      // --duration-enter, one --stagger step apart per index. Nothing fades,
-      // so every word is readable from first paint.
-      for (const [part, delay] of [
-        ['eyebrow', 0],
-        ['summary', 120],
-      ]) {
-        const read = entrance[part];
-        assert.equal(read.name, 'motion-enter-shift', `${label} ${part}`);
-        assert.equal(read.delay, delay, `${label} ${part} delay`);
-        assert.equal(read.duration, 400, `${label} ${part} duration`);
-        assert.equal(read.start.opacity, '1', `${label} ${part} start`);
-        assert.ok(risen(read.start), `${label} ${part} rises`);
-        assert.deepEqual(read.end, rest, `${label} ${part} rest`);
-      }
-      // The title is the content's H1, inside the article: never animated.
-      assert.equal(entrance.title.name, 'none', `${label} title`);
-      assert.deepEqual(entrance.title.start, rest, `${label} title at rest`);
-      // The side card (index 3) only rises: its controls are at full
-      // opacity and usable from first paint.
-      assert.equal(entrance.card.name, 'motion-enter-shift', label);
-      assert.equal(entrance.card.delay, 180, `${label} card delay`);
-      assert.equal(entrance.card.start.opacity, '1', `${label} card opacity`);
-      assert.ok(risen(entrance.card.start), `${label} card rises`);
-      assert.deepEqual(entrance.card.end, rest, `${label} card rest`);
-      for (const part of ['eyebrow', 'summary', 'card'])
-        assert.ok(
-          Math.round(entrance[part].endTime) <= 580,
-          `${label} ${part} ends: ${entrance[part].endTime}`,
-        );
-      assert.equal(entrance.bar, null, `${label} has no join bar`);
+      assertBandEntrance(await readEntrance(page), '/giveaway/rules 1440px', {
+        card: false,
+      });
+    } finally {
+      await context.close();
+    }
+  }
+  const fixture = await headedRulesFixture();
+  for (const [route, width, at] of [
+    ...archivedRoutes.map((route) => [route, 390, origin]),
+    // E4-09 item 38: the headed fixture article carries the card's rise.
+    [headedRoute, 1440, fixture.origin],
+    [headedRoute, 390, fixture.origin],
+  ]) {
+    const { context, page } = await openPage(route, {
+      width,
+      motion: true,
+      at,
+    });
+    try {
+      assertBandEntrance(await readEntrance(page), `${route} ${width}px`, {
+        card: true,
+      });
     } finally {
       await context.close();
     }
@@ -715,11 +823,45 @@ test('no element inside the article carries an animation or transition at any ti
 });
 
 test('contents links scroll smoothly to the heading anchors already in the content, and take the link motion on hover', async () => {
-  for (const [route, width] of [
-    ['/giveaway/rules', 1440],
-    ...archivedRoutes.map((route) => [route, 390]),
+  // E4-09 item 38: the shipped placeholder scrolls smoothly but has no
+  // heading anchors, so no contents links.
+  {
+    const { context, page } = await openPage('/giveaway/rules', {
+      width: 1440,
+      motion: true,
+    });
+    try {
+      await page.waitForLoadState('load');
+      assert.equal(
+        await page.evaluate(
+          () =>
+            globalThis.getComputedStyle(globalThis.document.documentElement)
+              .scrollBehavior,
+        ),
+        'smooth',
+        '/giveaway/rules 1440px',
+      );
+      assert.equal(
+        await page.locator('.document__contents a').count(),
+        0,
+        '/giveaway/rules 1440px has no contents links',
+      );
+    } finally {
+      await context.close();
+    }
+  }
+  const fixture = await headedRulesFixture();
+  for (const [route, width, at] of [
+    ...archivedRoutes.map((route) => [route, 390, origin]),
+    // E4-09 item 38: the headed fixture article carries the contents links.
+    [headedRoute, 1440, fixture.origin],
+    [headedRoute, 390, fixture.origin],
   ]) {
-    const { context, page } = await openPage(route, { width, motion: true });
+    const { context, page } = await openPage(route, {
+      width,
+      motion: true,
+      at,
+    });
     try {
       await page.waitForLoadState('load');
       const label = `${route} ${width}px`;

@@ -57,7 +57,6 @@ const protectedPages = new Set([
   '/verify',
   '/me',
   '/dsr',
-  '/giveaway/award',
   // E11.7-05: the partner application form.
   '/partners/apply',
 ]);
@@ -72,12 +71,8 @@ function expectedProtectedFormCount(url, sessionCookie) {
     return url.searchParams.has('token') ? 0 : 1;
   if (url.pathname === '/verify') return 0;
   if (url.pathname === '/me') return 0;
-  if (url.pathname === '/giveaway/award') {
-    return url.searchParams.has('award') &&
-      url.searchParams.get('award') !== 'invalid'
-      ? 1
-      : 0;
-  }
+  // E4-09 item 20: the winner's status page is read-only, with no form.
+  if (url.pathname === '/giveaway/award') return 0;
   return 0;
 }
 
@@ -668,8 +663,12 @@ async function crawl(
       query.get('t') !== 'invalid'
     ) {
       assert.ok(
-        html.includes('name="step" type="hidden" value="checks"'),
-        `${path} must render the provisional winner's own check form`,
+        html.includes('data-task-state="notified"'),
+        `${path} must render the seeded award's read-only status`,
+      );
+      assert.ok(
+        !html.includes('<form'),
+        `${path} must render no form (E4-09 item 20)`,
       );
     }
     const storage = await page.evaluate(() =>

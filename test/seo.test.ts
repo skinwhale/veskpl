@@ -359,6 +359,21 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
       join(root, 'public/fonts/schibsted-grotesk-latin-wght-normal.woff'),
       join(fixture, 'public/fonts/schibsted-grotesk-latin-wght-normal.woff'),
     );
+    // E4-09 item 39: only the placeholder version ships, so the fixture copy
+    // gets one more valid item-15 version to keep the two-version proof.
+    const fixtureVersion = 'VS-GW1-20270115-r1';
+    await writeFile(
+      join(fixture, 'src/content/giveaway-rules', `${fixtureVersion}.md`),
+      `---\nrulesVersion: ${fixtureVersion}\nportTarget: /giveaway/rules\n` +
+        `publishedOn: '2027-01-15'\nrevision: 1\n` +
+        `title: Velskins Giveaway 1 rules\n` +
+        `description: The rules for Velskins Giveaway 1.\n` +
+        `versionLabel: 'Rules version:'\n` +
+        `earlierVersionsNote: Earlier versions stay available at their own permanent addresses.\n` +
+        `prizeCount: 5\nprizeValueUsd: 300\nplaceholder: false\n` +
+        `entriesFrom: '2027-01-15T00:00:00.000Z'\n` +
+        `sha256: '${'ab'.repeat(32)}'\n---\n\nFixture rules.\n`,
+    );
     const { pages } = await collectSeoPages(fixture);
     await generateOpenGraphImages(fixture);
 

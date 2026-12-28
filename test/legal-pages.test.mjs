@@ -200,7 +200,7 @@ const relatedPolicyFields = {
   },
 
   giveaway_award: {
-    "A provisional winner's country of residence": [
+    'Giveaway entries': [
       'id',
       'draw_id',
       'prize_slot',
@@ -214,10 +214,11 @@ const relatedPolicyFields = {
       'delivered_at',
       'created_at',
       'updated_at',
+      'hold_until',
     ],
   },
   giveaway_award_candidate: {
-    "A provisional winner's country of residence": [
+    'Giveaway entries': [
       'draw_id',
       'selection_position',
       'award_id',
@@ -225,6 +226,7 @@ const relatedPolicyFields = {
       'outcome',
       'reason',
       'checked_at',
+      'replaced_by',
     ],
   },
   fraud_flag: {
