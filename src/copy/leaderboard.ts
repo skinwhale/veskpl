@@ -45,7 +45,7 @@ export const leaderboardPanelCopy = {
     heading: 'What counts',
     lines: [
       'Only referrals who verified their email address count.',
-      'Counts are exact, and each person is shown by their Steam profile name, or by an anonymous handle when we do not have one.',
+      'Counts are exact. Each person shows as their Steam profile name, or an anonymous handle when none is stored.',
     ],
   },
   cta: {
