@@ -194,9 +194,6 @@ async function measure(f: Fixture, referrerId: string) {
   const snapshotEntry = snapshot.entries.find(
     (candidate) => candidate.displayHandle === displayHandle(referrerId),
   );
-  const prize = (await ranking.prizeCandidates(1_000)).find(
-    (candidate) => candidate.subscriberId === referrerId,
-  );
   const exportSnapshot = await openAdminExportSnapshot(f.app);
   let exportCount: number | undefined;
   try {
@@ -231,7 +228,6 @@ async function measure(f: Fixture, referrerId: string) {
       score: snapshotEntry.confirmedReferrals,
       rank: snapshotEntry.rank,
     },
-    prizeEntries: prize?.entries,
     exportCount,
     ledger,
     entitlements,
@@ -258,14 +254,12 @@ test('a void removes one referral from every count, and an un-void restores each
       counter: before.counter,
       leaderboard: before.leaderboard,
       snapshot: before.snapshot,
-      prizeEntries: before.prizeEntries,
       repairCorrections: before.repairCorrections,
     },
     {
       counter: 3,
       leaderboard: { score: 3, rank: 1 },
       snapshot: { score: 3, rank: 1 },
-      prizeEntries: 4,
 
       repairCorrections: 0,
     },
@@ -287,7 +281,6 @@ test('a void removes one referral from every count, and an un-void restores each
     ownRank: 2,
     leaderboard: { score: 2, rank: 2 },
     snapshot: { score: 2, rank: 2 },
-    prizeEntries: 3,
     exportCount: 2,
     ledger: before.ledger - 1,
 

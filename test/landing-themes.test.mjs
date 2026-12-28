@@ -274,6 +274,38 @@ test('rendered landing, leaderboard and document headings use display tracking',
   try {
     const page = await context.newPage();
     await stubTurnstileScript(page);
+    // E4-12 named rewrite (founder-authorised 2026-12-28, D-243): the
+    // leaderboard is off by default, so /leaderboard is rendered once with
+    // leaderboard.public on, and the island's poll is aborted so it keeps both
+    // panels through its unavailable state. Every other request goes to the
+    // file's server through the fetch-and-fulfil route below (D-244): in the
+    // containerised Firefox, a fulfilled document loads no subresource the
+    // test does not also fulfil. The two specific routes are registered after
+    // it, so they take precedence.
+    await page.route(`${browserOrigin}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const response = await globalThis.fetch(
+        `${hostOrigin}${url.pathname}${url.search}`,
+      );
+      return route.fulfill({
+        status: response.status,
+        contentType: response.headers.get('content-type') ?? undefined,
+        body: Buffer.from(await response.arrayBuffer()),
+      });
+    });
+    const leaderboardPage = await renderLanding({
+      flags: [{ key: 'leaderboard.public', enabled: true }],
+      paths: ['/leaderboard'],
+    });
+    await page.route(`${browserOrigin}/leaderboard`, (route) =>
+      route.fulfill({
+        body: leaderboardPage.body,
+        contentType: 'text/html; charset=utf-8',
+      }),
+    );
+    await page.route(`${browserOrigin}/api/leaderboard**`, (route) =>
+      route.abort(),
+    );
     for (const [path, selector] of [
       ['/', '#landing-title'],
       ['/leaderboard', '.leaderboard-panel h2'],

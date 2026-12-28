@@ -1,13 +1,29 @@
 import { createHash } from 'node:crypto';
 
 import type { RankingIntegrityService } from '../referral/ranking.ts';
+import {
+  getCampaignSettings,
+  type CampaignSettings,
+} from '../settings/index.ts';
 
-export const leaderboardSnapshotSize = 10;
-export const leaderboardRefreshIntervalMilliseconds = 5 * 60 * 1_000;
+/** `leaderboard.publicRows` and `leaderboard.snapshotMinutes` (D-241 Q6). */
+export type LeaderboardSettings = CampaignSettings['leaderboard'];
+
+export function loadedLeaderboardSettings(): LeaderboardSettings {
+  return getCampaignSettings().leaderboard;
+}
+
+export function leaderboardRefreshMilliseconds(
+  settings: LeaderboardSettings,
+): number {
+  return settings.snapshotMinutes * 60 * 1_000;
+}
 
 export interface LeaderboardSnapshotEntry {
   readonly confirmedReferrals: number;
   readonly displayHandle: string;
+  /** The stored Steam profile name; absent when none is stored or shown. */
+  readonly publicName?: string;
   readonly rank: number;
 }
 
@@ -23,6 +39,15 @@ export interface LeaderboardSnapshotClock {
 export interface LeaderboardSnapshotCache {
   read(): LeaderboardSnapshot | null;
   refresh(): Promise<LeaderboardSnapshot>;
+}
+
+export interface LeaderboardSnapshotOptions {
+  readonly settings?: LeaderboardSettings;
+  /**
+   * Whether this refresh may store Steam names (`leaderboardShowsNames`,
+   * P-045). Without it no name is stored.
+   */
+  readonly showNames?: () => Promise<boolean>;
 }
 
 const systemClock: LeaderboardSnapshotClock = { now: () => new Date() };
@@ -42,24 +67,31 @@ function displayHandle(subscriberId: string): string {
 export function createLeaderboardSnapshotCache(
   ranking: Pick<RankingIntegrityService, 'leaderboardCandidates'>,
   clock: LeaderboardSnapshotClock = systemClock,
+  options: LeaderboardSnapshotOptions = {},
 ): LeaderboardSnapshotCache {
   let snapshot: LeaderboardSnapshot | null = null;
 
   return {
     read: () => snapshot,
     async refresh() {
+      const settings = options.settings ?? loadedLeaderboardSettings();
+      const showNames = (await options.showNames?.()) ?? false;
       const candidates = await ranking.leaderboardCandidates(
-        leaderboardSnapshotSize,
+        settings.publicRows,
       );
       const next = Object.freeze({
         asOf: clock.now().toISOString(),
         entries: Object.freeze(
-          candidates.map(({ confirmedReferrals, rank, subscriberId }) =>
-            Object.freeze({
-              confirmedReferrals,
-              displayHandle: displayHandle(subscriberId),
-              rank,
-            }),
+          candidates.map(
+            ({ confirmedReferrals, rank, steamPersona, subscriberId }) =>
+              Object.freeze({
+                confirmedReferrals,
+                displayHandle: displayHandle(subscriberId),
+                ...(showNames && typeof steamPersona === 'string'
+                  ? { publicName: steamPersona }
+                  : {}),
+                rank,
+              }),
           ),
         ),
       });
@@ -78,6 +110,7 @@ export interface LeaderboardSnapshotSchedulerDependencies {
     callback: () => void,
     milliseconds: number,
   ) => ScheduledRefresh;
+  readonly settings?: LeaderboardSettings;
 }
 
 interface ScheduledRefresh {
@@ -104,7 +137,12 @@ export function startLeaderboardSnapshotScheduler(
   };
 
   refresh();
-  const timer = schedule(refresh, leaderboardRefreshIntervalMilliseconds);
+  const timer = schedule(
+    refresh,
+    leaderboardRefreshMilliseconds(
+      dependencies.settings ?? loadedLeaderboardSettings(),
+    ),
+  );
   timer.unref?.();
 
   return { stop: () => timer.clear() };

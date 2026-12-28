@@ -61,7 +61,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | ID | Item | Class | Velskins rule | Source | Tickets |
 |---|---|---|---|---|---|
 | CI-040 | Public leaderboard (`/leaderboard`, `Leaderboard` island, snapshot, `leaderboard.public`) | CHANGE | Per PL-OQ-07 and OQ-19 | [BG §7.4], [note], [mock-up 08] | E4-12, E5-09 |
-| CI-041 | Partner leaderboard snapshot and rank | CHANGE | Merged into the one referral leaderboard | [OQ PL-OQ-07] | E4-12 |
+| CI-041 | Partner leaderboard snapshot and rank | CHANGE | One public leaderboard, the member ranking, which ranks each partner once through its linked verified Steam member. The partner snapshot and rank stay, unpublished, for the partner dashboard and the partner digest | [OQ PL-OQ-07] | E4-12 |
 | CI-042 | Giveaway 2 announcement and meter | NEW | Now the referral competition's draw for 2nd to 10th place (PL-OQ-08, 2026-12-20); announced pre-launch; the meter runs on the marketplace after launch | [BP §8.4], [mock-up 07], [note] | E4-12, E5-08 |
 | CI-043 | Referral competition prize ladder | NEW | Per PL-OQ-08, OQ-06 | [BP §8.4], [note], [mock-up 08] | E4-12, E5-09 |
 | CI-044 | Top-twenty review before awards | KEEP | Applies to Giveaway 1 winners | [BP §8.4] | E4-09 |
@@ -233,7 +233,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-173 | `referral_edge` | CHANGE | Referred SteamID64 unique | [TD §15] | E4-05 |
 | CI-174 | `milestone_award`, `referral_coupon`, `retained_partner_entitlement` | REMOVE | Migration 0080 drops all three tables. | [BP §8.4] | E2-03 |
 | CI-175 | `partner`, `partner_form_intake` | CHANGE | Kinds, Steam link, fields per PL-OQ-17 | [main: specs §1] | E2-04, E4-06 |
-| CI-176 | `partner_leaderboard_snapshot`, `partner_leaderboard_rank`, `leaderboard_snapshot`, `leaderboard_served_snapshot` | CHANGE | One referral leaderboard | [OQ PL-OQ-07] | E4-12 |
+| CI-176 | `partner_leaderboard_snapshot`, `partner_leaderboard_rank`, `leaderboard_snapshot`, `leaderboard_served_snapshot` | CHANGE | One public leaderboard: `leaderboard_snapshot` holds the member ranking, which ranks partners through their linked members, and stores the Steam name beside the handle. The partner tables stay for the dashboard and the digest | [OQ PL-OQ-07] | E4-12 |
 | CI-177 | `survey_response`, dropped by `0082-remove-survey.sql` with its first-answer trigger and function | REMOVE | — | — | E2-06 |
 | CI-178 | `giveaway_entry`, `giveaway_draw`, `giveaway_award`, `top_twenty_review*` | CHANGE | Entry kinds per BP | [BP §8.4] | E4-07, E4-08, E4-09 |
 | CI-179 | `fraud_flag`, `domain_allow` | KEEP | — | — | E8-02 |

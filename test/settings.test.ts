@@ -45,17 +45,11 @@ const defaults = {
       },
       prizeHoldDays: 37,
     },
-    giveaway2: {
-      prizeName: null,
-      prizeValueMinor: null,
-      currency: null,
-      entryUnitMinor: null,
-      imagePath: null,
-    },
     competition: {
       topN: 10,
       poolMinor: null,
       currency: null,
+      entryUnitMinor: null,
       prizes: [],
       prizeHoldDays: 37,
     },
@@ -133,6 +127,9 @@ function documentedDefaults(registry: string): Map<string, unknown> {
         }
       } else if (type === 'minor[]') {
         entries.set(key, literal.split(', '));
+      } else if (type.startsWith('list of ')) {
+        // A filled list is a JSON literal; a table cell escapes its pipes.
+        entries.set(key, JSON.parse(literal.replaceAll('\\|', '|')));
       } else if (type === 'integer' || type.startsWith('bps')) {
         assert.match(literal, /^\d+$/u, row);
         entries.set(key, Number(literal));
@@ -185,7 +182,36 @@ test('campaign.json ships every registered key with its documented default', asy
   assert.equal(parsed.launch.at, null);
   assert.equal(parsed.campaign.giveaway1.prizeValueMinor, null);
   assert.equal(parsed.social.discord, null);
-  assert.deepEqual(parsed.campaign.competition.prizes, []);
+  assert.deepEqual(parsed.campaign.competition.prizes, [
+    {
+      places: { from: 1, to: 1 },
+      label: 'AWP | Dragon Lore (Factory New)',
+      valueMinor: 1_000_000n,
+      kind: 'item',
+      award: 'ranked',
+    },
+    {
+      places: { from: 2, to: 2 },
+      label: 'An item',
+      valueMinor: 500_000n,
+      kind: 'item',
+      award: 'drawn',
+    },
+    {
+      places: { from: 3, to: 3 },
+      label: 'An item',
+      valueMinor: 250_000n,
+      kind: 'item',
+      award: 'drawn',
+    },
+    {
+      places: { from: 4, to: 10 },
+      label: 'On-site balance',
+      valueMinor: 30_000n,
+      kind: 'balance',
+      award: 'drawn',
+    },
+  ]);
   assert.equal(parsed.comparison.defaultPriceMinor, 10_000n);
   assert.deepEqual(parsed.comparison.pricePresetsMinor, [
     10_000n,
@@ -229,28 +255,24 @@ test('the boot module accepts both defaults and a filled configuration', async (
         imagePath: 'public/images/items/field-tested.webp',
         drawAt: '2027-07-20T14:30:00.125Z',
       },
-      giveaway2: {
-        prizeName: 'Factory New Skin',
-        prizeValueMinor: '340000',
-        currency: 'EUR',
-        entryUnitMinor: '2500',
-        imagePath: 'public/images/items/factory-new.webp',
-      },
       competition: {
         ...defaults.campaign.competition,
         poolMinor: '800000',
         currency: 'EUR',
+        entryUnitMinor: '2500',
         prizes: [
           {
             places: { from: 1, to: 1 },
             label: 'First place item',
             kind: 'item',
+            award: 'ranked',
             imagePath: 'public/images/items/first.webp',
           },
           {
             places: { from: 2, to: 10 },
             label: 'Account balance',
             kind: 'balance',
+            award: 'drawn',
             valueMinor: '65000',
           },
         ],
@@ -264,8 +286,6 @@ test('the boot module accepts both defaults and a filled configuration', async (
     parsed.campaign.giveaway1.prizeValueMinor,
     9_007_199_254_740_993n,
   );
-  assert.equal(parsed.campaign.giveaway2.prizeValueMinor, 340_000n);
-  assert.equal(parsed.campaign.giveaway2.entryUnitMinor, 2_500n);
   assert.equal(parsed.campaign.competition.poolMinor, 800_000n);
   assert.equal(parsed.campaign.competition.prizes[1].valueMinor, 65_000n);
   assert.equal(parsed.launch.at, settings.launch.at);
@@ -334,9 +354,9 @@ test('duplicate campaign properties abort boot with redacted setting paths', asy
       raw: JSON.stringify(defaults).replace(
         '"prizes":[]',
         `"prizes":[
-          {"places":{"from":1,"to":1},"kind":"item",
+          {"places":{"from":1,"to":1},"kind":"item","award":"ranked",
            "label":${JSON.stringify('First prize ["label": "display text"]')}},
-          {"places":{"from":2,"to":2},"kind":"item",
+          {"places":{"from":2,"to":2},"kind":"item","award":"drawn",
            "label":${JSON.stringify(credential)},"l\\u0061bel":"Second prize"}
         ]`,
       ),
@@ -378,7 +398,12 @@ test('boot rejects each credential format with a redacted setting diagnostic', a
           competition: {
             ...defaults.campaign.competition,
             prizes: [
-              { places: { from: 1, to: 1 }, kind: 'item', label: value },
+              {
+                places: { from: 1, to: 1 },
+                kind: 'item',
+                award: 'ranked',
+                label: value,
+              },
             ],
           },
         },
@@ -548,6 +573,7 @@ test('competition places must be strict positive ranges in ascending non-overlap
             places,
             label: 'Prize',
             kind: 'item',
+            award: 'ranked',
           })),
         },
       },

@@ -68,7 +68,7 @@
 | 46 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | done | auto |
 | 47 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | todo | manual |
 | 48 | E4-09 | Giveaway 1 rules, draw and winner | Epic E4 — Content and flows | todo | auto |
-| 49 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | todo | auto |
+| 49 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | done | auto |
 | 50 | E5-03 | Trust strip | Epic E5 — Front-end redesign, page by page | done | auto |
 | 51 | E5-04 | How joining works | Epic E5 — Front-end redesign, page by page | done | auto |
 | 52 | E5-05 | Built for traders who sell | Epic E5 — Front-end redesign, page by page | done | auto |

@@ -8,7 +8,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import pg from 'pg';
-import { leaderboardRefreshIntervalMilliseconds } from '../../src/server/leaderboard/snapshot.ts';
+import {
+  leaderboardRefreshMilliseconds,
+  loadedLeaderboardSettings,
+} from '../../src/server/leaderboard/snapshot.ts';
 
 const exec = promisify(execFile);
 const project = `velskins-prelaunch-e1102-${process.pid}`;
@@ -283,6 +286,9 @@ try {
   });
   await connectDatabase();
   await oneShot('email-step-on');
+  // E4-12 (D-242 Q3): leaderboard.public is off by default; the drills that
+  // read the leaderboard need it on.
+  await oneShot('flag', ['on']);
 
   await time('drill1_postgres_mid_signup', async () => {
     const member = await signupMember();
@@ -485,17 +491,18 @@ try {
       'the worker snapshot to serve',
       60_000,
     );
+    // The worker's refresh interval, from the loaded leaderboard.snapshotMinutes.
+    const refreshIntervalMs = leaderboardRefreshMilliseconds(
+      loadedLeaderboardSettings(),
+    );
     await compose('stop', 'maintenance');
     const stoppedAt = startedAt();
     assert.equal((await maintenanceContainer()).running, false);
     await new Promise((resolve) =>
-      globalThis.setTimeout(
-        resolve,
-        leaderboardRefreshIntervalMilliseconds + 1_000,
-      ),
+      globalThis.setTimeout(resolve, refreshIntervalMs + 1_000),
     );
     const stoppedForMs = Math.round(startedAt() - stoppedAt);
-    assert.ok(stoppedForMs > leaderboardRefreshIntervalMilliseconds);
+    assert.ok(stoppedForMs > refreshIntervalMs);
     assert.equal((await maintenanceContainer()).running, false);
     const latest = (
       await sql(

@@ -226,17 +226,17 @@ test('set invalidates the local cache immediately and records the supplied actor
   const audit = createAuditRecorder();
   const service = createTestFlagService(repository, audit);
 
-  assert.equal(await service.isEnabled('leaderboard.public'), true);
+  assert.equal(await service.isEnabled('auth.steam'), true);
   assert.equal(repository.readCount, 1);
-  await service.set('leaderboard.public', false, 'operator-1');
-  assert.equal(await service.isEnabled('leaderboard.public'), false);
+  await service.set('auth.steam', false, 'operator-1');
+  assert.equal(await service.isEnabled('auth.steam'), false);
   assert.equal(repository.readCount, 2);
   assert.deepEqual(audit.entries, [
     {
       action: 'flag.changed',
       actor: 'operator-1',
       detail: { enabled: false },
-      subjectId: 'leaderboard.public',
+      subjectId: 'auth.steam',
       subjectType: 'campaign_flag',
     },
   ]);
@@ -256,14 +256,14 @@ test('another service observes a change no later than the documented five second
     clock,
   );
 
-  assert.equal(await secondService.isEnabled('leaderboard.public'), true);
-  await firstService.set('leaderboard.public', false, 'operator-1');
-  assert.equal(await firstService.isEnabled('leaderboard.public'), false);
+  assert.equal(await secondService.isEnabled('auth.steam'), true);
+  await firstService.set('auth.steam', false, 'operator-1');
+  assert.equal(await firstService.isEnabled('auth.steam'), false);
 
   clock.advance(4_999);
-  assert.equal(await secondService.isEnabled('leaderboard.public'), true);
+  assert.equal(await secondService.isEnabled('auth.steam'), true);
   clock.advance(1);
-  assert.equal(await secondService.isEnabled('leaderboard.public'), false);
+  assert.equal(await secondService.isEnabled('auth.steam'), false);
 });
 
 test('set rejects a missing actor before writing a flag or audit row', async () => {

@@ -43,6 +43,8 @@ const prizes = z
       valueMinor: minor.nullish(),
       imagePath: itemPath.nullish(),
       kind: z.enum(['item', 'balance']),
+      // PL-OQ-08: 1st place is ranked, 2nd to 10th are drawn.
+      award: z.enum(['ranked', 'drawn']),
     }),
   )
   .superRefine((rows, context) => {
@@ -121,23 +123,21 @@ export const campaignSettingsSchema = z.strictObject({
       }),
       prizeHoldDays: positiveInteger,
     }),
-    giveaway2: z.strictObject({
-      prizeName: text.nullable(),
-      prizeValueMinor: minor.nullable(),
-      currency: currency.nullable(),
-      entryUnitMinor: minor.nullable(),
-      imagePath: itemPath.nullable(),
-    }),
+    // Giveaway 2 is the competition's draw (PL-OQ-08): its settings are
+    // the competition's, and campaign.giveaway2 is gone (E4-12).
     competition: z.strictObject({
       topN: positiveInteger,
       poolMinor: minor.nullable(),
       currency: currency.nullable(),
+      // Net fee revenue per entry in the 2nd-to-10th place draw.
+      entryUnitMinor: minor.nullable(),
       prizes,
       prizeHoldDays: positiveInteger,
     }),
   }),
   leaderboard: z.strictObject({
-    publicRows: positiveInteger,
+    // leaderboard_snapshot holds at most 10 rows (valid_leaderboard_entries).
+    publicRows: positiveInteger.max(10),
     snapshotMinutes: positiveInteger,
   }),
   partners: z.strictObject({

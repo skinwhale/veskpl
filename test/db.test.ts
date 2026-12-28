@@ -212,6 +212,7 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       '0089-steam-profile.sql',
       '0090-remove-age-mechanics.sql',
       '0091-partner-steam-link.sql',
+      '0092-leaderboard-public-name.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -496,6 +497,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0089-steam-profile.sql',
       '0090-remove-age-mechanics.sql',
       '0091-partner-steam-link.sql',
+      '0092-leaderboard-public-name.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -592,6 +594,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0089-steam-profile.sql',
         '0090-remove-age-mechanics.sql',
         '0091-partner-steam-link.sql',
+        '0092-leaderboard-public-name.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -750,7 +753,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 91);
+        assert.equal(appliedCount, 92);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -845,6 +848,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0089-steam-profile.sql',
             '0090-remove-age-mechanics.sql',
             '0091-partner-steam-link.sql',
+            '0092-leaderboard-public-name.sql',
           ],
         );
       } finally {

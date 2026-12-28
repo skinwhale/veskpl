@@ -1,7 +1,9 @@
 export const campaignFlagRegistry = Object.freeze({
   'signup.enabled': false,
   'referral.enabled': false,
-  'leaderboard.public': true,
+  // E4-12: the public leaderboard. Off until the founder turns it on; off,
+  // /leaderboard shows the paused card and /api/leaderboard answers 503.
+  'leaderboard.public': false,
   'giveaway.open': false,
   'member.dashboard': false,
   'email.broadcast': false,

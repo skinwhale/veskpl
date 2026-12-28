@@ -19,6 +19,7 @@ const responseFields = new Set([
   'entries',
   'confirmed_referrals',
   'display_handle',
+  'public_name',
   'rank',
 ]);
 const delegatedDsrRoutes = new Set(['dsr/delete.ts', 'dsr/export.ts']);
