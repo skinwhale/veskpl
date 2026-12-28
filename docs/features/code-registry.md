@@ -6,7 +6,7 @@ This transitional table records the defaults currently declared in code. The [fe
 | Flag | Default | Feature | Notes |
 |---|---|---|---|
 | `signup.enabled` | off | `signup.md` | The kill switch. Off yields an honest paused message, never a broken form |
-| `referral.enabled` | **off** | `referral.md` | Off stops new attribution; existing edges are untouched. Off, the landing signs no capture and shows no typed code, Steam sign-in carries no referral, the callback writes no edge and the Verified state shows no link (E4-05) |
+| `referral.enabled` | **off** | `referral.md` | Off stops new attribution; existing edges are untouched. Off, the landing signs no capture and shows no typed code, Steam sign-in carries no referral, the callback writes no edge and the Verified state shows no link (E4-05). Off, the landing's `#referrals` section shows its heading, subline and referral draw card but no referral-link card, and `/me` shows no link; no `CopyLink` island renders (E5-08) |
 | `leaderboard.public` | **off** | `leaderboard.md` | Off until the founder turns it on (E4-12, as the [feature registry](README.md) registers it). Off, `/leaderboard` shows the paused card, the landing shows no leaderboard link and `GET /api/leaderboard` answers `unavailable`. **Off during a credibility incident** |
 | `giveaway.open` | **off** | `giveaway.md` | **Stays off until the global rules page is published (ADR-026) and Resend's tier is upgraded** (Brevo's tier no longer gates it, founder 2026-12-12) |
 | `member.dashboard` | **off** | `member-status.md` | Off, `/me` shows the member page unavailable and reads no member data, and `POST /api/me/marketing` and `POST /api/me/leave` answer `unavailable` and write nothing (E5-14). It stays off until the founder turns it on |

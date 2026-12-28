@@ -1,7 +1,10 @@
 import type { RulesRevision } from '../server/giveaway/rules.ts';
 
+import { joinCopy } from './join.ts';
 import { layoutCopy } from './layout.ts';
+import { memberStatusCopy } from './member-status.ts';
 import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from './security.ts';
+import { verificationCopy } from './verification.ts';
 
 export const landingCopy = {
   meta: {
@@ -232,6 +235,43 @@ export const landingCopy = {
         body: `${STEAM_API_KEY_WARNING} No gambling sponsors, partners or features.`,
       },
     },
+  },
+  // design spec §4.8 (mock-up 07, E5-08): the member's referral link. No
+  // commission wording: only approved partners earn commission (OQ-14,
+  // answered 2026-12-27).
+  referrals: {
+    heading: 'Referral program and Giveaway 2', // design spec §4.8
+    // design spec §4.8; BP §8.4, PL-OQ-12 d, OQ-17
+    subline: 'Referrals made now stay attributed after launch.',
+    title: 'Your personal referral link', // design spec §4.8
+    linkLabel: joinCopy.referralLink,
+    signedOut: 'Sign in with Steam to get your link', // design spec §4.8
+    notVerified: 'Verify your e-mail to get your link', // design spec §4.8
+    signIn: layoutCopy.signInLabel, // design spec §4.8 ("the Steam button")
+    code: 'Your code', // design spec §4.8 (the verified state shows the code)
+    completed: memberStatusCopy.completedReferrals, // design spec §4.8, §5
+    // design spec §4.8; BP §8.4, PL-OQ-12 b and d (neutral outline chip)
+    attributed: 'Attributed after launch',
+  },
+  // design spec §4.8: BP §8.4's Giveaway 2 is the referral competition's draw
+  // for the drawn places (PL-OQ-08, answered 2026-12-20). The item and the
+  // entry unit come from `campaign.competition`.
+  giveaway2: {
+    title: 'The referral draw', // design spec §4.8
+    // design spec §4.8; BP §8.4, PL-OQ-12 g (net fee revenue), OQ-15 (USD)
+    entry: (unit: string) =>
+      `Every ${unit} of net fee revenue your referred users generate = 1 entry.`,
+    // design spec §4.8; PL-OQ-08 (the places the prizes setting draws)
+    drawn: (from: string, to: string) =>
+      `${from} to ${to} place are drawn at random.`,
+    // design spec §4.8; TD §15 (meters are computed on the main platform)
+    meter: 'The meter starts at launch.',
+  },
+  // design spec §6: the CopyLink island, one wording with /verify's button.
+  copyLink: {
+    copy: verificationCopy.referral.copy,
+    copied: verificationCopy.referral.copied,
+    failed: verificationCopy.referral.copyFailed,
   },
   // design spec §4.10 (mock-up 09, E5-10): the partner program's two cards.
   partners: {

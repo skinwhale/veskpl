@@ -442,8 +442,23 @@ test(
         sessions.bravo.csrf,
       ])
         assert.ok(!alpha.includes(other), other);
-      // The link is a selectable field with no copy button or script.
-      assert.doesNotMatch(alpha, /data-copy-referral|navigator\.clipboard/u);
+      // E5-08 named rewrite (founder-authorised 2026-12-28): the CopyLink
+      // island wraps the read-only, labelled, selectable field, which stays
+      // its fallback without JavaScript.
+      const copyLink =
+        /<velskins-copy-link\b[^>]*>([\s\S]*?)<\/velskins-copy-link>/u.exec(
+          alpha,
+        )?.[1];
+      assert.ok(copyLink, 'the CopyLink island renders on /me');
+      assert.match(copyLink, /<label\b[^>]*for="me-referral-link"/u);
+      const field = /<input\b[^>]*id="me-referral-link"[^>]*>/u.exec(
+        copyLink,
+      )?.[0];
+      assert.ok(field, 'the island wraps the referral field');
+      assert.match(field, /\sreadonly\b/u);
+      assert.doesNotMatch(field, /\sdisabled\b/u);
+      assert.match(field, /value="[^"]*ref=ALPHA2345678"/u);
+      assert.match(copyLink, /data-copy-link-action[^>]*\shidden\b/u);
       assert.match(alpha, /href="\/me\?leave=confirm"/u);
       assert.match(alpha, /href="\/dsr\?operation=export"/u);
       assert.match(alpha, /href="\/dsr\?operation=delete"/u);
@@ -760,6 +775,32 @@ test(
           null,
         );
         assert.equal(alphaAfter.status, 'unsubscribed');
+      },
+    );
+
+    // E5-08: CopyLink renders on /me only where the link renders.
+    await t.test(
+      'referral.enabled off: /me shows no referral link and no CopyLink island',
+      async () => {
+        await owner.query(
+          "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('referral.enabled', false, 'e5-08-test') ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled",
+        );
+        await delay(flagCacheTtlMilliseconds + 250);
+        const bravo = (await page('/me', sessions.bravo)).body;
+        assert.equal(stateOf(bravo), 'verified');
+        assert.match(bravo, /data-me-completed-referrals[^>]*>\s*2\s*</u);
+        // The island's stylesheet may ship with the page's CSS; its markup
+        // and its script do not.
+        assert.doesNotMatch(
+          bravo,
+          /<velskins-copy-link\b|data-copy-link|me-referral-link|BRAVX2345678/u,
+        );
+        for (const [, attributes, content] of bravo.matchAll(
+          /<script\b([^>]*)>([\s\S]*?)<\/script>/gu,
+        )) {
+          assert.doesNotMatch(attributes, /CopyLink\.astro/u);
+          assert.ok(!content.includes('velskins-copy-link'));
+        }
       },
     );
 

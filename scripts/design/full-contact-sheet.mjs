@@ -26,6 +26,7 @@ import { chromium } from 'playwright';
 
 import { signupCopy, signupFormCopy } from '../../src/copy/join.ts';
 import { documentPagesCopy } from '../../src/copy/document-pages.ts';
+import { landingCopy } from '../../src/copy/landing.ts';
 import { verificationCopy } from '../../src/copy/verification.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { createPool } from '../../src/server/db/pool.ts';
@@ -629,7 +630,8 @@ function memberEntries() {
           ? undefined
           : async (context) =>
               textOf(await context.get(path, context.meCookies[member])),
-      run: waitFor(`[data-me-state="${extra.state}"]`),
+      run: extra.run ?? waitFor(`[data-me-state="${extra.state}"]`),
+      ...(extra.init ? { init: extra.init } : {}),
       ...(extra.record ? { record: true } : {}),
     };
   };
@@ -641,6 +643,18 @@ function memberEntries() {
       state: 'verified',
       flags: { 'referral.enabled': true },
       record: true,
+    }),
+    // E5-08: the CopyLink island's failed state on /me, the clipboard
+    // denied even where the browser permits a write.
+    me('me-copy-failed', 'verified', {
+      state: 'verified',
+      flags: { 'referral.enabled': true },
+      init: [rejectingClipboard],
+      run: async (page) => {
+        await page.locator('[data-me-state="verified"]').waitFor();
+        await page.locator('[data-copy-link-button]').click();
+        await page.getByText(landingCopy.copyLink.failed).waitFor();
+      },
     }),
     me('me-verified-referrals-off', 'verified', {
       state: 'verified',

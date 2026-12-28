@@ -119,12 +119,15 @@ async function fetchLanding(port, path, sessionCookie) {
 // path is returned unwrapped so the common case reads as before.
 // `memberStatus` ('pending' or 'verified') signs in a member who has sent, or
 // sent and confirmed, an e-mail address (E5-04: one page per join state).
+// `referral` ({ code, completed }) gives a verified member a referral code and
+// that many completed referrals: verified friends on confirmed edges (E5-08).
 export async function renderLanding({
   flags = [],
   paths = ['/'],
   root,
   memberStatus,
   signedIn = memberStatus !== undefined,
+  referral,
 } = {}) {
   const fixture = await createDatabaseFixture();
   let app;
@@ -161,6 +164,32 @@ export async function renderLanding({
               WHERE steam_id64 = $1`,
             values: [steamId64],
           });
+        }
+        if (memberStatus === 'verified' && referral !== undefined) {
+          await database.execute({
+            text: 'UPDATE subscriber SET referral_code = $2 WHERE steam_id64 = $1',
+            values: [steamId64, referral.code],
+          });
+          for (let index = 0; index < referral.completed; index += 1) {
+            const friend = randomUUID();
+            await database.execute({
+              text: `INSERT INTO subscriber (id, steam_id64, status, email,
+                  email_normalised, email_domain, verified_at)
+                VALUES ($1, $2, 'verified', $3, $3, 'example.test', now())`,
+              values: [
+                friend,
+                `7656119800040300${index}`,
+                `landing-friend-${index}@example.test`,
+              ],
+            });
+            await database.execute({
+              text: `INSERT INTO referral_edge (id, referrer_id, referred_id,
+                  state, created_at, confirmed_at, signup_confirmed_count)
+                SELECT $1, id, $2, 'confirmed', now(), now(), 0
+                FROM subscriber WHERE steam_id64 = $3`,
+              values: [randomUUID(), friend, steamId64],
+            });
+          }
         }
         const { token } = await createMemberSessionService(
           database,

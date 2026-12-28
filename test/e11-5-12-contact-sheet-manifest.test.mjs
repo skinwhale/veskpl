@@ -32,7 +32,8 @@ const labelsOf = (kind) =>
   manifest.filter((entry) => entry.kind === kind).map((entry) => entry.label);
 
 test('clipboard failure captures deny a write even where the browser permits it', async () => {
-  for (const label of ['verify-success-copy-failed']) {
+  // E5-08: /me's copy failure is captured again with the CopyLink island.
+  for (const label of ['verify-success-copy-failed', 'me-copy-failed']) {
     const entry = manifest.find((candidate) => candidate.label === label);
     assert.ok(entry, label);
     const navigator = { clipboard: { writeText: async () => undefined } };
@@ -212,6 +213,8 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'me-signed-in-no-email',
     'me-email-pending',
     'me-verified',
+    // E5-08: restored with the CopyLink island on /me.
+    'me-copy-failed',
     'me-verified-referrals-off',
     'me-marketing-saved',
     'me-marketing-error',

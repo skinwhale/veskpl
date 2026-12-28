@@ -423,8 +423,10 @@ test('on a referral landing the hero’s field equals the header’s and the joi
   assert.deepEqual(referralFields(hero), [heroField]);
   assert.deepEqual(referralFields(header), [heroField, heroField]);
   assert.deepEqual(referralFields(joinBlock), [heroField]);
-  // Five forms in all, one value, signing this request's own referral.
-  assert.equal(referralFields(body).length, 5);
+  // Six forms in all, one value, signing this request's own referral: the
+  // header's two, the hero's, the join block's two and the referral card's
+  // signed-out Steam form (E5-08, named rewrite D-247).
+  assert.equal(referralFields(body).length, 6);
   assert.equal(new Set(referralFields(body)).size, 1);
   assert.deepEqual(
     createReferralCaptureService(

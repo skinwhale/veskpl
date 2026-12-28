@@ -11,7 +11,7 @@ Status: authoritative. Flags live in `src/server/flags/registry.ts` (copied mech
 | `signup.enabled` | off | The e-mail step (joining) | E4-02 |
 | `auth.steam` | on | Steam sign-in (off = sign-in paused with an honest message; the shell header hides its Sign in form on server-rendered pages, E5-01) | E4-01 |
 | `steam.profile` | off | Persona, avatar and limited-account checks | E4-03 |
-| `referral.enabled` | off | Referral capture, links and counts | E4-04, E4-05 |
+| `referral.enabled` | off | Referral capture, links and counts | E4-04, E4-05, E5-08 |
 | `member.dashboard` | off | `/me` | E5-14 |
 | `partners.enabled` | off | Partner application and dashboard | E4-06 |
 | `partners.digest` | off | Partner digest e-mail | E7-05 |

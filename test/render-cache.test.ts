@@ -189,13 +189,14 @@ test('a cached and an uncached render are identical apart from the signed field'
   assert.ok(first && second, 'both referral landings carry the field');
   // Every Steam form on the landing carries the same field, in a fresh render
   // and in a cached one: the header's two (the bar and the menu, E5-01 item 3),
-  // the hero's (E5-02 founder decision 2) and the join block's two, the one
-  // after the hero and the closing one.
+  // the hero's (E5-02 founder decision 2), the join block's two, the one
+  // after the hero and the closing one, and the referral card's signed-out
+  // Steam form (E5-08, named rewrite D-247).
   for (const { body } of [referred, referredAgain]) {
     const fields = [...body.matchAll(new RegExp(fieldPattern, 'gu'))].map(
       ([, field]) => field,
     );
-    assert.equal(fields.length, 5);
+    assert.equal(fields.length, 6);
     assert.equal(new Set(fields).size, 1);
   }
   const verifier = createReferralCaptureService(secret);

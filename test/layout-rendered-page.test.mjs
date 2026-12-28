@@ -65,9 +65,11 @@ const footerUrls = [
 ];
 const designWidths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
 // Design spec §4.1, the links whose targets exist (E5-01 item 4, E5-06 item 8;
-// E5-04 named rewrite, founder-authorised 2026-12-27).
+// E5-04 named rewrite, founder-authorised 2026-12-27; E5-08 named rewrite,
+// founder-authorised 2026-12-28: #referrals).
 const sectionLinks = [
   ['#how-joining', 'How it works'],
+  ['#referrals', 'Referrals'],
   ['/partners', 'Partners'],
   ['#comparison', 'Fees'],
   ['#faq', 'FAQ'],

@@ -9,6 +9,7 @@ import TradersSection from '../components/landing/traders.astro';
 import HowJoining from '../components/landing/how-joining.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
 import PartnersSection from '../components/landing/partners.astro';
+import ReferralsSection from '../components/landing/referrals.astro';
 import TradingSection from '../components/landing/trading.astro';
 import { landingCopy } from '../copy/landing.ts';
 import JoinBlock from '../islands/JoinBlock.astro';
@@ -102,10 +103,20 @@ const prefill =
   state === 'signed-out' && signupEnabled && referralEnabled
     ? referralPrefill(Astro.url.searchParams.get('ref'))
     : undefined;
-const ownReferralCode =
+const referralRepository =
   state === 'verified' && referralEnabled && member !== null
-    ? await createReferralRepository(getSessionDatabase()).findCode(member.id)
+    ? createReferralRepository(getSessionDatabase())
     : null;
+const ownReferralCode =
+  referralRepository === null || member === null
+    ? null
+    : await referralRepository.findCode(member.id);
+// E5-08: the referral card's count of completed referrals, the member's own,
+// read only for a verified member while referral.enabled is on.
+const completedReferrals =
+  referralRepository === null || member === null
+    ? null
+    : await referralRepository.countConfirmedEdges(member.id);
 const joinProps = {
   state,
   signedReferralCapture,
@@ -126,6 +137,16 @@ const keep = await getComparisonEngine().atPrice();
 // header's and the hero's carry it (E5-01, founder decisions 2026-12-25
 // items 3 and 9; E5-02 founder decision 2).
 const referralField = state === 'signed-out' ? signedReferralCapture : null;
+// E5-08: the referral section's props, the member's own code and count
+// shown only to that member (the ticket's Security line).
+const referralsProps = {
+  state,
+  referralEnabled,
+  steamSignIn: enabled('auth.steam'),
+  referralField,
+  referralCode: ownReferralCode,
+  completedReferrals,
+} as const;
 const freshLanding =
   Astro.url.searchParams.has('join') || hasComparisonQuery(Astro.url);
 if (!sessionBearing && !freshLanding) {
@@ -192,6 +213,14 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     <ComparisonSection />
 
     <GiveawaySection {giveaway} {referralEnabled} {leaderboardEnabled} />
+
+    {
+      /*
+        The referral program and Giveaway 2 (design spec §4.8, E5-08): always
+        on the page; its referral-link card only while referral.enabled is on.
+      */
+    }
+    <ReferralsSection {...referralsProps} />
 
     {partnersEnabled && <PartnersSection />}
 
