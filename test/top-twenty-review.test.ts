@@ -58,6 +58,10 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
   };
 }
 
+// E4-09 item 47: entrants are verified members with a unique 17-digit
+// SteamID64 string, so item 23's population holds them.
+let nextSteamId = 76561198000700000n;
+
 async function insertEntrant(
   database: DatabasePool,
   label: string,
@@ -65,14 +69,16 @@ async function insertEntrant(
 ): Promise<string> {
   const subscriberId = randomUUID();
   const email = `${label}@top-twenty.example`;
+  const steamId64 = String(nextSteamId++);
   await database.execute({
     text: `
       INSERT INTO subscriber (
-        id, email, email_normalised, email_domain, status
+        id, email, email_normalised, email_domain, status, steam_id64,
+        verified_at
       )
-      VALUES ($1, $2, $2, 'top-twenty.example', 'verified')
+      VALUES ($1, $2, $2, 'top-twenty.example', 'verified', $3, now())
     `,
-    values: [subscriberId, email],
+    values: [subscriberId, email, steamId64],
   });
   await seedGiveawayEntryRows(database, subscriberId, entries, {
     rulesVersion: 'review-v1',

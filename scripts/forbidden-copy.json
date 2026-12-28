@@ -164,6 +164,7 @@
     "src/copy/admin.ts",
     "src/copy/document-pages.ts",
     "src/copy/dsr.ts",
+    "src/copy/email.ts",
     "src/copy/error-pages.ts",
     "src/copy/giveaway-award.ts",
     "src/copy/giveaway-draw.ts",
