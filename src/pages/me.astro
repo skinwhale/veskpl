@@ -118,6 +118,7 @@ const steam = await steamDisplay(getSessionDatabase(), member, profileEnabled);
 // The states that show the e-mail status (signed in, pending, verified),
 // and never while confirming leave: exactly where `inboxStatus` is set.
 const steamLimited = member?.steam_limited === true && inboxStatus !== null;
+const canRecheckSteam = steamLimited && profileEnabled && session !== null;
 // The re-check's outcome, from its native 303 (decision 8).
 const steamOutcome = z
   .enum(['lifted', 'limited', 'failed', 'cooldown'])
@@ -339,7 +340,7 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                 <TextLink href={memberStatusCopy.steam.instructionsUrl} arrow>
                   {memberStatusCopy.steam.instructions}
                 </TextLink>
-                {profileEnabled && session !== null && (
+                {canRecheckSteam && (
                   <form
                     action="/api/me/steam-recheck"
                     method="post"
@@ -435,7 +436,7 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                   social={socialEnabled}
                   csrf={session.csrf}
                   {discordServerUrl}
-                  recheckHref="#me-steam-title"
+                  recheckHref={canRecheckSteam ? '#me-steam-title' : null}
                   memberPage
                 />
               </section>

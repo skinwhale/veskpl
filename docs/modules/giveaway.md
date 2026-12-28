@@ -56,6 +56,8 @@ Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 —
 
 The Giveaway 1 landing section uses the registered prize and draw settings. A value requires its currency. The entries card is shared with `/me`. With `giveaway.open` on, its ticks and count come from one read of the verified session member’s non-voided entries grouped by method. Social rows follow `giveaway.social_entries` and reuse the existing native entry forms. After the freeze, the rows are read-only. Once a proof is published, the card shows a nameless announcement and the public proof link. While entries are open or the draw is pending, signed-out landing responses bypass the origin render cache so the section can reflect the freeze and publication without a flag change. With `giveaway.open` off, the card shows the rules-publication notice.
 
+When `campaign.giveaway1.drawAt` is set, the landing subline shows its date and time in UTC. A limited member keeps the eligibility notice when the re-check is paused. The checklist links to the re-check only when `/me` exposes its form, which requires both `member.dashboard` and `steam.profile`.
+
 ## Not this module
 
 Giveaway 2 and the referral competition are announced here but run on the main platform after launch ([`campaigns.md`](campaigns.md)).

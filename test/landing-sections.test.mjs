@@ -1530,14 +1530,25 @@ test('E5-07: only a verified session receives its count and individual ticks on 
 });
 
 test('E5-07: a limited member sees disabled social actions and the re-check link', async () => {
-  const { body } = await renderInTurn({
-    flags: [giveawayOpen, socialOn],
+  const profileOn = { key: 'steam.profile', enabled: true };
+  const limitedMember = {
     memberStatus: 'verified',
     limited: true,
+    paths: ['/', '/me'],
+  };
+  const [landing, me] = await renderInTurn({
+    ...limitedMember,
+    flags: [giveawayOpen, socialOn, dashboardOn, profileOn],
   });
-  const section = giveawaySection(body);
+  const section = giveawaySection(landing.body);
   assert.ok(decode(section).includes(giveawayCopy.notEligible));
   assert.match(section, /href="\/me#me-steam-title"/u);
+  assert.match(me.body, /href="#me-steam-title"/u);
+  assert.match(me.body, /id="me-steam-title"/u);
+  assert.match(
+    me.body,
+    /<form\b[^>]*action="\/api\/me\/steam-recheck"[^>]*data-me-steam-recheck/u,
+  );
   for (const kind of ['x', 'discord']) {
     const action = new RegExp(
       `<button\\b[^>]*data-me-social-action="${kind}"[^>]*>`,
@@ -1546,6 +1557,27 @@ test('E5-07: a limited member sees disabled social actions and the re-check link
     assert.match(action, /\sdisabled(?:[\s>])/u);
   }
   assert.doesNotMatch(section, /commandfor=|<dialog/u);
+
+  for (const [paused, other] of [
+    [profileOn, dashboardOn],
+    [dashboardOn, profileOn],
+  ]) {
+    const [pausedLanding, pausedMe] = await renderInTurn({
+      ...limitedMember,
+      flags: [giveawayOpen, socialOn, other, { ...paused, enabled: false }],
+    });
+    const pausedSection = giveawaySection(pausedLanding.body);
+    assert.ok(decode(pausedSection).includes(giveawayCopy.notEligible));
+    assert.doesNotMatch(pausedSection, /data-entries-recheck/u, paused.key);
+    assert.doesNotMatch(
+      pausedMe.body,
+      /data-entries-recheck|data-me-steam-recheck/u,
+      paused.key,
+    );
+    if (paused === profileOn) {
+      assert.match(pausedMe.body, /data-entries-not-eligible/u);
+    }
+  }
 });
 
 async function giveawaySettingsRoot(t, prize, launchAt) {
@@ -1627,7 +1659,7 @@ test('E5-07: partial prize settings show only the configured prize facts', async
     {
       prizeName: 'Configured prize name',
       prizeValueMinor: '81234',
-      drawAt: '2027-07-01T00:00:00Z',
+      drawAt: '2027-07-01T16:42:00Z',
     },
     {
       prizeName: 'Configured prize name',
@@ -1651,6 +1683,14 @@ test('E5-07: partial prize settings show only the configured prize facts', async
     );
     assert.equal(section.includes('$812.34'), prize.currency !== undefined);
     assert.equal(section.includes('July 1, 2027'), prize.drawAt !== undefined);
+    const subline = /<p\b[^>]*data-giveaway-subline[^>]*>([^<]*)<\/p>/u.exec(
+      section,
+    )?.[1];
+    assert.ok(subline);
+    assert.equal(
+      decode(subline).includes('16:42 UTC'),
+      prize.drawAt !== undefined,
+    );
     assert.equal(
       section.includes('src="/images/items/test-draw-item.webp"'),
       prize.imagePath !== undefined,

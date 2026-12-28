@@ -43,6 +43,10 @@ import {
 import { createReferralRepository } from '../server/db/referral.ts';
 import { getComparisonEngine } from '../server/comparison/index.ts';
 import { referralLandingUrl } from '../server/referral/status.ts';
+import {
+  memberInboxStatus,
+  memberPageState,
+} from '../server/referral/status-presentation.ts';
 
 const flags = await getFlagService().list();
 const enabled = (key: keyof typeof campaignFlagRegistry) =>
@@ -159,6 +163,17 @@ const giveawayViewer =
       : state === 'verified'
         ? 'verified'
         : 'not-verified';
+// Match the destination's plain /me state and the flag that enables its form.
+const canRecheckSteam =
+  member?.steam_limited === true &&
+  enabled('steam.profile') &&
+  memberInboxStatus(
+    memberPageState({
+      signedIn: true,
+      dashboardEnabled: enabled('member.dashboard'),
+      member: { status: member.status, verified: state === 'verified' },
+    }),
+  ) !== null;
 const freshLanding =
   Astro.url.searchParams.has('join') || hasComparisonQuery(Astro.url);
 // Before publication, the giveaway state can change at the freeze or when
@@ -234,7 +249,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       social={enabled('giveaway.social_entries')}
       csrf={session?.csrf ?? null}
       discordServerUrl={getCampaignSettings().social.discord}
-      recheckHref="/me#me-steam-title"
+      recheckHref={canRecheckSteam ? '/me#me-steam-title' : null}
     />
 
     {

@@ -22,7 +22,7 @@ import { getCampaignSettings } from '../../server/settings/index.ts';
     member, neither (founder decision 5). Past the freeze, the closed line
     (FOUNDER-INPUT P-055) and no actionable row.
   - a limited account (PL-OQ-12): "Not eligible for giveaways", every row
-    greyed out and not clickable, and the link to the re-check.
+    greyed out and not clickable, and a link when the re-check form is available.
   The X and Discord rows show only with `giveaway.social_entries` on; for an
   eligible verified member they open E4-08's dialogs, which post to
   /api/me/giveaway and come back to /me.
@@ -43,7 +43,7 @@ interface Props {
   social: boolean;
   csrf: string | null;
   discordServerUrl: string | null;
-  recheckHref: string;
+  recheckHref: string | null;
   memberPage?: boolean;
 }
 
@@ -185,9 +185,11 @@ const line =
           <Icon name="alert-circle" size="base" class="entries__limited-icon" />
           <span>{copy.notEligible}</span>
         </p>
-        <TextLink href={recheckHref} arrow data-entries-recheck>
-          {copy.recheck}
-        </TextLink>
+        {recheckHref !== null && (
+          <TextLink href={recheckHref} arrow data-entries-recheck>
+            {copy.recheck}
+          </TextLink>
+        )}
       </div>
     )
   }
