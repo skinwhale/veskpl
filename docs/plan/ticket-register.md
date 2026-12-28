@@ -83,7 +83,7 @@
 | 61 | E6-03 | Export run procedure and the freeze at launch | Epic E6 — Export contract | todo | manual |
 | 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | done | auto |
 | 63 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | done | auto |
-| 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | todo | auto |
+| 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | done | auto |
 | 65 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
 | 66 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
 | 67 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
