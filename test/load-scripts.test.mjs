@@ -152,6 +152,20 @@ test('the Compose preload completes OpenID and serves the Steam profile without 
       new URL('../scripts/load/provider-preload.mjs', import.meta.url),
     ),
   );
+  const stubPath = posix.resolve(
+    posix.dirname(preload[1]),
+    '../chaos/steam-stub.mjs',
+  );
+  const stubMount = app.volumes.find(
+    (volume) =>
+      volume.type === 'bind' && volume.target === posix.dirname(stubPath),
+  );
+  assert.ok(stubMount, 'The load app must bind-mount the Steam stub directory');
+  assert.equal(
+    resolve(stubMount.source, posix.basename(stubPath)),
+    fileURLToPath(new URL('../scripts/chaos/steam-stub.mjs', import.meta.url)),
+    'The Steam stub bind mount must supply the file imported by the preload',
+  );
 
   const originalFetch = globalThis.fetch;
   t.after(() => {
