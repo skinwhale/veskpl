@@ -71,7 +71,7 @@ export const emailCopy = {
   // 24): the person was drawn, the status page, and the founder's contact.
   winner: {
     subject: 'You were drawn in Velskins Giveaway 1',
-    preheader: 'Velskins will contact you to check your identity.',
+    preheader: 'Your Giveaway 1 prize has its own status page.',
     firstLine: 'You were drawn as a winner of Velskins Giveaway 1.',
     contact:
       'Velskins will contact you to check your identity. You do not need to reply to this email or fill in anything.',
