@@ -74,7 +74,7 @@
 | 52 | E5-05 | Built for traders who sell | Epic E5 — Front-end redesign, page by page | done | auto |
 | 53 | E5-07 | Giveaway 1 section | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 54 | E5-08 | Referral program and Giveaway 2 section | Epic E5 — Front-end redesign, page by page | done | auto |
-| 55 | E5-09 | Referral competition: prize ladder and leaderboard | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 55 | E5-09 | Referral competition: prize ladder and leaderboard | Epic E5 — Front-end redesign, page by page | done | auto |
 | 56 | E5-10 | Partner program section | Epic E5 — Front-end redesign, page by page | done | auto |
 | 57 | E5-11 | How trading works at launch | Epic E5 — Front-end redesign, page by page | done | auto |
 | 58 | E5-13 | Closing call to action | Epic E5 — Front-end redesign, page by page | done | auto |
