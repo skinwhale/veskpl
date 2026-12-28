@@ -153,6 +153,8 @@ export const campaignSettingsSchema = z.strictObject({
     profileRefreshHours: positiveInteger,
     recheckCooldownMinutes: positiveInteger,
   }),
+  // E4-08: how long a code the Discord bot issued stays valid.
+  giveaway: z.strictObject({ discordCodeTtlMinutes: positiveInteger }),
   verification: z.strictObject({ tokenHours: positiveInteger }),
   // The two sending domains stay distinct (E7-01): either may be empty, and
   // what depends on an empty one stays off.

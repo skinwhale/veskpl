@@ -58,6 +58,7 @@ const defaults = {
   partners: { commissionBps: 2000, replyWithinDays: 7, signupLinkTtlDays: 14 },
   session: { maxAgeDays: 30, idleDays: 14 },
   steam: { profileRefreshHours: 24, recheckCooldownMinutes: 10 },
+  giveaway: { discordCodeTtlMinutes: 30 },
   verification: { tokenHours: 168 },
   email: {
     fromName: 'Velskins',

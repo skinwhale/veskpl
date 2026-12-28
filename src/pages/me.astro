@@ -7,6 +7,8 @@ import Icon, { type IconName } from '../components/icon.astro';
 import Input from '../components/input.astro';
 import Pill from '../components/pill.astro';
 import TextLink from '../components/text-link.astro';
+import SocialEntryDialog from '../components/giveaway/social-entry-dialog.astro';
+import { giveawaySocialCopy } from '../copy/giveaway.ts';
 import { memberStatusCopy } from '../copy/member-status.ts';
 import {
   STEAM_API_KEY_WARNING,
@@ -28,6 +30,8 @@ import {
 } from '../server/referral/status-presentation.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
 import { steamDisplay } from '../server/steam/profile.ts';
+import { getSocialEntryService } from '../server/giveaway/social-entry-runtime.ts';
+import { getCampaignSettings } from '../server/settings/index.ts';
 import { z } from 'zod';
 
 // The member page (E5-14, design spec §5). Server-rendered, no island and no
@@ -137,16 +141,53 @@ const steamNotice: { tone: 'success' | 'error'; message: string } | null =
                   : memberStatusCopy.steam.cooldown,
           };
 
+// E4-08: the X-share and Discord-join entries, for a verified member while
+// `giveaway.social_entries` is on. A limited member sees both actions
+// greyed out beside the "Not eligible for giveaways" notice (PL-OQ-12).
+const socialEnabled =
+  verified !== null &&
+  !confirmingLeave &&
+  (await flags.isEnabled('giveaway.social_entries'));
+const socialEntries = socialEnabled
+  ? await getSocialEntryService().entryKinds(verified.steam_id64)
+  : [];
+const socialLimited = verified?.steam_limited === true;
+const discordServerUrl = getCampaignSettings().social.discord;
+// The result of a submission, from its native 303.
+const socialResults = giveawaySocialCopy.results;
+const socialStates = {
+  'x-granted': { tone: 'success', message: socialResults.xGranted },
+  'discord-granted': { tone: 'success', message: socialResults.discordGranted },
+  'not-eligible': { tone: 'error', message: socialResults.notEligible },
+  'invalid-link': { tone: 'error', message: socialResults.invalidLink },
+  'invalid-code': { tone: 'error', message: socialResults.invalidCode },
+  'already-entered': { tone: 'error', message: socialResults.alreadyEntered },
+  'discord-taken': { tone: 'error', message: socialResults.discordTaken },
+  'cap-reached': { tone: 'error', message: socialResults.capReached },
+  'rate-limited': { tone: 'error', message: socialResults.rateLimited },
+  unavailable: { tone: 'error', message: socialResults.unavailable },
+  error: { tone: 'error', message: socialResults.error },
+} as const;
+const socialOutcome = z
+  .enum(Object.keys(socialStates) as [keyof typeof socialStates])
+  .safeParse(Astro.url.searchParams.get('giveaway')).data;
+const socialNotice =
+  socialEnabled && socialOutcome !== undefined
+    ? socialStates[socialOutcome]
+    : null;
+
 const notice: { tone: 'success' | 'error'; message: string } | null =
   steamNotice !== null
     ? steamNotice
-    : query.marketing === 'saved' && verified !== null
-      ? { tone: 'success', message: memberStatusCopy.marketing.saved }
-      : query.marketing === 'error' && verified !== null
-        ? { tone: 'error', message: memberStatusCopy.marketing.error }
-        : query.leave === 'error' && verified !== null
-          ? { tone: 'error', message: memberStatusCopy.leave.error }
-          : null;
+    : socialNotice !== null
+      ? socialNotice
+      : query.marketing === 'saved' && verified !== null
+        ? { tone: 'success', message: memberStatusCopy.marketing.saved }
+        : query.marketing === 'error' && verified !== null
+          ? { tone: 'error', message: memberStatusCopy.marketing.error }
+          : query.leave === 'error' && verified !== null
+            ? { tone: 'error', message: memberStatusCopy.leave.error }
+            : null;
 
 // The page's heading is the session's: "Signed in" where E4-03 puts the
 // persona, or "Signed out". A state that replaces the member's details
@@ -375,6 +416,70 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                     {String(completedReferrals ?? 0)}
                   </span>
                 </p>
+              </section>
+            )
+          }
+          {
+            socialEnabled && session !== null && (
+              <section
+                class="me-block"
+                aria-labelledby="me-social-title"
+                data-me-social={socialLimited ? 'limited' : 'eligible'}
+              >
+                <h2 id="me-social-title">
+                  {giveawaySocialCopy.section.heading}
+                </h2>
+                <p>{giveawaySocialCopy.section.body}</p>
+                <ul class="me-social">
+                  {(['x', 'discord'] as const).map((entry) => {
+                    const id = `me-social-${entry}-dialog`;
+                    const done = socialEntries.includes(
+                      entry === 'x' ? 'x_share' : 'discord_join',
+                    );
+                    return (
+                      <li class="me-row" data-me-social-entry={entry}>
+                        {done ? (
+                          <>
+                            <span>{giveawaySocialCopy[entry].action}</span>
+                            <Pill variant="verified" data-me-social-done>
+                              {giveawaySocialCopy.section.complete}
+                            </Pill>
+                          </>
+                        ) : socialLimited ? (
+                          <Button
+                            variant="secondary"
+                            disabled
+                            data-me-social-action={entry}
+                          >
+                            {giveawaySocialCopy[entry].action}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            data-me-social-action={entry}
+                            {...{
+                              commandfor: id,
+                              command: 'show-modal',
+                              popovertarget: id,
+                            }}
+                          >
+                            {giveawaySocialCopy[entry].action}
+                          </Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {!socialLimited && !socialEntries.includes('x_share') && (
+                  <SocialEntryDialog entry="x" csrf={session.csrf} />
+                )}
+                {!socialLimited && !socialEntries.includes('discord_join') && (
+                  <SocialEntryDialog
+                    entry="discord"
+                    csrf={session.csrf}
+                    serverUrl={discordServerUrl}
+                  />
+                )}
               </section>
             )
           }
@@ -653,6 +758,15 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
   .me-card :global(.me-referral-link) {
     font-family: var(--font-mono);
     font-size: var(--step-1);
+  }
+
+  /* E4-08: one row per entry action, each its own line. */
+  .me-social {
+    display: grid;
+    gap: var(--space-1-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   /* Each link is a 44px target, so the rows need no further gap. */

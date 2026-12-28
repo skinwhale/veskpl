@@ -32,6 +32,9 @@ export const subjectExportTables = {
   partner_leaderboard_rank:
     'partner_id IN (SELECT id FROM partner WHERE subscriber_id=$1::uuid)',
   giveaway_entry: 'subscriber_id=$1',
+  // E4-08: the member's X post link and linked Discord user (decision 9).
+  // Erasure deletes these rows; a Discord code has no member link.
+  giveaway_social_entry: 'subscriber_id=$1',
   giveaway_draw_snapshot_row: 'subscriber_id=$1',
   giveaway_draw_selection: 'subscriber_id=$1',
   giveaway_award: 'subscriber_id=$1',

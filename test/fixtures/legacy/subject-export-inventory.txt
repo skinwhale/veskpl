@@ -10,6 +10,7 @@
 `partner_form_intake`
 `partner_leaderboard_rank`
 `giveaway_entry`
+`giveaway_social_entry`
 `giveaway_draw_snapshot_row`
 `giveaway_draw_selection`
 `giveaway_award`

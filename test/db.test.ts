@@ -214,6 +214,7 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       '0091-partner-steam-link.sql',
       '0092-leaderboard-public-name.sql',
       '0093-fraud-flag-linked-ip-range.sql',
+      '0094-giveaway-social-entries.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -500,6 +501,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0091-partner-steam-link.sql',
       '0092-leaderboard-public-name.sql',
       '0093-fraud-flag-linked-ip-range.sql',
+      '0094-giveaway-social-entries.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -598,6 +600,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0091-partner-steam-link.sql',
         '0092-leaderboard-public-name.sql',
         '0093-fraud-flag-linked-ip-range.sql',
+        '0094-giveaway-social-entries.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -624,11 +627,13 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'fraud_flag',
         'giveaway_award',
         'giveaway_award_candidate',
+        'giveaway_discord_code',
         'giveaway_draw',
         'giveaway_draw_selection',
         'giveaway_draw_snapshot_row',
         'giveaway_draw_void',
         'giveaway_entry',
+        'giveaway_social_entry',
         'leaderboard_served_snapshot',
         'leaderboard_snapshot',
         'maintenance_heartbeat',
@@ -756,7 +761,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 93);
+        assert.equal(appliedCount, 94);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -853,6 +858,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0091-partner-steam-link.sql',
             '0092-leaderboard-public-name.sql',
             '0093-fraud-flag-linked-ip-range.sql',
+            '0094-giveaway-social-entries.sql',
           ],
         );
       } finally {

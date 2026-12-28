@@ -353,7 +353,9 @@ test('E11-05 generates the registered API inventory and rejects personal fields 
         assert.ok(
           responseFields.has(field) ||
             (path === 'leaderboard.ts' && field === 'presentation') ||
-            (path === 'signup.ts' && field === 'maskedEmail'),
+            (path === 'signup.ts' && field === 'maskedEmail') ||
+            (path === 'discord/interactions.ts' &&
+              ['type', 'data', 'content', 'flags'].includes(field)),
           `${path} publishes unapproved response field ${field}`,
         );
       }
