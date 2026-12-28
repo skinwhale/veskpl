@@ -36,6 +36,14 @@ function entryLimitCounts(subscriber: string): string {
            WHERE counted.subscriber_id = ${subscriber})`;
 }
 
+/** A member's live entries by `giveaway_entry.method` (E5-07). */
+export interface LiveEntriesByMethod {
+  readonly base: number;
+  readonly referral: number;
+  readonly xShare: number;
+  readonly discordJoin: number;
+}
+
 export interface GiveawayEntryRepository {
   lockSubscriber(subscriberId: string): Promise<{
     status: string;
@@ -61,6 +69,11 @@ export interface GiveawayEntryRepository {
   ): Promise<readonly string[]>;
   /** The entries a Steam member holds that are not voided (E4-07). */
   liveEntryCount(steamId64: string): Promise<number>;
+  /**
+   * The member's own entries that are not voided, counted by method (E5-07
+   * founder decision 2): the entries checklist ticks each row from these.
+   */
+  liveEntriesByMethod(subscriberId: string): Promise<LiveEntriesByMethod>;
   confirmedEdgeBelongsTo(
     sourceEdgeId: string,
     referrerId: string,
@@ -177,6 +190,28 @@ export function createGiveawayEntryRepository(
         values: [steamId64],
       });
       return row?.entries ?? 0;
+    },
+    async liveEntriesByMethod(subscriberId) {
+      const row = await database.readOne<{
+        base: number;
+        referral: number;
+        x_share: number;
+        discord_join: number;
+      }>({
+        text: `SELECT count(*) FILTER (WHERE method = 'base')::int AS base,
+                      count(*) FILTER (WHERE method = 'referral')::int AS referral,
+                      count(*) FILTER (WHERE method = 'x_share')::int AS x_share,
+                      count(*) FILTER (WHERE method = 'discord_join')::int AS discord_join
+               FROM giveaway_entry
+               WHERE subscriber_id = $1 AND voided_at IS NULL`,
+        values: [subscriberId],
+      });
+      return {
+        base: row?.base ?? 0,
+        referral: row?.referral ?? 0,
+        xShare: row?.x_share ?? 0,
+        discordJoin: row?.discord_join ?? 0,
+      };
     },
     async confirmedEdgeBelongsTo(
       sourceEdgeId,

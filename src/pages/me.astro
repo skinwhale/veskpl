@@ -7,7 +7,7 @@ import Icon, { type IconName } from '../components/icon.astro';
 import Input from '../components/input.astro';
 import Pill from '../components/pill.astro';
 import TextLink from '../components/text-link.astro';
-import SocialEntryDialog from '../components/giveaway/social-entry-dialog.astro';
+import Entries from '../components/landing/entries.astro';
 import { giveawaySocialCopy } from '../copy/giveaway.ts';
 import { memberStatusCopy } from '../copy/member-status.ts';
 import {
@@ -30,7 +30,7 @@ import {
 } from '../server/referral/status-presentation.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
 import { steamDisplay } from '../server/steam/profile.ts';
-import { getSocialEntryService } from '../server/giveaway/social-entry-runtime.ts';
+import { giveawayChecklist } from '../server/giveaway/member-entry.ts';
 import { getCampaignSettings } from '../server/settings/index.ts';
 import { z } from 'zod';
 
@@ -118,6 +118,7 @@ const steam = await steamDisplay(getSessionDatabase(), member, profileEnabled);
 // The states that show the e-mail status (signed in, pending, verified),
 // and never while confirming leave: exactly where `inboxStatus` is set.
 const steamLimited = member?.steam_limited === true && inboxStatus !== null;
+const canRecheckSteam = steamLimited && profileEnabled && session !== null;
 // The re-check's outcome, from its native 303 (decision 8).
 const steamOutcome = z
   .enum(['lifted', 'limited', 'failed', 'cooldown'])
@@ -141,17 +142,15 @@ const steamNotice: { tone: 'success' | 'error'; message: string } | null =
                   : memberStatusCopy.steam.cooldown,
           };
 
-// E4-08: the X-share and Discord-join entries, for a verified member while
-// `giveaway.social_entries` is on. A limited member sees both actions
-// greyed out beside the "Not eligible for giveaways" notice (PL-OQ-12).
+const showGiveaway = session !== null && inboxStatus !== null;
+const giveawayOpen = showGiveaway && (await flags.isEnabled('giveaway.open'));
 const socialEnabled =
-  verified !== null &&
-  !confirmingLeave &&
-  (await flags.isEnabled('giveaway.social_entries'));
-const socialEntries = socialEnabled
-  ? await getSocialEntryService().entryKinds(verified.steam_id64)
-  : [];
-const socialLimited = verified?.steam_limited === true;
+  showGiveaway && (await flags.isEnabled('giveaway.social_entries'));
+const giveaway = await giveawayChecklist(
+  getSessionDatabase(),
+  giveawayOpen,
+  verified?.id ?? null,
+);
 const discordServerUrl = getCampaignSettings().social.discord;
 // The result of a submission, from its native 303.
 const socialResults = giveawaySocialCopy.results;
@@ -172,7 +171,7 @@ const socialOutcome = z
   .enum(Object.keys(socialStates) as [keyof typeof socialStates])
   .safeParse(Astro.url.searchParams.get('giveaway')).data;
 const socialNotice =
-  socialEnabled && socialOutcome !== undefined
+  socialEnabled && verified !== null && socialOutcome !== undefined
     ? socialStates[socialOutcome]
     : null;
 
@@ -341,7 +340,7 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                 <TextLink href={memberStatusCopy.steam.instructionsUrl} arrow>
                   {memberStatusCopy.steam.instructions}
                 </TextLink>
-                {profileEnabled && session !== null && (
+                {canRecheckSteam && (
                   <form
                     action="/api/me/steam-recheck"
                     method="post"
@@ -420,66 +419,26 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
             )
           }
           {
-            socialEnabled && session !== null && (
-              <section
-                class="me-block"
-                aria-labelledby="me-social-title"
-                data-me-social={socialLimited ? 'limited' : 'eligible'}
-              >
-                <h2 id="me-social-title">
-                  {giveawaySocialCopy.section.heading}
-                </h2>
-                <p>{giveawaySocialCopy.section.body}</p>
-                <ul class="me-social">
-                  {(['x', 'discord'] as const).map((entry) => {
-                    const id = `me-social-${entry}-dialog`;
-                    const done = socialEntries.includes(
-                      entry === 'x' ? 'x_share' : 'discord_join',
-                    );
-                    return (
-                      <li class="me-row" data-me-social-entry={entry}>
-                        {done ? (
-                          <>
-                            <span>{giveawaySocialCopy[entry].action}</span>
-                            <Pill variant="verified" data-me-social-done>
-                              {giveawaySocialCopy.section.complete}
-                            </Pill>
-                          </>
-                        ) : socialLimited ? (
-                          <Button
-                            variant="secondary"
-                            disabled
-                            data-me-social-action={entry}
-                          >
-                            {giveawaySocialCopy[entry].action}
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="secondary"
-                            data-me-social-action={entry}
-                            {...{
-                              commandfor: id,
-                              command: 'show-modal',
-                              popovertarget: id,
-                            }}
-                          >
-                            {giveawaySocialCopy[entry].action}
-                          </Button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {!socialLimited && !socialEntries.includes('x_share') && (
-                  <SocialEntryDialog entry="x" csrf={session.csrf} />
-                )}
-                {!socialLimited && !socialEntries.includes('discord_join') && (
-                  <SocialEntryDialog
-                    entry="discord"
-                    csrf={session.csrf}
-                    serverUrl={discordServerUrl}
-                  />
-                )}
+            showGiveaway && session !== null && (
+              <section class="me-block" aria-labelledby="me-giveaway-title">
+                <Entries
+                  {...giveaway}
+                  headingId="me-giveaway-title"
+                  headingLevel="h2"
+                  viewer={
+                    member === null
+                      ? 'no-member'
+                      : verified === null
+                        ? 'not-verified'
+                        : 'verified'
+                  }
+                  limited={member?.steam_limited === true}
+                  social={socialEnabled}
+                  csrf={session.csrf}
+                  {discordServerUrl}
+                  recheckHref={canRecheckSteam ? '#me-steam-title' : null}
+                  memberPage
+                />
               </section>
             )
           }
@@ -761,13 +720,6 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
   }
 
   /* E4-08: one row per entry action, each its own line. */
-  .me-social {
-    display: grid;
-    gap: var(--space-1-5);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
 
   /* Each link is a 44px target, so the rows need no further gap. */
   .me-links {

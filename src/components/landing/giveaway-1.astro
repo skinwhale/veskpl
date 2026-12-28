@@ -1,0 +1,76 @@
+---
+import Card from '../card.astro';
+import Section from '../section.astro';
+import Entries from './entries.astro';
+import PrizeCard from './prize-card.astro';
+import { giveaway1Copy as copy } from '../../copy/giveaway.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+import { giveawayPrizeValue } from '../../server/giveaway/member-entry.ts';
+import type { ComponentProps } from 'astro/types';
+
+type Props = Omit<ComponentProps<typeof Entries>, 'headingId' | 'headingLevel'>;
+const prize = getCampaignSettings().campaign.giveaway1;
+const value = giveawayPrizeValue(prize);
+const drawWhen =
+  prize.drawAt === null
+    ? null
+    : new Intl.DateTimeFormat('en', {
+        timeZone: 'UTC',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZoneName: 'short',
+      }).format(new Date(prize.drawAt));
+const subline = copy.subline.line(value, drawWhen);
+---
+
+<Section id="giveaway" class="giveaway" aria-labelledby="giveaway-title">
+  <Fragment slot="heading">
+    <h2 id="giveaway-title">{copy.heading}</h2>
+    <p data-giveaway-subline>{subline}</p>
+  </Fragment>
+  <div class="giveaway__grid">
+    <PrizeCard
+      name={prize.prizeName}
+      imagePath={prize.imagePath}
+      announced={prize.prizeName !== null || prize.prizeValueMinor !== null}
+      {value}
+    />
+    <Card class="giveaway__entries">
+      <Entries
+        {...Astro.props}
+        headingId="giveaway-entries-title"
+        headingLevel="h3"
+      />
+    </Card>
+  </div>
+</Section>
+
+<style>
+  .giveaway {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    padding-block-end: var(--space-3);
+  }
+
+  .giveaway__grid {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .giveaway__grid :global(.giveaway__entries) {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: var(--space-0);
+  }
+
+  @media (min-width: 48rem) {
+    .giveaway__grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+</style>

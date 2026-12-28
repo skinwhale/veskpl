@@ -72,7 +72,7 @@
 | 50 | E5-03 | Trust strip | Epic E5 — Front-end redesign, page by page | done | auto |
 | 51 | E5-04 | How joining works | Epic E5 — Front-end redesign, page by page | done | auto |
 | 52 | E5-05 | Built for traders who sell | Epic E5 — Front-end redesign, page by page | done | auto |
-| 53 | E5-07 | Giveaway 1 section | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 53 | E5-07 | Giveaway 1 section | Epic E5 — Front-end redesign, page by page | done | auto |
 | 54 | E5-08 | Referral program and Giveaway 2 section | Epic E5 — Front-end redesign, page by page | done | auto |
 | 55 | E5-09 | Referral competition: prize ladder and leaderboard | Epic E5 — Front-end redesign, page by page | done | auto |
 | 56 | E5-10 | Partner program section | Epic E5 — Front-end redesign, page by page | done | auto |

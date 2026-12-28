@@ -127,11 +127,6 @@ export const landingCopy = {
       },
     },
   },
-  rewards: {
-    heading: 'Rewards for members.',
-    verifiedOnly: 'A referral counts once your friend confirms their email.',
-    leaderboardLink: 'See the leaderboard',
-  },
   // The FAQ (E5-12, design spec §4.12): seven questions in the spec's order,
   // each answer with its source.
   faq: {

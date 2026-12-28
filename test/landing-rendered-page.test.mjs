@@ -4,6 +4,7 @@ import { readdir } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import test, { before } from 'node:test';
 
+import { giveaway1Copy } from '../src/copy/giveaway.ts';
 import { landingCopy } from '../src/copy/landing.ts';
 import { joinCopy, signupFormCopy } from '../src/copy/join.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
@@ -63,7 +64,7 @@ test('with signup.enabled on, the landing page renders the signup form and every
   assert.ok(rendersCopy(body, joinCopy.submit));
   // E5-04 named rewrite (founder-authorised 2026-12-27): How joining works.
   assert.ok(rendersCopy(body, landingCopy.joining.heading));
-  assert.ok(rendersCopy(body, landingCopy.rewards.heading));
+  assert.ok(rendersCopy(body, giveaway1Copy.heading));
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
   // for the rendered flag state (giveaway.open off, its registered default).
   for (const item of landingFaq()) {
@@ -82,7 +83,7 @@ test('sections and header targets follow the landing brief in DOM order', async 
   const { body } = await renderLanding();
   // E5-04 named rewrite (founder-authorised 2026-12-27): #join sits inside
   // How joining works.
-  const anchors = ['how-joining', 'join', 'rewards', 'faq', 'join-close'];
+  const anchors = ['how-joining', 'join', 'giveaway', 'faq', 'join-close'];
   const positions = anchors.map((id) => body.indexOf(`id="${id}"`));
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual(
@@ -111,7 +112,7 @@ test('the four read-only flags remove only their own landing surfaces', async ()
   // E4-09 item 28: the giveaway card is deleted; E5-07 builds the Giveaway 1
   // section.
   assert.doesNotMatch(allOn.body, /data-giveaway-card/u);
-  assert.match(allOn.body, /href="\/leaderboard"/u);
+  assert.match(allOn.body, /data-leaderboard-column/u);
 
   const referralOff = await renderLanding({
     flags: [
@@ -122,7 +123,7 @@ test('the four read-only flags remove only their own landing surfaces', async ()
   });
   assert.doesNotMatch(referralOff.body, /data-reward-row="referral"/u);
   assert.doesNotMatch(referralOff.body, /data-giveaway-card/u);
-  assert.match(referralOff.body, /href="\/leaderboard"/u);
+  assert.match(referralOff.body, /data-leaderboard-column/u);
 
   const giveawayOff = await renderLanding();
   assert.doesNotMatch(giveawayOff.body, /data-reward-row="giveaway"/u);
@@ -130,7 +131,7 @@ test('the four read-only flags remove only their own landing surfaces', async ()
   const leaderboardOff = await renderLanding({
     flags: [giveawayOn, { key: 'leaderboard.public', enabled: false }],
   });
-  assert.doesNotMatch(leaderboardOff.body, /href="\/leaderboard"/u);
+  assert.doesNotMatch(leaderboardOff.body, /data-leaderboard-column/u);
   assert.doesNotMatch(leaderboardOff.body, /data-giveaway-card/u);
 });
 

@@ -28,7 +28,11 @@ import {
 } from '../src/server/giveaway/accrue.ts';
 import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import { createDrawService } from '../src/server/giveaway/draw.ts';
-import { memberEntryCount } from '../src/server/giveaway/member-entry.ts';
+import {
+  giveawayPrizeValue,
+  memberEntryCount,
+  presentMemberEntries,
+} from '../src/server/giveaway/member-entry.ts';
 import { createGiveawayEntryReconciliationJob } from '../src/server/giveaway/reconcile.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
 import { createSocialEntryService } from '../src/server/giveaway/social-entry.ts';
@@ -2074,6 +2078,87 @@ test('E4-09 item 11: an entry of each method earns just before the close and not
         ].includes(row.subscriberId),
       ),
       [],
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test('E5-07 presents checklist ticks independently and caps the displayed friend count', () => {
+  assert.deepEqual(
+    presentMemberEntries(
+      { base: 0, referral: 4, xShare: 1, discordJoin: 0 },
+      3,
+    ),
+    {
+      join: false,
+      referrals: 3,
+      x: true,
+      discord: false,
+      total: 5,
+    },
+  );
+  assert.deepEqual(
+    presentMemberEntries(
+      { base: 1, referral: 0, xShare: 0, discordJoin: 1 },
+      3,
+    ),
+    {
+      join: true,
+      referrals: 0,
+      x: false,
+      discord: true,
+      total: 2,
+    },
+  );
+});
+
+test('E5-07 formats minor units only when the value and currency are both set', () => {
+  for (const [minor, currency, value] of [
+    [null, 'USD', null],
+    [1234n, null, null],
+    [123400n, 'USD', '$1,234'],
+    [1234n, 'USD', '$12.34'],
+    [1234n, 'JPY', '¥1,234'],
+  ] as const) {
+    assert.equal(
+      giveawayPrizeValue({ prizeValueMinor: minor, currency }),
+      value,
+    );
+  }
+});
+
+test('E5-07 counts only the session member’s live rows by method', async () => {
+  const f = await fixture();
+  try {
+    const member = await subscriber(f, 'verified');
+    const other = await subscriber(f, 'verified');
+    await seedGiveawayEntryRows(f.owner, member, 2);
+    await seedGiveawayEntryRows(f.owner, member, 1, {
+      includeBase: false,
+      voidedAt: fixedTime,
+    });
+    await seedGiveawayEntryRows(f.owner, other, 3);
+    for (const [id, method] of [
+      [member, 'x_share'],
+      [other, 'discord_join'],
+    ]) {
+      await f.owner.execute({
+        text: `INSERT INTO giveaway_entry
+          (id, subscriber_id, method, entries, rules_version, rules_sha256)
+          VALUES (gen_random_uuid(), $1, $2, 1, $3, decode($4, 'hex'))`,
+        values: [id, method, firstRules.rulesVersion, firstRules.sha256],
+      });
+    }
+
+    assert.deepEqual(
+      await createGiveawayEntryRepository(f.app).liveEntriesByMethod(member),
+      {
+        base: 1,
+        referral: 1,
+        xShare: 1,
+        discordJoin: 0,
+      },
     );
   } finally {
     await f.dispose();

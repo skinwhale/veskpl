@@ -72,3 +72,67 @@ export const giveawaySocialCopy = {
     unavailable: 'Discord entries are not set up.',
   },
 } as const;
+
+const entryWord = (entries: number) => (entries === 1 ? 'entry' : 'entries');
+
+/**
+ * The Giveaway 1 section on the landing page and its entries checklist,
+ * also on `/me` (E5-07, design spec §4.7). Giveaway 1 is a draw among
+ * eligible entries (BG §4.5): prize, draw, entry, audited draw, rules.
+ */
+export const giveaway1Copy = {
+  heading: 'Giveaway 1: pre-launch draw', // design spec §4.7
+  // The subline (design spec §4.7): an unset value or draw date is dropped
+  // from the sentence. The prize is funded by Velskins (BP §8.4).
+  subline: {
+    line: (value: string | null, when: string | null) => {
+      const prize =
+        value === null
+          ? 'A skin funded by Velskins'
+          : `${value} skin, funded by Velskins`;
+      const draw = when === null ? '' : `, drawn ${when}`;
+      return `${prize}${draw}. Audited draw, rules published in advance.`;
+    },
+  },
+  prize: {
+    // design spec §4.7: while neither the name nor the value is set
+    notSet: 'Prize to be announced with the rules.',
+    value: (value: string) => `About ${value}`, // BP §8.4 "about $1,500"
+  },
+  entries: {
+    heading: 'Your entries',
+    // design spec §4.7: shown only with the member's own count
+    count: (entries: number, cap: number) =>
+      `Your entries: ${String(entries)} / ${String(cap)}`,
+    // The checklist rows (design spec §4.7, BP §8.4).
+    rows: {
+      join: 'Join the waitlist (Steam sign-in + verified e-mail)',
+      referral: 'Refer a friend who joins and verifies',
+      x: 'Share on X',
+      discord: 'Join the Velskins Discord',
+    },
+    value: (entries: number) => `+${String(entries)} ${entryWord(entries)}`,
+    referralValue: (entries: number, max: number) =>
+      `+${String(entries)} ${entryWord(entries)} each, max ${String(max)}`,
+    referralCount: (held: number, max: number) =>
+      `${String(held)} of ${String(max)} friends`,
+    collected: 'Collected',
+    signedOut: 'Sign in with Steam to track your entries.', // design spec §4.7
+    // PL-OQ-12, answered 2026-12-20: a limited Steam account
+    notEligible: 'Not eligible for giveaways',
+    recheck: 'Check your Steam account again',
+    // design spec §4.7: `giveaway.open` off
+    notOpen: 'Entries open when the rules are published.',
+    // FOUNDER-INPUT P-055: a signed-in member whose e-mail is not confirmed.
+    confirmEmail: 'Confirm your e-mail address to start collecting entries.',
+    // FOUNDER-INPUT P-055: past the freeze, before a published draw.
+    closed: 'Entries are closed. The draw is pending.',
+    // FOUNDER-INPUT P-054: once a draw is published; no winner is named.
+    drawn: 'The draw has taken place.',
+    drawProof: 'See the draw proof',
+    // design spec §4.7 footer line (PL-OQ-13: no age line)
+    eligibility:
+      'Eligible Steam accounts only (non-limited, verified e-mail). Audited draw.',
+    rulesLink: 'Read the rules',
+  },
+} as const;

@@ -7,7 +7,9 @@ import Hero from '../components/landing/hero.astro';
 import TrustStrip from '../components/landing/trust-strip.astro';
 import TradersSection from '../components/landing/traders.astro';
 import HowJoining from '../components/landing/how-joining.astro';
-import GiveawaySection from '../components/landing/giveaway-section.astro';
+import GiveawayOne from '../components/landing/giveaway-1.astro';
+import { giveawayChecklist } from '../server/giveaway/member-entry.ts';
+import { getCampaignSettings } from '../server/settings/index.ts';
 import PartnersSection from '../components/landing/partners.astro';
 import ReferralsSection from '../components/landing/referrals.astro';
 import CompetitionSection from '../components/landing/competition.astro';
@@ -41,6 +43,10 @@ import {
 import { createReferralRepository } from '../server/db/referral.ts';
 import { getComparisonEngine } from '../server/comparison/index.ts';
 import { referralLandingUrl } from '../server/referral/status.ts';
+import {
+  memberInboxStatus,
+  memberPageState,
+} from '../server/referral/status-presentation.ts';
 
 const flags = await getFlagService().list();
 const enabled = (key: keyof typeof campaignFlagRegistry) =>
@@ -144,9 +150,38 @@ const referralsProps = {
   referralCode: ownReferralCode,
   completedReferrals,
 } as const;
+// Read from the member, not from `state`: the same test as its 'verified'.
+const verifiedMember = member !== null && isVerifiedMember(member);
+const giveaway = await giveawayChecklist(
+  getSessionDatabase(),
+  giveawayEnabled,
+  verifiedMember ? member.id : null,
+);
+const giveawayViewer =
+  session === null
+    ? 'signed-out'
+    : member === null
+      ? 'no-member'
+      : verifiedMember
+        ? 'verified'
+        : 'not-verified';
+// Match the destination's plain /me state and the flag that enables its form.
+const canRecheckSteam =
+  member?.steam_limited === true &&
+  enabled('steam.profile') &&
+  memberInboxStatus(
+    memberPageState({
+      signedIn: true,
+      dashboardEnabled: enabled('member.dashboard'),
+      member: { status: member.status, verified: verifiedMember },
+    }),
+  ) !== null;
 const freshLanding =
   Astro.url.searchParams.has('join') || hasComparisonQuery(Astro.url);
-if (!sessionBearing && !freshLanding) {
+// Before publication, the giveaway state can change at the freeze or when
+// a proof publishes, without the flag generation changing.
+const stableGiveaway = !giveaway.open || giveaway.drawn;
+if (!sessionBearing && !freshLanding && stableGiveaway) {
   // The origin render cache (G7-1-I4) substitutes each request's own signed
   // field and prefill.
   Astro.locals.renderCache = {
@@ -209,7 +244,15 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 
     <ComparisonSection />
 
-    <GiveawaySection {referralEnabled} {leaderboardEnabled} />
+    <GiveawayOne
+      {...giveaway}
+      viewer={giveawayViewer}
+      limited={member?.steam_limited === true}
+      social={enabled('giveaway.social_entries')}
+      csrf={session?.csrf ?? null}
+      discordServerUrl={getCampaignSettings().social.discord}
+      recheckHref={canRecheckSteam ? '/me#me-steam-title' : null}
+    />
 
     {
       /*
