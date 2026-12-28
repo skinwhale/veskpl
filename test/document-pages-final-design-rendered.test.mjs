@@ -17,6 +17,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -37,9 +38,33 @@ const browserImage =
 const browserContainer = 'velskins-document-final-' + process.pid;
 const tolerance = 1;
 
-const archivedRoute = '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1';
+// E4-09 item 22 (b): the archived revisions are the versions in the content
+// directory other than the current one, the latest by publication date and
+// revision.
+const rulesVersions = readdirSync(
+  new URL('../src/content/giveaway-rules/', import.meta.url),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => {
+    const match = /-(\d{8})-r([1-9]\d*)\.md$/u.exec(name);
+    assert.ok(match, name);
+    return {
+      rulesVersion: name.slice(0, -3),
+      date: match[1],
+      revision: Number(match[2]),
+    };
+  })
+  .sort((left, right) =>
+    left.date === right.date
+      ? left.revision - right.revision
+      : left.date.localeCompare(right.date),
+  )
+  .map(({ rulesVersion }) => rulesVersion);
+const archivedRoutes = rulesVersions
+  .slice(0, -1)
+  .map((version) => `/giveaway/rules/${version}`);
 const legalRoutes = ['/privacy', '/terms'];
-const rulesRoutes = ['/giveaway/rules', archivedRoute];
+const rulesRoutes = ['/giveaway/rules', ...archivedRoutes];
 const routes = [...legalRoutes, ...rulesRoutes];
 // The redesign's measured widths (E11.9-14), as /verify's (E11.9-12): every
 // page at 390, 768, 1024 and 1440.
@@ -537,7 +562,7 @@ function readEntrance(page) {
 test('the band and the side card rise in at first paint within 600ms and the title never moves', async () => {
   for (const [route, width] of [
     ['/giveaway/rules', 1440],
-    [archivedRoute, 390],
+    ...archivedRoutes.map((route) => [route, 390]),
   ]) {
     const { context, page } = await openPage(route, { width, motion: true });
     try {
@@ -692,7 +717,7 @@ test('no element inside the article carries an animation or transition at any ti
 test('contents links scroll smoothly to the heading anchors already in the content, and take the link motion on hover', async () => {
   for (const [route, width] of [
     ['/giveaway/rules', 1440],
-    [archivedRoute, 390],
+    ...archivedRoutes.map((route) => [route, 390]),
   ]) {
     const { context, page } = await openPage(route, { width, motion: true });
     try {

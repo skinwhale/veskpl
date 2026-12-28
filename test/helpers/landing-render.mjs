@@ -225,12 +225,3 @@ export async function renderLanding({
     }
   }
 }
-
-export function giveawayCard(body) {
-  const card =
-    /<article\b[^>]*data-giveaway-card[^>]*>([\s\S]*?)<\/article>/u.exec(
-      body,
-    )?.[1];
-  if (!card) throw new Error('The rendered landing page has no giveaway card.');
-  return card;
-}

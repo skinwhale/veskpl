@@ -139,8 +139,7 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
                  > COALESCE((SELECT sum(r.prize_count) FROM giveaway_draw r
                   WHERE r.replaces_draw_id = d.id AND r.state <> 'aborted'), 0)
                )
-               ORDER BY d.published_at, d.id
-               LIMIT 1`,
+               ORDER BY d.published_at, d.id`,
       });
     },
     /** Every published draw's public evidence, oldest first (P-049). */

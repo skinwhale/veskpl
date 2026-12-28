@@ -35,10 +35,11 @@ export function createGiveawayActivityCheckRepository(
     },
     async snapshotCommitted(): Promise<boolean> {
       const row = await database.readOne<{ found: boolean }>({
-        text: `SELECT true AS found FROM giveaway_draw
-               WHERE snapshot_committed_at IS NOT NULL LIMIT 1`,
+        text: `SELECT EXISTS (
+                 SELECT 1 FROM giveaway_draw WHERE snapshot_committed_at IS NOT NULL
+               ) AS found`,
       });
-      return row !== null;
+      return row?.found === true;
     },
     complete(input: {
       readonly id: string;

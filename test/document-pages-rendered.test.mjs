@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { readFile, readdir } from 'node:fs/promises';
+import { readdirSync } from 'node:fs';
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -30,13 +40,27 @@ const browserImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const browserContainer = 'velskins-document-pages-' + process.pid;
 
-const rulesVersions = [
-  'VAL-GW-LAUNCH-20260925-r1',
-  'VAL-GW-LAUNCH-20261001-r1',
-  'VAL-GW-LAUNCH-20261009-r1',
-  'VAL-GW-LAUNCH-20261126-r1',
-];
-const currentRulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
+// E4-09 item 22 (b): the versions are the content directory's, and the
+// current one is the latest by publication date and revision.
+const rulesVersions = readdirSync(join(root, 'src/content/giveaway-rules'))
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => {
+    const match = /-(\d{8})-r([1-9]\d*)\.md$/u.exec(name);
+    assert.ok(match, name);
+    return {
+      rulesVersion: name.slice(0, -3),
+      date: match[1],
+      revision: Number(match[2]),
+    };
+  })
+  .sort((left, right) =>
+    left.date === right.date
+      ? left.revision - right.revision
+      : left.date.localeCompare(right.date),
+  )
+  .map(({ rulesVersion }) => rulesVersion);
+const currentRulesVersion = rulesVersions.at(-1);
+assert.ok(currentRulesVersion);
 const legalRoutes = ['/terms', '/privacy'];
 const rulesRoutes = [
   '/giveaway/rules',
@@ -45,27 +69,12 @@ const rulesRoutes = [
 const routes = [...legalRoutes, ...rulesRoutes];
 
 // Every content file as it stood when E11.5-09 began. E11.5 changes no
-// content file. The inherited legal files were removed by E5-16.
+// content file. The inherited legal files were removed by E5-16; E4-09 removed
+// the prize catalogue (item 22 d) and the Valstara rules revisions (item 10).
 const recordedContent = new Map([
   [
     'src/content/.gitkeep',
     '01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b',
-  ],
-  [
-    'src/content/giveaway-award-catalog.json',
-    '5b2263fb70a20c4b06ed274362a62e9eb6106e0fb7edca870c7e57d79a490601',
-  ],
-  [
-    'src/content/giveaway-rules/VAL-GW-LAUNCH-20260925-r1.md',
-    'd323c31cb420e883c8b75fa10a474521ddc3923cefa6b3aeb916083b71a7a197',
-  ],
-  [
-    'src/content/giveaway-rules/VAL-GW-LAUNCH-20261001-r1.md',
-    'ae2d7b3e1f69103b7904d7169b2959e729873292488d2d4391150efa72326ae6',
-  ],
-  [
-    'src/content/giveaway-rules/VAL-GW-LAUNCH-20261009-r1.md',
-    '9f2141982e7f41f9c6c7add9316196939f93e2ac367707e9fd3acaeb0b610ac4',
   ],
 ]);
 
@@ -78,6 +87,23 @@ let browser;
 let origin;
 let hostOrigin;
 const html = new Map();
+
+const serverEnv = () => ({
+  ADMIN_CREDENTIAL: 'document-pages-admin-credential-32-chars',
+  ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+  DATABASE_URL:
+    process.env.TEST_DATABASE_URL ??
+    'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres',
+  HOST: '0.0.0.0',
+  IP_PREFIX_PEPPER: 'document-pages-prefix-pepper',
+  REFERRAL_SIGNING_SECRET: 'document-pages-referral-secret',
+  RESEND_API_KEY: 'document-pages-resend-key',
+  RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
+  RESEND_KEY_MODE: 'test',
+  RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
+  RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
+  TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+});
 
 async function frontmatterValue(file, key) {
   const source = await readFile(join(root, file), 'utf8');
@@ -114,22 +140,7 @@ before(async () => {
   app = await startAppServer({
     label: 'Document pages',
     readyPath: '/privacy',
-    env: () => ({
-      ADMIN_CREDENTIAL: 'document-pages-admin-credential-32-chars',
-      ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-      DATABASE_URL:
-        process.env.TEST_DATABASE_URL ??
-        'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres',
-      HOST: '0.0.0.0',
-      IP_PREFIX_PEPPER: 'document-pages-prefix-pepper',
-      REFERRAL_SIGNING_SECRET: 'document-pages-referral-secret',
-      RESEND_API_KEY: 'document-pages-resend-key',
-      RESEND_DKIM_EXPECTED_VALUE: 'p=test-public-key',
-      RESEND_KEY_MODE: 'test',
-      RESEND_RSEND_CNAME_EXPECTED_TARGET: 'rsend-euw1.forge.rmta.net',
-      RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
-      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
-    }),
+    env: serverEnv,
   });
   hostOrigin = 'http://127.0.0.1:' + app.port;
   origin = 'http://host.docker.internal:' + app.port;
@@ -262,7 +273,7 @@ test('every served rules article still matches its recorded SHA-256', async () =
   for (const route of rulesRoutes) {
     const page = html.get(route);
     const archived =
-      !route.endsWith(currentRulesVersion) && route.includes('VAL-');
+      route !== '/giveaway/rules' && !route.endsWith(currentRulesVersion);
     assert.equal(/data-archived-rules-notice/u.test(page), archived, route);
     if (archived)
       assert.ok(
@@ -270,6 +281,133 @@ test('every served rules article still matches its recorded SHA-256', async () =
           page.indexOf('data-document-eyebrow'),
       );
   }
+});
+
+// E4-09 item 17: the closing and draw dates, from settings, in one line
+// outside the hashed article, each part only once its setting is set.
+const datesLinePattern = /<p\b[^>]*\bdata-rules-dates\b[^>]*>([\s\S]*?)<\/p>/u;
+
+// The rules pages from the same build, served from a working directory whose
+// config/campaign.json carries the changed settings.
+async function rulesPagesWith(label, change) {
+  const directory = await mkdtemp(join(tmpdir(), 'velskins-rules-dates-'));
+  try {
+    await cp(join(root, 'config'), join(directory, 'config'), {
+      recursive: true,
+    });
+    const campaign = JSON.parse(
+      await readFile(join(root, 'config/campaign.json'), 'utf8'),
+    );
+    await writeFile(
+      join(directory, 'config/campaign.json'),
+      JSON.stringify(change(campaign)),
+    );
+    await symlink(join(root, 'src'), join(directory, 'src'));
+    const server = await startAppServer({
+      label,
+      readyPath: '/privacy',
+      cwd: directory,
+      entry: join(root, 'dist/server/entry.mjs'),
+      env: serverEnv,
+    });
+    try {
+      const pages = new Map();
+      for (const route of rulesRoutes) {
+        const response = await globalThis.fetch(
+          'http://127.0.0.1:' + server.port + route,
+        );
+        assert.equal(response.status, 200, route);
+        pages.set(route, await response.text());
+      }
+      return pages;
+    } finally {
+      await server.stop();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function assertDatesLine(pages, expected) {
+  for (const route of rulesRoutes) {
+    const page = pages.get(route);
+    const line = datesLinePattern.exec(page);
+    assert.ok(line, `${route} shows the dates line`);
+    assert.equal(textOf(line[1]), expected, route);
+    assert.equal(page.match(/\bdata-rules-dates\b/gu)?.length, 1, route);
+    // The line sits outside the article, whose text and hash never change.
+    const article = articlePattern.exec(page);
+    assert.ok(article, route);
+    assert.ok(line.index < article.index, `${route} line before the article`);
+    assert.doesNotMatch(article[3], /data-rules-dates/u, route);
+    assert.deepEqual(
+      article.slice(1),
+      articlePattern.exec(html.get(route)).slice(1),
+      `${route} article unchanged`,
+    );
+  }
+}
+
+test('with neither date set, the rules pages show no dates line', async () => {
+  const pages = await rulesPagesWith('Rules dates, none', (campaign) => ({
+    ...campaign,
+    launch: { ...campaign.launch, at: null },
+    campaign: {
+      ...campaign.campaign,
+      giveaway1: { ...campaign.campaign.giveaway1, drawAt: null },
+    },
+  }));
+  for (const route of rulesRoutes) {
+    const page = pages.get(route);
+    assert.doesNotMatch(page, /\bdata-rules-dates\b/u, route);
+    assert.deepEqual(
+      articlePattern.exec(page).slice(1),
+      articlePattern.exec(html.get(route)).slice(1),
+      `${route} article unchanged`,
+    );
+  }
+});
+
+test('with only launch.at set, the rules pages show only the closing date, 24 hours before launch', async () => {
+  const { documentPagesCopy } = await import('../src/copy/document-pages.ts');
+  const pages = await rulesPagesWith('Rules dates, close only', (campaign) => ({
+    ...campaign,
+    launch: { ...campaign.launch, at: '2027-07-08T12:00:00Z' },
+    campaign: {
+      ...campaign.campaign,
+      giveaway1: { ...campaign.campaign.giveaway1, drawAt: null },
+    },
+  }));
+  const expected = documentPagesCopy.rules.closes('7 July 2027', '12:00');
+  assert.equal(
+    expected,
+    'Entries close 24 hours before launch, on 7 July 2027 at 12:00 UTC.',
+  );
+  assertDatesLine(pages, expected);
+});
+
+test('with launch.at and the draw date set, the rules pages show both in one line', async () => {
+  const { documentPagesCopy } = await import('../src/copy/document-pages.ts');
+  const pages = await rulesPagesWith('Rules dates, both', (campaign) => ({
+    ...campaign,
+    launch: { ...campaign.launch, at: '2027-07-08T12:00:00Z' },
+    campaign: {
+      ...campaign.campaign,
+      giveaway1: {
+        ...campaign.campaign.giveaway1,
+        drawAt: '2027-07-09T15:30:00Z',
+      },
+    },
+  }));
+  const expected = [
+    documentPagesCopy.rules.closes('7 July 2027', '12:00'),
+    documentPagesCopy.rules.draw('9 July 2027', '15:30'),
+  ].join(' ');
+  assert.equal(
+    expected,
+    'Entries close 24 hours before launch, on 7 July 2027 at 12:00 UTC. The draw is on 9 July 2027 at 15:30 UTC.',
+  );
+  assertDatesLine(pages, expected);
 });
 
 test('exactly one H1, from the content, framed by the eyebrow and the summary', async () => {

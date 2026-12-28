@@ -41,6 +41,7 @@ import {
 } from './current-draw-rules.ts';
 import { currentRulesFromFiles } from './current-rules-file.ts';
 import { createGiveawayEntryReconciliationJob } from './reconcile.ts';
+import type { CurrentGiveawayRules } from './accrue.ts';
 
 const retryMaximumMilliseconds = 60 * 60 * 1_000;
 
@@ -79,6 +80,8 @@ export interface DrawDependencies {
   readonly drawOpensAt?: Date | null;
   /** `campaign.giveaway1.winnerResponseDays` (P-050, item 20). */
   readonly winnerResponseDays?: number | null;
+  /** The rules version the reconciliation stamps; defaults to the files. */
+  readonly entryRules?: () => Promise<CurrentGiveawayRules>;
 }
 
 export function snapshotLine(row: LedgerEntryRow): string {
@@ -143,7 +146,7 @@ export function createDrawService(
       const job = createGiveawayEntryReconciliationJob(
         database,
         flags,
-        currentRulesFromFiles,
+        dependencies.entryRules ?? currentRulesFromFiles,
         periodStart,
         undefined,
         undefined,

@@ -155,7 +155,6 @@
     "src/components/select.astro",
     "src/components/text-link.astro",
     "src/content/.gitkeep",
-    "src/content/giveaway-award-catalog.json",
     "src/content/partner-announcements/.gitkeep",
     "src/content/partner-digest-note.json",
     "src/content/partner-programme.json",

@@ -7,9 +7,6 @@ import { createErasureService } from '../src/server/dsr/service.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
 
 import type { ChainInfo, RandomnessBeacon } from 'drand-client';
@@ -19,6 +16,7 @@ import { BeaconUnavailableError } from '../src/server/giveaway/beacon.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import { currentDrawRulesFromFiles } from '../src/server/giveaway/current-draw-rules.ts';
 import {
   createDrawService,
@@ -30,6 +28,7 @@ import type {
 } from '../src/server/verification-rate/p1-webhook.ts';
 
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
+import { freshSteamId } from './helpers/steam-profile-fixture.ts';
 
 const chainInfo: ChainInfo = {
   public_key:
@@ -54,6 +53,7 @@ const drand: DrandConfiguration = {
   relays: ['https://relay-one.test', 'https://relay-two.test'],
 };
 const originalCommit = new Date(chainInfo.genesis_time * 1000);
+const verifiedBeforeClose = new Date(originalCommit.getTime() - 86_400_000);
 
 interface Fixture {
   readonly owner: DatabasePool;
@@ -107,14 +107,30 @@ async function entrant(
 ): Promise<string> {
   const id = randomUUID();
   const email = `${label}@draw.test`;
+  // E4-09 AC2: the draw is taken from verified Steam members only.
   await database.execute({
     text: `INSERT INTO subscriber
-             (id, email, email_normalised, email_domain, status)
-           VALUES ($1, $2, $2, 'draw.test', 'verified')`,
-    values: [id, email],
+             (id, email, email_normalised, email_domain, status, steam_id64,
+              verified_at)
+           VALUES ($1, $2, $2, 'draw.test', 'verified', $3, $4)`,
+    values: [id, email, freshSteamId(), verifiedBeforeClose],
   });
   await seedGiveawayEntryRows(database, id, count);
   return id;
+}
+
+/** E4-09 item 22 (f): a named person records the activity check. */
+async function recordActivityCheck(
+  f: Fixture,
+  actor = 'founder:test',
+): Promise<void> {
+  assert.equal(
+    await createActivityCheckService(f.app, {
+      flags: { isEnabled: async () => true },
+      clock: () => originalCommit,
+    }).complete(actor),
+    'recorded',
+  );
 }
 
 function relayRequest(state: {
@@ -135,7 +151,10 @@ function relayRequest(state: {
   };
 }
 
-async function reviewedEntrants(f: Fixture): Promise<readonly string[]> {
+async function reviewedEntrants(
+  f: Fixture,
+  activityCheck = true,
+): Promise<readonly string[]> {
   const ids = await Promise.all([
     entrant(f.owner, 'one', 3),
     entrant(f.owner, 'two', 2),
@@ -146,6 +165,7 @@ async function reviewedEntrants(f: Fixture): Promise<readonly string[]> {
     ids.map((subscriberId) => ({ subscriberId, outcome: 'cleared' })),
     'operator',
   );
+  if (activityCheck) await recordActivityCheck(f);
   return ids;
 }
 
@@ -155,7 +175,6 @@ function setup(
   alerts: Alert[],
   now: { value: Date },
   flagEnabled = true,
-  bundleContentsListed = true,
 ) {
   const transport: AlertTransport = {
     send: async (alert) => {
@@ -173,11 +192,11 @@ function setup(
         prizeCount: 2,
         rulesVersion: 'fixture-v1',
         rulesSha256: 'ab'.repeat(32),
-        bundleContentsListed,
       }),
       fetch: relayRequest(state),
       periodStart: new Date('2026-10-01T00:00:00.000Z'),
       drawOpensAt: originalCommit,
+      winnerResponseDays: 7,
       reconcile: async () => undefined,
     },
   );
@@ -205,7 +224,7 @@ test('E7-05 excludes departures from the draw count, review and snapshot but kee
       [kept],
     );
     const drawId = randomUUID();
-    await repo.createPending(drawId, 'founder:test');
+    await repo.createPending(drawId, 'founder:test', null);
     const stalePage = await f.owner.list<{ id: string }>(
       {
         text: 'SELECT id FROM giveaway_entry WHERE subscriber_id IN ($1,$2)',
@@ -399,6 +418,7 @@ test('E2-05 reproduces and publishes a draw across selection pages in numeric po
       })),
       'operator',
     );
+    await recordActivityCheck(f);
     const state = { outage: false, latestRound: 100, calls: 0 };
     const alerts: Alert[] = [];
     const now = { value: originalCommit };
@@ -428,7 +448,7 @@ test('E2-05 reproduces and publishes a draw across selection pages in numeric po
   }
 });
 
-test('E7-05 refuses flag-off, unannounced bundles and an unreviewed top twenty without closing entries', async () => {
+test('E7-05 refuses flag-off, a missing close, response days, prize count or start and an unreviewed top twenty without closing entries', async () => {
   const f = await fixture();
   try {
     await entrant(f.owner, 'one', 2);
@@ -436,22 +456,70 @@ test('E7-05 refuses flag-off, unannounced bundles and an unreviewed top twenty w
     const state = { outage: false, latestRound: 100, calls: 0 };
     const alerts: Alert[] = [];
     const now = { value: originalCommit };
-    const tooEarly = createDrawService(
-      f.app,
-      { isEnabled: async () => true },
-      { send: async () => undefined },
-      { clock: () => now.value, config: drand, fetch: relayRequest(state) },
+    const refusing = (overrides: Parameters<typeof createDrawService>[3]) =>
+      createDrawService(
+        f.app,
+        { isEnabled: async () => true },
+        { send: async () => undefined },
+        {
+          clock: () => now.value,
+          config: drand,
+          fetch: relayRequest(state),
+          currentRules: async () => ({
+            prizeCount: 2,
+            rulesVersion: 'fixture-v1',
+            rulesSha256: 'ab'.repeat(32),
+          }),
+          periodStart: new Date('2026-10-01T00:00:00.000Z'),
+          drawOpensAt: originalCommit,
+          winnerResponseDays: 7,
+          reconcile: async () => undefined,
+          ...overrides,
+        },
+      );
+    // E4-09 item 11: no close yet (launch.at empty), or before the close.
+    await assert.rejects(
+      createDrawService(
+        f.app,
+        { isEnabled: async () => true },
+        { send: async () => undefined },
+        { clock: () => now.value, config: drand, fetch: relayRequest(state) },
+      ).executeDraw('operator'),
+      /no close yet/u,
     );
-    await assert.rejects(tooEarly.executeDraw('operator'), /draw date/u);
+    await assert.rejects(
+      refusing({
+        drawOpensAt: new Date(originalCommit.getTime() + 1),
+      }).executeDraw('operator'),
+      /not closed yet/u,
+    );
+    // P-050: the response deadline setting is required before the snapshot.
+    await assert.rejects(
+      refusing({ winnerResponseDays: null }).executeDraw('operator'),
+      DrawRefusedError,
+    );
+    // P-048: a rules version with no prize count (the placeholder).
+    await assert.rejects(
+      refusing({
+        currentRules: async () => ({
+          prizeCount: null,
+          rulesVersion: 'fixture-v1',
+          rulesSha256: 'ab'.repeat(32),
+        }),
+      }).executeDraw('operator'),
+      DrawRefusedError,
+    );
+    // Item 16: no entry-period start.
+    await assert.rejects(
+      refusing({ periodStart: null }).executeDraw('operator'),
+      /no start/u,
+    );
     assert.equal(state.calls, 0);
     await assert.rejects(
       setup(f, state, alerts, now, false).executeDraw('operator'),
       DrawRefusedError,
     );
-    await assert.rejects(
-      setup(f, state, alerts, now, true, false).executeDraw('operator'),
-      DrawRefusedError,
-    );
+    await recordActivityCheck(f);
     await assert.rejects(
       setup(f, state, alerts, now).executeDraw('operator'),
       /reviewed/u,
@@ -465,12 +533,12 @@ test('E7-05 refuses flag-off, unannounced bundles and an unreviewed top twenty w
   }
 });
 
-test('E7-05 refuses a draw when the current rules list a placeholder bundle item', async () => {
+test('E4-09 refuses a draw while the current rules version is the placeholder with no prize count', async () => {
   const f = await fixture();
-  const directory = await mkdtemp(join(tmpdir(), 'velskins-draw-rules-'));
   try {
     await reviewedEntrants(f);
-    const version = 'VAL-GW-LAUNCH-20270401-r2';
+    const shipped = await currentDrawRulesFromFiles();
+    assert.equal(shipped.prizeCount, null);
     const service = createDrawService(
       f.app,
       { isEnabled: async () => true },
@@ -478,43 +546,20 @@ test('E7-05 refuses a draw when the current rules list a placeholder bundle item
       {
         clock: () => originalCommit,
         config: drand,
-        currentRules: () => currentDrawRulesFromFiles(directory),
+        currentRules: () => currentDrawRulesFromFiles(),
         fetch: relayRequest({ outage: false, latestRound: 100, calls: 0 }),
         periodStart: new Date('2026-10-01T00:00:00.000Z'),
         drawOpensAt: originalCommit,
+        winnerResponseDays: 7,
         reconcile: async () => undefined,
       },
     );
-    for (const contents of [
-      '\n  - to be announced',
-      '\n  - Product A\n  - "to be announced"',
-      '\n  - Product A\n\n  - to be announced',
-      '\n  - Product A\n  # bundle still incomplete\n  - to be announced',
-      '\n  - "to be announced" # product details pending',
-      " ['to be announced']",
-    ]) {
-      await writeFile(
-        join(directory, `${version}.md`),
-        `---\nrulesVersion: ${version}\n` +
-          `publishedOn: '2027-04-01'\nrevision: 2\nportTarget: /giveaway/rules\n` +
-          `title: Rules\ndescription: Rules.\nversionLabel: 'Rules version:'\n` +
-          `earlierVersionsNote: Earlier.\nprizeApproxRetailValueEur: 300\n` +
-          `conservativeUsdPerEur: 2\n` +
-          `sha256: '${'ab'.repeat(32)}'\nprizeCount: 2\n` +
-          `bundleContents:${contents}\n---\n`,
-      );
-      assert.equal(
-        (await currentDrawRulesFromFiles(directory)).bundleContentsListed,
-        false,
-      );
-      await assert.rejects(service.executeDraw('operator'), /bundle contents/u);
-    }
+    await assert.rejects(service.executeDraw('operator'), /prize count/u);
     const count = await f.owner.readOne<{ count: string }>({
       text: 'SELECT count(*)::text AS count FROM giveaway_draw',
     });
     assert.equal(count?.count, '0');
   } finally {
-    await rm(directory, { recursive: true, force: true });
     await f.close();
   }
 });
@@ -614,10 +659,10 @@ test('E7-05 aborts a commitment if its round appears before the post-commit chec
           prizeCount: 2,
           rulesVersion: 'fixture-v1',
           rulesSha256: 'ab'.repeat(32),
-          bundleContentsListed: true,
         }),
         periodStart: new Date('2026-10-01T00:00:00.000Z'),
         drawOpensAt: originalCommit,
+        winnerResponseDays: 7,
         reconcile: async () => undefined,
       },
     );
@@ -675,10 +720,10 @@ test('E7-05 rolls back a preexisting round found inside the commitment transacti
           prizeCount: 2,
           rulesVersion: 'fixture-v1',
           rulesSha256: 'ab'.repeat(32),
-          bundleContentsListed: true,
         }),
         periodStart: new Date('2026-10-01T00:00:00.000Z'),
         drawOpensAt: originalCommit,
+        winnerResponseDays: 7,
         reconcile: async () => undefined,
       },
     );
@@ -721,10 +766,10 @@ test('E7-05 refuses to commit when two relays cannot confirm the target is still
           prizeCount: 2,
           rulesVersion: 'fixture-v1',
           rulesSha256: 'ab'.repeat(32),
-          bundleContentsListed: true,
         }),
         periodStart: new Date('2026-10-01T00:00:00.000Z'),
         drawOpensAt: originalCommit,
+        winnerResponseDays: 7,
         reconcile: async () => undefined,
       },
     );
@@ -882,6 +927,543 @@ test('E9-05 erasure before commitment excludes entries; post-commit erasure pres
       f.owner.execute({ text: 'DELETE FROM giveaway_draw_void' }),
       /append-only/,
     );
+  } finally {
+    await f.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// E4-09: the activity check, the draw population and the close.
+
+async function referralEntryIds(
+  f: Fixture,
+  subscriberId: string,
+): Promise<readonly string[]> {
+  return (
+    await f.owner.list<{ id: string }>(
+      {
+        text: `SELECT id::text FROM giveaway_entry
+               WHERE subscriber_id = $1 AND method = 'referral' ORDER BY id`,
+        values: [subscriberId],
+      },
+      20,
+    )
+  ).map((row) => row.id);
+}
+
+async function snapshotEntryIds(
+  f: Fixture,
+  drawId: string,
+): Promise<readonly string[]> {
+  return (
+    await f.owner.list<{ entry_id: string }>(
+      {
+        text: `SELECT entry_id::text FROM giveaway_draw_snapshot_row
+               WHERE draw_id = $1 ORDER BY entry_id`,
+        values: [drawId],
+      },
+      100,
+    )
+  ).map((row) => row.entry_id);
+}
+
+async function reviewTopTwenty(f: Fixture): Promise<readonly string[]> {
+  const members = (
+    await createTopTwentyReviewRepository(f.app).listCurrentMembers(20)
+  ).map((row) => row.subscriber_id);
+  await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
+    members.map((subscriberId) => ({ subscriberId, outcome: 'cleared' })),
+    'operator',
+  );
+  return members;
+}
+
+test('E4-09 AC5: the draw refuses its snapshot until the activity check is recorded, with actor and time', async () => {
+  const f = await fixture();
+  try {
+    await reviewedEntrants(f, false);
+    const state = { outage: false, latestRound: 100, calls: 0 };
+    const service = setup(f, state, [], { value: originalCommit });
+    await assert.rejects(
+      service.executeDraw('operator'),
+      /activity check is not recorded/u,
+    );
+    const none = await f.owner.readOne<{ count: string }>({
+      text: 'SELECT count(*)::text AS count FROM giveaway_draw',
+    });
+    assert.equal(none?.count, '0');
+
+    // No code path records the check without a person.
+    const checks = createActivityCheckService(f.app, {
+      flags: { isEnabled: async () => true },
+      clock: () => originalCommit,
+    });
+    await assert.rejects(checks.complete('system:draw'), TypeError);
+    await assert.rejects(checks.complete('  '), TypeError);
+    await assert.rejects(
+      f.app.execute({
+        text: `INSERT INTO giveaway_activity_check (id, completed_by, completed_at)
+               VALUES ($1, 'system:draw', $2)`,
+        values: [randomUUID(), originalCommit],
+      }),
+    );
+    assert.equal(
+      await createActivityCheckService(f.app, {
+        flags: { isEnabled: async () => false },
+      }).complete('founder:test'),
+      'disabled',
+    );
+
+    await recordActivityCheck(f, 'founder:test');
+    assert.equal(await checks.complete('founder:other'), 'conflict');
+    const recorded = await f.owner.list<{
+      id: string;
+      completed_by: string;
+      completed_at: Date;
+    }>({ text: 'SELECT id::text, * FROM giveaway_activity_check' }, 5);
+    assert.equal(recorded.length, 1);
+    assert.equal(recorded[0]?.completed_by, 'founder:test');
+    assert.equal(
+      recorded[0]?.completed_at.getTime(),
+      originalCommit.getTime(),
+    );
+    const audit = await f.owner.list<{ actor: string; subject_id: string }>(
+      {
+        text: `SELECT actor, subject_id FROM audit_log
+               WHERE action = 'giveaway.activity_check_completed'`,
+      },
+      5,
+    );
+    assert.deepEqual(audit, [
+      { actor: 'founder:test', subject_id: recorded[0]?.id },
+    ]);
+    await assert.rejects(
+      f.owner.execute({
+        text: "UPDATE giveaway_activity_check SET completed_by = 'founder:other'",
+      }),
+    );
+    await assert.rejects(
+      f.owner.execute({ text: 'DELETE FROM giveaway_activity_check' }),
+    );
+
+    const commitment = await service.executeDraw('operator');
+    assert.equal(
+      (await createGiveawayDrawRepository(f.app).byId(commitment.id))?.state,
+      'pending',
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the ranking, with its actor and reason; a kept entry stays', async () => {
+  const f = await fixture();
+  try {
+    const referrer = await entrant(f.owner, 'referrer', 3);
+    const other = await entrant(f.owner, 'other', 1);
+    const [keptId, excludedId] = await referralEntryIds(f, referrer);
+    assert.ok(keptId && excludedId);
+    const baseEntry = await f.owner.readOne<{ id: string }>({
+      text: `SELECT id::text FROM giveaway_entry
+             WHERE subscriber_id = $1 AND method = 'base'`,
+      values: [referrer],
+    });
+    const checks = createActivityCheckService(f.app, {
+      flags: { isEnabled: async () => true },
+      clock: () => originalCommit,
+    });
+
+    // An exclusion needs a person and a reason, and only a referral entry
+    // can be reviewed.
+    await assert.rejects(
+      checks.reviewEntry({
+        entryId: excludedId,
+        decision: 'excluded',
+        reason: null,
+        actor: 'founder:test',
+      }),
+    );
+    await assert.rejects(
+      checks.reviewEntry({
+        entryId: excludedId,
+        decision: 'excluded',
+        reason: 'The friend never became active.',
+        actor: 'system:activity',
+      }),
+      TypeError,
+    );
+    await assert.rejects(
+      f.app.execute({
+        text: `INSERT INTO giveaway_entry_review
+                 (entry_id, decision, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'excluded', 'founder:test', NULL, $2)`,
+        values: [excludedId, originalCommit],
+      }),
+    );
+    assert.equal(
+      await checks.reviewEntry({
+        entryId: baseEntry!.id,
+        decision: 'kept',
+        reason: null,
+        actor: 'founder:test',
+      }),
+      'conflict',
+    );
+    assert.equal(
+      await checks.reviewEntry({
+        entryId: randomUUID(),
+        decision: 'kept',
+        reason: null,
+        actor: 'founder:test',
+      }),
+      'not_found',
+    );
+
+    assert.equal(
+      await checks.reviewEntry({
+        entryId: keptId,
+        decision: 'kept',
+        reason: null,
+        actor: 'founder:test',
+      }),
+      'recorded',
+    );
+    assert.equal(
+      await checks.reviewEntry({
+        entryId: excludedId,
+        decision: 'excluded',
+        reason: 'The friend never became active.',
+        actor: 'founder:test',
+      }),
+      'recorded',
+    );
+    assert.equal(
+      await checks.reviewEntry({
+        entryId: excludedId,
+        decision: 'kept',
+        reason: null,
+        actor: 'founder:test',
+      }),
+      'conflict',
+    );
+    assert.deepEqual(
+      await f.owner.list(
+        {
+          text: `SELECT entry_id::text, decision, reviewed_by, reason
+                 FROM giveaway_entry_review ORDER BY decision`,
+        },
+        5,
+      ),
+      [
+        {
+          entry_id: excludedId,
+          decision: 'excluded',
+          reviewed_by: 'founder:test',
+          reason: 'The friend never became active.',
+        },
+        {
+          entry_id: keptId,
+          decision: 'kept',
+          reviewed_by: 'founder:test',
+          reason: null,
+        },
+      ],
+    );
+    assert.deepEqual(
+      await f.owner.list(
+        {
+          text: `SELECT action, actor, subject_type, subject_id, detail
+                 FROM audit_log WHERE action LIKE 'giveaway.entry_%'
+                 ORDER BY action`,
+        },
+        5,
+      ),
+      [
+        {
+          action: 'giveaway.entry_excluded',
+          actor: 'founder:test',
+          subject_type: 'giveaway_entry',
+          subject_id: excludedId,
+          detail: { decision: 'excluded' },
+        },
+        {
+          action: 'giveaway.entry_kept',
+          actor: 'founder:test',
+          subject_type: 'giveaway_entry',
+          subject_id: keptId,
+          detail: { decision: 'kept' },
+        },
+      ],
+    );
+    await assert.rejects(
+      f.owner.execute({ text: "UPDATE giveaway_entry_review SET decision = 'kept'" }),
+    );
+    await assert.rejects(
+      f.owner.execute({ text: 'DELETE FROM giveaway_entry_review' }),
+    );
+
+    // Item 23: the ranking counts the same population the snapshot takes.
+    const repo = createGiveawayDrawRepository(f.app);
+    assert.equal(await repo.eligiblePersonCount(), 2);
+    const ledger = (await repo.ledgerPage(null)).map((row) => row.id);
+    assert.ok(ledger.includes(keptId));
+    assert.ok(!ledger.includes(excludedId));
+    assert.deepEqual(await reviewTopTwenty(f), [referrer, other]);
+
+    await recordActivityCheck(f);
+    // Once the check is recorded, no decision can be added.
+    await assert.rejects(
+      f.app.execute({
+        text: `INSERT INTO giveaway_entry_review
+                 (entry_id, decision, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'kept', 'founder:test', NULL, $2)`,
+        values: [keptId, originalCommit],
+      }),
+    );
+
+    const service = setup(
+      f,
+      { outage: false, latestRound: 100, calls: 0 },
+      [],
+      { value: originalCommit },
+    );
+    const commitment = await service.executeDraw('operator');
+    const snapshot = await snapshotEntryIds(f, commitment.id);
+    assert.equal(snapshot.length, 3);
+    assert.ok(snapshot.includes(keptId));
+    assert.ok(!snapshot.includes(excludedId));
+  } finally {
+    await f.close();
+  }
+});
+
+test('E4-09: nothing is excluded without a person, so an unreviewed referral entry is drawn from and the draw writes no decision', async () => {
+  const f = await fixture();
+  try {
+    const referrer = await entrant(f.owner, 'referrer', 3);
+    const referrals = await referralEntryIds(f, referrer);
+    await assert.rejects(
+      f.app.execute({
+        text: `INSERT INTO giveaway_entry_review
+                 (entry_id, decision, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'excluded', 'system:activity', 'inactive', $2)`,
+        values: [referrals[0], originalCommit],
+      }),
+    );
+    await assert.rejects(
+      f.app.execute({
+        text: `INSERT INTO giveaway_entry_review
+                 (entry_id, decision, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'excluded', ' ', 'inactive', $2)`,
+        values: [referrals[0], originalCommit],
+      }),
+    );
+    await entrant(f.owner, 'other', 1);
+    await reviewTopTwenty(f);
+    await recordActivityCheck(f);
+    const commitment = await setup(
+      f,
+      { outage: false, latestRound: 100, calls: 0 },
+      [],
+      { value: originalCommit },
+    ).executeDraw('operator');
+    const snapshot = await snapshotEntryIds(f, commitment.id);
+    assert.equal(snapshot.length, 4);
+    for (const id of referrals) assert.ok(snapshot.includes(id));
+    const reviews = await f.owner.readOne<{ count: string }>({
+      text: 'SELECT count(*)::text AS count FROM giveaway_entry_review',
+    });
+    assert.equal(reviews?.count, '0');
+    // A committed snapshot closes the decisions too.
+    await assert.rejects(
+      f.owner.execute({
+        text: `INSERT INTO giveaway_entry_review
+                 (entry_id, decision, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'kept', 'founder:test', NULL, $2)`,
+        values: [referrals[0], originalCommit],
+      }),
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+test('E4-09 AC2: the snapshot and the ranking hold only verified Steam members whose steam_limited is false or null, and bans change nothing', async () => {
+  const f = await fixture();
+  try {
+    async function person(
+      label: string,
+      columns: {
+        readonly steam?: boolean;
+        readonly verifiedAt?: Date | null;
+        readonly limited?: boolean | null;
+        readonly bans?: Record<string, unknown> | null;
+      },
+    ): Promise<string> {
+      const id = randomUUID();
+      const steam = columns.steam ?? true;
+      await f.owner.execute({
+        text: `INSERT INTO subscriber
+                 (id, email, email_normalised, email_domain, status, steam_id64,
+                  verified_at, steam_limited, steam_bans, steam_checked_at)
+               VALUES ($1, $2, $2, 'draw.test', 'verified', $3, $4, $5, $6,
+                       CASE WHEN $3::text IS NULL THEN NULL ELSE $4::timestamptz END)`,
+        values: [
+          id,
+          `${label}@draw.test`,
+          steam ? freshSteamId() : null,
+          columns.verifiedAt === undefined
+            ? verifiedBeforeClose
+            : columns.verifiedAt,
+          steam ? (columns.limited ?? null) : null,
+          steam && columns.bans ? JSON.stringify(columns.bans) : null,
+        ],
+      });
+      await seedGiveawayEntryRows(f.owner, id, 1);
+      return id;
+    }
+    const notLimited = await person('not-limited', { limited: false });
+    const unknown = await person('unknown', { limited: null });
+    const banned = await person('banned', {
+      limited: false,
+      bans: { vacBanned: true, numberOfGameBans: 2, communityBanned: true },
+    });
+    const limited = await person('limited', { limited: true });
+    const emailOnly = await person('email-only', { steam: false });
+    const unconfirmed = await person('unconfirmed', { verifiedAt: null });
+
+    const drawn = [notLimited, unknown, banned].sort();
+    const repo = createGiveawayDrawRepository(f.app);
+    assert.equal(await repo.eligiblePersonCount(), 3);
+    assert.deepEqual(
+      (await repo.ledgerPage(null)).map((row) => row.subscriber_id).sort(),
+      drawn,
+    );
+    assert.deepEqual([...(await reviewTopTwenty(f))].sort(), drawn);
+    await recordActivityCheck(f);
+    const commitment = await setup(
+      f,
+      { outage: false, latestRound: 100, calls: 0 },
+      [],
+      { value: originalCommit },
+    ).executeDraw('operator');
+    const subscribers = (
+      await f.owner.list<{ subscriber_id: string }>(
+        {
+          text: `SELECT subscriber_id::text FROM giveaway_draw_snapshot_row
+                 WHERE draw_id = $1 ORDER BY subscriber_id`,
+          values: [commitment.id],
+        },
+        20,
+      )
+    ).map((row) => row.subscriber_id);
+    assert.deepEqual(subscribers, drawn);
+    for (const left of [limited, emailOnly, unconfirmed])
+      assert.ok(!subscribers.includes(left));
+  } finally {
+    await f.close();
+  }
+});
+
+test('E4-09 item 11: the draw refuses before the close, and its reconciliation credits an entry of each kind earned just before the close and nothing at it', async () => {
+  const f = await fixture();
+  try {
+    const close = originalCommit;
+    const start = new Date(close.getTime() - 30 * 86_400_000);
+    async function steamMember(label: string, verifiedAt: Date) {
+      const id = randomUUID();
+      await f.owner.execute({
+        text: `INSERT INTO subscriber
+                 (id, email, email_normalised, email_domain, status, steam_id64,
+                  verified_at, steam_checked_at)
+               VALUES ($1, $2, $2, 'draw.test', 'verified', $3, $4, $4)`,
+        values: [id, `${label}@draw.test`, freshSteamId(), verifiedAt],
+      });
+      return id;
+    }
+    async function friendship(referrer: string, friend: string, at: Date) {
+      const id = randomUUID();
+      await f.owner.execute({
+        text: `INSERT INTO referral_edge
+                 (id, referrer_id, referred_id, state, confirmed_at)
+               VALUES ($1, $2, $3, 'confirmed', $4)`,
+        values: [id, referrer, friend, at],
+      });
+      return id;
+    }
+    const justBefore = new Date(close.getTime() - 1);
+    const referrer = await steamMember('referrer', new Date(close.getTime() - 3_600_000));
+    const early = await steamMember('early', justBefore);
+    const late = await steamMember('late', close);
+    const earlyEdge = await friendship(referrer, early, justBefore);
+    const lateEdge = await friendship(referrer, late, close);
+
+    const now = { value: new Date(close.getTime() - 1) };
+    const service = createDrawService(
+      f.app,
+      { isEnabled: async () => true },
+      { send: async () => undefined },
+      {
+        clock: () => now.value,
+        config: drand,
+        fetch: relayRequest({ outage: false, latestRound: 100, calls: 0 }),
+        currentRules: async () => ({
+          prizeCount: 1,
+          rulesVersion: 'VS-GW1-20230701-r1',
+          rulesSha256: 'ab'.repeat(32),
+          entriesFrom: start.toISOString(),
+        }),
+        entryRules: async () => ({
+          rulesVersion: 'VS-GW1-20230701-r1',
+          sha256: 'ab'.repeat(32),
+          placeholder: false,
+          entriesFrom: start.toISOString(),
+        }),
+        periodStart: start,
+        drawOpensAt: close,
+        winnerResponseDays: 7,
+      },
+    );
+    await assert.rejects(service.executeDraw('operator'), /not closed yet/u);
+    const none = await f.owner.readOne<{ count: string }>({
+      text: 'SELECT count(*)::text AS count FROM giveaway_entry',
+    });
+    assert.equal(none?.count, '0');
+
+    // From the close, the draw's reconciliation runs first; the check is
+    // not recorded yet, so it refuses after reconciling.
+    now.value = close;
+    await assert.rejects(
+      service.executeDraw('operator'),
+      /activity check is not recorded/u,
+    );
+    const ledger = await f.owner.list<{
+      subscriber_id: string;
+      method: string;
+      source_edge_id: string | null;
+    }>(
+      {
+        text: `SELECT subscriber_id::text, method, source_edge_id::text
+               FROM giveaway_entry ORDER BY subscriber_id, method`,
+      },
+      20,
+    );
+    const held = (id: string) =>
+      ledger
+        .filter((row) => row.subscriber_id === id)
+        .map((row) => [row.method, row.source_edge_id]);
+    assert.deepEqual(held(referrer), [
+      ['base', null],
+      ['referral', earlyEdge],
+    ]);
+    assert.deepEqual(held(early), [['base', null]]);
+    assert.deepEqual(held(late), []);
+    assert.ok(!ledger.some((row) => row.source_edge_id === lateEdge));
+
+    await reviewTopTwenty(f);
+    await recordActivityCheck(f);
+    const commitment = await service.executeDraw('operator');
+    assert.equal((await snapshotEntryIds(f, commitment.id)).length, 3);
   } finally {
     await f.close();
   }

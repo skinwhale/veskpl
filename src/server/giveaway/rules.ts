@@ -6,6 +6,7 @@ import { z } from 'astro/zod';
 // rules version must meet (PL-OQ-06 a and g).
 export const giveawayRulesSchema = z.object({
   rulesVersion: z.string().regex(/^VS-GW1-\d{8}-r[1-9]\d*$/u),
+  portTarget: z.literal('/giveaway/rules'),
   publishedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
   revision: z.number().int().positive(),
   title: z.string().min(1),
