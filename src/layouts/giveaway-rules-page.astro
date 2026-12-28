@@ -7,6 +7,8 @@ import { documentPagesCopy } from '../copy/document-pages.ts';
 import { giveawayRulesCopy } from '../copy/giveaway-rules.ts';
 import { seoCopy } from '../copy/seo.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
+import { rulesDatesLine } from '../server/giveaway/rules-dates.ts';
+import { getCampaignSettings } from '../server/settings/index.ts';
 import type { RulesRevision } from '../server/giveaway/rules.ts';
 import { contentsFromRenderedHtml } from '../server/content/contents.ts';
 import {
@@ -30,6 +32,8 @@ const metadata = rulesPageMetadata(
 );
 const structuredData = rulesPageData(revision, path);
 const html = revision.html;
+const datesLine = rulesDatesLine();
+const canonicalHost = getCampaignSettings().site.canonicalHost;
 ---
 
 <BaseLayout title={metadata.title} description={metadata.description}>
@@ -60,7 +64,7 @@ const html = revision.html;
           <p>
             {giveawayRulesCopy.archivedNoticeBeforeLink}
             <a href={'/giveaway/rules'}>
-              {giveawayRulesCopy.archivedNoticeLink}
+              {giveawayRulesCopy.archivedNoticeLink(canonicalHost)}
             </a>
             {giveawayRulesCopy.archivedNoticeAfterLink}
           </p>
@@ -85,6 +89,14 @@ const html = revision.html;
       </div>
     </dl>
 
+    {
+      datesLine !== null && (
+        <p class="rules-dates" data-rules-dates>
+          {datesLine}
+        </p>
+      )
+    }
+
     <article
       class="document__prose"
       data-rules-version={revision.rulesVersion}
@@ -107,6 +119,11 @@ const html = revision.html;
   }
 
   .rules-metadata dt {
+    color: var(--ash-300);
+  }
+
+  .rules-dates {
+    margin-block: var(--space-0) var(--space-3);
     color: var(--ash-300);
   }
 

@@ -1,0 +1,141 @@
+---
+import Card from '../../components/card.astro';
+import Container from '../../components/container.astro';
+import { giveawayDrawCopy as copy } from '../../copy/giveaway-draw.ts';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getFlagService } from '../../server/flags/app-service.ts';
+import { campaignFlagRegistry } from '../../server/flags/registry.ts';
+import {
+  publishedDrawProofs,
+  type DrawProof,
+} from '../../server/giveaway/draw-proof.ts';
+import { getSessionDatabase } from '../../server/session/runtime.ts';
+
+// E4-09 item 18 (FOUNDER-INPUT P-049): the evidence of each published draw.
+// With `giveaway.open` off, the page shows that no draw is published.
+Astro.response.headers.set('Cache-Control', 'no-store');
+const flags = await getFlagService().list();
+const giveawayOpen =
+  flags.find((flag) => flag.key === 'giveaway.open')?.enabled ??
+  campaignFlagRegistry['giveaway.open'];
+let proofs: readonly DrawProof[] = [];
+if (giveawayOpen) {
+  proofs = await publishedDrawProofs(getSessionDatabase());
+}
+---
+
+<BaseLayout title={copy.meta.title} description={copy.meta.description}>
+  <div class="draw-page">
+    <Container class="wrap draw-container">
+      <h1 class="draw-heading">{copy.heading}</h1>
+      <p class="draw-introduction">{copy.introduction}</p>
+      {
+        proofs.length === 0 ? (
+          <p class="draw-none" data-draw-none>
+            {copy.none}
+          </p>
+        ) : (
+          proofs.map((proof) => (
+            <Card class="draw-proof" data-draw-proof>
+              <h2>{proof.heading}</h2>
+              <dl>
+                {proof.fields.map((field) => (
+                  <div>
+                    <dt>{field.label}</dt>
+                    <dd>
+                      {field.datetime === undefined ? (
+                        field.value
+                      ) : (
+                        <time datetime={field.datetime}>{field.value}</time>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+                {proof.replaces !== null && (
+                  <div>
+                    <dt>{copy.labels.replaces}</dt>
+                    <dd>{proof.replaces}</dd>
+                  </div>
+                )}
+              </dl>
+            </Card>
+          ))
+        )
+      }
+    </Container>
+  </div>
+</BaseLayout>
+
+<style>
+  .draw-page {
+    --container-max: var(--redesign-container-max);
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    margin-inline: calc(-1 * var(--space-3));
+    margin-block-start: calc(-1 * var(--space-4));
+    color: var(--bone-50);
+    font-family: var(--font-body);
+  }
+
+  :global(.draw-container) {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-4) var(--section-gap);
+  }
+
+  /* Display 2, as every redesigned page heading, with a 4px foot for its
+     tallest glyphs (E11.9-12). */
+  .draw-heading {
+    margin: var(--space-0);
+    padding-block-end: var(--space-0-5);
+    font-family: var(--font-display);
+    font-size: var(--text-display-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-display-2);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  .draw-introduction,
+  .draw-none {
+    margin: var(--space-0);
+    max-inline-size: var(--measure);
+    color: var(--ash-300);
+  }
+
+  :global(.draw-proof) {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  :global(.draw-proof) h2 {
+    margin: var(--space-0);
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+  }
+
+  :global(.draw-proof) dl {
+    display: grid;
+    gap: var(--space-1-5);
+    margin: var(--space-0);
+  }
+
+  :global(.draw-proof) dt {
+    color: var(--ash-300);
+  }
+
+  :global(.draw-proof) dd {
+    margin-inline-start: var(--space-0);
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 64rem) {
+    :global(.draw-container) {
+      padding-block-start: var(--space-8);
+    }
+  }
+</style>

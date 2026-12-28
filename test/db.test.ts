@@ -215,6 +215,7 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       '0092-leaderboard-public-name.sql',
       '0093-fraud-flag-linked-ip-range.sql',
       '0094-giveaway-social-entries.sql',
+      '0095-giveaway-draw-and-winner.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -502,6 +503,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0092-leaderboard-public-name.sql',
       '0093-fraud-flag-linked-ip-range.sql',
       '0094-giveaway-social-entries.sql',
+      '0095-giveaway-draw-and-winner.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -601,6 +603,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0092-leaderboard-public-name.sql',
         '0093-fraud-flag-linked-ip-range.sql',
         '0094-giveaway-social-entries.sql',
+        '0095-giveaway-draw-and-winner.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -625,6 +628,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'email_webhook_event',
         'erasure_ledger',
         'fraud_flag',
+        'giveaway_activity_check',
         'giveaway_award',
         'giveaway_award_candidate',
         'giveaway_discord_code',
@@ -633,7 +637,9 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'giveaway_draw_snapshot_row',
         'giveaway_draw_void',
         'giveaway_entry',
+        'giveaway_entry_review',
         'giveaway_social_entry',
+        'giveaway_winner_check',
         'leaderboard_served_snapshot',
         'leaderboard_snapshot',
         'maintenance_heartbeat',
@@ -761,7 +767,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 94);
+        assert.equal(appliedCount, 95);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -859,6 +865,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0092-leaderboard-public-name.sql',
             '0093-fraud-flag-linked-ip-range.sql',
             '0094-giveaway-social-entries.sql',
+            '0095-giveaway-draw-and-winner.sql',
           ],
         );
       } finally {

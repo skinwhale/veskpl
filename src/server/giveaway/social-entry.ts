@@ -1,6 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
-import { getGiveawayEntryPeriodStart } from '../config.ts';
 import {
   createGiveawayEntryRepository,
   type GiveawayEntryLimits,
@@ -15,7 +14,11 @@ import { withTransaction } from '../db/transaction.ts';
 import type { DiscordProvider, GuildMembership } from '../discord/provider.ts';
 import type { FlagService } from '../flags/types.ts';
 
-import type { CurrentGiveawayRules } from './accrue.ts';
+import {
+  entryPeriodEnd,
+  entryPeriodStart,
+  type CurrentGiveawayRules,
+} from './accrue.ts';
 import { giveawayEntriesOpen } from './member-entry.ts';
 
 export type { SocialEntryKind } from '../db/giveaway-social-entry.ts';
@@ -147,7 +150,10 @@ export interface SocialEntryDependencies {
   readonly pepper: string;
   readonly discord: DiscordProvider;
   readonly clock?: () => Date;
+  /** Defaults to the start the current rules version derives (item 16). */
   readonly periodStart?: Date | null;
+  /** Defaults to the freeze (E4-09 item 11). */
+  readonly periodEnd?: Date | null;
 }
 
 export function createSocialEntryService(
@@ -155,10 +161,6 @@ export function createSocialEntryService(
   dependencies: SocialEntryDependencies,
 ): SocialEntryService {
   const clock = dependencies.clock ?? (() => new Date());
-  const periodStart =
-    dependencies.periodStart === undefined
-      ? getGiveawayEntryPeriodStart()
-      : dependencies.periodStart;
 
   return {
     async submit({ steamId64, entry, value }) {
@@ -172,6 +174,8 @@ export function createSocialEntryService(
       const rules = await dependencies.currentRules();
       if (!/^[a-f0-9]{64}$/u.test(rules.sha256))
         throw new Error('The current giveaway rules hash is invalid.');
+      const periodStart = entryPeriodStart(dependencies.periodStart, rules);
+      const periodEnd = entryPeriodEnd(dependencies.periodEnd);
       const open = await dependencies.flags.isEnabled('giveaway.open');
       const setting =
         entry === 'x_share'
@@ -225,7 +229,7 @@ export function createSocialEntryService(
             member.steamLimited === true ||
             !open ||
             setting !== 1 ||
-            !giveawayEntriesOpen(now, periodStart)
+            !giveawayEntriesOpen(now, periodStart, periodEnd)
           )
             return { kind: 'refused', reason: 'not_eligible' };
           // Before the code lookup (item 4): no code is used up.

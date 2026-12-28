@@ -1,5 +1,3 @@
-import type { RulesRevision } from '../server/giveaway/rules.ts';
-
 import { joinCopy } from './join.ts';
 import { layoutCopy } from './layout.ts';
 import { memberStatusCopy } from './member-status.ts';
@@ -131,17 +129,6 @@ export const landingCopy = {
   },
   rewards: {
     heading: 'Rewards for members.',
-    prize: (
-      rules: Pick<RulesRevision, 'prizeCount' | 'prizeApproxRetailValueEur'>,
-    ) =>
-      `${rules.prizeCount} ${rules.prizeCount === 1 ? 'bundle' : 'bundles'} worth about €${rules.prizeApproxRetailValueEur.toLocaleString('en-US')} each`,
-    draw: (date: string) => `Draw on ${date}`,
-    legacyEntries:
-      '1 entry when you verify, 1 more for each friend who verifies.',
-    legacyOwnEntry: '1 entry when you verify.',
-    freeEntry: 'No purchase necessary',
-    age: '18 and over',
-    rulesLink: 'Read the giveaway rules',
     verifiedOnly: 'A referral counts once your friend confirms their email.',
     leaderboardLink: 'See the leaderboard',
   },

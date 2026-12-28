@@ -57,7 +57,6 @@ const protectedPages = new Set([
   '/verify',
   '/me',
   '/dsr',
-  '/giveaway/award',
   // E11.7-05: the partner application form.
   '/partners/apply',
 ]);
@@ -72,12 +71,8 @@ function expectedProtectedFormCount(url, sessionCookie) {
     return url.searchParams.has('token') ? 0 : 1;
   if (url.pathname === '/verify') return 0;
   if (url.pathname === '/me') return 0;
-  if (url.pathname === '/giveaway/award') {
-    return url.searchParams.has('award') &&
-      url.searchParams.get('award') !== 'invalid'
-      ? 1
-      : 0;
-  }
+  // E4-09 item 20: the winner's status page is read-only, with no form.
+  if (url.pathname === '/giveaway/award') return 0;
   return 0;
 }
 
@@ -235,7 +230,8 @@ async function seedEmailLinkedPages(database, applicationUrl) {
   const drawId = randomUUID();
   const entryId = randomUUID();
   const awardId = randomUUID();
-  const rulesVersion = 'VAL-GW-LAUNCH-20261009-r1';
+  // E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+  const rulesVersion = 'VS-GW1-20270115-r1';
   await database.query(
     `INSERT INTO campaign_flag (key, enabled, updated_by)
      VALUES ('giveaway.open', true, 'privacy-audit')
@@ -667,8 +663,13 @@ async function crawl(
       query.get('t') !== 'invalid'
     ) {
       assert.ok(
-        html.includes('name="step" type="hidden" value="checks"'),
-        `${path} must render the provisional winner's own check form`,
+        html.includes('data-task-state="notified"'),
+        `${path} must render the seeded award's read-only status`,
+      );
+      assert.equal(
+        await page.locator('main form').count(),
+        0,
+        `${path} must render no form in main (E4-09 item 20)`,
       );
     }
     const storage = await page.evaluate(() =>

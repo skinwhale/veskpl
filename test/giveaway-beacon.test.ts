@@ -200,28 +200,28 @@ test('equal ledger rows have equal draw weight, independent of base or referral 
   assert.ok(proportion > 0.72 && proportion < 0.78, `observed ${proportion}`);
 });
 
-test('the current published revision cannot start a draw while its bundle is unannounced', async () => {
+test('the current published version cannot start a draw while it states no prize count', async () => {
   const current = await currentDrawRulesFromFiles();
-  assert.equal(current.bundleContentsListed, false);
-  assert.equal(current.prizeCount, 5);
+  assert.equal(current.prizeCount, null);
+  assert.equal(current.entriesFrom, null);
 
-  const directory = await mkdtemp(join(tmpdir(), 'valstara-draw-rules-'));
+  const directory = await mkdtemp(join(tmpdir(), 'velskins-draw-rules-'));
   try {
-    const version = 'VAL-GW-LAUNCH-20270401-r2';
+    const version = 'VS-GW1-20270401-r1';
+    const entriesFrom = '2027-04-01T00:00:00.000Z';
+    const prizeCount = 5;
     await writeFile(
       join(directory, `${version}.md`),
       `---\nrulesVersion: ${version}\n` +
-        `publishedOn: '2027-04-01'\nrevision: 2\nportTarget: /giveaway/rules\n` +
+        `publishedOn: '2027-04-01'\nrevision: 1\nportTarget: /giveaway/rules\n` +
         `title: Rules\ndescription: Rules.\nversionLabel: 'Rules version:'\n` +
-        `earlierVersionsNote: Earlier.\nprizeApproxRetailValueEur: 300\n` +
-        `conservativeUsdPerEur: 2\n` +
-        `sha256: '${'ab'.repeat(32)}'\nprizeCount: 5\nbundleContents:\n` +
-        `  - Product A\n\n  # both products are confirmed\n  - Product B\n---\n`,
+        `earlierVersionsNote: Earlier.\nprizeCount: ${prizeCount}\nprizeValueUsd: 300\n` +
+        `placeholder: false\nentriesFrom: '${entriesFrom}'\n` +
+        `sha256: '${'ab'.repeat(32)}'\n---\n`,
     );
-    assert.equal(
-      (await currentDrawRulesFromFiles(directory)).bundleContentsListed,
-      true,
-    );
+    const published = await currentDrawRulesFromFiles(directory);
+    assert.equal(published.prizeCount, prizeCount);
+    assert.equal(published.entriesFrom, entriesFrom);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

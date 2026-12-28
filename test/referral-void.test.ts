@@ -14,6 +14,7 @@ import { createReferralRepository } from '../src/server/db/referral.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import { createFraudReviewService } from '../src/server/fraud/review.ts';
 import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import { createDrawService } from '../src/server/giveaway/draw.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import { createRankingIntegrityService } from '../src/server/referral/ranking.ts';
@@ -884,6 +885,14 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
     })),
     'operator',
   );
+  // E4-09 item 27 rule (f): the activity check is recorded by a person,
+  // and the draw is given the close and the winner response days.
+  assert.equal(
+    await createActivityCheckService(f.app, {
+      flags: { isEnabled: async () => true },
+    }).complete('founder:test'),
+    'recorded',
+  );
   const clock = { value: commitAt };
   const alerts: unknown[] = [];
   const draws = createDrawService(
@@ -905,7 +914,6 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
         prizeCount: 2,
         rulesVersion: 'fixture-v1',
         rulesSha256: 'ab'.repeat(32),
-        bundleContentsListed: true,
       }),
       fetch: async (input) => {
         const url = String(input);
@@ -916,6 +924,7 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
       },
       periodStart,
       drawOpensAt: commitAt,
+      winnerResponseDays: 7,
       reconcile: async () => undefined,
     },
   );

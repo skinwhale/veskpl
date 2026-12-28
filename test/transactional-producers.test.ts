@@ -36,11 +36,11 @@ const createFlagService = (
 const now = new Date('2026-10-01T12:00:00.000Z');
 const clock = () => now;
 const rules = {
-  rulesVersion: 'VAL-GW-LAUNCH-20260925-r1',
+  rulesVersion: 'VS-GW1-20260925-r1',
   sha256: 'ab'.repeat(32),
 };
 const otherRules = {
-  rulesVersion: 'VAL-GW-LAUNCH-20261015-r1',
+  rulesVersion: 'VS-GW1-20261015-r1',
   sha256: 'cd'.repeat(32),
 };
 const secret = process.env.EMAIL_TOKEN_SECRET!;
@@ -377,8 +377,14 @@ test('enabling giveaway.open reconciles the first entry and queues its receipt o
   const f = await fixture();
   try {
     const id = await member(f.owner);
+    // E4-09 item 26 rule (e): a sample published rules version in item 15's
+    // pattern, not the placeholder, and the entry start item 16 derives from it.
     const flags = createFlagService(f.app, {
-      currentRules: async () => rules,
+      currentRules: async () => ({
+        ...rules,
+        placeholder: false,
+        entriesFrom: now.toISOString(),
+      }),
       periodStart: now,
     });
     assert.equal((await sendRows(f.owner, id)).length, 0);

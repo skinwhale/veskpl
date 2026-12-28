@@ -20,3 +20,17 @@ export function getLaunchCountdown(clock: () => number = Date.now) {
     marketplaceUrl: site.marketplaceUrl,
   };
 }
+
+const freezeLeadMilliseconds = 24 * 60 * 60 * 1_000;
+
+/**
+ * The freeze: 24 hours before `launch.at`, one hard deadline (PL-OQ-15,
+ * E6-03 decision 1). Giveaway 1 entries close at this instant (E4-09 item
+ * 11). `null` while `launch.at` is empty.
+ */
+export function getFreezeAt(
+  settings: Pick<CampaignSettings, 'launch'> = getCampaignSettings(),
+): Date | null {
+  if (settings.launch.at === null) return null;
+  return new Date(Date.parse(settings.launch.at) - freezeLeadMilliseconds);
+}

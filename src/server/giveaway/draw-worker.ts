@@ -11,7 +11,7 @@ export function createDrawWorker(
   clock: () => Date = () => new Date(),
   awards?: {
     initialize(): Promise<number>;
-    expireDue(): Promise<{ responses: number; substitutions: number }>;
+    expireDue(): Promise<{ responses: number }>;
   },
 ) {
   return {

@@ -50,6 +50,7 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 | `campaign.giveaway1.entries.discordJoin` | integer | `1` | Decided (the site checks the bot's code, PL-OQ-05, 2026-12-20) | BP §8.4 |
 | `campaign.giveaway1.entries.cap` | integer | `10` | Default (configurable); BP "max about 10" | BP §8.4, BG §4.5 |
 | `campaign.giveaway1.prizeHoldDays` | integer | `37` | Decided | BP §8.4 |
+| `campaign.giveaway1.winnerResponseDays` | integer | empty | FOUNDER-INPUT P-050: the days a drawn winner has before the deadline sweep replaces them by a new draw; the draw takes no snapshot while it is empty (PL-OQ-06 f, E4-09 item 20) | — |
 | `giveaway.discordCodeTtlMinutes` | integer | `30` | Default (configurable; decided by the tech lead, E4-08). A one-time code the Discord bot issues is accepted on `/me` for this many minutes; a new code replaces the Discord user's earlier one | — |
 
 ## Giveaway 2 and the referral competition

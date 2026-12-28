@@ -562,7 +562,10 @@ test('E4-08 a limited or unverified member gets neither entry, and a valid code 
     service(f, { flags: flagSet('giveaway.social_entries') }),
     service(f, { entries: { ...shippedEntries, xShare: 0 } }),
     service(f, { periodStart: null }),
-    service(f, { clock: () => new Date('2027-09-01T00:00:00.000Z') }),
+    service(f, {
+      clock: () => new Date('2027-09-01T00:00:00.000Z'),
+      periodEnd: new Date('2027-09-01T00:00:00.000Z'),
+    }),
   ])
     assert.deepEqual(
       await closed.submit({

@@ -33,8 +33,6 @@ import {
 import { getConfig } from '../server/config.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { campaignFlagRegistry } from '../server/flags/registry.ts';
-import { landingGiveaway } from '../server/giveaway/landing-presentation.ts';
-import { currentRules } from '../server/giveaway/rules-catalog.ts';
 import { landingFaq } from '../server/referral/landing-presentation.ts';
 import {
   createReferralCaptureService,
@@ -52,8 +50,6 @@ const referralEnabled = enabled('referral.enabled');
 const giveawayEnabled = enabled('giveaway.open');
 const leaderboardEnabled = enabled('leaderboard.public');
 const partnersEnabled = enabled('partners.enabled');
-const rules = giveawayEnabled ? currentRules() : null;
-const giveaway = rules && landingGiveaway(rules, referralEnabled);
 const faqItems = landingFaq();
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
@@ -213,7 +209,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 
     <ComparisonSection />
 
-    <GiveawaySection {giveaway} {referralEnabled} {leaderboardEnabled} />
+    <GiveawaySection {referralEnabled} {leaderboardEnabled} />
 
     {
       /*

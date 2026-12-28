@@ -122,6 +122,9 @@ export const campaignSettingsSchema = z.strictObject({
         cap: positiveInteger,
       }),
       prizeHoldDays: positiveInteger,
+      // FOUNDER-INPUT P-050: the days a drawn winner has before the deadline
+      // sweep replaces them; empty until the founder sets it (E4-09 item 20).
+      winnerResponseDays: positiveInteger.nullable(),
     }),
     // Giveaway 2 is the competition's draw (PL-OQ-08): its settings are
     // the competition's, and campaign.giveaway2 is gone (E4-12).

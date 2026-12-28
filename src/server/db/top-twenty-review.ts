@@ -1,3 +1,4 @@
+import { drawPopulation } from './giveaway-draw.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export interface TopTwentyEntryRow {
@@ -60,18 +61,19 @@ export function createTopTwentyReviewRepository(
         {
           text: `
             WITH review_entries AS (
+              -- E4-09 item 23: the population the next draw is taken from.
               SELECT id,subscriber_id,entries FROM giveaway_entry
-              WHERE voided_at IS NULL AND NOT EXISTS
-                (SELECT 1 FROM subscriber person WHERE person.id=giveaway_entry.subscriber_id
-                  AND person.status = 'unsubscribed') AND NOT EXISTS
+              WHERE ${drawPopulation('giveaway_entry')} AND NOT EXISTS
                 (SELECT 1 FROM dsr_erasure e WHERE e.subscriber_id=giveaway_entry.subscriber_id)
               UNION
+              -- The pending draw's committed snapshot keeps a member who left
+              -- or asked to be erased after it in its ranking.
               SELECT s.entry_id,s.subscriber_id,1 FROM giveaway_draw_snapshot_row s
                 JOIN giveaway_draw d ON d.id=s.draw_id
                 JOIN subscriber person ON person.id=s.subscriber_id
                 WHERE (person.status='unsubscribed' OR EXISTS
                   (SELECT 1 FROM dsr_erasure e WHERE e.subscriber_id=s.subscriber_id))
-                  AND d.state <> 'aborted' AND d.snapshot_committed_at IS NOT NULL
+                  AND d.state = 'pending' AND d.snapshot_committed_at IS NOT NULL
             )
             SELECT subscriber_id::text FROM review_entries
             GROUP BY subscriber_id

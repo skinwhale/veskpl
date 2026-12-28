@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -11,9 +12,13 @@ import {
 import { collections } from '../src/content.config.ts';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const expectedTargets = new Map([
-  ['VAL-GW-LAUNCH-20260925-r1.md', '/giveaway/rules'],
-]);
+// E4-09 item 22 (b): every rules version in the content directory keeps the
+// permanent rules route.
+const expectedTargets = new Map(
+  readdirSync(join(projectRoot, 'src', 'content', 'giveaway-rules'))
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => [name, '/giveaway/rules']),
+);
 
 async function markdownFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

@@ -141,8 +141,9 @@ test('local cutover fixture proves retained, redirect, 410 and one-click routes'
       fetch,
       rules,
     );
+    // E4-09 item 22 (b): the current version, read from the content files.
     assert.ok(
-      result.checked.includes('/giveaway/rules/VAL-GW-LAUNCH-20261126-r1'),
+      result.checked.includes(`/giveaway/rules/${rules.currentVersion}`),
     );
     assert.ok(result.checked.includes('/api/me/giveaway'));
     assert.equal(state.applications, 1);

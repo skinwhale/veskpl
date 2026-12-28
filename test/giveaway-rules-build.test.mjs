@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import {
   cp,
   mkdtemp,
@@ -17,18 +18,31 @@ import { fileURLToPath } from 'node:url';
 import { startRenderedSiteServer } from './helpers/rendered-site.mjs';
 
 const projectRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const rulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
-const earlierRulesVersions = [
-  'VAL-GW-LAUNCH-20260925-r1',
-  'VAL-GW-LAUNCH-20261001-r1',
-  'VAL-GW-LAUNCH-20261009-r1',
-];
-// The two revisions before E11-04's correction still carry the superseded
-// representative sentence, unchanged, as records.
-const representativeRevisions = new Set([
-  'VAL-GW-LAUNCH-20260925-r1',
-  'VAL-GW-LAUNCH-20261001-r1',
-]);
+// E4-09 item 22 (b): the versions are the content directory's; the current
+// one is the latest by publication date and revision, and the rest are its
+// earlier, archived revisions.
+const rulesVersions = readdirSync(
+  join(projectRoot, 'src', 'content', 'giveaway-rules'),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => {
+    const match = /-(\d{8})-r([1-9]\d*)\.md$/u.exec(name);
+    assert.ok(match, name);
+    return {
+      rulesVersion: name.slice(0, -3),
+      date: match[1],
+      revision: Number(match[2]),
+    };
+  })
+  .sort((left, right) =>
+    left.date === right.date
+      ? left.revision - right.revision
+      : left.date.localeCompare(right.date),
+  )
+  .map(({ rulesVersion }) => rulesVersion);
+const rulesVersion = rulesVersions.at(-1);
+assert.ok(rulesVersion);
+const earlierRulesVersions = rulesVersions.slice(0, -1);
 
 async function recordedSha256(version) {
   const source = await readFile(
@@ -90,21 +104,6 @@ async function buildFixture(changeContent) {
 }
 
 test(
-  'a prize over the per-prize limit fails the Astro build',
-  { timeout: 150_000 },
-  async () => {
-    const result = await buildFixture((content) =>
-      content.replace(
-        'prizeApproxRetailValueEur: 300',
-        'prizeApproxRetailValueEur: 450',
-      ),
-    );
-    assert.notEqual(result.status, 0, result.output);
-    assert.match(result.output, /exceeds €449/u);
-  },
-);
-
-test(
   'a placeholder in the published rules fails the Astro build',
   { timeout: 150_000 },
   async () => {
@@ -120,8 +119,12 @@ test(
   'a pool at or above US$5,000 fails the Astro build',
   { timeout: 150_000 },
   async () => {
+    // E4-09 item 22 (b): the limit applies to a published version (P-048).
     const result = await buildFixture((content) =>
-      content.replace('conservativeUsdPerEur: 2', 'conservativeUsdPerEur: 4'),
+      content
+        .replace('placeholder: true', 'placeholder: false')
+        .replace('prizeCount: null', 'prizeCount: 5')
+        .replace('prizeValueUsd: null', 'prizeValueUsd: 1000'),
     );
     assert.notEqual(result.status, 0, result.output);
     assert.match(result.output, /below US\$5,000/u);
@@ -134,8 +137,8 @@ test(
   async () => {
     const result = await buildFixture((content) =>
       content.replace(
-        'You can enter from any country',
-        'You can enter from everywhere',
+        'These rules will be published before entries open.',
+        'These rules will be published before entries start.',
       ),
     );
     assert.notEqual(result.status, 0, result.output);
@@ -152,6 +155,11 @@ test(
     });
     t.after(() => app.dispose());
     const origin = `http://127.0.0.1:${app.port}`;
+    // E4-09 item 8: the archived notice links to the rules on the canonical
+    // host.
+    const canonicalHost = JSON.parse(
+      await readFile(join(projectRoot, 'config', 'campaign.json'), 'utf8'),
+    ).site.canonicalHost;
     const current = await globalThis.fetch(`${origin}/giveaway/rules`, {
       redirect: 'manual',
       signal: globalThis.AbortSignal.timeout(5_000),
@@ -179,8 +187,6 @@ test(
     assert.equal(permanentArticle[1], rulesVersion);
     assert.equal(currentArticle[2], permanentArticle[2]);
     assert.equal(currentArticle[3], permanentArticle[3]);
-    assert.match(currentArticle[3], /support@valstara\.com/u);
-    assert.doesNotMatch(currentArticle[3], /@subslush\.com/u);
     assert.doesNotMatch(currentArticle[3], /data-protection representatives/iu);
     for (const page of [currentPage, permanentPage]) {
       assert.doesNotMatch(page, /data-archived-rules-notice/u);
@@ -196,9 +202,7 @@ test(
       const article = articlePattern.exec(page);
       assert.ok(article);
       assert.equal(article[1], version);
-      if (representativeRevisions.has(version))
-        assert.match(article[3], /data-protection representatives/iu);
-      else assert.doesNotMatch(article[3], /data-protection representatives/iu);
+      assert.doesNotMatch(article[3], /data-protection representatives/iu);
       assert.equal(
         createHash('sha256').update(article[3]).digest('hex'),
         article[2],
@@ -216,11 +220,14 @@ test(
           .replace(/<[^>]+>/gu, '')
           .replace(/\s+/gu, ' ')
           .trim(),
-        'This is an earlier version of our giveaway rules. It has been replaced and is kept here unchanged as a record. Some details in it are no longer accurate. The rules in force are at valstara.com/giveaway/rules.',
+        `This is an earlier version of our giveaway rules. It has been replaced and is kept here unchanged as a record. Some details in it are no longer accurate. The rules in force are at ${canonicalHost}/giveaway/rules.`,
       );
       assert.match(
         notice,
-        /<a href="\/giveaway\/rules"(?:\s[^>]*)?>valstara.com\/giveaway\/rules<\/a>/u,
+        new RegExp(
+          `<a href="/giveaway/rules"(?:\\s[^>]*)?>${canonicalHost.replaceAll('.', '\\.')}/giveaway/rules</a>`,
+          'u',
+        ),
       );
       assert.match(page, /<meta name="robots" content="noindex"/u);
       assert.match(
@@ -236,23 +243,15 @@ test(
       currentArticle[2],
     );
     assert.equal(currentArticle[2], await recordedSha256(rulesVersion));
-    // E11.8-05: the current revision states the new dates, not the old.
     assert.match(
       currentArticle[3],
-      /They close at <strong>23:59:59 UTC on 31 August 2027<\/strong>\./u,
+      /These rules will be published before entries open\./u,
     );
-    assert.match(
+    assert.match(currentArticle[3], /Entries close 24 hours before launch\./u);
+    // E4-09 item 17 puts calendar dates outside the hashed article.
+    assert.doesNotMatch(
       currentArticle[3],
-      /Winners are drawn on <strong>1 September 2027<\/strong> by/u,
-    );
-    assert.doesNotMatch(currentArticle[3], /1 March 2027|1 April 2027/u);
-    assert.match(currentArticle[3], /country of residence/u);
-    assert.match(currentArticle[3], /don.t need your postal address/u);
-    assert.match(currentArticle[3], /No purchase or payment is necessary/u);
-    assert.match(currentArticle[3], /approximate retail value of €300/u);
-    assert.match(
-      currentArticle[3],
-      /goods in the bundle will be listed on this page before the draw/iu,
+      /\b(?:\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|\d{4}-\d{2}-\d{2})\b/iu,
     );
     assert.doesNotMatch(currentArticle[3], /dummy product|TODO|TBD/iu);
     assert.doesNotMatch(currentArticle[3], /<script\b|<iframe\b/iu);

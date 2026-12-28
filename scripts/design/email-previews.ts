@@ -19,6 +19,7 @@ import type {
 import { createTransactionalRenderers } from '../../src/server/email/transactional-templates.ts';
 import { createLaunchAnnouncementTemplate } from '../../src/server/email/launch-announcement.ts';
 import { createWeeklyTemplate } from '../../src/server/email/weekly-template.ts';
+import { currentRulesFromFiles } from '../../src/server/giveaway/current-rules-file.ts';
 import { getCampaignSettings } from '../../src/server/settings/index.ts';
 
 // E7-01: the previews send from the configured domains.
@@ -26,7 +27,7 @@ const { email } = getCampaignSettings();
 const transactionalDomain = email.transactionalDomain ?? 'example.test';
 const broadcastDomain = email.broadcastDomain ?? 'example.test';
 
-export const previewRulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
+export const previewRulesVersion = (await currentRulesFromFiles()).rulesVersion;
 const awardId = '11111111-1111-4111-8111-111111111111';
 
 const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {

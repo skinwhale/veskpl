@@ -537,8 +537,7 @@ test('the field schema is exactly the brief’s fields, with no address, phone, 
         /address|street|postcode|zip|phone|mobile|payout|bank|iban|paypal|tax|vat|invoice/iu,
         column,
       );
-    // The country lives on partner, and otherwise only on a provisional
-    // winner's award record (ADR-026, as amended by E11.7-05).
+    // The country lives only on partner (ADR-026; E4-09 item 12 drops the award record's country).
     const countryColumns = await fixture.owner.list<{ table_name: string }>(
       {
         text: `SELECT table_name FROM information_schema.columns
@@ -549,7 +548,7 @@ test('the field schema is exactly the brief’s fields, with no address, phone, 
     );
     assert.deepEqual(
       countryColumns.map((row) => row.table_name),
-      ['giveaway_award', 'partner'],
+      ['partner'],
     );
     // No analytics event can carry it.
     for (const [name, definition] of Object.entries(eventRegistry))
@@ -1956,6 +1955,7 @@ test('the E4-06 migration refuses while either kind of intake is unexpired', asy
     '0092-leaderboard-public-name.sql',
     '0093-fraud-flag-linked-ip-range.sql',
     '0094-giveaway-social-entries.sql',
+    '0095-giveaway-draw-and-winner.sql',
   ]);
 });
 
@@ -1984,6 +1984,7 @@ test('migration refuses a standard partner and keeps the old answers and kind af
     '0092-leaderboard-public-name.sql',
     '0093-fraud-flag-linked-ip-range.sql',
     '0094-giveaway-social-entries.sql',
+    '0095-giveaway-draw-and-winner.sql',
   ]);
   assert.deepEqual(await read(), { ...before, partner_type: 'creator' });
 

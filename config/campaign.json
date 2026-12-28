@@ -38,7 +38,8 @@
         "discordJoin": 1,
         "cap": 10
       },
-      "prizeHoldDays": 37
+      "prizeHoldDays": 37,
+      "winnerResponseDays": null
     },
     "competition": {
       "topN": 10,

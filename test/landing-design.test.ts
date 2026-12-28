@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { landingCopy } from '../src/copy/landing.ts';
-import { landingGiveaway } from '../src/server/giveaway/landing-presentation.ts';
 import { resendVerificationCopy } from '../src/copy/resend-verification.ts';
 import { signupCopy, signupFormCopy } from '../src/copy/join.ts';
 import {
@@ -14,39 +12,9 @@ import {
 
 const words = (value: string): number => value.trim().split(/\s+/u).length;
 
-function landingRulesFigures(): {
-  prizeCount: number;
-  prizeApproxRetailValueEur: number;
-} {
-  const rulesSource = readFileSync(
-    new URL(
-      '../src/content/giveaway-rules/VAL-GW-LAUNCH-20261126-r1.md',
-      import.meta.url,
-    ),
-    'utf8',
-  );
-  const prizeCount = Number(/^prizeCount: (\d+)$/mu.exec(rulesSource)?.[1]);
-  const prizeApproxRetailValueEur = Number(
-    /^prizeApproxRetailValueEur: (\d+)$/mu.exec(rulesSource)?.[1],
-  );
-  assert.ok(Number.isFinite(prizeCount));
-  assert.ok(Number.isFinite(prizeApproxRetailValueEur));
-  return { prizeCount, prizeApproxRetailValueEur };
-}
-
 const rewards = landingCopy.rewards;
-const giveawayRules = {
-  ...landingRulesFigures(),
-  rulesVersion: 'VAL-GW-LAUNCH-20261126-r1',
-  html: '<p>Winners are drawn on <strong>1 September 2027</strong> by a computer process.</p>',
-};
-const rewardEntryLines = [rewards.legacyEntries, rewards.legacyOwnEntry];
+// E4-09 item 28: the giveaway card's lines leave with the card.
 const rewardLines = {
-  ...Object.fromEntries(
-    rewardEntryLines.map((line, index) => [`giveaway entry ${index}`, line]),
-  ),
-  'Rewards eligibility': `${rewards.freeEntry} · ${rewards.age}`,
-  'Rewards rules link': rewards.rulesLink,
   'Rewards leaderboard link': rewards.leaderboardLink,
   'Rewards verified referrals': rewards.verifiedOnly,
 };
@@ -66,7 +34,6 @@ function landingCards(): ReadonlyArray<readonly [key: string, text: string]> {
         [`landingCopy.joining.steps.claim.${key}.title`, step.title] as const,
     ),
     ...Object.entries(rewardLines),
-    ['Rewards draw date', rewards.draw('1 September 2027')],
   ];
 }
 
@@ -95,7 +62,6 @@ test('landing marketing copy stays inside its heading, line, card and FAQ budget
     landingCopy.paused.heading,
     landingCopy.joining.heading,
     landingCopy.rewards.heading,
-    rewards.prize(giveawayRules),
     landingCopy.faq.heading,
     landingCloseHeading(),
   ];
@@ -158,23 +124,6 @@ test('signup state copy stays inside its budgets, with no exception', () => {
 test('every signup state line meets the budget without an exception', () => {
   assert.deepEqual(signupStateBudgetExceptions, []);
   assert.deepEqual(signupStateOverBudget([]), []);
-});
-
-test('prize copy derives its figures from injected source values', () => {
-  const renderedPrize = landingGiveaway(giveawayRules, true);
-  assert.equal(renderedPrize.heading, '5 bundles worth about €300 each');
-  const updatedPrize = landingGiveaway(
-    {
-      ...giveawayRules,
-      prizeCount: 7,
-      prizeApproxRetailValueEur: 400,
-      html: giveawayRules.html.replace('1 September', '2 September'),
-    },
-    true,
-  );
-  assert.equal(updatedPrize.heading, '7 bundles worth about €400 each');
-  assert.equal(updatedPrize.prizeCount, 7);
-  assert.equal(updatedPrize.drawDate, 'Draw on 2 September 2027');
 });
 
 test('landing copy and markup carry no countdown outside the launch countdown keys, scarcity, position or exit-intent mechanic', async () => {

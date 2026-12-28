@@ -1,8 +1,36 @@
 import type { ChainInfo, RandomnessBeacon } from 'drand-client';
 
 import type { DatabaseConnection } from './pool.ts';
+import { isVerifiedMember } from './verified-member.ts';
 
 export const drawBatchLimit = 1_000;
+
+/**
+ * The population a Giveaway 1 draw is taken from, for a `giveaway_entry`
+ * alias: an entry that is not voided, of a verified member whose
+ * `steam_limited` is `false` or `null` and who has not left or asked to be
+ * erased (decision 4, AC2), that a person did not exclude in the activity
+ * check (item 13), of a member no published draw has selected (item 14).
+ * Ban flags change nothing. The top-twenty review ranks the same population
+ * (item 23).
+ */
+export function drawPopulation(entry: string): string {
+  return `${entry}.voided_at IS NULL
+    AND EXISTS (
+      SELECT 1 FROM subscriber member WHERE member.id = ${entry}.subscriber_id
+        AND ${isVerifiedMember('member')} AND member.steam_limited IS NOT TRUE
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM giveaway_entry_review review
+      WHERE review.entry_id = ${entry}.id AND review.decision = 'excluded'
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM giveaway_draw_selection selected
+      JOIN giveaway_draw earlier ON earlier.id = selected.draw_id
+      WHERE selected.subscriber_id = ${entry}.subscriber_id
+        AND selected.is_winner AND earlier.state = 'published'
+    )`;
+}
 
 export interface LedgerEntryRow {
   readonly id: string;
@@ -45,6 +73,24 @@ export interface DrawRow {
   readonly published_at: Date | null;
   readonly reproduced_at: Date | null;
   readonly executed_by: string;
+  readonly replaces_draw_id: string | null;
+}
+
+export interface PublishedDrawEvidence {
+  readonly id: string;
+  readonly rules_version: string;
+  readonly rules_sha256: Buffer;
+  readonly snapshot_count: string;
+  readonly snapshot_committed_at: Date;
+  readonly drand_chain_hash: Buffer;
+  readonly beacon_round: string;
+  readonly beacon_randomness: Buffer;
+  readonly beacon_signature: Buffer;
+  readonly seed: string;
+  readonly entry_snapshot_hash: Buffer;
+  readonly published_at: Date;
+  readonly replaces_draw_id: string | null;
+  readonly winning_entry_ids: readonly string[];
 }
 
 export interface SelectionRow {
@@ -60,10 +106,63 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
     async lockEntryLedger(): Promise<void> {
       await database.readOne({ text: 'SELECT pg_advisory_xact_lock(705, 5)' });
     },
-    active(): Promise<DrawRow | null> {
+    /** The one draw that is neither aborted nor published, if any. */
+    pending(): Promise<DrawRow | null> {
       return database.readOne<DrawRow>({
-        text: `SELECT * FROM giveaway_draw WHERE state <> 'aborted' FOR UPDATE`,
+        text: `SELECT * FROM giveaway_draw WHERE state = 'pending' FOR UPDATE`,
       });
+    },
+    /** The first draw of Giveaway 1, unless it was aborted. */
+    firstDraw(): Promise<DrawRow | null> {
+      return database.readOne<DrawRow>({
+        text: `SELECT * FROM giveaway_draw
+               WHERE state <> 'aborted' AND replaces_draw_id IS NULL
+               FOR UPDATE`,
+      });
+    },
+    /**
+     * The earliest published draw with a replaced winner no replacement
+     * draw covers yet, and how many prizes it still has to draw (item 14).
+     */
+    replacementTarget(): Promise<{ id: string; open: number } | null> {
+      return database.readOne<{ id: string; open: number }>({
+        text: `SELECT d.id::text, (
+                 (SELECT count(*) FROM giveaway_award a
+                  WHERE a.draw_id = d.id AND a.state = 'exhausted')
+                 - COALESCE((SELECT sum(r.prize_count) FROM giveaway_draw r
+                  WHERE r.replaces_draw_id = d.id AND r.state <> 'aborted'), 0)
+               )::int AS open
+               FROM giveaway_draw d
+               WHERE d.state = 'published' AND (
+                 (SELECT count(*) FROM giveaway_award a
+                  WHERE a.draw_id = d.id AND a.state = 'exhausted')
+                 > COALESCE((SELECT sum(r.prize_count) FROM giveaway_draw r
+                  WHERE r.replaces_draw_id = d.id AND r.state <> 'aborted'), 0)
+               )
+               ORDER BY d.published_at, d.id`,
+      });
+    },
+    /** Every published draw's public evidence, oldest first (P-049). */
+    publishedEvidence(
+      limit: number,
+    ): Promise<readonly PublishedDrawEvidence[]> {
+      return database.list<PublishedDrawEvidence>(
+        {
+          text: `SELECT d.id::text, d.rules_version, d.rules_sha256,
+                        d.snapshot_count::text, d.snapshot_committed_at,
+                        d.drand_chain_hash, d.beacon_round::text,
+                        d.beacon_randomness, d.beacon_signature, d.seed,
+                        d.entry_snapshot_hash, d.published_at,
+                        d.replaces_draw_id::text,
+                        ARRAY(SELECT s.entry_id::text
+                              FROM giveaway_draw_selection s
+                              WHERE s.draw_id = d.id AND s.is_winner
+                              ORDER BY s.position) AS winning_entry_ids
+                 FROM giveaway_draw d WHERE d.state = 'published'
+                 ORDER BY d.published_at, d.id`,
+        },
+        limit,
+      );
     },
     byId(drawId: string): Promise<DrawRow | null> {
       return database.readOne<DrawRow>({
@@ -71,10 +170,15 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
         values: [drawId],
       });
     },
-    createPending(drawId: string, actor: string): Promise<number> {
+    createPending(
+      drawId: string,
+      actor: string,
+      replacesDrawId: string | null,
+    ): Promise<number> {
       return database.execute({
-        text: `INSERT INTO giveaway_draw (id, executed_by) VALUES ($1, $2)`,
-        values: [drawId, actor],
+        text: `INSERT INTO giveaway_draw (id, executed_by, replaces_draw_id)
+               VALUES ($1, $2, $3)`,
+        values: [drawId, actor, replacesDrawId],
       });
     },
     ledgerPage(afterId: string | null): Promise<readonly LedgerEntryRow[]> {
@@ -82,7 +186,7 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
         {
           text: `SELECT id::text, subscriber_id::text, method,
                       source_edge_id::text, rules_version, rules_sha256
-               FROM giveaway_entry WHERE voided_at IS NULL AND NOT EXISTS (SELECT 1 FROM subscriber s WHERE s.id=giveaway_entry.subscriber_id AND s.status IN ('unsubscribed','erasure_pending','erased'))
+               FROM giveaway_entry WHERE ${drawPopulation('giveaway_entry')}
                  AND ($1::uuid IS NULL OR id > $1::uuid)
                ORDER BY id`,
           values: [afterId],
@@ -94,7 +198,7 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
       return database
         .readOne<{ count: string }>({
           text: `SELECT count(DISTINCT subscriber_id)::text AS count
-               FROM giveaway_entry WHERE voided_at IS NULL AND NOT EXISTS (SELECT 1 FROM subscriber s WHERE s.id=giveaway_entry.subscriber_id AND s.status IN ('unsubscribed','erasure_pending','erased'))`,
+               FROM giveaway_entry WHERE ${drawPopulation('giveaway_entry')}`,
         })
         .then((row) => Number(row?.count ?? 0));
     },
@@ -105,7 +209,7 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
                   rules_version, rules_sha256)
                SELECT $1, id, subscriber_id, method, source_edge_id,
                       rules_version, rules_sha256
-               FROM giveaway_entry WHERE id = ANY($2::uuid[]) AND voided_at IS NULL AND NOT EXISTS (SELECT 1 FROM subscriber s WHERE s.id=giveaway_entry.subscriber_id AND s.status IN ('unsubscribed','erasure_pending','erased'))`,
+               FROM giveaway_entry WHERE id = ANY($2::uuid[]) AND ${drawPopulation('giveaway_entry')}`,
         values: [drawId, entryIds],
       });
     },

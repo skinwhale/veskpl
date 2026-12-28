@@ -12,6 +12,12 @@ export const documentPagesCopy = {
     version: 'Rules version',
     hash: 'SHA-256',
     published: 'Published',
+    // E4-09 item 17: the closing and draw dates, outside the hashed article,
+    // each shown only once its setting is set.
+    closes: (date: string, time: string) =>
+      `Entries close 24 hours before launch, on ${date} at ${time} UTC.`,
+    draw: (date: string, time: string) =>
+      `The draw is on ${date} at ${time} UTC.`,
   },
   verification: {
     already: 'Your email address is already verified.',

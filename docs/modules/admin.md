@@ -4,7 +4,7 @@ Status: authoritative for the target. Tickets E8-01, E8-02, E8-03, E4-06, E4-09.
 
 ## Responsibilities
 
-Admin authentication (credential + TOTP, kept); CLI and routes for members (by SteamID64 or e-mail), referrals (void/unvoid), partners (lifecycle with the new kinds), fraud review, giveaway draw and award, source report, health; CSV export with SteamID64 columns; the append-only audit log.
+Admin authentication (credential + TOTP, kept); CLI and routes for members (by SteamID64 or e-mail), referrals (void/unvoid), partners (lifecycle with the new kinds), fraud review, giveaway draw and award (the activity check and its per-entry decisions, the winner's identity and trade checks and replacements, E4-09), source report, health; CSV export with SteamID64 columns; the append-only audit log.
 
 ## Invariants
 

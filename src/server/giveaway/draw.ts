@@ -8,6 +8,7 @@ import {
   getGiveawayEntryPeriodStart,
   type DrandConfiguration,
 } from '../config.ts';
+import { createGiveawayActivityCheckRepository } from '../db/giveaway-activity-check.ts';
 import {
   createGiveawayDrawRepository,
   drawBatchLimit,
@@ -19,14 +20,13 @@ import { createGiveawayEntryRepository } from '../db/giveaway-entry.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import type { FlagService } from '../flags/types.ts';
-import { getCampaignSettings } from '../settings/index.ts';
+import { getCampaignSettings, getFreezeAt } from '../settings/index.ts';
 import {
   createTopTwentyReviewGate,
   type TopTwentyReviewGate,
 } from '../fraud/top-twenty-review.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
 
-import { giveawayEntryPeriodEnd } from './accrue.ts';
 import {
   deriveDrawSeed,
   fetchVerifiedBeacon,
@@ -41,13 +41,9 @@ import {
 } from './current-draw-rules.ts';
 import { currentRulesFromFiles } from './current-rules-file.ts';
 import { createGiveawayEntryReconciliationJob } from './reconcile.ts';
+import type { CurrentGiveawayRules } from './accrue.ts';
 
 const retryMaximumMilliseconds = 60 * 60 * 1_000;
-/**
- * The draw's earliest start: the current rules revision draws winners on
- * 1 September 2027 (E11.8-05). A test compares this with the revision.
- */
-export const publishedDrawStart = new Date('2027-09-01T00:00:00.000Z');
 
 export class DrawRefusedError extends Error {
   public constructor(message: string) {
@@ -75,8 +71,17 @@ export interface DrawDependencies {
   readonly fetch?: typeof fetch;
   readonly reviewGate?: Pick<TopTwentyReviewGate, 'assertReviewedAndCurrent'>;
   readonly reconcile?: () => Promise<void>;
+  /** Defaults to the start the current rules version derives (item 16). */
   readonly periodStart?: Date | null;
-  readonly drawOpensAt?: Date;
+  /**
+   * The close of entries, the draw's earliest moment: defaults to the
+   * freeze, `getFreezeAt()` (E4-09 items 11 and 27). `null`: no close yet.
+   */
+  readonly drawOpensAt?: Date | null;
+  /** `campaign.giveaway1.winnerResponseDays` (P-050, item 20). */
+  readonly winnerResponseDays?: number | null;
+  /** The rules version the reconciliation stamps; defaults to the files. */
+  readonly entryRules?: () => Promise<CurrentGiveawayRules>;
 }
 
 export function snapshotLine(row: LedgerEntryRow): string {
@@ -94,7 +99,7 @@ export function snapshotLine(row: LedgerEntryRow): string {
 export function entrySelectionScore(seed: string, entryId: string): number {
   if (!/^[a-f0-9]{64}$/u.test(seed)) throw new RangeError('Invalid draw seed.');
   const hex = createHmac('sha256', Buffer.from(seed, 'hex'))
-    .update('valstara-giveaway-entry-v1:')
+    .update('velskins-giveaway-entry-v1:')
     .update(entryId)
     .digest('hex');
   const uniform = (Number.parseInt(hex.slice(0, 13), 16) + 0.5) / 2 ** 52;
@@ -123,19 +128,29 @@ export function createDrawService(
   const request = dependencies.fetch ?? fetch;
   const reviewGate =
     dependencies.reviewGate ?? createTopTwentyReviewGate(database);
-  const periodStart =
+  const drawOpensAt = () =>
+    dependencies.drawOpensAt === undefined
+      ? getFreezeAt()
+      : dependencies.drawOpensAt;
+  const winnerResponseDays = () =>
+    dependencies.winnerResponseDays === undefined
+      ? getCampaignSettings().campaign.giveaway1.winnerResponseDays
+      : dependencies.winnerResponseDays;
+  const periodStartFor = (rules: CurrentDrawRules) =>
     dependencies.periodStart === undefined
-      ? getGiveawayEntryPeriodStart()
+      ? getGiveawayEntryPeriodStart(process.env, rules)
       : dependencies.periodStart;
-  const drawOpensAt = dependencies.drawOpensAt ?? publishedDrawStart;
-  const reconcile =
+  const reconcileFor = (periodStart: Date | null, close: Date) =>
     dependencies.reconcile ??
     (async () => {
       const job = createGiveawayEntryReconciliationJob(
         database,
         flags,
-        currentRulesFromFiles,
+        dependencies.entryRules ?? currentRulesFromFiles,
         periodStart,
+        undefined,
+        undefined,
+        close,
       );
       for (let batch = 0; batch < 10_000; batch += 1) {
         const result = await job.run(drawBatchLimit);
@@ -155,23 +170,43 @@ export function createDrawService(
 
   async function commitOneSnapshot(
     actor: string,
-    rules: CurrentDrawRules,
+    rules: CurrentDrawRules & { readonly prizeCount: number },
+    window: { readonly periodStart: Date; readonly close: Date },
     info: ChainInfo,
     drand: DrandConfiguration,
   ): Promise<{ id: string; targetRound: number; targetRoundAt: Date }> {
     return withTransaction(database, async (connection) => {
       const repository = createGiveawayDrawRepository(connection);
       await repository.lockEntryLedger();
-      if (await repository.active()) {
+      if (await repository.pending()) {
         throw new DrawRefusedError('A draw is already committed.');
+      }
+      // The first draw draws every prize; a replacement draw draws the
+      // prizes of the replaced winners of the draw it replaces (item 14).
+      let replacesDrawId: string | null = null;
+      let prizeCount = rules.prizeCount;
+      if ((await repository.firstDraw()) !== null) {
+        const target = await repository.replacementTarget();
+        if (target === null) {
+          throw new DrawRefusedError('A draw is already committed.');
+        }
+        replacesDrawId = target.id;
+        prizeCount = target.open;
+      }
+      // AC5: the activity check is recorded as done, with actor and time.
+      if (
+        (await createGiveawayActivityCheckRepository(
+          connection,
+        ).completed()) === null
+      ) {
+        throw new DrawRefusedError('The activity check is not recorded.');
       }
       await reviewGate.assertReviewedAndCurrent();
       if (
-        periodStart === null ||
         (
           await createGiveawayEntryRepository(connection).missingEntitlements(
-            periodStart,
-            giveawayEntryPeriodEnd,
+            window.periodStart,
+            window.close,
             1,
             getCampaignSettings().campaign.giveaway1.entries,
           )
@@ -179,11 +214,11 @@ export function createDrawService(
       ) {
         throw new DrawRefusedError('Unreconciled giveaway entries remain.');
       }
-      if ((await repository.eligiblePersonCount()) < rules.prizeCount) {
+      if ((await repository.eligiblePersonCount()) < prizeCount) {
         throw new DrawRefusedError('There are fewer entrants than prizes.');
       }
       const id = randomUUID();
-      await repository.createPending(id, actor);
+      await repository.createPending(id, actor, replacesDrawId);
       const hash = createHash('sha256');
       let count = 0;
       let afterId: string | null = null;
@@ -217,7 +252,7 @@ export function createDrawService(
           info,
           round: target.round,
           roundAt: target.scheduledAt,
-          prizeCount: rules.prizeCount,
+          prizeCount,
           rulesVersion: rules.rulesVersion,
           rulesSha256: rules.rulesSha256,
         })) !== 1
@@ -232,6 +267,9 @@ export function createDrawService(
           phase: 'snapshot_committed',
           entry_count: count,
           target_round: target.round,
+          ...(replacesDrawId === null
+            ? {}
+            : { replaces_draw_id: replacesDrawId }),
         },
       });
       return {
@@ -404,7 +442,7 @@ export function createDrawService(
       return false;
     const drand = config;
     const now = clock();
-    const active = await createGiveawayDrawRepository(database).active();
+    const active = await createGiveawayDrawRepository(database).pending();
     if (
       active?.state !== 'pending' ||
       active.next_attempt_at === null ||
@@ -536,21 +574,39 @@ export function createDrawService(
       const drand = await assertReady();
       if (actor.trim().length === 0)
         throw new DrawRefusedError('An actor is required.');
-      if (clock() < drawOpensAt) {
-        throw new DrawRefusedError('The published draw date has not arrived.');
+      // Entries close at the freeze (item 11); the draw takes its snapshot
+      // only from then on, and never while there is no close yet.
+      const close = drawOpensAt();
+      if (close === null) {
+        throw new DrawRefusedError('Entries have no close yet.');
+      }
+      if (clock() < close) {
+        throw new DrawRefusedError('Entries have not closed yet.');
+      }
+      if (winnerResponseDays() === null) {
+        throw new DrawRefusedError('The winner response days are not set.');
       }
       const rules = await currentRules();
-      if (!rules.bundleContentsListed) {
-        throw new DrawRefusedError(
-          'The current rules do not list the bundle contents.',
-        );
+      const prizeCount = rules.prizeCount;
+      if (prizeCount === null) {
+        throw new DrawRefusedError('The current rules state no prize count.');
       }
-      await reconcile();
+      const periodStart = periodStartFor(rules);
+      if (periodStart === null) {
+        throw new DrawRefusedError('Entries have no start.');
+      }
+      await reconcileFor(periodStart, close)();
       const info = await readChainInfo(drand, request);
       for (let attempt = 0; attempt < 2; attempt += 1) {
         let result;
         try {
-          result = await commitOneSnapshot(actor, rules, info, drand);
+          result = await commitOneSnapshot(
+            actor,
+            { ...rules, prizeCount },
+            { periodStart, close },
+            info,
+            drand,
+          );
         } catch (error) {
           if (error instanceof TargetRoundPreexistingError) continue;
           throw error;

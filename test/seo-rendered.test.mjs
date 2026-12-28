@@ -35,6 +35,8 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
     '/verify',
     '/dsr',
     '/giveaway/award',
+    // E4-09 item 18 (P-049): the draw proof page.
+    '/giveaway/draw',
     '/partners/apply',
     '/partners/dashboard',
     '/terms',
