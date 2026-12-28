@@ -23,6 +23,20 @@ export interface FraudFlagRepository {
   insertSelfReferralFlag(input: SelfReferralFlagInsert): Promise<number>;
   insertNoMxFlag(input: NoMxFlagInsert): Promise<number>;
   insertIpVelocityFlag(input: IpVelocityFlagInsert): Promise<number>;
+  /**
+   * Raises the `linked_ip_range` flag on the referred member, returning the
+   * number of rows written. The partial unique index
+   * `uq_fraud_flag_linked_ip_range` keeps it to one per referred member, so a
+   * replay or a concurrent second check writes nothing (0).
+   */
+  insertLinkedIpRangeFlag(input: LinkedIpRangeFlagInsert): Promise<number>;
+}
+
+export interface LinkedIpRangeFlagInsert {
+  readonly id: string;
+  readonly referrerSubscriberId: string;
+  readonly ruleVersion: number;
+  readonly subscriberId: string;
 }
 
 export interface DuplicateIdentityFlagInsert {
@@ -140,6 +154,24 @@ export function createFraudFlagRepository(
           )
         `,
         values: [input.id, input.subscriberId, JSON.stringify(input.detail)],
+      });
+    },
+    async insertLinkedIpRangeFlag(input) {
+      return database.execute({
+        text: `
+          INSERT INTO fraud_flag (id, subscriber_id, kind, detail, state)
+          VALUES ($1, $2, 'linked_ip_range', $3::jsonb, 'open')
+          ON CONFLICT DO NOTHING
+        `,
+        values: [
+          input.id,
+          input.subscriberId,
+          JSON.stringify({
+            rule: 'linked_ip_range',
+            rule_version: input.ruleVersion,
+            referrer_subscriber_id: input.referrerSubscriberId,
+          }),
+        ],
       });
     },
   };

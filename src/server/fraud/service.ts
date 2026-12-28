@@ -18,6 +18,7 @@ export const mxCacheTtlMs = 15 * 60 * 1_000;
 export const mxCacheMaximumEntries = 10_000;
 export const duplicateIdentityEvidenceLimit = 20;
 export const duplicateIdentityRuleVersion = 1;
+export const linkedIpRangeRuleVersion = 1;
 
 export type FraudScreenReject = 'blocked_domain' | 'invalid_email';
 export type FraudScreenFlag = 'no_mx';
@@ -56,6 +57,10 @@ export interface FraudService extends FraudReviewService {
     connection?: DatabaseConnection,
   ): Promise<boolean>;
   purgeIpHashes(before: Date, limit: number): Promise<number>;
+  flagLinkedIpRange(
+    subscriberId: string,
+    connection: DatabaseConnection,
+  ): Promise<boolean>;
 }
 
 type MxLookupResult = 'deliverable' | 'no_mx' | 'timeout';
@@ -121,6 +126,46 @@ async function bounded<Result>(
       clearTimeout(timer);
     }
   }
+}
+
+/**
+ * The linked-IP-range signal (E8-02, D-245 items 1 and 3). Runs inside the
+ * verification completion's transaction when a referred member becomes
+ * verified: when their stored IP-prefix hash equals their referrer's, one
+ * `linked_ip_range` flag is raised on the referred member. A missing or
+ * differing hash, or no referral edge, raises nothing. The flag changes no
+ * attribution, entry or status by itself; a person decides through the review
+ * service. Returns whether a new flag was written.
+ */
+export async function flagLinkedIpRange(
+  subscriberId: string,
+  connection: DatabaseConnection,
+): Promise<boolean> {
+  const pair =
+    await createIpVelocityRepository(connection).findReferralPrefixHashes(
+      subscriberId,
+    );
+  // FOUNDER-INPUT P-047: an open linked_ip_range flag keeps the referred
+  // member off the leaderboards until it is reviewed, like every other kind;
+  // the three ranking queries are unchanged (docs/open-questions.md §6).
+  if (
+    pair === null ||
+    pair.referred_hash === null ||
+    pair.referrer_hash === null ||
+    pair.referred_hash.length === 0 ||
+    !pair.referred_hash.equals(pair.referrer_hash)
+  ) {
+    return false;
+  }
+  const written = await createFraudFlagRepository(
+    connection,
+  ).insertLinkedIpRangeFlag({
+    id: randomUUID(),
+    referrerSubscriberId: pair.referrer_id,
+    ruleVersion: linkedIpRangeRuleVersion,
+    subscriberId,
+  });
+  return written === 1;
 }
 
 export function createFraudService(
@@ -282,6 +327,7 @@ export function createFraudService(
       });
       return true;
     },
+    flagLinkedIpRange,
     openFlags: (limit) => reviewService.openFlags(limit),
     purgeIpHashes(before, limit) {
       return createIpVelocityRepository(database).purgeBefore(before, limit);

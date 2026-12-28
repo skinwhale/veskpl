@@ -10,10 +10,12 @@ import { createFraudReviewRoute } from '../src/pages/api/admin/fraud/[id].ts';
 import { adminActor } from '../src/server/admin-auth/authenticate.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
+import { withTransaction } from '../src/server/db/transaction.ts';
 import {
   createFraudReviewService,
   fraudReviewBatchMaximum,
 } from '../src/server/fraud/review.ts';
+import { flagLinkedIpRange } from '../src/server/fraud/service.ts';
 import type { Alert } from '../src/server/verification-rate/p1-webhook.ts';
 
 const defaultDatabaseUrl =
@@ -808,6 +810,207 @@ test('E5-04 fraud response is decision-ready and redacts raw IP addresses and to
           verifiedAt: '2026-09-15T10:00:00.000Z',
         },
       },
+    );
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('E8-02 a linked-IP-range flag changes nothing until a person decides, and each decision is audited with its actor', async () => {
+  const fixture = await createDatabaseFixture();
+  try {
+    const sharedHash = Buffer.alloc(32, 0x7c);
+    const insertVerified = async (domain: string) => {
+      const id = randomUUID();
+      await fixture.database.execute({
+        text: `
+          INSERT INTO subscriber (
+            id, email, email_normalised, email_domain, status, verified_at,
+            signup_ip_prefix_hash)
+          VALUES ($1, $2, $2, $3, 'verified', $4, $5)
+        `,
+        values: [
+          id,
+          `${id}@${domain}`,
+          domain,
+          new Date('2026-12-20T10:00:00.000Z'),
+          sharedHash,
+        ],
+      });
+      return id;
+    };
+    const pair = async () => {
+      const referrerId = await insertVerified('referrer.example');
+      const referredId = await insertVerified('referred.example');
+      const edgeId = randomUUID();
+      await fixture.database.execute({
+        text: `
+          INSERT INTO referral_edge (
+            id, referrer_id, referred_id, state, confirmed_at)
+          VALUES ($1, $2, $3, 'confirmed', $4)
+        `,
+        values: [
+          edgeId,
+          referrerId,
+          referredId,
+          new Date('2026-12-20T10:00:00.000Z'),
+        ],
+      });
+      for (const [subscriberId, method, sourceEdgeId] of [
+        [referrerId, 'referral', edgeId],
+        [referredId, 'base', null],
+      ] as const) {
+        await fixture.database.execute({
+          text: `
+            INSERT INTO giveaway_entry (
+              id, subscriber_id, method, entries, rules_version, rules_sha256,
+              source_edge_id)
+            VALUES ($1, $2, $3, 1, 'test-rules', decode(repeat('ab', 32), 'hex'), $4)
+          `,
+          values: [randomUUID(), subscriberId, method, sourceEdgeId],
+        });
+      }
+      return { edgeId, referredId, referrerId };
+    };
+    const state = ({
+      edgeId,
+      referredId,
+      referrerId,
+    }: Awaited<ReturnType<typeof pair>>) =>
+      Promise.all([
+        fixture.database.list(
+          {
+            text: `
+              SELECT id::text, status, disqualified_by_flag_id::text
+              FROM subscriber WHERE id = ANY($1::uuid[]) ORDER BY id
+            `,
+            values: [[referrerId, referredId]],
+          },
+          2,
+        ),
+        fixture.database.readOne({
+          text: `
+            SELECT referrer_id::text, referred_id::text, state, voided_at,
+              rejected_reason
+            FROM referral_edge WHERE id = $1
+          `,
+          values: [edgeId],
+        }),
+        fixture.database.list(
+          {
+            text: `
+              SELECT subscriber_id::text, method, voided_at
+              FROM giveaway_entry
+              WHERE subscriber_id = ANY($1::uuid[])
+              ORDER BY subscriber_id, method
+            `,
+            values: [[referrerId, referredId]],
+          },
+          4,
+        ),
+      ]);
+    const raise = async (referredId: string) => {
+      assert.equal(
+        await withTransaction(fixture.applicationDatabase, (connection) =>
+          flagLinkedIpRange(referredId, connection),
+        ),
+        true,
+      );
+      const flag = await fixture.database.readOne<{ readonly id: string }>({
+        text: `SELECT id::text FROM fraud_flag
+               WHERE subscriber_id = $1 AND kind = 'linked_ip_range'`,
+        values: [referredId],
+      });
+      assert.ok(flag);
+      return flag.id;
+    };
+    const audits = (subjectIds: readonly string[]) =>
+      fixture.database.list<{
+        readonly action: string;
+        readonly actor: string;
+        readonly subject_id: string;
+      }>(
+        {
+          text: `
+            SELECT action, actor, subject_id FROM audit_log
+            WHERE subject_id = ANY($1::text[])
+            ORDER BY action
+          `,
+          values: [subjectIds],
+        },
+        10,
+      );
+    const review = createFraudReviewService(fixture.applicationDatabase);
+
+    // Raising the flag leaves the attribution, the entries and both members'
+    // status exactly as they were.
+    const dismissedPair = await pair();
+    const before = await state(dismissedPair);
+    const dismissedFlag = await raise(dismissedPair.referredId);
+    assert.deepEqual(await state(dismissedPair), before);
+
+    // It reaches the review queue with UUID-only evidence, sorted last.
+    const [queued] = await review.openFlags(fraudReviewBatchMaximum);
+    assert.equal(queued?.id, dismissedFlag);
+    assert.equal(queued?.kind, 'linked_ip_range');
+    assert.equal(queued?.priority, 8);
+    assert.equal(queued?.subscriber.id, dismissedPair.referredId);
+    assert.deepEqual(queued?.evidence, {
+      referrer_subscriber_id: dismissedPair.referrerId,
+      rule: 'linked_ip_range',
+      rule_version: 1,
+    });
+
+    // No decision without a person.
+    await assert.rejects(
+      review.review(dismissedFlag, 'upheld', '  '),
+      /authenticated actor/u,
+    );
+    assert.deepEqual(await state(dismissedPair), before);
+
+    // Dismissing keeps everything and is audited with the actor.
+    await review.review(dismissedFlag, 'dismissed', adminActor);
+    assert.deepEqual(await state(dismissedPair), before);
+    assert.deepEqual(await audits([dismissedFlag, dismissedPair.referredId]), [
+      {
+        action: 'fraud.reviewed',
+        actor: adminActor,
+        subject_id: dismissedFlag,
+      },
+    ]);
+
+    // Upholding disqualifies only the referred member, audited with the actor.
+    // The referrer, the attribution and the referrer's referral entry stay:
+    // that credit comes off only through the audited referral void.
+    const upheldPair = await pair();
+    const beforeUphold = await state(upheldPair);
+    const upheldFlag = await raise(upheldPair.referredId);
+    await review.review(upheldFlag, 'upheld', adminActor);
+    const [subscribers, edge, entries] = await state(upheldPair);
+    assert.deepEqual(edge, beforeUphold[1]);
+    assert.deepEqual(entries, beforeUphold[2]);
+    assert.deepEqual(
+      subscribers,
+      beforeUphold[0].map((row) =>
+        (row as { readonly id: string }).id === upheldPair.referredId
+          ? {
+              ...row,
+              disqualified_by_flag_id: upheldFlag,
+              status: 'disqualified',
+            }
+          : row,
+      ),
+    );
+    assert.deepEqual(
+      await audits([upheldFlag, upheldPair.referredId, upheldPair.referrerId]),
+      [
+        { action: 'fraud.reviewed', actor: adminActor, subject_id: upheldFlag },
+        {
+          action: 'subscriber.disqualified',
+          actor: adminActor,
+          subject_id: upheldPair.referredId,
+        },
+      ],
     );
   } finally {
     await fixture.dispose();

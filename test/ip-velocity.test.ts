@@ -15,9 +15,13 @@ import type {
   SignupInput,
   SignupOutcome,
 } from '../src/server/subscriber/signup.ts';
+import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
+import { migratedDatabase } from './helpers/migrated-database.ts';
 import {
   signedInMember,
   signupFixtureSession,
+  submitMemberEmail,
+  verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
 
 const defaultDatabaseUrl =
@@ -255,4 +259,106 @@ test('E5-03 raises a P1 compliance alert when the IP-prefix purge fails', async 
       severity: 'P1',
     },
   ]);
+});
+
+test('E8-02 a fresh verification compares the stored prefix hashes in its own transaction and raises one linked-IP-range flag', async (t) => {
+  const db = await migratedDatabase('e8-02-linked-ip-range');
+  t.after(() => db.dispose());
+  const now = new Date('2026-12-28T12:00:00.000Z');
+  const shared = createHmac('sha256', 'e8-02-pepper')
+    .update('198.51.100.0/24')
+    .digest();
+  const other = createHmac('sha256', 'e8-02-pepper')
+    .update('203.0.113.0/24')
+    .digest();
+  const setHash = (id: string, hash: Buffer | null) =>
+    db.owner.execute({
+      text: 'UPDATE subscriber SET signup_ip_prefix_hash = $2 WHERE id = $1',
+      values: [id, hash],
+    });
+  const referrer = await submitMemberEmail(db.app, now);
+  await verifyFixtureMember(db.app, now, referrer.token);
+  await setHash(referrer.id, shared);
+  const referred = async (hash: Buffer | null) => {
+    const member = await submitMemberEmail(db.app, now);
+    await setHash(member.id, hash);
+    await db.owner.execute({
+      text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
+             VALUES ($1, $2, $3, 'attributed')`,
+      values: [randomUUID(), referrer.id, member.id],
+    });
+    return member;
+  };
+  const flags = (subscriberId: string) =>
+    db.owner.list<{
+      readonly kind: string;
+      readonly detail: Record<string, unknown>;
+    }>(
+      {
+        text: 'SELECT kind, detail FROM fraud_flag WHERE subscriber_id = $1',
+        values: [subscriberId],
+      },
+      10,
+    );
+  const quietProducers = {
+    welcome: async () => false,
+    receipt: async () => false,
+  };
+  const complete = createVerificationCompletionService(db.app, {
+    clock: () => now,
+    emailProducers: quietProducers,
+  });
+
+  // A matching pair: one flag on the referred member, none on the referrer,
+  // and a replay raises nothing new.
+  const matching = await referred(shared);
+  assert.equal((await complete(matching.token)).outcome, 'verified');
+  assert.deepEqual(await flags(matching.id), [
+    {
+      detail: {
+        referrer_subscriber_id: referrer.id,
+        rule: 'linked_ip_range',
+        rule_version: 1,
+      },
+      kind: 'linked_ip_range',
+    },
+  ]);
+  assert.equal((await complete(matching.token)).outcome, 'already');
+  assert.equal((await flags(matching.id)).length, 1);
+  assert.deepEqual(await flags(referrer.id), []);
+
+  // Differing and missing hashes raise none; the check runs on a fresh
+  // completion only, so a replay after the hashes come to match stays quiet.
+  const differing = await referred(other);
+  const missing = await referred(null);
+  for (const member of [differing, missing]) {
+    assert.equal((await complete(member.token)).outcome, 'verified');
+    assert.deepEqual(await flags(member.id), []);
+  }
+  await setHash(differing.id, shared);
+  assert.equal((await complete(differing.token)).outcome, 'already');
+  assert.deepEqual(await flags(differing.id), []);
+
+  // A failure later in the same completion rolls the flag back with it.
+  const rolledBack = await referred(shared);
+  const failing = createVerificationCompletionService(db.app, {
+    clock: () => now,
+    emailProducers: {
+      ...quietProducers,
+      welcome: async () => {
+        throw new Error('welcome queue unavailable');
+      },
+    },
+  });
+  await assert.rejects(failing(rolledBack.token), /welcome queue unavailable/u);
+  assert.deepEqual(await flags(rolledBack.id), []);
+  assert.deepEqual(
+    await db.owner.readOne({
+      text: 'SELECT status FROM subscriber WHERE id = $1',
+      values: [rolledBack.id],
+    }),
+    { status: 'pending' },
+  );
+  assert.equal((await complete(rolledBack.token)).outcome, 'verified');
+  assert.equal((await flags(rolledBack.id)).length, 1);
 });
