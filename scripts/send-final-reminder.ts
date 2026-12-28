@@ -1,8 +1,9 @@
 import { createAuditService } from '../src/server/audit/service.ts';
 import { getDatabaseUrl } from '../src/server/config.ts';
 import { createPool } from '../src/server/db/pool.ts';
-import { createFlagService } from '../src/server/flags/service.ts';
+import { getFreezeAt } from '../src/server/settings/index.ts';
 import {
+  assertFinalReminderWindow,
   createFinalReminderJob,
   finalReminderBatchSize,
 } from '../src/server/subscriber/final-reminder.ts';
@@ -11,10 +12,9 @@ const actor = process.argv
   .find((arg) => arg.startsWith('--actor='))
   ?.slice('--actor='.length);
 if (!actor?.trim()) throw new Error('A non-empty --actor is required.');
+assertFinalReminderWindow(new Date(), getFreezeAt());
 const database = createPool(getDatabaseUrl());
 try {
-  if (await createFlagService(database).isEnabled('signup.enabled'))
-    throw new Error('Close signups before sending the final reminder.');
   const job = createFinalReminderJob(database, () => new Date());
   let afterId: string | null = null;
   let scanned = 0;

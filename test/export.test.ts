@@ -1171,7 +1171,13 @@ test('the script writes 0600 files in a new 0700 directory, validated, and refus
   try {
     const { stdout } = await run(
       process.execPath,
-      ['--import', 'tsx', 'scripts/export-prelaunch.ts', `--output=${output}`],
+      [
+        '--import',
+        'tsx',
+        'scripts/export-prelaunch.ts',
+        `--output=${output}`,
+        '--rehearsal',
+      ],
       { cwd: root, env },
     );
     assert.deepEqual(
@@ -1201,6 +1207,7 @@ test('the script writes 0600 files in a new 0700 directory, validated, and refus
           'tsx',
           'scripts/export-prelaunch.ts',
           `--output=${output}`,
+          '--rehearsal',
         ],
         { cwd: root, env },
       ),

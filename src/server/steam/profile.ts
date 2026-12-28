@@ -14,6 +14,7 @@ import {
 import { withTransaction } from '../db/transaction.ts';
 import type { FlagService } from '../flags/types.ts';
 import { consumeRateLimitWithWindow } from '../ratelimit/consume.ts';
+import { isFrozen } from '../settings/index.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
 
 /**
@@ -461,6 +462,8 @@ export interface SteamRecheckOptions {
   readonly provider: Pick<SteamProfileProvider, 'limited'>;
   readonly cooldownMinutes: number;
   readonly clock?: () => Date;
+  /** The freeze (E6-03); absent, 24 hours before `launch.at`. */
+  readonly freezeAt?: Date | null;
   readonly onLifted?: SteamLiftStep;
 }
 
@@ -472,14 +475,18 @@ export interface SteamRecheckOptions {
  * check changes nothing. Each press counts against the member's cooldown
  * in `rate_limit_bucket`; a store failure throws, so the limit fails closed.
  * A lift that changed the row runs `onLifted` in the same transaction, so
- * the lift and what it credits commit together or not at all (E4-07).
+ * the lift and what it credits commit together or not at all (E4-07). A lift
+ * can only add entries, so the re-check closes at the freeze (E6-03).
  */
 export function createSteamRecheck(options: SteamRecheckOptions) {
   const clock = options.clock ?? (() => new Date());
   const windowMs = options.cooldownMinutes * 60 * 1_000;
   return {
     async recheck(steamId64: string): Promise<SteamRecheckOutcome> {
-      if (!(await options.flags.isEnabled('steam.profile')))
+      if (
+        isFrozen(clock(), options.freezeAt) ||
+        !(await options.flags.isEnabled('steam.profile'))
+      )
         return { kind: 'disabled' };
       const member = await createSubscriberRepository(
         options.database,

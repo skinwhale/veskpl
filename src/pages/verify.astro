@@ -9,6 +9,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { getConfig } from '../server/config.ts';
 import { createPool } from '../server/db/pool.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
+import { isFrozen } from '../server/settings/index.ts';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
 import {
   createVerificationCompletionService,
@@ -71,6 +72,8 @@ if (Astro.request.method === 'POST') {
 const expired = completion.outcome === 'expired';
 const completed =
   completion.outcome === 'verified' || completion.outcome === 'already';
+// E6-03: after the freeze every link that does not confirm says the same.
+const closed = !completed && isFrozen(new Date());
 const referralUrl =
   referralEnabled && completion.referralStatus !== null
     ? new URL(completion.referralStatus.referralLink)
@@ -279,17 +282,23 @@ const showConfirmation = !submitted && token !== '';
               >
                 <Icon name={expired ? 'alert-circle' : 'info'} size="base" />
                 <p>
-                  {expired
-                    ? documentPagesCopy.verification.expired
-                    : verificationCopy.invalid}
+                  {closed
+                    ? verificationCopy.closed
+                    : expired
+                      ? documentPagesCopy.verification.expired
+                      : verificationCopy.invalid}
                 </p>
               </div>
               <h1 class="verification-display" id="verification-title">
-                {verificationCopy.invalidHeading}
+                {closed
+                  ? verificationCopy.closedHeading
+                  : verificationCopy.invalidHeading}
               </h1>
-              <div class="verification-task__actions">
-                <Button href="/#join">{verificationCopy.requestLink}</Button>
-              </div>
+              {!closed && (
+                <div class="verification-task__actions">
+                  <Button href="/#join">{verificationCopy.requestLink}</Button>
+                </div>
+              )}
             </Card>
             <div class="verification-picture" aria-hidden="true">
               <span class="verification-picture__tile">

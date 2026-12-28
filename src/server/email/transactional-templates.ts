@@ -3,8 +3,10 @@ import type { ReferralStatus } from '../referral/status.ts';
 import { presentReferralStatus } from '../referral/status-presentation.ts';
 import {
   getCampaignSettings,
+  getFreezeAt,
   type CampaignSettings,
 } from '../settings/index.ts';
+import { purposeLifetimeMs } from '../verification/service.ts';
 
 import {
   renderEmailDocument,
@@ -41,6 +43,9 @@ export interface TransactionalTemplateDependencies {
   readonly data: TransactionalTemplateData;
   /** Giveaway 1's settings; defaults to `campaign.giveaway1`. */
   readonly giveaway1?: () => Giveaway1Settings;
+  /** The freeze (E6-03); defaults to 24 hours before `launch.at`. */
+  readonly freezeAt?: () => Date | null;
+  readonly clock?: () => Date;
 }
 
 function reference(
@@ -157,6 +162,20 @@ export function createTransactionalRenderers(
     });
   const link = (label: string, url: string): EmailLink => ({ label, url });
 
+  /** The deadline line, once the freeze comes before a new link's expiry. */
+  const confirmBefore = (): readonly string[] => {
+    const freezeAt = (dependencies.freezeAt ?? getFreezeAt)();
+    const now = (dependencies.clock ?? (() => new Date()))();
+    return freezeAt === null ||
+      freezeAt.getTime() - now.getTime() > purposeLifetimeMs.verify
+      ? []
+      : [
+          emailCopy.confirmBefore(
+            `${drawDate.format(freezeAt)}, ${drawTime.format(freezeAt)} UTC`,
+          ),
+        ];
+  };
+
   const verification: TemplateRenderer = {
     kind: 'transactional',
     async render({ email, payload, token, unsubscribePageUrl }) {
@@ -166,7 +185,7 @@ export function createTransactionalRenderers(
         {
           subject: copy.subject,
           preheader: copy.preheader,
-          paragraphs: [copy.firstLine, copy.body],
+          paragraphs: [copy.firstLine, copy.body, ...confirmBefore()],
           links: [link(copy.action, verifyLink(base.origin, verifyToken))],
         },
         email,
@@ -183,7 +202,7 @@ export function createTransactionalRenderers(
         {
           subject: copy.subject,
           preheader: copy.preheader,
-          paragraphs: [copy.firstLine, copy.body],
+          paragraphs: [copy.firstLine, copy.body, ...confirmBefore()],
           links: [link(copy.action, verifyLink(base.origin, verifyToken))],
         },
         email,

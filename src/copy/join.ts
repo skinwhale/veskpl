@@ -7,6 +7,10 @@ export const signupCopy = {
   // Flag-off: an honest paused response, never a form that fails on submit.
   paused:
     "We're not taking new signups right now. Check back in a little while — the waitlist will reopen soon.",
+  // E6-03: from the freeze, 24 hours before launch.
+  closed:
+    'The waitlist has closed for launch, so it takes no new sign-ups or confirmations.',
+  closedHeading: 'The waitlist has closed',
   // Errors, in brand voice: plain, specific, no vendor names, no machinery terms.
   invalidInput: 'Enter a valid email address.',
   invalidEmail: 'Enter a valid email address.',
@@ -70,6 +74,9 @@ export const joinCopy = {
   // The Verified state's selectable referral link (design spec §4.4, E4-05).
   referralLink: 'Your referral link',
   signInPaused: 'Steam sign-in is paused. Try again later.',
+  // E6-03: above the sign-in button, from the freeze on.
+  closed:
+    'The waitlist has closed for launch and takes no new members. If you already joined, sign in with Steam.',
   sentAddress: 'We sent a link to',
   expires: (hours: number) => `It expires in ${hours} hours.`,
   error: {
@@ -77,6 +84,9 @@ export const joinCopy = {
     // tampered" (E4-01 item 6).
     'error-failed': "We couldn't confirm your Steam sign-in. Please try again.",
     'error-paused': 'Steam sign-in is paused. Try again later.',
+    // E6-03: a Steam account with no member, from the freeze on.
+    'error-closed':
+      'The waitlist has closed for launch, so new accounts can no longer join.',
     // One state for Steam unreachable, the session store down and the e-mail
     // step's unavailable or internal answer (E4-01 item 6, E4-02); the
     // fallback matrix's two sign-in rows give this sentence.

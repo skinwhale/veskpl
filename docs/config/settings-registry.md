@@ -11,7 +11,7 @@ Status: authoritative. E1-05 implemented this registry in `config/campaign.json`
 | Key | Type | Value | Status | Source |
 |---|---|---|---|---|
 | `launch.month` | `YYYY-MM` | `2027-07` | Decided | BP §1, §13 |
-| `launch.at` | datetime | empty | Open (PL-OQ-03) | BP §1 |
+| `launch.at` | datetime | empty | Open (PL-OQ-03). The freeze is 24 hours earlier (`getFreezeAt()`, E6-03); empty means no freeze. Set it at least 8 days before launch ([runbook](../ops/export-runbook.md)) | BP §1 |
 | `fees.sellerFeeBps` | bps | `180` | Default (configurable); target until OQ-04 | BP §5 |
 | `fees.buyerFeeBps` | bps | `0` | Default (configurable) | BP §5 |
 | `fees.withdrawalFeeBps` | bps | `50` | Default (configurable); target until OQ-04 | BP §5, §6.2 |

@@ -35,6 +35,7 @@ import {
 import { getConfig } from '../server/config.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { campaignFlagRegistry } from '../server/flags/registry.ts';
+import { isFrozen } from '../server/settings/index.ts';
 import { landingFaq } from '../server/referral/landing-presentation.ts';
 import {
   createReferralCaptureService,
@@ -51,7 +52,10 @@ import {
 const flags = await getFlagService().list();
 const enabled = (key: keyof typeof campaignFlagRegistry) =>
   flags.find((flag) => flag.key === key)?.enabled ?? campaignFlagRegistry[key];
-const signupEnabled = enabled('signup.enabled');
+// E6-03: from the freeze, 24 hours before launch, the e-mail step is closed
+// whatever the flag, for a pending member too.
+const signupsClosed = isFrozen(new Date());
+const signupEnabled = enabled('signup.enabled') && !signupsClosed;
 const referralEnabled = enabled('referral.enabled');
 const giveawayEnabled = enabled('giveaway.open');
 const leaderboardEnabled = enabled('leaderboard.public');
@@ -73,7 +77,7 @@ const member =
 const emailStepPaused =
   member !== null &&
   !isVerifiedMember(member) &&
-  member.status !== 'pending' &&
+  (signupsClosed || member.status !== 'pending') &&
   !signupEnabled;
 // E4-03 decision 6 (FOUNDER-INPUT P-027): a session with no member is a
 // limited visitor waiting at the limited-account step.
@@ -86,10 +90,10 @@ const state =
         : 'sign-in-paused'
     : isVerifiedMember(member)
       ? 'verified'
-      : member.status === 'pending'
-        ? 'email-sent'
-        : emailStepPaused
-          ? 'email-paused'
+      : emailStepPaused
+        ? 'email-paused'
+        : member.status === 'pending'
+          ? 'email-sent'
           : 'signed-in-no-email';
 const redirectError = Astro.url.searchParams.get('join');
 // E4-03 decision 7: an account with no Steam Community profile comes back
@@ -122,6 +126,7 @@ const completedReferrals =
     : await referralRepository.countConfirmedEdges(member.id);
 const joinProps = {
   state,
+  signupsClosed,
   signedReferralCapture,
   referralPrefill: prefill,
   ...(ownReferralCode === null
@@ -175,7 +180,8 @@ const canRecheckSteam =
       dashboardEnabled: enabled('member.dashboard'),
       member: { status: member.status, verified: verifiedMember },
     }),
-  ) !== null;
+  ) !== null &&
+  !signupsClosed;
 const freshLanding =
   Astro.url.searchParams.has('join') || hasComparisonQuery(Astro.url);
 // Before publication, the giveaway state can change at the freeze or when

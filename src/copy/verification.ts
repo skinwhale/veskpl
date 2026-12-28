@@ -11,6 +11,11 @@ export const verificationCopy = {
   completeNextNoReferral: 'Your place is confirmed.',
   invalid: 'This verification link is not available.',
   invalidHeading: 'Request a new link',
+  // E6-03: a link not used before the freeze, and every other failed link
+  // after it, so the page never says which links exist.
+  closed:
+    'It closed 24 hours before launch, so this link can no longer confirm an email address.',
+  closedHeading: 'The waitlist has closed',
   meta: {
     description: 'Confirm your Velskins waitlist e-mail address.',
     title: 'Verify your email',

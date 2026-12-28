@@ -8,7 +8,10 @@ import {
 } from '../email/producers.ts';
 import type { FlagService } from '../flags/types.ts';
 import type { CurrentGiveawayRules } from '../giveaway/accrue.ts';
-import { completeVerificationInTransaction } from '../verification/complete.ts';
+import {
+  completeVerificationInTransaction,
+  SignupsClosedError,
+} from '../verification/complete.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 import {
@@ -32,6 +35,8 @@ export type PartnerConfirmationOutcome =
 export interface PartnerConfirmationDependencies {
   readonly clock?: () => Date;
   readonly isEnabled: () => Promise<boolean>;
+  /** The freeze (E6-03); absent, 24 hours before `launch.at`. */
+  readonly freezeAt?: Date | null;
   /** One attempt against the hashed IP prefix; returns the window's count. */
   readonly consumeIpRateLimit: (
     prefixHash: string,
@@ -139,6 +144,9 @@ export function createPartnerConfirmationService(
             {
               clock,
               producers,
+              ...(dependencies.freezeAt === undefined
+                ? {}
+                : { freezeAt: dependencies.freezeAt }),
               giveaway: dependencies.giveaway,
             },
           );
@@ -168,6 +176,8 @@ export function createPartnerConfirmationService(
       });
     } catch (error) {
       if (error instanceof Rollback) return error.outcome;
+      // E6-03: from the freeze on, an application makes no new member.
+      if (error instanceof SignupsClosedError) return { kind: 'paused' };
       return { kind: 'unavailable' };
     }
   };

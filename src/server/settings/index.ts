@@ -34,3 +34,11 @@ export function getFreezeAt(
   if (settings.launch.at === null) return null;
   return new Date(Date.parse(settings.launch.at) - freezeLeadMilliseconds);
 }
+
+/** Whether `now` is at or after the freeze. Without a launch time, never. */
+export function isFrozen(
+  now: Date,
+  freezeAt: Date | null = getFreezeAt(),
+): boolean {
+  return freezeAt !== null && now.getTime() >= freezeAt.getTime();
+}
