@@ -8,10 +8,7 @@ import type { FlagService } from '../flags/types.ts';
 import { normaliseReferralVoidReason } from '../referral/void.ts';
 
 export type ActivityCheckOutcome =
-  | 'recorded'
-  | 'disabled'
-  | 'not_found'
-  | 'conflict';
+  'recorded' | 'disabled' | 'not_found' | 'conflict';
 
 function requiredActor(actor: string): string {
   if (actor.trim() === '' || actor.startsWith('system:')) {

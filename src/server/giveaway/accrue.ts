@@ -46,7 +46,9 @@ export function entryPeriodStart(
  * The entry period's close: given, or the freeze, 24 hours before
  * `launch.at` (E4-09 item 11); `null` while entries have no close yet.
  */
-export function entryPeriodEnd(periodEnd: Date | null | undefined): Date | null {
+export function entryPeriodEnd(
+  periodEnd: Date | null | undefined,
+): Date | null {
   return periodEnd === undefined ? getFreezeAt() : periodEnd;
 }
 

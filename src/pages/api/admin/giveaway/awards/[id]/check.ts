@@ -8,7 +8,10 @@ import type { createAwardService } from '../../../../../../server/giveaway/award
 // E4-09 item 19 (decision 5): the founder records the winner's identity
 // check, or from the end of the hold the trade check, passed or failed.
 export function createAwardCheckRoute(
-  service: Pick<ReturnType<typeof createAwardService>, 'recordCheck' | 'replaceWinner'>,
+  service: Pick<
+    ReturnType<typeof createAwardService>,
+    'recordCheck' | 'replaceWinner'
+  >,
 ): APIRoute {
   const handle = createAwardCheckHandler(service);
   return ({ locals, params, request }) =>

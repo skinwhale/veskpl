@@ -279,7 +279,10 @@ test('E8-03 receipt and winner use immutable rules links, and the winner e-mail 
   // E4-09 items 20 and 24 (P-050): the winner is asked for nothing, so the
   // e-mail states no response deadline.
   assert.ok(!winner.text.includes(deadline.toISOString()));
-  assert.doesNotMatch(`${winner.text}\n${winner.html}`, /respond by|deadline/iu);
+  assert.doesNotMatch(
+    `${winner.text}\n${winner.html}`,
+    /respond by|deadline/iu,
+  );
   assert.ok(winner.text.includes('/giveaway/award?'));
   assert.ok(winner.html?.includes('/giveaway/award?'));
 });

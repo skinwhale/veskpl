@@ -98,7 +98,9 @@ const checkBody = z
     outcome: z.enum(['passed', 'failed']),
   })
   .strict();
-const replaceBody = z.object({ reason: z.enum(adminReplacementReasons) }).strict();
+const replaceBody = z
+  .object({ reason: z.enum(adminReplacementReasons) })
+  .strict();
 
 /** `POST /api/admin/giveaway/activity-check`: the check is done. */
 export function createActivityCheckHandler(service: ActivityCheckService) {

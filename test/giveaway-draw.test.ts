@@ -1023,10 +1023,7 @@ test('E4-09 AC5: the draw refuses its snapshot until the activity check is recor
     }>({ text: 'SELECT id::text, * FROM giveaway_activity_check' }, 5);
     assert.equal(recorded.length, 1);
     assert.equal(recorded[0]?.completed_by, 'founder:test');
-    assert.equal(
-      recorded[0]?.completed_at.getTime(),
-      originalCommit.getTime(),
-    );
+    assert.equal(recorded[0]?.completed_at.getTime(), originalCommit.getTime());
     const audit = await f.owner.list<{ actor: string; subject_id: string }>(
       {
         text: `SELECT actor, subject_id FROM audit_log
@@ -1196,7 +1193,9 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       ],
     );
     await assert.rejects(
-      f.owner.execute({ text: "UPDATE giveaway_entry_review SET decision = 'kept'" }),
+      f.owner.execute({
+        text: "UPDATE giveaway_entry_review SET decision = 'kept'",
+      }),
     );
     await assert.rejects(
       f.owner.execute({ text: 'DELETE FROM giveaway_entry_review' }),
@@ -1392,7 +1391,10 @@ test('E4-09 item 11: the draw refuses before the close, and its reconciliation c
       return id;
     }
     const justBefore = new Date(close.getTime() - 1);
-    const referrer = await steamMember('referrer', new Date(close.getTime() - 3_600_000));
+    const referrer = await steamMember(
+      'referrer',
+      new Date(close.getTime() - 3_600_000),
+    );
     const early = await steamMember('early', justBefore);
     const late = await steamMember('late', close);
     const earlyEdge = await friendship(referrer, early, justBefore);

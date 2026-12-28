@@ -15,6 +15,5 @@ export const giveawayAwardCopy = {
   confirmed:
     'Your identity is confirmed. Velskins sends the prize as a Steam trade once the hold in the rules has ended.',
   delivered: 'Your prize has been sent.',
-  replaced:
-    'This prize has passed to a new draw under the published rules.',
+  replaced: 'This prize has passed to a new draw under the published rules.',
 } as const;

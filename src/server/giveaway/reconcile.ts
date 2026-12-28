@@ -41,7 +41,8 @@ export function createGiveawayEntryReconciliationJob(
       const result = await withTransaction(database, async (connection) => {
         const enabled = await flags.isEnabled('giveaway.open');
         const rules = enabled ? await currentRules() : null;
-        const start = rules === null ? null : entryPeriodStart(periodStart, rules);
+        const start =
+          rules === null ? null : entryPeriodStart(periodStart, rules);
         if (rules !== null && start === null) {
           throw new ConfigurationError(
             'WAITLIST_LIVE_AT',

@@ -1,4 +1,3 @@
-
 import { joinCopy } from './join.ts';
 import { layoutCopy } from './layout.ts';
 import { memberStatusCopy } from './member-status.ts';

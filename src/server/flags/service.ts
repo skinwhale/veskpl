@@ -113,7 +113,8 @@ export function createFlagService(
           throw new Error('giveaway_open_requires_published_rules');
         }
         periodStart =
-          giveaway.periodStart ?? getGiveawayEntryPeriodStart(process.env, rules);
+          giveaway.periodStart ??
+          getGiveawayEntryPeriodStart(process.env, rules);
         if (periodStart === null) {
           throw new ConfigurationError(
             'WAITLIST_LIVE_AT',

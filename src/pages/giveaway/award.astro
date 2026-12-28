@@ -6,7 +6,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getConfig } from '../../server/config.ts';
 import { createPool } from '../../server/db/pool.ts';
 import { getFlagService } from '../../server/flags/app-service.ts';
-import { createAwardService, type OwnAward } from '../../server/giveaway/award.ts';
+import {
+  createAwardService,
+  type OwnAward,
+} from '../../server/giveaway/award.ts';
 import {
   awardCardState,
   awardMessage,

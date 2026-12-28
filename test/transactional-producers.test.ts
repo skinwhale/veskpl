@@ -36,11 +36,11 @@ const createFlagService = (
 const now = new Date('2026-10-01T12:00:00.000Z');
 const clock = () => now;
 const rules = {
-  rulesVersion: 'VAL-GW-LAUNCH-20260925-r1',
+  rulesVersion: 'VS-GW1-20260925-r1',
   sha256: 'ab'.repeat(32),
 };
 const otherRules = {
-  rulesVersion: 'VAL-GW-LAUNCH-20261015-r1',
+  rulesVersion: 'VS-GW1-20261015-r1',
   sha256: 'cd'.repeat(32),
 };
 const secret = process.env.EMAIL_TOKEN_SECRET!;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 
 import type { ChainInfo, RandomnessBeacon } from 'drand-client';
 import fc from 'fast-check';
@@ -86,21 +86,6 @@ const createFlagService = (
     ...giveaway,
     emailQuota: paidQuota,
   });
-
-/**
- * The verification completion service derives the entry-period start from
- * `WAITLIST_LIVE_AT` and the rules version (item 16); it has no injectable
- * start, so a case that verifies through it sets the variable to the sample
- * start for its run.
- */
-function useWaitlistLiveAt(t: TestContext): void {
-  const previous = process.env.WAITLIST_LIVE_AT;
-  process.env.WAITLIST_LIVE_AT = entriesFrom;
-  t.after(() => {
-    if (previous === undefined) delete process.env.WAITLIST_LIVE_AT;
-    else process.env.WAITLIST_LIVE_AT = previous;
-  });
-}
 
 test('maintenance reads the published revision and hash used by Astro', async () => {
   // The shipped current version is the placeholder (P-012, P-048); the
@@ -380,8 +365,7 @@ test('concurrent retries write one base and one confirmed-edge entry with first 
   }
 });
 
-test('a direct signup without referral, purchase or marketing consent earns one base entry after verification', async (t) => {
-  useWaitlistLiveAt(t);
+test('a direct signup without referral, purchase or marketing consent earns one base entry after verification', async () => {
   const f = await fixture();
   try {
     const member = await seedSteamMember(f.app, fixedTime);
@@ -441,7 +425,7 @@ test('a direct signup without referral, purchase or marketing consent earns one 
     await flags.set('giveaway.open', true, 'e7-04-test');
     const complete = createVerificationCompletionService(f.app, {
       clock: () => fixedTime,
-      giveaway: { flags, currentRules: () => firstRules },
+      giveaway: { flags, currentRules: () => firstRules, periodStart },
     });
     assert.equal((await complete(token)).outcome, 'verified');
     const record = await f.owner.readOne<{
@@ -590,8 +574,7 @@ test('an unconfirmed or foreign edge cannot earn a referral entry; malformed rul
   }
 });
 
-test('verification transaction credits the verified person and their referrer once', async (t) => {
-  useWaitlistLiveAt(t);
+test('verification transaction credits the verified person and their referrer once', async () => {
   const f = await fixture();
   try {
     const eventMethods: string[] = [];
@@ -607,7 +590,7 @@ test('verification transaction credits the verified person and their referrer on
     });
     const complete = createVerificationCompletionService(f.app, {
       clock: () => fixedTime,
-      giveaway: { flags, currentRules: () => firstRules },
+      giveaway: { flags, currentRules: () => firstRules, periodStart },
       onCommitted: ({ giveawayMethods }) =>
         eventMethods.push(...giveawayMethods),
     });
@@ -900,8 +883,7 @@ test('reconciliation caps each run and excludes post-close and disqualified peop
   }
 });
 
-test('E11.8-05: verification earns entries up to the new close and nothing from it', async (t) => {
-  useWaitlistLiveAt(t);
+test('E11.8-05: verification earns entries up to the new close and nothing from it', async () => {
   const f = await fixture();
   try {
     // Opening the flag drains the ledger, so the referrer holds a base entry.
@@ -932,6 +914,7 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
         giveaway: {
           flags,
           currentRules: () => firstRules,
+          periodStart,
           periodEnd: entriesClosed,
         },
       });

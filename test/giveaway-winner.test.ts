@@ -529,7 +529,11 @@ test('a person records the identity check, which confirms the winner, and the tr
         {
           actor: 'founder:test',
           subject_id: award.id,
-          detail: { check: 'identity', outcome: 'passed', selection_position: 1 },
+          detail: {
+            check: 'identity',
+            outcome: 'passed',
+            selection_position: 1,
+          },
         },
         {
           actor: 'founder:test',
@@ -1059,7 +1063,9 @@ test('E4-09 AC4: a replaced winner is drawn again by a new draw that leaves out 
     });
     assert.ok(newWinner);
     assert.ok(
-      !firstWinners.some((row) => row.subscriber_id === newWinner.subscriber_id),
+      !firstWinners.some(
+        (row) => row.subscriber_id === newWinner.subscriber_id,
+      ),
     );
 
     // The replaced prize is covered; no further draw runs.

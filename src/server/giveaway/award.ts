@@ -51,11 +51,7 @@ export type OwnAward =
   | { readonly id: string; readonly state: 'replaced' };
 
 export type WinnerDecisionOutcome =
-  | 'recorded'
-  | 'disabled'
-  | 'not_found'
-  | 'conflict'
-  | 'too_early';
+  'recorded' | 'disabled' | 'not_found' | 'conflict' | 'too_early';
 
 export interface AwardServiceDependencies {
   readonly flags: Pick<FlagService, 'isEnabled'>;
@@ -110,8 +106,7 @@ export function createAwardService(
     dependencies.winnerResponseDays === undefined
       ? settings().winnerResponseDays
       : dependencies.winnerResponseDays;
-  const holdDays = () =>
-    dependencies.prizeHoldDays ?? settings().prizeHoldDays;
+  const holdDays = () => dependencies.prizeHoldDays ?? settings().prizeHoldDays;
   const reportP3 =
     dependencies.reportP3 ??
     ((at: Date, count: number) => {

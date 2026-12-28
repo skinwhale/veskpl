@@ -2,11 +2,7 @@ import { giveawayAwardCopy as englishCopy } from '../../copy/giveaway-award.ts';
 import type { OwnAward } from './award.ts';
 
 export type AwardCardState =
-  | 'unavailable'
-  | 'replaced'
-  | 'notified'
-  | 'confirmed'
-  | 'delivered';
+  'unavailable' | 'replaced' | 'notified' | 'confirmed' | 'delivered';
 
 /**
  * Which card the read-only status page renders for the bearer's own award
@@ -48,8 +44,6 @@ export function awardTile(state: AwardCardState): {
 }
 
 /** The notice kind of each card state. */
-export function awardNoticeTone(
-  state: AwardCardState,
-): 'info' | 'success' {
+export function awardNoticeTone(state: AwardCardState): 'info' | 'success' {
   return state === 'confirmed' || state === 'delivered' ? 'success' : 'info';
 }

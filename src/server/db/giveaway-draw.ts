@@ -143,7 +143,9 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
       });
     },
     /** Every published draw's public evidence, oldest first (P-049). */
-    publishedEvidence(limit: number): Promise<readonly PublishedDrawEvidence[]> {
+    publishedEvidence(
+      limit: number,
+    ): Promise<readonly PublishedDrawEvidence[]> {
       return database.list<PublishedDrawEvidence>(
         {
           text: `SELECT d.id::text, d.rules_version, d.rules_sha256,

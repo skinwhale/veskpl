@@ -469,7 +469,53 @@ test('the legal and rules pages have no join bar', () => {
   }
 });
 
-test('contents lists link only to heading anchors already in the content', () => {
+async function renderHeadedRulesFixture() {
+  const directory = await mkdtemp(join(tmpdir(), 'velskins-headed-rules-'));
+  try {
+    await Promise.all(
+      ['src', 'public', 'config', 'astro.config.mjs', 'package.json'].map(
+        (path) =>
+          cp(join(root, path), join(directory, path), { recursive: true }),
+      ),
+    );
+    await symlink(join(root, 'node_modules'), join(directory, 'node_modules'));
+    await writeFile(
+      join(directory, 'src/pages/headed-rules-fixture.astro'),
+      `---
+import GiveawayRulesPage from '../layouts/giveaway-rules-page.astro';
+import { currentRules } from '../server/giveaway/rules-catalog.ts';
+const revision = {
+  ...currentRules(),
+  html: '<h1>Rules fixture</h1><h2 id="first">First section</h2><h2 id="second">Second section</h2>',
+};
+---
+<GiveawayRulesPage revision={revision} />
+`,
+    );
+    await executeFile(join(root, 'node_modules/.bin/astro'), ['build'], {
+      cwd: directory,
+    });
+    const server = await startAppServer({
+      label: 'Headed rules fixture',
+      readyPath: '/headed-rules-fixture',
+      cwd: directory,
+      env: serverEnv,
+    });
+    try {
+      const response = await globalThis.fetch(
+        `http://127.0.0.1:${server.port}/headed-rules-fixture`,
+      );
+      assert.equal(response.status, 200);
+      return await response.text();
+    } finally {
+      await server.stop();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+test('contents lists link only to heading anchors already in the content', async () => {
   for (const route of routes) {
     const page = html.get(route);
     const nav = /<nav class="document__aside"[^>]*>([\s\S]*?)<\/nav>/u.exec(
@@ -494,7 +540,27 @@ test('contents lists link only to heading anchors already in the content', () =>
   }
   for (const route of legalRoutes)
     assert.doesNotMatch(html.get(route), /data-document-card="contents"/u);
-  assert.match(html.get('/giveaway/rules'), /data-document-card="contents"/u);
+  assert.doesNotMatch(
+    html.get('/giveaway/rules'),
+    /data-document-card="contents"/u,
+  );
+
+  const headed = await renderHeadedRulesFixture();
+  assert.match(headed, /data-document-card="contents"/u);
+  const article = articlePattern.exec(headed);
+  assert.ok(article);
+  const nav = /<nav class="document__aside"[^>]*>([\s\S]*?)<\/nav>/u.exec(
+    headed,
+  );
+  assert.ok(nav);
+  const anchors = [
+    ...article[3].matchAll(/<h2\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gu),
+  ].map((match) => [match[1], textOf(match[2])]);
+  assert.equal(anchors.length, 2);
+  const links = [
+    ...nav[1].matchAll(/<a href="#([^"]+)">([\s\S]*?)<\/a>/gu),
+  ].map((match) => [match[1], textOf(match[2])]);
+  assert.deepEqual(links, anchors);
 });
 
 test('no content element is hidden, the band reads eyebrow, title, summary, and anchors resolve', async () => {
@@ -630,54 +696,86 @@ test('Tab brings the rules prose and footer links into view with their focus rin
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     try {
       await page.goto(origin + '/giveaway/rules');
+      const checkFocus = async (targetCount) => {
+        const seen = new Set();
+        const tabLimit = await page
+          .locator(
+            'a[href], button, summary, input, select, textarea, [tabindex]',
+          )
+          .count();
+        for (let step = 0; step < tabLimit && seen.size < targetCount; step++) {
+          await page.keyboard.press('Tab');
+          const focus = await page.evaluate(async (selector) => {
+            const focused = globalThis.document.activeElement;
+            if (!focused.matches(selector)) return null;
+            // Give the browser the same 60 ms as the Taste keyboard probe.
+            await new Promise((resolve) => globalThis.setTimeout(resolve, 60));
+            const rect = focused.getBoundingClientRect();
+            const style = globalThis.getComputedStyle(focused);
+            const ring =
+              parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            const hit = globalThis.document.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2,
+            );
+            return {
+              index: Array.from(
+                globalThis.document.querySelectorAll(selector),
+              ).indexOf(focused),
+              label: focused.textContent.trim(),
+              visible:
+                rect.top - ring >= 0 &&
+                rect.bottom + ring <= globalThis.innerHeight &&
+                focused.contains(hit),
+              outline: [
+                style.outlineStyle,
+                style.outlineWidth,
+                style.outlineOffset,
+              ],
+            };
+          }, targets);
+          if (focus === null) continue;
+          assert.ok(
+            focus.visible,
+            `${width}px: ${focus.label} is in view on Tab`,
+          );
+          assert.deepEqual(focus.outline, ['solid', '2px', '2px'], focus.label);
+          seen.add(focus.index);
+        }
+        assert.equal(seen.size, targetCount, `${width}px keyboard tab order`);
+      };
+      assert.equal(await page.locator(targets).count(), 1);
+      assert.equal(
+        await page
+          .locator(targets)
+          .and(page.locator('.site-name--footer'))
+          .count(),
+        1,
+      );
+      await checkFocus(1);
+
+      await page.evaluate(() => {
+        const { document } = globalThis;
+        const article = document.querySelector('article.document__prose');
+        for (const [href, label] of [
+          ['mailto:rules@example.invalid', 'Rules email'],
+          ['/privacy', 'Privacy'],
+        ]) {
+          const paragraph = document.createElement('p');
+          const link = document.createElement('a');
+          link.href = href;
+          link.textContent = label;
+          paragraph.append(link);
+          article.append(paragraph);
+        }
+        // Restart Tab navigation from the page entry point without a reload.
+        document.body.setAttribute('tabindex', '-1');
+        document.body.focus();
+        document.body.removeAttribute('tabindex');
+      });
       const targetCount = await page.locator(targets).count();
       assert.ok(targetCount >= 3, 'the rules and footer links are rendered');
-      const seen = new Set();
-      const tabLimit = await page
-        .locator(
-          'a[href], button, summary, input, select, textarea, [tabindex]',
-        )
-        .count();
-      for (let step = 0; step < tabLimit && seen.size < targetCount; step++) {
-        await page.keyboard.press('Tab');
-        const focus = await page.evaluate(async (selector) => {
-          const focused = globalThis.document.activeElement;
-          if (!focused.matches(selector)) return null;
-          // Give the browser the same 60 ms as the Taste keyboard probe.
-          await new Promise((resolve) => globalThis.setTimeout(resolve, 60));
-          const rect = focused.getBoundingClientRect();
-          const style = globalThis.getComputedStyle(focused);
-          const ring =
-            parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-          const hit = globalThis.document.elementFromPoint(
-            rect.left + rect.width / 2,
-            rect.top + rect.height / 2,
-          );
-          return {
-            index: Array.from(
-              globalThis.document.querySelectorAll(selector),
-            ).indexOf(focused),
-            label: focused.textContent.trim(),
-            visible:
-              rect.top - ring >= 0 &&
-              rect.bottom + ring <= globalThis.innerHeight &&
-              focused.contains(hit),
-            outline: [
-              style.outlineStyle,
-              style.outlineWidth,
-              style.outlineOffset,
-            ],
-          };
-        }, targets);
-        if (focus === null) continue;
-        assert.ok(
-          focus.visible,
-          `${width}px: ${focus.label} is in view on Tab`,
-        );
-        assert.deepEqual(focus.outline, ['solid', '2px', '2px'], focus.label);
-        seen.add(focus.index);
-      }
-      assert.equal(seen.size, targetCount, `${width}px keyboard tab order`);
+      await checkFocus(targetCount);
     } finally {
       await page.close();
     }

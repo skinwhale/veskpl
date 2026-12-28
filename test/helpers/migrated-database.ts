@@ -20,7 +20,7 @@ const appPassword =
  * 26 rule (e)).
  */
 const testRules: CurrentGiveawayRules = {
-  rulesVersion: 'VEL-GW-TEST-r1',
+  rulesVersion: 'VS-GW1-20260925-r1',
   sha256: 'ab'.repeat(32),
   placeholder: false,
   entriesFrom: '2026-10-01T00:00:00.000Z',

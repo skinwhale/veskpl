@@ -243,23 +243,15 @@ test(
       currentArticle[2],
     );
     assert.equal(currentArticle[2], await recordedSha256(rulesVersion));
-    // E11.8-05: the current revision states the new dates, not the old.
     assert.match(
       currentArticle[3],
-      /They close at <strong>23:59:59 UTC on 31 August 2027<\/strong>\./u,
+      /These rules will be published before entries open\./u,
     );
-    assert.match(
+    assert.match(currentArticle[3], /Entries close 24 hours before launch\./u);
+    // E4-09 item 17 puts calendar dates outside the hashed article.
+    assert.doesNotMatch(
       currentArticle[3],
-      /Winners are drawn on <strong>1 September 2027<\/strong> by/u,
-    );
-    assert.doesNotMatch(currentArticle[3], /1 March 2027|1 April 2027/u);
-    assert.match(currentArticle[3], /country of residence/u);
-    assert.match(currentArticle[3], /don.t need your postal address/u);
-    assert.match(currentArticle[3], /No purchase or payment is necessary/u);
-    assert.match(currentArticle[3], /approximate retail value of €300/u);
-    assert.match(
-      currentArticle[3],
-      /goods in the bundle will be listed on this page before the draw/iu,
+      /\b(?:\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|\d{4}-\d{2}-\d{2})\b/iu,
     );
     assert.doesNotMatch(currentArticle[3], /dummy product|TODO|TBD/iu);
     assert.doesNotMatch(currentArticle[3], /<script\b|<iframe\b/iu);

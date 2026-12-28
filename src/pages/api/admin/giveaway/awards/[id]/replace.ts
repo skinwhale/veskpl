@@ -8,7 +8,10 @@ import type { createAwardService } from '../../../../../../server/giveaway/award
 // E4-09 items 14 and 19: the founder replaces a winner with a reason; the
 // prize is then drawn again by a new draw through /api/admin/draw.
 export function createAwardReplaceRoute(
-  service: Pick<ReturnType<typeof createAwardService>, 'recordCheck' | 'replaceWinner'>,
+  service: Pick<
+    ReturnType<typeof createAwardService>,
+    'recordCheck' | 'replaceWinner'
+  >,
 ): APIRoute {
   const handle = createAwardReplaceHandler(service);
   return ({ locals, params, request }) =>
