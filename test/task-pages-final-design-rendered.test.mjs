@@ -1008,14 +1008,14 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
       'success',
       'check-circle',
     );
-    await award("state='delivered'");
+    await award("state='delivered', delivered_at='2026-11-10T00:00:00Z'");
     await awardState(
       'delivered',
       awardPath + '&state=delivered',
       'success',
       'check-circle',
     );
-    await award("state='exhausted'");
+    await award("state='exhausted', delivered_at=NULL");
     await awardState(
       'replaced',
       awardPath + '&state=replaced',

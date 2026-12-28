@@ -823,6 +823,20 @@ function documentEntries(rulesRoutes) {
   ];
 }
 
+// E4-09 item 18 (P-049): the draw proof page, as it ships with no published
+// draw.
+function drawEntries() {
+  return [
+    {
+      label: 'draw-none-published',
+      kind: 'draw',
+      covers: '/giveaway/draw',
+      path: '/giveaway/draw',
+      record: true,
+    },
+  ];
+}
+
 // The task pages, in the order the task suite reaches them: each POST's page
 // is fetched from the app when its entry is captured, and the award's states
 // follow its rows as they change.
@@ -1036,14 +1050,17 @@ function taskEntries() {
     award('award-delivered', {
       path: (context) => `${awardPath(context)}&state=delivered`,
       document: async (context) => {
-        await updateAward(context, "state='delivered'");
+        await updateAward(
+          context,
+          "state='delivered', delivered_at='2026-11-10T00:00:00Z'",
+        );
         return textOf(await context.get(awardPath(context)));
       },
     }),
     award('award-replaced', {
       path: (context) => `${awardPath(context)}&state=replaced`,
       document: async (context) => {
-        await updateAward(context, "state='exhausted'");
+        await updateAward(context, "state='exhausted', delivered_at=NULL");
         return textOf(await context.get(awardPath(context)));
       },
     }),
@@ -1086,6 +1103,7 @@ export function buildManifest({ rulesRoutes }) {
     ...memberEntries(),
     ...leaderboardEntries(),
     ...documentEntries(rulesRoutes),
+    ...drawEntries(),
     ...taskEntries(),
     ...errorEntries(),
   ];

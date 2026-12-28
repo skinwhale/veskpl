@@ -478,14 +478,14 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
       await get(winnerPath),
       'Your identity is confirmed.',
     );
-    await award("state='delivered'");
+    await award("state='delivered', delivered_at='2026-11-10T00:00:00Z'");
     await statusPage(
       'delivered',
       winnerPath + '&state=delivered',
       await get(winnerPath),
       'Your prize has been sent.',
     );
-    await award("state='exhausted'");
+    await award("state='exhausted', delivered_at=NULL");
     await statusPage(
       'replaced',
       winnerPath + '&state=replaced',

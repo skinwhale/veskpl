@@ -377,8 +377,14 @@ test('enabling giveaway.open reconciles the first entry and queues its receipt o
   const f = await fixture();
   try {
     const id = await member(f.owner);
+    // E4-09 item 26 rule (e): a sample published rules version in item 15's
+    // pattern, not the placeholder, and the entry start item 16 derives from it.
     const flags = createFlagService(f.app, {
-      currentRules: async () => rules,
+      currentRules: async () => ({
+        ...rules,
+        placeholder: false,
+        entriesFrom: now.toISOString(),
+      }),
       periodStart: now,
     });
     assert.equal((await sendRows(f.owner, id)).length, 0);
