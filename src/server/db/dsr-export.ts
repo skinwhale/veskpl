@@ -46,6 +46,14 @@ export const subjectExportTables = {
   // FOUNDER-INPUT P-052: the identity and trade checks on the member's prize.
   giveaway_winner_check:
     'award_id IN (SELECT id FROM giveaway_award WHERE subscriber_id=$1::uuid)',
+  // FOUNDER-INPUT P-053: that one of the member's referral entries is on the
+  // activity-check list (E8-03). Nothing from the marketplace file is kept,
+  // and the friend's SteamID64 is not exported. Erasure keeps the rows.
+  giveaway_activity_list:
+    'entry_id IN (SELECT id FROM giveaway_entry WHERE subscriber_id=$1::uuid)',
+  // FOUNDER-INPUT P-053: the outcome recorded on the member's winning X post.
+  giveaway_x_post_check:
+    'award_id IN (SELECT id FROM giveaway_award WHERE subscriber_id=$1::uuid)',
   giveaway_draw_void: 'subscriber_id=$1',
   fraud_flag: `subscriber_id=$1 OR (kind='duplicate_identity'
     AND detail->'matched_subscriber_ids' @> jsonb_build_array($1::text))`,

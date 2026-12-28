@@ -18,10 +18,17 @@ import { createTransactionalTemplateData } from '../src/server/email/transaction
 import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
 import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import {
+  createActivityImportService,
+  createAwardReviewHandler,
+  createXPostCheckHandler,
+} from '../src/server/giveaway/activity-import.ts';
+import {
   createAwardService,
   prizeHoldUntil,
 } from '../src/server/giveaway/award.ts';
 import { createDrawService } from '../src/server/giveaway/draw.ts';
+import { createSocialEntryService } from '../src/server/giveaway/social-entry.ts';
+import type { GuildMembership } from '../src/server/discord/provider.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 import {
@@ -1094,5 +1101,310 @@ test('E4-09 AC4: a replaced winner is drawn again by a new draw that leaves out 
     );
   } finally {
     await f.close();
+  }
+});
+
+/** E4-08's real draw check, with the Discord answer the test chooses. */
+function socialCheck(
+  db: DatabasePool,
+  discord: () => Promise<GuildMembership>,
+) {
+  const social = createSocialEntryService(db, {
+    flags: { isEnabled: async () => true },
+    currentRules: () => {
+      throw new Error('the draw check reads no rules');
+    },
+    entries: {
+      join: 1,
+      referralPerFriend: 1,
+      referralMax: 3,
+      cap: 10,
+      xShare: 1,
+      discordJoin: 1,
+    },
+    discordCodeTtlMinutes: 15,
+    pepper: 'e8-03-test-pepper-not-a-secret',
+    discord: { guildMembership: () => discord() },
+    clock: () => timestamp,
+  });
+  return (subscriberId: string) => social.drawCheck(subscriberId);
+}
+
+function reviewService(
+  db: DatabasePool,
+  discord: () => Promise<GuildMembership>,
+  now: () => Date = () => timestamp,
+) {
+  return createActivityImportService(db, {
+    flags: { isEnabled: async () => true },
+    clock: now,
+    freezeAt: () => timestamp,
+    drawCheck: socialCheck(db, discord),
+  });
+}
+
+async function view(
+  reviews: ReturnType<typeof reviewService>,
+  awardId: string,
+) {
+  const response = await createAwardReviewHandler(reviews)({ id: awardId });
+  assert.equal(response.status, 200);
+  return ((await response.json()) as { award_review: unknown }).award_review;
+}
+
+function xPost(
+  reviews: ReturnType<typeof reviewService>,
+  awardId: string,
+  body: unknown,
+  actor = 'founder:test',
+) {
+  return createXPostCheckHandler(reviews)({
+    actor,
+    id: awardId,
+    request: new Request(
+      `https://velskins.test/api/admin/giveaway/awards/${awardId}/x-post`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    ),
+  });
+}
+
+async function auditCount(db: Fixture): Promise<number> {
+  const row = await db.owner.readOne<{ count: number }>({
+    text: 'SELECT count(*)::int AS count FROM audit_log',
+  });
+  return row?.count ?? 0;
+}
+
+test('E8-03 AC4: the winner view shows the stored X link and the Discord draw check; unknown stores nothing; the X post outcome is recorded once with its actor', async () => {
+  const db = await fixture();
+  try {
+    const winner = await person(db.owner);
+    await publishedDraw(db.owner, [winner, await person(db.owner)]);
+    const now = { value: timestamp };
+    await service(db.app, () => now.value).initialize();
+    const award = await onlyAward(db);
+
+    // No X or Discord entry: no link, and the Discord user is not linked.
+    let discordCalls = 0;
+    const answer: { value: GuildMembership | 'throw' } = { value: 'member' };
+    const reviews = reviewService(db.app, async () => {
+      discordCalls += 1;
+      if (answer.value === 'throw') throw new Error('Discord is down');
+      return answer.value;
+    });
+    assert.deepEqual(await view(reviews, award.id), {
+      award_id: award.id,
+      x_post_url: null,
+      discord: 'not_linked',
+      x_post_outcome: null,
+    });
+    assert.equal(discordCalls, 0);
+
+    const xPostUrl = 'https://x.com/example_user/status/1234567890';
+    await db.owner.execute({
+      text: `INSERT INTO giveaway_social_entry
+               (subscriber_id, kind, x_post_url, created_at)
+             VALUES ($1, 'x_share', $2, $3)`,
+      values: [winner, xPostUrl, timestamp],
+    });
+    await db.owner.execute({
+      text: `INSERT INTO giveaway_social_entry
+               (subscriber_id, kind, discord_user_id, discord_joined_at, created_at)
+             VALUES ($1, 'discord_join', '123456789012345678', $2, $2)`,
+      values: [winner, timestamp],
+    });
+    for (const discord of ['member', 'not_member'] as const) {
+      answer.value = discord;
+      assert.deepEqual(await view(reviews, award.id), {
+        award_id: award.id,
+        x_post_url: xPostUrl,
+        discord,
+        x_post_outcome: null,
+      });
+    }
+    // Discord unreachable: `unknown`, nothing stored and no audit row.
+    answer.value = 'throw';
+    const audits = await auditCount(db);
+    assert.deepEqual(await view(reviews, award.id), {
+      award_id: award.id,
+      x_post_url: xPostUrl,
+      discord: 'unknown',
+      x_post_outcome: null,
+    });
+    assert.equal(await auditCount(db), audits);
+    assert.equal(discordCalls, 3);
+
+    // A malformed body or an unknown award is refused.
+    for (const response of [
+      await xPost(reviews, award.id, { outcome: 'maybe' }),
+      await xPost(reviews, award.id, { outcome: 'passed', check: 'x' }),
+      await xPost(reviews, randomUUID(), { outcome: 'passed' }),
+      await createAwardReviewHandler(reviews)({ id: randomUUID() }),
+      await createAwardReviewHandler(reviews)({ id: 'not-an-id' }),
+    ]) {
+      assert.equal(response.status, 400);
+    }
+    await assert.rejects(
+      reviews.recordXPost({
+        awardId: award.id,
+        outcome: 'passed',
+        actor: 'system:award',
+      }),
+      TypeError,
+    );
+
+    const recorded = await xPost(reviews, award.id, { outcome: 'failed' });
+    assert.equal(recorded.status, 200);
+    assert.deepEqual(await recorded.json(), {
+      x_post_check: { award_id: award.id, outcome: 'failed' },
+    });
+    assert.deepEqual(
+      await db.owner.readOne({
+        text: `SELECT outcome, checked_by, checked_at FROM giveaway_x_post_check
+               WHERE award_id = $1`,
+        values: [award.id],
+      }),
+      { outcome: 'failed', checked_by: 'founder:test', checked_at: timestamp },
+    );
+    assert.deepEqual(
+      await db.owner.list(
+        {
+          text: `SELECT actor, subject_type, detail FROM audit_log
+                 WHERE action = 'giveaway.award_checked' AND subject_id = $1`,
+          values: [award.id],
+        },
+        10,
+      ),
+      [
+        {
+          actor: 'founder:test',
+          subject_type: 'giveaway_award',
+          detail: { check: 'x_post', outcome: 'failed' },
+        },
+      ],
+    );
+    answer.value = 'member';
+    assert.deepEqual(await view(reviews, award.id), {
+      award_id: award.id,
+      x_post_url: xPostUrl,
+      discord: 'member',
+      x_post_outcome: 'failed',
+    });
+
+    // Only once: a second outcome is refused and changes nothing.
+    const again = await xPost(reviews, award.id, { outcome: 'passed' });
+    assert.equal(again.status, 400);
+    assert.equal(
+      ((await again.json()) as { error: { code: string } }).error.code,
+      'invalid_input',
+    );
+    await assert.rejects(
+      db.owner.execute({
+        text: "UPDATE giveaway_x_post_check SET outcome = 'passed'",
+      }),
+      /insert-only/u,
+    );
+    await assert.rejects(
+      db.owner.execute({ text: 'DELETE FROM giveaway_x_post_check' }),
+      /insert-only/u,
+    );
+
+    // D-263 item 9: a fake X entry replaces the winner; the X outcome is
+    // recorded beside the award, and the replacement needs no other check.
+    assert.equal(
+      await service(db.app, () => now.value).replaceWinner({
+        awardId: award.id,
+        reason: 'x_entry',
+        actor: 'founder:test',
+      }),
+      'recorded',
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('E8-03: the X post outcome is accepted only for a notified or confirmed award, once, under concurrency', async () => {
+  const db = await fixture();
+  try {
+    const winner = await person(db.owner);
+    await publishedDraw(db.owner, [winner, await person(db.owner)]);
+    const awards = service(db.app, () => timestamp);
+    await awards.initialize();
+    const award = await onlyAward(db);
+    const reviews = reviewService(db.app, async () => 'member');
+
+    const outcomes = await Promise.all(
+      (['passed', 'failed', 'passed', 'failed', 'passed'] as const).map(
+        (outcome) =>
+          reviews.recordXPost({
+            awardId: award.id,
+            outcome,
+            actor: 'founder:test',
+          }),
+      ),
+    );
+    assert.deepEqual([...outcomes].sort(), [
+      'conflict',
+      'conflict',
+      'conflict',
+      'conflict',
+      'recorded',
+    ]);
+    const rows = await db.owner.readOne<{ count: number }>({
+      text: `SELECT (SELECT count(*)::int FROM giveaway_x_post_check)
+               + (SELECT count(*)::int FROM audit_log
+                  WHERE action = 'giveaway.award_checked') AS count`,
+    });
+    assert.equal(rows?.count, 2);
+
+    // A replaced (exhausted) award takes no X post outcome, by the service
+    // and by the trigger.
+    const second = await fixture();
+    try {
+      const other = await person(second.owner);
+      await publishedDraw(second.owner, [other, await person(second.owner)]);
+      const secondAwards = service(second.app, () => timestamp);
+      await secondAwards.initialize();
+      const replaced = await onlyAward(second);
+      assert.equal(
+        await secondAwards.replaceWinner({
+          awardId: replaced.id,
+          reason: 'discord_entry',
+          actor: 'founder:test',
+        }),
+        'recorded',
+      );
+      const secondReviews = reviewService(second.app, async () => 'member');
+      const refused = await xPost(secondReviews, replaced.id, {
+        outcome: 'passed',
+      });
+      assert.equal(refused.status, 400);
+      await assert.rejects(
+        second.app.execute({
+          text: `INSERT INTO giveaway_x_post_check
+                   (award_id, outcome, checked_by, checked_at)
+                 VALUES ($1, 'passed', 'founder:test', $2)`,
+          values: [replaced.id, timestamp],
+        }),
+        /notified or confirmed award/u,
+      );
+      await assert.rejects(
+        second.owner.execute({
+          text: `INSERT INTO giveaway_x_post_check
+                   (award_id, outcome, checked_by, checked_at)
+                 VALUES ($1, 'passed', 'system:award', $2)`,
+          values: [randomUUID(), timestamp],
+        }),
+      );
+    } finally {
+      await second.close();
+    }
+  } finally {
+    await db.close();
   }
 });
