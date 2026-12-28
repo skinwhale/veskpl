@@ -437,7 +437,7 @@ Each production service's `environment` block passes every variable that
 service's code reads. An optional setting is passed with its code default,
 so an unset host value behaves exactly as it does locally, and a value set on
 the host reaches the app and the maintenance worker alike. This includes provider
-tiers and daily caps, `TURNSTILE_SITE_KEY`, and the sanctioned-country list.
+tiers and daily caps and `TURNSTILE_SITE_KEY`.
 `test/production-compose-environment.test.mjs` measures what each service
 reads, from the configuration getters its entry points' module closure
 imports, and fails when Compose does not pass a key to a service that reads
