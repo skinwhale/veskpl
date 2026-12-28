@@ -43,7 +43,7 @@
   "test/document-pages-rendered.test.mjs": 54.6,
   "test/dsr.test.ts": 17,
   "test/duplicate-identity.test.ts": 4.6,
-  "test/e11-01-profile.test.mjs": 0.2,
+  "test/load-scripts.test.mjs": 0.2,
   "test/e11-04-claims-audit.test.mjs": 123.6,
   "test/e11-05-page-inventory.test.mjs": 656.8,
   "test/e11-05-route-shapes.test.mjs": 3.5,
