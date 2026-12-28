@@ -66,7 +66,7 @@
 | 44 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | done | auto |
 | 45 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | done | auto |
 | 46 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | done | auto |
-| 47 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | todo | manual |
+| 47 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | todo | auto |
 | 48 | E4-09 | Giveaway 1 rules, draw and winner | Epic E4 — Content and flows | todo | auto |
 | 49 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | done | auto |
 | 50 | E5-03 | Trust strip | Epic E5 — Front-end redesign, page by page | done | auto |
@@ -99,7 +99,6 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 
 | Ticket | Blocked by | Kind | Becomes `auto` when |
 |---|---|---|---|
-| E4-08 | Plan §2 P-13 | Founder prerequisite | The founder has set up the test Discord application and server and is ready for the VF-03 session |
 | E6-03 | E6-02 | Dependency | E6-02 is done (stays `manual`) |
 
 ## Counts
@@ -109,11 +108,11 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 | E1 Baseline and tooling | 6 | 0 | 1 (E1-04) |
 | E2 Remove | 8 | 0 | 0 |
 | E3 Brand foundation | 5 | 0 | 0 |
-| E4 Content and flows | 12 | 1 | 0 |
+| E4 Content and flows | 12 | 0 | 0 |
 | E5 Front-end redesign | 16 | 0 | 0 |
 | E6 Export contract | 3 | 1 | 1 (E6-03) |
 | E7 E-mails | 5 | 0 | 0 |
 | E8 Admin | 3 | 0 | 0 |
 | E9 Analytics and SEO | 2 | 0 | 0 |
 | E10 Hardening and go-live | 8 | 0 | 2 (E10-06, E10-07) |
-| **Total** | **68** (+ 4 gates) | **2** | **4** |
+| **Total** | **68** (+ 4 gates) | **1** | **4** |
