@@ -363,14 +363,15 @@ const line =
     inline-size: var(--space-2-5);
     block-size: var(--space-2-5);
     box-sizing: border-box;
-    color: var(--ink-900);
     border: var(--border-check) solid var(--ash-500);
     border-radius: var(--radius-check);
   }
 
+  /* The ticked box follows the shared checkbox's checked state. */
   [data-entries-ticked] .entries__tick {
-    background-color: var(--bone-50);
-    border-color: var(--bone-50);
+    color: var(--bone-50);
+    background-color: var(--ink-700);
+    border-color: var(--ink-700);
   }
 
   .entries__label {
