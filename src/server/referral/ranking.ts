@@ -6,12 +6,8 @@ export const rankingBatchMaximum = 1_000;
 export interface LeaderboardRankedCandidate {
   readonly confirmedReferrals: number;
   readonly rank: number;
-  readonly subscriberId: string;
-}
-
-export interface PrizeRankedCandidate {
-  readonly entries: number;
-  readonly rank: number;
+  /** The stored Steam profile name (E4-03), or null while none is stored. */
+  readonly steamPersona?: string | null;
   readonly subscriberId: string;
 }
 
@@ -19,7 +15,6 @@ export interface RankingIntegrityService {
   leaderboardCandidates(
     limit: number,
   ): Promise<readonly LeaderboardRankedCandidate[]>;
-  prizeCandidates(limit: number): Promise<readonly PrizeRankedCandidate[]>;
 }
 
 function assertRankingLimit(limit: number): void {
@@ -42,16 +37,7 @@ export function createRankingIntegrityService(
       return candidates.map((candidate) => ({
         confirmedReferrals: candidate.score,
         rank: candidate.rank,
-        subscriberId: candidate.subscriber_id,
-      }));
-    },
-
-    async prizeCandidates(limit) {
-      assertRankingLimit(limit);
-      const candidates = await repository.listPrizeCandidates(limit);
-      return candidates.map((candidate) => ({
-        entries: candidate.score,
-        rank: candidate.rank,
+        steamPersona: candidate.steam_persona,
         subscriberId: candidate.subscriber_id,
       }));
     },

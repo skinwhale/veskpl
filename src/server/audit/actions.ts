@@ -36,6 +36,8 @@ export const auditActions = [
   'partner.terminated',
   'partner.reactivated',
   'partner.type_changed',
+  'partner.signup_link_issued',
+  'partner.code_changed',
   'partner.note_replaced',
   'partner.exported',
   'partner.optional_email_withdrawn',
@@ -45,6 +47,10 @@ export const auditActions = [
   'giveaway.opted_in',
   'subscriber.looked_up',
   'email.launch_announcement_queued',
+  // E4-09: the activity check (OQ-18) and its per-entry decisions.
+  'giveaway.activity_check_completed',
+  'giveaway.entry_kept',
+  'giveaway.entry_excluded',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

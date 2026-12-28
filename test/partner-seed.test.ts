@@ -1,8 +1,8 @@
 // E11.7-15: the partner programme's local seed script, run as its command in
 // CI against a scratch database (the ticket's Tests line). It asserts that the
 // seed writes every partner type and status, member and partner referrals
-// with voids, the ladder's stages and the welcome discounts, all consistent
-// with the rules the services enforce; that every link it prints opens its
+// with voids, all consistent with the rules the services enforce;
+// that every link it prints opens its
 // own state; and that it refuses a database it has seeded, a database on
 // another machine and a production environment.
 import assert from 'node:assert/strict';
@@ -93,8 +93,17 @@ test('the seed writes every partner type and every lifecycle status', async () =
     [...partnerStatuses].sort(),
   );
   assert.deepEqual(
-    [...new Set(partners.map((row) => row.partner_type))].sort(),
+    [
+      ...new Set(
+        partners.map((row) => row.partner_type).filter((kind) => kind !== null),
+      ),
+    ].sort(),
     [...partnerTypes].sort(),
+  );
+  assert.ok(
+    partners
+      .filter(({ status }) => ['applied', 'unconfirmed'].includes(status))
+      .every(({ partner_type }) => partner_type === null),
   );
   // Every type has a live partner, so each dashboard variant has data.
   for (const type of partnerTypes)
@@ -123,7 +132,7 @@ test('the seed writes every partner type and every lifecycle status', async () =
   );
 });
 
-test('the seed writes member referrals by link and code, with pending and voided edges and zero partner edges', async () => {
+test('the seed writes member referrals by link and code, with pending and voided edges and live partner edges', async () => {
   const edges = await rows<{
     partner_id: string | null;
     attribution_method: string;
@@ -156,7 +165,17 @@ test('the seed writes member referrals by link and code, with pending and voided
     member.some((edge) => edge.state === 'confirmed' && edge.voided),
     'member voided',
   );
-  assert.deepEqual(partner, []);
+  assert.ok(partner.some((edge) => edge.attribution_method === 'retroactive'));
+  assert.ok(partner.some((edge) => edge.attribution_method === 'link'));
+  assert.ok(
+    partner.some((edge) => edge.attribution_method === 'code'),
+    'partner code',
+  );
+  assert.ok(
+    partner.some((edge) => edge.state === 'confirmed' && edge.voided),
+    'partner voided',
+  );
+  assert.ok(partner.some((edge) => edge.state === 'attributed'));
   // A confirmed edge's friend is verified, and a pending one's is not.
   for (const edge of edges)
     assert.equal(
@@ -204,18 +223,14 @@ test('the seed queues the programme emails and the leaderboard snapshot', async 
     'partner_application_received',
     'partner_approved',
     'partner_rejected',
+    'partner_welcome',
+    'partner_first_signup',
     'welcome',
   ])
     assert.ok(
       templates.some((row) => row.template === template),
       `${template} queued`,
     );
-  assert.deepEqual(
-    templates.filter(({ template }) =>
-      ['partner_welcome', 'partner_first_signup'].includes(template),
-    ),
-    [],
-  );
   // Queued only: the seed sends nothing.
   assert.deepEqual([...new Set(templates.map((row) => row.state))], ['queued']);
   const snapshot = await rows<{ as_of: Date | null }>(
@@ -283,7 +298,12 @@ test('every printed link opens its own sample state', async () => {
     assert.ok(countOf.has(entry.steamId64), entry.key);
   }
   for (const entry of manifest.verifyReplays) await owner(entry.path, 'verify');
-  // Each linked partner's link is its partner's current dashboard link.
+  assert.deepEqual(
+    await rows(
+      "SELECT id FROM verification_token WHERE purpose = 'partner_dashboard'",
+    ),
+    [],
+  );
   for (const partner of manifest.partners) {
     if (partner.dashboardPath === null) {
       assert.ok(
@@ -295,25 +315,20 @@ test('every printed link opens its own sample state', async () => {
           'unconfirmed',
         ].includes(partner.status),
       );
+      assert.equal(partner.steamId64, null);
       continue;
     }
-    const linkHash = hashEmailToken(token(partner.dashboardPath));
-    const current = await rows<{ status: string; partner_type: string }>(
-      `SELECT p.status, p.partner_type FROM partner p
-        JOIN verification_token t ON t.id = p.dashboard_token_id
-        WHERE t.token_hash = $1 AND t.purpose = 'partner_dashboard'`,
-      [linkHash],
-    );
+    assert.equal(partner.dashboardPath, '/partners/dashboard');
     assert.equal(partner.shortLinkPath, `/r/${partner.code}`);
-    if (partner.status === 'terminated') {
-      // The link held while active exists, and termination cancelled it.
-      await owner(partner.dashboardPath, 'partner_dashboard');
-      assert.deepEqual(current, []);
-      continue;
-    }
-    assert.deepEqual(current, [
-      { status: partner.status, partner_type: partner.type },
-    ]);
+    assert.deepEqual(
+      await rows(
+        `SELECT p.status, p.partner_type, s.verified_at IS NOT NULL AS verified
+        FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
+        WHERE p.steam_id64 = $1`,
+        [partner.steamId64],
+      ),
+      [{ status: partner.status, partner_type: partner.type, verified: true }],
+    );
   }
 });
 
@@ -340,7 +355,7 @@ test('the seed refuses a database on another machine and a production environmen
   // An unroutable host would hang a connection attempt; the refusal is
   // immediate because the check runs first.
   await assert.rejects(
-    runSeed('postgresql://velskins_app:secret@db.example.com:5432/valstara'),
+    runSeed('postgresql://db.example.com:5432/velskins_waitlist'),
     (error: unknown) => {
       const failure = error as { code?: number; stderr?: string };
       assert.equal(failure.code, 1);

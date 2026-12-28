@@ -211,6 +211,11 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       '0088-launch-announcement-lapse-alert.sql',
       '0089-steam-profile.sql',
       '0090-remove-age-mechanics.sql',
+      '0091-partner-steam-link.sql',
+      '0092-leaderboard-public-name.sql',
+      '0093-fraud-flag-linked-ip-range.sql',
+      '0094-giveaway-social-entries.sql',
+      '0095-giveaway-draw-and-winner.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -494,6 +499,11 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0088-launch-announcement-lapse-alert.sql',
       '0089-steam-profile.sql',
       '0090-remove-age-mechanics.sql',
+      '0091-partner-steam-link.sql',
+      '0092-leaderboard-public-name.sql',
+      '0093-fraud-flag-linked-ip-range.sql',
+      '0094-giveaway-social-entries.sql',
+      '0095-giveaway-draw-and-winner.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -589,6 +599,11 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0088-launch-announcement-lapse-alert.sql',
         '0089-steam-profile.sql',
         '0090-remove-age-mechanics.sql',
+        '0091-partner-steam-link.sql',
+        '0092-leaderboard-public-name.sql',
+        '0093-fraud-flag-linked-ip-range.sql',
+        '0094-giveaway-social-entries.sql',
+        '0095-giveaway-draw-and-winner.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -613,13 +628,18 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'email_webhook_event',
         'erasure_ledger',
         'fraud_flag',
+        'giveaway_activity_check',
         'giveaway_award',
         'giveaway_award_candidate',
+        'giveaway_discord_code',
         'giveaway_draw',
         'giveaway_draw_selection',
         'giveaway_draw_snapshot_row',
         'giveaway_draw_void',
         'giveaway_entry',
+        'giveaway_entry_review',
+        'giveaway_social_entry',
+        'giveaway_winner_check',
         'leaderboard_served_snapshot',
         'leaderboard_snapshot',
         'maintenance_heartbeat',
@@ -632,6 +652,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'partner_form_intake',
         'partner_leaderboard_rank',
         'partner_leaderboard_snapshot',
+        'partner_signup_link',
         'purge_job_run',
         'rate_limit_bucket',
         'referral_code',
@@ -746,7 +767,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 90);
+        assert.equal(appliedCount, 95);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -840,6 +861,11 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0088-launch-announcement-lapse-alert.sql',
             '0089-steam-profile.sql',
             '0090-remove-age-mechanics.sql',
+            '0091-partner-steam-link.sql',
+            '0092-leaderboard-public-name.sql',
+            '0093-fraud-flag-linked-ip-range.sql',
+            '0094-giveaway-social-entries.sql',
+            '0095-giveaway-draw-and-winner.sql',
           ],
         );
       } finally {

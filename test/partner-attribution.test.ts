@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runMigrations } from '../src/server/db/migration.ts';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { setTimeout } from 'node:timers/promises';
@@ -20,7 +25,11 @@ import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { createVerificationMaintenanceScheduler } from '../src/server/subscriber/maintenance.ts';
 
 import {
+  applicationRolePassword,
+  bindVerifiedPartner,
   createPartnerFixture,
+  linkVerifiedPartner,
+  insertConfirmedPartner,
   insertPartner as insertPartnerRow,
   partnerErasure,
   type PartnerFixture,
@@ -54,19 +63,18 @@ async function insertMember(
   const member = await submitMemberEmail(f.app, at);
   if (options.status !== 'pending')
     await verifyFixtureMember(f.app, at, member.token);
-  return { id: member.id, email: member.email };
+  return { id: member.id, email: member.email, steamId64: member.steamId64 };
 }
 
 async function insertPartner(
   f: PartnerFixture,
   options: Parameters<typeof insertPartnerRow>[1],
 ) {
+  const partner = await insertPartnerRow(f, options);
   const member = await insertMember(f);
-  return insertPartnerRow(f, {
-    ...options,
-    subscriberId: member.id,
-    email: member.email,
-  });
+  if (options?.status === 'active' || options?.status === 'paused')
+    await bindVerifiedPartner(f, partner.id, member);
+  return { ...partner, member };
 }
 
 interface Edge {
@@ -125,7 +133,12 @@ async function createFriend(f: PartnerFixture, code: string, confirm = true) {
 async function startPartner(f: PartnerFixture) {
   const partner = await insertPartner(f, { status: 'applied' });
   const review = createPartnerReviewService(f.app, clock);
-  const approved = await review.approve(partner.id, null, actor);
+  const approved = await review.approve(
+    partner.id,
+    partner.requestedCode,
+    'creator',
+    actor,
+  );
   assert.ok(approved.after.code);
   await review.contractSent(partner.id, actor);
   return { ...partner, code: approved.after.code };
@@ -156,7 +169,7 @@ test('short links reach signed capture only for live partner codes', async (t) =
   const referrals = createReferralService(f.app);
   const review = createPartnerReviewService(f.app, clock);
   const partner = await startPartner(f);
-  const personalCode = await memberCode(f, partner.subscriberId);
+  const personalCode = await memberCode(f, partner.member.id);
   const capture = createReferralCaptureService('referral-signing-test-key', {
     clock,
   });
@@ -173,6 +186,7 @@ test('short links reach signed capture only for live partner codes', async (t) =
   assert.equal(await destination('https://other.test/'), '/');
   assert.equal(await destination(partner.code), '/');
   await review.contractSigned(partner.id, contract, actor);
+  await bindVerifiedPartner(f, partner.id, partner.member);
   const location = await destination(partner.code.toLowerCase());
   assert.equal(location, '/?ref=' + partner.code);
   assert.equal(await destination(personalCode), '/');
@@ -181,7 +195,7 @@ test('short links reach signed capture only for live partner codes', async (t) =
   );
   const code = capture.verifyRef(signed)?.ref;
   assert.equal(code, partner.code);
-  assert.equal(await referrals.lookupCode(partner.code), partner.subscriberId);
+  assert.equal(await referrals.lookupCode(partner.code), partner.member.id);
 
   const friend = await createFriend(f, personalCode);
   assert.equal((await edge(f, friend)).partner_id, partner.id);
@@ -224,7 +238,8 @@ test('a referral preserves its signup count after assignment', async (t) => {
   const partner = await startPartner(f);
   const review = createPartnerReviewService(f.app, clock);
   await review.contractSigned(partner.id, contract, actor);
-  await seedCounts(f, partner.subscriberId, 20);
+  await bindVerifiedPartner(f, partner.id, partner.member);
+  await seedCounts(f, partner.member.id, 20);
   const friend = await createFriend(f, partner.code);
   await assert.rejects(
     f.owner.execute({
@@ -247,11 +262,12 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
   const staysPaused = await insertPartner(f, { status: 'paused' });
   const terminated = await insertPartner(f, { status: 'paused' });
   const erased = await insertPartner(f, { status: 'paused' });
-  const personalCode = await memberCode(f, partner.subscriberId);
+  const personalCode = await memberCode(f, partner.member.id);
   const friend = await createFriend(f, personalCode);
   // This friend signed up before approval, captured zero even while disabled.
   assert.equal((await edge(f, friend)).signup_confirmed_count, 0);
   const signed = await review.contractSigned(partner.id, contract, actor);
+  await bindVerifiedPartner(f, partner.id, partner.member);
   assert.equal(signed.after.status, 'active');
   assert.equal(signed.after.contract_signed_at, contract.date);
   assert.equal(signed.after.contract_version, contract.version);
@@ -289,7 +305,7 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
   await review.terminate(terminated.id, actor);
   const dsr = partnerErasure(f, async () => {});
   await (
-    await dsr.signedConfirmation(erased.subscriberId)
+    await dsr.signedConfirmation(erased.member.id)
   )();
   await dsr.fulfil();
   const late = await insertMember(f, {
@@ -305,7 +321,7 @@ test('flag-off lifecycle commands are audited and only current, bounded catch-up
   assert.equal(await job.run(100), 0);
   assert.equal((await edge(f, friend)).partner_id, null);
 
-  await seedCounts(f, partner.subscriberId, 39, new Date('2026-10-01'));
+  await seedCounts(f, partner.member.id, 39, new Date('2026-10-01'));
   await setFlag(f, true);
   assert.equal(await job.run(1), 1);
   const codes = [partner.code, paused.code!];
@@ -357,19 +373,13 @@ test('legacy catch-up links confirmed edges and is idempotent', async (t) => {
   t.after(() => f.dispose());
   const partner = await startPartner(f);
   const review = createPartnerReviewService(f.app, clock);
-  await seedCounts(f, partner.subscriberId, 20);
+  await seedCounts(f, partner.member.id, 20);
   const special = randomUUID();
   const at = (time: string) => new Date(historyDay + 'T' + time + 'Z');
   await f.owner.execute({
     text: `INSERT INTO referral_edge(id,referrer_id,state,confirmed_at,voided_at,void_reason,voided_by)
       VALUES($1,$2,'confirmed',$3,$4,'Open test void',$5)`,
-    values: [
-      special,
-      partner.subscriberId,
-      at('09:00:00'),
-      at('13:00:00'),
-      actor,
-    ],
+    values: [special, partner.member.id, at('09:00:00'), at('13:00:00'), actor],
   });
   async function record(
     action: 'voided' | 'unvoided',
@@ -415,11 +425,12 @@ test('legacy catch-up links confirmed edges and is idempotent', async (t) => {
     await f.owner.execute({
       text: `INSERT INTO referral_edge(id,referrer_id,referred_id,state,confirmed_at)
         VALUES(gen_random_uuid(),$1,$2,'confirmed',$3)`,
-      values: [partner.subscriberId, friend.id, new Date('2026-11-11')],
+      values: [partner.member.id, friend.id, new Date('2026-11-11')],
     });
     targets.push({ id: friend.id });
   }
   await review.contractSigned(partner.id, contract, actor);
+  await bindVerifiedPartner(f, partner.id, partner.member);
   const job = createPartnerActivationJob(f.app);
   assert.equal(await job.run(3), 3);
   assert.equal(await job.run(100), targets.length - 3);
@@ -447,7 +458,8 @@ test('a real concurrent confirmation and signup snapshot agree on both sides of 
     contract,
     actor,
   );
-  await seedCounts(f, partner.subscriberId, 20);
+  await bindVerifiedPartner(f, partner.id, partner.member);
+  await seedCounts(f, partner.member.id, 20);
 
   async function serialOrder(confirmationFirst: boolean, expected: number) {
     const counted = await createFriend(f, partner.code, false);
@@ -513,7 +525,7 @@ test('a real concurrent confirmation and signup snapshot agree on both sides of 
   await serialOrder(false, 20);
 });
 
-test('partner erasure clears linked edges and replay is safe', async (t) => {
+test('application mailbox erasure leaves the linked member and edges intact', async (t) => {
   const f = await createPartnerFixture('partner-attribution-erasure');
   t.after(() => f.dispose());
   const partner = await startPartner(f);
@@ -522,6 +534,7 @@ test('partner erasure clears linked edges and replay is safe', async (t) => {
     contract,
     actor,
   );
+  await bindVerifiedPartner(f, partner.id, partner.member);
   const friend = await createFriend(f, partner.code);
   const voided = await createFriend(f, partner.code);
   const pending = await createFriend(f, partner.code, false);
@@ -547,7 +560,7 @@ test('partner erasure clears linked edges and replay is safe', async (t) => {
   const dsr = partnerErasure(f, async (email) => {
     deletions.push(email);
   });
-  const erasePartner = await dsr.signedConfirmation(partner.subscriberId);
+  const erasePartner = await dsr.mailboxConfirmation(partner.email);
   await erasePartner();
   await dsr.fulfil();
   await erasePartner();
@@ -560,9 +573,9 @@ test('partner erasure clears linked edges and replay is safe', async (t) => {
         values: [row.id],
       }),
       {
-        referrer_id: null,
-        referred_id: null,
-        partner_id: null,
+        referrer_id: row.referrer_id,
+        referred_id: row.referred_id,
+        partner_id: row.partner_id,
       },
     );
   }
@@ -571,7 +584,25 @@ test('partner erasure clears linked edges and replay is safe', async (t) => {
   );
   assert.equal(exported.includes(partner.id), false);
   assert.equal(exported.includes(partner.code), false);
-  assert.equal(exported.includes(edges[0]!.id), false);
+  assert.equal(exported.includes(edges[0]!.id), true);
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT steam_id64, status FROM subscriber WHERE id = $1',
+      values: [partner.member.id],
+    }),
+    { steam_id64: partner.member.steamId64, status: 'verified' },
+  );
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT subscriber_id, social_handles, steam_id64 FROM partner WHERE id = $1',
+      values: [partner.id],
+    }),
+    {
+      subscriber_id: null,
+      social_handles: null,
+      steam_id64: partner.member.steamId64,
+    },
+  );
   await (
     await dsr.signedConfirmation(friend)
   )();
@@ -587,6 +618,7 @@ test('a disqualified partner loses its confirmed referrals and its eligibility, 
     contract,
     actor,
   );
+  await bindVerifiedPartner(f, partner.id, partner.member);
   const friend = await createFriend(f, partner.code);
   const voided = await createFriend(f, partner.code);
   await createFriend(f, partner.code, false);
@@ -600,7 +632,7 @@ test('a disqualified partner loses its confirmed referrals and its eligibility, 
   await f.owner.execute({
     text: `INSERT INTO fraud_flag (id, subscriber_id, kind, detail, state, created_at)
       VALUES ($1, $2, 'duplicate_identity', '{}', 'open', $3)`,
-    values: [flagId, partner.subscriberId, clock()],
+    values: [flagId, partner.member.id, clock()],
   });
   await createFraudReviewService(f.app).review(flagId, 'upheld', actor);
   const linked = await f.app.readOne<{ id: string }>({
@@ -612,16 +644,17 @@ test('a disqualified partner loses its confirmed referrals and its eligibility, 
   assert.ok(linked);
   assert.equal(
     await createReferralRepository(f.app).countConfirmedEdges(
-      partner.subscriberId,
+      partner.member.id,
     ),
     0,
   );
-  assert.equal(await perks.findLivePartner(partner.subscriberId, null), null);
+  assert.equal(await perks.findLivePartner(partner.member.id, null), null);
 
   const dsr = partnerErasure(f, async () => {});
-  await (
-    await dsr.signedConfirmation(partner.subscriberId)
-  )();
+  const eraseLinkedMember = await dsr.mailboxConfirmation(partner.member.email);
+  await eraseLinkedMember();
+  await dsr.fulfil();
+  await eraseLinkedMember();
   await dsr.fulfil();
   assert.deepEqual(
     await f.app.readOne({
@@ -634,4 +667,98 @@ test('a disqualified partner loses its confirmed referrals and its eligibility, 
       partner_id: null,
     },
   );
+});
+
+test('independent confirmations at a shared inbox erase both subjects and detach the linked member’s edges', async (t) => {
+  const f = await createPartnerFixture('E4-06-shared-inbox-attribution');
+  t.after(f.dispose);
+  const address = 'shared-partner-inbox@example.test';
+  const partner = await insertConfirmedPartner(f, address, membershipInstant);
+  const linked = await linkVerifiedPartner(f, partner.id, membershipInstant, {
+    email: address,
+  });
+  const friend = await createFriend(f, partner.code);
+  const prior = await edge(f, friend);
+  const dsr = partnerErasure(f, async () => {});
+  const erase = await dsr.mailboxConfirmation(address);
+  await erase();
+  for (const id of [partner.subscriberId, linked.id]) {
+    assert.deepEqual(
+      await f.owner.readOne({
+        text: 'SELECT status FROM subscriber WHERE id = $1',
+        values: [id],
+      }),
+      { status: 'erasure_pending' },
+    );
+  }
+  await dsr.fulfil();
+  const detached = () =>
+    f.owner.readOne({
+      text: 'SELECT referrer_id, referred_id, partner_id FROM referral_edge WHERE id = $1',
+      values: [prior.id],
+    });
+  assert.deepEqual(await detached(), {
+    referrer_id: null,
+    referred_id: null,
+    partner_id: null,
+  });
+  await erase();
+  assert.equal(await dsr.fulfil(), 0);
+  assert.deepEqual(await detached(), {
+    referrer_id: null,
+    referred_id: null,
+    partner_id: null,
+  });
+});
+
+test('mailbox erasure detaches a historical contact edge and preserves a linked-member edge of the same partner', async (t) => {
+  const migrations = fileURLToPath(
+    new URL('../src/server/db/migrations/', import.meta.url),
+  );
+  const legacy = await mkdtemp(join(tmpdir(), 'velskins-legacy-attribution-'));
+  t.after(() => rm(legacy, { recursive: true, force: true }));
+  await cp(migrations, legacy, {
+    recursive: true,
+    filter: (path) => path === migrations || basename(path) < '0091-',
+  });
+  const f = await createPartnerFixture('pre-E4-06-attribution', legacy);
+  t.after(f.dispose);
+  const partner = await insertPartnerRow(f, {
+    status: 'active',
+    legacyBeforeSteamLink: true,
+  });
+  const historicalFriend = await insertMember(f);
+  const oldEdge = randomUUID();
+  await f.owner.execute({
+    text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, created_at,
+      confirmed_at, partner_id, signup_confirmed_count)
+      VALUES ($1, $2, $3, 'confirmed', $4, $4, $5, 0)`,
+    values: [
+      oldEdge,
+      partner.subscriberId,
+      historicalFriend.id,
+      membershipInstant,
+      partner.id,
+    ],
+  });
+  await runMigrations(f.owner, { applicationRolePassword, release: 'E4-06' });
+  await linkVerifiedPartner(f, partner.id, membershipInstant);
+  assert.ok(partner.code);
+  const newFriend = await createFriend(f, partner.code);
+  const newEdge = await edge(f, newFriend);
+  assert.equal(newEdge.partner_id, partner.id);
+
+  const dsr = partnerErasure(f, async () => {});
+  await (
+    await dsr.mailboxConfirmation(partner.email)
+  )();
+  assert.equal(await dsr.fulfil(), 1);
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT referrer_id, referred_id, partner_id FROM referral_edge WHERE id = $1',
+      values: [oldEdge],
+    }),
+    { referrer_id: null, referred_id: null, partner_id: null },
+  );
+  assert.deepEqual(await edge(f, newFriend), newEdge);
 });

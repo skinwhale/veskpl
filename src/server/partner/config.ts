@@ -4,42 +4,32 @@
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
-/** The partner types (brief §1). The type only affects the welcome perk and reporting. */
-export const partnerTypes = ['standard', 'creator'] as const;
+export const partnerTypes = ['creator', 'community', 'vendor'] as const;
 export type PartnerType = (typeof partnerTypes)[number];
 
-/** Main promotion channels, a multi-select (brief §3.2). */
 export const partnerChannels = [
-  'tiktok',
-  'youtube',
-  'instagram',
   'x',
+  'youtube',
+  'twitch',
+  'kick',
+  'tiktok',
+  'instagram',
   'discord',
-  'telegram_whatsapp',
-  'newsletter_blog',
+  'reddit',
   'other',
 ] as const;
-export type PartnerChannel = (typeof partnerChannels)[number];
 
-/** Approximate audience size ranges (brief §3.2). */
 export const partnerAudienceSizes = [
-  'under_1k',
-  '1k_10k',
-  '10k_50k',
-  '50k_150k',
-  '150k_plus',
+  'under_5000',
+  '5000_19999',
+  '20000_49999',
+  '50000_plus',
 ] as const;
-export type PartnerAudienceSize = (typeof partnerAudienceSizes)[number];
 
 export const partnerApplicationLimits = Object.freeze({
-  fullName: 200,
   email: 254,
-  // The brief's "short text, max 500 characters".
-  promotionPlan: 500,
-  // At least one handle or URL, and a bounded list.
-  handles: 10,
+  note: 500,
   handleLength: 200,
-  companyName: 200,
 });
 
 /**
@@ -79,9 +69,6 @@ export const partnerContractVersionPattern =
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,49}$/u;
 
 export const dashboardPath = '/partners/dashboard';
-export const dashboardRecoveryPath =
-  '/partners/apply?operation=dashboard-recovery';
-export const partnerDashboardRecoveryTemplate = 'partner_dashboard_link';
 // E11.7-11 (D-057): the partner welcome, one per partner, ever.
 export const partnerWelcomeTemplate = 'partner_welcome';
 export function partnerWelcomeBusinessKey(partnerId: string): string {

@@ -887,6 +887,11 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
     box-shadow: var(--shadow-band);
   }
 
+  /* D-258: a focused footer link scrolls in with its whole ring in view. */
+  .site-footer a {
+    scroll-margin-block: calc(var(--focus-width) + var(--focus-offset));
+  }
+
   .site-footer__grid {
     display: grid;
     gap: var(--space-4);

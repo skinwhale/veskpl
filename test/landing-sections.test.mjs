@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { joinCopy } from '../src/copy/join.ts';
 import { landingCopy } from '../src/copy/landing.ts';
+import { leaderboardCopy } from '../src/copy/leaderboard.ts';
+import { durationTokenMs } from '../src/islands/copy-link.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { scanForbiddenCopy } from '../scripts/ci/security-gates.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
@@ -28,11 +40,22 @@ const decode = (value) =>
     .replace(/\s+/gu, ' ')
     .trim();
 
+// node:test starts every top-level before() hook at once, and concurrent
+// migrations collide on the shared roles ("tuple concurrently updated"), so
+// every render in this file waits for the app build and the render before it.
+let renders;
+const renderInTurn = (options) => {
+  const rendered = (renders ?? ensureAppBuild()).then(() =>
+    renderLanding(options),
+  );
+  renders = rendered.catch(() => {});
+  return rendered;
+};
+
 let page;
 
 before(async () => {
-  await ensureAppBuild();
-  page = (await renderLanding()).body;
+  page = (await renderInTurn()).body;
 });
 
 // --- E5-03 Trust strip (design spec §4.3, PL-OQ-12 a) ---------------------
@@ -80,13 +103,15 @@ test('E5-03: the trust copy is the copy rules\u2019 required trust-strip phrase 
   );
 });
 
-test('E5-03: the trust strip stands after the hero and the join block, before How joining works', () => {
+// E5-04 named rewrite (founder-authorised 2026-12-27): the join block moved
+// into How joining works.
+test('E5-03: the trust strip stands after the hero, before How joining works and its join block', () => {
   const strip = trustStrip(page).index;
   const hero = page.search(/<h1\b/u);
+  const how = page.search(/<section\b[^>]*\bid="how-joining"/u);
   const join = page.search(/\bid="join"/u);
-  const how = page.search(/<section\b[^>]*\bid="how/u);
   assert.ok(hero >= 0 && join >= 0 && how >= 0);
-  assert.ok(hero < strip && join < strip && strip < how);
+  assert.ok(hero < strip && strip < how && how < join);
 });
 
 test('E5-03: the forbidden-word scan passes on the built trust strip', () => {
@@ -202,7 +227,7 @@ test('E5-05: every card claim has a source comment beside its copy key', async (
   const copy = await readFile(join(root, 'src/copy/landing.ts'), 'utf8');
   const block = copy.slice(
     copy.indexOf('  traders: {'),
-    copy.indexOf('  final: {'),
+    copy.indexOf('  close: {'),
   );
   for (const key of Object.keys(landingCopy.traders.cards)) {
     const at = block.indexOf(`      ${key}: {`);
@@ -235,4 +260,1179 @@ test('E5-05: the forbidden-word scan passes on the built traders section, and no
     [],
   );
   assert.doesNotMatch(decode(html), /instant payout/iu);
+});
+
+// --- E5-04 How joining works (design spec §4.4, PL-OQ-12 h) ---------------
+
+const signupOn = { key: 'signup.enabled', enabled: true };
+const flagPair = (giveaway, referral) => [
+  { key: 'giveaway.open', enabled: giveaway },
+  { key: 'referral.enabled', enabled: referral },
+];
+// One rendered page per join state, each against its own real database. The
+// four pages also cover the four flag combinations of founder decision
+// 2026-12-27 item 2 (the default page: both off).
+const joinStates = {};
+
+before(async () => {
+  // One after another: concurrent migrations collide on the shared roles.
+  const signedIn = await renderInTurn({
+    flags: [signupOn, ...flagPair(true, true)],
+    signedIn: true,
+  });
+  const sent = await renderInTurn({
+    flags: flagPair(true, false),
+    memberStatus: 'pending',
+  });
+  const verified = await renderInTurn({
+    flags: flagPair(false, true),
+    memberStatus: 'verified',
+  });
+  Object.assign(joinStates, {
+    'signed-out': { body: page, giveaway: false, referral: false },
+    'signed-in-no-email': {
+      body: signedIn.body,
+      giveaway: true,
+      referral: true,
+    },
+    'email-sent': { body: sent.body, giveaway: true, referral: false },
+    verified: { body: verified.body, giveaway: false, referral: true },
+  });
+});
+
+// The section with its closing tag found by depth, as the join block inside
+// it holds sections of its own.
+function howJoining(body) {
+  const opening = /<section\b[^>]*\bid="how-joining"[^>]*>/gu;
+  const starts = [...body.matchAll(opening)];
+  assert.equal(starts.length, 1, 'the page renders one How joining works');
+  const start = starts[0].index;
+  const innerStart = start + starts[0][0].length;
+  const tags = /<(\/?)section\b/gu;
+  tags.lastIndex = innerStart;
+  let depth = 1;
+  for (let tag = tags.exec(body); tag; tag = tags.exec(body)) {
+    depth += tag[1] === '/' ? -1 : 1;
+    if (depth === 0) {
+      const end = body.indexOf('>', tag.index) + 1;
+      return [body.slice(start, end), body.slice(innerStart, tag.index)];
+    }
+  }
+  assert.fail('How joining works is not closed');
+}
+
+function stepsOf(inner) {
+  const list =
+    /<ol\b[^>]*class="[^"]*\bsteps\b[^"]*"[^>]*>([\s\S]*?)<\/ol>/u.exec(inner);
+  assert.ok(list, 'the section renders its step list');
+  return {
+    markup: list[0],
+    steps: [
+      ...list[1].matchAll(
+        /<li\b[^>]*data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/gu,
+      ),
+    ].map(([, key, content]) => ({
+      key,
+      badge: decode(
+        /<span\b[^>]*class="[^"]*\bsteps__badge\b[^"]*"[^>]*>([\s\S]*?)<\/span>/u.exec(
+          content,
+        )?.[1] ?? '',
+      ),
+      title: decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(content)[1]),
+      line: decode(/<p\b[^>]*>([\s\S]*?)<\/p>/u.exec(content)[1]),
+    })),
+  };
+}
+
+const { joining } = landingCopy;
+
+function expectedSteps(giveaway, referral) {
+  const claim =
+    giveaway && referral
+      ? joining.steps.claim.both
+      : giveaway
+        ? joining.steps.claim.giveaway
+        : referral
+          ? joining.steps.claim.referral
+          : null;
+  return [
+    { key: 'steam', badge: '01', ...joining.steps.steam },
+    { key: 'email', badge: '02', ...joining.steps.email },
+    ...(claim ? [{ key: 'claim', badge: '03', ...claim }] : []),
+  ];
+}
+
+test('E5-04: step 03 and the subline name only what is switched on, for all four flag combinations', () => {
+  assert.deepEqual(
+    Object.values(joinStates).map(({ giveaway, referral }) => [
+      giveaway,
+      referral,
+    ]),
+    [
+      [false, false],
+      [true, true],
+      [true, false],
+      [false, true],
+    ],
+    'the four pages cover the four combinations',
+  );
+  for (const [state, { body, giveaway, referral }] of Object.entries(
+    joinStates,
+  )) {
+    const [, inner] = howJoining(body);
+    assert.equal(
+      decode(/<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(inner)[1]),
+      'How joining works',
+      state,
+    );
+    assert.equal(
+      decode(/<\/h2>\s*<p\b[^>]*>([\s\S]*?)<\/p>/u.exec(inner)[1]),
+      giveaway
+        ? 'Join the waitlist for launch updates and the community draw.'
+        : 'Join the waitlist for launch updates.',
+      state,
+    );
+    assert.deepEqual(
+      stepsOf(inner).steps,
+      expectedSteps(giveaway, referral),
+      state,
+    );
+  }
+  // The spec's own words (design spec §4.4), word for word.
+  const titles = Object.fromEntries(
+    Object.values(joinStates).map(({ body, giveaway, referral }) => [
+      `${giveaway}/${referral}`,
+      stepsOf(howJoining(body)[1]).steps.find((step) => step.key === 'claim'),
+    ]),
+  );
+  assert.equal(titles['false/false'], undefined);
+  assert.deepEqual(
+    [titles['true/true'].title, titles['true/true'].line],
+    [
+      'Get your giveaway entry and referral link',
+      'Claim your entry to Giveaway 1 and your referral link.',
+    ],
+  );
+  assert.deepEqual(
+    [titles['true/false'].title, titles['true/false'].line],
+    ['Get your giveaway entry', 'Claim your entry to Giveaway 1.'],
+  );
+  assert.deepEqual(
+    [titles['false/true'].title, titles['false/true'].line],
+    ['Get your referral link', 'Claim your referral link.'],
+  );
+});
+
+test('E5-04: with giveaway.open and referral.enabled off, the steps and subline promise no giveaway or referral', () => {
+  const [, inner] = howJoining(joinStates['signed-out'].body);
+  const beforeJoin = inner.slice(0, inner.search(/\bid="join"/u));
+  assert.equal(stepsOf(inner).steps.length, 2);
+  assert.doesNotMatch(decode(beforeJoin), /giveaway|referral|draw|entry/iu);
+});
+
+test('E5-04: the section holds the heading, the subline, the steps, then the #join block; the steps hold no form', () => {
+  for (const [state, { body }] of Object.entries(joinStates)) {
+    const [, inner] = howJoining(body);
+    const heading = inner.search(/<h2\b/u);
+    const subline = inner.search(/<\/h2>\s*<p\b/u);
+    const steps = inner.search(/<ol\b[^>]*class="[^"]*\bsteps\b/u);
+    const join = inner.search(/<div id="join"/u);
+    const block = inner.search(/<velskins-join-block\b/u);
+    assert.ok(
+      heading >= 0 &&
+        heading < subline &&
+        subline < steps &&
+        steps < join &&
+        join < block,
+      state,
+    );
+    assert.equal(body.split('id="join"').length - 1, 1, `${state}: one #join`);
+    // Static cards: no control, no form and no state of their own.
+    const { markup } = stepsOf(inner);
+    assert.doesNotMatch(
+      markup,
+      /<(form|button|input|a)\b|data-join-state/u,
+      state,
+    );
+  }
+});
+
+test('E5-04: the join block alone carries each state, rendered against the real database', () => {
+  const blockOf = (body) => {
+    const [, inner] = howJoining(body);
+    const block =
+      /<velskins-join-block\b[^>]*data-join-state="([^"]+)"[^>]*>([\s\S]*?)<\/velskins-join-block>/u.exec(
+        inner.slice(inner.search(/<div id="join"/u)),
+      );
+    assert.ok(block, 'the join block is inside #join');
+    return { state: block[1], content: block[2] };
+  };
+  for (const [state, { body }] of Object.entries(joinStates)) {
+    assert.equal(blockOf(body).state, state);
+  }
+  // Signed out: the Steam sign-in form; signed in: the e-mail field.
+  assert.match(blockOf(joinStates['signed-out'].body).content, /<form\b/u);
+  assert.doesNotMatch(
+    blockOf(joinStates['signed-out'].body).content,
+    /type="email"/u,
+  );
+  assert.match(
+    blockOf(joinStates['signed-in-no-email'].body).content,
+    /<input\b[^>]*type="email"/u,
+  );
+  // Sent: the masked address once in the section, in the join block and not
+  // in a step card, and the full address nowhere on the page.
+  const sent = joinStates['email-sent'].body;
+  assert.match(
+    decode(blockOf(sent).content),
+    new RegExp(`${joinCopy.sentAddress} j\\*\\*\\*@gmail\\.com\\.`, 'u'),
+  );
+  const [, sentSection] = howJoining(sent);
+  assert.equal(
+    sentSection.split('j***@gmail.com').length - 1,
+    1,
+    'one sent message in the section',
+  );
+  assert.ok(!stepsOf(sentSection).markup.includes('@'), 'no address in a step');
+  assert.ok(!sent.includes('join@gmail.com'), 'no full e-mail address');
+  // Verified: the verified line.
+  assert.ok(
+    decode(blockOf(joinStates.verified.body).content).includes(
+      joinCopy.verified,
+    ),
+  );
+});
+
+test('E5-04: each step badge is an Ink-700 tile with a Bone number', async () => {
+  const source = await readFile(
+    join(root, 'src/components/landing/steps.astro'),
+    'utf8',
+  );
+  const rule = /\.steps__badge \{([^}]*)\}/u.exec(source)?.[1] ?? '';
+  assert.match(rule, /background-color: var\(--ink-700\);/u);
+  assert.match(rule, /(^|\s)color: var\(--bone-50\);/u);
+  assert.doesNotMatch(source, /crimson/u, 'no crimson badge (PL-OQ-12 h)');
+  const [, inner] = howJoining(joinStates['signed-in-no-email'].body);
+  assert.deepEqual(
+    stepsOf(inner).steps.map((step) => step.badge),
+    ['01', '02', '03'],
+  );
+  assert.equal(
+    (
+      inner.match(
+        /class="[^"]*\bsteps__badge\b[^"]*"[^>]*aria-hidden="true"/gu,
+      ) ?? []
+    ).length,
+    3,
+  );
+});
+
+test('E5-04: no #how section or #how link is left on the page', () => {
+  for (const [state, { body }] of Object.entries(joinStates)) {
+    assert.doesNotMatch(body, /\bid="how"/u, state);
+    assert.doesNotMatch(body, /href="[^"]*#how"/u, state);
+    assert.match(
+      body,
+      /href="#how-joining"/u,
+      `${state}: the nav links the section`,
+    );
+  }
+});
+
+test('E5-04: the forbidden-word scan passes on the built section', () => {
+  for (const { body } of Object.values(joinStates)) {
+    const [html] = howJoining(body);
+    assert.deepEqual(
+      scanForbiddenCopy(
+        [{ path: 'dist/client/index.html', content: html }],
+        policy,
+        { builtHtml: true },
+      ),
+      [],
+    );
+  }
+});
+
+// --- E5-13 Closing call to action (design spec §4.13, D-230) --------------
+
+// The closing panel, with its closing tag found by depth like How joining
+// works, as the join block inside it holds sections of its own.
+function closing(body) {
+  const opening = /<section\b[^>]*\bid="join-close"[^>]*>/gu;
+  const starts = [...body.matchAll(opening)];
+  assert.equal(starts.length, 1, 'the page renders one closing panel');
+  const start = starts[0].index;
+  const tags = /<(\/?)section\b/gu;
+  tags.lastIndex = start + starts[0][0].length;
+  let depth = 1;
+  for (let tag = tags.exec(body); tag; tag = tags.exec(body)) {
+    depth += tag[1] === '/' ? -1 : 1;
+    if (depth === 0) return body.slice(start, body.indexOf('>', tag.index) + 1);
+  }
+  assert.fail('the closing panel is not closed');
+}
+
+test('E5-13: no e-mail field before Steam sign-in; signed in, the closing panel asks for the e-mail', () => {
+  const signedOut = closing(joinStates['signed-out'].body);
+  assert.match(
+    signedOut,
+    /<form action="\/auth\/steam\/start" method="post">/u,
+  );
+  const button =
+    /<button\b[^>]*\bid="signup-close-steam"[^>]*>([\s\S]*?)<\/button>/u.exec(
+      signedOut,
+    );
+  assert.ok(button, 'the closing Steam button');
+  assert.equal(decode(button[1]), landingCopy.close.steam);
+  assert.doesNotMatch(signedOut, /type="email"/u, 'no e-mail input signed out');
+  assert.doesNotMatch(signedOut, /\bname="email"/u);
+
+  const signedIn = closing(joinStates['signed-in-no-email'].body);
+  assert.match(signedIn, /<form action="\/api\/signup" method="post">/u);
+  assert.match(signedIn, /<input\b[^>]*\bid="signup-close-email"[^>]*>/u);
+  assert.match(signedIn, /type="email"/u);
+  assert.doesNotMatch(signedIn, /id="signup-close-steam"/u);
+});
+
+// --- E5-10 Partner program (design spec §4.10, OQ-24) ---------------------
+
+const partnersOn = { key: 'partners.enabled', enabled: true };
+let partnerPages;
+
+before(async () => {
+  partnerPages = {
+    on: (await renderInTurn({ flags: [partnersOn] })).body,
+  };
+});
+
+function partnersSection(body) {
+  const sections = [
+    ...body.matchAll(
+      /<section\b[^>]*\bid="partners"[^>]*>[\s\S]*?<\/section>/gu,
+    ),
+  ];
+  assert.equal(sections.length, 1, 'the page renders one partner section');
+  return sections[0][0];
+}
+
+function partnerCard(html, key) {
+  const card = new RegExp(
+    `<li\\b[^>]*\\bdata-partner-card="${key}"[^>]*>([\\s\\S]*?)<\\/li>`,
+    'u',
+  ).exec(html);
+  assert.ok(card, `the ${key} card`);
+  return card[1];
+}
+
+test('E5-10: partners.enabled on, the section shows the heading, subline and two cards with their apply links', () => {
+  const html = partnersSection(partnerPages.on);
+  assert.match(html, /aria-labelledby="partners-title"/u);
+  assert.equal(
+    decode(/<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(html)[1]),
+    'Partner program',
+  );
+  assert.ok(
+    decode(html).includes('For creators, communities and bulk vendors.'),
+  );
+  const creator = partnerCard(html, 'creator');
+  const vendor = partnerCard(html, 'vendor');
+  assert.match(creator, /<a\b[^>]*href="\/partners\/apply\?kind=creator"/u);
+  assert.ok(decode(creator).includes('Apply as partner'));
+  assert.match(vendor, /<a\b[^>]*href="\/partners\/apply\?kind=vendor"/u);
+  assert.ok(decode(vendor).includes('Apply for vendor access'));
+});
+
+test('E5-10: the creator card reads its commission from partners.commissionBps', async () => {
+  const { getCampaignSettings } =
+    await import('../src/server/settings/index.ts');
+  const { commissionBps } = getCampaignSettings().partners;
+  const share = `${commissionBps / 100}%`;
+  const paragraphs = [
+    ...partnerCard(partnersSection(partnerPages.on), 'creator').matchAll(
+      /<p\b[^>]*>([\s\S]*?)<\/p>/gu,
+    ),
+  ].map(([, text]) => decode(text));
+  assert.deepEqual(paragraphs, [
+    `Earn ${share} of the seller fee generated by your referred users, for life. Non-gambling partners only.`,
+  ]);
+  // The copy carries no figure of its own: the share is an argument.
+  assert.ok(landingCopy.partners.creator.body('X%').startsWith('Earn X% of'));
+  const source = await readFile(
+    join(root, 'src/components/landing/partners.astro'),
+    'utf8',
+  );
+  assert.doesNotMatch(source, /\b20\s*%|\b2000\b/u);
+  assert.match(source, /partners\.commissionBps|\.partners;/u);
+});
+
+test('E5-10: the vendor card names MastersPanel, SkinDeck and CS2Dock as compatible at launch, and claims no live integration', () => {
+  const html = partnersSection(partnerPages.on);
+  const vendor = decode(partnerCard(html, 'vendor'));
+  assert.ok(
+    vendor.includes(
+      'Compatible at launch with MastersPanel, SkinDeck and CS2Dock.',
+    ),
+  );
+  // Plain text names, no logos (OQ-24, BG §5.1).
+  assert.doesNotMatch(partnerCard(html, 'vendor'), /<img\b|<svg\b/u);
+  const text = decode(html);
+  for (const claim of [
+    /\b(?:is|are) (?:now )?(?:live|available|integrated|supported)\b/iu,
+    /\btoday\b/iu,
+    /\bworks with\b/iu,
+    /\balready\b/iu,
+    /\binstant\b/iu,
+    /\d+\s*–\s*\d+\s*%|\b(?:80|90)\s*%/u,
+    /1\.5\s*%/u,
+  ]) {
+    assert.doesNotMatch(text, claim);
+  }
+});
+
+test('E5-10: the section sits between the giveaway section and the FAQ, and passes the forbidden-word scan', () => {
+  const body = partnerPages.on;
+  const partners = body.search(/<section\b[^>]*\bid="partners"/u);
+  const faq = body.search(/<section\b[^>]*\bid="faq"/u);
+  assert.ok(partners >= 0 && faq >= 0 && partners < faq);
+  const giveaway = body.search(/<section\b[^>]*\bid="giveaway"/u);
+  if (giveaway >= 0) assert.ok(giveaway < partners);
+  assert.deepEqual(
+    scanForbiddenCopy(
+      [{ path: 'dist/client/index.html', content: partnersSection(body) }],
+      policy,
+      { builtHtml: true },
+    ),
+    [],
+  );
+});
+
+test('E5-10: partners.enabled off (the default), the page renders no partner section and no apply link', () => {
+  assert.doesNotMatch(page, /\bid="partners"/u);
+  assert.doesNotMatch(page, /data-partner-card/u);
+  assert.doesNotMatch(page, /\/partners\/apply\?kind=/u);
+  assert.ok(page.includes('id="faq"'), 'the rest of the page still renders');
+});
+
+// --- E5-11 How trading works at launch (design spec §4.11, OQ-07) ----------
+
+function tradingSection(body) {
+  const sections = [
+    ...body.matchAll(
+      /<section\b[^>]*\bid="trading"[^>]*>[\s\S]*?<\/section>/gu,
+    ),
+  ];
+  assert.equal(sections.length, 1, 'the page renders one trading section');
+  return sections[0][0];
+}
+
+test('E5-11: the section lists the five steps of a trade in order, under its heading', () => {
+  const html = tradingSection(page);
+  assert.match(html, /aria-labelledby="trading-title"/u);
+  assert.equal(
+    decode(/<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(html)[1]),
+    'How trading works at launch',
+  );
+  const steps = [
+    ...html.matchAll(
+      /<li\b[^>]*\bdata-trade-step="([a-z]+)"[^>]*>[\s\S]*?<h3\b[^>]*>([\s\S]*?)<\/h3>/gu,
+    ),
+  ].map(([, key, title]) => [key, decode(title)]);
+  assert.deepEqual(steps, [
+    ['pay', 'Buyer pays from on-site balance'],
+    ['offer', 'Seller is notified and sends the Steam trade offer'],
+    ['verify', 'Velskins verifies the trade on Steam'],
+    ['protection', '7-day Trade Protection'],
+    ['release', 'Automatic release'],
+  ]);
+  assert.match(html, /<ol\b[^>]*class="[^"]*trading__steps/u);
+});
+
+test('E5-11: the release wording follows OQ-07 — after the 7-day Trade Protection, on Steam’s confirmation, no hour or date', () => {
+  const text = decode(tradingSection(page));
+  assert.ok(text.includes('Steam protects every trade for 7 days.'));
+  assert.ok(
+    text.includes(
+      'Once Trade Protection has ended and Steam confirms the trade, Velskins releases the money.',
+    ),
+  );
+  for (const promise of [
+    /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/u,
+    /\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/u,
+    /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d/u,
+    /\b\d{1,2}:\d{2}\b/u,
+    /\bCET\b|\bUTC\b/u,
+    /\bReleases\b/u,
+    /\bbusiness day/iu,
+    /\bwithin\b/iu,
+    /\bhours?\b/iu,
+    /\binstant/iu,
+    /\bbank\b/iu,
+  ]) {
+    assert.doesNotMatch(text, promise);
+  }
+});
+
+test('E5-11: the two status bars are illustrative, each marked as an example', () => {
+  const html = tradingSection(page);
+  const bars = [
+    ...html.matchAll(
+      /<li\b[^>]*\bdata-trade-example="([a-z]+)"[^>]*>([\s\S]*?)<\/li>/gu,
+    ),
+  ].map(([, key, text]) => [key, decode(text)]);
+  assert.deepEqual(bars, [
+    ['pending', 'Example: Day 3 of 7 — pending Trade Protection'],
+    ['released', 'Example: verified and released'],
+  ]);
+  assert.match(html, /aria-label="Example trade status"/u);
+});
+
+test('E5-11: each status bar carries its decorative icon (BG §6.5)', () => {
+  const html = tradingSection(page);
+  const icons = [
+    ...html.matchAll(
+      /<li\b[^>]*\bdata-trade-example="([a-z]+)"[^>]*>\s*<svg\b([^>]*)>/gu,
+    ),
+  ].map(([, key, attrs]) => [
+    key,
+    /\bicon--(clock|check-circle)\b/u.exec(attrs)?.[1],
+    /aria-hidden="true"/u.test(attrs),
+  ]);
+  assert.deepEqual(icons, [
+    ['pending', 'clock', true],
+    ['released', 'check-circle', true],
+  ]);
+});
+
+test('E5-11: the section sits before the FAQ and passes the forbidden-word scan', () => {
+  const trading = page.search(/<section\b[^>]*\bid="trading"/u);
+  const faq = page.search(/<section\b[^>]*\bid="faq"/u);
+  assert.ok(trading >= 0 && faq >= 0 && trading < faq);
+  const partners = page.search(/<section\b[^>]*\bid="partners"/u);
+  if (partners >= 0) assert.ok(partners < trading);
+  assert.deepEqual(
+    scanForbiddenCopy(
+      [{ path: 'dist/client/index.html', content: tradingSection(page) }],
+      policy,
+      { builtHtml: true },
+    ),
+    [],
+  );
+});
+
+// --- E5-08 Referral program and Giveaway 2 (design spec §4.8, D-246) ------
+
+const referralOn = { key: 'referral.enabled', enabled: true };
+const ownCode = 'REFCD2345678';
+let referralPages;
+
+before(async () => {
+  // One after another: concurrent migrations collide on the shared roles.
+  // With a ref in the URL, so the page signs its one referral field.
+  const signedOut = await renderInTurn({
+    flags: [referralOn],
+    paths: ['/?ref=FRNDC2345678'],
+  });
+  const verified = await renderInTurn({
+    flags: [referralOn],
+    memberStatus: 'verified',
+    referral: { code: ownCode, completed: 2 },
+  });
+  const verifiedOff = await renderInTurn({
+    memberStatus: 'verified',
+    referral: { code: ownCode, completed: 2 },
+  });
+  referralPages = {
+    off: page,
+    verifiedOff: verifiedOff.body,
+    signedOut: signedOut.body,
+    // E5-04's signed-in page has referral.enabled on.
+    notVerified: joinStates['signed-in-no-email'].body,
+    verified: verified.body,
+  };
+});
+
+function referralsSection(body) {
+  const sections = [
+    ...body.matchAll(
+      /<section\b[^>]*\bid="referrals"[^>]*>[\s\S]*?<\/section>/gu,
+    ),
+  ];
+  assert.equal(sections.length, 1, 'the page renders one referrals section');
+  return sections[0];
+}
+
+const referralCard = (section) =>
+  /<article\b[^>]*data-referral-card="([a-z-]+)"[^>]*>([\s\S]*?)<\/article>/u.exec(
+    section,
+  );
+const drawCard = (section) =>
+  /<article\b[^>]*data-giveaway2-card[^>]*>([\s\S]*?)<\/article>/u.exec(
+    section,
+  )?.[1];
+// The CopyLink island's markup, or its script inline or bundled. Its
+// stylesheet may ship with the page's CSS, which runs nothing.
+const copyLinkShips = (body) =>
+  /<velskins-copy-link\b|data-copy-link/u.test(body) ||
+  [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu)].some(
+    ([, attributes, content]) =>
+      /CopyLink\.astro/u.test(attributes) ||
+      content.includes('velskins-copy-link'),
+  );
+
+test('E5-08: the heading, the subline and the referral draw card render in every flag state', () => {
+  for (const [name, body] of Object.entries(referralPages)) {
+    const [section] = referralsSection(body);
+    const heading = /<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(section);
+    assert.equal(
+      decode(heading?.[1] ?? ''),
+      landingCopy.referrals.heading,
+      name,
+    );
+    assert.ok(
+      decode(section).includes(landingCopy.referrals.subline),
+      `${name}: the subline`,
+    );
+    assert.ok(drawCard(section), `${name}: the referral draw card`);
+  }
+});
+
+test('E5-08: referral.enabled off, no referral-link card, link or CopyLink renders, signed out or verified', () => {
+  for (const body of [referralPages.off, referralPages.verifiedOff]) {
+    const [section] = referralsSection(body);
+    assert.equal(referralCard(section), null);
+    assert.doesNotMatch(section, /referrals-link|data-referrals-chip/u);
+    assert.doesNotMatch(body, new RegExp(ownCode, 'u'));
+    assert.equal(copyLinkShips(body), false, 'no CopyLink markup or script');
+    assert.ok(!decode(section).includes(landingCopy.referrals.attributed));
+  }
+});
+
+test('E5-08: referral.enabled on and signed out, the card shows the disabled field, the Steam button and the neutral chip', () => {
+  const [section] = referralsSection(referralPages.signedOut);
+  const [, state, card] = referralCard(section);
+  assert.equal(state, 'signed-out');
+  assert.equal(
+    decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(card)[1]),
+    landingCopy.referrals.title,
+  );
+  const field = /<input\b[^>]*data-referrals-disabled[^>]*>/u.exec(card)?.[0];
+  assert.ok(field, 'the disabled field');
+  assert.match(field, /\sdisabled\b/u);
+  assert.match(
+    field,
+    new RegExp(`placeholder="${landingCopy.referrals.signedOut}"`, 'u'),
+  );
+  assert.match(card, /<label\b[^>]*for="referrals-link"/u);
+  const steam =
+    /<form\b[^>]*action="\/auth\/steam\/start"[^>]*method="post"[^>]*>([\s\S]*?)<\/form>/u.exec(
+      card,
+    );
+  assert.ok(steam, 'the Steam button');
+  assert.equal(decode(steam[1]), landingCopy.referrals.signIn);
+  // The page's one signed referral field, as the hero's form carries it.
+  const captured = /name="referral_capture" type="hidden" value="([^"]+)"/u;
+  const signedField = captured.exec(steam[1])?.[1];
+  assert.ok(signedField, 'the Steam form carries the signed field');
+  const hero =
+    /<form\b[^>]*class="landing-hero__steam"[^>]*>([\s\S]*?)<\/form>/u.exec(
+      referralPages.signedOut,
+    );
+  assert.equal(captured.exec(hero?.[1] ?? '')?.[1], signedField);
+  const chip = /<span\b[^>]*data-referrals-chip[^>]*>/u.exec(card)?.[0];
+  assert.ok(chip);
+  assert.match(chip, /\bpill--neutral\b/u);
+  assert.ok(decode(card).includes(landingCopy.referrals.attributed));
+  assert.doesNotMatch(section, /pill--verified/u, 'no teal chip');
+  assert.doesNotMatch(card, /velskins-copy-link/u);
+});
+
+test('E5-08: referral.enabled on, signed in but not verified, the card asks for the e-mail and shows no link', () => {
+  const [section] = referralsSection(referralPages.notVerified);
+  const [, state, card] = referralCard(section);
+  assert.equal(state, 'not-verified');
+  const field = /<input\b[^>]*data-referrals-disabled[^>]*>/u.exec(card)?.[0];
+  assert.match(field, /\sdisabled\b/u);
+  assert.match(
+    field,
+    new RegExp(`placeholder="${landingCopy.referrals.notVerified}"`, 'u'),
+  );
+  assert.doesNotMatch(card, /auth\/steam\/start|velskins-copy-link|ref=/u);
+  assert.ok(decode(card).includes(landingCopy.referrals.attributed));
+});
+
+test('E5-08: referral.enabled on and verified, the card shows the member’s own /?ref= link in CopyLink, the code and the completed referrals', () => {
+  const [section] = referralsSection(referralPages.verified);
+  const [, state, card] = referralCard(section);
+  assert.equal(state, 'verified');
+  const island =
+    /<velskins-copy-link\b[^>]*>([\s\S]*?)<\/velskins-copy-link>/u.exec(card);
+  assert.ok(island, 'CopyLink wraps the link');
+  assert.match(
+    island[0],
+    new RegExp(`data-copied="${landingCopy.copyLink.copied}"`, 'u'),
+  );
+  const field = /<input\b[^>]*id="referrals-link"[^>]*>/u.exec(island[1])?.[0];
+  assert.ok(field);
+  assert.match(field, /\sreadonly\b/u);
+  assert.doesNotMatch(field, /\sdisabled\b/u);
+  // Founder decision 2026-12-28 item 1: referralLandingUrl, not /r/.
+  const { canonicalHost } = getCampaignSettings().site;
+  assert.match(
+    field,
+    new RegExp(
+      `value="https://${canonicalHost.replaceAll('.', '\\.')}/\\?ref=${ownCode}"`,
+      'u',
+    ),
+  );
+  assert.doesNotMatch(section, /\/r\//u);
+  // Without JavaScript the button stays hidden and the field is the fallback.
+  assert.match(island[1], /data-copy-link-action[^>]*\shidden\b/u);
+  assert.equal(
+    decode(
+      /<dd\b[^>]*data-referrals-code[^>]*>([\s\S]*?)<\/dd>/u.exec(card)[1],
+    ),
+    ownCode,
+  );
+  assert.equal(
+    decode(
+      /<dd\b[^>]*data-referrals-completed[^>]*>([\s\S]*?)<\/dd>/u.exec(card)[1],
+    ),
+    '2',
+  );
+  assert.ok(decode(card).includes(landingCopy.referrals.completed));
+  assert.ok(decode(card).includes(landingCopy.referrals.attributed));
+  assert.doesNotMatch(card, /data-referrals-disabled|auth\/steam\/start/u);
+  assert.equal(copyLinkShips(referralPages.verified), true);
+  // The landing card, the join block and the closing join block.
+  assert.equal(
+    [...referralPages.verified.matchAll(/<velskins-copy-link\b/gu)].length,
+    3,
+  );
+});
+
+test('E5-08: the referral draw card shows the 2nd-place item from settings, the entry rule and that the meter starts at launch', () => {
+  const competition = getCampaignSettings().campaign.competition;
+  const second = competition.prizes.find(
+    (prize) => prize.places.from <= 2 && prize.places.to >= 2,
+  );
+  assert.equal(second.imagePath ?? null, null, 'no image until PL-OQ-19');
+  const card = drawCard(referralsSection(page)[0]);
+  assert.equal(
+    decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(card)[1]),
+    landingCopy.giveaway2.title,
+  );
+  // No image: the neutral tile with the item name (design spec §7).
+  assert.match(card, /data-giveaway2-tile/u);
+  assert.doesNotMatch(card, /<img\b/u);
+  assert.equal(
+    decode(
+      /<span\b[^>]*data-giveaway2-name[^>]*>([\s\S]*?)<\/span>/u.exec(card)[1],
+    ),
+    second.label,
+  );
+  assert.equal(
+    decode(/<p\b[^>]*data-giveaway2-rules[^>]*>([\s\S]*?)<\/p>/u.exec(card)[1]),
+    'Every $10 of net fee revenue your referred users generate = 1 entry. 2nd to 10th place are drawn at random.',
+  );
+  assert.equal(
+    decode(/<p\b[^>]*data-giveaway2-meter[^>]*>([\s\S]*?)<\/p>/u.exec(card)[1]),
+    'The meter starts at launch.',
+  );
+  // The meter itself is the main platform's (Scope out).
+  assert.doesNotMatch(card, /<meter\b|role="progressbar"/u);
+});
+
+test('E5-08: regular users are not told that they earn commission (OQ-14)', () => {
+  for (const body of Object.values(referralPages)) {
+    const text = decode(referralsSection(body)[0]);
+    assert.doesNotMatch(text, /commission|\bearn|for life|reward/iu);
+  }
+  for (const value of [
+    ...Object.values(landingCopy.referrals),
+    landingCopy.giveaway2.entry('$10'),
+    landingCopy.giveaway2.drawn('2nd', '10th'),
+    landingCopy.giveaway2.meter,
+  ])
+    assert.doesNotMatch(String(value), /commission|\bearn|for life/iu);
+});
+
+test('E5-08: the section sits after the giveaway section and before the partner program, and passes the forbidden-word scan', () => {
+  const body = referralPages.verified;
+  const [html, ,] = referralsSection(body);
+  const referrals = body.indexOf(html);
+  const giveaway = body.search(/<section\b[^>]*\bid="rewards"/u);
+  const trading = body.search(/<section\b[^>]*\bid="trading"/u);
+  assert.ok(giveaway >= 0 && trading >= 0);
+  assert.ok(giveaway < referrals && referrals < trading);
+  const partnersPage = partnerPages.on;
+  assert.ok(
+    referralsSection(partnersPage).index <
+      partnersPage.indexOf(partnersSection(partnersPage)),
+  );
+  assert.match(
+    body,
+    /<a\b[^>]*href="\/#referrals"|<a\b[^>]*href="#referrals"/u,
+  );
+  const asBuilt = { path: 'dist/client/index.html', content: html };
+  assert.deepEqual(
+    scanForbiddenCopy([asBuilt], policy, { builtHtml: true }),
+    [],
+  );
+  assert.ok(
+    policy.approvedPaths.includes('src/components/landing/referrals.astro'),
+  );
+  assert.ok(policy.approvedPaths.includes('src/islands/CopyLink.astro'));
+});
+
+test('E5-08: the CopyLink hold reads the duration token in milliseconds', () => {
+  assert.equal(durationTokenMs('2s'), 2_000);
+  assert.equal(durationTokenMs(' 150ms '), 150);
+  assert.equal(durationTokenMs('0.5s'), 500);
+  assert.equal(durationTokenMs(''), 0);
+  assert.equal(durationTokenMs('soon'), 0);
+});
+
+// --- E5-09 Referral competition (design spec §4.9, PL-OQ-07, PL-OQ-08) ----
+
+const leaderboardOn = { key: 'leaderboard.public', enabled: true };
+let competitionPages;
+
+// A root whose config/campaign.json empties the competition's optional
+// settings and its prizes; the app build and the comparison data are the
+// repository's own (as test/landing-hero.test.mjs does for the hero).
+async function emptiedCompetitionRoot() {
+  const campaign = JSON.parse(
+    await readFile(join(root, 'config/campaign.json'), 'utf8'),
+  );
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-competition-'));
+  await mkdir(join(fixture, 'config'));
+  await writeFile(
+    join(fixture, 'config/campaign.json'),
+    JSON.stringify({
+      ...campaign,
+      campaign: {
+        ...campaign.campaign,
+        competition: {
+          ...campaign.campaign.competition,
+          poolMinor: null,
+          entryUnitMinor: null,
+          prizes: [],
+        },
+      },
+    }),
+  );
+  await symlink(join(root, 'dist'), join(fixture, 'dist'));
+  await symlink(
+    join(root, 'config/comparison.json'),
+    join(fixture, 'config/comparison.json'),
+  );
+  return fixture;
+}
+
+before(async () => {
+  const on = await renderInTurn({ flags: [leaderboardOn] });
+  // The empty-settings render waits its turn too, then builds its root.
+  const emptied = await (renders ?? Promise.resolve())
+    .then(() => emptiedCompetitionRoot())
+    .then(async (fixture) => {
+      try {
+        return await renderInTurn({ root: fixture, flags: [leaderboardOn] });
+      } finally {
+        await rm(fixture, { recursive: true, force: true });
+      }
+    });
+  competitionPages = { off: page, on: on.body, emptied: emptied.body };
+});
+
+function competitionSection(body) {
+  const sections = [
+    ...body.matchAll(
+      /<section\b[^>]*\bid="competition"[^>]*>[\s\S]*?<\/section>/gu,
+    ),
+  ];
+  assert.equal(sections.length, 1, 'the page renders one competition section');
+  return sections[0];
+}
+
+const competitionCopy = landingCopy.competition;
+const expectedDistinction =
+  "Joining the waitlist does not enter you in the competition. 1st place goes to the referrer whose referred users generate the most net fee revenue. 2nd to 10th place are drawn: every $10 of net fee revenue gives 1 entry. The competition has started: friends you refer now count. Their net fee revenue is counted from launch, and the competition ends when it reaches the prizes' value. One prize per person.";
+const leaderboardScripts = (body) =>
+  [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu)].filter(
+    ([, attributes, content]) =>
+      /Leaderboard\.astro/u.test(attributes) ||
+      content.includes('velskins-leaderboard'),
+  );
+
+test('E5-09: the heading, subline, distinction line, ladder and footer render in both leaderboard.public states', () => {
+  for (const name of ['off', 'on']) {
+    const [section] = competitionSection(competitionPages[name]);
+    assert.match(section, /aria-labelledby="competition-title"/u);
+    assert.equal(
+      decode(/<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(section)[1]),
+      'Referral competition',
+      name,
+    );
+    assert.equal(
+      decode(
+        /<p\b[^>]*data-competition-subline[^>]*>([\s\S]*?)<\/p>/u.exec(
+          section,
+        )[1],
+      ),
+      'Top 10 referrers share $19,600 in prizes.',
+      name,
+    );
+    assert.equal(
+      decode(
+        /<p\b[^>]*data-competition-distinction[^>]*>([\s\S]*?)<\/p>/u.exec(
+          section,
+        )[1],
+      ),
+      expectedDistinction,
+      name,
+    );
+    assert.match(section, /data-competition-ladder/u, name);
+    assert.equal(
+      decode(
+        /<p\b[^>]*data-competition-footer[^>]*>([\s\S]*?)<\/p>/u.exec(
+          section,
+        )[1],
+      ),
+      '37-day hold on prizes. Winners must pass identity verification.',
+      name,
+    );
+  }
+});
+
+test('E5-09: every configured place renders, in the order campaign.competition.prizes holds them', () => {
+  const { prizes } = getCampaignSettings().campaign.competition;
+  const [section] = competitionSection(competitionPages.on);
+  const cards = [
+    ...section.matchAll(
+      /<article\b([^>]*)data-competition-prize="(\d+)"([^>]*)>([\s\S]*?)<\/article>/gu,
+    ),
+  ].map(([, before, key, after, html]) => ({
+    key,
+    first: /data-competition-first/u.test(before + after),
+    place: decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(html)[1]),
+    name: decode(
+      /<span\b[^>]*data-competition-name[^>]*>([\s\S]*?)<\/span>/u.exec(
+        html,
+      )?.[1] ?? '',
+    ),
+    tile: /data-competition-tile/u.test(html),
+    image: /<img\b/u.test(html),
+    value: decode(
+      /<p\b[^>]*data-competition-value[^>]*>([\s\S]*?)<\/p>/u.exec(html)?.[1] ??
+        '',
+    ),
+    drawn: /data-competition-drawn/u.test(html)
+      ? decode(
+          /<span\b[^>]*data-competition-drawn[^>]*>([\s\S]*?)<\/span>/u.exec(
+            html,
+          )[1],
+        )
+      : null,
+  }));
+  // PL-OQ-08: the large first card, then 2nd and 3rd (P-046 labels kept).
+  assert.deepEqual(cards, [
+    {
+      key: '1',
+      first: true,
+      place: '1st place',
+      name: prizes[0].label,
+      tile: true,
+      image: false,
+      value: 'About $10,000',
+      drawn: null,
+    },
+    {
+      key: '2',
+      first: false,
+      place: '2nd place',
+      name: prizes[1].label,
+      tile: true,
+      image: false,
+      value: 'About $5,000',
+      drawn: 'Drawn',
+    },
+    {
+      key: '3',
+      first: false,
+      place: '3rd place',
+      name: prizes[2].label,
+      tile: true,
+      image: false,
+      value: 'About $2,500',
+      drawn: 'Drawn',
+    },
+  ]);
+  const balance =
+    /<div\b[^>]*data-competition-balance="4"[^>]*>([\s\S]*?)<\/div>/u.exec(
+      section,
+    );
+  assert.ok(balance, 'the 4th-10th row');
+  assert.deepEqual(
+    [...balance[1].matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gu)].map(([, text]) =>
+      decode(text),
+    ),
+    [
+      '4th–10th: $300 on-site balance each, drawn',
+      'On-site balance buys items. It cannot be withdrawn.',
+    ],
+  );
+  // Exactly the setting: one card or row per prize, nothing invented.
+  assert.equal(cards.length + 1, prizes.length);
+  assert.doesNotMatch(section, /data-competition-empty/u);
+  // Design spec §8: no mock-up leaderboard handle, count or prize figure.
+  for (const value of [
+    '@Anomaly',
+    '@TradeLink',
+    '@Skins_EU',
+    '@Kev_CS2',
+    '@NeedleTr',
+    '$15,000',
+    '$1,842.50',
+    'Pre-launch Referral Competition',
+  ])
+    assert.ok(!decode(section).includes(value), value);
+});
+
+test('E5-09: leaderboard.public on, the table sits beside the ladder with <th scope> headers, Rank, Name and Completed referrals', () => {
+  const [section] = competitionSection(competitionPages.on);
+  const column =
+    /<div\b[^>]*data-leaderboard-column[^>]*>([\s\S]*?<\/velskins-leaderboard>)/u.exec(
+      section,
+    );
+  assert.ok(column, 'the table column');
+  assert.ok(
+    section.indexOf('data-competition-ladder') <
+      section.indexOf('data-leaderboard-column'),
+    'the ladder comes first, above the table below lg',
+  );
+  const headers = [
+    ...column[1].matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/gu),
+  ].map(([, attributes, text]) => [
+    /scope="col"/u.exec(attributes)?.[0] ?? attributes,
+    decode(text),
+  ]);
+  assert.deepEqual(headers, [
+    ['scope="col"', leaderboardCopy.columns.rank],
+    ['scope="col"', leaderboardCopy.columns.name],
+    ['scope="col"', leaderboardCopy.columns.referrals],
+  ]);
+  assert.deepEqual(Object.values(leaderboardCopy.columns), [
+    'Rank',
+    'Name',
+    'Completed referrals',
+  ]);
+  // Server HTML: the loading skeleton, one row per public row, no spinner.
+  const { publicRows } = getCampaignSettings().leaderboard;
+  const skeleton =
+    /<tbody\b[^>]*class="leaderboard-skeleton"[^>]*>([\s\S]*?)<\/tbody>/u.exec(
+      column[1],
+    );
+  assert.equal(
+    [...skeleton[1].matchAll(/<tr\b/gu)].length,
+    publicRows,
+    'a skeleton of the final size',
+  );
+  assert.match(column[1], /data-state="loading"/u);
+  assert.doesNotMatch(
+    competitionPages.on,
+    /leaderboard-spinner|leaderboard-spin/u,
+  );
+  assert.equal(leaderboardScripts(competitionPages.on).length, 1);
+  // The §4.9 empty and error wording.
+  assert.equal(
+    leaderboardCopy.empty,
+    'The leaderboard fills as referrals are confirmed.',
+  );
+  assert.equal(
+    leaderboardCopy.unavailable,
+    'The leaderboard is unavailable right now.',
+  );
+  assert.equal(leaderboardCopy.updated('{time}'), 'Updated {time}');
+});
+
+test('E5-09: leaderboard.public off (the default), no table, notice or Leaderboard island ships; the ladder takes the full width', () => {
+  const [section] = competitionSection(competitionPages.off);
+  assert.doesNotMatch(
+    section,
+    /data-leaderboard-column|velskins-leaderboard|<table\b|data-leaderboard-paused/u,
+  );
+  assert.ok(!decode(section).includes(leaderboardCopy.paused));
+  assert.ok(!decode(section).includes(leaderboardCopy.unavailable));
+  assert.doesNotMatch(competitionPages.off, /<velskins-leaderboard\b/u);
+  assert.equal(
+    leaderboardScripts(competitionPages.off).length,
+    0,
+    'no Leaderboard island ships on /',
+  );
+  // The landing shows no leaderboard link while the flag is off.
+  assert.doesNotMatch(section, /href="\/leaderboard"/u);
+});
+
+test('E5-09: with the competition settings empty, the ladder says prizes are announced with the rules, and the subline and the parts that need a setting are left out', () => {
+  const [section] = competitionSection(competitionPages.emptied);
+  assert.equal(
+    decode(
+      /<p\b[^>]*data-competition-empty[^>]*>([\s\S]*?)<\/p>/u.exec(section)[1],
+    ),
+    'Prizes are announced with the rules.',
+  );
+  assert.doesNotMatch(
+    section,
+    /data-competition-subline|data-competition-prize|data-competition-balance/u,
+  );
+  // The distinction line is always present, without the places and entry
+  // unit no setting gives.
+  assert.equal(
+    decode(
+      /<p\b[^>]*data-competition-distinction[^>]*>([\s\S]*?)<\/p>/u.exec(
+        section,
+      )[1],
+    ),
+    [
+      competitionCopy.distinction.joining,
+      competitionCopy.distinction.started,
+      competitionCopy.distinction.onePrize,
+    ].join(' '),
+  );
+  assert.match(section, /data-competition-footer/u);
+  // The visible text only: the table's island script ships inline here.
+  assert.doesNotMatch(
+    decode(section.replace(/<script\b[\s\S]*?<\/script>/gu, '')),
+    /\$/u,
+    'no figure without a setting',
+  );
+  // A drawn place with no entry unit keeps its sentence without a figure.
+  assert.equal(
+    competitionCopy.distinction.drawn('2nd', '10th', null),
+    '2nd to 10th place are drawn.',
+  );
+});
+
+test('E5-09: the section sits after the referral section and before the partner program, and passes the forbidden-word scan', () => {
+  for (const body of [competitionPages.on, competitionPages.off]) {
+    const [html] = competitionSection(body);
+    const competition = body.indexOf(html);
+    const referrals = body.search(/<section\b[^>]*\bid="referrals"/u);
+    const trading = body.search(/<section\b[^>]*\bid="trading"/u);
+    assert.ok(referrals >= 0 && trading >= 0);
+    assert.ok(referrals < competition && competition < trading);
+    const asBuilt = { path: 'dist/client/index.html', content: html };
+    assert.deepEqual(
+      scanForbiddenCopy([asBuilt], policy, { builtHtml: true }),
+      [],
+    );
+  }
+  const partnersPage = partnerPages.on;
+  assert.ok(
+    partnersPage.indexOf(competitionSection(partnersPage)[0]) <
+      partnersPage.indexOf(partnersSection(partnersPage)),
+  );
+  assert.ok(
+    policy.approvedPaths.includes('src/components/landing/competition.astro'),
+  );
 });

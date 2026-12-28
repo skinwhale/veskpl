@@ -30,6 +30,11 @@ Status: authoritative for the target. Tickets E7-01 … E7-05, E4-07, E4-09.
 - **No other member's data** (stand-in P-020 under OQ-19, `docs/open-questions.md` §6): no top-10 section, no handle, rank or figure of anyone else. The note heading stays "A note from the founder:" (stand-in P-021).
 - **Reads** go through `WeeklyTemplateData` (`referralStatus`, `giveawayOpen`), read-only at render time; the dispatcher passes the transactional templates' reader, `createTransactionalTemplateData`, and the `launch` settings.
 
+### The partner digest and announcements (E7-05)
+
+- **Templates** `partner_digest` and `partner_announcement`: broadcasts on the Brevo domain, sent only to an active, unpurged partner with a verified member record who keeps optional programme e-mail on, while their flags (`partners.digest`; `partners.announcements`) and `email.broadcast` are on. They read the same for every partner kind (`creator`, `community`, `vendor`).
+- **Copy** is `partnersCopy.email.digest` and `partnersCopy.email.announcement` in `src/copy/partners.ts`, in Velskins voice; an announcement's subject and text come from its file in `src/content/partner-announcements/`, which ships empty. Both name no one and link the dashboard, which opens with Steam sign-in (E4-06).
+
 ### The launch announcement (E7-04)
 
 - **Template** `launch_announcement`, a broadcast on Brevo and the broadcast domain, built only in the dispatcher's existing Brevo-and-broadcast branch. Copy is `emailCopy.launch` (stand-in P-022, `docs/open-questions.md` §6); its one button opens `site.marketplaceUrl`, read at render time, and rendering refuses while it is empty. That button is the only link in any e-mail that leaves the site origin, and it opens only the exact configured `site.marketplaceUrl`; every other link, in this and every other template, stays on the site origin (founder decision 2026-12-26, `test/email-layout.test.ts`).
@@ -54,3 +59,5 @@ One e-mail per business key; suppression re-checked at dispatch; no tracking pix
 - **From line**: every template's From is `senderAddress(domain)` in `template-layout.ts`, the `email.fromName` setting at `hello@` on the sending domain.
 - **Layout**: one palette from `src/styles/tokens.css` (`EmailTheme.palette`), dark only: no `prefers-color-scheme` block, and `color-scheme` and `supported-color-schemes` read `dark`. Fonts, sizes, spacing, radius, the 600px width and the 44px targets come from the tokens.
 - **Footer** (stand-in P-019 under P-004, `docs/open-questions.md` §6): no legal-entity line; the support address is the `contact.email` setting, shown in the HTML and the plain text only while it is set; the unsubscribe link always.
+
+Partner welcomes carry a `status_token_id` reference and render from the partner ID in the unchanged `partner-welcome:<id>` business key. Dispatch supplies the business key and recipient subscriber ID to the renderer. The welcome waits in the queue while `partners.enabled` is off and sends only when that recipient still owns the partner's live code. The send transaction locks the programme flag before the reservation commits and holds it through submission. If dispatch sees a pause at that check, the tentative reservation rolls back and the welcome can start afresh after resumption. A durable marker from an earlier, uncertain submission still binds the envelope and replay window. Old `token_id` references on welcome rows are ignored. Suppression, the send-once key and the queue checks apply as before.

@@ -65,6 +65,7 @@ function requestOrigin(protocol: string, host: string | null): string | null {
 // distinguishes a same-origin navigation from a sandbox or cross-site form.
 const privateNativeFormPaths = new Set([
   '/partners/apply',
+  '/partners/signup',
   '/dsr',
   '/giveaway/award',
 ]);

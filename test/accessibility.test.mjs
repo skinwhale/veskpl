@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -37,6 +38,29 @@ import {
 import { connectBrowser } from './helpers/site-theme.mjs';
 
 const execFileAsync = promisify(execFile);
+// E4-09 item 22 (b): the rules versions are the content directory's, latest
+// last by publication date and revision; every one but the latest is
+// archived.
+const rulesVersionRoutes = readdirSync(
+  new URL('../src/content/giveaway-rules/', import.meta.url),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => {
+    const match = /-(\d{8})-r([1-9]\d*)\.md$/u.exec(name);
+    assert.ok(match, name);
+    return {
+      route: `/giveaway/rules/${name.slice(0, -3)}`,
+      date: match[1],
+      revision: Number(match[2]),
+    };
+  })
+  .sort((left, right) =>
+    left.date === right.date
+      ? left.revision - right.revision
+      : left.date.localeCompare(right.date),
+  )
+  .map(({ route }) => route);
+const archivedRulesRoutes = rulesVersionRoutes.slice(0, -1);
 // No fixed ports: the app server gets a reserved port below the kernel's
 // ephemeral range and Docker allocates the browser server's host port (see
 // test/helpers/listen-port.mjs).
@@ -104,18 +128,28 @@ async function createDatabaseFixture() {
   );
   const session = await seedMemberSession(applicationUrl.toString());
   await database.query(
-    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test:accessibility')",
+    // E4-12: leaderboard.public's code default is off; the gate checks the
+    // board, so this fixture has it on.
+    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test:accessibility'), ('partners.enabled', true, 'test:accessibility'), ('leaderboard.public', true, 'test:accessibility')",
   );
   const partnerDashboard = await seedPartnerDashboard(
     database,
     subscriberId,
-    process.env.EMAIL_TOKEN_SECRET,
+    applicationUrl.toString(),
+  );
+  const signup = await seedPartnerDashboard(
+    database,
+    subscriberId,
+    applicationUrl.toString(),
+    'SEGNUP23456',
+    { issueSignup: true },
   );
 
   return {
     applicationUrl: applicationUrl.toString(),
     database,
     partnerDashboard,
+    signup,
     session,
     async dispose() {
       await database.end();
@@ -362,12 +396,15 @@ test('every built page has zero WCAG 2.2 AA violations in both themes', async ()
     '/500',
     '/dsr',
     '/giveaway/award',
+    // E4-09 item 18 (P-049): the draw proof page.
+    '/giveaway/draw',
     '/giveaway/rules',
     '/leaderboard',
     '/me',
     '/partners',
     '/partners/apply',
     '/partners/dashboard',
+    '/partners/signup',
     '/privacy',
     '/terms',
     '/unsubscribe',
@@ -497,7 +534,7 @@ test('/me passes WCAG 2.2 AA in its leave-confirm, no-e-mail and pending states 
   }
 });
 
-test('the authenticated partner dashboard and recovery form pass WCAG 2.2 AA in both themes', async () => {
+test('the authenticated partner dashboard and sign-up form pass WCAG 2.2 AA in both themes', async () => {
   for (const colorScheme of themes) {
     const context = await browser.newContext({
       colorScheme,
@@ -505,9 +542,26 @@ test('the authenticated partner dashboard and recovery form pass WCAG 2.2 AA in 
     });
     try {
       const page = await context.newPage();
-      const dashboard = await page.goto(
-        `${browserOrigin}/partners/dashboard?t=${databaseFixture.partnerDashboard.token}`,
-      );
+      await page.route(`${browserOrigin}/**`, async (route) => {
+        if (new URL(route.request().url()).pathname !== '/partners/dashboard') {
+          await route.fulfill({ response: await route.fetch() });
+          return;
+        }
+        const response = await globalThis.fetch(
+          hostOrigin + '/partners/dashboard',
+          {
+            headers: {
+              Cookie: databaseFixture.partnerDashboard.session.cookie,
+            },
+          },
+        );
+        await route.fulfill({
+          status: response.status,
+          headers: Object.fromEntries(response.headers),
+          body: globalThis.Buffer.from(await response.arrayBuffer()),
+        });
+      });
+      const dashboard = await page.goto(`${browserOrigin}/partners/dashboard`);
       assert.equal(dashboard?.status(), 200);
       assert.equal(
         await page.getByRole('button', { name: 'Save settings' }).count(),
@@ -525,15 +579,12 @@ test('the authenticated partner dashboard and recovery form pass WCAG 2.2 AA in 
             globalThis.innerWidth,
         ),
       );
-      await page.getByRole('link', { name: 'Send me a new link' }).click();
-      assert.equal(
-        await page.getByRole('textbox', { name: 'Email address' }).count(),
-        1,
-      );
+      await page.goto(browserOrigin + databaseFixture.signup.signupPath);
+      assert.equal(await page.locator('main form[method=post]').count(), 1);
       assert.deepEqual(
         await axeViolations(page),
         [],
-        `partner recovery in ${colorScheme}`,
+        `partner sign-up in ${colorScheme}`,
       );
     } finally {
       await context.close();
@@ -578,9 +629,20 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
-    const dashboard = `${hostOrigin}/partners/dashboard?t=${databaseFixture.partnerDashboard.token}`;
+    await context.addCookies([
+      {
+        name: '__Host-velskins_session',
+        value: databaseFixture.partnerDashboard.session.token,
+        domain: new URL(hostOrigin).hostname,
+        path: '/',
+        secure: true,
+        httpOnly: true,
+        sameSite: 'Lax',
+      },
+    ]);
+    const dashboard = `${hostOrigin}/partners/dashboard`;
     const initial = await page.goto(dashboard);
-    assert.equal(initial?.headers()['referrer-policy'], 'no-referrer');
+    assert.equal(initial?.headers()['referrer-policy'], 'same-origin');
     await page
       .getByRole('textbox', { name: 'Display name' })
       .fill('Native Riley');
@@ -596,9 +658,11 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
       page.getByRole('button', { name: 'Save settings' }).press('Enter'),
     ]);
     const headers = await posted.request().allHeaders();
-    assert.equal(headers.origin, 'null');
+    assert.equal(headers.origin, hostOrigin);
     assert.equal(headers['sec-fetch-site'], 'same-origin');
-    assert.equal(headers.referer, undefined);
+    assert.ok(headers.referer);
+    assert.equal(new URL(headers.referer).origin, hostOrigin);
+    assert.equal(new URL(headers.referer).search, '');
     assert.equal(posted.status(), 303);
     const saved = await databaseFixture.database.query(
       'SELECT display_name, show_on_leaderboard FROM partner WHERE id = $1',
@@ -607,6 +671,32 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
     assert.deepEqual(saved.rows, [
       { display_name: 'Native Riley', show_on_leaderboard: true },
     ]);
+
+    await context.clearCookies();
+    await page.route('https://steamcommunity.com/openid/**', (route) =>
+      route.fulfill({ status: 200, body: '' }),
+    );
+    const signupUrl = new URL(databaseFixture.signup.signupPath, hostOrigin);
+    await page.goto(signupUrl.href);
+    const signupForm = page.locator('main form[method=post]');
+    const [submitted] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.url() === signupUrl.href &&
+          response.request().method() === 'POST',
+      ),
+      signupForm.locator('button[type=submit]').press('Enter'),
+    ]);
+    const signupHeaders = await submitted.request().allHeaders();
+    assert.equal(submitted.status(), 303);
+    assert.equal(signupHeaders.origin, 'null');
+    assert.equal(signupHeaders.referer, undefined);
+    const destination = new URL(submitted.headers().location);
+    assert.equal(destination.origin, 'https://steamcommunity.com');
+    assert.equal(destination.pathname, '/openid/login');
+    const token = signupUrl.searchParams.get('t');
+    assert.ok(token);
+    assert.equal(destination.href.includes(token), false);
   } finally {
     await context?.close();
     relay.kill();
@@ -616,7 +706,7 @@ test('D-064 saves with Chromium native form submission and JavaScript disabled',
 test('the site shell passes the layout checks on every rendered page', async () => {
   await assertShellLayout(browser, browserOrigin, [
     ...(await renderedRoutes()),
-    '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
+    ...rulesVersionRoutes,
   ]);
 });
 
@@ -1266,52 +1356,52 @@ function contrastRatio(first, second) {
 }
 
 test('the archived giveaway notice link has a 3:1 keyboard focus indicator in both themes', async () => {
-  for (const colorScheme of themes) {
-    const context = await browser.newContext({
-      colorScheme,
-      reducedMotion: 'reduce',
-    });
-    try {
-      const page = await context.newPage();
-      const selector = '.rules-archived-notice a';
-      await page.goto(
-        `${browserOrigin}/giveaway/rules/VAL-GW-LAUNCH-20260925-r1`,
-      );
-      await tabTo(page, selector);
-      const { visible, width, outline, background } = await page
-        .locator(selector)
-        .evaluate((link) => {
-          const style = globalThis.getComputedStyle(link);
-          const canvas = globalThis.document.createElement('canvas');
-          const pixel = canvas.getContext('2d');
-          pixel.fillStyle = globalThis.getComputedStyle(
-            globalThis.document.body,
-          ).backgroundColor;
-          pixel.fillRect(0, 0, 1, 1);
-          pixel.fillStyle = globalThis.getComputedStyle(
-            link.closest('.rules-archived-notice'),
-          ).backgroundColor;
-          pixel.fillRect(0, 0, 1, 1);
-          const [red, green, blue] = pixel.getImageData(0, 0, 1, 1).data;
-          return {
-            visible:
-              link.matches(':focus-visible') && style.outlineStyle === 'solid',
-            width: style.outlineWidth,
-            outline: style.outlineColor,
-            background: `rgb(${red}, ${green}, ${blue})`,
-          };
-        });
-      assert.ok(visible, colorScheme);
-      assert.equal(width, '2px', colorScheme);
-      const ratio = contrastRatio(outline, background);
-      assert.ok(
-        ratio >= 3,
-        `${colorScheme} focus contrast: ${ratio.toFixed(2)}:1`,
-      );
-    } finally {
-      await context.close();
+  for (const archivedRoute of archivedRulesRoutes)
+    for (const colorScheme of themes) {
+      const context = await browser.newContext({
+        colorScheme,
+        reducedMotion: 'reduce',
+      });
+      try {
+        const page = await context.newPage();
+        const selector = '.rules-archived-notice a';
+        await page.goto(`${browserOrigin}${archivedRoute}`);
+        await tabTo(page, selector);
+        const { visible, width, outline, background } = await page
+          .locator(selector)
+          .evaluate((link) => {
+            const style = globalThis.getComputedStyle(link);
+            const canvas = globalThis.document.createElement('canvas');
+            const pixel = canvas.getContext('2d');
+            pixel.fillStyle = globalThis.getComputedStyle(
+              globalThis.document.body,
+            ).backgroundColor;
+            pixel.fillRect(0, 0, 1, 1);
+            pixel.fillStyle = globalThis.getComputedStyle(
+              link.closest('.rules-archived-notice'),
+            ).backgroundColor;
+            pixel.fillRect(0, 0, 1, 1);
+            const [red, green, blue] = pixel.getImageData(0, 0, 1, 1).data;
+            return {
+              visible:
+                link.matches(':focus-visible') &&
+                style.outlineStyle === 'solid',
+              width: style.outlineWidth,
+              outline: style.outlineColor,
+              background: `rgb(${red}, ${green}, ${blue})`,
+            };
+          });
+        assert.ok(visible, colorScheme);
+        assert.equal(width, '2px', colorScheme);
+        const ratio = contrastRatio(outline, background);
+        assert.ok(
+          ratio >= 3,
+          `${colorScheme} focus contrast: ${ratio.toFixed(2)}:1`,
+        );
+      } finally {
+        await context.close();
+      }
     }
-  }
 });
 
 test('signup and verification text clears AA contrast at rendered font sizes in both themes', async () => {
@@ -1332,7 +1422,7 @@ test('signup and verification text clears AA contrast at rendered font sizes in 
           '#join [data-submit]',
           '#join .signup-marketing',
           '#join-close [data-submit]',
-          '#join-close .close__note',
+          '#join-close .close__line',
           '#signup-email-error',
           '.site-name',
           '.footer-links a',

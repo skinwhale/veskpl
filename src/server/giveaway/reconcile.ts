@@ -1,14 +1,16 @@
 import { createAuditService } from '../audit/service.ts';
-import { ConfigurationError, getGiveawayEntryPeriodStart } from '../config.ts';
+import { ConfigurationError } from '../config.ts';
 import { createGiveawayEntryRepository } from '../db/giveaway-entry.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createTransactionalEmailProducers } from '../email/producers.ts';
 import type { FlagService } from '../flags/types.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 
 import {
   createGiveawayAccrualServiceInTransaction,
-  giveawayEntryPeriodEnd,
+  entryPeriodEnd,
+  entryPeriodStart,
   type CurrentGiveawayRules,
 } from './accrue.ts';
 
@@ -18,9 +20,10 @@ export function createGiveawayEntryReconciliationJob(
   database: DatabasePool,
   flags: Pick<FlagService, 'isEnabled'>,
   currentRules: () => Promise<CurrentGiveawayRules>,
-  periodStart: Date | null = getGiveawayEntryPeriodStart(),
+  periodStart?: Date | null,
   clock: () => Date = () => new Date(),
   onEntry?: (method: 'base' | 'referral') => void,
+  periodEnd?: Date | null,
 ): { run(limit: number): Promise<{ checked: number; accrued: number }> } {
   const receipt = createTransactionalEmailProducers(database, clock).receipt;
   return {
@@ -37,18 +40,27 @@ export function createGiveawayEntryReconciliationJob(
       const entered: ('base' | 'referral')[] = [];
       const result = await withTransaction(database, async (connection) => {
         const enabled = await flags.isEnabled('giveaway.open');
-        if (enabled && periodStart === null) {
+        const rules = enabled ? await currentRules() : null;
+        const start =
+          rules === null ? null : entryPeriodStart(periodStart, rules);
+        if (rules !== null && start === null) {
           throw new ConfigurationError(
             'WAITLIST_LIVE_AT',
-            'is required while giveaway.open is on',
+            'and a rules version with entriesFrom are required while giveaway.open is on',
           );
         }
-        const rules = enabled ? await currentRules() : null;
+        // Only what was earned before the close is credited (item 11).
+        const close = entryPeriodEnd(periodEnd);
         const candidates =
-          rules !== null
+          rules !== null && start !== null
             ? await createGiveawayEntryRepository(
                 connection,
-              ).missingEntitlements(periodStart!, giveawayEntryPeriodEnd, limit)
+              ).missingEntitlements(
+                start,
+                close,
+                limit,
+                getCampaignSettings().campaign.giveaway1.entries,
+              )
             : [];
         let accrued = 0;
         if (rules !== null && candidates.length > 0) {
@@ -56,8 +68,10 @@ export function createGiveawayEntryReconciliationJob(
             connection,
             flags,
             () => rules,
-            periodStart,
+            start,
             receipt,
+            undefined,
+            close,
           );
           for (const candidate of candidates) {
             if (

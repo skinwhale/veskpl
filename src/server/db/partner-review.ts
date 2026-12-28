@@ -33,9 +33,11 @@ export type PartnerStatus =
 export interface PartnerReviewRow {
   readonly id: string;
   readonly subscriber_id: string | null;
+  readonly referrer_id: string | null;
+  readonly legacy_application: boolean;
   readonly status: PartnerStatus;
   readonly status_changed_at: Date;
-  readonly partner_type: string;
+  readonly partner_type: string | null;
   readonly requested_code: string | null;
   readonly contract_sent_at: Date | null;
   /** `YYYY-MM-DD`, read as text so no time zone can shift it. */
@@ -62,7 +64,7 @@ export interface PartnerListFilter {
 export interface PartnerListRow {
   readonly id: string;
   readonly status: PartnerStatus;
-  readonly partner_type: string;
+  readonly partner_type: string | null;
   readonly full_name: string | null;
   readonly email: string | null;
   readonly code: string | null;
@@ -82,6 +84,13 @@ export interface PartnerDetailRow extends PartnerReviewRow {
   readonly audience_size: string | null;
   readonly promotion_plan: string | null;
   readonly company_name: string | null;
+  readonly social_handles: Readonly<Record<string, string>> | null;
+  readonly promotion_platforms: readonly string[] | null;
+  readonly follower_range: string | null;
+  readonly contact_method: string | null;
+  readonly contact_value: string | null;
+  readonly application_note: string | null;
+  readonly no_gambling: boolean | null;
 }
 
 export interface PartnerReferralSummary {
@@ -111,9 +120,12 @@ export interface PartnerContractSigning {
 export interface PartnerReviewRepository {
   /** Locks the partner row for a command. Unconfirmed applications are never returned. */
   lockActivationSubscriber(id: string): Promise<void>;
+  lockApplicationContact(id: string): Promise<void>;
+  hasConfirmedMailbox(id: string): Promise<boolean>;
   lock(id: string): Promise<PartnerReviewRow | null>;
   /** Registers the partner's code, inactive (D-044). False if the code is taken. */
   registerCode(code: string, partnerId: string): Promise<boolean>;
+  retireCode(code: string, partnerId: string): Promise<boolean>;
   /** Moves the status; extra columns are set only by their own transition. */
   transition(
     id: string,
@@ -121,6 +133,7 @@ export interface PartnerReviewRepository {
     to: PartnerStatus,
     now: Date,
     contract?: { readonly sentAt: Date } | PartnerContractSigning,
+    kind?: string,
   ): Promise<number>;
   setType(id: string, partnerType: string): Promise<number>;
   replaceNotes(id: string, notes: string): Promise<number>;
@@ -138,10 +151,13 @@ export interface PartnerReviewRepository {
 
 const reviewColumns = `
   p.id, p.subscriber_id, p.status, p.status_changed_at, p.partner_type,
+  linked.id AS referrer_id, p.legacy_application,
   p.requested_code, p.contract_sent_at,
   to_char(p.contract_signed_at, 'YYYY-MM-DD') AS contract_signed_at,
   p.contract_version, p.contract_reference, p.notes,
   p.personal_data_purged_at, c.code, c.active AS code_active`;
+
+const linkedMemberJoin = `LEFT JOIN subscriber linked ON linked.steam_id64 = p.steam_id64`;
 
 const partnerCodeJoin = `
   LEFT JOIN referral_code c
@@ -159,16 +175,32 @@ export function createPartnerReviewRepository(
   return {
     async lockActivationSubscriber(id) {
       await database.readOne({
-        text: `SELECT s.id FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+        text: `SELECT s.id FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
           WHERE p.id = $1 FOR NO KEY UPDATE OF s`,
         values: [id],
       });
+    },
+    async lockApplicationContact(id) {
+      await database.readOne({
+        text: `SELECT s.id FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          WHERE p.id = $1 AND p.status <> 'unconfirmed' FOR NO KEY UPDATE OF s`,
+        values: [id],
+      });
+    },
+    async hasConfirmedMailbox(id) {
+      return (
+        (await database.readOne({
+          text: `SELECT id FROM subscriber WHERE id = $1 AND status = 'verified'
+          AND verified_at IS NOT NULL`,
+          values: [id],
+        })) !== null
+      );
     },
     lock(id) {
       return database.readOne<PartnerReviewRow>({
         text: `
           SELECT ${reviewColumns}
-          FROM partner p ${partnerCodeJoin}
+          FROM partner p ${linkedMemberJoin} ${partnerCodeJoin}
           WHERE p.id = $1 AND p.status <> 'unconfirmed'
           FOR UPDATE OF p
         `,
@@ -190,7 +222,15 @@ export function createPartnerReviewRepository(
       return inserted === 1;
     },
 
-    transition(id, from, to, now, contract) {
+    async retireCode(code, partnerId) {
+      const result = await database.readOne<{ retired: boolean }>({
+        text: 'SELECT retire_changed_partner_code($1, $2) AS retired',
+        values: [partnerId, code],
+      });
+      return result?.retired ?? false;
+    },
+
+    transition(id, from, to, now, contract, kind) {
       const sentAt =
         contract !== undefined && 'sentAt' in contract ? contract.sentAt : null;
       const signing =
@@ -200,6 +240,7 @@ export function createPartnerReviewRepository(
           UPDATE partner
           SET status = $3,
               status_changed_at = $4,
+              partner_type = COALESCE($11, partner_type),
               contract_sent_at = CASE WHEN $5::boolean THEN $6::timestamptz
                 ELSE contract_sent_at END,
               contract_signed_at = CASE WHEN $7::boolean THEN $8::date
@@ -221,6 +262,7 @@ export function createPartnerReviewRepository(
           signing?.signedOn ?? null,
           signing?.version ?? null,
           signing?.reference ?? null,
+          kind ?? null,
         ],
       });
     },
@@ -289,8 +331,10 @@ export function createPartnerReviewRepository(
         text: `
           SELECT ${reviewColumns}, s.email, p.submitted_at, p.applied_at,
             p.full_name, p.country_of_residence, p.channels, p.handles,
-            p.audience_size, p.promotion_plan, p.company_name
-          FROM partner p
+            p.audience_size, p.promotion_plan, p.company_name,
+            p.social_handles, p.promotion_platforms, p.follower_range, p.contact_method,
+            p.contact_value, p.application_note, p.no_gambling
+          FROM partner p ${linkedMemberJoin}
           LEFT JOIN subscriber s ON s.id = p.subscriber_id
           ${partnerCodeJoin}
           WHERE p.id = $1 AND p.status <> 'unconfirmed'
@@ -360,7 +404,7 @@ export interface PartnerExportRow {
   readonly email_normalised: string;
   readonly full_name: string;
   readonly status: PartnerStatus;
-  readonly partner_type: string;
+  readonly partner_type: string | null;
   readonly code: string | null;
   readonly contract_signed_at: string;
   readonly contract_version: string;
@@ -378,31 +422,34 @@ export interface PartnerExportSnapshot {
   close(): Promise<void>;
 }
 
-// Eligibility for the founder's review CSV (D-056).
+// FOUNDER-INPUT P-032: the review CSV requires both the member and the application mailbox.
 // A partner holds at most one code (uq_referral_code_partner_owner).
 const contractedPartnerRows = `
   FROM partner p
   JOIN subscriber s ON s.id = p.subscriber_id
+  JOIN subscriber linked ON linked.steam_id64 = p.steam_id64
   ${partnerCodeJoin}
   WHERE p.status IN ('active', 'paused', 'terminated')
     AND p.personal_data_purged_at IS NULL
-    AND ${isVerifiedMember('s')}
+    AND ${isVerifiedMember('linked')}
+    AND s.steam_id64 IS NULL AND s.verified_at IS NOT NULL
     AND s.status NOT IN ('erasure_pending', 'erased')
+    AND (p.legacy_application OR p.contact_method = 'email')
     AND NOT EXISTS (
       SELECT 1 FROM suppression x WHERE x.email_normalised = s.email_normalised
     )`;
 
 const contractedPartnerColumns = `
-  p.id, s.email, s.email_normalised, p.full_name, p.status,
+  p.id, s.email, s.email_normalised, COALESCE(p.full_name, '') AS full_name, p.status,
   p.partner_type, c.code,
   to_char(p.contract_signed_at, 'YYYY-MM-DD') AS contract_signed_at,
   p.contract_version,
   (SELECT count(*) FROM referral_edge e LEFT JOIN subscriber friend ON friend.id = e.referred_id
-    WHERE e.referrer_id = p.subscriber_id
+    WHERE e.referrer_id = linked.id
       AND ${confirmedReferralCredit('e', 'friend')}
   )::int AS confirmed_referrals,
   (SELECT count(*) FROM referral_edge e
-    WHERE e.referrer_id = p.subscriber_id
+    WHERE e.referrer_id = linked.id
       AND e.state = 'attributed' AND e.voided_at IS NULL
   )::int AS pending_referrals,
   s.marketing_consent_at IS NOT NULL AS marketing_consent`;

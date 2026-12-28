@@ -38,6 +38,8 @@ export const layoutCopy = {
     'faq',
     '/partners',
     'comparison',
+    'how-joining',
+    'referrals',
   ] satisfies readonly NavTarget[],
   signInLabel: 'Sign in with Steam', // design spec §4.1
   // design spec §4.1: shown while no Steam persona is stored or

@@ -4,12 +4,15 @@ Status: authoritative. Source: the main platform's [`../sources/main-platform/re
 
 ## Files
 
-Two UTF-8 files, one JSON object per line, `\n` line ends, no trailing blank line, sorted deterministically (partners by `externalPartnerId`, attributions by `referredSteamId64`):
+Five UTF-8 files, one JSON object per line, `\n` line ends, no trailing blank line, each sorted by byte order of its key. The first two are the main contract's; the other three are the site's own lines (PL-OQ-09, below).
 
-- `partners.jsonl` — one `PrelaunchPartnerLine` per partner (including kind `user` for regular referrers, per PL-OQ-09 d).
-- `attributions.jsonl` — one `PrelaunchAttributionLine` per attributed referred member.
+- `partners.jsonl` — one `PrelaunchPartnerLine` per exported partner, including kind `user` for member referrers (PL-OQ-09 d), sorted by `externalPartnerId`.
+- `attributions.jsonl` — one `PrelaunchAttributionLine` per credited referral, sorted by `referredSteamId64`.
+- `members.jsonl` — one `PrelaunchMemberLine` per exported member, sorted by `steamId64`.
+- `partner-statuses.jsonl` — one `PrelaunchPartnerStatusLine` per partner row, every status, sorted by `externalPartnerId`.
+- `referrals.jsonl` — one `PrelaunchReferralLine` per referral edge whose friend is still linked, sorted by `referredSteamId64`.
 
-**Beyond the contract (PL-OQ-09, answered 2026-12-20).** The export also carries the site's own lines: every member (Steam-only sign-ins too, with the e-mail when verified), every partner's status, both timestamps of each referral (the Steam sign-in with the code, and the e-mail completion) and voided referrals marked as voided. A voided referral never becomes an attribution. E6-02 defines their schemas and documents them in this file. The main platform adds support for them when its development starts; nothing here waits for it.
+**Beyond the contract (PL-OQ-09, answered 2026-12-20).** The export also carries the site's own lines: every member (Steam-only sign-ins too, with the e-mail when verified), every partner's status, both timestamps of each referral (the Steam sign-in with the code, and the e-mail completion) and voided referrals marked as voided. A voided referral never becomes an attribution. A partner row with no kind, code or approval time yet (an application not approved) is not a `partners.jsonl` line: it appears only on the partner-status line, with its status and those three fields absent (plan E6-02, Build). E6-02 defines their schemas below. The main platform adds support for them when its development starts; nothing here waits for it.
 
 ## Schemas (exactly as the main spec)
 
@@ -34,26 +37,86 @@ PrelaunchAttributionLine = z.object({
 
 Snapshot SHA-256: `525c0e4a5683f365ccf731bd2184e7b9d3828ec88f505df78703a334490cfb54` (`referrals-partners-campaigns.md`, 2026-12-15), recorded in the header comment of `src/server/export/contract.ts`. `test/export-contract.test.ts` compares the two declarations in `contract.ts`, and this hash, against the block above everywhere, and against the snapshot's §2.1 block and file hash wherever the local-only `docs/sources/` folder exists; in CI, where it does not, that part is reported as skipped (E6-01, D-155).
 
+## The site's own lines (E6-02)
+
+Strict Zod objects in `src/server/export/site-lines.ts`. An optional field is left out, never `null`, while the site holds no value. Timestamps are ISO 8601 in UTC to the microsecond (`2026-11-01T10:00:00.000000Z`); IDs are the site's UUIDs. What each line holds is a registered stand-in until the founder decides it (`../open-questions.md` §6, P-041 to P-044).
+
+```ts
+// members.jsonl (FOUNDER-INPUT P-041, P-042)
+PrelaunchMemberLine = z.object({
+  memberId: z.guid(),                       // subscriber.id
+  steamId64: SteamId64Schema,
+  steamName: z.string().min(1).max(128).optional(),  // steam_persona, when stored
+  status: z.enum(['signed_in', 'pending', 'verified', 'expired', 'bounced', 'disqualified']),
+  firstSignInAt: z.iso.datetime(),     // created_at: the first Steam sign-in
+  email: z.string().min(3).max(320).regex(/^[^@\s]+@[^@\s]+$/u).optional(),
+  emailVerifiedAt: z.iso.datetime().optional(),  // verified_at
+}).strict();  // email and emailVerifiedAt only together, only when verified_at is set
+
+// partner-statuses.jsonl (FOUNDER-INPUT P-043)
+PrelaunchPartnerStatusLine = z.object({
+  externalPartnerId: z.guid(),              // partner.id
+  status: z.enum(['unconfirmed', 'applied', 'approved', 'contract_sent',
+    'active', 'paused', 'terminated', 'rejected']),
+  statusChangedAt: z.iso.datetime(),
+  submittedAt: z.iso.datetime(),
+  appliedAt: z.iso.datetime().optional(),
+  kind: z.enum(['creator', 'community', 'vendor']).optional(),
+  referralCode: z.string().regex(/^[A-HJ-NP-Z2-9]{6,16}$/u).optional(),
+  approvedAt: z.iso.datetime().optional(),
+  steamId64: SteamId64Schema.optional(),
+  displayName: z.string().min(1).max(200).optional(),  // the partner's own name, in full
+}).strict();
+
+// referrals.jsonl (FOUNDER-INPUT P-044)
+PrelaunchReferralLine = z.object({
+  referredSteamId64: SteamId64Schema,
+  referrerId: z.guid().optional(),          // the referrer's subscriber.id, unless erased
+  partnerId: z.guid().optional(),
+  state: z.enum(['attributed', 'confirmed', 'rejected']),
+  rejectedReason: z.enum(['self_referral', 'duplicate_identity',
+    'referrer_disqualified', 'manual']).optional(),
+  attributedAt: z.iso.datetime(),      // created_at: the Steam sign-in with the code
+  confirmedAt: z.iso.datetime().optional(),  // the e-mail completion
+  voided: z.boolean(),
+  voidedAt: z.iso.datetime().optional(),  // present exactly when voided
+}).strict();
+```
+
+**Which rows.**
+
+- **Members (P-041):** every member with a SteamID64 except `unsubscribed`, `erasure_pending` and `erased`, each with its status. Members who signed in with Steam and never verified an e-mail are included, without an e-mail. No avatar, limited-account flag, bans, UTM tags, referral hint or marketing consent (P-042). An e-mail-only partner contact is not a member line.
+- **Partner statuses (P-043):** every partner row in every status, purged ones too. A purged partner has only `externalPartnerId`, `status` and its times. No handles, platforms, follower range, contact method or value, note or other application answer. `approvedAt` is the time of the partner's approval, recorded by its `partner.approved` audit record (`after.status_changed_at`).
+- **Referrals (P-044):** every edge whose friend is still linked and has a SteamID64, in every state, voided ones marked `voided: true`. Edges of friends who left stay. Every detached edge, whichever end was erased, is left out of both files: erasure clears `referred_id` on the edge whether the friend or the referrer was erased (`src/server/db/dsr.ts`), so it has no friend SteamID64 to export, and it is neither a referral line nor an attribution line (plan E6-02 item 11). The friend of an erased referrer keeps their own member line. The admin's void reason and name (`void_reason`, `voided_by`) stay on the site.
+
+**Contract lines.**
+
+- **Attributions (P-038):** an edge is an `attributions.jsonl` line only when it meets `confirmedReferralCredit` (confirmed, not voided, the friend a verified member), its friend is still linked (`referred_id` set) and its referrer has a `partners.jsonl` line in the same export. `attributedAt` is the edge's `created_at`. Every other edge (attributed but not confirmed, rejected, voided, a friend who left or is no longer verified, a referrer not exported) is only on the referral line; a detached edge (a referrer or friend erased) is on neither file. Every `externalPartnerId` in `attributions.jsonl` is in `partners.jsonl`.
+- **Partners (P-040):** only `active` and `paused` partners that are not purged and have a kind, a registered code, an approval time and a name. Every other status is only on the partner-status line, and its partner edges only on the referral line.
+- **Users:** one `user` line for each still-verified member (Steam sign-in and confirmed e-mail) who is the referrer, on an edge with no partner, of at least one attribution line, and who has a Steam name.
+- **`displayName` (P-039):** one function, `exportDisplayName`. It is the partner's own display name, else its linked member's Steam name; for a `user`, the member's Steam name (OQ-19). It is shortened to at most 64 UTF-16 code units without splitting a surrogate pair. With no name there is no `partners.jsonl` line, and the row's edges are only on the referral line.
+- **SteamID64 once (item 3):** a `user` line whose member is the linked member of an exported partner leaves out `steamId64`, so no SteamID64 appears twice in `partners.jsonl`. That member's edges with no partner stay under the `user` line.
+
 ## Validator
 
-`npm run export:validate -- <dir>` (`scripts/validate-export.ts`, `src/server/export/validate.ts`, E6-01) checks `partners.jsonl` against `PrelaunchPartnerLine` and `attributions.jsonl` against `PrelaunchAttributionLine`, every line, reading each file as a stream. A line is invalid when it is blank, ends with `\r\n`, is not UTF-8 (or the file starts with a byte order mark), is not JSON, or fails its schema; the last line must end with `\n`; a missing file is invalid. Each problem is printed to standard error as `invalid_input <file>:<line>: <field>: <rule>`, naming the field and rule, never the value. Exit 0: every line valid; 1: at least one invalid line; 2: usage. Other files in the directory are not checked until E6-02 adds its own lines' schemas. Fixtures: `test/fixtures/export/` (fake SteamID64s below the real account range).
+`npm run export:validate -- <dir>` (`scripts/validate-export.ts`, `src/server/export/validate.ts`, E6-01) checks `partners.jsonl` against `PrelaunchPartnerLine` and `attributions.jsonl` against `PrelaunchAttributionLine`, every line, reading each file as a stream. A line is invalid when it is blank, ends with `\r\n`, is not UTF-8 (or the file starts with a byte order mark), is not JSON, or fails its schema; the last line must end with `\n`; a missing file is invalid. Each problem is printed to standard error as `invalid_input <file>:<line>: <field>: <rule>`, naming the field and rule, never the value. Exit 0: every line valid; 1: at least one invalid line; 2: usage. `validateExportDirectory(directory, prelaunchExportFiles)` checks all five files the same way, each against its schema; the export runs it on what it wrote (E6-02). Fixtures: `test/fixtures/export/` (fake SteamID64s below the real account range).
 
 ## Mapping from this site
 
 | Field | From | Status |
 |---|---|---|
-| `externalPartnerId` | `partner.id` (UUID) | Decided |
+| `externalPartnerId` | `partner.id` (UUID); for `user`, the member's `subscriber.id` | Decided (E6-02 item 2) |
 | `kind` | partner kind; `user` for a member referrer | Decided by ADR-006; `user` rows per PL-OQ-09 (d) |
-| `displayName` | partner's public name; for `user`, per OQ-19 | Open (OQ-19) |
-| `steamId64` | partner's SteamID64 | Open (PL-OQ-17 a, PL-OQ-09 f) |
-| `referralCode` | the partner's or member's code (ADR-005 format) | Decided |
-| `approvedAt` | partner approval time; for `user`, membership verification time | Open (PL-OQ-09 c, d) |
+| `displayName` | partner's own name, else its linked member's Steam name; for `user`, the Steam profile name; at most 64 UTF-16 code units | OQ-19, answered 2026-12-27; stand-in P-039 |
+| `steamId64` | partner's linked SteamID64; for `user`, the member's, unless the member is an exported partner's linked member | PL-OQ-09 (f), E6-02 item 3 |
+| `referralCode` | the partner's registered code, or the member's own code (ADR-005 format) | Decided |
+| `approvedAt` | partner approval time (its `partner.approved` audit record); for `user`, the member's `verified_at` | Decided (E6-02 item 2) |
 | `referredSteamId64` | the referred member's SteamID64 | Decided (TD §15) |
-| `attributedAt` | first Steam sign-in with the code | Open (PL-OQ-09 b) |
-| Which rows | completed members; partner statuses; voided referrals | Open (PL-OQ-09 a, c, e) |
+| `attributedAt` | the edge's `created_at`: first Steam sign-in with the code | Stand-in P-038 (PL-OQ-09 b) |
+| Which rows | credited referrals of verified friends; `active` and `paused` partners; still-verified member referrers | Stand-ins P-038, P-040 (PL-OQ-09 a, c, e) |
 
 The gap analysis against the copied Valstara export is in [`../change-inventory.md`](../change-inventory.md) §4.
 
 ## Run
 
-Freeze, export, validate (`npm run export:validate`), hash, hand over — written by E6-03 in `docs/ops/export-runbook.md`, timing per PL-OQ-15. Files are written with mode 0600 outside the web root and never committed.
+`tsx scripts/export-prelaunch.ts --output=<new directory>` (E6-02) reads one database snapshot (`REPEATABLE READ`, read only) in pages of at most 1,000 rows (`exportBatchSize`), checks every line against its schema before writing it, writes the five files into a new directory (mode 0700, files 0600), then validates all five. It refuses an existing directory and one inside the repository (the web root and anything that could be committed). A failure removes the directory. It prints each file's line count. Two runs on the same data are byte-identical. Freeze, export, validate, hash and hand over are written by E6-03 in `docs/ops/export-runbook.md`, timing per PL-OQ-15. Files are never committed.

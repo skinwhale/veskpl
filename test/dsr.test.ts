@@ -1,3 +1,10 @@
+import {
+  createPartnerFixture,
+  insertConfirmedPartner,
+  linkVerifiedPartner,
+  testEmailApplication,
+} from './helpers/partner-review-fixture.ts';
+import { partnerShortLink } from '../src/server/partner/short-link.ts';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -6,7 +13,7 @@ import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
@@ -31,12 +38,20 @@ import {
 } from '../src/server/dsr/commands.ts';
 import { createEmailQueue } from '../src/server/email/queue.ts';
 import { createEmailService } from '../src/server/email/service.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { createBrevoContactSyncJob } from '../src/server/email/brevo-sync.ts';
 import { createBrevoProvider } from '../src/server/email/providers/brevo.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
-import { seedSteamSession } from './helpers/steam-member-fixture.ts';
+import {
+  deriveEmailToken,
+  emailTokenSecret,
+} from '../src/server/verification/token-derivation.ts';
+import {
+  seedSteamSession,
+  submitMemberEmail,
+  verifyFixtureMember,
+} from './helpers/steam-member-fixture.ts';
 import { dsrRenderers } from '../src/server/dsr/templates.ts';
 import { exportSubject } from '../src/server/dsr/export.ts';
 import { subjectExportTables } from '../src/server/db/dsr-export.ts';
@@ -187,7 +202,7 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
     payload: { token_id: status.id },
   });
   await f.owner.execute({
-    text: `INSERT INTO giveaway_entry(id,subscriber_id,method,entries,rules_version,rules_sha256) VALUES($1,$2,'base',1,'VAL-GW-LAUNCH-20260925-r1',decode($3,'hex'))`,
+    text: `INSERT INTO giveaway_entry(id,subscriber_id,method,entries,rules_version,rules_sha256) VALUES($1,$2,'base',1,'VS-GW1-20260925-r1',decode($3,'hex'))`,
     values: [randomUUID(), p.id, 'ab'.repeat(32)],
   });
   await f.owner.execute({
@@ -205,7 +220,7 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
   await assert.rejects(
     f.app.execute({
       text: `INSERT INTO giveaway_entry(id,subscriber_id,method,entries,rules_version,rules_sha256)
-      VALUES($1,$2,'base',1,'VAL-GW-LAUNCH-20260925-r1',decode($3,'hex'))`,
+      VALUES($1,$2,'base',1,'VS-GW1-20260925-r1',decode($3,'hex'))`,
       values: [randomUUID(), p.id, 'ab'.repeat(32)],
     }),
     /cannot accrue entries/,
@@ -1176,7 +1191,10 @@ test('erasing a pending Steam member leaves the verified owner and shared-addres
   await recordPartnerIntake(
     f.app,
     {
-      kind: 'recovery',
+      kind: 'application',
+      application: testEmailApplication(owner.email),
+      ipPrefixHash: Buffer.alloc(32, 1),
+      screenNoMx: false,
       email: owner.email,
       challengeTimedOut: false,
     },
@@ -1525,7 +1543,17 @@ test('pending confirmation redacts stored and stale leaderboard snapshots and re
   const entries = createGiveawayEntryRepository(f.app);
   const start = new Date('2026-09-01'),
     end = new Date('2026-11-01');
-  assert.equal((await entries.missingEntitlements(start, end, 100)).length, 1);
+  assert.equal(
+    (
+      await entries.missingEntitlements(
+        start,
+        end,
+        100,
+        getCampaignSettings().campaign.giveaway1.entries,
+      )
+    ).length,
+    1,
+  );
   const handle = createHash('sha256')
     .update(p.id)
     .digest('base64url')
@@ -1540,7 +1568,15 @@ test('pending confirmation redacts stored and stale leaderboard snapshots and re
     values: [old, e.time.now, payload],
   });
   await request(f.app, e.service, p.id);
-  assert.deepEqual(await entries.missingEntitlements(start, end, 100), []);
+  assert.deepEqual(
+    await entries.missingEntitlements(
+      start,
+      end,
+      100,
+      getCampaignSettings().campaign.giveaway1.entries,
+    ),
+    [],
+  );
   await f.app.execute({
     text: 'INSERT INTO leaderboard_snapshot(id,as_of,entries) VALUES($1,$2,$3::jsonb)',
     values: [stale, e.time.now, payload],
@@ -1662,5 +1698,210 @@ test('a failed rights-link request raises a sanitized P1 while preserving known-
       })
     )?.n,
     0,
+  );
+});
+
+async function partnerDataRequests(t: TestContext) {
+  const f = await createPartnerFixture('E4-06-partner-data-requests');
+  t.after(f.dispose);
+  const e = environment(f.app);
+  const at = new Date('2026-10-01T12:00:00.000Z');
+  const partner = await insertConfirmedPartner(
+    f,
+    'partner-contact@example.test',
+    at,
+  );
+  const linked = await linkVerifiedPartner(f, partner.id, at);
+  const session = await seedSteamSession(
+    f.app,
+    linked.steamId64,
+    e.dependencies.clock,
+  );
+  const handler = createDsrHandler(f.app, {
+    ...e.dependencies,
+    challenge: async () => 'verified',
+    erasure: e.service,
+  });
+  function post(
+    operation: 'export' | 'delete',
+    fields: Record<string, string>,
+    ip: string,
+    memberSession?: typeof session,
+  ) {
+    return handler(
+      operation,
+      new Request(`https://velskins.test/api/dsr/${operation}`, {
+        method: 'POST',
+        body: new URLSearchParams(fields),
+      }),
+      ip,
+      memberSession,
+    );
+  }
+  async function mailbox(
+    operation: 'export' | 'delete',
+    contact: { subscriberId: string; email: string },
+  ) {
+    assert.equal(
+      (
+        await post(
+          operation,
+          { email: contact.email, turnstile_token: 'ok' },
+          contact.email,
+        )
+      ).status,
+      200,
+    );
+    const issued = await f.owner.readOne<{ id: string }>({
+      text: 'SELECT id FROM verification_token WHERE subscriber_id = $1 AND purpose = $2',
+      values: [contact.subscriberId, `dsr_${operation}`],
+    });
+    assert.ok(issued);
+    return post(
+      operation,
+      { token: deriveEmailToken(issued.id, emailTokenSecret()) },
+      contact.email,
+    );
+  }
+  function member(operation: 'export' | 'delete', who = session) {
+    return post(operation, { csrf: who.csrf }, who.steamId64, who);
+  }
+  function data() {
+    return f.owner.readOne({
+      text: 'SELECT * FROM partner WHERE id = $1',
+      values: [partner.id],
+    });
+  }
+  return { f, e, at, partner, linked, session, member, mailbox, data };
+}
+
+function partnerExport(text: string) {
+  return text
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((row) => row.table === 'partner')
+    .map(({ data }) => data);
+}
+
+test('a linked Steam session exports only its own partner record', async (t) => {
+  const { f, at, partner, linked, member } = await partnerDataRequests(t);
+  const other = await insertConfirmedPartner(
+    f,
+    'another-partner@example.test',
+    at,
+  );
+  await linkVerifiedPartner(f, other.id, at);
+  const response = await member('export');
+  assert.equal(response.status, 200);
+  const rows = partnerExport(await response.text());
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.steam_id64]),
+    [[partner.id, linked.steamId64]],
+  );
+});
+
+test('a linked Steam session purges its partner fields and Steam link once and retires the code', async (t) => {
+  const { f, partner, linked, member, data } = await partnerDataRequests(t);
+  const before = await data();
+  assert.equal(before?.steam_id64, linked.steamId64);
+  assert.equal(before?.no_gambling, true);
+  assert.equal(
+    (await partnerShortLink(f.app, partner.code)).headers.get('location'),
+    '/?ref=' + partner.code,
+  );
+  assert.equal((await member('delete')).status, 200);
+  const after = await data();
+  assert.ok(after);
+  for (const field of [
+    'subscriber_id',
+    'contact_method',
+    'social_handles',
+    'no_gambling',
+    'steam_id64',
+  ]) {
+    assert.equal(after[field], null, field);
+  }
+  assert.ok(after.personal_data_purged_at);
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT active, owner_id FROM referral_code WHERE code = $1',
+      values: [partner.code],
+    }),
+    { active: false, owner_id: null },
+  );
+  assert.equal(
+    (await partnerShortLink(f.app, partner.code)).headers.get('location'),
+    '/',
+  );
+  assert.equal((await member('delete')).status, 400);
+  assert.deepEqual(await data(), after);
+});
+
+test('mailbox requests reach their confirmed subject rows and do not follow the Steam link', async (t) => {
+  const { f, e, partner, linked, mailbox, data } = await partnerDataRequests(t);
+  const original = await data();
+  const steamInbox = { email: linked.email, subscriberId: linked.id };
+  assert.deepEqual(
+    partnerExport(await (await mailbox('export', steamInbox)).text()),
+    [],
+  );
+  assert.equal((await mailbox('delete', steamInbox)).status, 200);
+  assert.deepEqual(await data(), original);
+  const application = partnerExport(
+    await (await mailbox('export', partner)).text(),
+  );
+  assert.deepEqual(
+    application.map(({ id, steam_id64 }) => [id, steam_id64]),
+    [[partner.id, null]],
+  );
+  assert.equal((await mailbox('delete', partner)).status, 200);
+  assert.deepEqual(await data(), original);
+  assert.equal(await e.service.run(), 2);
+  const after = await data();
+  assert.equal(after?.subscriber_id, null);
+  assert.equal(after?.steam_id64, linked.steamId64);
+  assert.ok(after?.personal_data_purged_at);
+  assert.deepEqual(
+    await f.owner.readOne({
+      text: 'SELECT status FROM subscriber WHERE id = $1',
+      values: [linked.id],
+    }),
+    { status: 'erased' },
+  );
+});
+
+test('an unlinked Steam session reads or changes no partner record', async (t) => {
+  const { f, e, at, member, data } = await partnerDataRequests(t);
+  const other = await submitMemberEmail(f.app, at);
+  await verifyFixtureMember(f.app, at, other.token);
+  const session = await seedSteamSession(
+    f.app,
+    other.steamId64,
+    e.dependencies.clock,
+  );
+  const before = await data();
+  assert.deepEqual(
+    partnerExport(await (await member('export', session)).text()),
+    [],
+  );
+  assert.equal((await member('delete', session)).status, 200);
+  assert.deepEqual(await data(), before);
+});
+
+test('mailbox export redacts the linked SteamID64 and the linked session still exports it', async (t) => {
+  const { partner, linked, member, mailbox } = await partnerDataRequests(t);
+  const application = await (await mailbox('export', partner)).text();
+  assert.equal(application.includes(linked.steamId64), false);
+  assert.deepEqual(
+    partnerExport(application).map(({ id, steam_id64 }) => [id, steam_id64]),
+    [[partner.id, null]],
+  );
+  assert.deepEqual(
+    partnerExport(await (await member('export')).text()).map(
+      ({ id, steam_id64 }) => [id, steam_id64],
+    ),
+    [[partner.id, linked.steamId64]],
   );
 });

@@ -47,12 +47,14 @@ const optionalKeys = [
   'DRAND_CHAIN_HASH',
   'DRAND_CHAIN_PUBLIC_KEY',
   'DRAND_RELAY_URLS',
-  'GIVEAWAY_SANCTIONED_COUNTRIES',
-  'GIVEAWAY_SUBSTITUTION_DAYS',
   'SEED_TEST_CONFIG_PATH',
   'BREVO_API_KEY',
   'BREVO_LIST_ID',
   'STEAM_WEB_API_KEY',
+  'DISCORD_PUBLIC_KEY',
+  'DISCORD_BOT_TOKEN',
+  'DISCORD_APPLICATION_ID',
+  'DISCORD_GUILD_ID',
   'RESEND_WEBHOOK_GAP_MINUTES',
   'WEEKLY_SEND_UTC',
   'PARTNER_DIGEST_CADENCE',
@@ -137,8 +139,6 @@ export function validateConfig(
     referralAttribution: referralAttribution(environment),
     waitlistLiveAt: waitlistLiveAt(environment),
     drand: drandConfiguration(environment),
-    giveawaySanctionedCountries: getGiveawaySanctionedCountries(environment),
-    giveawaySubstitutionDays: getGiveawaySubstitutionDays(environment),
     weeklySendUtc:
       environment.WEEKLY_SEND_UTC === undefined
         ? null
@@ -147,6 +147,7 @@ export function validateConfig(
     emailQuota: getEmailQuotaConfiguration(environment),
     release: getRelease(environment),
     steamWebApiKey: steamWebApiKey(environment),
+    ...getDiscordConfiguration(environment),
   };
   return Object.freeze(config);
 }
@@ -222,6 +223,58 @@ function steamWebApiKey(environment: NodeJS.ProcessEnv): string | null {
       'must be a 32-character uppercase hexadecimal Steam Web API key',
     );
   return key;
+}
+
+/**
+ * The Discord application's values (E4-08 decision 2). Each is optional and
+ * `null` while unset; the IDs stay digit strings, never numbers. None is
+ * ever logged or echoed.
+ */
+export function getDiscordConfiguration(
+  environment: NodeJS.ProcessEnv = process.env,
+): {
+  readonly discordPublicKey: string | null;
+  readonly discordBotToken: string | null;
+  readonly discordApplicationId: string | null;
+  readonly discordGuildId: string | null;
+} {
+  const value = (
+    key:
+      | 'DISCORD_PUBLIC_KEY'
+      | 'DISCORD_BOT_TOKEN'
+      | 'DISCORD_APPLICATION_ID'
+      | 'DISCORD_GUILD_ID',
+    pattern: RegExp,
+    shape: string,
+  ): string | null => {
+    const raw = optionalValue(environment, key);
+    if (raw === undefined) return null;
+    if (!pattern.test(raw)) return invalid(key, shape);
+    return raw;
+  };
+  const snowflake = /^[0-9]{1,20}$/u;
+  return {
+    discordPublicKey: value(
+      'DISCORD_PUBLIC_KEY',
+      /^[0-9a-fA-F]{64}$/u,
+      'must be the 64 hexadecimal characters of the application public key',
+    ),
+    discordBotToken: value(
+      'DISCORD_BOT_TOKEN',
+      /^[!-~]{1,512}$/u,
+      'must be printable ASCII with no spaces',
+    ),
+    discordApplicationId: value(
+      'DISCORD_APPLICATION_ID',
+      snowflake,
+      'must be a string of 1 to 20 digits',
+    ),
+    discordGuildId: value(
+      'DISCORD_GUILD_ID',
+      snowflake,
+      'must be a string of 1 to 20 digits',
+    ),
+  };
 }
 
 let cachedConfig: AppConfig | undefined;
@@ -399,19 +452,26 @@ export function getIpVelocityConfiguration(
   return ipVelocity(environment);
 }
 
-export const giveawayPublishedStart = new Date('2026-10-01T00:00:00.000Z');
-
-/** Production must record the actual launch time before opening the draw. */
+/**
+ * The Giveaway 1 entry-period start (E4-09 item 16): the later of
+ * `WAITLIST_LIVE_AT` and the current rules version's `entriesFrom`, and
+ * `null` while either is missing. The placeholder rules version has no
+ * `entriesFrom`, so while it is current entries have no start.
+ */
 export function getGiveawayEntryPeriodStart(
   environment: NodeJS.ProcessEnv = process.env,
+  rules: { readonly entriesFrom?: string | null } = {},
 ): Date | null {
   const liveAt = waitlistLiveAt(environment);
-  if (liveAt === null) {
-    return nodeEnvironment(environment) === 'production'
+  const entriesFrom =
+    rules.entriesFrom === undefined || rules.entriesFrom === null
       ? null
-      : giveawayPublishedStart;
+      : new Date(rules.entriesFrom);
+  if (liveAt === null || entriesFrom === null) return null;
+  if (Number.isNaN(entriesFrom.getTime())) {
+    throw new RangeError('The rules version entriesFrom is not a timestamp.');
   }
-  return liveAt > giveawayPublishedStart ? liveAt : giveawayPublishedStart;
+  return liveAt > entriesFrom ? liveAt : entriesFrom;
 }
 
 // The commit SHA of the running image, set by Compose from the deploy's
@@ -929,8 +989,6 @@ export interface AppConfig {
   readonly waitlistLiveAt: Date | null;
   readonly release: string | null;
   readonly drand: DrandConfiguration | null;
-  readonly giveawaySanctionedCountries: readonly string[];
-  readonly giveawaySubstitutionDays: number;
   readonly weeklySendUtc: {
     readonly isoWeekday: number;
     readonly hour: number;
@@ -940,6 +998,14 @@ export interface AppConfig {
   readonly emailQuota: EmailQuotaConfiguration;
   /** `STEAM_WEB_API_KEY`; absent, every Steam profile check fails (E4-03). */
   readonly steamWebApiKey: string | null;
+  /** `DISCORD_PUBLIC_KEY`; unset, the interactions endpoint answers 503 (E4-08). */
+  readonly discordPublicKey: string | null;
+  /** `DISCORD_BOT_TOKEN`; unset, the draw check answers unknown (E4-08). */
+  readonly discordBotToken: string | null;
+  /** `DISCORD_APPLICATION_ID`; read only by the command registration script. */
+  readonly discordApplicationId: string | null;
+  /** `DISCORD_GUILD_ID`; unset, no code is issued and the draw check answers unknown. */
+  readonly discordGuildId: string | null;
 }
 
 export interface ProviderQuotaConfiguration {
@@ -1022,31 +1088,6 @@ export function getPartnerDigestConfiguration(
     hour: Number(match[1]),
     minute: Number(match[2]),
   });
-}
-
-export function getGiveawaySubstitutionDays(
-  environment: NodeJS.ProcessEnv = process.env,
-): number {
-  return positiveInteger(environment, 'GIVEAWAY_SUBSTITUTION_DAYS', 14);
-}
-
-/** ISO 3166-1 alpha-2 codes, configured by the founder; an empty list is valid. */
-export function getGiveawaySanctionedCountries(
-  environment: NodeJS.ProcessEnv = process.env,
-): readonly string[] {
-  const raw = environment.GIVEAWAY_SANCTIONED_COUNTRIES;
-  if (raw === undefined || raw.trim() === '') return Object.freeze([]);
-  const countries = raw.split(',').map((value) => value.trim());
-  if (
-    countries.some((value) => !/^[A-Z]{2}$/u.test(value)) ||
-    new Set(countries).size !== countries.length
-  ) {
-    return invalid(
-      'GIVEAWAY_SANCTIONED_COUNTRIES',
-      'must be distinct uppercase two-letter country codes separated by commas',
-    );
-  }
-  return Object.freeze(countries);
 }
 
 export interface DrandConfiguration {

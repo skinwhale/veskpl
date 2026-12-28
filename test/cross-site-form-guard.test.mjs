@@ -125,7 +125,8 @@ test('behind Caddy, a foreign Origin gets 403 for the canonical Host', async () 
 
 // G8-1-B1 and B2: under no-referrer a native form sends a literal null Origin.
 // The guard lets that through only as a same-origin top-level document
-// navigation, and only to the three no-referrer native forms.
+// navigation, and only to the no-referrer native forms. E4-09 item 20: the
+// award page is a read-only status page and has no form.
 const nullOriginNavigation = {
   Origin: 'null',
   'Sec-Fetch-Site': 'same-origin',
@@ -133,7 +134,7 @@ const nullOriginNavigation = {
   'Sec-Fetch-Dest': 'document',
 };
 
-for (const path of ['/partners/apply', '/dsr', '/giveaway/award']) {
+for (const path of ['/partners/apply', '/dsr']) {
   test(`a null-Origin post to ${path} gets 403 unless it is a same-origin document navigation`, async () => {
     for (const headers of [
       { Origin: 'null' },

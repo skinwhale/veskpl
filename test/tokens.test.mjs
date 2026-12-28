@@ -249,7 +249,6 @@ const motionTokens = {
   '--arrow-shift-card': '0.1875rem',
   '--error-rise': '0.25rem',
   '--spinner-opacity': '0.8',
-  '--duration-spin': '800ms',
   // E11.5-11l: the hero star's entrance turns from -45deg and scales from 0.6.
   '--star-turn': '-45deg',
   '--star-scale': '0.6',
@@ -1281,10 +1280,10 @@ test('select, links and landing decorations use their assigned colour roles', as
       'var(--focus-width) solid var(--crimson-rose-400)',
     ],
     [
-      'components/landing/close-section.astro',
-      '.close__note :global(.icon)',
-      'color',
-      'var(--ash-300)',
+      'components/landing/closing.astro',
+      '.close .close__panel',
+      'border-inline',
+      'var(--space-0-5) solid var(--crimson-600)',
     ],
   ];
   const actual = await Promise.all(

@@ -319,7 +319,7 @@ const partnerCommands: Readonly<Record<string, AdminCommand>> = {
         return [
           String(row.id),
           String(row.status),
-          String(row.partner_type),
+          String(row.partner_type ?? '-'),
           String(row.code ?? row.requested_code ?? '-'),
           String(row.full_name ?? '-'),
           String(row.email ?? '-'),
@@ -348,10 +348,15 @@ const partnerCommands: Readonly<Record<string, AdminCommand>> = {
     describe(body) {
       const partner = record(body.partner);
       const referrals = record(body.referrals);
-      const lines = Object.entries(partner).map(
-        ([key, value]) =>
-          `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`,
-      );
+      const lines = Object.entries(partner).map(([key, value]) => {
+        if (key === 'social_handles' && value != null) {
+          const handles = Object.entries(record(value))
+            .map(([platform, handle]) => `${platform}: ${String(handle)}`)
+            .join(', ');
+          return `${key}: ${handles}`;
+        }
+        return `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`;
+      });
       lines.push(
         `referrals: ${String(referrals.confirmed)} confirmed, ${String(
           referrals.pending,
@@ -382,14 +387,18 @@ const partnerCommands: Readonly<Record<string, AdminCommand>> = {
     },
   },
   'partners approve': {
-    usage: 'partners approve <partner-id> [--code <CODE>]',
+    usage:
+      'partners approve <partner-id> --type <creator|community|vendor> --code <CODE>',
     build(args) {
-      const { positional, values } = readOptions(args, ['--code']);
-      const code = values['--code'];
+      const { positional, values } = readOptions(args, ['--type', '--code']);
+      const { '--code': code, '--type': type } = values;
+      if (code === undefined || type === undefined) {
+        throw usageError('Approval requires a partner type and code.');
+      }
       return {
         method: 'POST',
         path: `/api/admin/partners/${onePartnerId(positional)}/approve`,
-        body: code === undefined ? {} : { code },
+        body: { code, type },
       };
     },
     describe: describeTransition,
@@ -437,7 +446,7 @@ const partnerCommands: Readonly<Record<string, AdminCommand>> = {
   'partners terminate': partnerStatusCommand('terminate'),
   'partners reactivate': partnerStatusCommand('reactivate'),
   'partners set-type': {
-    usage: 'partners set-type <partner-id> <standard|creator>',
+    usage: 'partners set-type <partner-id> <creator|community|vendor>',
     build(args) {
       const { positional } = readOptions(args, []);
       if (positional.length !== 2 || positional[1] === undefined) {

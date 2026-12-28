@@ -9,6 +9,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { testPool } from './helpers/pg-pool.ts';
 
+import { giveawaySocialCopy } from '../src/copy/giveaway.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import {
   STEAM_API_KEY_WARNING,
@@ -442,8 +443,23 @@ test(
         sessions.bravo.csrf,
       ])
         assert.ok(!alpha.includes(other), other);
-      // The link is a selectable field with no copy button or script.
-      assert.doesNotMatch(alpha, /data-copy-referral|navigator\.clipboard/u);
+      // E5-08 named rewrite (founder-authorised 2026-12-28): the CopyLink
+      // island wraps the read-only, labelled, selectable field, which stays
+      // its fallback without JavaScript.
+      const copyLink =
+        /<velskins-copy-link\b[^>]*>([\s\S]*?)<\/velskins-copy-link>/u.exec(
+          alpha,
+        )?.[1];
+      assert.ok(copyLink, 'the CopyLink island renders on /me');
+      assert.match(copyLink, /<label\b[^>]*for="me-referral-link"/u);
+      const field = /<input\b[^>]*id="me-referral-link"[^>]*>/u.exec(
+        copyLink,
+      )?.[0];
+      assert.ok(field, 'the island wraps the referral field');
+      assert.match(field, /\sreadonly\b/u);
+      assert.doesNotMatch(field, /\sdisabled\b/u);
+      assert.match(field, /value="[^"]*ref=ALPHA2345678"/u);
+      assert.match(copyLink, /data-copy-link-action[^>]*\shidden\b/u);
       assert.match(alpha, /href="\/me\?leave=confirm"/u);
       assert.match(alpha, /href="\/dsr\?operation=export"/u);
       assert.match(alpha, /href="\/dsr\?operation=delete"/u);
@@ -763,6 +779,32 @@ test(
       },
     );
 
+    // E5-08: CopyLink renders on /me only where the link renders.
+    await t.test(
+      'referral.enabled off: /me shows no referral link and no CopyLink island',
+      async () => {
+        await owner.query(
+          "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('referral.enabled', false, 'e5-08-test') ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled",
+        );
+        await delay(flagCacheTtlMilliseconds + 250);
+        const bravo = (await page('/me', sessions.bravo)).body;
+        assert.equal(stateOf(bravo), 'verified');
+        assert.match(bravo, /data-me-completed-referrals[^>]*>\s*2\s*</u);
+        // The island's stylesheet may ship with the page's CSS; its markup
+        // and its script do not.
+        assert.doesNotMatch(
+          bravo,
+          /<velskins-copy-link\b|data-copy-link|me-referral-link|BRAVX2345678/u,
+        );
+        for (const [, attributes, content] of bravo.matchAll(
+          /<script\b([^>]*)>([\s\S]*?)<\/script>/gu,
+        )) {
+          assert.doesNotMatch(attributes, /CopyLink\.astro/u);
+          assert.ok(!content.includes('velskins-copy-link'));
+        }
+      },
+    );
+
     await t.test(
       'member.dashboard off: unavailable, no member data, and both writes answer unavailable and write nothing',
       async () => {
@@ -861,6 +903,232 @@ test(
         assert.deepEqual(await subscriberRow(ids.bravo), before.row);
         assert.deepEqual(await allAudit(), before.audit);
         assert.deepEqual(await buckets(), before.buckets);
+      },
+    );
+  },
+);
+
+test(
+  'E4-08 /me: the X and Discord entry actions for an eligible member, greyed out for a limited one, and none with the flag off',
+  { timeout: 300_000 },
+  async (t) => {
+    const app = await startRenderedSiteServer({
+      label: 'E4-08 member page',
+      flags: {
+        'member.dashboard': true,
+        'giveaway.open': true,
+        'giveaway.social_entries': true,
+      },
+      // The shipped rules are the placeholder, which opens no entry period:
+      // a sample version and its derived start (E4-09 item 26 rule (e)).
+      sampleRules: true,
+    });
+    const owner = testPool({ connectionString: app.ownerDatabaseUrl });
+    const database = createPool(app.databaseUrl);
+    t.after(async () => {
+      await database.close();
+      await owner.end();
+      await app.dispose();
+    });
+    const members = {
+      eligible: { id: randomUUID(), steamId64: '76561198000514101' },
+      limited: { id: randomUUID(), steamId64: '76561198000514102' },
+    };
+    for (const [key, member] of Object.entries(members))
+      await owner.query(
+        `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain,
+          verified_at, steam_limited)
+        VALUES ($1, $2, 'verified', $3, $3, 'example.test', $4, $5)`,
+        [
+          member.id,
+          member.steamId64,
+          `${key}-social@example.test`,
+          new Date('2026-12-20T10:00:00Z'),
+          key === 'limited',
+        ],
+      );
+    const sessions = {
+      eligible: await seedSteamSession(database, members.eligible.steamId64),
+      limited: await seedSteamSession(database, members.limited.steamId64),
+    };
+    const origin = `http://127.0.0.1:${app.port}`;
+    const page = async (path, session) =>
+      (
+        await globalThis.fetch(origin + path, {
+          redirect: 'manual',
+          headers: { Cookie: session.cookie },
+        })
+      ).text();
+    const post = (fields, session) =>
+      globalThis.fetch(origin + '/api/me/giveaway', {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          Origin: origin,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Cookie: session.cookie,
+          ...html,
+        },
+        body: new globalThis.URLSearchParams(fields),
+      });
+    const actionOf = (body, entry) =>
+      new RegExp(
+        `<button\\b[^>]*data-me-social-action="${entry}"[^>]*>`,
+        'u',
+      ).exec(body)?.[0];
+    const entryRows = async (id) =>
+      (
+        await owner.query(
+          'SELECT method FROM giveaway_entry WHERE subscriber_id = $1 ORDER BY method',
+          [id],
+        )
+      ).rows.map((row) => row.method);
+
+    await t.test(
+      'an eligible member sees both actions and their dialogs',
+      async () => {
+        const body = await page('/me', sessions.eligible);
+        assert.match(body, /data-me-social="eligible"/u);
+        assert.ok(body.includes(giveawaySocialCopy.section.heading));
+        for (const entry of ['x', 'discord']) {
+          const action = actionOf(body, entry);
+          assert.ok(action, entry);
+          assert.doesNotMatch(action, /\sdisabled\b/u);
+          assert.match(
+            action,
+            new RegExp(`commandfor="me-social-${entry}-dialog"`, 'u'),
+          );
+          assert.match(action, /command="show-modal"/u);
+          assert.match(
+            action,
+            new RegExp(`popovertarget="me-social-${entry}-dialog"`, 'u'),
+          );
+          const dialog = new RegExp(
+            `<dialog\\b[^>]*id="me-social-${entry}-dialog"[^>]*>([\\s\\S]*?)</dialog>`,
+            'u',
+          ).exec(body)?.[0];
+          assert.ok(dialog, `${entry} dialog`);
+          assert.match(dialog, /\spopover\b/u);
+          assert.match(
+            dialog,
+            /<form[^>]*action="\/api\/me\/giveaway"[^>]*method="post"/u,
+          );
+          assert.ok(dialog.includes(`value="${sessions.eligible.csrf}"`));
+          assert.match(
+            dialog,
+            new RegExp(`name="entry" value="${entry}"`, 'u'),
+          );
+        }
+        assert.ok(body.includes(giveawaySocialCopy.x.action));
+        assert.ok(body.includes(giveawaySocialCopy.discord.action));
+        // No island and no third-party script: the dialogs run without one.
+        assert.doesNotMatch(body, /discord\.com|x\.com|twitter\.com/u);
+      },
+    );
+
+    await t.test(
+      'a limited member sees both actions greyed out and no dialog',
+      async () => {
+        const body = await page('/me', sessions.limited);
+        assert.match(body, /data-me-social="limited"/u);
+        assert.ok(body.includes(memberStatusCopy.steam.heading));
+        for (const entry of ['x', 'discord']) {
+          const action = actionOf(body, entry);
+          assert.ok(action, entry);
+          assert.match(action, /\sdisabled\b/u);
+          assert.doesNotMatch(action, /commandfor|popovertarget/u);
+        }
+        assert.doesNotMatch(body, /<dialog\b[^>]*id="me-social-/u);
+        // The server refuses the limited member by every route.
+        const refused = await post(
+          {
+            csrf: sessions.limited.csrf,
+            entry: 'x',
+            link: 'https://x.com/someone/status/1',
+          },
+          sessions.limited,
+        );
+        assert.equal(refused.status, 303);
+        assert.equal(
+          refused.headers.get('Location'),
+          '/me?giveaway=not-eligible',
+        );
+        assert.deepEqual(await entryRows(members.limited.id), []);
+        const notice = await page(
+          '/me?giveaway=not-eligible',
+          sessions.limited,
+        );
+        assert.ok(notice.includes(giveawaySocialCopy.results.notEligible));
+      },
+    );
+
+    await t.test(
+      'a granted X entry comes back to /me and the action shows Complete',
+      async () => {
+        const granted = await post(
+          {
+            csrf: sessions.eligible.csrf,
+            entry: 'x',
+            link: 'https://x.com/someone/status/1876543210?s=46',
+          },
+          sessions.eligible,
+        );
+        assert.equal(granted.status, 303);
+        assert.equal(granted.headers.get('Location'), '/me?giveaway=x-granted');
+        assert.deepEqual(await entryRows(members.eligible.id), ['x_share']);
+        const body = await page('/me?giveaway=x-granted', sessions.eligible);
+        assert.ok(body.includes(giveawaySocialCopy.results.xGranted));
+        assert.equal(actionOf(body, 'x'), undefined);
+        assert.match(
+          body,
+          /data-me-social-entry="x"[\s\S]*?data-me-social-done/u,
+        );
+        assert.doesNotMatch(body, /<dialog\b[^>]*id="me-social-x-dialog"/u);
+        assert.ok(actionOf(body, 'discord'));
+        // Every other value is ignored.
+        const bogus = await page('/me?giveaway=granted', sessions.eligible);
+        for (const message of Object.values(giveawaySocialCopy.results))
+          assert.ok(!bogus.includes(message), message);
+      },
+    );
+
+    await t.test(
+      'with the flag off, /me renders as it did before E4-08',
+      async () => {
+        await owner.query(
+          "UPDATE campaign_flag SET enabled = false WHERE key = 'giveaway.social_entries'",
+        );
+        await delay(flagCacheTtlMilliseconds + 250);
+        for (const session of [sessions.eligible, sessions.limited]) {
+          const body = await page('/me?giveaway=x-granted', session);
+          assert.equal(
+            /data-me-state="([a-z-]+)"/u.exec(body)?.[1],
+            'verified',
+          );
+          assert.doesNotMatch(
+            body,
+            /data-me-social|me-social-|<dialog\b[^>]*id="me-social/u,
+          );
+          for (const text of [
+            giveawaySocialCopy.section.heading,
+            giveawaySocialCopy.x.action,
+            giveawaySocialCopy.discord.action,
+            giveawaySocialCopy.results.xGranted,
+          ])
+            assert.ok(!body.includes(text), text);
+        }
+        const paused = await post(
+          {
+            csrf: sessions.eligible.csrf,
+            entry: 'discord',
+            code: 'ABCDE-FGHJK',
+          },
+          sessions.eligible,
+        );
+        assert.equal(
+          paused.headers.get('Location'),
+          '/me?giveaway=unavailable',
+        );
       },
     );
   },

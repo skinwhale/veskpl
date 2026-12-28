@@ -10,7 +10,7 @@ import {
   senderAddress,
 } from '../email/template-layout.ts';
 
-import { dashboardRecoveryPath } from './config.ts';
+import { dashboardPath } from './config.ts';
 import {
   partnerDigestFlagsOn,
   partnerDigestPeriodRange,
@@ -24,8 +24,8 @@ import {
 // consent check: the digest flags, an active and unpurged partner, a verified
 // member record and the partner's optional-email choice, read again for every
 // send. The email service checks suppression first. The mail holds counts
-// only and names no one; it issues no dashboard link, because that would
-// cancel the partner's current one, and links the replacement request.
+// only and names no one; it links the partner dashboard, which opens with
+// Steam sign-in.
 
 export interface PartnerDigestData {
   readonly confirmedInPeriod: number;
@@ -176,7 +176,7 @@ export function partnerDigestRenderer(
           links: [
             {
               label: copy.action,
-              url: new URL(dashboardRecoveryPath, origin).toString(),
+              url: new URL(dashboardPath, origin).toString(),
             },
             { label: emailCopy.status, url: status.toString() },
           ],

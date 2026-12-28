@@ -119,6 +119,8 @@ test('the required audit action registry is complete', () => {
     'partner.terminated',
     'partner.reactivated',
     'partner.type_changed',
+    'partner.signup_link_issued',
+    'partner.code_changed',
     'partner.note_replaced',
     'partner.exported',
     'partner.optional_email_withdrawn',
@@ -128,6 +130,9 @@ test('the required audit action registry is complete', () => {
     'giveaway.opted_in',
     'subscriber.looked_up',
     'email.launch_announcement_queued',
+    'giveaway.activity_check_completed',
+    'giveaway.entry_kept',
+    'giveaway.entry_excluded',
   ]);
 });
 

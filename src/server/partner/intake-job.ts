@@ -4,10 +4,8 @@ import { getIpVelocityConfiguration } from '../config.ts';
 import { createFraudFlagRepository } from '../db/fraud-flag.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { createFraudService } from '../fraud/service.ts';
-import { emailTokenSecret } from '../verification/token-derivation.ts';
 
 import { createPartnerApplicationProcessor } from './application.ts';
-import { createPartnerRecoveryProcessor } from './dashboard-recovery.ts';
 import { createPartnerIntakeJob } from './intake.ts';
 
 export function partnerIntakeJob(
@@ -20,7 +18,6 @@ export function partnerIntakeJob(
   return createPartnerIntakeJob(pool, {
     clock,
     reportFailure,
-    recovery: createPartnerRecoveryProcessor(pool, clock, emailTokenSecret()),
     application: createPartnerApplicationProcessor(pool, {
       clock,
       raiseFraudFlag: (subscriberId, kind, detail, connection) =>

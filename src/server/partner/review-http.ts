@@ -1,7 +1,10 @@
+import { z } from 'zod';
+
 import { adminCopy } from '../../copy/admin.ts';
 import { DatabaseUnavailableError } from '../db/errors.ts';
 
 import {
+  partnerIdInput,
   PartnerReviewInputError,
   PartnerReviewRefusedError,
   type PartnerCommandResult,
@@ -18,6 +21,7 @@ import {
 
 export type PartnerCommand =
   | 'approve'
+  | 'code'
   | 'reject'
   | 'contract-sent'
   | 'contract-signed'
@@ -32,7 +36,8 @@ const commandKeys: Record<
   PartnerCommand,
   { readonly required: readonly string[]; readonly optional: readonly string[] }
 > = {
-  approve: { required: [], optional: ['code'] },
+  approve: { required: ['type', 'code'], optional: [] },
+  code: { required: ['code'], optional: [] },
   reject: { required: [], optional: ['template'] },
   'contract-sent': { required: [], optional: [] },
   'contract-signed': { required: ['date', 'version'], optional: ['reference'] },
@@ -139,6 +144,13 @@ function presentShow(result: PartnerShowResult): Record<string, unknown> {
       email: partner.email,
       full_name: partner.full_name,
       country_of_residence: partner.country_of_residence,
+      social_handles: partner.social_handles,
+      promotion_platforms: partner.promotion_platforms,
+      follower_range: partner.follower_range,
+      contact_method: partner.contact_method,
+      contact_value: partner.contact_value,
+      application_note: partner.application_note,
+      no_gambling: partner.no_gambling,
       partner_type: partner.partner_type,
       channels: partner.channels,
       handles: partner.handles,
@@ -250,6 +262,9 @@ export function createPartnerCommandHandler(
     if (id === undefined) {
       return errorResponse('invalid_input', adminCopy.partnerNotFound);
     }
+    if (command === 'code' && !partnerIdInput.safeParse(id).success) {
+      return failure(new PartnerReviewInputError('partnerId'));
+    }
     let parsed: unknown;
     try {
       parsed = await request.json();
@@ -264,14 +279,12 @@ export function createPartnerCommandHandler(
     try {
       let result: PartnerCommandResult;
       switch (command) {
-        case 'approve': {
-          const code = body.code;
-          if (code !== undefined && typeof code !== 'string') {
-            return errorResponse('invalid_input', adminCopy.partnerBodyInvalid);
-          }
-          result = await service.approve(id, code ?? null, actor);
+        case 'approve':
+          result = await service.approve(id, body.code, body.type, actor);
           break;
-        }
+        case 'code':
+          result = await service.changeCode(id, body.code, actor);
+          break;
         case 'reject': {
           // The flag takes no value: present means true (D-052 Q2).
           const template = body.template;
@@ -312,6 +325,41 @@ export function createPartnerCommandHandler(
           break;
       }
       return jsonResponse(200, presentCommand(result));
+    } catch (error) {
+      return failure(error);
+    }
+  };
+}
+
+export function createPartnerSignupLinkHandler(
+  issue: (input: {
+    partnerId: string;
+    actor: string;
+  }) => Promise<string | null>,
+) {
+  return async ({
+    actor,
+    id,
+    request,
+  }: {
+    actor: string;
+    id: string | undefined;
+    request: Request;
+  }) => {
+    if (id === undefined)
+      return errorResponse('invalid_input', adminCopy.partnerNotFound);
+    if (request.body !== null) {
+      const parsed = z
+        .strictObject({})
+        .safeParse(await request.json().catch(() => null));
+      if (!parsed.success)
+        return errorResponse('invalid_input', adminCopy.partnerBodyInvalid);
+    }
+    try {
+      const url = await issue({ partnerId: id, actor });
+      return url === null
+        ? errorResponse('invalid_input', adminCopy.partnerSignupLinkUnavailable)
+        : jsonResponse(200, { signup_url: url });
     } catch (error) {
       return failure(error);
     }

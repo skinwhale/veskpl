@@ -107,6 +107,7 @@ E2-08 retired the storefront checklist, route disposition, stylesheet transfer a
 E2-03 retired the storefront access-window and referral coupon-ladder checks with their fixtures (CI-035 and CI-027).
 E2-07 retired the translation checks, reviewed translation fixtures and English source-header records (CI-121).
 E3-04 retired the English never-use fixture in favour of reconciling the policy against the live copy rules (CI-215).
+E4-09 retired the copied giveaway rules, cutover-version and prize-limit fixtures with the Valstara revisions they copied (CI-046, D-255 item 30).
 
 The test inputs below record copied behaviour from `7b80e2a`. The named owner removes each fixture when it changes or removes that behaviour. E10-05 requires the fixture directory to be empty or absent.
 
@@ -117,12 +118,11 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
 | `docs/api/README.md` signup error codes | `signup.test.ts` | Live closed-code table for E4-02's session-authenticated e-mail step |
 | `docs/data/model.md` DSR export inventory | `dsr.test.ts` | `subject-export-inventory.txt` |
-| `docs/prerequisites/p4-rules-page-draft.md`, `docs/ops/launch-cutover.md` rules revisions and `docs/architecture/adr/026-global-giveaway-hong-kong-law.md` prize limits | `giveaway-rules.test.ts`, `e11-07-port-checklist.test.ts`, `e11-04-claims-audit.test.mjs` | `giveaway-approved-rules.txt`, `giveaway-cutover-versions.txt`, `giveaway-prize-limits.txt`, E4-07 (copies of the rules content and claims it replaces) |
 | `docs/data/model.md` subscriber fields and privacy inventory | `legal-pages.test.mjs` | `privacy-model-inventory.txt`, E5-16 (CI-112, removal of the copied privacy text) |
 | `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | [`docs/api/README.md`](../api/README.md#admin-csv), E8-01 (CI-096) |
 | `docs/design/redesign-2026-11/` snapshot | `redesign-snapshot.test.mjs` | Named test rewrite. D-010 and CI-222 retire the snapshot checksum test. The shipping-source guard remains. |
 | `docs/ops/runbook.md` production flag command | `production-image-entry-closure.test.mjs` | [Production flag command line](../../infra/ENV.md#production-flag-command-line), E1-02 item 5. E10-06 also adds the new runbook to the test's inputs. |
-| `docs/features/README.md` copied flag defaults | `flags.test.ts` | Named test rewrite. The [transitional code registry](../features/code-registry.md) holds the eighteen defaults until code matches the target (E1-02 item 6). |
+| `docs/features/README.md` copied flag defaults | `flags.test.ts` | Named test rewrite. `flags.test.ts` reads [`docs/features/README.md`](../features/README.md) directly, since E4-08 deleted the transitional code registry once the code matched the target (E1-02 item 6). |
 | `docs/architecture/adr/030-founder-legal-review-risk-acceptance.md` | `security-gates.mjs`, `privacy-allowlist.json`, `security-gates.test.mjs` | [Founder-approved Turnstile disclosure](../legal/compliance.md#cloudflare-turnstile-processor-disclosure), E1-01 item 8 as amended. |
 
 Replacement fixture paths in this table are relative to `test/fixtures/legacy/`.

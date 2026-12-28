@@ -37,7 +37,7 @@ const retroactiveEdges = `
   FROM referral_edge e
   JOIN subscriber friend ON friend.id = e.referred_id
   JOIN subscriber s ON s.id = e.referrer_id
-  JOIN partner p ON p.subscriber_id = s.id
+  JOIN partner p ON p.steam_id64 = s.steam_id64
   ${partnerCode}
   WHERE ${eligiblePartner} AND c.active
     AND e.partner_id IS NULL AND ${confirmedReferralCredit('e', 'friend')}
@@ -57,11 +57,12 @@ export function createPartnerAttributionRepository(db: DatabaseConnection) {
           SELECT c.owner_kind, s.id AS referrer_id
           FROM referral_code c
           LEFT JOIN partner p ON c.owner_kind = 'partner' AND c.owner_id = p.id
-          JOIN subscriber s ON s.id = CASE WHEN c.owner_kind = 'member'
-            THEN c.owner_id ELSE p.subscriber_id END
+          JOIN subscriber s ON (c.owner_kind = 'member' AND s.id = c.owner_id)
+            OR s.steam_id64 = p.steam_id64
           WHERE c.code = $1 AND c.active AND (
-            c.owner_kind = 'member' OR p.status = 'active'
-          ) AND s.status NOT IN ('erasure_pending', 'erased')
+            (c.owner_kind = 'member' AND s.status NOT IN ('erasure_pending', 'erased'))
+            OR (c.owner_kind = 'partner' AND ${eligiblePartner})
+          )
         `,
         values: [code],
       });
@@ -71,9 +72,9 @@ export function createPartnerAttributionRepository(db: DatabaseConnection) {
       return db.readOne<LivePartner>({
         text: `
           SELECT p.id, p.partner_type
-          FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
           ${partnerCode}
-          WHERE p.subscriber_id = $1 AND ${eligiblePartner}
+          WHERE s.id = $1 AND ${eligiblePartner}
             AND c.active AND ($2::text IS NULL OR c.code = $2)
         `,
         values: [referrerId, code],
@@ -84,7 +85,7 @@ export function createPartnerAttributionRepository(db: DatabaseConnection) {
       return db.readOne<{ code: string }>({
         text: `
           SELECT c.code
-          FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
           ${partnerCode}
           WHERE c.code = $1 AND c.active AND ${eligiblePartner}
         `,
@@ -96,8 +97,8 @@ export function createPartnerAttributionRepository(db: DatabaseConnection) {
       return db.list<PartnerWork>(
         {
           text: `
-          SELECT p.id AS partner_id, p.subscriber_id AS referrer_id
-          FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          SELECT p.id AS partner_id, s.id AS referrer_id
+          FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
           ${partnerCode}
           WHERE ${eligiblePartner} AND NOT c.active
           ORDER BY p.id

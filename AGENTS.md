@@ -37,7 +37,7 @@ This repository builds the **Velskins pre-launch site** on `velskins.com`. It wi
 6. **Every giveaway entry stamps the rules version and rules hash in force when it accrues.** Entry never depends on marketing consent. Entries need a non-limited Steam account and a verified e-mail (BG §7.4).
 7. **A draw is not published until it reproduces** from its recorded seed and snapshot hash.
 8. **A full IP address is never stored, logged or returned** — truncate, then hash with the server-side pepper.
-9. **No analytics event property carries personal data.** No public response carries another person's data, except the public name a member chose to show on the leaderboard (OQ-19).
+9. **No analytics event property carries personal data.** No public response carries another person's data, except the public name on the leaderboard: the member's Steam profile name, or the anonymous handle while none is stored or shown (OQ-19).
 10. **The audit log is append-only**, by database permission.
 11. **Every sweep, export and bulk operation caps its batch size.**
 12. **Every state that waits on a person has a defined expiry and a defined fallback.**

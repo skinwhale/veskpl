@@ -1,7 +1,12 @@
-import { isVerifiedMember } from './verified-member.ts';
 import type { DatabaseConnection } from './pool.ts';
 
 export const awardBatchLimit = 100;
+
+export type WinnerCheckKind = 'identity' | 'trade';
+export type WinnerCheckOutcome = 'passed' | 'failed';
+/** Why a drawn winner was replaced by a new draw (E4-09 items 12 and 14). */
+export type ReplacementReason =
+  'identity' | 'x_entry' | 'discord_entry' | 'trade' | 'deadline' | 'erasure';
 
 export interface PublishedAwardDraw {
   readonly id: string;
@@ -25,14 +30,18 @@ export interface AwardRow {
   readonly selection_position: string;
   readonly entry_id: string;
   readonly subscriber_id: string;
+  /** `exhausted`: the winner was replaced; a new draw draws the prize. */
   readonly state: 'notified' | 'confirmed' | 'delivered' | 'exhausted';
   readonly notified_at: Date;
   readonly response_deadline_at: Date;
-  readonly country_of_residence: string | null;
-  readonly substitution_state: 'none' | 'offered' | 'replacement' | 'cash';
-  readonly substitution_offered_at: Date | null;
-  readonly substitution_deadline_at: Date | null;
-  readonly substitution_offer: unknown;
+  readonly hold_until: Date | null;
+}
+
+export interface WinnerCheckRow {
+  readonly check_kind: WinnerCheckKind;
+  readonly outcome: WinnerCheckOutcome;
+  readonly checked_by: string;
+  readonly checked_at: Date;
 }
 
 export function createGiveawayAwardRepository(db: DatabaseConnection) {
@@ -40,12 +49,20 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
     async lockFlow(): Promise<void> {
       await db.readOne({ text: 'SELECT pg_advisory_xact_lock(705, 6)' });
     },
-    publishedDraw(): Promise<PublishedAwardDraw | null> {
-      return db.readOne<PublishedAwardDraw>({
-        text: `SELECT id::text, entry_snapshot_hash, prize_count,
-                      rules_version, published_at
-               FROM giveaway_draw WHERE state = 'published'`,
-      });
+    /** Published draws with a winner who has no award yet, oldest first. */
+    drawsAwaitingAwards(): Promise<readonly PublishedAwardDraw[]> {
+      return db.list<PublishedAwardDraw>(
+        {
+          text: `SELECT d.id::text, d.entry_snapshot_hash, d.prize_count,
+                        d.rules_version, d.published_at
+                 FROM giveaway_draw d
+                 WHERE d.state = 'published' AND (
+                   SELECT count(*) FROM giveaway_award a WHERE a.draw_id = d.id
+                 ) < d.prize_count
+                 ORDER BY d.published_at, d.id`,
+        },
+        awardBatchLimit,
+      );
     },
     winnerPage(drawId: string, after: string | null) {
       return db.list<AwardSelection>(
@@ -88,18 +105,6 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
         awardBatchLimit,
       );
     },
-    async replacedCandidate(
-      awardId: string,
-      subscriberId: string,
-    ): Promise<boolean> {
-      const row = await db.readOne<{ found: boolean }>({
-        text: `SELECT true AS found FROM giveaway_award_candidate
-               WHERE award_id = $1 AND subscriber_id = $2
-                 AND outcome = 'replaced'`,
-        values: [awardId, subscriberId],
-      });
-      return row !== null;
-    },
     insertAward(input: {
       id: string;
       drawId: string;
@@ -108,13 +113,14 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
       selection: AwardSelection;
       notifiedAt: Date;
       deadlineAt: Date;
+      holdUntil: Date;
     }): Promise<number> {
       return db.execute({
         text: `INSERT INTO giveaway_award
                  (id, draw_id, prize_slot, entry_snapshot_hash,
                   selection_position, entry_id, subscriber_id,
-                  notified_at, response_deadline_at)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                  notified_at, response_deadline_at, hold_until)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                ON CONFLICT (draw_id, prize_slot) DO NOTHING`,
         values: [
           input.id,
@@ -126,6 +132,7 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
           input.selection.subscriber_id,
           input.notifiedAt,
           input.deadlineAt,
+          input.holdUntil,
         ],
       });
     },
@@ -146,141 +153,80 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
         ],
       });
     },
-    nextReserve(drawId: string): Promise<AwardSelection | null> {
-      return db.readOne<AwardSelection>({
-        text: `SELECT s.position::text, s.entry_id::text,
-                      s.subscriber_id::text
-               FROM giveaway_draw_selection s
-               JOIN subscriber person ON person.id = s.subscriber_id
-               WHERE s.draw_id = $1 AND s.is_winner = false
-                 AND ${isVerifiedMember('person')}
-                 AND NOT EXISTS (
-                   SELECT 1 FROM giveaway_award_candidate c
-                   WHERE c.draw_id = s.draw_id
-                     AND c.selection_position = s.position)
-               ORDER BY s.position`,
-        values: [drawId],
-      });
-    },
-    markCandidate(input: {
+    confirmCandidate(input: {
       drawId: string;
       position: string;
-      outcome: 'confirmed' | 'replaced';
-      reason: 'sanctions' | 'skill' | 'deadline' | 'erasure' | null;
       at: Date;
     }): Promise<number> {
       return db.execute({
         text: `UPDATE giveaway_award_candidate
-               SET outcome = $3, reason = $4, checked_at = $5
+               SET outcome = 'confirmed', checked_at = $3
                WHERE draw_id = $1 AND selection_position = $2
                  AND outcome = 'awaiting'`,
+        values: [input.drawId, input.position, input.at],
+      });
+    },
+    replaceCandidate(input: {
+      drawId: string;
+      position: string;
+      reason: ReplacementReason;
+      actor: string;
+      at: Date;
+    }): Promise<number> {
+      return db.execute({
+        text: `UPDATE giveaway_award_candidate
+               SET outcome = 'replaced', reason = $3, replaced_by = $4,
+                   checked_at = $5
+               WHERE draw_id = $1 AND selection_position = $2
+                 AND outcome IN ('awaiting', 'confirmed')`,
         values: [
           input.drawId,
           input.position,
-          input.outcome,
           input.reason,
+          input.actor,
           input.at,
-        ],
-      });
-    },
-    replace(input: {
-      awardId: string;
-      selection: AwardSelection;
-      at: Date;
-      deadlineAt: Date;
-    }): Promise<number> {
-      return db.execute({
-        text: `UPDATE giveaway_award SET
-                 selection_position = $2, entry_id = $3,
-                 subscriber_id = $4, state = 'notified',
-                 notified_at = $5, response_deadline_at = $6,
-                 country_of_residence = NULL,
-                 sanctions_passed = NULL, skill_passed = NULL,
-                 substitution_state = 'none',
-                 substitution_offered_at = NULL,
-                 substitution_deadline_at = NULL,
-                 substitution_offer = NULL,
-                 substitution = NULL, publicity_permission = false,
-                 updated_at = $5
-               WHERE id = $1`,
-        values: [
-          input.awardId,
-          input.selection.position,
-          input.selection.entry_id,
-          input.selection.subscriber_id,
-          input.at,
-          input.deadlineAt,
         ],
       });
     },
     exhaust(id: string, at: Date): Promise<number> {
       return db.execute({
-        text: `UPDATE giveaway_award SET state = 'exhausted',
-                 updated_at = $2 WHERE id = $1`,
+        text: `UPDATE giveaway_award SET state = 'exhausted', updated_at = $2
+               WHERE id = $1 AND state IN ('notified', 'confirmed')`,
         values: [id, at],
       });
     },
-    saveChecks(input: {
-      awardId: string;
-      country: string;
-      skillPassed: boolean | null;
-      publicity: boolean;
-      at: Date;
-    }): Promise<number> {
+    confirm(id: string, at: Date): Promise<number> {
       return db.execute({
-        text: `UPDATE giveaway_award SET state = 'confirmed',
-                 country_of_residence = $2,
-                 sanctions_passed = true, skill_passed = $3,
-                 publicity_permission = $4, updated_at = $5
-               WHERE id = $1`,
-        values: [
-          input.awardId,
-          input.country,
-          input.skillPassed,
-          input.publicity,
-          input.at,
-        ],
+        text: `UPDATE giveaway_award SET state = 'confirmed', updated_at = $2
+               WHERE id = $1 AND state = 'notified'`,
+        values: [id, at],
       });
     },
-    offerSubstitution(input: {
-      awardId: string;
-      at: Date;
-      deadlineAt: Date;
-      offer: unknown;
-    }): Promise<number> {
-      return db.execute({
-        text: `UPDATE giveaway_award
-               SET substitution_state = 'offered',
-                   substitution_offered_at = $2,
-                   substitution_deadline_at = $3,
-                   substitution_offer = $4::jsonb,
-                   updated_at = $2
-               WHERE id = $1 AND state = 'confirmed'
-                 AND substitution_state = 'none'`,
-        values: [
-          input.awardId,
-          input.at,
-          input.deadlineAt,
-          JSON.stringify(input.offer),
-        ],
+    check(awardId: string, kind: WinnerCheckKind) {
+      return db.readOne<WinnerCheckRow>({
+        text: `SELECT check_kind, outcome, checked_by, checked_at
+               FROM giveaway_winner_check
+               WHERE award_id = $1 AND check_kind = $2`,
+        values: [awardId, kind],
       });
     },
-    saveSubstitution(input: {
+    insertCheck(input: {
       awardId: string;
-      state: 'replacement' | 'cash';
-      detail: unknown;
+      kind: WinnerCheckKind;
+      outcome: WinnerCheckOutcome;
+      actor: string;
       at: Date;
     }): Promise<number> {
       return db.execute({
-        text: `UPDATE giveaway_award
-               SET substitution_state = $2,
-                   substitution = $3::jsonb, updated_at = $4
-               WHERE id = $1 AND state = 'confirmed'
-                 AND substitution_state = 'offered'`,
+        text: `INSERT INTO giveaway_winner_check
+                 (award_id, check_kind, outcome, checked_by, checked_at)
+               VALUES ($1, $2, $3, $4, $5)
+               ON CONFLICT (award_id, check_kind) DO NOTHING`,
         values: [
           input.awardId,
-          input.state,
-          JSON.stringify(input.detail),
+          input.kind,
+          input.outcome,
+          input.actor,
           input.at,
         ],
       });
@@ -291,19 +237,6 @@ export function createGiveawayAwardRepository(db: DatabaseConnection) {
           text: `SELECT id::text FROM giveaway_award
                WHERE state = 'notified' AND response_deadline_at <= $1
                ORDER BY response_deadline_at, id`,
-          values: [now],
-        },
-        awardBatchLimit,
-      );
-    },
-    substitutionOverduePage(now: Date) {
-      return db.list<{ id: string }>(
-        {
-          text: `SELECT id::text FROM giveaway_award
-               WHERE state = 'confirmed'
-                 AND substitution_state = 'offered'
-                 AND substitution_deadline_at <= $1
-               ORDER BY substitution_deadline_at, id`,
           values: [now],
         },
         awardBatchLimit,

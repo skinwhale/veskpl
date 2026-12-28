@@ -27,10 +27,15 @@ import { renderLanding } from './helpers/landing-render.mjs';
 
 const secret = 'landing-rendered-page-referral-secret';
 const at = new Date('2026-11-14T09:00:00.000Z');
-// The code defaults with referral switched on: its code default is off
-// (E4-05), and these cases exercise the referral field.
+// The code defaults with referral and the leaderboard switched on: their code
+// defaults are off (E4-05, E4-12), and these cases exercise the referral
+// field and the leaderboard kill switch.
+const switchedOn: readonly Flag['key'][] = [
+  'referral.enabled',
+  'leaderboard.public',
+];
 const defaults: readonly Flag[] = campaignFlagKeys.map((key) => ({
-  enabled: key === 'referral.enabled' ? true : campaignFlagRegistry[key],
+  enabled: switchedOn.includes(key) ? true : campaignFlagRegistry[key],
   key,
 }));
 const referralOn: readonly Flag[] = [
@@ -184,13 +189,14 @@ test('a cached and an uncached render are identical apart from the signed field'
   assert.ok(first && second, 'both referral landings carry the field');
   // Every Steam form on the landing carries the same field, in a fresh render
   // and in a cached one: the header's two (the bar and the menu, E5-01 item 3),
-  // the hero's (E5-02 founder decision 2) and the join block's two, the one
-  // after the hero and the closing one.
+  // the hero's (E5-02 founder decision 2), the join block's two, the one
+  // after the hero and the closing one, and the referral card's signed-out
+  // Steam form (E5-08, named rewrite D-247).
   for (const { body } of [referred, referredAgain]) {
     const fields = [...body.matchAll(new RegExp(fieldPattern, 'gu'))].map(
       ([, field]) => field,
     );
-    assert.equal(fields.length, 5);
+    assert.equal(fields.length, 6);
     assert.equal(new Set(fields).size, 1);
   }
   const verifier = createReferralCaptureService(secret);

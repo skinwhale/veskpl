@@ -1,13 +1,17 @@
 ---
 import Container from '../components/container.astro';
 import ComparisonSection from '../components/landing/comparison.astro';
-import CloseSection from '../components/landing/close-section.astro';
+import Closing from '../components/landing/closing.astro';
 import FaqSection from '../components/landing/faq-section.astro';
 import Hero from '../components/landing/hero.astro';
 import TrustStrip from '../components/landing/trust-strip.astro';
 import TradersSection from '../components/landing/traders.astro';
-import StepsSection from '../components/landing/steps-section.astro';
+import HowJoining from '../components/landing/how-joining.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
+import PartnersSection from '../components/landing/partners.astro';
+import ReferralsSection from '../components/landing/referrals.astro';
+import CompetitionSection from '../components/landing/competition.astro';
+import TradingSection from '../components/landing/trading.astro';
 import { landingCopy } from '../copy/landing.ts';
 import JoinBlock from '../islands/JoinBlock.astro';
 import { joinCopy } from '../copy/join.ts';
@@ -29,13 +33,7 @@ import {
 import { getConfig } from '../server/config.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { campaignFlagRegistry } from '../server/flags/registry.ts';
-import { landingGiveaway } from '../server/giveaway/landing-presentation.ts';
-import { currentRules } from '../server/giveaway/rules-catalog.ts';
-import {
-  landingFaq,
-  landingHeroNote,
-  landingLaunchLine,
-} from '../server/referral/landing-presentation.ts';
+import { landingFaq } from '../server/referral/landing-presentation.ts';
 import {
   createReferralCaptureService,
   referralPrefill,
@@ -51,9 +49,7 @@ const signupEnabled = enabled('signup.enabled');
 const referralEnabled = enabled('referral.enabled');
 const giveawayEnabled = enabled('giveaway.open');
 const leaderboardEnabled = enabled('leaderboard.public');
-const rules = giveawayEnabled ? currentRules() : null;
-const heroNote = landingHeroNote();
-const giveaway = rules && landingGiveaway(rules, referralEnabled);
+const partnersEnabled = enabled('partners.enabled');
 const faqItems = landingFaq();
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
@@ -104,10 +100,20 @@ const prefill =
   state === 'signed-out' && signupEnabled && referralEnabled
     ? referralPrefill(Astro.url.searchParams.get('ref'))
     : undefined;
-const ownReferralCode =
+const referralRepository =
   state === 'verified' && referralEnabled && member !== null
-    ? await createReferralRepository(getSessionDatabase()).findCode(member.id)
+    ? createReferralRepository(getSessionDatabase())
     : null;
+const ownReferralCode =
+  referralRepository === null || member === null
+    ? null
+    : await referralRepository.findCode(member.id);
+// E5-08: the referral card's count of completed referrals, the member's own,
+// read only for a verified member while referral.enabled is on.
+const completedReferrals =
+  referralRepository === null || member === null
+    ? null
+    : await referralRepository.countConfirmedEdges(member.id);
 const joinProps = {
   state,
   signedReferralCapture,
@@ -128,6 +134,16 @@ const keep = await getComparisonEngine().atPrice();
 // header's and the hero's carry it (E5-01, founder decisions 2026-12-25
 // items 3 and 9; E5-02 founder decision 2).
 const referralField = state === 'signed-out' ? signedReferralCapture : null;
+// E5-08: the referral section's props, the member's own code and count
+// shown only to that member (the ticket's Security line).
+const referralsProps = {
+  state,
+  referralEnabled,
+  steamSignIn: enabled('auth.steam'),
+  referralField,
+  referralCode: ownReferralCode,
+  completedReferrals,
+} as const;
 const freshLanding =
   Astro.url.searchParams.has('join') || hasComparisonQuery(Astro.url);
 if (!sessionBearing && !freshLanding) {
@@ -167,45 +183,61 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 
     {
       /*
-        The join block after the hero (E5-02 founder decision 1): the hero's
-        "Join the waitlist", the header's Join and every other #join link
-        land here. E5-04 moves it, with its anchor, into How joining works.
-      */
-    }
-    <div id="join" class="landing-join">
-      <Container class="landing-join__container">
-        <JoinBlock {...joinProps} {...error === undefined ? {} : { error }} />
-      </Container>
-    </div>
-
-    {
-      /*
-        The trust strip follows the hero (design spec §4.3, mock-up 02). It
-        sits after the join block while that block holds its place after the
-        hero (E5-02 founder decision 1). E5-04 moves the block.
+        The trust strip follows the hero directly (design spec §4.3, mock-up
+        02).
       */
     }
     <TrustStrip />
 
-    <StepsSection {referralEnabled} />
+    {
+      /*
+        How joining works holds the landing page's main join block, with the
+        #join anchor the hero's "Join the waitlist", the header's Join and
+        every other #join link land on (E5-02 founder decision 1, E5-04
+        founder decision 1). The block alone carries every view of joining.
+      */
+    }
+    <HowJoining {giveawayEnabled} {referralEnabled}>
+      <div id="join" class="landing-join">
+        <Container class="landing-join__container">
+          <JoinBlock {...joinProps} {...error === undefined ? {} : { error }} />
+        </Container>
+      </div>
+    </HowJoining>
 
     <TradersSection />
 
     <ComparisonSection />
 
-    <GiveawaySection {giveaway} {referralEnabled} {leaderboardEnabled} />
+    <GiveawaySection {referralEnabled} {leaderboardEnabled} />
+
+    {
+      /*
+        The referral program and Giveaway 2 (design spec §4.8, E5-08): always
+        on the page; its referral-link card only while referral.enabled is on.
+      */
+    }
+    <ReferralsSection {...referralsProps} />
+
+    {
+      /*
+        The referral competition (design spec §4.9, E5-09): always on the
+        page; its leaderboard table only while leaderboard.public is on.
+      */
+    }
+    <CompetitionSection {leaderboardEnabled} />
+
+    {partnersEnabled && <PartnersSection />}
+
+    <TradingSection />
 
     <FaqSection items={faqItems} />
 
     {
       !emailStepPaused && (
-        <CloseSection
-          heading={landingCopy.final.headingWithoutOffers}
-          launch={landingLaunchLine()}
-          note={heroNote}
-        >
+        <Closing>
           <JoinBlock variant="close" {...joinProps} />
-        </CloseSection>
+        </Closing>
       )
     }
   </div>
@@ -237,18 +269,17 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
     line-height: var(--leading-3);
   }
   /*
-    The join block's place after the hero (E5-02 founder decisions 1 and 6):
-    nothing above the block, and design spec §3.3's section rhythm as its top
-    padding (48px below 768px, 64px from 768px, 96px from `lg`; 640px is not
-    a registered media-query breakpoint, `scripts/ci/literal-values.mjs`). The block is at
-    most 560px wide and centred. The div is the block's stacking context at
-    the dock's layer, so the sticky bar of the island paints above the later
-    sections.
+    The join block's place in How joining works (E5-04 founder decision 1):
+    below the step cards, centred and at most 560px wide, with design spec
+    §3.3's 48px above it below 768px. The div is the
+    block's stacking context at the dock's layer, so the sticky bar of the
+    island paints above the later sections. The container inside it is the
+    block's design container; it adds no gutter of its own, since the
+    section's container already holds the page margin.
   */
   .landing-join {
-    --container-max: var(--redesign-container-max);
-    --gutter: var(--space-3);
-    --gutter-wide: var(--space-3);
+    --gutter: var(--space-0);
+    --gutter-wide: var(--space-0);
 
     position: relative;
     z-index: var(--layer-dock);
@@ -322,15 +353,10 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
   }
   @media (min-width: 48rem) {
     .landing-join {
-      padding-block-start: var(--space-8);
+      padding-block-start: var(--space-6);
     }
     :global(.landing-paused) {
       padding: var(--space-4);
-    }
-  }
-  @media (min-width: 64rem) {
-    .landing-join {
-      padding-block-start: calc(var(--space-6) * 2);
     }
   }
 </style>

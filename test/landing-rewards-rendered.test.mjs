@@ -1,18 +1,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import {
-  cp,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test, { after, before } from 'node:test';
@@ -38,7 +27,6 @@ const browserContainer = `velskins-landing-rewards-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const themes = ['light', 'dark'];
-const rulesPath = 'src/content/giveaway-rules/VAL-GW-LAUNCH-20261126-r1.md';
 // E11.9 design rule 2 and E11.9-10 define the live Rewards geometry.
 const geometry = {
   maximumWidth: 1280,
@@ -53,32 +41,37 @@ const referralOff = { key: 'referral.enabled', enabled: false };
 // Referral's code default is off (E4-05); the referral variants seed it on.
 const referralOn = { key: 'referral.enabled', enabled: true };
 const leaderboardOff = { key: 'leaderboard.public', enabled: false };
+// The leaderboard's code default is off (E4-12); the variants that show its
+// link seed it on.
+const leaderboardOn = { key: 'leaderboard.public', enabled: true };
 
-// Keep the original Switches.dc.html scenarios through the real route. F
-// renders a changed published rules revision.
+// Keep the original Switches.dc.html scenarios through the real route. E4-09
+// item 28: the giveaway card is deleted (E5-07 builds the Giveaway 1
+// section), so no variant renders a reward row, and F, which rendered a
+// changed published rules revision for the card, leaves with it.
 const variants = {
   A: {
     referral: true,
-    flags: [giveawayOn, referralOn],
-    rows: ['giveaway'],
+    flags: [giveawayOn, referralOn, leaderboardOn],
+    rows: [],
     leaderboard: true,
   },
   B: {
     referral: true,
-    flags: [referralOn],
+    flags: [referralOn, leaderboardOn],
     rows: [],
     leaderboard: true,
   },
   C: {
     referral: false,
-    flags: [giveawayOn, referralOff],
-    rows: ['giveaway'],
+    flags: [giveawayOn, referralOff, leaderboardOn],
+    rows: [],
     leaderboard: true,
   },
   D: {
     referral: true,
     flags: [giveawayOn, leaderboardOff, referralOn],
-    rows: ['giveaway'],
+    rows: [],
     leaderboard: false,
   },
   E: {
@@ -87,15 +80,9 @@ const variants = {
     rows: [],
     leaderboard: false,
   },
-  F: {
-    referral: true,
-    flags: [giveawayOn, referralOn],
-    rows: ['giveaway'],
-    leaderboard: true,
-  },
   G: {
     referral: false,
-    flags: [referralOff],
+    flags: [referralOff, leaderboardOn],
     rows: [],
     leaderboard: true,
   },
@@ -105,66 +92,7 @@ let app;
 let browser;
 let browserOrigin;
 let browserServer;
-let changedRoot;
 const pages = {};
-
-function replaceOnce(source, from, to) {
-  assert.equal(source.split(from).length, 2, `exactly one "${from}"`);
-  return source.replace(from, to);
-}
-
-// Build a copy with a changed published giveaway rules revision.
-async function buildChangedFixture(rulesArticle) {
-  const root = await mkdtemp(join(tmpdir(), 'velskins-rewards-'));
-  for (const path of ['src', 'public', 'config']) {
-    await cp(join(projectRoot, path), join(root, path), { recursive: true });
-  }
-  for (const path of ['astro.config.mjs', 'package.json', 'tsconfig.json']) {
-    await cp(join(projectRoot, path), join(root, path));
-  }
-  await symlink(join(projectRoot, 'node_modules'), join(root, 'node_modules'));
-
-  const drawLead = 'The draw uses eligible entries.\n';
-  const revisedArticle = replaceOnce(
-    rulesArticle,
-    '<p>Winners are drawn on',
-    `<p>${drawLead}Winners are drawn on`,
-  )
-    .replace('5 prizes', '4 prizes')
-    .replace('€300', '€350')
-    .replace('€1,500', '€1,400')
-    .replace('1 September 2027', '2 September 2027');
-  assert.notEqual(revisedArticle, rulesArticle);
-  const revisedHash = createHash('sha256')
-    .update(revisedArticle, 'utf8')
-    .digest('hex');
-  let rules = await readFile(join(root, rulesPath), 'utf8');
-  rules = replaceOnce(rules, 'prizeCount: 5', 'prizeCount: 4');
-  rules = replaceOnce(
-    rules,
-    'prizeApproxRetailValueEur: 300',
-    'prizeApproxRetailValueEur: 350',
-  );
-  rules = replaceOnce(
-    rules,
-    '\nWinners are drawn on',
-    `\n${drawLead}Winners are drawn on`,
-  );
-  rules = rules
-    .replace('5 prizes', '4 prizes')
-    .replace('€300', '€350')
-    .replace('€1,500', '€1,400')
-    .replace('1 September 2027', '2 September 2027')
-    .replace(/sha256: '[a-f0-9]{64}'/u, `sha256: '${revisedHash}'`);
-  await writeFile(join(root, rulesPath), rules);
-
-  await execFileAsync(join(projectRoot, 'node_modules/.bin/astro'), ['build'], {
-    cwd: root,
-    env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
-    timeout: 180_000,
-  });
-  return root;
-}
 
 async function startBrowserServer() {
   await removeOrphanedContainers();
@@ -217,33 +145,26 @@ before(async () => {
   await ensureAppBuild();
   // Each variant is rendered by a server reading real campaign_flag rows.
   for (const [name, variant] of Object.entries(variants)) {
-    if (name === 'F') continue;
     if (name === 'A') {
       const [landing, rulesPage] = await renderLanding({
         flags: variant.flags,
         paths: ['/', '/giveaway/rules'],
       });
       pages.A = { html: landing.body };
-      pages.rulesArticle =
+      const rulesArticle =
         /<article\b[^>]*data-rules-version="[^"]+"[^>]*data-rules-sha256="[a-f0-9]{64}"[^>]*>([\s\S]*?)<\/article>/u.exec(
           rulesPage.body,
         )?.[1];
-      assert.ok(pages.rulesArticle, 'the current rules article renders');
+      assert.ok(rulesArticle, 'the current rules article renders');
       continue;
     }
     pages[name] = {
       html: (await renderLanding({ flags: variant.flags })).body,
     };
   }
-  changedRoot = await buildChangedFixture(pages.rulesArticle);
-  pages.F = {
-    html: (await renderLanding({ flags: variants.F.flags, root: changedRoot }))
-      .body,
-    assets: join(changedRoot, 'dist/client'),
-  };
 
   // The browser loads each variant's HTML at this app's origin, so its
-  // stylesheets come from the same build (F's from its own dist).
+  // stylesheets come from the same build.
   app = await startAppServer({
     label: 'Landing rewards test',
     env: () => ({
@@ -276,20 +197,9 @@ after(async () => {
     await exited;
   }
   await app?.stop();
-  if (changedRoot !== undefined)
-    await rm(changedRoot, { recursive: true, force: true });
 });
 
-const contentTypes = {
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.svg': 'image/svg+xml',
-  '.webp': 'image/webp',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-};
-
-// Serve each SSR variant with its own build's same-origin assets.
+// Serve each SSR variant with the build's same-origin assets.
 async function openVariant(
   name,
   {
@@ -300,7 +210,7 @@ async function openVariant(
     javaScriptEnabled = true,
   },
 ) {
-  const { html, assets } = pages[name];
+  const { html } = pages[name];
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme,
@@ -319,14 +229,6 @@ async function openVariant(
       });
     if (route.request().method() !== 'GET')
       return route.fulfill({ status: 204 });
-    if (assets !== undefined && url.pathname.startsWith('/_astro/')) {
-      const body = await readFile(join(assets, url.pathname));
-      return route.fulfill({
-        body,
-        contentType:
-          contentTypes[extname(url.pathname)] ?? 'application/octet-stream',
-      });
-    }
     const response = await globalThis.fetch(
       `http://127.0.0.1:${app.port}${url.pathname}${url.search}`,
     );
@@ -395,77 +297,20 @@ test('all flag variants show their ordered rows and leaderboard link, and no sup
   }
 });
 
-test('visible giveaway variants present the active entry policy and the common disclosures', async () => {
-  const withReferrals =
-    '1 entry when you verify, 1 more for each friend who verifies.';
-  for (const [name, entry] of [
-    ['A', withReferrals],
-    ['C', '1 entry when you verify.'],
-    ['F', withReferrals],
-  ]) {
+// E4-09 item 28: the card's entry line, disclosures, rules link, prize line,
+// tiles and draw date leave with the card.
+test('visible giveaway variants render no giveaway card', async () => {
+  const giveawayVariants = Object.entries(variants).filter(([, variant]) =>
+    variant.flags.includes(giveawayOn),
+  );
+  assert.deepEqual(
+    giveawayVariants.map(([name]) => name),
+    ['A', 'C', 'D'],
+  );
+  for (const [name] of giveawayVariants) {
     const { context, page } = await openVariant(name, { width: 390 });
     try {
-      const row = page.locator('[data-reward-row="giveaway"]');
-      assert.equal(
-        await row.locator('[data-giveaway-entry]').innerText(),
-        entry,
-      );
-      // E2-05: no age or opt-in condition is stated.
-      assert.equal(
-        await row
-          .locator(
-            '[data-giveaway-own-entry-condition], [data-giveaway-referral-entry]',
-          )
-          .count(),
-        0,
-      );
-      assert.equal(
-        await row.getByText('No purchase necessary · 18 and over').isVisible(),
-        true,
-      );
-      const link = row.getByRole('link', { name: 'Read the giveaway rules' });
-      assert.equal(await link.getAttribute('href'), '/giveaway/rules');
-      assert.equal(await link.isVisible(), true);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-test('the visible pictures reflect the initial and changed rules fixtures', async () => {
-  for (const [name, expected] of [
-    [
-      'A',
-      {
-        prizes: 5,
-        value: 300,
-        day: 1,
-      },
-    ],
-    [
-      'F',
-      {
-        prizes: 4,
-        value: 350,
-        day: 2,
-      },
-    ],
-  ]) {
-    const { context, page } = await openVariant(name, { width: 1440 });
-    try {
-      const giveaway = page.locator('[data-reward-row="giveaway"]');
-      assert.equal(
-        await giveaway.getByRole('heading').innerText(),
-        `${expected.prizes} bundles worth about €${expected.value} each`,
-      );
-      assert.equal(
-        await giveaway.locator('[data-prize-tile] svg').count(),
-        expected.prizes,
-      );
-      assert.equal(
-        await giveaway.locator('[data-draw-date]').innerText(),
-        `Draw on ${expected.day} September 2027`,
-      );
+      assert.equal(await page.locator('[data-giveaway-card]').count(), 0);
     } finally {
       await context.close();
     }
@@ -565,7 +410,9 @@ test('rows fill the design grid without holes and stack at every narrow width, i
   }
 });
 
-test('every Rewards picture stays visible before and after scrolling with either motion preference or JavaScript disabled', async () => {
+// E4-09 item 28: the one Rewards picture was the giveaway card's prize
+// tiles, which leave with the card.
+test('the Rewards section renders no picture and runs no animation before and after scrolling with either motion preference or JavaScript disabled', async () => {
   for (const options of [{ motion: true }, {}, { javaScriptEnabled: false }]) {
     for (const width of [1440, 390]) {
       const { context, page } = await openVariant('A', { width, ...options });
@@ -574,14 +421,7 @@ test('every Rewards picture stays visible before and after scrolling with either
         const pictures = region.locator('.rewards__picture, .rewards__ways');
         for (const scrolled of [false, true]) {
           if (scrolled) await region.scrollIntoViewIfNeeded();
-          assert.deepEqual(
-            await pictures.evaluateAll((elements) =>
-              elements.map(
-                (element) => globalThis.getComputedStyle(element).opacity,
-              ),
-            ),
-            ['1'],
-          );
+          assert.equal(await pictures.count(), 0);
           assert.equal(
             await region.evaluate(
               (element) => element.getAnimations({ subtree: true }).length,

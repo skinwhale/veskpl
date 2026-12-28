@@ -6,7 +6,7 @@
 
 **Decision.** Partner kinds `creator`, `community`, `vendor`. Regular members who refer are exported as kind `user` (PL-OQ-09 d). No student ambassadors, campuses, flyers, partner kit, discounts or tiers. Commission is stated from `partners.commissionBps`; nothing is paid by this site.
 
-**Consequences.** E2-04 converts existing `student_ambassador` rows to `standard` and retains `standard` and `creator` in the database and application until E4-06 implements the target kinds.
+**Consequences.** E2-04 converts existing `student_ambassador` rows to `standard` and retains `standard` and `creator` in the database and application until E4-06. Migration 0091 refuses while any partner remains `standard` (FOUNDER-INPUT P-030). The application has no kind until the founder approves it.
 
 **Sources.** BP §8.4, §8.5 · BG §5.1, §8 · main spec §1, §2.1.
 **Open parts.** None. PL-OQ-17 was answered on 2026-12-20: no Steam sign-in to apply; the founder sets the kind and the code at approval; a per-partner sign-up link links the partner's Steam account.

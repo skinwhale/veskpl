@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import test from 'node:test';
@@ -42,6 +43,15 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+
+// E4-09 item 22 (b): every published rules version's route, read from the
+// content directory.
+const rulesVersionRoutes = readdirSync(
+  new URL('../src/content/giveaway-rules/', import.meta.url),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => `/giveaway/rules/${name.slice(0, -3)}`)
+  .sort();
 
 const executeFile = promisify(execFile);
 const databaseUrl =
@@ -145,8 +155,9 @@ async function fixture() {
       await pool.close();
     }
     // E5-14: member.dashboard defaults to off; this fixture's /me has it on.
+    // E4-12: so does leaderboard.public; this fixture's board has it on.
     await database.query(
-      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',true,'e11-5-08-test')",
+      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',true,'e11-5-08-test'), ('leaderboard.public',true,'e11-5-08-test')",
     );
     const session = await seedMemberSession(appUrl.toString());
     return {
@@ -380,16 +391,16 @@ test('the member page and the leaderboard render every state from their sources,
       '/terms',
       '/privacy',
       '/giveaway/rules',
-      '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
-      '/giveaway/rules/VAL-GW-LAUNCH-20261001-r1',
-      '/giveaway/rules/VAL-GW-LAUNCH-20261009-r1',
-      '/giveaway/rules/VAL-GW-LAUNCH-20261126-r1',
+      ...rulesVersionRoutes,
       '/unsubscribe',
       '/dsr',
       '/giveaway/award',
+      // E4-09 item 18 (P-049): the draw proof page.
+      '/giveaway/draw',
       '/partners',
       '/partners/apply',
       '/partners/dashboard',
+      '/partners/signup',
       '/404',
       '/500',
     ]);
@@ -512,10 +523,12 @@ test('the member page and the leaderboard render every state from their sources,
             row.querySelector('.leaderboard-count').textContent,
           ]),
         ),
+      // E5-09 named rewrite (founder-authorised 2026-12-28): the §4.9
+      // table, the rank and count cells showing only their figure.
       snapshot.entries.map((entry) => [
-        leaderboardCopy.rank(entry.rank),
+        String(entry.rank),
         leaderboardCopy.handle(entry.display_handle),
-        leaderboardCopy.confirmedReferrals(entry.confirmed_referrals),
+        String(entry.confirmed_referrals),
       ]),
     );
     for (const selector of [
@@ -527,8 +540,8 @@ test('the member page and the leaderboard render every state from their sources,
       assert.equal(figure.numeric, 'tabular-nums', selector);
     }
     const meta = await board.locator('[data-leaderboard-meta]').textContent();
-    assert.match(meta, new RegExp(leaderboardCopy.snapshotAsOf, 'u'));
-    assert.match(meta, /Snapshot age: \d+ (?:seconds?|minutes?)\./u);
+    // E5-09 named rewrite (founder-authorised 2026-12-28): "Updated {time}".
+    assert.match(meta, /Updated /u);
     assert.deepEqual(
       (
         await board.locator('[data-leaderboard-counts] li').allTextContents()

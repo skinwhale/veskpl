@@ -190,14 +190,12 @@ test('the measurement sees the keys behind each service’s configuration getter
     'TURNSTILE_SITE_KEY',
     'IP_VELOCITY_THRESHOLD',
     'REFERRAL_ATTRIBUTION_DROP_PERCENT',
-    'GIVEAWAY_SANCTIONED_COUNTRIES',
     'RESEND_TIER',
     'BREVO_DAILY_CAP',
   ])
     assert.ok(app.includes(key), `the app read set lacks ${key}`);
   for (const key of [
     'REFERRAL_ATTRIBUTION_BASELINE_DAYS',
-    'GIVEAWAY_SUBSTITUTION_DAYS',
     'RESEND_DAILY_CAP',
     'BREVO_TIER',
     'SEED_TEST_CONFIG_PATH',

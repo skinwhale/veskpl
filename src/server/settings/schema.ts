@@ -3,6 +3,9 @@ import { z } from 'zod';
 const text = z.string().trim().min(1);
 const integer = z.int().nonnegative();
 const positiveInteger = z.int().positive();
+// A Giveaway 1 entry row is one unit (migration 0026), so a kind's value
+// only switches it on (1) or off (0) (E4-07 item 4).
+const entryUnit = z.int().min(0).max(1);
 const bps = integer.max(10_000);
 const minor = z
   .string()
@@ -40,6 +43,8 @@ const prizes = z
       valueMinor: minor.nullish(),
       imagePath: itemPath.nullish(),
       kind: z.enum(['item', 'balance']),
+      // PL-OQ-08: 1st place is ranked, 2nd to 10th are drawn.
+      award: z.enum(['ranked', 'drawn']),
     }),
   )
   .superRefine((rows, context) => {
@@ -109,37 +114,39 @@ export const campaignSettingsSchema = z.strictObject({
       imagePath: itemPath.nullable(),
       drawAt: datetime.nullable(),
       entries: z.strictObject({
-        join: integer,
-        referralPerFriend: integer,
+        join: entryUnit,
+        referralPerFriend: entryUnit,
         referralMax: integer,
         xShare: integer,
         discordJoin: integer,
         cap: positiveInteger,
       }),
       prizeHoldDays: positiveInteger,
+      // FOUNDER-INPUT P-050: the days a drawn winner has before the deadline
+      // sweep replaces them; empty until the founder sets it (E4-09 item 20).
+      winnerResponseDays: positiveInteger.nullable(),
     }),
-    giveaway2: z.strictObject({
-      prizeName: text.nullable(),
-      prizeValueMinor: minor.nullable(),
-      currency: currency.nullable(),
-      entryUnitMinor: minor.nullable(),
-      imagePath: itemPath.nullable(),
-    }),
+    // Giveaway 2 is the competition's draw (PL-OQ-08): its settings are
+    // the competition's, and campaign.giveaway2 is gone (E4-12).
     competition: z.strictObject({
       topN: positiveInteger,
       poolMinor: minor.nullable(),
       currency: currency.nullable(),
+      // Net fee revenue per entry in the 2nd-to-10th place draw.
+      entryUnitMinor: minor.nullable(),
       prizes,
       prizeHoldDays: positiveInteger,
     }),
   }),
   leaderboard: z.strictObject({
-    publicRows: positiveInteger,
+    // leaderboard_snapshot holds at most 10 rows (valid_leaderboard_entries).
+    publicRows: positiveInteger.max(10),
     snapshotMinutes: positiveInteger,
   }),
   partners: z.strictObject({
     commissionBps: bps,
     replyWithinDays: positiveInteger,
+    signupLinkTtlDays: positiveInteger,
   }),
   session: z.strictObject({
     maxAgeDays: positiveInteger,
@@ -149,6 +156,8 @@ export const campaignSettingsSchema = z.strictObject({
     profileRefreshHours: positiveInteger,
     recheckCooldownMinutes: positiveInteger,
   }),
+  // E4-08: how long a code the Discord bot issued stays valid.
+  giveaway: z.strictObject({ discordCodeTtlMinutes: positiveInteger }),
   verification: z.strictObject({ tokenHours: positiveInteger }),
   // The two sending domains stay distinct (E7-01): either may be empty, and
   // what depends on an empty one stays off.

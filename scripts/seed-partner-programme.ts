@@ -25,7 +25,6 @@ import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { createPartnerDashboardRepository } from '../src/server/db/partner-dashboard.ts';
 import { createPartnerSeedRepository } from '../src/server/db/partner-seed.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
@@ -46,8 +45,18 @@ import {
 import { createPartnerLeaderboardJob } from '../src/server/partner/leaderboard.ts';
 import { createPartnerIntakeJob } from '../src/server/partner/intake.ts';
 import { createPartnerFirstSignupJob } from '../src/server/partner/notification-mail.ts';
-import { partnerApplicationIpWindowMs } from '../src/server/partner/config.ts';
+import {
+  partnerApplicationIpWindowMs,
+  type PartnerType,
+} from '../src/server/partner/config.ts';
 import { createPartnerReviewService } from '../src/server/partner/review.ts';
+import {
+  createPartnerSignupIssuer,
+  findPartnerSignupLink,
+  linkPartnerToSteam,
+} from '../src/server/partner/signup-link.ts';
+import { createMemberSessionService } from '../src/server/session/index.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { partnerShortLink } from '../src/server/partner/short-link.ts';
 import { createPartnerWelcomeJob } from '../src/server/partner/welcome.ts';
 import { consumeRateLimit } from '../src/server/ratelimit/consume.ts';
@@ -57,7 +66,6 @@ import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { normaliseEmail } from '../src/server/subscriber/normalise-email.ts';
 import { createSignupService } from '../src/server/subscriber/signup.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
-import { createVerificationService } from '../src/server/verification/service.ts';
 import {
   deriveEmailToken,
   emailTokenSecret,
@@ -112,6 +120,7 @@ export interface SeedManifest {
     readonly status: string;
     readonly code: string | null;
     readonly dashboardPath: string | null;
+    readonly steamId64: string | null;
     readonly shortLinkPath: string | null;
   }[];
   readonly friends: readonly (SeedLink & {
@@ -147,6 +156,7 @@ export async function seedPartnerProgramme(
     return new Date(last);
   };
   const flags = createFlagService(database);
+  await flags.set('partners.enabled', true, seedActor);
   const review = createPartnerReviewService(database, clock);
   const voids = createReferralVoidService(database, clock);
   const codeRules = createPartnerCodeRules(database);
@@ -243,10 +253,7 @@ export async function seedPartnerProgramme(
       );
     }
     const pending = await signUp('friend');
-    if (referralCode !== null && settings.partnerLink === true) {
-      if ((await referrals.lookupCode(referralCode)) !== null)
-        throw new Error('A partner application unexpectedly owns a live code.');
-    } else if (referralCode !== null) {
+    if (referralCode !== null) {
       const attributed = await referrals.attribute(
         pending.id,
         referralCode,
@@ -292,9 +299,6 @@ export async function seedPartnerProgramme(
       clock,
       raiseFraudFlag: async () => undefined,
     }),
-    recovery: async () => {
-      throw new Error('The seed submits no dashboard recovery.');
-    },
     reportFailure: async () => {
       throw new Error('A sample application failed in the intake worker.');
     },
@@ -312,8 +316,8 @@ export async function seedPartnerProgramme(
   });
 
   interface Application {
-    readonly fullName: string;
-    readonly type: 'standard' | 'creator';
+    readonly handle: string;
+    readonly type: PartnerType;
     readonly code: string;
   }
 
@@ -321,7 +325,7 @@ export async function seedPartnerProgramme(
     application: Application,
     email: string,
     confirmed: boolean,
-  ): Promise<{ partnerId: string; subscriberId: string }> {
+  ): Promise<{ partnerId: string; type: PartnerType; code: string }> {
     const check = await codeRules.check(application.code);
     const requestedCode =
       check.outcome === 'available' ? check.code : check.alternatives[0];
@@ -329,16 +333,14 @@ export async function seedPartnerProgramme(
       throw new Error(`No sample code is available for ${application.code}.`);
     const parsed = parsePartnerApplication({
       ...emptyPartnerApplicationValues,
-      fullName: application.fullName,
-      email,
-      countryOfResidence: 'SE',
-      partnerType: application.type,
-      channels: application.type === 'creator' ? ['tiktok', 'youtube'] : ['x'],
-      handles: `@${requestedCode.toLowerCase()}`,
-      audienceSize: application.type === 'creator' ? '10k_50k' : '1k_10k',
-      promotionPlan: 'Short videos and a pinned link to the waitlist.',
-      requestedCode,
-      programmeTermsAgreed: true,
+      handle_x: application.handle,
+      email_address: email,
+      contact_method: 'email',
+      promotion_platforms: ['x'],
+      follower_range:
+        application.type === 'creator' ? '20000_49999' : '5000_19999',
+      application_note: 'Short videos and a pinned link.',
+      no_gambling: true,
     });
     if (!parsed.ok)
       throw new Error(
@@ -347,7 +349,6 @@ export async function seedPartnerProgramme(
     const submitted = await submit(
       {
         fields: parsed.fields,
-        requestedCode,
         signupIpPrefixHash: randomBytes(32),
         challengeTimedOut: false,
         challengeToken: prefix(),
@@ -364,7 +365,6 @@ export async function seedPartnerProgramme(
         : await seedRepository.unconfirmedApplication(normalised);
     if (unconfirmed === null)
       throw new Error('A sample application has no confirmation link.');
-    const subscriberId = unconfirmed.subscriber_id;
     if (confirmed) {
       const outcome = await confirm(
         deriveEmailToken(unconfirmed.confirmation_token_id, tokenSecret),
@@ -373,7 +373,11 @@ export async function seedPartnerProgramme(
       if (outcome.kind !== 'confirmed')
         throw new Error(`A sample confirmation ended ${outcome.kind}.`);
     }
-    return { partnerId: unconfirmed.id, subscriberId };
+    return {
+      partnerId: unconfirmed.id,
+      type: application.type,
+      code: requestedCode,
+    };
   }
 
   const contract = () => ({
@@ -382,36 +386,50 @@ export async function seedPartnerProgramme(
     reference: 'sample-contract',
   });
 
-  async function activate(partnerId: string): Promise<string> {
-    const approved = await review.approve(partnerId, null, seedActor);
-    if (approved.after.code === null)
-      throw new Error('A sample approval registered no code.');
+  const settings = getCampaignSettings();
+  const issueSignup = createPartnerSignupIssuer(
+    database,
+    {
+      canonicalHost: settings.site.canonicalHost,
+      signupLinkTtlDays: settings.partners.signupLinkTtlDays,
+    },
+    clock,
+  );
+  const partnerSteamIds = new Map<string, string>();
+
+  async function activate(
+    application: Awaited<ReturnType<typeof apply>>,
+    existing?: Verified,
+  ): Promise<string> {
+    const { partnerId, type, code } = application;
+    await review.approve(partnerId, code, type, seedActor);
     await review.contractSent(partnerId, seedActor);
     await review.contractSigned(partnerId, contract(), seedActor);
-    return approved.after.code;
-  }
-
-  // A dashboard link as the replacement request issues it: a new link
-  // cancels every earlier one.
-  async function dashboardLink(
-    partnerId: string,
-    subscriberId: string,
-  ): Promise<string> {
-    const issued = await withTransaction(database, async (connection) => {
-      const link = await createVerificationService(connection, {
-        clock,
-        tokenSecret,
-      }).issue(subscriberId, 'partner_dashboard');
+    const issued = await issueSignup({ partnerId, actor: seedActor });
+    if (issued === null)
+      throw new Error('The sample partner did not receive a sign-up link.');
+    const pending = existing ?? (await signUp('linked-partner'));
+    await withTransaction(database, async (connection) => {
+      const link = await findPartnerSignupLink(
+        connection,
+        new URL(issued).searchParams.get('t'),
+        clock(),
+      );
+      const signedIn = await createSubscriberRepository(
+        connection,
+      ).findSteamMember(pending.steamId64, true);
       if (
-        (await createPartnerDashboardRepository(connection).setCurrentLink(
-          partnerId,
-          link.id,
-        )) !== 1
-      )
-        throw new Error('A sample dashboard link could not be set.');
-      return link;
+        link === null ||
+        signedIn === null ||
+        !(await linkPartnerToSteam(connection, link.id, signedIn, clock))
+      ) {
+        throw new Error('The sample partner could not link its Steam account.');
+      }
     });
-    return issued.token;
+    if (existing === undefined) await verify(pending);
+    partnerSteamIds.set(partnerId, pending.steamId64);
+    await drainActivation();
+    return code;
   }
 
   const activation = createPartnerActivationJob(database);
@@ -491,18 +509,18 @@ export async function seedPartnerProgramme(
   const partners: SeedManifest['partners'][number][] = [];
   const friendLinks: SeedManifest['friends'][number][] = [];
   const verifyReplays: SeedManifest['verifyReplays'][number][] = [];
-  const live: { key: string; partnerId: string; subscriberId: string }[] = [];
+  const live = new Map<string, string>();
 
   // The creator's three earlier referrals remain on the Steam member.
-  // Applying with the same address does not attach that member to the partner.
+  // The linking step binds the Steam member and preserves its earlier referrals.
   const creator = await member('partner');
   const retroactive = await friends(creator.code, 3);
   const creatorApplication = await apply(
-    { fullName: 'Maya Sample', type: 'creator', code: 'MAYASTUDIO' },
+    { handle: 'Maya Sample', type: 'creator', code: 'MAYASTUDIO' },
     creator.email,
     true,
   );
-  const creatorCode = await activate(creatorApplication.partnerId);
+  const creatorCode = await activate(creatorApplication, creator);
   await drainActivation();
   const creatorFriends = [];
   for (let index = 0; index < 41; index += 1)
@@ -514,35 +532,42 @@ export async function seedPartnerProgramme(
     );
   await friend(creatorCode, { partnerLink: true, pending: true });
   await friend(creatorCode, { partnerLink: true, pending: true });
-  live.push({ key: 'active-creator', ...creatorApplication });
+  await voidReferral(creatorFriends[5]!.id, 'sample partner referral');
+  await voidReferral(creatorFriends[6]!.id, 'sample restored partner referral');
+  await voids.unvoidReferral(
+    creatorFriends[6]!.id,
+    'sample referral restored',
+    seedActor,
+  );
+  live.set('active-creator', creatorApplication.partnerId);
   friendLinks.push(
     {
       key: 'partner-friend-retroactive',
-      label: 'Referred before the partner was approved: retroactive perks',
+      label: 'Referred before the partner was approved',
       path: '/me',
       steamId64: retroactive[0]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-10',
-      label: 'Joined through a partner at 10%',
+      label: 'Joined through a partner link',
       path: '/me',
       steamId64: creatorFriends[0]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-15',
-      label: 'Joined through a partner at 15%',
+      label: 'Joined through a partner code',
       path: '/me',
       steamId64: creatorFriends[25]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-20',
-      label: 'Joined through a partner at 20%',
+      label: 'Joined through a partner referral',
       path: '/me',
       steamId64: creatorFriends[40]!.verified!.steamId64,
     },
     {
       key: 'partner-friend-voided',
-      label: 'A voided partner referral: no perks',
+      label: 'A voided partner referral',
       path: '/me',
       steamId64: creatorFriends[5]!.verified!.steamId64,
     },
@@ -563,90 +588,93 @@ export async function seedPartnerProgramme(
   );
 
   const secondStandardApplication = await apply(
-    { fullName: 'Kai Sample', type: 'standard', code: 'KAIPLAYS' },
+    { handle: 'Kai Sample', type: 'community', code: 'KAIPLAYS' },
     address('partner'),
     true,
   );
-  const secondStandardCode = await activate(
-    secondStandardApplication.partnerId,
-  );
+  const secondStandardCode = await activate(secondStandardApplication);
   const secondStandardFriends = await friends(secondStandardCode, 4, true);
-  live.push({ key: 'active-standard-second', ...secondStandardApplication });
+  live.set('active-standard-second', secondStandardApplication.partnerId);
   friendLinks.push({
     key: 'standard-friend',
-    label: 'Joined through a standard partner',
+    label: 'Joined through a community partner',
     path: '/me',
     steamId64: secondStandardFriends[0]!.verified!.steamId64,
   });
 
-  // The active standard partner.
+  // The active vendor partner.
   const standardApplication = await apply(
-    { fullName: 'Lena Sample', type: 'standard', code: 'LENAPLAYS' },
+    { handle: 'Lena Sample', type: 'vendor', code: 'LENAPLAYS' },
     address('partner'),
     true,
   );
-  const standardCode = await activate(standardApplication.partnerId);
+  const standardCode = await activate(standardApplication);
   await friends(standardCode, 2, true);
   await friend(standardCode, { partnerLink: true, pending: true });
-  live.push({ key: 'active-standard', ...standardApplication });
+  live.set('active-standard', standardApplication.partnerId);
 
   // Paused: three partner friends, then a signup through the member's own
   // code after the pause, which is a plain member referral with no perks.
   const pausedMember = await member('partner');
   const pausedApplication = await apply(
-    { fullName: 'River Sample', type: 'creator', code: 'RIVERNOTES' },
+    { handle: 'River Sample', type: 'creator', code: 'RIVERNOTES' },
     pausedMember.email,
     true,
   );
-  const pausedCode = await activate(pausedApplication.partnerId);
+  const pausedCode = await activate(pausedApplication, pausedMember);
   await friends(pausedCode, 3, true);
   await review.pause(pausedApplication.partnerId, seedActor);
   await friend(pausedMember.code, { method: 'code' });
-  live.push({ key: 'paused-creator', ...pausedApplication });
+  live.set('paused-creator', pausedApplication.partnerId);
 
   // Terminated after one partner friend.
   const terminatedApplication = await apply(
-    { fullName: 'Tomas Sample', type: 'standard', code: 'TOMASLIST' },
+    { handle: 'Tomas Sample', type: 'community', code: 'TOMASLIST' },
     address('partner'),
     true,
   );
-  const terminatedCode = await activate(terminatedApplication.partnerId);
+  const terminatedCode = await activate(terminatedApplication);
   await friends(terminatedCode, 1, true);
-  // The link they held while active; termination cancels it, so it answers
-  // as any cancelled link does.
-  const terminatedBearer = await dashboardLink(
-    terminatedApplication.partnerId,
-    terminatedApplication.subscriberId,
-  );
+  live.set('terminated-standard', terminatedApplication.partnerId);
   await review.terminate(terminatedApplication.partnerId, seedActor);
 
   // The waiting statuses, and a rejection with its email.
   const approved = await apply(
-    { fullName: 'Ivy Sample', type: 'standard', code: 'IVYPICKS' },
+    { handle: 'Ivy Sample', type: 'community', code: 'IVYPICKS' },
     address('partner'),
     true,
   );
-  await review.approve(approved.partnerId, null, seedActor);
+  await review.approve(
+    approved.partnerId,
+    approved.code,
+    approved.type,
+    seedActor,
+  );
   const contractSent = await apply(
-    { fullName: 'Noah Sample', type: 'standard', code: 'NOAHPLAYS' },
+    { handle: 'Noah Sample', type: 'community', code: 'NOAHPLAYS' },
     address('partner'),
     true,
   );
-  await review.approve(contractSent.partnerId, null, seedActor);
+  await review.approve(
+    contractSent.partnerId,
+    contractSent.code,
+    contractSent.type,
+    seedActor,
+  );
   await review.contractSent(contractSent.partnerId, seedActor);
   const applied = await apply(
-    { fullName: 'Zara Sample', type: 'creator', code: 'ZARAMAKES' },
+    { handle: 'Zara Sample', type: 'creator', code: 'ZARAMAKES' },
     address('partner'),
     true,
   );
   const rejected = await apply(
-    { fullName: 'Bruno Sample', type: 'creator', code: 'BRUNOCLIPS' },
+    { handle: 'Bruno Sample', type: 'creator', code: 'BRUNOCLIPS' },
     address('partner'),
     true,
   );
   await review.reject(rejected.partnerId, true, seedActor);
   const unconfirmed = await apply(
-    { fullName: 'Ellie Sample', type: 'standard', code: 'ELLIEPICKS' },
+    { handle: 'Ellie Sample', type: 'community', code: 'ELLIEPICKS' },
     address('partner'),
     false,
   );
@@ -678,41 +706,43 @@ export async function seedPartnerProgramme(
     tokenSecret,
   });
   async function saveSettings(
-    bearer: string,
+    partnerId: string,
     settings: {
       readonly displayName: string;
       readonly show: boolean;
       readonly optionalEmail: boolean;
     },
   ) {
-    const read = await dashboard.read(bearer);
-    if (read.kind !== 'authenticated')
+    const steamId64 = partnerSteamIds.get(partnerId);
+    if (steamId64 === undefined)
+      throw new Error('The sample has no linked account.');
+    const sessions = createMemberSessionService(
+      database,
+      getCampaignSettings().session,
+      clock,
+    );
+    const { token } = await sessions.create(steamId64);
+    const session = await sessions.resolve(token, false);
+    const read = await dashboard.read(session);
+    if (read.kind !== 'authenticated' || session === null)
       throw new Error(`A sample dashboard read ended ${read.kind}.`);
     const form = new FormData();
     form.set('settings_token', read.settingsToken);
+    form.set('csrf', session.csrf);
     form.set('display_name', settings.displayName);
     if (settings.show) form.set('show_on_leaderboard', 'yes');
     if (settings.optionalEmail) form.set('nonessential_email_enabled', 'yes');
-    const saved = await dashboard.save(form, prefix());
+    const saved = await dashboard.save(session, form, prefix());
     if (saved.kind !== 'saved')
       throw new Error(`A sample settings save ended ${saved.kind}.`);
   }
 
-  // A fresh link for each partner who can open the dashboard.
-  const bearers = new Map<string, string>([
-    ['terminated-standard', terminatedBearer],
-  ]);
-  for (const entry of live)
-    bearers.set(
-      entry.key,
-      await dashboardLink(entry.partnerId, entry.subscriberId),
-    );
-  await saveSettings(bearers.get('active-creator')!, {
+  await saveSettings(live.get('active-creator')!, {
     displayName: 'Maya Studio',
     show: true,
     optionalEmail: true,
   });
-  await saveSettings(bearers.get('active-standard-second')!, {
+  await saveSettings(live.get('active-standard-second')!, {
     displayName: 'Kai Sample',
     show: false,
     optionalEmail: true,
@@ -739,21 +769,21 @@ export async function seedPartnerProgramme(
     ],
     [
       'active-standard-second',
-      'Second active standard partner',
-      'standard',
+      'Second active community partner',
+      'community',
       'active',
     ],
-    ['active-standard', 'Active standard partner', 'standard', 'active'],
+    ['active-standard', 'Active vendor partner', 'vendor', 'active'],
     ['paused-creator', 'Paused creator', 'creator', 'paused'],
     [
       'terminated-standard',
-      'Terminated: the link held while active answers as a cancelled link',
-      'standard',
+      'Terminated partnership',
+      'community',
       'terminated',
     ],
   ] as const;
   for (const [key, label, type, status] of describe) {
-    const bearer = encodeURIComponent(bearers.get(key)!);
+    const steamId64 = partnerSteamIds.get(live.get(key)!) ?? null;
     const code = codes.get(key)!;
     partners.push({
       key,
@@ -761,19 +791,20 @@ export async function seedPartnerProgramme(
       type,
       status,
       code,
-      dashboardPath: `/partners/dashboard?t=${bearer}`,
+      dashboardPath: '/partners/dashboard',
+      steamId64,
       shortLinkPath: `/r/${code}`,
     });
   }
   for (const [key, label, type, status] of [
-    ['approved-standard', 'Approved, code inactive', 'standard', 'approved'],
-    ['contract-sent-standard', 'Contract sent', 'standard', 'contract_sent'],
-    ['applied-creator', 'Applied, waiting for review', 'creator', 'applied'],
-    ['rejected-creator', 'Rejected, with the email', 'creator', 'rejected'],
+    ['approved-standard', 'Approved, code inactive', 'community', 'approved'],
+    ['contract-sent-standard', 'Contract sent', 'community', 'contract_sent'],
+    ['applied-creator', 'Applied, waiting for review', '', 'applied'],
+    ['rejected-creator', 'Rejected, with the email', '', 'rejected'],
     [
       'unconfirmed-standard',
       'Submitted, link not confirmed',
-      'standard',
+      '',
       'unconfirmed',
     ],
   ] as const)
@@ -784,6 +815,7 @@ export async function seedPartnerProgramme(
       status,
       code: null,
       dashboardPath: null,
+      steamId64: null,
       shortLinkPath: null,
     });
   // Keep the waiting partners' ids referenced, so a refactor that drops one

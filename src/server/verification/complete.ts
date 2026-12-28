@@ -14,6 +14,7 @@ import {
   createTransactionalEmailProducers,
   type TransactionalEmailProducers,
 } from '../email/producers.ts';
+import { flagLinkedIpRange } from '../fraud/service.ts';
 import { createReferralService } from '../referral/service.ts';
 import type { ReferralStatus } from '../referral/status.ts';
 import {
@@ -51,6 +52,8 @@ export interface VerificationCompletionDependencies {
   readonly giveaway?: {
     flags: Pick<FlagService, 'isEnabled'>;
     currentRules: () => CurrentGiveawayRules;
+    periodStart?: Date | null;
+    periodEnd?: Date | null;
   };
   /** Test-only fault injection that proves the whole completion rolls back. */
   readonly afterStep?: (step: VerificationCompletionStep) => Promise<void>;
@@ -74,8 +77,9 @@ export interface VerificationCompletionSteps {
  * The durable verification steps, inside the caller's transaction. A `fresh`
  * completion verifies a `pending` subscriber: it promotes pending marketing
  * consent, allocates the referral code,
- * confirms the referral edge, accrues the giveaway base entry and queues the
- * welcome email. A replay only repeats the idempotent code allocation and
+ * confirms the referral edge, raises the linked-IP-range review flag when the
+ * referrer's IP-prefix hash matches (E8-02), accrues the giveaway base entry and
+ * queues the welcome email. A replay only repeats the idempotent code allocation and
  * edge confirmation. `/verify` runs it after consuming a `verify` token, and
  * the partner application's confirmation (E11.7-05, D-050) after consuming a
  * `partner_application` token for a `pending` subscriber, so a member created
@@ -140,13 +144,20 @@ export async function completeVerificationInTransaction(
   await dependencies.afterStep?.('referral-code');
   const referralConfirmed = await referral.confirm(subscriberId, clock());
   await dependencies.afterStep?.('referral-confirmed');
+  if (fresh) {
+    // E8-02: the linked-IP-range review flag, in this transaction so a failure
+    // rolls the completion back instead of losing the flag.
+    await flagLinkedIpRange(subscriberId, connection);
+  }
   if (verifiedEvent !== null && dependencies.giveaway !== undefined) {
     giveawayMethods = await createGiveawayAccrualServiceInTransaction(
       connection,
       dependencies.giveaway.flags,
       dependencies.giveaway.currentRules,
-      undefined,
+      dependencies.giveaway.periodStart,
       producers.receipt,
+      undefined,
+      dependencies.giveaway.periodEnd,
     ).accrueForVerification(subscriberId);
   }
   if (fresh) {

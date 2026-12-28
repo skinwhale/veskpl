@@ -1,128 +1,107 @@
 ---
-import { leaderboardCopy, leaderboardPanelCopy } from '../copy/leaderboard.ts';
-import Button from '../components/button.astro';
-import Card from '../components/card.astro';
+import { leaderboardCopy } from '../copy/leaderboard.ts';
 import Icon from '../components/icon.astro';
-import LeaderboardPaused from '../layouts/leaderboard-paused.astro';
+import { getCampaignSettings } from '../server/settings/index.ts';
 
-// The explanation and the call to action sit inside the flagged section, so
-// the kill switch removes the whole surface, as it always has. The paused
-// card that takes its place is outside it (E11.5-11r decision 3).
-const skeletonRows = 5;
+/*
+  The leaderboard table (design spec §4.9 and §6, E5-09): Rank, Name and
+  completed referrals under `<th scope>` headers (§3.5), the snapshot line
+  "Updated {time}", and the §4.9 empty and error states. It is the island on
+  the landing page's #competition section and on /leaderboard, which shows
+  the same snapshot rows, up to `leaderboard.publicRows` (E5-09 founder
+  decision 5).
+
+  While it loads, the skeleton has one row for each public row, for at most
+  10 s, then the error state (§3.6). A poll answered with the paused
+  `unavailable` removes the surface around it: on /leaderboard the flagged
+  section, which its paused card replaces; on the landing page only the
+  table's column (E5-09 founder decision 4).
+*/
+const { columns } = leaderboardCopy;
+const skeletonRows = getCampaignSettings().leaderboard.publicRows;
 ---
 
-<section class="leaderboard-section" data-leaderboard-section>
-  <div class="leaderboard-grid">
-    <div class="leaderboard-intro">
-      <h1 class="leaderboard-heading">{leaderboardCopy.heading}</h1>
-      <p class="leaderboard-introduction">{leaderboardCopy.introduction}</p>
-    </div>
-    <valstara-leaderboard
-      class="leaderboard-board"
-      data-endpoint="/api/leaderboard"
-      data-state="loading"
-    >
+<velskins-leaderboard
+  class="leaderboard-board"
+  data-endpoint="/api/leaderboard"
+  data-state="loading"
+>
+  <div class="leaderboard-scroll">
+    <table class="leaderboard-table">
+      <thead>
+        <tr>
+          <th scope="col" class="leaderboard-column--rank">{columns.rank}</th>
+          <th scope="col" class="leaderboard-column--name">{columns.name}</th>
+          <th scope="col" class="leaderboard-column--count">
+            {columns.referrals}
+          </th>
+        </tr>
+      </thead>
       {
-        /* The canvas's static skeleton: five rows of --wash-strong bars, with
-          no shimmer or pulse, and the spinner on the loading line. */
+        /* The static skeleton: one row of --wash-strong bars for each public
+          row, with no shimmer or pulse. */
       }
-      <ol class="leaderboard-skeleton" aria-hidden="true">
+      <tbody class="leaderboard-skeleton" aria-hidden="true">
         {
           Array.from({ length: skeletonRows }, () => (
-            <li class="leaderboard-row">
-              <span class="leaderboard-rank-tile" />
-              <span class="leaderboard-bar" />
-              <span class="leaderboard-bar leaderboard-bar--count" />
-            </li>
+            <tr class="leaderboard-row">
+              <td class="leaderboard-cell leaderboard-cell--rank">
+                <span class="leaderboard-rank-tile" />
+              </td>
+              <td class="leaderboard-cell leaderboard-cell--name">
+                <span class="leaderboard-bar" />
+              </td>
+              <td class="leaderboard-cell leaderboard-cell--count">
+                <span class="leaderboard-bar leaderboard-bar--count" />
+              </td>
+            </tr>
           ))
         }
-      </ol>
-      <ol class="leaderboard-entries" data-leaderboard-entries></ol>
-      <div class="leaderboard-state">
-        <span class="leaderboard-tile">
-          <Icon name="people" class="leaderboard-state__icon--empty" />
-          <Icon name="alert" class="leaderboard-state__icon--unavailable" />
-        </span>
-        <p class="leaderboard-status" data-leaderboard-status role="status">
-          {leaderboardCopy.loading}
-        </p>
-      </div>
-      <p class="leaderboard-loading" aria-hidden="true">
-        <span class="leaderboard-spinner"></span>
-        {leaderboardCopy.loading}
-      </p>
-      <p class="leaderboard-meta" data-leaderboard-meta hidden>
-        <Icon name="clock" size="sm" />
-        <span class="leaderboard-meta__text">
-          <span data-leaderboard-taken></span>
-          <span data-leaderboard-age></span>
-        </span>
-      </p>
-    </valstara-leaderboard>
-    <div class="leaderboard-aside">
-      <Card class="leaderboard-panel" data-leaderboard-counts>
-        <div class="leaderboard-panel__head">
-          <span class="leaderboard-panel__tile">
-            <Icon name="list" size="base" />
-          </span>
-          <h2>{leaderboardPanelCopy.counts.heading}</h2>
-        </div>
-        <ul>
-          {
-            leaderboardPanelCopy.counts.lines.map((line) => (
-              <li>
-                <Icon name="check" size="sm" />
-                <span>{line}</span>
-              </li>
-            ))
-          }
-        </ul>
-      </Card>
-      <Card class="leaderboard-panel" data-leaderboard-cta>
-        <h2>{leaderboardPanelCopy.cta.heading}</h2>
-        <Button href={'/#join'} full>{leaderboardPanelCopy.cta.join}</Button>
-        <p>{leaderboardPanelCopy.cta.member}</p>
-      </Card>
-    </div>
+      </tbody>
+      <tbody class="leaderboard-entries" data-leaderboard-entries></tbody>
+    </table>
   </div>
-  <template data-leaderboard-paused-template>
-    <LeaderboardPaused />
-  </template>
-</section>
+  <div class="leaderboard-state">
+    <span class="leaderboard-tile">
+      <Icon name="people" class="leaderboard-state__icon--empty" />
+      <Icon name="alert" class="leaderboard-state__icon--unavailable" />
+    </span>
+    <p class="leaderboard-status" data-leaderboard-status role="status">
+      {leaderboardCopy.loading}
+    </p>
+  </div>
+  <p class="leaderboard-meta" data-leaderboard-meta hidden>
+    <Icon name="clock" size="sm" />
+    <span class="leaderboard-meta__text" data-leaderboard-updated></span>
+  </p>
+</velskins-leaderboard>
 
 <script>
-  import { leaderboardCopy } from '../copy/leaderboard.ts';
   import {
-    formatSnapshotTimestamp,
     leaderboardErrorMessage,
     leaderboardPollIntervalMilliseconds,
     parseLeaderboardSnapshot,
-    snapshotAgeFigure,
-    snapshotAgeSeconds,
+    skeletonRemainingMilliseconds,
     splitOnFigure,
+    updatedLine,
     type PublicLeaderboardSnapshot,
   } from './leaderboard.ts';
+  import { leaderboardCopy } from '../copy/leaderboard.ts';
 
-  function span(className: string, text = ''): HTMLSpanElement {
-    const element = document.createElement('span');
-    element.className = className;
-    element.textContent = text;
-    return element;
+  function element<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    className: string,
+    text = '',
+  ): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
   }
 
-  // A sentence with one figure set in mono, its words as the copy layer
-  // words them.
-  function withFigure(text: string, figure: string): HTMLSpanElement {
-    const [before, value, after] = splitOnFigure(text, figure);
-    const sentence = span('');
-    sentence.append(before);
-    if (value !== '') sentence.append(span('tabular-figure', value));
-    sentence.append(after);
-    return sentence;
-  }
-
-  class ValstaraLeaderboard extends HTMLElement {
+  class VelskinsLeaderboard extends HTMLElement {
     #interval: ReturnType<typeof globalThis.setInterval> | null = null;
+    #limit: ReturnType<typeof globalThis.setTimeout> | null = null;
     #observer: IntersectionObserver | null = null;
     #refreshing = false;
     #snapshot: PublicLeaderboardSnapshot | null = null;
@@ -147,9 +126,21 @@ const skeletonRows = 5;
       if (this.#interval !== null) {
         globalThis.clearInterval(this.#interval);
       }
+      if (this.#limit !== null) {
+        globalThis.clearTimeout(this.#limit);
+      }
     }
 
     #start(): void {
+      // Design spec §3.6: the skeleton shows for at most 10 s.
+      const loadingSince = Date.now();
+      this.#limit = globalThis.setTimeout(
+        () => {
+          this.#limit = null;
+          if (this.dataset.state === 'loading') this.#showUnavailable();
+        },
+        skeletonRemainingMilliseconds(loadingSince, Date.now()),
+      );
       void this.#refresh();
       this.#interval = globalThis.setInterval(
         () => void this.#refresh(),
@@ -202,86 +193,94 @@ const skeletonRows = 5;
       }
     }
 
-    // The kill switch: the whole flagged section goes, and the paused card
-    // takes its place (E11.5-11r decision 3).
+    // The kill switch. On /leaderboard the whole flagged section goes and
+    // the paused card takes its place (E11.5-11r decision 3); on the landing
+    // page only the table's column goes (E5-09 founder decision 4).
     #pause(): void {
       const section = this.closest('[data-leaderboard-section]');
       const template = section?.querySelector(
         '[data-leaderboard-paused-template]',
       );
-      if (section === null || section === undefined) return;
-      if (template instanceof HTMLTemplateElement) {
+      if (section != null && template instanceof HTMLTemplateElement) {
         section.replaceWith(template.content.cloneNode(true));
         return;
       }
-      section.remove();
+      (section ?? this.closest('[data-leaderboard-column]') ?? this).remove();
     }
 
     #render(snapshot: PublicLeaderboardSnapshot): void {
       const list = this.querySelector('[data-leaderboard-entries]');
       const meta = this.querySelector('[data-leaderboard-meta]');
-      const taken = this.querySelector('[data-leaderboard-taken]');
-      const age = this.querySelector('[data-leaderboard-age]');
+      const updated = this.querySelector('[data-leaderboard-updated]');
       const status = this.querySelector('[data-leaderboard-status]');
       if (
-        !(list instanceof HTMLOListElement) ||
+        !(list instanceof HTMLTableSectionElement) ||
         !(meta instanceof HTMLElement) ||
-        !(taken instanceof HTMLElement) ||
-        !(age instanceof HTMLElement)
+        !(updated instanceof HTMLElement)
       ) {
         return;
       }
 
       list.replaceChildren(
         ...snapshot.entries.map((entry) => {
-          const item = document.createElement('li');
-          item.className = 'leaderboard-row leaderboard-entry';
+          const row = element('tr', 'leaderboard-row leaderboard-entry');
 
-          // Each figure is its own mono tabular span; the text node between
-          // label and figure keeps the read-out "Rank 1" and
-          // "7 confirmed referrals", exactly as the copy layer words them.
-          const rank = span('leaderboard-rank');
-          rank.append(
-            span('leaderboard-rank-label', leaderboardCopy.rankLabel),
-            ' ',
-            span('leaderboard-rank-figure tabular-figure', String(entry.rank)),
+          // Rank and count show only their figure, in mono, under their
+          // column headers (design spec §4.9).
+          const rank = element(
+            'td',
+            'leaderboard-cell leaderboard-cell--rank leaderboard-rank',
           );
-          const handle = span('leaderboard-handle');
-          const [before, displayHandle, after] = splitOnFigure(
-            leaderboardCopy.handle(entry.displayHandle),
-            entry.displayHandle,
+          const tile = element('span', 'leaderboard-rank-tile');
+          tile.append(
+            element(
+              'span',
+              'leaderboard-rank-figure tabular-figure',
+              String(entry.rank),
+            ),
           );
-          const handleFigure = document.createElement('b');
-          handleFigure.textContent = displayHandle;
-          handle.append(before, handleFigure, after);
-          const count = span('leaderboard-count');
+          rank.append(tile);
+
+          const name = element(
+            'th',
+            'leaderboard-cell leaderboard-cell--name leaderboard-handle',
+          );
+          name.scope = 'row';
+          if (entry.publicName !== undefined) {
+            // The Steam name as plain text, isolated so right-to-left
+            // characters in it cannot reorder the row (D-241 Q2).
+            name.append(element('bdi', '', entry.publicName));
+          } else {
+            const [before, displayHandle, after] = splitOnFigure(
+              leaderboardCopy.handle(entry.displayHandle),
+              entry.displayHandle,
+            );
+            name.append(before, element('b', '', displayHandle), after);
+          }
+
+          const count = element(
+            'td',
+            'leaderboard-cell leaderboard-cell--count leaderboard-count',
+          );
           count.append(
-            span(
+            element(
+              'span',
               'leaderboard-count-figure tabular-figure',
               String(entry.confirmedReferrals),
             ),
-            ' ',
-            span(
-              'leaderboard-count-label',
-              leaderboardCopy.confirmedReferralsLabel(entry.confirmedReferrals),
-            ),
           );
 
-          item.append(rank, handle, count);
-          return item;
+          row.append(rank, name, count);
+          return row;
         }),
       );
 
-      const timestamp = formatSnapshotTimestamp(snapshot.asOf);
-      const seconds = snapshotAgeSeconds(snapshot.asOf, new Date());
-      taken.replaceChildren(
-        withFigure(`${leaderboardCopy.snapshotAsOf} ${timestamp}`, timestamp),
-      );
-      age.replaceChildren(
-        withFigure(
-          leaderboardCopy.snapshotAge(seconds),
-          String(snapshotAgeFigure(seconds)),
-        ),
+      const { line, time } = updatedLine(snapshot.asOf);
+      const [before, figure, after] = splitOnFigure(line, time);
+      updated.replaceChildren(
+        before,
+        element('span', 'tabular-figure', figure),
+        after,
       );
       meta.hidden = snapshot.entries.length === 0;
       this.dataset.state = snapshot.entries.length === 0 ? 'empty' : 'rows';
@@ -291,6 +290,8 @@ const skeletonRows = 5;
       }
     }
 
+    // The error state, unless a snapshot was already shown: then that cached
+    // snapshot stays (design spec §4.9).
     #showUnavailable(): void {
       if (this.#snapshot !== null) {
         this.#render(this.#snapshot);
@@ -304,45 +305,94 @@ const skeletonRows = 5;
     }
   }
 
-  if (!customElements.get('valstara-leaderboard')) {
-    customElements.define('valstara-leaderboard', ValstaraLeaderboard);
+  if (!customElements.get('velskins-leaderboard')) {
+    customElements.define('velskins-leaderboard', VelskinsLeaderboard);
   }
 </script>
 
 <style is:global>
   /*
-    The board (E11.5-11r, Leaderboard.dc.html): rows 64px tall, padded
-    12px 24px (12px 16px below 48rem), divided by a 1px line, each a 40px
-    paper rank tile in mono, the anonymous handle (14/20 ink-600, the
-    handle itself mono) and the exact count (16/24 600 mono, then its
-    14/20 label), which drops under the handle below 48rem. The meta line
-    follows the last row. No medals, no avatars. The page frame (intro,
-    grid, board card, state block) is styled with the paused card
-    (src/layouts/leaderboard-paused.astro), which this island renders in a template.
+    The board card (design spec §4.9, E11.5-11r): unpadded, so its rows and
+    meta line run edge to edge. Rows are at least 64px tall, divided by a
+    1px line: a 40px rank tile in mono, the name (the anonymous handle
+    itself in mono) and the exact count in mono. The meta line follows the
+    last row. No medals, no avatars. Below 48rem the table scrolls inside
+    the card with the Rank and Name columns held in place.
   */
-  .leaderboard-skeleton,
-  .leaderboard-entries {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .leaderboard-board {
+    --leaderboard-rank-width: calc(var(--tile-size) + var(--space-3));
+
+    display: block;
+    position: relative;
+    overflow: hidden;
+    color: var(--bone-50);
+    font-family: var(--font-body);
+    background-color: var(--ink-800);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-1);
   }
 
-  .leaderboard-row {
-    display: grid;
-    grid-template-columns: var(--tile-size) minmax(0, 1fr);
-    column-gap: var(--space-2);
-    row-gap: var(--space-0);
-    align-items: center;
+  .leaderboard-scroll {
+    overflow-x: auto;
+  }
+
+  .leaderboard-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+    font-family: var(--font-body);
+  }
+
+  .leaderboard-table thead th {
     box-sizing: border-box;
-    min-block-size: var(--space-8);
-    padding: var(--space-1-5) var(--space-2);
+    padding: var(--space-1-5) var(--space-1);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+    text-align: start;
+    white-space: nowrap;
+    border-block-end: var(--border-thin) solid var(--ink-600);
   }
 
-  .leaderboard-row + .leaderboard-row {
+  .leaderboard-table thead .leaderboard-column--count {
+    text-align: end;
+  }
+
+  .leaderboard-cell {
+    box-sizing: border-box;
+    block-size: var(--space-8);
+    padding: var(--space-1-5) var(--space-1);
+    vertical-align: middle;
+    background-color: var(--ink-800);
+  }
+
+  .leaderboard-table .leaderboard-column--rank,
+  .leaderboard-cell--rank {
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: var(--leaderboard-rank-width);
+    padding-inline-start: var(--space-2);
+    background-color: var(--ink-800);
+  }
+
+  .leaderboard-table .leaderboard-column--name,
+  .leaderboard-cell--name {
+    position: sticky;
+    inset-inline-start: var(--leaderboard-rank-width);
+    background-color: var(--ink-800);
+  }
+
+  .leaderboard-table .leaderboard-column--count,
+  .leaderboard-cell--count {
+    padding-inline-end: var(--space-2);
+    text-align: end;
+  }
+
+  .leaderboard-row + .leaderboard-row > * {
     border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
-  .leaderboard-rank,
   .leaderboard-rank-tile {
     display: flex;
     align-items: center;
@@ -351,19 +401,6 @@ const skeletonRows = 5;
     block-size: var(--tile-size);
     background-color: var(--ink-900);
     border-radius: var(--radius-control);
-  }
-
-  /* "Rank" is read, not shown: it fills the row and is clipped to
-     nothing, so it never overflows the tile. */
-  .leaderboard-entry {
-    position: relative;
-  }
-
-  .leaderboard-rank-label {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   .leaderboard-rank-figure {
@@ -379,7 +416,9 @@ const skeletonRows = 5;
     color: var(--ash-300);
     font-family: var(--font-body);
     font-size: var(--step-1);
+    font-weight: var(--weight-regular);
     line-height: var(--leading-1);
+    text-align: start;
   }
 
   .leaderboard-handle b {
@@ -388,70 +427,88 @@ const skeletonRows = 5;
     font-weight: var(--weight-medium);
   }
 
+  .leaderboard-handle bdi {
+    color: var(--bone-50);
+  }
+
   .leaderboard-count {
-    grid-column: 2;
-    color: var(--ash-300);
-    font-family: var(--font-body);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
+    color: var(--bone-50);
+    text-align: end;
     white-space: nowrap;
   }
 
   .leaderboard-count-figure {
-    color: var(--bone-50);
     font-size: var(--step-2);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-2);
   }
 
-  /* The skeleton's bars: 12px, --wash-strong, the canvas's five widths. */
+  /* The skeleton's bars: 12px, --wash-strong. A name bar fills its cell up
+     to its own width, so the skeleton never widens the table. */
   .leaderboard-bar {
     display: block;
     block-size: var(--space-1-5);
+    inline-size: 100%;
+    max-inline-size: calc(var(--space-10) * 2);
     background-color: var(--bone-50-alpha-10);
     border-radius: var(--radius-pill);
   }
 
   .leaderboard-skeleton .leaderboard-bar--count {
-    grid-column: 2;
-    inline-size: calc(var(--space-6) * 2);
+    inline-size: var(--space-4);
+    margin-inline-start: auto;
+  }
+
+  .leaderboard-skeleton .leaderboard-row:nth-child(even) .leaderboard-bar {
+    max-inline-size: calc(var(--space-8) * 2);
   }
 
   .leaderboard-skeleton
-    li:nth-child(1)
-    .leaderboard-bar:not(.leaderboard-bar--count) {
-    inline-size: calc(var(--space-10) * 2);
+    .leaderboard-row:nth-child(even)
+    .leaderboard-bar--count {
+    inline-size: var(--space-3);
   }
 
-  .leaderboard-skeleton
-    li:nth-child(2)
-    .leaderboard-bar:not(.leaderboard-bar--count) {
-    inline-size: calc(var(--space-8) * 2);
-  }
-
-  .leaderboard-skeleton
-    li:nth-child(3)
-    .leaderboard-bar:not(.leaderboard-bar--count) {
-    inline-size: calc(var(--space-10) * 2 + var(--space-2));
-  }
-
-  .leaderboard-skeleton
-    li:nth-child(4)
-    .leaderboard-bar:not(.leaderboard-bar--count) {
-    inline-size: calc(var(--space-9) * 2);
-  }
-
-  .leaderboard-skeleton
-    li:nth-child(5)
-    .leaderboard-bar:not(.leaderboard-bar--count) {
-    inline-size: calc(var(--space-7) * 2);
-  }
-
-  /* The meta line and the loading line, under a 1px rule. */
-  .leaderboard-meta,
-  .leaderboard-loading {
+  /* The state block: empty or unavailable (the paused card shares it). */
+  .leaderboard-state {
     display: flex;
-    gap: var(--space-1) var(--space-2);
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .leaderboard-status {
+    margin: 0;
+    max-inline-size: calc(var(--space-10) * 5 + var(--space-6));
+    color: var(--ash-300);
+    font-family: var(--font-body);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    text-wrap: pretty;
+  }
+
+  /* The 48px neutral tile; the error icon is Rose-400 (design spec §3.6). */
+  .leaderboard-tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-06);
+    border-radius: var(--radius-control);
+  }
+
+  .leaderboard-state__icon--unavailable {
+    color: var(--rose-400);
+  }
+
+  /* The meta line, under a 1px rule. */
+  .leaderboard-meta {
+    display: flex;
+    gap: var(--space-1);
     align-items: flex-start;
     margin: 0;
     padding: var(--space-2);
@@ -462,56 +519,31 @@ const skeletonRows = 5;
     border-block-start: var(--border-thin) solid var(--ink-600);
   }
 
-  .leaderboard-loading {
-    align-items: center;
-  }
-
-  /* The 16px icons sit 2px down, on their line's first baseline. */
+  /* The 16px icon sits 2px down, on its line's first baseline. */
   .leaderboard-meta .icon {
     flex: none;
     margin-block-start: var(--border-strong);
   }
 
-  .leaderboard-meta__text {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-0) var(--space-2);
-  }
-
   .leaderboard-meta .tabular-figure {
     color: var(--bone-50);
-    white-space: nowrap;
   }
 
   .leaderboard-meta[hidden] {
     display: none;
   }
 
-  .leaderboard-spinner {
-    box-sizing: border-box;
-    flex: none;
-    inline-size: var(--icon-sm);
-    block-size: var(--icon-sm);
-    border: var(--border-strong) solid currentColor;
-    border-inline-end-color: transparent;
-    border-radius: var(--radius-pill);
-    opacity: var(--spinner-opacity);
-  }
-
-  /* One state at a time: loading draws the skeleton and the loading line
-     and keeps the status for assistive technology only; rows draw the list
-     and meta; empty and unavailable draw the state block. */
-  valstara-leaderboard:not([data-state='loading']) .leaderboard-skeleton,
-  valstara-leaderboard:not([data-state='loading']) .leaderboard-loading,
-  valstara-leaderboard:not([data-state='rows']) .leaderboard-entries {
+  /* One state at a time: loading draws the header and the skeleton and
+     keeps the status for assistive technology only; rows draw the entries
+     and the meta line; empty and unavailable draw the state block alone. */
+  velskins-leaderboard:not([data-state='loading']) .leaderboard-skeleton,
+  velskins-leaderboard:not([data-state='rows']) .leaderboard-entries,
+  velskins-leaderboard:is([data-state='empty'], [data-state='unavailable'])
+    .leaderboard-scroll {
     display: none;
   }
 
-  valstara-leaderboard {
-    position: relative;
-  }
-
-  valstara-leaderboard:is([data-state='loading'], [data-state='rows'])
+  velskins-leaderboard:is([data-state='loading'], [data-state='rows'])
     .leaderboard-state {
     position: absolute;
     inset: 0;
@@ -519,141 +551,34 @@ const skeletonRows = 5;
     clip-path: inset(50%);
   }
 
-  valstara-leaderboard:not([data-state='empty'])
+  velskins-leaderboard:not([data-state='empty'])
     .leaderboard-state__icon--empty,
-  valstara-leaderboard:not([data-state='unavailable'])
+  velskins-leaderboard:not([data-state='unavailable'])
     .leaderboard-state__icon--unavailable {
     display: none;
   }
 
-  /* The side panel: "What counts" and the call to action. */
-  .leaderboard-aside {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .leaderboard-aside > .card.leaderboard-panel {
-    padding: var(--space-3);
-  }
-
-  .leaderboard-panel h2,
-  .leaderboard-panel p,
-  .leaderboard-panel ul {
-    margin: 0;
-  }
-
-  .leaderboard-panel h2 {
-    font-family: var(--font-display);
-  }
-
-  .leaderboard-panel p,
-  .leaderboard-panel ul {
-    font-family: var(--font-body);
-  }
-
-  .leaderboard-panel__head {
-    display: flex;
-    gap: var(--space-1-5);
-    align-items: center;
-  }
-
-  .leaderboard-panel__tile {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    inline-size: var(--tile-size);
-    block-size: var(--tile-size);
-    color: var(--bone-50);
-    background-color: var(--bone-50-alpha-06);
-    border-radius: var(--radius-control);
-  }
-
-  .leaderboard-panel h2 {
-    min-inline-size: 0;
-    color: var(--bone-50);
-    font-size: var(--step-4);
-    font-weight: var(--weight-semibold);
-    line-height: var(--leading-4);
-    letter-spacing: var(--tracking-display);
-  }
-
-  .leaderboard-panel ul {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1-5);
-    margin-block-start: var(--space-2);
-    padding: 0;
-    list-style: none;
-  }
-
-  .leaderboard-panel li {
-    display: flex;
-    gap: var(--space-1);
-    align-items: flex-start;
-    color: var(--ash-300);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-  }
-
-  .leaderboard-panel li .icon {
-    flex: none;
-    margin-block-start: var(--border-strong);
-    color: var(--bone-50);
-  }
-
-  .leaderboard-panel .button {
-    margin-block-start: var(--space-2);
-  }
-
-  .leaderboard-panel p {
-    margin-block-start: var(--space-2);
-    color: var(--ash-300);
-    font-size: var(--step-1);
-    line-height: var(--leading-1);
-    text-wrap: pretty;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .leaderboard-spinner {
-      animation-name: leaderboard-spin;
-      animation-duration: var(--duration-spin);
-      animation-timing-function: linear;
-      animation-iteration-count: infinite;
-    }
-
-    @keyframes leaderboard-spin {
-      to {
-        transform: rotate(1turn);
-      }
-    }
-  }
-
   @media (min-width: 48rem) {
-    .leaderboard-row {
-      grid-template-columns: var(--tile-size) minmax(0, 1fr) auto;
-      padding: var(--space-1-5) var(--space-3);
+    .leaderboard-board {
+      --leaderboard-rank-width: calc(var(--tile-size) + var(--space-4));
     }
 
-    .leaderboard-skeleton .leaderboard-bar--count {
-      grid-column: auto;
-      justify-self: end;
+    .leaderboard-table .leaderboard-column--rank,
+    .leaderboard-cell--rank {
+      padding-inline-start: var(--space-3);
     }
 
-    .leaderboard-count {
-      grid-column: auto;
-      text-align: end;
+    .leaderboard-table .leaderboard-column--count,
+    .leaderboard-cell--count {
+      padding-inline-end: var(--space-3);
     }
 
-    .leaderboard-meta,
-    .leaderboard-loading {
+    .leaderboard-state {
+      padding: var(--space-6) var(--space-3);
+    }
+
+    .leaderboard-meta {
       padding: var(--space-2) var(--space-3);
-    }
-
-    .leaderboard-aside > .card.leaderboard-panel {
-      padding: var(--space-4);
     }
   }
 </style>

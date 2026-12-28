@@ -127,7 +127,7 @@ test(
     ]);
     assert.equal(
       routes.get('/robots.txt').body,
-      'User-agent: *\nDisallow: /api/admin/\nDisallow: /api/\nDisallow: /me\nDisallow: /verify\nDisallow: /partners/dashboard\n',
+      'User-agent: *\nDisallow: /api/admin/\nDisallow: /api/\nDisallow: /me\nDisallow: /verify\nDisallow: /partners/dashboard\nDisallow: /partners/signup\n',
     );
     assert.equal(routes.get('/sitemap.xml').body, sitemapIndexXml());
     for (const path of paths) {
@@ -364,7 +364,11 @@ test(
     const app = await startRenderedSiteServer({
       root,
       turnstileFixture: true,
-      flags: { 'signup.enabled': true, 'member.dashboard': true },
+      flags: {
+        'signup.enabled': true,
+        'member.dashboard': true,
+        'partners.enabled': true,
+      },
     });
     const db = testPool({ connectionString: app.ownerDatabaseUrl });
     const database = createPool(app.databaseUrl);
@@ -382,11 +386,15 @@ test(
             '2026-11-01Z', 'LANGUAGE2345', $2)`,
       [subscriberId, steamId64],
     );
-    const secret = process.env.EMAIL_TOKEN_SECRET;
     const session = await seedSteamSession(database, steamId64);
-    const partner = await seedPartnerDashboard(db, subscriberId, secret);
+    const partner = await seedPartnerDashboard(
+      db,
+      subscriberId,
+      app.databaseUrl,
+      undefined,
+      { contactMethod: 'discord' },
+    );
     const origin = `http://127.0.0.1:${app.port}`;
-    const get = async (path) => (await fetchRoutes(app.port, [path])).get(path);
     const submit = (path, fields, cookie) =>
       globalThis.fetch(origin + path, {
         method: 'POST',
@@ -482,7 +490,10 @@ test(
     // same name-sharing settings on the dashboard.
     const dashboard = '/partners/dashboard';
     const getSettings = async () => {
-      const response = await get(`${dashboard}?t=${partner.token}`);
+      const rendered = await globalThis.fetch(origin + dashboard, {
+        headers: { Cookie: partner.session.cookie },
+      });
+      const response = { status: rendered.status, body: await rendered.text() };
       assert.equal(response.status, 200);
       const fields = tags(response.body, 'input');
       const val = (name) =>
@@ -490,7 +501,10 @@ test(
       assert.ok(val('display_name'));
       assert.notEqual(val('display_name').type, 'hidden');
       assert.equal(val('show_on_leaderboard')?.type, 'checkbox');
-      return { settings_token: val('settings_token')?.value };
+      return {
+        settings_token: val('settings_token')?.value,
+        csrf: partner.session.csrf,
+      };
     };
     const settings = () =>
       db
@@ -500,12 +514,16 @@ test(
           [partner.partnerId],
         )
         .then((result) => result.rows[0]);
-    const saved = await submit(dashboard, {
-      ...(await getSettings()),
-      display_name: 'Neuer Name',
-      show_on_leaderboard: 'yes',
-      nonessential_email_enabled: 'yes',
-    });
+    const saved = await submit(
+      dashboard,
+      {
+        ...(await getSettings()),
+        display_name: 'Neuer Name',
+        show_on_leaderboard: 'yes',
+        nonessential_email_enabled: 'yes',
+      },
+      partner.session.cookie,
+    );
     assert.equal(saved.status, 303);
     assert.ok(saved.headers.get('location').startsWith(dashboard + '?'));
     assert.deepEqual(await settings(), {
@@ -519,10 +537,14 @@ test(
     );
     assert.equal(
       (
-        await submit(dashboard, {
-          ...(await getSettings()),
-          display_name: '',
-        })
+        await submit(
+          dashboard,
+          {
+            ...(await getSettings()),
+            display_name: '',
+          },
+          partner.session.cookie,
+        )
       ).status,
       303,
     );

@@ -1,0 +1,113 @@
+---
+import Card from '../card.astro';
+import { landingCopy } from '../../copy/landing.ts';
+
+interface Props {
+  giveawayEnabled: boolean;
+  referralEnabled: boolean;
+}
+
+// Design spec §4.4 (mock-up 03): three static step cards. No card changes
+// with the visitor's state or holds a form; the join block below them carries
+// every state (founder decision 2026-12-27 item 1). Step 03 names only what
+// is switched on, and is not rendered with both flags off (item 2).
+const { giveawayEnabled, referralEnabled } = Astro.props;
+const { steps } = landingCopy.joining;
+const claim =
+  giveawayEnabled && referralEnabled
+    ? steps.claim.both
+    : giveawayEnabled
+      ? steps.claim.giveaway
+      : referralEnabled
+        ? steps.claim.referral
+        : null;
+const items = [
+  { key: 'steam', ...steps.steam },
+  { key: 'email', ...steps.email },
+  ...(claim === null ? [] : [{ key: 'claim', ...claim }]),
+];
+// The badge's number, two digits as in design spec §4.4's table.
+const badge = (index: number) => String(index + 1).padStart(2, '0');
+---
+
+<ol class:list={['steps', items.length === 3 && 'steps--three']} role="list">
+  {
+    items.map((item, index) => (
+      <li data-step={item.key}>
+        <Card class="steps__card">
+          <span class="steps__badge" aria-hidden="true">
+            {badge(index)}
+          </span>
+          <h3>{item.title}</h3>
+          <p>{item.line}</p>
+        </Card>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+  .steps > li {
+    display: flex;
+  }
+  .steps :global(.steps__card) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  /* PL-OQ-12 h: the step badge is Ink-700 with a Bone number. */
+  .steps__badge {
+    display: grid;
+    place-items: center;
+    align-self: flex-start;
+    inline-size: var(--space-5);
+    block-size: var(--space-5);
+    margin-block-end: var(--space-1);
+    color: var(--bone-50);
+    background-color: var(--ink-700);
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-control);
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+  }
+  .steps h3 {
+    margin: var(--space-0);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    text-wrap: balance;
+  }
+  .steps p {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+  /*
+    Design spec §3.3: one column below `md`, two from `md`, and the three
+    cards in one row from `lg` (two cards stay two with step 03 off).
+  */
+  @media (min-width: 48rem) {
+    .steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+  @media (min-width: 64rem) {
+    .steps--three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

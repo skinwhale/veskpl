@@ -6,11 +6,16 @@ import {
   withLeaderboardPublicationLock,
 } from '../db/leaderboard-snapshot.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
+import { createFlagService } from '../flags/service.ts';
+import type { FlagService } from '../flags/types.ts';
 import type { RankingIntegrityService } from '../referral/ranking.ts';
 
+import { leaderboardShowsNames } from './public-name.ts';
 import {
   createLeaderboardSnapshotCache,
-  leaderboardRefreshIntervalMilliseconds,
+  leaderboardRefreshMilliseconds,
+  loadedLeaderboardSettings,
+  type LeaderboardSettings,
   type LeaderboardSnapshot,
 } from './snapshot.ts';
 
@@ -30,18 +35,36 @@ function fromStored(
     entries: row.entries.map((entry) => ({
       rank: entry.rank,
       displayHandle: entry.display_handle,
+      ...(entry.public_name === undefined
+        ? {}
+        : { publicName: entry.public_name }),
       confirmedReferrals: entry.confirmed_referrals,
     })),
   };
+}
+
+export interface SharedLeaderboardSnapshotOptions {
+  /** Read for `steam.profile` (P-045); defaults to the campaign flags. */
+  readonly flags?: Pick<FlagService, 'isEnabled'>;
+  readonly settings?: LeaderboardSettings;
 }
 
 export function createSharedLeaderboardSnapshotStore(
   database: DatabasePool,
   ranking: Pick<RankingIntegrityService, 'leaderboardCandidates'>,
   clock: () => Date,
+  options: SharedLeaderboardSnapshotOptions = {},
 ) {
   const repository = createLeaderboardSnapshotRepository(database);
-  const computation = createLeaderboardSnapshotCache(ranking, { now: clock });
+  const flags = options.flags ?? createFlagService(database);
+  const computation = createLeaderboardSnapshotCache(
+    ranking,
+    { now: clock },
+    {
+      ...(options.settings === undefined ? {} : { settings: options.settings }),
+      showNames: () => leaderboardShowsNames(flags),
+    },
+  );
   return {
     withPublication<Result>(
       operation: (connection: DatabaseConnection) => Promise<Result>,
@@ -58,6 +81,9 @@ export function createSharedLeaderboardSnapshotStore(
         entries: computed.entries.map((entry) => ({
           rank: entry.rank,
           display_handle: entry.displayHandle,
+          ...(entry.publicName === undefined
+            ? {}
+            : { public_name: entry.publicName }),
           confirmed_referrals: entry.confirmedReferrals,
         })),
       };
@@ -118,6 +144,7 @@ export function createPersistedSnapshotCache(
     const timer = setInterval(callback, milliseconds);
     return { clear: () => clearInterval(timer), unref: () => timer.unref() };
   },
+  settings: LeaderboardSettings = loadedLeaderboardSettings(),
 ) {
   let current: SharedLeaderboardSnapshot | null = null;
   const refresh = (): Promise<SharedLeaderboardSnapshot | null> => {
@@ -143,7 +170,7 @@ export function createPersistedSnapshotCache(
     void refresh().catch(() => undefined);
     const timer = schedule(() => {
       void refresh().catch(() => undefined);
-    }, leaderboardRefreshIntervalMilliseconds);
+    }, leaderboardRefreshMilliseconds(settings));
     timer.unref?.();
     return { stop: () => timer.clear() };
   };
@@ -172,6 +199,7 @@ export async function runSharedSnapshotRefresh(
   reportFailure: () => Promise<void>,
   sleep: (ms: number, signal: AbortSignal) => Promise<void> = (ms, abort) =>
     systemSleep(ms, undefined, { signal: abort }),
+  settings: LeaderboardSettings = loadedLeaderboardSettings(),
 ): Promise<void> {
   while (!signal.aborted) {
     try {
@@ -186,7 +214,7 @@ export async function runSharedSnapshotRefresh(
       }
     }
     try {
-      await sleep(leaderboardRefreshIntervalMilliseconds, signal);
+      await sleep(leaderboardRefreshMilliseconds(settings), signal);
     } catch {
       return;
     }

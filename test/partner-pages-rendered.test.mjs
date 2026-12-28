@@ -8,6 +8,16 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -20,16 +30,21 @@ import {
   designThemes,
   settlePage,
 } from '../scripts/design/layout-checks.mjs';
+import { landingCopy } from '../src/copy/landing.ts';
 import { partnersCopy } from '../src/copy/partners.ts';
+import { partnerProgrammeContent } from '../src/server/partner/programme-content.ts';
 import { partnerApplicationFieldNames } from '../src/server/partner/fields.ts';
 import { createPool } from '../src/server/db/pool.ts';
 import { displayNameDisclosureVersion } from '../src/server/partner/config.ts';
 import { partnerIntakeJob } from '../src/server/partner/intake-job.ts';
 import { createPartnerLeaderboardJob } from '../src/server/partner/leaderboard.ts';
-import { deriveEmailToken } from '../src/server/verification/token-derivation.ts';
+import {
+  deriveEmailToken,
+  hashEmailToken,
+} from '../src/server/verification/token-derivation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { seedPartnerDashboard } from './helpers/partner-dashboard-fixture.mjs';
-import { insertPartner } from './helpers/partner-review-fixture.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import {
   submitMemberEmail,
   verifyFixtureMember,
@@ -96,11 +111,11 @@ let name;
 let appUrl;
 let app;
 
-async function startApp() {
+async function startApp(cwd = root) {
   return startAppServer({
     label: 'Partner pages',
     readyPath: '/privacy',
-    cwd: root,
+    cwd,
     nodeArguments: ['--import', siteverifyStub],
     env: () => ({
       ADMIN_CREDENTIAL: 'partner-pages-admin-credential-32-chars',
@@ -146,6 +161,9 @@ before(async () => {
       },
     },
   );
+  await database.query(
+    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('partners.enabled', true, 'partner-pages-test')",
+  );
   app = await startApp();
 });
 
@@ -163,16 +181,20 @@ after(async () => {
 });
 
 const origin = () => 'http://127.0.0.1:' + app.port;
-const get = (path) => globalThis.fetch(origin() + path);
+const get = (path, session) =>
+  globalThis.fetch(origin() + path, {
+    headers: session === undefined ? {} : { Cookie: session.cookie },
+  });
 // A plain HTML form submission, as a browser with JavaScript off sends it.
 // The addresses are at a domain with a published MX record, as the signup
 // rendered tests use, because the app runs the real domain screen.
-const post = (path, fields) =>
+const post = (path, fields, session) =>
   globalThis.fetch(origin() + path, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       Origin: origin(),
+      ...(session === undefined ? {} : { Cookie: session.cookie }),
     },
     body: new globalThis.URLSearchParams(fields),
   });
@@ -191,17 +213,15 @@ async function drainIntake(clock = () => new Date()) {
 function applicationFields(overrides = {}) {
   const fields = [
     ['turnstile_token', 'turnstile-ok'],
-    ['full_name', 'Rendered Maya'],
+    ['handle_tiktok', '@rendered-maya'],
+    ['handle_discord', '@rendered-maya'],
+    ['promotion_platforms', 'tiktok'],
+    ['promotion_platforms', 'discord'],
+    ['follower_range', '5000_19999'],
+    ['contact_method', 'email'],
     ['email_address', 'renderedmaya@gmail.com'],
-    ['country_of_residence', 'SE'],
-    ['partner_type', 'creator'],
-    ['channels', 'tiktok'],
-    ['channels', 'discord'],
-    ['handles', '@rendered-maya'],
-    ['audience_size', '1k_10k'],
-    ['promotion_plan', 'Weekly price round-ups for my community.'],
-    ['requested_code', 'RENDERMAYA'],
-    ['programme_terms_agreed', 'yes'],
+    ['application_note', 'Weekly price round-ups for my community.'],
+    ['no_gambling', 'yes'],
   ].filter(([key]) => !(key in overrides));
   for (const [key, value] of Object.entries(overrides))
     if (value !== null) fields.push([key, value]);
@@ -221,14 +241,13 @@ test('/partners states the founder’s terms and positioning line, with an apply
   assert.equal(response.headers.get('set-cookie'), null);
   const html = await response.text();
   const text = visibleText(html);
+  const commission = new Intl.NumberFormat('en', { style: 'percent' }).format(
+    getCampaignSettings().partners.commissionBps / 10_000,
+  );
   for (const statement of [
-    'You recommend. Your audience saves. You earn 10% of what they buy.',
-    'until one year after public launch',
-    'One level only',
-    "covered by Valstara's guarantee",
-    'there is no lifetime lock',
-    "more than triple GameSeal's commission rate on subscriptions",
-    'double the rate of G2A and Eneba',
+    `You earn ${commission} of the seller fee generated by the people you refer, for life.`,
+    'The programme is for non-gambling promotion only.',
+    'A referral counts when the person signs in with Steam and confirms their e-mail address.',
   ])
     assert.ok(text.includes(statement), statement);
   // The brief's superseded terms are gone (epic decisions 2 and 3).
@@ -242,6 +261,131 @@ test('/partners states the founder’s terms and positioning line, with an apply
   assert.match(html, /href="\/partners\/apply"/u);
   assert.equal((html.match(/<h1\b/gu) ?? []).length, 1);
   assert.doesNotMatch(html, /challenges\.cloudflare\.com/u);
+});
+
+// E5-15 (D-238 items 1 to 4): the §4.10 cards and the "FAQ for partners" on
+// /partners, and the reply line of the application's success states.
+const percent = (bps) =>
+  new Intl.NumberFormat('en', {
+    style: 'percent',
+    maximumFractionDigits: 2,
+  }).format(bps / 10_000);
+
+function partnerCard(html, kind) {
+  const match = new RegExp(
+    `<li\\b[^>]*data-partner-card="${kind}"[^>]*>([\\s\\S]*?)</li>`,
+    'u',
+  ).exec(html);
+  assert.ok(match, `the ${kind} card renders`);
+  return match[1];
+}
+
+// Both §4.10 cards, through the landing's own keys, with their ?kind= links
+// and the commission from the given basis points; no "Partner program"
+// heading is repeated.
+function assertPartnerCards(html, commissionBps) {
+  const kinds = landingCopy.partners;
+  const creator = partnerCard(html, 'creator');
+  assert.match(creator, /<h2\b[^>]*>Creator and community partners<\/h2>/u);
+  assert.ok(
+    visibleText(creator).includes(kinds.creator.body(percent(commissionBps))),
+    'the creator card states the commission from partners.commissionBps',
+  );
+  assert.match(
+    creator,
+    /<a\b[^>]*href="\/partners\/apply\?kind=creator"[^>]*>\s*Apply as partner\s*<\/a>/u,
+  );
+  const vendor = partnerCard(html, 'vendor');
+  assert.match(vendor, /<h2\b[^>]*>Bulk vendors<\/h2>/u);
+  for (const line of [kinds.vendor.body, kinds.vendor.tools])
+    assert.ok(visibleText(vendor).includes(line), line);
+  assert.match(
+    vendor,
+    /<a\b[^>]*href="\/partners\/apply\?kind=vendor"[^>]*>\s*Apply for vendor access\s*<\/a>/u,
+  );
+  assert.ok(visibleText(html).includes(kinds.subline));
+  assert.doesNotMatch(
+    html,
+    new RegExp(`<h[1-6]\\b[^>]*>\\s*${kinds.heading}\\s*</h[1-6]>`, 'u'),
+  );
+}
+
+function partnerFaq(html) {
+  const match =
+    /<section\b[^>]*data-partner-faq[^>]*>([\s\S]*?)<\/section>/u.exec(html);
+  assert.ok(match, 'the FAQ for partners renders');
+  return match[1];
+}
+
+test('/partners shows the §4.10 cards with their ?kind= links and the commission from partners.commissionBps', async () => {
+  const response = await get('/partners');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assertPartnerCards(html, getCampaignSettings().partners.commissionBps);
+  // The cards sit beside the terms, never inside the prose article.
+  const article =
+    /<article\b[^>]*document__prose[^>]*>([\s\S]*?)<\/article>/u.exec(html);
+  assert.ok(article);
+  assert.doesNotMatch(article[1], /data-partner-card/u);
+});
+
+test('/partners shows the FAQ for partners after the terms summary as native details, with no island or FAQ structured data', async () => {
+  const html = await (await get('/partners')).text();
+  const { commissionBps, replyWithinDays } = getCampaignSettings().partners;
+  const faq = { body: partnerFaq(html) };
+  // After the terms summary: every paragraph of the content file comes first.
+  const decoded = decode(html);
+  const faqAt = decoded.search(/<section\b[^>]*data-partner-faq/u);
+  assert.ok(faqAt > 0);
+  for (const section of partnerProgrammeContent.sections)
+    for (const paragraph of section.paragraphs) {
+      const at = decoded.indexOf(paragraph);
+      assert.ok(at >= 0 && at < faqAt, `"${paragraph}" before the FAQ`);
+    }
+  assert.match(
+    faq.body,
+    new RegExp(`<h2\\b[^>]*>${partnersCopy.faq.heading}</h2>`, 'u'),
+  );
+  const copy = partnersCopy.faq;
+  const expected = [
+    [copy.commission.question, copy.commission.answer(percent(commissionBps))],
+    [copy.referral.question, copy.referral.answer],
+    [copy.review.question, copy.review.answer(replyWithinDays)],
+    [copy.approval.question, copy.approval.answer],
+    [copy.promotion.question, copy.promotion.answer],
+    [copy.payment.question, copy.payment.answer],
+  ];
+  const items = [
+    ...faq.body.matchAll(
+      /<details\b([^>]*)>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gu,
+    ),
+  ];
+  assert.deepEqual(
+    items.map(([, , summary, answer]) => [
+      visibleText(summary).trim(),
+      visibleText(answer).trim(),
+    ]),
+    expected,
+  );
+  // Collapsed, native and static: no open item, no island, no script, and
+  // no FAQPage structured data (that belongs to the landing's FAQ).
+  for (const [, attributes] of items)
+    assert.doesNotMatch(attributes, /\bopen\b/u);
+  assert.doesNotMatch(faq.body, /<script\b|<astro-island\b/u);
+  assert.doesNotMatch(html, /FAQPage/u);
+  assert.doesNotMatch(faq.body, /application\/ld\+json/u);
+  assert.ok(
+    copy.commission
+      .answer(percent(commissionBps))
+      .includes(percent(commissionBps)),
+  );
+  assert.ok(
+    copy.review
+      .answer(replyWithinDays)
+      .includes(
+        `within ${replyWithinDays} ${replyWithinDays === 1 ? 'day' : 'days'}`,
+      ),
+  );
 });
 
 test('/partners/apply renders exactly the field schema’s controls, with Turnstile and the membership line', async () => {
@@ -261,13 +405,14 @@ test('/partners/apply renders exactly the field schema’s controls, with Turnst
   assert.deepEqual(names, [...partnerApplicationFieldNames].sort());
   assert.match(form, /class="cf-turnstile"/u);
   assert.match(html, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/u);
-  // The country is a plain dropdown, with no preselected country.
-  assert.match(form, /<select\b[^>]*name="country_of_residence"/u);
-  assert.doesNotMatch(form, /<option value="[A-Z]{2}"[^>]*selected/u);
+  assert.doesNotMatch(
+    form,
+    /name="(?:country_of_residence|partner_type|age_confirmed|requested_code)"/u,
+  );
+  assert.match(form, /<input\b[^>]*name="no_gambling"[^>]*required/u);
   const text = visibleText(form);
-  assert.ok(text.includes(partnersCopy.apply.membership.waitlist));
-  // giveaway.open is off by default, so no giveaway claim is made.
-  assert.ok(!text.includes(partnersCopy.apply.freeEntryDisclosure));
+  assert.ok(text.includes(partnersCopy.apply.membership));
+  assert.doesNotMatch(partnersCopy.apply.membership, /waitlist|giveaway/iu);
 });
 
 // E11.7-12: the auto-invite's link fills in the invited member's address.
@@ -290,7 +435,8 @@ test('the auto-invite link pre-fills the email field only, and a malformed value
   // Checkbox options carry their own fixed values; no typed field but the
   // address is filled.
   const typed = values.filter(
-    ([name]) => !['channels', 'programme_terms_agreed'].includes(name),
+    ([name]) =>
+      !['contact_method', 'promotion_platforms', 'no_gambling'].includes(name),
   );
   assert.deepEqual(typed, [['email_address', address]]);
 
@@ -310,7 +456,7 @@ test('the auto-invite link pre-fills the email field only, and a malformed value
   }
 });
 
-test('a refused code returns the form with the typed values and the alternatives, with no JavaScript', async (t) => {
+test('an incomplete application returns the form with typed values, with no JavaScript', async (t) => {
   const remote = await startBrowserServer(
     'velskins-partner-native-' + process.pid,
   );
@@ -350,6 +496,7 @@ test('a refused code returns the form with the typed values and the alternatives
           else if (matching.length) element.value = matching[0][1];
         }
       }
+      form.noValidate = true;
       form.requestSubmit();
     }, fields);
     const response = await result;
@@ -363,47 +510,31 @@ test('a refused code returns the form with the typed values and the alternatives
   }
   const response = await nativeSubmit(
     '/partners/apply',
-    applicationFields({ requested_code: 'capcutdeals' }),
+    applicationFields({ no_gambling: null }),
   );
   assert.equal(response.status, 400);
   assert.equal(response.headers.get('set-cookie'), null);
   const html = await response.text();
   const form = applicationForm(html);
-  assert.match(form, /name="full_name"[^>]*value="Rendered Maya"/u);
+  assert.match(form, /name="handle_tiktok"[^>]*value="@rendered-maya"/u);
   assert.match(
     form,
     /name="email_address"[^>]*value="renderedmaya@gmail.com"/u,
   );
-  assert.match(form, /name="requested_code"[^>]*value="capcutdeals"/u);
-  assert.match(form, /name="handles"[^>]*value="@rendered-maya"/u);
-  assert.match(form, /<option value="SE" selected/u);
-  assert.match(form, /<option value="creator" selected/u);
-  assert.match(form, /<option value="1k_10k" selected/u);
+  assert.match(form, /<option value="5000_19999" selected/u);
   assert.match(form, /value="tiktok" checked/u);
   assert.match(form, /value="discord" checked/u);
   assert.doesNotMatch(form, /value="youtube" checked/u);
-  assert.ok(visibleText(form).includes(partnersCopy.apply.errors.blocked));
-  const alternatives = /data-code-alternatives[^>]*>([\s\S]*?)<\/div>/u.exec(
-    form,
-  );
-  assert.ok(alternatives, 'the alternatives are listed');
-  const codes = [
-    ...alternatives[1].matchAll(
-      /<li class="partner-apply__alternative[^"]*"[^>]*>([A-Z0-9]{4,16})<\/li>/gu,
-    ),
-  ].map((match) => match[1]);
-  assert.ok(codes.length >= 1 && codes.length <= 3, String(codes));
+  assert.ok(visibleText(form).includes(partnersCopy.apply.errors.required));
+  assert.doesNotMatch(form, /data-code-alternatives/u);
   // Nothing was stored for the refused application.
   const stored = await database.query(
     `SELECT count(*)::int AS count FROM subscriber WHERE email_normalised = 'renderedmaya@gmail.com'`,
   );
   assert.equal(stored.rows[0].count, 0);
 
-  // The visitor takes an alternative and submits again: accepted.
-  const accepted = await nativeSubmit(
-    '/partners/apply',
-    applicationFields({ requested_code: codes[0] }),
-  );
+  // The visitor confirms the missing field and submits again.
+  const accepted = await nativeSubmit('/partners/apply', applicationFields());
   assert.equal(accepted.status, 200);
   const acceptedHtml = await accepted.text();
   assert.match(acceptedHtml, /data-task-state="accepted"/u);
@@ -416,13 +547,13 @@ test('a refused code returns the form with the typed values and the alternatives
   assert.deepEqual(queued.rows, [{ kind: 'application' }]);
   await drainIntake();
   const partner = await database.query(
-    `SELECT p.status, p.requested_code, p.confirmation_token_id
+    `SELECT p.status, p.partner_type, p.confirmation_token_id
      FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
      WHERE s.email_normalised = 'renderedmaya@gmail.com'`,
   );
   assert.equal(partner.rows.length, 1);
   assert.equal(partner.rows[0].status, 'unconfirmed');
-  assert.equal(partner.rows[0].requested_code, codes[0]);
+  assert.equal(partner.rows[0].partner_type, null);
 
   // The emailed link: GET shows a confirmation form and consumes nothing;
   // the POST confirms.
@@ -452,7 +583,43 @@ test('a refused code returns the form with the typed values and the alternatives
   assert.match(await invalid.text(), /data-task-state="link-invalid"/u);
 });
 
-test('dashboard recovery is Turnstile-first and returns the same rendered acknowledgement for eligible and unknown addresses', async () => {
+test('the partner signup and signed-out dashboard show the exact URL beside their Steam buttons', async () => {
+  const pool = createPool(appUrl);
+  const member = await verifiedMember(pool, new Date()).finally(() =>
+    pool.close(),
+  );
+  const { signupPath } = await seedPartnerDashboard(
+    database,
+    member.id,
+    appUrl,
+    'STARTURL234',
+    { issueSignup: true, contactMethod: 'discord' },
+  );
+
+  const steamForm = async (path) => {
+    const page = await get(path);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    const form = html.match(
+      /<main\b[^>]*>[\s\S]*?(<form\b[^>]*>[\s\S]*?<\/form>)/u,
+    )?.[1];
+    assert.ok(form);
+    assert.match(form, /<button\b[^>]*type="submit"/u);
+    return form;
+  };
+  const signup = await steamForm(signupPath);
+  const dashboard = await steamForm('/partners/dashboard');
+  assert.match(dashboard, /action="\/auth\/steam\/start"/u);
+  assert.deepEqual(
+    [signup, dashboard].map((form) =>
+      visibleText(form).includes('Verify the exact URL: velskins.com'),
+    ),
+    [true, true],
+    'exact URL copy in the signup and signed-out dashboard forms',
+  );
+});
+
+test('the dashboard shows the linked partner’s data and protects its settings and board', async () => {
   const address = 'rendereddashboard@gmail.com';
   const referredEmail = 'dashboard-referred@example.test';
   const memberPool = createPool(appUrl);
@@ -476,11 +643,7 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   } finally {
     await memberPool.close();
   }
-  const original = await seedPartnerDashboard(
-    database,
-    subscriberId,
-    process.env.EMAIL_TOKEN_SECRET,
-  );
+  const original = await seedPartnerDashboard(database, subscriberId, appUrl);
   await database.query(
     'UPDATE subscriber SET referred_by_id = $2 WHERE id = $1',
     [referredId, subscriberId],
@@ -506,15 +669,17 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
       rankingPool,
       new Date('2026-11-01T10:00:00Z'),
     );
-    otherPartner = await insertPartner(
-      { owner },
-      {
-        status: 'active',
-        fullName: 'Private Application Name',
-        subscriberId: otherOwner.id,
-        email: otherOwner.email,
-      },
+    const other = await seedPartnerDashboard(
+      database,
+      otherOwner.id,
+      appUrl,
+      'XTHER2345',
     );
+    otherPartner = {
+      id: other.partnerId,
+      subscriberId: otherOwner.id,
+      email: otherOwner.email,
+    };
     await owner.execute({
       text: "UPDATE partner SET display_name = 'Current Nickname', display_name_disclosure_version = $2 WHERE id = $1",
       values: [otherPartner.id, displayNameDisclosureVersion],
@@ -527,76 +692,12 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   } finally {
     await Promise.all([rankingPool.close(), owner.close()]);
   }
-  const recoveryPath = '/partners/apply?operation=dashboard-recovery';
   const dashboardPath = '/partners/dashboard';
-  const form = await (
-    await get(recoveryPath + '&t=never-render-this-bearer')
-  ).text();
-  assert.match(form, /name="email_address"/u);
-  assert.match(form, /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/u);
-  assert.doesNotMatch(
-    form,
-    /never-render-this-bearer|name="token"|name="full_name"/u,
-  );
-
-  const bucketCount = () =>
-    database.query(
-      "SELECT count(*)::int AS count FROM rate_limit_bucket WHERE key LIKE 'partner-dashboard:recover:%'",
-    );
-  const startBuckets = await bucketCount();
-  const challengeFailed = await post(recoveryPath, { email_address: address });
-  assert.equal(challengeFailed.status, 400);
-  assert.match(
-    visibleText(await challengeFailed.text()),
-    /confirm that request/u,
-  );
-  assert.deepEqual((await bucketCount()).rows, startBuckets.rows);
-
-  const known = await post(recoveryPath, {
-    email_address: 'R.E.N.D.E.R.E.D.DASHBOARD+alias@gmail.com',
-    turnstile_token: 'ok',
-  });
-  const unknown = await post(recoveryPath, {
-    email_address: 'unknown-rendered@example.test',
-    turnstile_token: 'ok',
-  });
-  assert.equal(known.status, 200);
-  assert.equal(unknown.status, known.status);
-  const acknowledgement = await known.text();
-  assert.equal(await unknown.text(), acknowledgement);
-  assert.match(
-    acknowledgement,
-    /match your address to an eligible partnership/u,
-  );
-  assert.doesNotMatch(
-    acknowledgement,
-    /challenges\.cloudflare\.com|rendereddashboard@gmail/u,
-  );
-  assert.equal(known.headers.get('set-cookie'), null);
-
-  const limited = await post(recoveryPath, {
-    email_address: address,
-    turnstile_token: 'fresh-challenge',
-  });
-  assert.equal(limited.status, 429);
-  await drainIntake();
-  const sends = await database.query(
-    "SELECT payload FROM email_send WHERE template = 'partner_dashboard_link' AND subscriber_id = $1",
-    [subscriberId],
-  );
-  assert.equal(sends.rows.length, 1);
-  const replacementId = sends.rows[0].payload.token_id;
-  assert.deepEqual(sends.rows[0].payload, { token_id: replacementId });
-  const replacement = deriveEmailToken(
-    replacementId,
-    process.env.EMAIL_TOKEN_SECRET,
-  );
-
-  const show = (token) => get(`${dashboardPath}?t=${token}`);
-  const valid = await show(replacement);
+  const show = () => get(dashboardPath, original.session);
+  const valid = await show();
   assert.equal(valid.status, 200);
   assert.equal(valid.headers.get('set-cookie'), null);
-  assert.equal(valid.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(valid.headers.get('referrer-policy'), 'same-origin');
   assert.equal(valid.headers.get('cache-control'), 'private, no-store');
   assert.equal(valid.headers.get('x-robots-tag'), 'noindex');
   const html = await valid.text();
@@ -640,19 +741,24 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
     html,
     /page-view\.js|challenges\.cloudflare\.com|rendereddashboard@gmail|Dashboard Fixture/u,
   );
-  const oldClaims = `${original.partnerId}.${replacementId}.${randomUUID()}`;
+  const oldClaims = `${original.partnerId}.${randomUUID()}`;
   const oldSignature = deriveEmailToken(
     `partner_dashboard_settings:${oldClaims}`,
     process.env.EMAIL_TOKEN_SECRET,
   );
-  const earlier = await post(dashboardPath, {
-    settings_token: `${oldClaims}.${oldSignature}`,
-    display_name: 'Old form overwrite',
-    show_on_leaderboard: 'yes',
-  });
+  const earlier = await post(
+    dashboardPath,
+    {
+      settings_token: `${oldClaims}.${oldSignature}`,
+      display_name: 'Old form overwrite',
+      show_on_leaderboard: 'yes',
+      csrf: original.session.csrf,
+    },
+    original.session,
+  );
   assert.equal(earlier.status, 400);
   assert.match(await earlier.text(), /settings form has expired/u);
-  assert.match(await (await show(replacement)).text(), /value="Earlier Name"/u);
+  assert.match(await (await show()).text(), /value="Earlier Name"/u);
   assert.ok(!html.includes(otherPartner.id));
   assert.ok(!html.includes(otherPartner.subscriberId));
   assert.ok(!html.includes(otherPartner.email));
@@ -662,37 +768,53 @@ test('dashboard recovery is Turnstile-first and returns the same rendered acknow
   const sitemap = await get('/sitemaps/pages.xml');
   assert.doesNotMatch(await sitemap.text(), /\/partners\/dashboard/u);
 
-  const invalid = await show('invalid');
-  const retired = await show(original.token);
-  assert.equal(retired.status, invalid.status);
+  const invalid = await get(dashboardPath);
   const invalidHtml = await invalid.text();
   assert.doesNotMatch(
     invalidHtml,
     /Partner leaderboard|Earlier Name|Your rank/u,
   );
-  const noBearer = await get(dashboardPath);
-  assert.equal(await noBearer.text(), invalidHtml);
   for (const path of ['/partners/leaderboard', '/api/partners/leaderboard']) {
-    const outside = await get(`${path}?t=${replacement}`);
+    const outside = await get(path, original.session);
     assert.equal(outside.status, 404, path);
     assert.doesNotMatch(await outside.text(), /Partner leaderboard|Your rank/u);
   }
-
-  assert.equal(await retired.text(), invalidHtml);
+  const oldId = randomUUID();
+  const oldToken = deriveEmailToken(oldId, process.env.EMAIL_TOKEN_SECRET);
   await database.query(
-    "UPDATE verification_token SET expires_at = '2026-01-01T00:00:00Z' WHERE id = $1",
-    [replacementId],
+    `INSERT INTO verification_token (id, subscriber_id, token_hash, purpose, expires_at)
+      SELECT $2, subscriber_id, $3, 'partner_dashboard', '2099-01-01Z'
+      FROM partner WHERE id = $1`,
+    [original.partnerId, oldId, hashEmailToken(oldToken)],
   );
-  const expired = await show(replacement);
-  assert.equal(expired.status, invalid.status);
-  assert.equal(await expired.text(), invalidHtml);
+  await database.query(
+    'UPDATE partner SET dashboard_token_id = $2 WHERE id = $1',
+    [original.partnerId, oldId],
+  );
+  const legacy = await get(
+    dashboardPath + '?t=' + encodeURIComponent(oldToken),
+  );
+  assert.equal(legacy.status, invalid.status);
+  assert.equal(await legacy.text(), invalidHtml);
+  assert.deepEqual(
+    (
+      await database.query(
+        'SELECT consumed_at FROM verification_token WHERE id = $1',
+        [oldId],
+      )
+    ).rows,
+    [{ consumed_at: null }],
+  );
   await database.query(
     "UPDATE partner SET status = 'terminated', status_changed_at = CURRENT_TIMESTAMP WHERE id = $1",
     [original.partnerId],
   );
-  const terminated = await show(replacement);
+  const terminated = await show();
   assert.equal(terminated.status, invalid.status);
-  assert.equal(await terminated.text(), invalidHtml);
+  assert.doesNotMatch(
+    await terminated.text(),
+    /Partner leaderboard|Earlier Name|Your rank/u,
+  );
 });
 
 // E11.7-15 (D-074 Q1, review R1-N2): the page itself groups the weekly
@@ -712,10 +834,10 @@ test('the dashboard groups weekly and leaderboard counts of 1,000 or more', asyn
   } finally {
     await memberPool.close();
   }
-  const { partnerId, token } = await seedPartnerDashboard(
+  const { partnerId, session } = await seedPartnerDashboard(
     database,
     subscriberId,
-    process.env.EMAIL_TOKEN_SECRET,
+    appUrl,
     'FEGURES2345',
   );
   // Item 125's one departure from item 82's way in: the 1,200 friends stay
@@ -750,7 +872,7 @@ test('the dashboard groups weekly and leaderboard counts of 1,000 or more', asyn
     await rankingPool.close();
   }
 
-  const response = await get(`/partners/dashboard?t=${token}`);
+  const response = await get('/partners/dashboard', session);
   assert.equal(response.status, 200);
   const html = await response.text();
   const table = (marker) => {
@@ -769,11 +891,24 @@ test('the dashboard groups weekly and leaderboard counts of 1,000 or more', asyn
 });
 
 test('D-064 rejects other origins and metadata and still requires a valid settings token', async () => {
+  const memberPool = createPool(appUrl);
+  const member = await verifiedMember(
+    memberPool,
+    new Date('2026-11-01T10:00:00Z'),
+  );
+  const { session } = await seedPartnerDashboard(
+    database,
+    member.id,
+    appUrl,
+    'GUARD2345',
+  );
+  await memberPool.close();
   const send = (headers, path = '/partners/dashboard') =>
     globalThis.fetch(origin() + path, {
       method: 'POST',
-      headers,
+      headers: { Cookie: session.cookie, ...headers },
       body: new globalThis.URLSearchParams({
+        csrf: session.csrf,
         display_name: 'Blocked',
         settings_token: 'invalid',
       }),
@@ -788,11 +923,7 @@ test('D-064 rejects other origins and metadata and still requires a valid settin
     assert.equal((await send(headers)).status, 403, JSON.stringify(headers));
   }
   const matched = { Origin: 'null', 'Sec-Fetch-Site': 'same-origin' };
-  assert.equal(
-    (await send(matched, '/partners/apply?operation=dashboard-recovery'))
-      .status,
-    403,
-  );
+  assert.equal((await send(matched, '/partners/signup')).status, 403);
   const invalidToken = await send(matched);
   assert.equal(invalidToken.status, 400);
   assert.match(await invalidToken.text(), /settings form has expired/u);
@@ -803,10 +934,6 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
   ownerUrl.pathname = '/' + name;
   const owner = createPool(ownerUrl.toString());
   try {
-    const active = await insertPartner(
-      { owner },
-      { status: 'active', email: 'intakeactive@gmail.com' },
-    );
     const applicant = randomUUID();
     const departed = randomUUID();
     await database.query(
@@ -818,7 +945,7 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
     await database.query(
       `CREATE FUNCTION fixture_fail_partner_intake() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
-          IF NEW.purpose IN ('partner_application', 'partner_dashboard') THEN
+          IF NEW.purpose = 'partner_application' THEN
             RAISE EXCEPTION 'synthetic token creation failure';
           END IF;
           RETURN NEW;
@@ -836,17 +963,9 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
         'intakedeparted@gmail.com',
         applicant,
       ],
-      [
-        '/partners/apply?operation=dashboard-recovery',
-        'recovery',
-        active.email,
-        'intakeunknownrecovery@gmail.com',
-        'intakedeparted@gmail.com',
-        active.subscriberId,
-      ],
     ]) {
       await database.query(
-        "DELETE FROM rate_limit_bucket WHERE key LIKE 'partner:apply:ip:%' OR key LIKE 'partner-dashboard:recover:ip:%'",
+        "DELETE FROM rate_limit_bucket WHERE key LIKE 'partner:apply:ip:%'",
       );
       const held = await database.connect();
       let results;
@@ -867,12 +986,7 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
                 Origin: origin(),
               },
               body: new globalThis.URLSearchParams(
-                kind === 'application'
-                  ? applicationFields({
-                      email_address: email,
-                      requested_code: 'ENTAKEGATE',
-                    })
-                  : { email_address: email, turnstile_token: 'ok' },
+                applicationFields({ email_address: email }),
               ),
               signal: globalThis.AbortSignal.timeout(5_000),
             });
@@ -924,10 +1038,8 @@ test('both rendered receipts match for eligible, unknown and ineligible addresse
         ),
       );
       assert.ok(!retry.rows.some((row) => row.email_normalised === blocked));
-      if (kind === 'recovery')
-        assert.ok(!retry.rows.some((row) => row.email_normalised === unknown));
       const effects = await database.query(
-        "SELECT id FROM email_send WHERE subscriber_id = $1 AND template IN ('partner_application_confirm','partner_dashboard_link')",
+        "SELECT id FROM email_send WHERE subscriber_id = $1 AND template = 'partner_application_confirm'",
         [id],
       );
       assert.deepEqual(effects.rows, []);
@@ -1152,10 +1264,10 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
       VALUES ($1, $2, $2, 'example.test', 'verified', '2026-11-01T00:00:00Z', 'GEAVEAWER2345')`,
     [subscriberId, 'geometry-partner@example.test'],
   );
-  const { token } = await seedPartnerDashboard(
+  const { session } = await seedPartnerDashboard(
     database,
     subscriberId,
-    process.env.EMAIL_TOKEN_SECRET,
+    appUrl,
     'GEAMETRY2345',
   );
   const entries = [
@@ -1167,18 +1279,19 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
       pinned: true,
     },
     {
-      path: '/partners/apply?operation=dashboard-recovery',
+      path: '/partners/signup',
       kind: 'task',
-      state: 'dashboard-recovery',
+      state: 'invalid',
     },
     {
-      path: `/partners/dashboard?t=${token}`,
+      path: '/partners/dashboard',
+      session,
       kind: 'task',
       state: 'authenticated',
       pinned: true,
       slot: '.dashboard',
     },
-    { path: '/partners/dashboard?t=invalid', kind: 'task', state: 'invalid' },
+    { path: '/partners/dashboard', kind: 'task', state: 'signed_out' },
   ];
   const remote = await startBrowserServer(
     'velskins-partner-geometry-' + process.pid,
@@ -1199,6 +1312,18 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
           colorScheme: theme,
         });
         try {
+          if (entry.session !== undefined)
+            await context.addCookies([
+              {
+                name: '__Host-velskins_session',
+                value: entry.session.token,
+                domain: new URL(address).hostname,
+                path: '/',
+                secure: true,
+                httpOnly: true,
+                sameSite: 'Lax',
+              },
+            ]);
           const page = await context.newPage();
           await page.route('**/*', (route) =>
             new URL(route.request().url()).origin === address
@@ -1241,11 +1366,150 @@ test('every partner page renders on the redesign grid at rest at 390, 768, 1024 
   }
 });
 
+// A root whose config/campaign.json sets the given partners.* settings; the
+// app reads config/campaign.json from its working directory at boot.
+async function rootWithPartnerSettings(partners) {
+  const settingsRoot = await mkdtemp(join(tmpdir(), 'velskins-partner-pages-'));
+  await cp(join(root, 'config'), join(settingsRoot, 'config'), {
+    recursive: true,
+  });
+  for (const linked of ['dist', 'node_modules', 'package.json'])
+    await symlink(join(root, linked), join(settingsRoot, linked));
+  const configPath = join(settingsRoot, 'config/campaign.json');
+  const campaign = JSON.parse(await readFile(configPath, 'utf8'));
+  Object.assign(campaign.partners, partners);
+  await writeFile(configPath, JSON.stringify(campaign));
+  return settingsRoot;
+}
+
+async function restartApp(cwd = root) {
+  await app.stop();
+  app = await startApp(cwd);
+}
+
+const replyLines = (html) =>
+  [...html.matchAll(/<p\b[^>]*data-partner-reply[^>]*>([\s\S]*?)<\/p>/gu)].map(
+    ([, line]) => visibleText(line).trim(),
+  );
+
+async function confirmationToken(email) {
+  const partner = await database.query(
+    `SELECT p.confirmation_token_id FROM partner p
+     JOIN subscriber s ON s.id = p.subscriber_id
+     WHERE s.email_normalised = $1`,
+    [email],
+  );
+  assert.equal(partner.rows.length, 1);
+  return deriveEmailToken(
+    partner.rows[0].confirmation_token_id,
+    process.env.EMAIL_TOKEN_SECRET,
+  );
+}
+
+test('the apply success states say when the reply comes, from partners.replyWithinDays', async () => {
+  await database.query(
+    "DELETE FROM rate_limit_bucket WHERE key LIKE 'partner:apply:ip:%'",
+  );
+  const days = getCampaignSettings().partners.replyWithinDays;
+  const line = `We reply within ${days} ${days === 1 ? 'day' : 'days'}.`;
+  assert.equal(partnersCopy.apply.replyWithin(days), line);
+
+  // The form and a refused application carry no reply line.
+  assert.deepEqual(replyLines(await (await get('/partners/apply')).text()), []);
+  const refused = await post(
+    '/partners/apply',
+    applicationFields({
+      email_address: 'replylinerefused@gmail.com',
+      no_gambling: null,
+    }),
+  );
+  assert.equal(refused.status, 400);
+  assert.deepEqual(replyLines(await refused.text()), []);
+
+  // An e-mail application: accepted, then confirmed through its link.
+  const email = 'replylineapplicant@gmail.com';
+  const accepted = await post(
+    '/partners/apply',
+    applicationFields({ email_address: email }),
+  );
+  assert.equal(accepted.status, 200);
+  const acceptedHtml = await accepted.text();
+  assert.match(acceptedHtml, /data-task-state="accepted"/u);
+  assert.ok(
+    visibleText(acceptedHtml).includes(partnersCopy.apply.accepted.line),
+  );
+  assert.deepEqual(replyLines(acceptedHtml), [line]);
+  await drainIntake();
+  const confirmed = await post('/partners/apply', {
+    token: await confirmationToken(email),
+  });
+  assert.equal(confirmed.status, 200);
+  const confirmedHtml = await confirmed.text();
+  assert.match(confirmedHtml, /data-task-state="confirmed"/u);
+  assert.deepEqual(replyLines(confirmedHtml), [line]);
+
+  // An application with another contact method: received at once.
+  const received = await post(
+    '/partners/apply',
+    applicationFields({
+      contact_method: 'discord',
+      email_address: null,
+      discord_username: 'replyline_partner',
+    }),
+  );
+  assert.equal(received.status, 200);
+  const receivedHtml = await received.text();
+  assert.match(receivedHtml, /data-task-state="accepted"/u);
+  assert.ok(
+    visibleText(receivedHtml).includes(partnersCopy.apply.received.line),
+  );
+  assert.deepEqual(replyLines(receivedHtml), [line]);
+});
+
+test('with partners.replyWithinDays at 1 the reply says "day", and /partners follows both partner settings', async (t) => {
+  const settingsRoot = await rootWithPartnerSettings({
+    replyWithinDays: 1,
+    commissionBps: 1500,
+  });
+  t.after(() => rm(settingsRoot, { recursive: true, force: true }));
+  await restartApp(settingsRoot);
+  try {
+    const html = await (await get('/partners')).text();
+    assertPartnerCards(html, 1500);
+    const faq = visibleText(partnerFaq(html));
+    assert.ok(
+      faq.includes(
+        'Partners earn 15% of the seller fee generated by the people they refer, for life.',
+      ),
+    );
+    assert.ok(
+      faq.includes(
+        'The founder reviews each application and replies within 1 day.',
+      ),
+    );
+
+    await database.query(
+      "DELETE FROM rate_limit_bucket WHERE key LIKE 'partner:apply:ip:%'",
+    );
+    const accepted = await post(
+      '/partners/apply',
+      applicationFields({ email_address: 'replylineoneday@gmail.com' }),
+    );
+    assert.equal(accepted.status, 200);
+    assert.deepEqual(replyLines(await accepted.text()), [
+      'We reply within 1 day.',
+    ]);
+  } finally {
+    await restartApp();
+  }
+});
+
 test('flag off shows an honest paused message and accepts nothing', async () => {
   await app.stop();
   await database.query(
     `INSERT INTO campaign_flag (key, enabled, updated_by)
-     VALUES ('partners.enabled', false, 'partner-pages-test')`,
+     VALUES ('partners.enabled', false, 'partner-pages-test')
+     ON CONFLICT (key) DO UPDATE SET enabled = false`,
   );
   app = await startApp();
   const page = await get('/partners/apply');
@@ -1274,7 +1538,38 @@ test('flag off shows an honest paused message and accepts nothing', async () => 
   const dashboard = await get('/partners/dashboard?t=invalid');
   assert.equal(dashboard.status, 503);
   assert.match(await dashboard.text(), /The partner programme is paused/u);
-  const recovery = await get('/partners/apply?operation=dashboard-recovery');
-  assert.equal(recovery.status, 503);
-  assert.doesNotMatch(await recovery.text(), /challenges\.cloudflare\.com/u);
+  const signup = await get('/partners/signup');
+  assert.doesNotMatch(await signup.text(), /challenges\.cloudflare\.com/u);
+});
+
+test('with partners.enabled off /partners renders in full and its apply buttons lead to the paused application', async () => {
+  await app.stop();
+  await database.query(
+    `INSERT INTO campaign_flag (key, enabled, updated_by)
+     VALUES ('partners.enabled', false, 'partner-pages-test')
+     ON CONFLICT (key) DO UPDATE SET enabled = false`,
+  );
+  app = await startApp();
+  const response = await get('/partners');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assertPartnerCards(html, getCampaignSettings().partners.commissionBps);
+  assert.equal(
+    [...partnerFaq(html).matchAll(/<details\b/gu)].length,
+    6,
+    'the FAQ renders in full',
+  );
+  const text = visibleText(html);
+  for (const section of partnerProgrammeContent.sections)
+    assert.ok(text.includes(section.heading), section.heading);
+  assert.match(html, /href="\/partners\/apply"/u);
+  for (const kind of ['creator', 'vendor']) {
+    const paused = await get(`/partners/apply?kind=${kind}`);
+    assert.equal(paused.status, 200);
+    const pausedHtml = await paused.text();
+    assert.match(pausedHtml, /data-task-state="paused"/u);
+    assert.ok(visibleText(pausedHtml).includes(partnersCopy.apply.paused));
+    assert.doesNotMatch(pausedHtml, /data-partner-application/u);
+    assert.deepEqual(replyLines(pausedHtml), []);
+  }
 });

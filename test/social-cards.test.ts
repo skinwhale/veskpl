@@ -108,9 +108,12 @@ test('a rebuild with unchanged data renders no card, and a change renders only w
       '/unsubscribe',
       '/dsr',
       '/giveaway/award',
+      // E4-09 item 18 (P-049): the draw proof page.
+      '/giveaway/draw',
       '/partners',
       '/partners/apply',
       '/partners/dashboard',
+      '/partners/signup',
       '/404',
       '/500',
       '/giveaway/rules',

@@ -17,13 +17,11 @@ import test, { after, before } from 'node:test';
 
 import axe from 'axe-core';
 
-import { joinCopy } from '../src/copy/join.ts';
 import { landingCopy } from '../src/copy/landing.ts';
 import { layoutCopy } from '../src/copy/layout.ts';
 import {
+  landingCloseHeading,
   landingFaq,
-  landingHeroNote,
-  landingLaunchLine,
 } from '../src/server/referral/landing-presentation.ts';
 import { publishedPort, startAppServer } from './helpers/listen-port.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
@@ -48,9 +46,8 @@ const themes = ['light', 'dark'];
 const tolerance = 1;
 const closingWidths = [1440, 1024, 768, 390, 320];
 const closeCopy = {
-  heading: landingCopy.final.headingWithoutOffers,
-  launch: landingLaunchLine(),
-  note: 'Free to join. No credit card needed.',
+  heading: landingCloseHeading(),
+  line: landingCopy.close.line,
   action: 'Join the waitlist',
 };
 
@@ -421,7 +418,7 @@ function styles(page) {
       footer: read('.site-footer'),
       close: read('#join-close'),
       ctaHeading: read('#close-title'),
-      ctaNote: read('.close__note'),
+      ctaLine: read('#join-close .close__line'),
       ctaButton: read('#join-close #signup-close-steam'),
     };
   });
@@ -454,11 +451,27 @@ test('the closing sections and footer close match their designs at 1440, 1024, 7
       assert.equal(css.summary.font, '16px/24px 500', where);
       assert.equal(css.answer.color, tokens.ink600, where);
       assert.equal(css.footer.background, tokens.midnight, where);
-      // The close stands on the page's own ground, above the midnight footer.
-      assert.equal(css.close.background, 'rgba(0, 0, 0, 0)', where);
+      // E5-13 item 3: the close is an Ink-800 panel with Crimson left and
+      // right edges (design spec §4.13), above the midnight footer.
+      const panel = await page
+        .locator('#join-close .close__panel')
+        .evaluate((element) => {
+          const style = globalThis.getComputedStyle(element);
+          return {
+            background: style.backgroundColor,
+            left: [style.borderLeftStyle, style.borderLeftColor],
+            right: [style.borderRightStyle, style.borderRightColor],
+            leftWidth: Number.parseFloat(style.borderLeftWidth),
+            rightWidth: Number.parseFloat(style.borderRightWidth),
+          };
+        });
+      assert.equal(panel.background, tokens.surface, where);
+      assert.deepEqual(panel.left, ['solid', tokens.coral], where);
+      assert.deepEqual(panel.right, ['solid', tokens.coral], where);
+      assert.ok(panel.leftWidth > 0 && panel.rightWidth > 0, where);
       assert.equal(css.ctaHeading.color, tokens.ink, where);
       assert.equal(css.ctaHeading.fontSize, tokens.display2, where);
-      assert.equal(css.ctaNote.color, tokens.ink600, where);
+      assert.equal(css.ctaLine.color, tokens.ink600, where);
       assert.equal(css.ctaButton.background, tokens.coral, where);
       await context.close();
     }
@@ -479,7 +492,7 @@ test('the landing closes with one form section above the footer, and the footer 
     assert.equal(await close.locator('form').count(), 1);
     assert.equal(
       await close
-        .getByRole('button', { name: joinCopy.steam, exact: true })
+        .getByRole('button', { name: landingCopy.close.steam, exact: true })
         .count(),
       1,
     );
@@ -937,9 +950,21 @@ test('every closing string matches the approved designs and comes from the copy 
     landingFaq().map((item) => item.question),
     frameCopy.faqQuestions,
   );
-  assert.equal(closeCopy.heading, 'Join the Valstara waitlist');
+  // E5-13 item 3: design spec §4.13's heading, with the suite's launch.month.
+  const { launch } = JSON.parse(
+    await readFile(join(projectRoot, 'config/campaign.json'), 'utf8'),
+  );
+  const month = new Intl.DateTimeFormat('en', {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(`${launch.month}-01`));
+  assert.equal(closeCopy.heading, `Know what you keep. Launching ${month}.`);
   assert.equal(landingCopy.form.submit, closeCopy.action);
-  assert.equal(landingHeroNote(), closeCopy.note);
+  assert.equal(
+    landingCopy.close.line,
+    'We will never ask for your Steam API key · No gambling, ever.',
+  );
 
   // The page renders the approved legacy copy and the configured footer copy.
   const { context, page } = await openLanding({ width: 1440 });
@@ -954,9 +979,7 @@ test('every closing string matches the approved designs and comes from the copy 
       faqEmail: text(document.querySelector('#faq .faq__email')),
       questions: all('#faq summary'),
       answers: all('#faq .accordion__content'),
-      closeText: all(
-        '#join-close :is(#close-title, .close__launch, .close__note)',
-      ),
+      closeText: all('#join-close :is(#close-title, .close__line)'),
     };
   });
   assert.deepEqual(rendered, {
@@ -965,11 +988,7 @@ test('every closing string matches the approved designs and comes from the copy 
     faqEmail: frameCopy.faqEmail[1],
     questions: renderedFaq.map(({ question }) => question),
     answers: renderedFaq.map(({ answer }) => answer),
-    closeText: [
-      closeCopy.heading,
-      closeCopy.launch,
-      closeCopy.note.replace('\u00a0', ' '),
-    ],
+    closeText: [closeCopy.heading, closeCopy.line],
   });
   await context.close();
 });

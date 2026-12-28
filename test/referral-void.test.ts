@@ -14,10 +14,12 @@ import { createReferralRepository } from '../src/server/db/referral.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import { createFraudReviewService } from '../src/server/fraud/review.ts';
 import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import { createDrawService } from '../src/server/giveaway/draw.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import { createRankingIntegrityService } from '../src/server/referral/ranking.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import {
   createReferralVoidService,
   normaliseReferralVoidReason,
@@ -193,9 +195,6 @@ async function measure(f: Fixture, referrerId: string) {
   const snapshotEntry = snapshot.entries.find(
     (candidate) => candidate.displayHandle === displayHandle(referrerId),
   );
-  const prize = (await ranking.prizeCandidates(1_000)).find(
-    (candidate) => candidate.subscriberId === referrerId,
-  );
   const exportSnapshot = await openAdminExportSnapshot(f.app);
   let exportCount: number | undefined;
   try {
@@ -213,6 +212,7 @@ async function measure(f: Fixture, referrerId: string) {
       periodStart,
       periodEnd,
       100,
+      getCampaignSettings().campaign.giveaway1.entries,
     )
   ).length;
   const repair = await referral.recomputeCounters(1_000);
@@ -229,7 +229,6 @@ async function measure(f: Fixture, referrerId: string) {
       score: snapshotEntry.confirmedReferrals,
       rank: snapshotEntry.rank,
     },
-    prizeEntries: prize?.entries,
     exportCount,
     ledger,
     entitlements,
@@ -256,14 +255,12 @@ test('a void removes one referral from every count, and an un-void restores each
       counter: before.counter,
       leaderboard: before.leaderboard,
       snapshot: before.snapshot,
-      prizeEntries: before.prizeEntries,
       repairCorrections: before.repairCorrections,
     },
     {
       counter: 3,
       leaderboard: { score: 3, rank: 1 },
       snapshot: { score: 3, rank: 1 },
-      prizeEntries: 4,
 
       repairCorrections: 0,
     },
@@ -285,7 +282,6 @@ test('a void removes one referral from every count, and an un-void restores each
     ownRank: 2,
     leaderboard: { score: 2, rank: 2 },
     snapshot: { score: 2, rank: 2 },
-    prizeEntries: 3,
     exportCount: 2,
     ledger: before.ledger - 1,
 
@@ -795,7 +791,14 @@ test('before the draw snapshot is committed, a void voids the entry and an un-vo
   const referredId = await subscriber(f.owner);
   const edgeId = await edge(f.owner, a.referrerId, referredId);
   const missing = async () =>
-    (await entries.missingEntitlements(periodStart, periodEnd, 100))
+    (
+      await entries.missingEntitlements(
+        periodStart,
+        periodEnd,
+        100,
+        getCampaignSettings().campaign.giveaway1.entries,
+      )
+    )
       .filter((row) => row.method === 'referral')
       .map((row) => row.sourceEdgeId);
   assert.deepEqual(await missing(), [edgeId]);
@@ -882,6 +885,14 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
     })),
     'operator',
   );
+  // E4-09 item 27 rule (f): the activity check is recorded by a person,
+  // and the draw is given the close and the winner response days.
+  assert.equal(
+    await createActivityCheckService(f.app, {
+      flags: { isEnabled: async () => true },
+    }).complete('founder:test'),
+    'recorded',
+  );
   const clock = { value: commitAt };
   const alerts: unknown[] = [];
   const draws = createDrawService(
@@ -903,7 +914,6 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
         prizeCount: 2,
         rulesVersion: 'fixture-v1',
         rulesSha256: 'ab'.repeat(32),
-        bundleContentsListed: true,
       }),
       fetch: async (input) => {
         const url = String(input);
@@ -914,6 +924,7 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
       },
       periodStart,
       drawOpensAt: commitAt,
+      winnerResponseDays: 7,
       reconcile: async () => undefined,
     },
   );

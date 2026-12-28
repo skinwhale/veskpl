@@ -18,19 +18,21 @@ function frontmatterValue(markdown: string, key: string): string {
   return value;
 }
 
-test('the runbook current rules version agrees with the catalog used by currentRules()', async () => {
-  const runbook = await readFile(
-    source('test/fixtures/legacy/giveaway-cutover-versions.txt'),
-    'utf8',
-  );
+// E4-09 item 30: the cutover fixture and its runbook assertions are gone.
+test('the rules catalog validates the content files and currentRules() returns its current version', async () => {
   const files = (await readdir(source('src/content/giveaway-rules'))).filter(
     (file) => file.endsWith('.md'),
   );
+  const nullable = (value: string) => (value === 'null' ? null : value);
   const revisions = await Promise.all(
     files.map(async (file) => {
       const markdown = await readFile(
         source(`src/content/giveaway-rules/${file}`),
         'utf8',
+      );
+      const prizeCount = nullable(frontmatterValue(markdown, 'prizeCount'));
+      const prizeValueUsd = nullable(
+        frontmatterValue(markdown, 'prizeValueUsd'),
       );
       return {
         rulesVersion: frontmatterValue(markdown, 'rulesVersion'),
@@ -40,21 +42,15 @@ test('the runbook current rules version agrees with the catalog used by currentR
         html: '',
         title: '',
         description: '',
-        prizeCount: Number(frontmatterValue(markdown, 'prizeCount')),
-        prizeApproxRetailValueEur: Number(
-          frontmatterValue(markdown, 'prizeApproxRetailValueEur'),
-        ),
+        prizeCount: prizeCount === null ? null : Number(prizeCount),
+        prizeValueUsd: prizeValueUsd === null ? null : Number(prizeValueUsd),
+        placeholder: frontmatterValue(markdown, 'placeholder') === 'true',
+        entriesFrom: nullable(frontmatterValue(markdown, 'entriesFrom')),
       };
     }),
   );
   const current = validateRulesCatalog(revisions).current;
-  assert.match(
-    runbook,
-    new RegExp(`The current revision is \`${current.rulesVersion}\``),
-  );
-  for (const revision of revisions) {
-    assert.match(runbook, new RegExp(revision.rulesVersion));
-  }
+  assert.ok(files.includes(`${current.rulesVersion}.md`));
   const catalog = await readFile(
     source('src/server/giveaway/rules-catalog.ts'),
     'utf8',

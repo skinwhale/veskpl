@@ -58,20 +58,24 @@ export const emailCopy = {
       rules: 'Read the rules',
     },
   },
+  // E4-07 item 7: the entry receipt, in Velskins voice (BG §4.4, §4.5).
   receipt: {
-    subject: 'Your Valstara giveaway entry receipt',
-    preheader: 'Your entries and the rules version that governs them.',
-    firstLine: 'Your giveaway entries are recorded.',
+    subject: 'Your Giveaway 1 entries are recorded',
+    preheader:
+      'How many entries you hold and the rules version they count under.',
+    firstLine: 'Velskins has recorded your Giveaway 1 entries.',
     count: (entries: number, version: string) =>
-      `You have ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.`,
+      `Giveaway 1: you hold ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.`,
   },
+  // FOUNDER-INPUT P-050: stand-in wording for the winner e-mail (E4-09 item
+  // 24): the person was drawn, the status page, and the founder's contact.
   winner: {
-    subject: 'Response needed for your provisional giveaway award',
-    preheader: 'Complete the winner checks before the response deadline.',
-    firstLine: 'You are a provisional Valstara giveaway winner.',
-    deadline: (date: Date) =>
-      `Respond by ${date.toISOString()} to complete the winner checks in Section 9 of the giveaway rules.`,
-    action: 'Respond to your provisional award',
+    subject: 'You were drawn in Velskins Giveaway 1',
+    preheader: 'Your Giveaway 1 prize has its own status page.',
+    firstLine: 'You were drawn as a winner of Velskins Giveaway 1.',
+    contact:
+      'Velskins will contact you to check your identity. You do not need to reply to this email or fill in anything.',
+    action: 'See the status of your prize',
   },
   weekly: {
     subject: 'Your weekly Velskins waitlist update',

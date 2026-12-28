@@ -2,7 +2,7 @@
 // the programme the local seed writes (scripts/seed-partner-programme.ts) in
 // a scratch database. Evidence: docs/testing/e11-7-partner-programme-audit.md.
 //
-// - The storage inventory has one entry, and the islands are four.
+// - The storage inventory has one entry, and the islands are five.
 // - The reward-gating enumeration, re-run over the seeded programme: no
 //   coupon is settled, only the cheap confirmation reward settles.
 // - Every new and changed email template, including the digest preview,
@@ -17,12 +17,6 @@ import { promisify } from 'node:util';
 
 import { emailPreviewRenderers } from '../scripts/design/email-previews.ts';
 import { siteOrigin } from '../src/server/seo.ts';
-import {
-  partnerDigestTemplate,
-  partnerFirstSignupTemplate,
-  partnerWelcomeTemplate,
-} from '../src/server/partner/config.ts';
-
 import {
   copyIssues,
   sentenceCaseIssues,
@@ -72,13 +66,15 @@ async function rows<Row extends Record<string, unknown>>(
   return fixture.owner.list<Row>({ text, values }, 10_000);
 }
 
-test('the islands are four', async () => {
-  // The four islands.
+test('the islands are five', async () => {
+  // The five islands (E5-08 named rewrite, founder-authorised 2026-12-28:
+  // CopyLink).
   const islands = (await readdir(new URL('../src/islands/', import.meta.url)))
     .filter((name) => name.endsWith('.astro'))
     .sort();
   assert.deepEqual(islands, [
     'Comparison.astro',
+    'CopyLink.astro',
     'Countdown.astro',
     'JoinBlock.astro',
     'Leaderboard.astro',
@@ -139,14 +135,7 @@ test('every new and changed email renders from the seeded programme through the 
     });
   assert.deepEqual(
     [...new Set(dispatchRendered.map(({ row }) => row.template))].sort(),
-    auditedTemplates
-      .filter(
-        (template) =>
-          template !== partnerDigestTemplate &&
-          template !== partnerWelcomeTemplate &&
-          template !== partnerFirstSignupTemplate,
-      )
-      .sort(),
+    [...auditedTemplates].sort(),
   );
   // Each audited template is on the review sheet's preview set too.
   const previews = emailPreviewRenderers('https://valstara.com');

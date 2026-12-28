@@ -1,13 +1,15 @@
 export const campaignFlagRegistry = Object.freeze({
   'signup.enabled': false,
   'referral.enabled': false,
-  'leaderboard.public': true,
+  // E4-12: the public leaderboard. Off until the founder turns it on; off,
+  // /leaderboard shows the paused card and /api/leaderboard answers 503.
+  'leaderboard.public': false,
   'giveaway.open': false,
   'member.dashboard': false,
   'email.broadcast': false,
   // The partner programme incident lever. Off pauses applications and
   // defers activation effects (docs/features/partner-programme.md#feature-flag).
-  'partners.enabled': true,
+  'partners.enabled': false,
   // E11.7-13: the partner digest. Off until the founder turns it on; off, no
   // digest is queued or sent (docs/features/partner-programme.md#feature-flag).
   'partners.digest': false,
@@ -25,6 +27,8 @@ export const campaignFlagRegistry = Object.freeze({
   // joining are exactly as E4-02 left them (docs/features/README.md).
   'steam.profile': false,
   'email.launch_announcement': false,
+  // E4-08: the X-share and Discord-join entries on /me and the Discord bot.
+  'giveaway.social_entries': false,
 } as const);
 
 export type FlagKey = keyof typeof campaignFlagRegistry;

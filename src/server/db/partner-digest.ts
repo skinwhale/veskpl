@@ -157,8 +157,8 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
       assertLimit(limit);
       return db.list<PartnerDigestCandidate>(
         {
-          text: `SELECT p.id AS partner_id, p.subscriber_id
-            FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          text: `SELECT p.id AS partner_id, s.id AS subscriber_id
+            FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
             WHERE ${partnerOptionalMailAudience} AND ${partnerOptionalMailUnsuppressed}
               AND NOT EXISTS (SELECT 1 FROM email_send e
                 WHERE e.business_key = 'partner-digest:' || $1 || ':' || p.id::text)
@@ -181,8 +181,8 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
     /** Re-checks the audience inside the queueing transaction. */
     lockEligible(partnerId: string, subscriberId: string) {
       return db.readOne<{ id: string }>({
-        text: `SELECT p.id FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
-          WHERE p.id = $1 AND p.subscriber_id = $2 AND ${partnerOptionalMailAudience} AND ${partnerOptionalMailUnsuppressed}
+        text: `SELECT p.id FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
+          WHERE p.id = $1 AND s.id = $2 AND ${partnerOptionalMailAudience} AND ${partnerOptionalMailUnsuppressed}
           FOR UPDATE OF p`,
         values: [partnerId, subscriberId],
       });
@@ -196,7 +196,7 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
     async dispatchEligible(subscriberId: string): Promise<boolean> {
       return (
         (await db.readOne({
-          text: `SELECT p.id FROM partner p JOIN subscriber s ON s.id = p.subscriber_id
+          text: `SELECT p.id FROM partner p JOIN subscriber s ON s.steam_id64 = p.steam_id64
             WHERE s.id = $1 AND ${partnerOptionalMailAudience} FOR SHARE OF p`,
           values: [subscriberId],
         })) !== null
@@ -216,10 +216,10 @@ export function createPartnerDigestRepository(db: DatabaseConnection) {
       return db.readOne<PartnerDigestCounts>({
         text: `
           WITH owner AS (
-            SELECT p.id, p.subscriber_id
+            SELECT p.id, s.id AS subscriber_id
             FROM verification_token t
             JOIN subscriber s ON s.id = t.subscriber_id
-            JOIN partner p ON p.subscriber_id = s.id
+            JOIN partner p ON p.steam_id64 = s.steam_id64
             WHERE t.id = $1 AND t.purpose = 'status' AND ${partnerOptionalMailAudience}
           ), confirmed AS (
             SELECT e.confirmed_at

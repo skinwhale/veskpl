@@ -423,8 +423,10 @@ test('on a referral landing the hero’s field equals the header’s and the joi
   assert.deepEqual(referralFields(hero), [heroField]);
   assert.deepEqual(referralFields(header), [heroField, heroField]);
   assert.deepEqual(referralFields(joinBlock), [heroField]);
-  // Five forms in all, one value, signing this request's own referral.
-  assert.equal(referralFields(body).length, 5);
+  // Six forms in all, one value, signing this request's own referral: the
+  // header's two, the hero's, the join block's two and the referral card's
+  // signed-out Steam form (E5-08, named rewrite D-247).
+  assert.equal(referralFields(body).length, 6);
   assert.equal(new Set(referralFields(body)).size, 1);
   assert.deepEqual(
     createReferralCaptureService(
@@ -434,14 +436,20 @@ test('on a referral landing the hero’s field equals the header’s and the joi
   );
 });
 
-test('the rendered landing places the join block directly after the hero and shows the engine’s receipt', async () => {
+// E5-04 named rewrite (founder-authorised 2026-12-27): the trust strip
+// follows the hero, and #join sits inside How joining works.
+test('the rendered landing follows the hero with the trust strip, keeps the join block in How joining works and shows the engine’s receipt', async () => {
   await ensureAppBuild();
   const { body } = await renderLanding({ flags: referralOn });
   const hero = body.indexOf('<section class="landing-hero"');
   const heroEnd = body.indexOf('</section>', hero) + '</section>'.length;
   assert.ok(hero >= 0);
-  assert.match(body.slice(heroEnd), /^\s*<div id="join" class="landing-join"/u);
+  assert.match(body.slice(heroEnd), /^\s*<div\b[^>]*\bdata-trust-strip\b/u);
   assert.ok(!body.slice(hero, heroEnd).includes('id="join"'));
+  const howJoining = body.search(/<section\b[^>]*\bid="how-joining"/u);
+  const howJoiningEnd = body.indexOf('</section>', howJoining);
+  const join = body.indexOf('id="join"');
+  assert.ok(howJoining >= 0 && howJoining < join && join < howJoiningEnd);
   assert.ok(
     !body.slice(hero, heroEnd).includes('<velskins-join-block'),
     'the join block is not in the hero',

@@ -26,6 +26,7 @@ import { chromium } from 'playwright';
 
 import { signupCopy, signupFormCopy } from '../../src/copy/join.ts';
 import { documentPagesCopy } from '../../src/copy/document-pages.ts';
+import { landingCopy } from '../../src/copy/landing.ts';
 import { verificationCopy } from '../../src/copy/verification.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { createPool } from '../../src/server/db/pool.ts';
@@ -135,6 +136,8 @@ export const flagAnalysis = Object.freeze({
     'not read by any page; the launch announcement send command only, which refuses while the flag is off (E7-04)',
   'steam.profile':
     "not a landing variant: the Steam callback reads it (the joining gate and the sign-in refresh), the header and /me show the persona and avatar, /me the re-check, /images/avatar serves the avatar; the join block's limited and no-profile states are captured with it on (E4-03)",
+  'giveaway.social_entries':
+    'not read by the landing; /me shows the X and Discord entry actions and their dialogs, POST /api/me/giveaway and the Discord bot (/api/discord/interactions) issue nothing while it is off (E4-08)',
 });
 
 const on = (value) => (value ? 'on' : 'off');
@@ -629,7 +632,8 @@ function memberEntries() {
           ? undefined
           : async (context) =>
               textOf(await context.get(path, context.meCookies[member])),
-      run: waitFor(`[data-me-state="${extra.state}"]`),
+      run: extra.run ?? waitFor(`[data-me-state="${extra.state}"]`),
+      ...(extra.init ? { init: extra.init } : {}),
       ...(extra.record ? { record: true } : {}),
     };
   };
@@ -641,6 +645,18 @@ function memberEntries() {
       state: 'verified',
       flags: { 'referral.enabled': true },
       record: true,
+    }),
+    // E5-08: the CopyLink island's failed state on /me, the clipboard
+    // denied even where the browser permits a write.
+    me('me-copy-failed', 'verified', {
+      state: 'verified',
+      flags: { 'referral.enabled': true },
+      init: [rejectingClipboard],
+      run: async (page) => {
+        await page.locator('[data-me-state="verified"]').waitFor();
+        await page.locator('[data-copy-link-button]').click();
+        await page.getByText(landingCopy.copyLink.failed).waitFor();
+      },
     }),
     me('me-verified-referrals-off', 'verified', {
       state: 'verified',
@@ -697,6 +713,46 @@ function memberEntries() {
       path: '/me?steam=cooldown',
       flags: { 'steam.profile': true },
     }),
+    // E4-08 decision 6: the X and Discord entry actions, their dialogs and
+    // the result states, each with `giveaway.social_entries` on.
+    me('me-social-entries', 'verified', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true },
+      run: waitFor('[data-me-social="eligible"]'),
+    }),
+    me('me-social-entries-limited', 'limited', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true, 'steam.profile': true },
+      run: waitFor('[data-me-social="limited"]'),
+    }),
+    me('me-social-x-dialog', 'verified', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true },
+      run: async (page) => {
+        await page.locator('[data-me-social="eligible"]').waitFor();
+        await page.locator('[data-me-social-action="x"]').click();
+        await page.locator('#me-social-x-dialog').waitFor();
+      },
+    }),
+    me('me-social-discord-dialog', 'verified', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true },
+      run: async (page) => {
+        await page.locator('[data-me-social="eligible"]').waitFor();
+        await page.locator('[data-me-social-action="discord"]').click();
+        await page.locator('#me-social-discord-dialog').waitFor();
+      },
+    }),
+    me('me-social-entry-granted', 'verified', {
+      state: 'verified',
+      path: '/me?giveaway=x-granted',
+      flags: { 'giveaway.social_entries': true },
+    }),
+    me('me-social-entry-refused', 'verified', {
+      state: 'verified',
+      path: '/me?giveaway=invalid-link',
+      flags: { 'giveaway.social_entries': true },
+    }),
   ];
 }
 
@@ -709,6 +765,9 @@ function leaderboardEntries() {
     now: sampleNow,
     answers: answer === undefined ? {} : { '/api/leaderboard': answer },
     run: waitFor(ready),
+    // E4-12 (D-242 Q3): leaderboard.public's code default is off; the board
+    // states are captured with it on, the paused state with it off.
+    flags: { 'leaderboard.public': true },
     ...extra,
   });
   return [
@@ -761,6 +820,20 @@ function documentEntries(rulesRoutes) {
       '/partners',
     ].map((route) => page(route, 'document')),
     ...rulesRoutes.map((route) => page(route, 'rules')),
+  ];
+}
+
+// E4-09 item 18 (P-049): the draw proof page, as it ships with no published
+// draw.
+function drawEntries() {
+  return [
+    {
+      label: 'draw-none-published',
+      kind: 'draw',
+      covers: '/giveaway/draw',
+      path: '/giveaway/draw',
+      record: true,
+    },
   ];
 }
 
@@ -828,6 +901,9 @@ function taskEntries() {
         record: true,
       },
     ),
+    task('partners-signup', '/partners/signup', '/partners/signup', {
+      record: true,
+    }),
     task('dsr-export-request', '/dsr', exportPath, { record: true }),
     task('dsr-delete-request', '/dsr', deletePath),
     task('dsr-export-confirm', '/dsr', `${exportPath}&t=emailed-link`),
@@ -950,96 +1026,46 @@ function taskEntries() {
         12,
       ),
     ),
-    award('award-checks', {
+    // E4-09 item 20 (P-050): the read-only status page, in each state of the
+    // bearer's own award; the Valstara checks, substitution and cash steps
+    // are gone.
+    award('award-notified', {
       document: async (context) =>
         textOf(await context.get(awardPath(context))),
       record: true,
     }),
-    award('award-checks-country-error', {
-      path: (context) => `${awardPath(context)}&state=country-error`,
-      document: async (context) =>
-        textOf(
-          await context.post(awardPath(context), {
-            step: 'checks',
-            country: '1X',
-            skill_answer: '50',
-            publicity_permission: 'yes',
-            turnstile_token: 'ok',
-          }),
-        ),
-    }),
     award('award-no-link-unavailable', { path: '/giveaway/award' }),
-    award('award-exhausted', {
-      path: (context) => `${awardPath(context)}&state=exhausted`,
+    award('award-confirmed', {
+      path: (context) => `${awardPath(context)}&state=confirmed`,
       document: async (context) => {
-        await updateAward(context, "state='exhausted'");
+        // A passed identity check confirms the award (decision 5).
+        await context.database.query(
+          "INSERT INTO giveaway_winner_check (award_id,check_kind,outcome,checked_by,checked_at) VALUES ($1,'identity','passed','e11-5-12-contact-sheet','2026-10-02T00:00:00Z') ON CONFLICT DO NOTHING",
+          [context.awardId],
+        );
+        await updateAward(context, "state='confirmed'");
+        return textOf(await context.get(awardPath(context)));
+      },
+    }),
+    award('award-delivered', {
+      path: (context) => `${awardPath(context)}&state=delivered`,
+      document: async (context) => {
+        await updateAward(
+          context,
+          "state='delivered', delivered_at='2026-11-10T00:00:00Z'",
+        );
         return textOf(await context.get(awardPath(context)));
       },
     }),
     award('award-replaced', {
-      path: (context) => awardPath(context, context.tokens.replacedStatus),
-      document: async (context) =>
-        textOf(
-          await context.get(awardPath(context, context.tokens.replacedStatus)),
-        ),
-    }),
-    award('award-substitution', {
-      path: (context) => `${awardPath(context)}&state=substitution`,
+      path: (context) => `${awardPath(context)}&state=replaced`,
       document: async (context) => {
-        await updateAward(
-          context,
-          "state='confirmed', country_of_residence='DE', sanctions_passed=true",
-        );
-        await context.database.query(
-          "UPDATE giveaway_award SET substitution_state='offered', substitution_offered_at='2026-10-03T00:00:00Z', substitution_deadline_at='2099-01-01T00:00:00Z', substitution_offer=$2::jsonb WHERE id=$1",
-          [context.awardId, JSON.stringify(substitutionOffer)],
-        );
-        return textOf(await context.get(awardPath(context)));
-      },
-    }),
-    award('award-substitution-invalid', {
-      path: (context) => `${awardPath(context)}&state=substitution-invalid`,
-      document: async (context) =>
-        textOf(
-          await context.post(awardPath(context), {
-            step: 'substitution',
-            choice: 'replacement',
-            turnstile_token: 'ok',
-          }),
-        ),
-    }),
-    award('award-confirmed', {
-      path: (context) => `${awardPath(context)}&state=confirmed`,
-      document: async (context) => {
-        await updateAward(
-          context,
-          'substitution_state=\'cash\', substitution=\'{"choice":"cash"}\'::jsonb',
-        );
+        await updateAward(context, "state='exhausted', delivered_at=NULL");
         return textOf(await context.get(awardPath(context)));
       },
     }),
   ];
 }
-
-const substitutionOffer = {
-  approvedBy: 'founder',
-  unavailableProductIds: ['bundle-item'],
-  cashEurCents: 5000,
-  availableOriginalValueEurCents: 25000,
-  statedBundleValueEurCents: 30000,
-  replacements: [
-    {
-      id: 'replacement-one',
-      name: 'Replacement one',
-      retailValueEurCents: 5000,
-    },
-    {
-      id: 'replacement-two',
-      name: 'Replacement two',
-      retailValueEurCents: 6000,
-    },
-  ],
-};
 
 function errorEntries() {
   return [
@@ -1077,6 +1103,7 @@ export function buildManifest({ rulesRoutes }) {
     ...memberEntries(),
     ...leaderboardEntries(),
     ...documentEntries(rulesRoutes),
+    ...drawEntries(),
     ...taskEntries(),
     ...errorEntries(),
   ];
@@ -1315,7 +1342,8 @@ async function seed(database, fixtureUrl) {
     await pool.close();
   }
 
-  const rulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
+  // E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+  const rulesVersion = 'VS-GW1-20270115-r1';
   const task = {
     winner: randomUUID(),
     exporter: randomUUID(),
@@ -1394,7 +1422,7 @@ async function seed(database, fixtureUrl) {
     [awardId, drawId, 'cd'.repeat(32), entryId, task.winner],
   );
   await database.query(
-    "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z')",
+    "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at,replaced_by) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z','system:award')",
     [drawId, awardId, task.replaced],
   );
   return { tokens, awardId, joinCookies, meCookies };

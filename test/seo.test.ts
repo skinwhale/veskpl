@@ -129,6 +129,7 @@ test('sitemap routes reconcile with page files and include only the current rule
       file.endsWith('/me.astro') ||
       file.endsWith('/verify.astro') ||
       file === 'src/pages/partners/dashboard.astro' ||
+      file === 'src/pages/partners/signup.astro' ||
       file.endsWith('/404.astro') ||
       file.endsWith('/500.astro')
     )
@@ -141,7 +142,21 @@ test('sitemap routes reconcile with page files and include only the current rule
     eligiblePaths.push(eligiblePath);
     assert.ok(routes.includes(eligiblePath), file);
   }
-  const currentVersion = 'VAL-GW-LAUNCH-20261126-r1';
+  // E4-09 item 22 (b): the current version is the latest content file, by
+  // publication date and revision.
+  const currentVersion = revisions
+    .map((rulesVersion) => {
+      const match = /-(\d{8})-r([1-9]\d*)$/u.exec(rulesVersion);
+      assert.ok(match, rulesVersion);
+      return { rulesVersion, date: match[1], revision: Number(match[2]) };
+    })
+    .toSorted((left, right) =>
+      left.date === right.date
+        ? left.revision - right.revision
+        : left.date.localeCompare(right.date),
+    )
+    .at(-1)?.rulesVersion;
+  assert.ok(currentVersion);
   assert.ok(revisions.includes(currentVersion));
   eligiblePaths.push(`/giveaway/rules/${currentVersion}`);
   assert.ok(routes.includes(`/giveaway/rules/${currentVersion}`));
@@ -168,6 +183,8 @@ test('sitemap routes reconcile with page files and include only the current rule
   assert.ok(!routes.includes('/verify'));
   assert.ok(pageFiles.includes('src/pages/partners/dashboard.astro'));
   assert.ok(!routes.includes('/partners/dashboard'));
+  assert.ok(pageFiles.includes('src/pages/partners/signup.astro'));
+  assert.ok(!routes.includes('/partners/signup'));
   // The branded error pages are noindex and never in the sitemap.
   assert.ok(pageFiles.includes('src/pages/404.astro'));
   assert.ok(pageFiles.includes('src/pages/500.astro'));
@@ -177,8 +194,8 @@ test('sitemap routes reconcile with page files and include only the current rule
 });
 
 test('sitemap excludes r2 when r10 is published on the same day', () => {
-  const r2 = 'VAL-GW-LAUNCH-20261009-r2';
-  const r10 = 'VAL-GW-LAUNCH-20261009-r10';
+  const r2 = 'VS-GW1-20270115-r2';
+  const r10 = 'VS-GW1-20270115-r10';
   const routes = sitemapPaths(
     ['src/pages/giveaway/rules/index.astro'],
     [r10, r2],
@@ -201,6 +218,7 @@ test('robots excludes only the named private and API route prefixes', async (t) 
     'Disallow: /me',
     'Disallow: /verify',
     'Disallow: /partners/dashboard',
+    'Disallow: /partners/signup',
   ]);
   // The noindex error pages stay crawlable: a disallowed page's noindex is
   // never read.
@@ -297,7 +315,9 @@ test('organisation and every rules-page schema have permanent URLs and only appr
         html: '',
         revision: 1,
         prizeCount: 5,
-        prizeApproxRetailValueEur: 300,
+        prizeValueUsd: 300,
+        placeholder: false,
+        entriesFrom: null,
       },
       path,
     );
@@ -338,6 +358,21 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
     await cp(
       join(root, 'public/fonts/schibsted-grotesk-latin-wght-normal.woff'),
       join(fixture, 'public/fonts/schibsted-grotesk-latin-wght-normal.woff'),
+    );
+    // E4-09 item 39: only the placeholder version ships, so the fixture copy
+    // gets one more valid item-15 version to keep the two-version proof.
+    const fixtureVersion = 'VS-GW1-20270115-r1';
+    await writeFile(
+      join(fixture, 'src/content/giveaway-rules', `${fixtureVersion}.md`),
+      `---\nrulesVersion: ${fixtureVersion}\nportTarget: /giveaway/rules\n` +
+        `publishedOn: '2027-01-15'\nrevision: 1\n` +
+        `title: Velskins Giveaway 1 rules\n` +
+        `description: The rules for Velskins Giveaway 1.\n` +
+        `versionLabel: 'Rules version:'\n` +
+        `earlierVersionsNote: Earlier versions stay available at their own permanent addresses.\n` +
+        `prizeCount: 5\nprizeValueUsd: 300\nplaceholder: false\n` +
+        `entriesFrom: '2027-01-15T00:00:00.000Z'\n` +
+        `sha256: '${'ab'.repeat(32)}'\n---\n\nFixture rules.\n`,
     );
     const { pages } = await collectSeoPages(fixture);
     await generateOpenGraphImages(fixture);
@@ -458,10 +493,7 @@ test('build generates page-specific PNGs and typed fallback crops from brand tok
       assert.ok(result.data.length > 0, crop.name);
     }
 
-    assert.equal(
-      socialPageKind('/giveaway/rules/VAL-GW-LAUNCH-20261001-r1'),
-      'rules',
-    );
+    assert.equal(socialPageKind('/giveaway/rules/VS-GW1-20270115-r1'), 'rules');
   } finally {
     await rm(fixture, { recursive: true, force: true });
   }

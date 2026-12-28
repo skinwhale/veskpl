@@ -38,27 +38,56 @@
         "discordJoin": 1,
         "cap": 10
       },
-      "prizeHoldDays": 37
-    },
-    "giveaway2": {
-      "prizeName": null,
-      "prizeValueMinor": null,
-      "currency": null,
-      "entryUnitMinor": null,
-      "imagePath": null
+      "prizeHoldDays": 37,
+      "winnerResponseDays": null
     },
     "competition": {
       "topN": 10,
-      "poolMinor": null,
-      "currency": null,
-      "prizes": [],
+      "poolMinor": "1960000",
+      "currency": "USD",
+      "entryUnitMinor": "1000",
+      "prizes": [
+        {
+          "places": { "from": 1, "to": 1 },
+          "label": "AWP | Dragon Lore (Factory New)",
+          "valueMinor": "1000000",
+          "kind": "item",
+          "award": "ranked"
+        },
+        {
+          "places": { "from": 2, "to": 2 },
+          "label": "An item",
+          "valueMinor": "500000",
+          "kind": "item",
+          "award": "drawn"
+        },
+        {
+          "places": { "from": 3, "to": 3 },
+          "label": "An item",
+          "valueMinor": "250000",
+          "kind": "item",
+          "award": "drawn"
+        },
+        {
+          "places": { "from": 4, "to": 10 },
+          "label": "On-site balance",
+          "valueMinor": "30000",
+          "kind": "balance",
+          "award": "drawn"
+        }
+      ],
       "prizeHoldDays": 37
     }
   },
   "leaderboard": { "publicRows": 10, "snapshotMinutes": 15 },
-  "partners": { "commissionBps": 2000, "replyWithinDays": 7 },
+  "partners": {
+    "commissionBps": 2000,
+    "replyWithinDays": 7,
+    "signupLinkTtlDays": 14
+  },
   "session": { "maxAgeDays": 30, "idleDays": 14 },
   "steam": { "profileRefreshHours": 24, "recheckCooldownMinutes": 10 },
+  "giveaway": { "discordCodeTtlMinutes": 30 },
   "verification": { "tokenHours": 168 },
   "email": {
     "fromName": "Velskins",

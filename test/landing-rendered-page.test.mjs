@@ -1,35 +1,18 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import {
-  cp,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { promisify } from 'node:util';
 import test, { before } from 'node:test';
 
 import { landingCopy } from '../src/copy/landing.ts';
 import { joinCopy, signupFormCopy } from '../src/copy/join.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
 import {
+  landingCloseHeading,
   landingFaq,
-  landingHeroNote,
-  landingLaunchLine,
 } from '../src/server/referral/landing-presentation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
-import { giveawayCard, renderLanding } from './helpers/landing-render.mjs';
-
-const executeFile = promisify(execFile);
-const projectRoot = new URL('../', import.meta.url).pathname;
+import { renderLanding } from './helpers/landing-render.mjs';
 
 // Astro escapes text content the way the HTML spec requires, so copy strings
 // carrying an apostrophe or quote reach the page as entities. Assert against
@@ -73,12 +56,13 @@ test('with signup.enabled on, the landing page renders the signup form and every
   // The guarantee's name is a link in a sentence, so sentences that may name
   // it are compared without their links.
   const withoutLinks = body.replaceAll(/<\/?a\b[^>]*>/gu, '');
-  // The note stands above the closing form, and the launch date beside it.
-  // E5-02 named rewrite (2026-12-26): the hero has no note (design spec §4.2).
-  assert.equal(body.split(landingHeroNote()).length - 1, 1);
-  assert.ok(rendersCopy(body, landingLaunchLine()));
+  // E5-13 item 3 (founder-authorised 2026-12-27): the closing panel's heading
+  // renders once and its line renders (design spec §4.13).
+  assert.equal(body.split(landingCloseHeading()).length - 1, 1);
+  assert.ok(rendersCopy(body, landingCopy.close.line));
   assert.ok(rendersCopy(body, joinCopy.submit));
-  assert.ok(rendersCopy(body, landingCopy.how.heading));
+  // E5-04 named rewrite (founder-authorised 2026-12-27): How joining works.
+  assert.ok(rendersCopy(body, landingCopy.joining.heading));
   assert.ok(rendersCopy(body, landingCopy.rewards.heading));
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
   // for the rendered flag state (giveaway.open off, its registered default).
@@ -96,7 +80,9 @@ test('with signup.enabled on, the landing page renders the signup form and every
 
 test('sections and header targets follow the landing brief in DOM order', async () => {
   const { body } = await renderLanding();
-  const anchors = ['join', 'how', 'rewards', 'faq', 'join-close'];
+  // E5-04 named rewrite (founder-authorised 2026-12-27): #join sits inside
+  // How joining works.
+  const anchors = ['how-joining', 'join', 'rewards', 'faq', 'join-close'];
   const positions = anchors.map((id) => body.indexOf(`id="${id}"`));
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual(
@@ -116,150 +102,59 @@ test('sections and header targets follow the landing brief in DOM order', async 
   assert.ok(!body.slice(footer).includes('id="join-close"'));
 });
 
-function rewardRow(body, kind) {
-  const row = new RegExp(
-    `<article\\b[^>]*data-reward-row="${kind}"[^>]*>([\\s\\S]*?)</article>`,
-    'u',
-  ).exec(body)?.[1];
-  assert.ok(row, `rendered ${kind} row`);
-  return row;
-}
-
 test('the four read-only flags remove only their own landing surfaces', async () => {
   const giveawayOn = { key: 'giveaway.open', enabled: true };
-  const allOn = await renderLanding({ flags: [giveawayOn] });
-  assert.match(
-    rewardRow(allOn.body, 'giveaway'),
-    /5 bundles worth about €300 each/u,
-  );
-  assert.match(
-    giveawayCard(allOn.body),
-    /No purchase necessary · 18 and over/u,
-  );
+  // The leaderboard's code default is off (E4-12); the variants that show its
+  // link seed it on.
+  const leaderboardOn = { key: 'leaderboard.public', enabled: true };
+  const allOn = await renderLanding({ flags: [giveawayOn, leaderboardOn] });
+  // E4-09 item 28: the giveaway card is deleted; E5-07 builds the Giveaway 1
+  // section.
+  assert.doesNotMatch(allOn.body, /data-giveaway-card/u);
   assert.match(allOn.body, /href="\/leaderboard"/u);
 
   const referralOff = await renderLanding({
-    flags: [giveawayOn, { key: 'referral.enabled', enabled: false }],
+    flags: [
+      giveawayOn,
+      leaderboardOn,
+      { key: 'referral.enabled', enabled: false },
+    ],
   });
   assert.doesNotMatch(referralOff.body, /data-reward-row="referral"/u);
-  assert.match(giveawayCard(referralOff.body), /1 entry when you verify\./u);
-  assert.doesNotMatch(giveawayCard(referralOff.body), /each friend/u);
+  assert.doesNotMatch(referralOff.body, /data-giveaway-card/u);
   assert.match(referralOff.body, /href="\/leaderboard"/u);
 
   const giveawayOff = await renderLanding();
   assert.doesNotMatch(giveawayOff.body, /data-reward-row="giveaway"/u);
-  assert.ok(!giveawayOff.body.includes(landingCopy.rewards.freeEntry));
 
   const leaderboardOff = await renderLanding({
     flags: [giveawayOn, { key: 'leaderboard.public', enabled: false }],
   });
   assert.doesNotMatch(leaderboardOff.body, /href="\/leaderboard"/u);
-  assert.match(giveawayCard(leaderboardOff.body), /Read the giveaway rules/u);
+  assert.doesNotMatch(leaderboardOff.body, /data-giveaway-card/u);
 });
 
-test(
-  'the rendered giveaway row follows the changed current-rules fixture',
-  { timeout: 150_000 },
-  async () => {
-    const flags = [{ key: 'giveaway.open', enabled: true }];
-    const [baseline, rulesPage] = await renderLanding({
-      flags,
-      paths: ['/', '/giveaway/rules'],
-    });
-    assert.match(
-      giveawayCard(baseline.body),
-      /5 bundles worth about €300 each/u,
-    );
-    assert.doesNotMatch(
-      baseline.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, ''),
-      />[^<]*\bwave[ -]?1\b/iu,
-    );
-    assert.equal(
-      [...giveawayCard(baseline.body).matchAll(/data-prize-tile/gu)].length,
-      5,
-    );
-    assert.match(giveawayCard(baseline.body), /Draw on 1 September 2027/u);
-    assert.doesNotMatch(baseline.body, /move up an access wave|15% off/u);
+// E4-09 item 28: the card's prize line, tiles, draw date and the
+// changed-rules fixture it followed leave with the card.
+test('with giveaway.open on, the landing renders no giveaway card', async () => {
+  const flags = [{ key: 'giveaway.open', enabled: true }];
+  const [baseline, rulesPage] = await renderLanding({
+    flags,
+    paths: ['/', '/giveaway/rules'],
+  });
+  assert.doesNotMatch(baseline.body, /data-giveaway-card/u);
+  assert.doesNotMatch(
+    baseline.body.replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, ''),
+    />[^<]*\bwave[ -]?1\b/iu,
+  );
+  assert.doesNotMatch(baseline.body, /move up an access wave|15% off/u);
 
-    const article =
-      /<article\b[^>]*data-rules-version="[^"]+"[^>]*data-rules-sha256="[a-f0-9]{64}"[^>]*>([\s\S]*?)<\/article>/u.exec(
-        rulesPage.body,
-      )?.[1];
-    assert.ok(article, 'the current rules article is rendered');
-    const revisedArticle = article
-      .replace('5 prizes', '4 prizes')
-      .replace('€300', '€350')
-      .replace('€1,500', '€1,400');
-    assert.notEqual(revisedArticle, article);
-    const revisedHash = createHash('sha256')
-      .update(revisedArticle, 'utf8')
-      .digest('hex');
-    const root = await mkdtemp(join(tmpdir(), 'valstara-landing-'));
-    try {
-      for (const path of ['src', 'public', 'config']) {
-        await cp(join(projectRoot, path), join(root, path), {
-          recursive: true,
-        });
-      }
-      for (const path of [
-        'astro.config.mjs',
-        'package.json',
-        'tsconfig.json',
-      ]) {
-        await cp(join(projectRoot, path), join(root, path));
-      }
-      await symlink(
-        join(projectRoot, 'node_modules'),
-        join(root, 'node_modules'),
-      );
-      const rulesPath = join(
-        root,
-        'src/content/giveaway-rules/VAL-GW-LAUNCH-20261126-r1.md',
-      );
-      const rules = await readFile(rulesPath, 'utf8');
-      const revisedRules = rules
-        .replace('prizeCount: 5', 'prizeCount: 4')
-        .replace(
-          'prizeApproxRetailValueEur: 300',
-          'prizeApproxRetailValueEur: 350',
-        )
-        .replace('5 prizes', '4 prizes')
-        .replace('€300', '€350')
-        .replace('€1,500', '€1,400')
-        .replace(/sha256: '[a-f0-9]{64}'/u, `sha256: '${revisedHash}'`);
-      assert.notEqual(revisedRules, rules);
-      await writeFile(rulesPath, revisedRules);
-      await executeFile(
-        join(projectRoot, 'node_modules/.bin/astro'),
-        ['build'],
-        {
-          cwd: root,
-          env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
-          timeout: 120_000,
-        },
-      );
-      const changed = await renderLanding({ flags, root });
-      assert.match(
-        giveawayCard(changed.body),
-        /4 bundles worth about €350 each/u,
-      );
-      assert.doesNotMatch(
-        giveawayCard(changed.body),
-        /5 bundles worth about €300 each/u,
-      );
-      assert.equal(
-        [...giveawayCard(changed.body).matchAll(/data-prize-tile/gu)].length,
-        4,
-      );
-      assert.match(
-        giveawayCard(changed.body),
-        /No purchase necessary · 18 and over/u,
-      );
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  },
-);
+  const article =
+    /<article\b[^>]*data-rules-version="[^"]+"[^>]*data-rules-sha256="[a-f0-9]{64}"[^>]*>([\s\S]*?)<\/article>/u.exec(
+      rulesPage.body,
+    )?.[1];
+  assert.ok(article, 'the current rules article is rendered');
+});
 
 test('with signup.enabled off, an honest paused message replaces the form', async () => {
   const { body, setCookie } = await renderLanding({

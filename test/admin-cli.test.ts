@@ -44,6 +44,7 @@ import { createAdminExportService } from '../src/server/subscriber/export.ts';
 import {
   insertMember,
   insertPartner,
+  linkVerifiedPartner,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
 import {
@@ -748,7 +749,8 @@ test('partners show names each flagged referral by its SteamID64, or says there 
   const h = await harness();
   t.after(() => h.close());
   const fixture = partnerFixture(h);
-  const partner = await insertPartner(fixture, { status: 'applied' });
+  const partner = await insertPartner(fixture, { status: 'active' });
+  const linked = await linkVerifiedPartner(fixture, partner.id, instant);
   const friend = await submitMemberEmail(h.app, instant);
   await verifyFixtureMember(h.app, instant, friend.token);
   // A referred row without a SteamID64 (an e-mail-only record).
@@ -760,7 +762,7 @@ test('partners show names each flagged referral by its SteamID64, or says there 
     await h.owner.execute({
       text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state, created_at, confirmed_at)
         VALUES ($1, $2, $3, 'confirmed', $4, $4)`,
-      values: [randomUUID(), partner.subscriberId, referredId, createdAt],
+      values: [randomUUID(), linked.id, referredId, createdAt],
     });
     await h.owner.execute({
       text: `INSERT INTO fraud_flag (id, subscriber_id, kind, detail, state)

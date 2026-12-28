@@ -52,6 +52,7 @@ const stateSchema = z.strictObject({
   capture: captureSchema.nullable(),
   referral: referralSchema.optional(),
   ack: ackSchema.optional(),
+  partnerSignupLinkId: z.uuid().optional(),
   bindingHash: z.string().regex(/^[0-9a-f]{64}$/u),
   iat: z.int(),
   exp: z.int(),
@@ -109,6 +110,7 @@ export function createOpenIdState(secret: string) {
       bindingHash: Buffer,
       now: Date,
       ack: string | null = null,
+      partnerSignupLinkId: string | null = null,
     ) {
       const iat = now.getTime();
       const packed = encryption.encrypt(
@@ -118,6 +120,9 @@ export function createOpenIdState(secret: string) {
             ? {}
             : { referral: referralSchema.parse(referral) }),
           ...(ack === null ? {} : { ack: ackSchema.parse(ack) }),
+          ...(partnerSignupLinkId === null
+            ? {}
+            : { partnerSignupLinkId: z.uuid().parse(partnerSignupLinkId) }),
           bindingHash: bindingHash.toString('hex'),
           iat,
           exp: iat + stateLifetimeMs,

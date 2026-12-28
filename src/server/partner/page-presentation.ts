@@ -31,7 +31,6 @@ export interface PartnerApplyView {
   readonly form: 'application' | 'confirm' | null;
   readonly values: PartnerApplicationValues;
   readonly errors: Readonly<Partial<Record<PartnerApplicationField, string>>>;
-  readonly alternatives: readonly string[];
   /** Whether "Apply again" follows (an unavailable link). */
   readonly applyAgain: boolean;
   readonly status: number;
@@ -40,7 +39,6 @@ export interface PartnerApplyView {
 const blank = {
   values: emptyPartnerApplicationValues,
   errors: {},
-  alternatives: [],
   applyAgain: false,
 } as const;
 
@@ -75,25 +73,8 @@ function paused(copy: typeof partnersCopy.apply): PartnerApplyView {
  * `email` query value. Only a well-formed address is used, as typed; anything
  * else leaves the field empty. It fills nothing else and is never stored.
  */
-/**
- * The application form's line about joining (D-050). Confirming enters the
- * giveaway only while the giveaway is open, so every claim matches the rules
- * page.
- */
-export interface PartnerMembershipLine {
-  readonly line: string;
-  /** "No purchase necessary." and the giveaway rules link. */
-  readonly giveawayDisclosure: boolean;
-}
-
-export function partnerMembershipLine(
-  input: { readonly giveawayOpen: boolean },
-  copy = partnersCopy.apply,
-): PartnerMembershipLine {
-  const membership = copy.membership;
-  return input.giveawayOpen
-    ? { line: membership.waitlistAndGiveaway, giveawayDisclosure: true }
-    : { line: membership.waitlist, giveawayDisclosure: false };
+export function partnerMembershipLine(copy = partnersCopy.apply): string {
+  return copy.membership;
 }
 
 export function partnerApplyPrefillEmail(value: string | null): string {
@@ -111,7 +92,7 @@ export function partnerApplyPrefillEmail(value: string | null): string {
 /**
  * What `/partners/apply` shows (E11.7-05): the application, the emailed
  * link's confirmation, or an outcome. A refused application comes back with
- * what was typed, each field's reason and the code's alternatives, all
+ * what was typed and each field's reason, all
  * rendered on the server. Presentation only.
  */
 export function partnerApplyView(
@@ -184,10 +165,15 @@ export function partnerApplyView(
         return {
           ...blank,
           state: 'accepted',
-          heading: copy.accepted.heading,
+          heading:
+            copy[
+              application.contactMethod === undefined ? 'accepted' : 'received'
+            ].heading,
           icon: 'mail',
           tone: 'success',
-          line: copy.accepted.line,
+          line: copy[
+            application.contactMethod === undefined ? 'accepted' : 'received'
+          ].line,
           notice: null,
           form: null,
           status: 200,
@@ -204,7 +190,6 @@ export function partnerApplyView(
           form: 'application',
           values: application.values,
           errors: fieldMessages(application.errors, copy),
-          alternatives: application.alternatives,
           status: 400,
         };
       case 'challenge_failed':
@@ -265,7 +250,11 @@ export function partnerApplyView(
     values:
       input.prefillEmail === undefined || input.prefillEmail === ''
         ? emptyPartnerApplicationValues
-        : { ...emptyPartnerApplicationValues, email: input.prefillEmail },
+        : {
+            ...emptyPartnerApplicationValues,
+            email_address: input.prefillEmail,
+            contact_method: 'email',
+          },
     status: 200,
   };
 }

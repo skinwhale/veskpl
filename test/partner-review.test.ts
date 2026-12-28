@@ -28,6 +28,7 @@ import {
   createPartnerFixture,
   insertMember,
   insertPartner,
+  linkVerifiedPartner,
   insertReferral as insertReferralRow,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
@@ -146,6 +147,9 @@ test('the full transition matrix: the database allows exactly the eleven documen
       for (const to of partnerStatuses) {
         const partner = await insertPartner(fixture, {
           status: from,
+          ...(from === 'unconfirmed'
+            ? { subscriberId: (await insertMember(fixture)).id }
+            : {}),
           // Every row holds a registered code, so moving to approved is
           // refused only by the transition rule, never for a missing code.
           code: `M${randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase().replaceAll('0', 'G').replaceAll('1', 'H')}`,
@@ -156,6 +160,7 @@ test('the full transition matrix: the database allows exactly the eleven documen
         const write = fixture.app.execute({
           text: `UPDATE partner SET
               status = $2,
+              partner_type = CASE WHEN status = 'applied' AND $2 = 'approved' THEN 'creator' ELSE partner_type END,
               status_changed_at = CASE WHEN status = $2 THEN status_changed_at ELSE $3 END,
               applied_at = CASE WHEN $2 = 'unconfirmed' THEN applied_at ELSE COALESCE(applied_at, $3) END,
               contract_sent_at = CASE WHEN $2 IN ('contract_sent', 'active', 'paused', 'terminated')
@@ -247,7 +252,9 @@ test('approve re-runs the code rules: a code taken, blocked or malformed since s
     });
     assert.notEqual(other.id, partner.id);
 
-    const taken = await refusal(service.approve(partner.id, null, actor));
+    const taken = await refusal(
+      service.approve(partner.id, 'MAYASK', 'creator', actor),
+    );
     assert.equal(taken.refusal, 'code_refused');
     assert.equal(taken.codeReason, 'taken');
     assert.ok(taken.alternatives.length > 0);
@@ -259,10 +266,12 @@ test('approve re-runs the code rules: a code taken, blocked or malformed since s
     }
 
     const blocked = await refusal(
-      service.approve(partner.id, 'capcutdeals', actor),
+      service.approve(partner.id, 'capcutdeals', 'creator', actor),
     );
     assert.equal(blocked.codeReason, 'blocked');
-    const malformed = await refusal(service.approve(partner.id, 'ab!', actor));
+    const malformed = await refusal(
+      service.approve(partner.id, 'ab!', 'creator', actor),
+    );
     assert.equal(malformed.codeReason, 'format');
 
     // Nothing changed: still applied, no code, no audit, no email.
@@ -281,7 +290,12 @@ test('approve re-runs the code rules: a code taken, blocked or malformed since s
     assert.deepEqual(await emails(fixture, partner.subscriberId), []);
 
     // --code chooses an available code: it is registered inactive.
-    const approved = await service.approve(partner.id, 'maya2326', actor);
+    const approved = await service.approve(
+      partner.id,
+      'maya2326',
+      'creator',
+      actor,
+    );
     assert.equal(approved.before.status, 'applied');
     assert.equal(approved.after.status, 'approved');
     assert.equal(approved.after.code, 'MAYA2326');
@@ -294,24 +308,36 @@ test('approve re-runs the code rules: a code taken, blocked or malformed since s
       },
     ]);
     // A second approval is refused by the status, and sends nothing more.
-    const again = await refusal(service.approve(partner.id, null, actor));
+    const again = await refusal(
+      service.approve(partner.id, 'MAYA2326', 'creator', actor),
+    );
     assert.equal(again.refusal, 'wrong_status');
     assert.equal((await emails(fixture, partner.subscriberId)).length, 1);
   });
 });
 
-test('approve without --code registers the requested code when it still passes', async () => {
+test('approval is refused without a kind or without a code', async () => {
   await withFixture(async (fixture) => {
     const service = createPartnerReviewService(fixture.app, clock);
-    const partner = await insertPartner(fixture, {
-      status: 'applied',
-      requestedCode: 'LENASK',
-    });
-    const result = await service.approve(partner.id, null, actor);
-    assert.equal(result.after.code, 'LENASK');
-    const [audit] = await audits(fixture, partner.id);
-    assert.equal(audit?.detail.code_changed_at_approval, false);
-    assert.equal(audit?.detail.approval_mail_queued, true);
+    const partner = await insertPartner(fixture, { status: 'applied' });
+    for (const [code, kind] of [
+      [null, 'creator'],
+      ['LENASK', null],
+    ]) {
+      await assert.rejects(
+        service.approve(partner.id, code, kind, actor),
+        PartnerReviewInputError,
+      );
+    }
+    assert.equal((await partnerRow(fixture, partner.id)).status, 'applied');
+    assert.equal(
+      await fixture.owner.readOne({
+        text: "SELECT code FROM referral_code WHERE owner_kind = 'partner' AND owner_id = $1",
+        values: [partner.id],
+      }),
+      null,
+    );
+    assert.deepEqual(await audits(fixture, partner.id), []);
   });
 });
 
@@ -394,7 +420,15 @@ test('contract fields: contract-sent records the time, and contract-signed recor
       (row.contract_sent_at as Date).toISOString(),
       now.toISOString(),
     );
-    assert.equal(signed.after.code_active, true);
+    assert.equal(signed.after.code_active, false);
+    await linkVerifiedPartner(fixture, partner.id, now);
+    assert.deepEqual(
+      await fixture.owner.readOne({
+        text: 'SELECT active FROM referral_code WHERE owner_id = $1',
+        values: [partner.id],
+      }),
+      { active: true },
+    );
 
     // A reference is optional.
     const second = await insertPartner(fixture, { status: 'contract_sent' });
@@ -417,7 +451,7 @@ test('the audit records: every command writes the actor and the before and after
       status: 'applied',
       requestedCode: 'AUDETME',
     });
-    await service.approve(partner.id, null, actor);
+    await service.approve(partner.id, 'AUDETME', 'creator', actor);
     await service.contractSent(partner.id, actor);
     await service.contractSigned(
       partner.id,
@@ -426,7 +460,7 @@ test('the audit records: every command writes the actor and the before and after
     );
     await service.pause(partner.id, actor);
     await service.reactivate(partner.id, actor);
-    await service.setType(partner.id, 'standard', actor);
+    await service.setType(partner.id, 'vendor', actor);
     await service.note(
       partner.id,
       'Strong TikTok reach.\nCall in January.',
@@ -501,7 +535,7 @@ test('the audit records: every command writes the actor and the before and after
     );
     assert.equal(
       (typed.after as Record<string, unknown>).partner_type,
-      'standard',
+      'vendor',
     );
     // The note: length and SHA-256 of the before and after, never the text.
     const note = byAction('partner.note_replaced');
@@ -571,7 +605,7 @@ test('reject sends the "rejected" email only with --template, and the audit says
     await service.reject(sent.id, false, actor);
     for (const command of [
       () => service.reject(sent.id, true, actor),
-      () => service.approve(sent.id, null, actor),
+      () => service.approve(sent.id, 'NEWCXDE', 'creator', actor),
       () => service.reactivate(sent.id, actor),
     ]) {
       const refused = await refusal(command());
@@ -588,7 +622,7 @@ test('each command applies only from its documented source statuses', async () =
     const commands = {
       approve: {
         from: ['applied'],
-        run: (id: string) => service.approve(id, null, actor),
+        run: (id: string) => service.approve(id, 'NEWCXDE', 'creator', actor),
       },
       reject: {
         from: ['applied', 'approved', 'contract_sent'],
@@ -638,7 +672,7 @@ test('each command applies only from its documented source statuses', async () =
   });
 });
 
-test('set-type rejects an invalid type and records a standard partner', async () => {
+test('set-type rejects an invalid type and records a vendor partner', async () => {
   await withFixture(async (fixture) => {
     const service = createPartnerReviewService(fixture.app, clock);
     const partner = await insertPartner(fixture, { status: 'active' });
@@ -650,14 +684,14 @@ test('set-type rejects an invalid type and records a standard partner', async ()
         type,
       );
     }
-    await service.setType(partner.id, 'standard', actor);
+    await service.setType(partner.id, 'vendor', actor);
     assert.equal(
       (await partnerRow(fixture, partner.id)).partner_type,
-      'standard',
+      'vendor',
     );
-    await service.setType(partner.id, 'standard', actor);
+    await service.setType(partner.id, 'vendor', actor);
     const row = await partnerRow(fixture, partner.id);
-    assert.equal(row.partner_type, 'standard');
+    assert.equal(row.partner_type, 'vendor');
   });
 });
 
@@ -789,7 +823,7 @@ test('list filters by status, type and --since on applied_at, and pages at most 
     });
     const late = await insertPartner(fixture, {
       status: 'approved',
-      partnerType: 'standard',
+      partnerType: 'vendor',
       at: new Date('2026-11-01T09:00:00.000Z'),
       appliedAt: new Date('2026-11-10T00:00:00.000Z'),
     });
@@ -804,7 +838,7 @@ test('list filters by status, type and --since on applied_at, and pages at most 
       byStatus.partners.map((row) => row.id),
       [early.id],
     );
-    const byType = await service.list({ type: 'standard' }, actor);
+    const byType = await service.list({ type: 'vendor' }, actor);
     assert.deepEqual(
       byType.partners.map((row) => row.id),
       [late.id],
@@ -827,12 +861,9 @@ test('list filters by status, type and --since on applied_at, and pages at most 
     });
     await fixture.owner.execute({
       text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
-          submitted_at, applied_at, full_name, country_of_residence,
-          partner_type, channels, handles, audience_size, promotion_plan,
-          requested_code, programme_terms_agreed)
-        SELECT gen_random_uuid(), id, 'applied', $1, $1, $2, 'Bulk', 'SE',
-          'standard', ARRAY['other'], ARRAY['@x'], 'under_1k', 'Plan',
-          'BULK23', true
+          submitted_at, applied_at, social_handles, promotion_platforms, follower_range, contact_method, no_gambling)
+        SELECT gen_random_uuid(), id, 'applied', $1, $1, $2, '{"other":"@x"}',
+          ARRAY['other'], 'under_5000', 'email', true
         FROM subscriber WHERE email LIKE 'bulk%@example.test'`,
       values: [bulkAt, new Date('2026-11-15T00:00:00.000Z')],
     });
@@ -853,16 +884,17 @@ test('show includes the referral counts, the flagged referrals and the last acti
   await withFixture(async (fixture) => {
     const service = createPartnerReviewService(fixture.app, clock);
     const partner = await insertPartner(fixture, { status: 'active' });
-    const confirmed = await insertReferral(fixture, partner.subscriberId, {
+    const linked = await linkVerifiedPartner(fixture, partner.id, now);
+    const confirmed = await insertReferral(fixture, linked.id, {
       createdAt: new Date('2026-11-05T10:00:00.000Z'),
       confirmedAt: new Date('2026-11-18T08:00:00.000Z'),
       email: 'friend-one@example.test',
     });
-    await insertReferral(fixture, partner.subscriberId, {
+    await insertReferral(fixture, linked.id, {
       state: 'attributed',
       createdAt: new Date('2026-11-12T10:00:00.000Z'),
     });
-    await insertReferral(fixture, partner.subscriberId, {
+    await insertReferral(fixture, linked.id, {
       voided: true,
       createdAt: new Date('2026-11-06T10:00:00.000Z'),
     });

@@ -1,9 +1,3 @@
-const rankLabel = 'Rank';
-
-function confirmedReferralsLabel(count: number): string {
-  return `confirmed ${count === 1 ? 'referral' : 'referrals'}`;
-}
-
 export const leaderboardCopy = {
   meta: {
     title: 'Velskins CS2 referral leaderboard', // BG §2.4, design spec §4.9
@@ -12,29 +6,27 @@ export const leaderboardCopy = {
   },
   heading: 'Referral leaderboard',
   introduction: 'Ranked by confirmed referrals, up to the top 10.',
+  // Announced to assistive technology while the skeleton shows (design
+  // spec §3.6).
   loading: 'Loading the latest leaderboard snapshot.',
-  empty: 'No verified referrals appear in this snapshot yet.',
+  // design spec §4.9 (the empty and error states)
+  empty: 'The leaderboard fills as referrals are confirmed.',
   paused: 'The leaderboard is paused right now.',
-  unavailable:
-    'The leaderboard is unavailable right now. Please check back shortly.',
-  snapshotAsOf: 'Snapshot taken at',
-  snapshotAge(seconds: number): string {
-    if (seconds < 60) {
-      return `Snapshot age: ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`;
-    }
-    const minutes = Math.floor(seconds / 60);
-    return `Snapshot age: ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+  unavailable: 'The leaderboard is unavailable right now.',
+  // design spec §4.9: Rank · Name (the Steam profile name, OQ-19) ·
+  // completed referrals (PL-OQ-07 option 1). Net fee and prize columns are
+  // not shown before launch.
+  columns: {
+    rank: 'Rank',
+    name: 'Name',
+    referrals: 'Completed referrals',
   },
-  rankLabel,
-  rank(rank: number): string {
-    return `${rankLabel} ${rank}`;
+  // design spec §4.9: the snapshot line "Updated {time}".
+  updated(time: string): string {
+    return `Updated ${time}`;
   },
   handle(handle: string): string {
     return `Anonymous ${handle}`;
-  },
-  confirmedReferralsLabel,
-  confirmedReferrals(count: number): string {
-    return `${count} ${confirmedReferralsLabel(count)}`;
   },
 } as const;
 
@@ -45,7 +37,7 @@ export const leaderboardPanelCopy = {
     heading: 'What counts',
     lines: [
       'Only referrals who verified their email address count.',
-      'Counts are exact, and every person is shown as an anonymous handle.',
+      'Counts are exact. Each person shows as their Steam profile name, or an anonymous handle when none is stored.',
     ],
   },
   cta: {

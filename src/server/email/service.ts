@@ -5,7 +5,11 @@ import {
 import { isVerifiedMember } from '../db/verified-member.ts';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 
-import { createEmailRepository, type QueuedEmailRow } from '../db/email.ts';
+import {
+  createEmailRepository,
+  type EmailRecipientRow,
+  type QueuedEmailRow,
+} from '../db/email.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createVerificationService } from '../verification/service.ts';
@@ -59,6 +63,11 @@ export interface DispatchRecipient {
 
 export interface TemplateRenderer {
   readonly kind: 'transactional' | 'broadcast';
+  /** Leave queued mail untouched while its programme is paused. */
+  readonly dispatchEnabled?: (
+    connection: DatabaseConnection,
+    lock: boolean,
+  ) => Promise<boolean>;
   /**
    * The renderer's own dispatch consent check, re-run for every send inside
    * the dispatch transaction. Suppression is always checked first, for every
@@ -72,6 +81,8 @@ export interface TemplateRenderer {
     readonly recipient: DispatchRecipient;
   }) => Promise<boolean>;
   render(input: {
+    readonly businessKey?: string;
+    readonly subscriberId?: string;
     readonly email: string;
     readonly payload: Readonly<Record<string, unknown>>;
     readonly token: (id: string) => Promise<string>;
@@ -182,6 +193,8 @@ export async function prepareDispatchMessage(input: {
   const unsubscribe = await token(row.unsubscribe_token_id, 'unsubscribe');
   const targets = unsubscribeTargets(baseUrl, unsubscribe);
   const message = await renderer.render({
+    businessKey: row.business_key,
+    subscriberId: row.subscriber_id,
     email: recipient,
     payload: row.payload,
     token: (id) => token(id),
@@ -281,6 +294,7 @@ export function createEmailService(
   type DispatchResult =
     'sent' | 'suppressed' | 'broadcastPaused' | 'retried' | 'failed';
   type PreparedEmail = Awaited<ReturnType<typeof prepareDispatchMessage>>;
+  type Reservation = { created: boolean; startedAt: Date };
 
   async function failSend(
     repo: ReturnType<typeof createEmailRepository>,
@@ -360,69 +374,87 @@ export function createEmailService(
             )
             .digest('hex');
 
+    const verification =
+      candidate.template === 'verification_test' ||
+      candidate.template === 'verification_reminder';
+    const programmePaused = new Error('email_programme_paused');
+
     // The marker commits before the provider call. A crash rolling back
     // the local result cannot erase the original request's age or identity.
-    const reservation = await withTransaction<
-      { outcome: DispatchResult } | { created: boolean; startedAt: Date } | null
-    >(database, async (connection) => {
-      const repo = createEmailRepository(connection);
-      const now = dependencies.clock();
-      const row = await repo.lockDue(candidate.id, candidate.attempts, now);
-      if (row === null) return null;
-      const startedAt = row.submission_started_at;
-      if (
-        startedAt != null &&
-        (row.submission_sha256 !== hash ||
-          now < startedAt ||
-          now.getTime() - startedAt.getTime() >= replayWindow ||
-          (row.expires_at != null && row.expires_at <= now))
-      )
-        return {
-          outcome: await failSend(
-            repo,
-            row,
-            'provider_outcome_uncertain',
-            true,
-          ),
-        } as const;
-      if (row.expires_at != null && row.expires_at <= now)
-        return {
-          outcome: await failSend(repo, row, 'send_window_expired', false),
-        } as const;
-      if (prepared === undefined) {
-        if (renderError === 'recipient_ineligible') {
-          await repo.markFailed(row.id, now, renderError);
-          return { outcome: 'suppressed' } as const;
-        }
-        return {
-          outcome: await failSend(repo, row, renderError, true),
-        } as const;
-      }
-      if (startedAt == null) await repo.reserveSubmission(row.id, now, hash);
-      return {
-        created: startedAt == null,
-        startedAt: startedAt ?? now,
-      } as const;
-    });
-    if (reservation === null) return null;
-    if ('outcome' in reservation) return reservation.outcome;
-    if (prepared === undefined)
-      throw new Error('email_submission_without_render');
-    const outgoing = prepared;
+    function reserve(lockProgramme?: () => Promise<boolean>) {
+      return withTransaction<{ outcome: DispatchResult } | Reservation | null>(
+        database,
+        async (connection) => {
+          const repo = createEmailRepository(connection);
+          const now = dependencies.clock();
+          const row = await repo.lockDue(candidate.id, candidate.attempts, now);
+          if (row === null) return null;
+          const startedAt = row.submission_started_at;
+          const expired = row.expires_at != null && row.expires_at <= now;
+          if (startedAt == null && !expired && prepared !== undefined)
+            await repo.reserveSubmission(row.id, now, hash);
+          // The send transaction takes the programme lock before this one commits.
+          // A pause rolls back only work from this transaction, including a new
+          // marker. A marker from an earlier submission stays bound.
+          if ((await lockProgramme?.()) === false) throw programmePaused;
+          if (
+            startedAt != null &&
+            (row.submission_sha256 !== hash ||
+              now < startedAt ||
+              now.getTime() - startedAt.getTime() >= replayWindow ||
+              expired)
+          )
+            return {
+              outcome: await failSend(
+                repo,
+                row,
+                'provider_outcome_uncertain',
+                true,
+              ),
+            } as const;
+          if (expired)
+            return {
+              outcome: await failSend(repo, row, 'send_window_expired', false),
+            } as const;
+          if (prepared === undefined) {
+            if (renderError === 'recipient_ineligible') {
+              await repo.markFailed(row.id, now, renderError);
+              return { outcome: 'suppressed' } as const;
+            }
+            return {
+              outcome: await failSend(repo, row, renderError, true),
+            } as const;
+          }
+          return {
+            created: startedAt == null,
+            startedAt: startedAt ?? now,
+          } as const;
+        },
+      );
+    }
 
-    return withTransaction(database, async (connection) => {
-      const repo = createEmailRepository(connection);
+    async function lockRecipient(connection: DatabaseConnection) {
       // Lock in subscriber, suppression, then email order. Consent updates
       // and suppression writes can commit during rendering, before this lock.
-      const verification =
-        candidate.template === 'verification_test' ||
-        candidate.template === 'verification_reminder';
       if (verification && initialRecipient !== null)
         await lockVerifiedAddress(
           connection,
           initialRecipient.email_normalised,
         );
-      const recipient = await repo.lockRecipient(candidate.subscriber_id);
+      return createEmailRepository(connection).lockRecipient(
+        candidate.subscriber_id,
+      );
+    }
+
+    async function submit(
+      connection: DatabaseConnection,
+      recipient: EmailRecipientRow | null,
+      reservation: Reservation,
+    ): Promise<DispatchResult | null> {
+      if (prepared === undefined)
+        throw new Error('email_submission_without_render');
+      const outgoing = prepared;
+      const repo = createEmailRepository(connection);
       const row = await repo.lockDue(
         candidate.id,
         candidate.attempts,
@@ -518,6 +550,30 @@ export function createEmailService(
       // Database errors propagate and leave the durable reservation in place.
       await repo.markSent(row.id, sent.providerMessageId, dependencies.clock());
       return 'sent';
+    }
+
+    const dispatchEnabled = renderer.dispatchEnabled;
+    if (dispatchEnabled !== undefined) {
+      if (!(await dispatchEnabled(database, false))) return null;
+      return withTransaction(database, async (connection) => {
+        const recipient = await lockRecipient(connection);
+        const reservation = await reserve(() =>
+          dispatchEnabled(connection, true),
+        ).catch((error: unknown) => {
+          if (error === programmePaused) return null;
+          throw error;
+        });
+        if (reservation === null) return null;
+        if ('outcome' in reservation) return reservation.outcome;
+        return submit(connection, recipient, reservation);
+      });
+    }
+
+    const reservation = await reserve();
+    if (reservation === null) return null;
+    if ('outcome' in reservation) return reservation.outcome;
+    return withTransaction(database, async (connection) => {
+      return submit(connection, await lockRecipient(connection), reservation);
     });
   }
 
@@ -560,12 +616,16 @@ export function createEmailService(
         .isBroadcastEnabled()
         .catch(() => false);
       const providerIds = [...dependencies.providers.keys()];
-      const activeTemplates = [...dependencies.renderers.entries()]
-        .filter(
-          ([, renderer]) =>
-            renderer.kind === 'transactional' || broadcastEnabled,
+      const activeTemplates = (
+        await Promise.all(
+          [...dependencies.renderers].map(async ([template, renderer]) =>
+            (renderer.kind === 'transactional' || broadcastEnabled) &&
+            (await renderer.dispatchEnabled?.(database, false)) !== false
+              ? template
+              : null,
+          ),
         )
-        .map(([template]) => template);
+      ).filter((template) => template !== null);
       const repo = createEmailRepository(database);
       const ready = await repo.listDue(
         now,

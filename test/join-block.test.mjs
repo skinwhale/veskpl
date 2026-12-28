@@ -34,6 +34,7 @@ import {
   startRenderedSiteServer,
 } from './helpers/rendered-site.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 import {
   seedSteamMember,
   seedSteamSession,
@@ -362,7 +363,7 @@ test('with referral or the e-mail step off, the signed-out form carries no typed
 test('the Verified state shows the member their own referral link only while referral is on', async (t) => {
   for (const referral of [true, false]) {
     await t.test(referral ? 'on' : 'off', async (t) => {
-      const { join, member, database } = await landing(t, {
+      const { page, join, member, database } = await landing(t, {
         flags: { 'referral.enabled': referral },
         memberStatus: 'verified',
       });
@@ -394,6 +395,97 @@ test('the Verified state shows the member their own referral link only while ref
           node.value.slice(node.selectionStart, node.selectionEnd),
         ),
         await link.inputValue(),
+      );
+
+      // E5-08: the CopyLink island wraps the field. The page is served over
+      // plain http, where the browser offers no clipboard, so the first
+      // press fails: the link is selected and the visitor told to copy it.
+      const island = join.locator('velskins-copy-link');
+      assert.equal(await island.count(), 1);
+      assert.equal(
+        await island.locator('#' + (await link.getAttribute('id'))).count(),
+        1,
+      );
+      const copy = island.getByRole('button', {
+        name: landingCopy.copyLink.copy,
+        exact: true,
+      });
+      const status = island.locator('[data-copy-link-status]');
+      await link.evaluate((node) => node.setSelectionRange(0, 0));
+      await copy.click();
+      await join
+        .locator('velskins-copy-link[data-copy-state="failed"]')
+        .waitFor();
+      assert.equal(await status.innerText(), landingCopy.copyLink.failed);
+      assert.equal(await status.getAttribute('aria-live'), 'polite');
+      assert.deepEqual(
+        await link.evaluate((node) => [
+          globalThis.document.activeElement === node,
+          node.value.slice(node.selectionStart, node.selectionEnd),
+        ]),
+        [true, await link.inputValue()],
+      );
+
+      // With a clipboard, the press writes the link and announces it.
+      await page.evaluate(() => {
+        Object.defineProperty(globalThis.navigator, 'clipboard', {
+          configurable: true,
+          value: {
+            writeText: async (text) => {
+              globalThis.copiedLink = text;
+            },
+          },
+        });
+      });
+      await copy.click();
+      await join
+        .locator('velskins-copy-link[data-copy-state="copied"]')
+        .waitFor();
+      assert.equal(await status.innerText(), landingCopy.copyLink.copied);
+      assert.equal(
+        await page.evaluate(() => globalThis.copiedLink),
+        await link.inputValue(),
+      );
+    });
+  }
+});
+
+// E4-07: the Verified state's entry count (design spec §4.4), the member's own
+// entries that are not voided, only while giveaway.open is on.
+test('the Verified state shows the member their own Giveaway 1 entry count only while giveaway.open is on', async (t) => {
+  for (const open of [true, false]) {
+    await t.test(open ? 'on' : 'off', async (t) => {
+      const { page, join, member, database } = await landing(t, {
+        flags: { 'giveaway.open': open },
+        memberStatus: 'verified',
+      });
+      // The joining entry and two friends' entries, one of them voided.
+      await seedGiveawayEntryRows(database, member.id, 3);
+      await database.execute({
+        text: `UPDATE giveaway_entry SET voided_at = now()
+          WHERE id = (SELECT id FROM giveaway_entry
+            WHERE subscriber_id = $1 AND method = 'referral' LIMIT 1)`,
+        values: [member.id],
+      });
+      await page.reload();
+      assert.equal(await join.getAttribute('data-join-state'), 'verified');
+      assert.equal(
+        await join.getByRole('status').innerText(),
+        joinCopy.verified,
+      );
+      const count = page.locator('[data-giveaway-entries]');
+      if (!open) {
+        assert.equal(await count.count(), 0);
+        assert.ok(
+          !(await page.content()).includes(joinCopy.giveawayEntries(2)),
+        );
+        return;
+      }
+      // The hero's block and the closing block each show it.
+      assert.equal(await count.count(), 2);
+      assert.equal(
+        await join.locator('[data-giveaway-entries]').innerText(),
+        joinCopy.giveawayEntries(2),
       );
     });
   }

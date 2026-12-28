@@ -1,0 +1,377 @@
+---
+import Button from '../button.astro';
+import Card from '../card.astro';
+import Field from '../field.astro';
+import Input from '../input.astro';
+import Pill from '../pill.astro';
+import Section from '../section.astro';
+import CopyLink from '../../islands/CopyLink.astro';
+import { landingCopy } from '../../copy/landing.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+import { referralLandingUrl } from '../../server/referral/status.ts';
+
+/*
+  Design spec §4.8 (mock-up 07, E5-08): the referral program and Giveaway 2.
+
+  The heading, the subline and the referral draw card always render. The
+  referral-link card renders only while `referral.enabled` is on, in one of
+  three states (founder decisions 2026-12-28 items 1 and 2): signed out (the
+  disabled field and the Steam button), signed in but not verified (the
+  disabled field) and verified (the member's own link with CopyLink, the code
+  and the count of completed referrals). The link is `referralLandingUrl`,
+  the same link as the join block and /me.
+*/
+type JoinState =
+  | 'signed-out'
+  | 'sign-in-paused'
+  | 'signed-in-no-email'
+  | 'email-sent'
+  | 'email-paused'
+  | 'steam-limited'
+  | 'verified';
+
+interface Props {
+  state: JoinState;
+  referralEnabled: boolean;
+  steamSignIn: boolean;
+  referralField: string | null;
+  // The member's own code and completed referrals, read only in the
+  // verified state with `referral.enabled` on.
+  referralCode: string | null;
+  completedReferrals: number | null;
+}
+
+const {
+  state,
+  referralEnabled,
+  steamSignIn,
+  referralField,
+  referralCode,
+  completedReferrals,
+} = Astro.props;
+const { referrals, giveaway2 } = landingCopy;
+
+const cardState =
+  state === 'verified'
+    ? 'verified'
+    : state === 'signed-out' || state === 'sign-in-paused'
+      ? 'signed-out'
+      : 'not-verified';
+const ownCode = cardState === 'verified' ? referralCode : null;
+
+// The referral draw (design spec §4.8, §7): the 2nd-place item's name and
+// image, the entry unit and the drawn places, each from
+// `campaign.competition`; an unset part is not shown.
+const competition = getCampaignSettings().campaign.competition;
+const secondPlace = competition.prizes.find(
+  (prize) =>
+    prize.kind === 'item' && prize.places.from <= 2 && prize.places.to >= 2,
+);
+const imageSource =
+  secondPlace?.imagePath == null
+    ? null
+    : secondPlace.imagePath.slice('public'.length);
+
+function money(minor: bigint, currency: string): string {
+  const base = new Intl.NumberFormat('en', { style: 'currency', currency });
+  const digits = base.resolvedOptions().maximumFractionDigits ?? 2;
+  const scale = 10n ** BigInt(digits);
+  const whole = minor / scale;
+  const part = minor % scale;
+  if (part === 0n) {
+    return new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(`${whole}` as `${number}`);
+  }
+  return base.format(
+    `${whole}.${part.toString().padStart(digits, '0')}` as `${number}`,
+  );
+}
+
+const entryUnit =
+  competition.entryUnitMinor === null || competition.currency === null
+    ? null
+    : money(competition.entryUnitMinor, competition.currency);
+
+const ordinalSuffix = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
+const ordinal = (place: number) =>
+  `${place}${ordinalSuffix[ordinalRules.select(place) as keyof typeof ordinalSuffix] ?? ordinalSuffix.other}`;
+const drawnPrizes = competition.prizes.filter(
+  (prize) => prize.award === 'drawn',
+);
+const drawnPlaces =
+  drawnPrizes.length === 0
+    ? null
+    : {
+        from: ordinal(
+          Math.min(...drawnPrizes.map((prize) => prize.places.from)),
+        ),
+        to: ordinal(Math.max(...drawnPrizes.map((prize) => prize.places.to))),
+      };
+---
+
+<Section
+  id="referrals"
+  class="referrals"
+  aria-labelledby="referrals-title"
+  data-referrals
+>
+  <Fragment slot="heading">
+    <h2 id="referrals-title">{referrals.heading}</h2>
+    <p>{referrals.subline}</p>
+  </Fragment>
+  <div
+    class:list={['referrals__grid', referralEnabled && 'referrals__grid--pair']}
+  >
+    {
+      referralEnabled && (
+        <Card class="referrals__card" data-referral-card={cardState}>
+          <h3>{referrals.title}</h3>
+          {cardState === 'verified' && ownCode !== null ? (
+            <>
+              <CopyLink>
+                <Field controlId="referrals-link" label={referrals.linkLabel}>
+                  <Input
+                    id="referrals-link"
+                    class="referrals__link"
+                    type="text"
+                    value={referralLandingUrl(ownCode)}
+                    readonly
+                    spellcheck={false}
+                    data-referrals-link
+                  />
+                </Field>
+              </CopyLink>
+              <dl class="referrals__facts">
+                <div>
+                  <dt>{referrals.code}</dt>
+                  <dd data-referrals-code>{ownCode}</dd>
+                </div>
+                <div>
+                  <dt>{referrals.completed}</dt>
+                  <dd data-referrals-completed>
+                    {String(completedReferrals ?? 0)}
+                  </dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            cardState !== 'verified' && (
+              <Field controlId="referrals-link" label={referrals.linkLabel}>
+                <Input
+                  id="referrals-link"
+                  type="text"
+                  placeholder={
+                    cardState === 'signed-out'
+                      ? referrals.signedOut
+                      : referrals.notVerified
+                  }
+                  disabled
+                  data-referrals-disabled
+                />
+              </Field>
+            )
+          )}
+          {cardState === 'signed-out' && steamSignIn && (
+            <form
+              class="referrals__steam"
+              action="/auth/steam/start"
+              method="post"
+            >
+              {referralField !== null && (
+                <input
+                  name="referral_capture"
+                  type="hidden"
+                  value={referralField}
+                />
+              )}
+              <Button type="submit" variant="secondary">
+                {referrals.signIn}
+              </Button>
+            </form>
+          )}
+          <Pill class="referrals__chip" data-referrals-chip>
+            {referrals.attributed}
+          </Pill>
+        </Card>
+      )
+    }
+    <Card class="referrals__card" data-giveaway2-card>
+      <h3>{giveaway2.title}</h3>
+      {
+        secondPlace !== undefined && (
+          <div class="referrals__prize" data-giveaway2-prize>
+            {imageSource === null ? (
+              <div class="referrals__tile" data-giveaway2-tile>
+                <span data-giveaway2-name>{secondPlace.label}</span>
+              </div>
+            ) : (
+              <>
+                <img
+                  class="referrals__image"
+                  src={imageSource}
+                  alt=""
+                  decoding="async"
+                  loading="lazy"
+                />
+                <p class="referrals__name" data-giveaway2-name>
+                  {secondPlace.label}
+                </p>
+              </>
+            )}
+          </div>
+        )
+      }
+      {
+        (entryUnit !== null || drawnPlaces !== null) && (
+          <p data-giveaway2-rules>
+            {[
+              entryUnit !== null && giveaway2.entry(entryUnit),
+              drawnPlaces !== null &&
+                giveaway2.drawn(drawnPlaces.from, drawnPlaces.to),
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
+        )
+      }
+      <p class="referrals__meter" data-giveaway2-meter>{giveaway2.meter}</p>
+    </Card>
+  </div>
+</Section>
+
+<style>
+  .referrals {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    padding-block-end: var(--section-gap);
+  }
+
+  /* One column; the two cards side by side from 48rem (design spec §4.8:
+     they stack below md). */
+  .referrals__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .referrals :global(.referrals__card) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-inline-size: var(--space-0);
+  }
+
+  .referrals h3 {
+    margin: var(--space-0);
+    font-size: var(--step-3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-3);
+    text-wrap: balance;
+  }
+
+  .referrals__grid p {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+
+  .referrals :global(.referrals__link) {
+    font-family: var(--font-mono);
+    font-size: var(--step-1);
+  }
+
+  .referrals__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: var(--space-0);
+  }
+
+  .referrals__facts dt {
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  .referrals__facts dd {
+    margin: var(--space-0);
+    color: var(--bone-50);
+    font-family: var(--font-mono);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .referrals__steam {
+    display: flex;
+    margin: var(--space-0);
+  }
+
+  /* The chip closes the card's content, at its own width. */
+  .referrals :global(.referrals__chip) {
+    align-self: flex-start;
+  }
+
+  /* The 2nd-place item: its image, or the neutral tile with its name
+     (design spec §7, PL-OQ-19). */
+  .referrals__prize {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .referrals__tile,
+  .referrals__image {
+    box-sizing: border-box;
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-control);
+    background-color: var(--ink-900);
+  }
+
+  .referrals__image {
+    display: block;
+    object-fit: contain;
+  }
+
+  .referrals__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-2);
+    color: var(--bone-50);
+    font-weight: var(--weight-semibold);
+    text-align: center;
+  }
+
+  .referrals__grid .referrals__name {
+    color: var(--bone-50);
+    font-weight: var(--weight-semibold);
+  }
+
+  .referrals__grid .referrals__meter {
+    color: var(--bone-50);
+  }
+
+  @media (min-width: 64rem) {
+    .referrals {
+      padding-block-end: var(--section-gap-wide);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .referrals__grid--pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+  }
+</style>

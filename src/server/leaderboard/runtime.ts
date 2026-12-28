@@ -3,6 +3,7 @@ import { getConfig, getWeeklySendConfiguration } from '../config.ts';
 import { createPool, type DatabasePool } from '../db/pool.ts';
 import { weeklyWindow } from '../email/weekly-campaign.ts';
 import { createRankingIntegrityService } from '../referral/ranking.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 
 import {
   createPersistedSnapshotCache,
@@ -22,10 +23,12 @@ function getDatabase(): DatabasePool {
 export function getLeaderboardSnapshot(): ReturnType<
   typeof createPersistedSnapshotCache
 > {
+  const settings = getCampaignSettings().leaderboard;
   store ??= createSharedLeaderboardSnapshotStore(
     getDatabase(),
     createRankingIntegrityService(getDatabase()),
     () => new Date(),
+    { settings },
   );
   snapshot ??= createPersistedSnapshotCache(
     (connection) => {
@@ -38,6 +41,8 @@ export function getLeaderboardSnapshot(): ReturnType<
     },
     (id, connection) => store!.publishServed(id, connection),
     (operation, onFailure) => store!.withPublication(operation, onFailure),
+    undefined,
+    settings,
   );
   if (!started) {
     snapshot.start();

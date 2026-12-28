@@ -27,6 +27,7 @@ import {
 } from '../src/server/flags/service.ts';
 import { reportUnregisteredFlags } from '../src/server/flags/boot-report.ts';
 import type { FlagClock } from '../src/server/flags/types.ts';
+import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -150,9 +151,9 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
   };
 }
 
-test('the code registry declares exactly the fourteen documented keys and defaults', async () => {
+test('the code registry declares exactly the fifteen documented keys and defaults', async () => {
   const featureIndex = await readFile(
-    new URL('../docs/features/code-registry.md', import.meta.url),
+    new URL('../docs/features/README.md', import.meta.url),
     'utf8',
   );
   const documentedRegistry = Array.from(
@@ -160,7 +161,7 @@ test('the code registry declares exactly the fourteen documented keys and defaul
     ([, key, state]) => [key, state === 'on'] as const,
   );
 
-  assert.equal(campaignFlagKeys.length, 14);
+  assert.equal(campaignFlagKeys.length, 15);
   assert.equal(
     Object.values(campaignFlagRegistry).every(
       (value) => typeof value === 'boolean',
@@ -226,17 +227,17 @@ test('set invalidates the local cache immediately and records the supplied actor
   const audit = createAuditRecorder();
   const service = createTestFlagService(repository, audit);
 
-  assert.equal(await service.isEnabled('leaderboard.public'), true);
+  assert.equal(await service.isEnabled('auth.steam'), true);
   assert.equal(repository.readCount, 1);
-  await service.set('leaderboard.public', false, 'operator-1');
-  assert.equal(await service.isEnabled('leaderboard.public'), false);
+  await service.set('auth.steam', false, 'operator-1');
+  assert.equal(await service.isEnabled('auth.steam'), false);
   assert.equal(repository.readCount, 2);
   assert.deepEqual(audit.entries, [
     {
       action: 'flag.changed',
       actor: 'operator-1',
       detail: { enabled: false },
-      subjectId: 'leaderboard.public',
+      subjectId: 'auth.steam',
       subjectType: 'campaign_flag',
     },
   ]);
@@ -256,14 +257,14 @@ test('another service observes a change no later than the documented five second
     clock,
   );
 
-  assert.equal(await secondService.isEnabled('leaderboard.public'), true);
-  await firstService.set('leaderboard.public', false, 'operator-1');
-  assert.equal(await firstService.isEnabled('leaderboard.public'), false);
+  assert.equal(await secondService.isEnabled('auth.steam'), true);
+  await firstService.set('auth.steam', false, 'operator-1');
+  assert.equal(await firstService.isEnabled('auth.steam'), false);
 
   clock.advance(4_999);
-  assert.equal(await secondService.isEnabled('leaderboard.public'), true);
+  assert.equal(await secondService.isEnabled('auth.steam'), true);
   clock.advance(1);
-  assert.equal(await secondService.isEnabled('leaderboard.public'), false);
+  assert.equal(await secondService.isEnabled('auth.steam'), false);
 });
 
 test('set rejects a missing actor before writing a flag or audit row', async () => {
@@ -416,6 +417,19 @@ test('a persisted flag change records the flag key and actor in the audit log', 
   }
 });
 
+// E4-09 item 26 rule (e): a sample published rules version in item 15's
+// pattern, not the placeholder, and the entry start item 16 derives from it.
+const sampleEntriesFrom = '2026-10-01T00:00:00.000Z';
+const sampleRules = {
+  currentRules: async () => ({
+    rulesVersion: 'VS-GW1-20270115-r1',
+    sha256: 'ab'.repeat(32),
+    placeholder: false,
+    entriesFrom: sampleEntriesFrom,
+  }),
+  periodStart: new Date(sampleEntriesFrom),
+};
+
 test('E8-09 audits a free-Resend giveaway refusal, permits Resend paid with Brevo free or paid, and always permits off', async () => {
   const fixture = await createDatabaseFixture();
   const resendFree = createFlagService(fixture.applicationDatabase, {
@@ -432,12 +446,14 @@ test('E8-09 audits a free-Resend giveaway refusal, permits Resend paid with Brev
   });
   // Founder decision 2026-12-12: Brevo's tier no longer gates the giveaway.
   const brevoFree = createFlagService(fixture.applicationDatabase, {
+    ...sampleRules,
     emailQuota: {
       resend: { tier: 'paid', cap: 101 },
       brevo: { tier: 'free', cap: 300 },
     },
   });
   const paid = createFlagService(fixture.applicationDatabase, {
+    ...sampleRules,
     emailQuota: {
       resend: { tier: 'paid', cap: 101 },
       brevo: { tier: 'paid', cap: 301 },
@@ -483,6 +499,106 @@ test('E8-09 audits a free-Resend giveaway refusal, permits Resend paid with Brev
     assert.equal(await paid.isEnabled('giveaway.open'), true);
     await resendFree.set('giveaway.open', false, 'operator-off');
     assert.equal(await resendFree.isEnabled('giveaway.open'), false);
+  } finally {
+    await fixture.applicationDatabase.close();
+    await fixture.dispose();
+  }
+});
+
+test('E4-09 AC3: giveaway.open cannot be switched on while the rules version is the placeholder', async () => {
+  const fixture = await createDatabaseFixture();
+  const emailQuota = {
+    resend: { tier: 'paid' as const, cap: 101 },
+    brevo: { tier: 'paid' as const, cap: 301 },
+  };
+  const shipped = await currentRulesFromFiles();
+  // The shipped current version is the placeholder (P-012, P-048).
+  assert.equal(shipped.placeholder, true);
+  const placeholder = createFlagService(fixture.applicationDatabase, {
+    currentRules: currentRulesFromFiles,
+    periodStart: new Date(sampleEntriesFrom),
+    emailQuota,
+  });
+  // A version that does not say it is not the placeholder counts as one.
+  const unmarked = createFlagService(fixture.applicationDatabase, {
+    currentRules: async () => ({
+      rulesVersion: 'VS-GW1-20270115-r1',
+      sha256: 'ab'.repeat(32),
+    }),
+    periodStart: new Date(sampleEntriesFrom),
+    emailQuota,
+  });
+  // Item 16: a published version with no entriesFrom gives no start.
+  const noStart = createFlagService(fixture.applicationDatabase, {
+    currentRules: async () => ({
+      rulesVersion: 'VS-GW1-20270115-r1',
+      sha256: 'ab'.repeat(32),
+      placeholder: false,
+      entriesFrom: null,
+    }),
+    emailQuota,
+  });
+  const published = createFlagService(fixture.applicationDatabase, {
+    ...sampleRules,
+    emailQuota,
+  });
+  const auditsBy = (actor: string) =>
+    fixture.database.list<{ action: string; detail: Record<string, unknown> }>(
+      {
+        text: `SELECT action, detail FROM audit_log
+          WHERE subject_id = 'giveaway.open' AND actor = $1 ORDER BY at, id`,
+        values: [actor],
+      },
+      10,
+    );
+  try {
+    await assert.rejects(
+      placeholder.set('giveaway.open', true, 'founder:placeholder'),
+      /giveaway_open_requires_published_rules/u,
+    );
+    assert.equal(await placeholder.isEnabled('giveaway.open'), false);
+    assert.deepEqual(await auditsBy('founder:placeholder'), [
+      {
+        action: 'flag.enable_refused',
+        detail: {
+          reason: 'rules_placeholder',
+          rules_version: shipped.rulesVersion,
+        },
+      },
+    ]);
+
+    await assert.rejects(
+      unmarked.set('giveaway.open', true, 'founder:unmarked'),
+      /giveaway_open_requires_published_rules/u,
+    );
+    assert.equal(await unmarked.isEnabled('giveaway.open'), false);
+    assert.deepEqual(await auditsBy('founder:unmarked'), [
+      {
+        action: 'flag.enable_refused',
+        detail: {
+          reason: 'rules_placeholder',
+          rules_version: 'VS-GW1-20270115-r1',
+        },
+      },
+    ]);
+
+    await assert.rejects(
+      noStart.set('giveaway.open', true, 'founder:no-start'),
+      /WAITLIST_LIVE_AT/u,
+    );
+    assert.equal(await noStart.isEnabled('giveaway.open'), false);
+    assert.deepEqual(await auditsBy('founder:no-start'), []);
+
+    // Switching it off never reads the rules.
+    await placeholder.set('giveaway.open', false, 'founder:placeholder-off');
+    assert.equal(await placeholder.isEnabled('giveaway.open'), false);
+
+    // A published sample version enables it.
+    await published.set('giveaway.open', true, 'founder:published');
+    assert.equal(await published.isEnabled('giveaway.open'), true);
+    assert.deepEqual(await auditsBy('founder:published'), [
+      { action: 'flag.changed', detail: { enabled: true } },
+    ]);
   } finally {
     await fixture.applicationDatabase.close();
     await fixture.dispose();

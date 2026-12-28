@@ -24,7 +24,6 @@ export const emailTemplates = {
   partner_application_received: () => partnersCopy.email.received,
   partner_approved: () => partnersCopy.email.approved,
   partner_rejected: () => partnersCopy.email.rejected,
-  partner_dashboard_link: () => partnerDashboardCopy.mail,
   partner_welcome: () => partnerDashboardCopy.welcome,
   partner_first_signup: () => partnersCopy.email.firstSignup,
   partner_invite: () => partnersCopy.email.invite,

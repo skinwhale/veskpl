@@ -17,6 +17,7 @@ import sharp from 'sharp';
 import { dsrCopy } from '../../src/copy/dsr.ts';
 import { errorPagesCopy } from '../../src/copy/error-pages.ts';
 import { giveawayAwardCopy } from '../../src/copy/giveaway-award.ts';
+import { giveawayDrawCopy } from '../../src/copy/giveaway-draw.ts';
 import { landingCopy } from '../../src/copy/landing.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { legalPageCopy } from '../../src/copy/legal.ts';
@@ -49,11 +50,14 @@ const pageBindings: Record<string, string> = {
   '/500': 'errorPagesCopy.serverError.meta',
   '/dsr': 'dsrCopy',
   '/giveaway/award': 'copy.meta',
+  // E4-09 item 18 (P-049): the draw proof page.
+  '/giveaway/draw': 'copy.meta',
   '/leaderboard': 'leaderboardCopy.meta',
   '/me': 'memberStatusCopy.meta',
   '/partners': 'programme',
   '/partners/apply': 'pageCopy',
   '/partners/dashboard': 'copy',
+  '/partners/signup': 'copy',
   '/privacy': 'legalPageCopy.privacy',
   '/terms': 'legalPageCopy.terms',
   '/unsubscribe': 'unsubscribeCopy.meta',
@@ -120,9 +124,11 @@ export async function collectSeoPages(
     page('/unsubscribe', unsubscribeCopy.meta),
     page('/dsr', dsrCopy),
     page('/giveaway/award', giveawayAwardCopy.meta),
+    page('/giveaway/draw', giveawayDrawCopy.meta),
     page('/partners', partnerProgrammeContent),
     page('/partners/apply', partnersCopy.apply),
     page('/partners/dashboard', partnerDashboardCopy),
+    page('/partners/signup', partnersCopy.signup),
     page('/404', errorPagesCopy.notFound.meta),
     page('/500', errorPagesCopy.serverError.meta),
     page('/giveaway/rules', rulesPageMetadata(current, true, seoCopy)),
@@ -189,7 +195,7 @@ function titleLines(title: string, maxLines: number): string[] {
       lines.length - (maxLines - 1),
       suffix.length > 20
         ? `…${suffix}`
-        : `…${remainder.slice(-17).trimStart()}`,
+        : `…${remainder.slice(-Math.max(17, suffix.length)).trimStart()}`,
     );
   }
   return lines;

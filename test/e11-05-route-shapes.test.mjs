@@ -19,7 +19,29 @@ const responseFields = new Set([
   'entries',
   'confirmed_referrals',
   'display_handle',
+  'public_name',
   'rank',
+]);
+const giveawayAdminResponseFields = new Map([
+  [
+    'admin/giveaway/activity-check.ts',
+    ['createActivityCheckHandler', ['activity_check', 'completed']],
+  ],
+  [
+    'admin/giveaway/entries/[id]/review.ts',
+    ['createEntryReviewHandler', ['decision', 'entry_id', 'entry_review']],
+  ],
+  [
+    'admin/giveaway/awards/[id]/check.ts',
+    [
+      'createAwardCheckHandler',
+      ['award_check', 'award_id', 'check', 'outcome'],
+    ],
+  ],
+  [
+    'admin/giveaway/awards/[id]/replace.ts',
+    ['createAwardReplaceHandler', ['award_id', 'award_replacement', 'reason']],
+  ],
 ]);
 const delegatedDsrRoutes = new Set(['dsr/delete.ts', 'dsr/export.ts']);
 // A public route whose handler lives in a server module, because the route
@@ -290,6 +312,12 @@ test('E11-05 generates the registered API inventory and rejects personal fields 
     'every admin route must be in the authenticated registry',
   );
   const inventory = [];
+  const giveawayAdminSource = ts.createSourceFile(
+    'admin-http.ts',
+    await readFile(`${root}/src/server/giveaway/admin-http.ts`, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
   for (const path of files) {
     const text = await readFile(`${apiRoot}/${path}`, 'utf8');
     const source = ts.createSourceFile(
@@ -310,6 +338,32 @@ test('E11-05 generates the registered API inventory and rejects personal fields 
         registered.methods.map((method) => method.method).sort(),
         `${path} method registry`,
       );
+      const giveawayResponse = giveawayAdminResponseFields.get(path);
+      if (giveawayResponse) {
+        const [factory, expected] = giveawayResponse;
+        assert.match(text, new RegExp(`\\b${factory}\\(`, 'u'), path);
+        const handler = giveawayAdminSource.statements.find(
+          (statement) =>
+            ts.isFunctionDeclaration(statement) &&
+            statement.name?.text === factory,
+        );
+        assert.ok(handler, factory);
+        const shapes = [];
+        const visit = (node) => {
+          if (
+            ts.isCallExpression(node) &&
+            ts.isIdentifier(node.expression) &&
+            node.expression.text === 'answer'
+          ) {
+            const body = node.arguments[1];
+            assert.ok(body && ts.isObjectLiteralExpression(body), factory);
+            shapes.push([...objectFields(body)].sort());
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(handler);
+        assert.deepEqual(shapes, [expected], path);
+      }
       continue;
     }
     if (delegatedDsrRoutes.has(path)) {
@@ -352,7 +406,9 @@ test('E11-05 generates the registered API inventory and rejects personal fields 
         assert.ok(
           responseFields.has(field) ||
             (path === 'leaderboard.ts' && field === 'presentation') ||
-            (path === 'signup.ts' && field === 'maskedEmail'),
+            (path === 'signup.ts' && field === 'maskedEmail') ||
+            (path === 'discord/interactions.ts' &&
+              ['type', 'data', 'content', 'flags'].includes(field)),
           `${path} publishes unapproved response field ${field}`,
         );
       }
@@ -385,10 +441,10 @@ test('E11-05 generates the registered API inventory and rejects personal fields 
       .map((entry) => entry.path),
     [
       'dsr.astro',
-      'giveaway/award.astro',
       // E11.7-05: the partner application and its link's confirmation.
       'partners/apply.astro',
       'partners/dashboard.astro',
+      'partners/signup.astro',
       'unsubscribe.astro',
       'verify.astro',
     ],

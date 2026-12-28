@@ -14,7 +14,7 @@ import {
   type PartnerAnnouncement,
 } from './announcement-content.ts';
 import { partnerAnnouncementFlagsOff } from './announcement.ts';
-import { dashboardRecoveryPath } from './config.ts';
+import { dashboardPath } from './config.ts';
 
 // E11.7-16: the partner announcement's renderer. It is optional programme
 // mail on the digest's send path: a broadcast from the Brevo domain, so
@@ -24,7 +24,8 @@ import { dashboardRecoveryPath } from './config.ts';
 // member record and an active, unpurged partner who keeps optional programme
 // email on. The email service checks suppression first. The subject and text
 // are read from the announcement's content file at dispatch; the mail names
-// no one, links the dashboard replacement request as the digest does, and
+// no one, links the partner dashboard (which opens with Steam sign-in) as
+// the digest does, and
 // carries the member's status link.
 
 export interface PartnerAnnouncementRendererDependencies {
@@ -78,10 +79,10 @@ export function partnerAnnouncementRenderer(
       const copy = emailTemplates.partner_announcement();
       const recovery: EmailLink = {
         label: copy.action,
-        url: new URL(dashboardRecoveryPath, origin).toString(),
+        url: new URL(dashboardPath, origin).toString(),
       };
       // The announcement's own links come first, so its first link is the
-      // button; without one, the replacement request is.
+      // button; without one, the dashboard link is.
       const [first = recovery, ...rest] = announcement.links.map(
         ({ label, path }): EmailLink => ({
           label,

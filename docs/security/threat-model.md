@@ -22,11 +22,11 @@ Members' SteamID64s, Steam personas, verified e-mail addresses and consent recor
 | Open redirect via `return_to` or `next` | Fixed return URL; internal-path allowlist for post-sign-in redirects | E4-01 |
 | Phishing and lookalike domains | Required phrases ("Verify the exact URL: velskins.com", "We will never ask for your Steam API key."); the site never asks for a Steam API key or trade link | E3-04, E5 |
 | Bot sign-ups and entry farming | Turnstile on the e-mail step and applications; non-limited Steam account for entries, decided at joining (a member whose Steam check could not run is eligible and is checked in the winner review, E4-03 decision 4); per-identity and per-prefix rate limits; fraud flags; activity check before the draw (OQ-18) | E4-02, E4-07, E8-02 |
-| Referral self-dealing | One edge per referred SteamID64, first touch, immutable; self-referral by SteamID64 rejected; linked-identity flags (OQ-33); humans decide | E4-05, E8-02 |
+| Referral self-dealing | One edge per referred SteamID64, first touch, immutable; self-referral by SteamID64 rejected; linked IP-range flags (OQ-33); humans decide | E4-05, E8-02 |
 | Enumeration of members or e-mails | Identical responses for every address; no counts or positions in public responses | E4-02 |
 | Admin compromise | Credential + TOTP; audited writes; no tokens in responses. Every admin write (any `/api/admin/` request other than `GET` and `HEAD`, the member lookup included) is limited to 60 per 15 minutes per hashed IP prefix before the credential check, so guessing the credential and code is capped; the 61st answers `429 rate_limited` with `Retry-After`, and a missing client address, missing limiter wiring or a failing bucket store answers `503 unavailable` with nothing run (fail closed). The full IP is never stored, logged or returned | E8-01 |
 | Draw manipulation | Seed round committed in advance, snapshot hash, reproducible draw, top-twenty human review | E4-09 |
-| Export leak | Files 0600 outside the web root, never committed, hand-over channel per founder; only contract fields | E6-02, E6-03 |
+| Export leak | Files 0600 in a new 0700 directory outside the repository and the web root, never committed, hand-over channel per founder; only the fields documented in [`../data/export-contract.md`](../data/export-contract.md): the two contract files and the site's member, partner-status and referral lines (PL-OQ-09), each a strict schema checked before writing and validated after. No contact details, application answers, avatar, limited-account flag, bans, UTM tags, marketing consent or admin void notes; no member who left or asked to be deleted, and no edge of an erased friend (stand-ins P-038 to P-044) | E6-02, E6-03 |
 | Third-party tracking | Privacy gate: one cookie, zero first-party browser-storage keys, Turnstile on protected forms only, and proxied avatars | E2-08, E4-01, E4-03, E10-02 |
 | Secrets in the repository | `.env.example` placeholders only; secret scanning in CI (copied gate) | E1-01, E1-03 |
 
@@ -34,14 +34,16 @@ Members' SteamID64s, Steam personas, verified e-mail addresses and consent recor
 
 Logs are structured JSON with a `request_id`. **Redacted:** session, verification, partner and OpenID tokens; `openid.sig` and `openid.assoc_handle`; secrets and API keys (including the Steam Web API key); signatures; full IP addresses; e-mail addresses. SteamID64s are logged only where an admin action needs them, never in request logs.
 
+**Reverse-proxy logs.** The production Caddy (`infra/compose/Caddyfile`) writes every log line through one filtered default logger (`http.log.error` records each failed request), for every site block and every path, including when the upstream fails. A line never carries a request's query string (the path is kept, so a token on `/verify`, `/dsr`, `/unsubscribe`, `/giveaway/award` or `/partners/signup` never reaches a log), the peer or client address (`remote_ip`, `remote_port`, `client_ip`), any request header, among them `Cf-Connecting-Ip`, `X-Forwarded-For` and a `Referer` that can repeat a token URL, or any response header, among them the `Location` of the HTTP-to-HTTPS redirect, which repeats the query. A bare site-level `log` (an access log with no options) writes through the same filtered logger; a site-level `log` with its own output, format or level is a separate logger that the filter does not cover. `test/caddy-log-redaction.test.mjs` runs the pinned image with that Caddyfile against a dead upstream, with and without a bare access log, and finds none of them (E10-08).
+
 ## 4. Personal data inventory
 
 | Data | Why | Kept |
 |---|---|---|
 | SteamID64 | Identity, attribution, export | Membership; exported per PL-OQ-09 |
-| Steam persona, avatar | Display, public leaderboard name per OQ-19 | Membership; refreshed |
+| Steam persona, avatar | Display, public leaderboard name per OQ-19 | Membership; refreshed; the persona is exported per PL-OQ-09 |
 | Limited-account flag | Giveaway eligibility (BG §7.4) | Membership |
-| E-mail, consent records | Verification, updates, giveaway contact | Membership; copied expiry for unverified |
+| E-mail, consent records | Verification, updates, giveaway contact | Membership; copied expiry for unverified; a verified e-mail is exported per PL-OQ-09, consent records are not |
 | Session records | Sign-in | Until expiry |
 | Truncated hashed IP prefixes | Rate limits, fraud | Copied retention |
 | Partner application fields | Review | Copied purge for rejected |

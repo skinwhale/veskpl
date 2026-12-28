@@ -4,11 +4,11 @@
 
 ## Rules
 
-1. **Rows are in execution order**, not ID order. Tickets that can run now are listed in milestone order with a gate after each group, except where plan §5 moves one (E2-07; E6-01, E7-01 to E7-04 and E8-01). **Every blocked ticket is listed in one block after E9 and before the E10 audits** (plan §5): the orchestrator makes a gate wait for every row before it, so a blocked row early in the list would hold up all later work.
+1. **Rows are in execution order**, not ID order. Tickets that can run now are listed in milestone order with a gate after each group, except where plan §5 moves one (E2-07; E6-01, E7-01 to E7-04 and E8-01; E10-08). **Every blocked ticket is listed in one block after E9 and before the E10 audits** (plan §5): the orchestrator makes a gate wait for every row before it, so a blocked row early in the list would hold up all later work.
 2. **Two kinds of row.** A ticket row's ID and Title match a `### <ID> — <Title>` heading in the plan exactly. A gate row (`GATE-<n>`) is a QA gate from plan §6; it audits every ticket row between the previous gate row and itself, and its Epic column is the `{EPICS}` value for `03-integrated-qa.md`. There is no GATE-4: GATE-3 took it over (plan §5, 2026-12-24).
 3. **Status** is `todo`, `done` or `removed` — the only values the orchestrator reads. **Mode** is `auto` (the orchestrator may run it, with the founder approving each step) or `manual` (the founder runs it; the orchestrator stops and says so).
-4. **A blocked ticket** is Status `todo`, Mode `manual`, and has a row in the [blocking table](#blocking-table) below; its plan entry says **Status:** blocked. The orchestrator therefore never starts it. The register has no `blocked` status because the orchestrator's parser accepts none (PL-OQ-20, orchestrator OQ-O1).
-5. **When an open question is answered**, the tech lead (plan §0 rule 5) — working with the founder, outside the orchestrator, whose own tech-lead session may never change a Mode (velskins-orchestrator V-005) — in one `docs(plan)` change: records the answer in [`../open-questions.md`](../open-questions.md), writes it into each affected plan entry and sets its **Status** to `todo`, sets the row's Mode to `auto` (unless the ticket is manual by nature: E1-04, E6-03, E10-06, E10-07), and deletes its rows in the blocking table. A ticket blocked only "via" another ticket becomes `auto` when that ticket is `done`.
+4. **A blocked ticket** waits for an open question or a founder prerequisite (plan §2), or is manual by nature and waits for another ticket. It is Status `todo`, Mode `manual`, and has a row in the [blocking table](#blocking-table) below; its plan entry says **Status:** blocked. The orchestrator therefore never starts it. The register has no `blocked` status because the orchestrator's parser accepts none (PL-OQ-20, orchestrator OQ-O1).
+5. **When an open question is answered**, the tech lead (plan §0 rule 5) — working with the founder, outside the orchestrator, whose own tech-lead session may never change a Mode (velskins-orchestrator V-005) — in one `docs(plan)` change: records the answer in [`../open-questions.md`](../open-questions.md), writes it into each affected plan entry and sets its **Status** to `todo`, sets the row's Mode to `auto` (unless the ticket is manual by nature: E1-04, E6-03, E10-06, E10-07), and deletes its rows in the blocking table. **A ticket that waits only for other tickets is `auto` from the start** (founder decision 2026-12-27): its **Depends on** line names them, and the orchestrator starts it once they are `done`. It is not blocked and has no row in the blocking table. A ticket set aside for a founder prerequisite (plan §2) becomes `auto` in the same way, once the founder has provided it.
 6. **Who changes a row:**
    - A ticket row becomes `done` **on the ticket's own branch**, in the pre-push step (`docs/engineering/prompts/07-pre-push-checks.md`), so it reaches `main` in the same squash merge as the work.
    - A gate row becomes `done` when the gate reaches GO, in a docs-only pull request `docs(plan): record QA gate <n> GO [GATE-<n>]`.
@@ -60,37 +60,38 @@
 | 38 | GATE-3 | QA gate 3 — E5 + E7 + E8 | E5 + E7 + E8 | done | auto |
 | 39 | E9-01 | Funnel analytics for the Velskins joining flow | Epic E9 — Analytics and SEO | done | auto |
 | 40 | E9-02 | Titles, sitemaps, social cards and `llms.txt` | Epic E9 — Analytics and SEO | done | auto |
-| 41 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | done | auto |
-| 42 | E3-03 | Logo mark, favicon and touch icon | Epic E3 — Brand foundation | done | auto |
-| 43 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | done | auto |
-| 44 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | todo | auto |
-| 45 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | todo | manual |
-| 46 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | todo | manual |
-| 47 | E4-09 | Giveaway 1 rules, draw and winner | Epic E4 — Content and flows | todo | manual |
-| 48 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | todo | manual |
-| 49 | E5-03 | Trust strip | Epic E5 — Front-end redesign, page by page | done | auto |
-| 50 | E5-04 | How joining works | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 51 | E5-05 | Built for traders who sell | Epic E5 — Front-end redesign, page by page | done | auto |
-| 52 | E5-07 | Giveaway 1 section | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 53 | E5-08 | Referral program and Giveaway 2 section | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 54 | E5-09 | Referral competition: prize ladder and leaderboard | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 55 | E5-10 | Partner program section | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 56 | E5-11 | How trading works at launch | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 57 | E5-13 | Closing call to action | Epic E5 — Front-end redesign, page by page | todo | auto |
-| 58 | E5-15 | Partner pages: information, application and dashboard | Epic E5 — Front-end redesign, page by page | todo | manual |
-| 59 | E6-02 | The partners and attributions export | Epic E6 — Export contract | todo | manual |
-| 60 | E6-03 | Export run procedure and the freeze at launch | Epic E6 — Export contract | todo | manual |
-| 61 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | todo | manual |
-| 62 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | todo | manual |
-| 63 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | todo | manual |
-| 64 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
-| 65 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
-| 66 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
-| 67 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | todo | auto |
-| 68 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
-| 69 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
-| 70 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |
-| 71 | E10-07 | Production readiness sign-off | Epic E10 — Hardening and go-live | todo | manual |
+| 41 | E10-08 | Site-wide reverse-proxy log redaction | Epic E10 — Hardening and go-live | done | auto |
+| 42 | E2-05 | Apply the age decision to the copied age mechanics | Epic E2 — Remove what Velskins does not use | done | auto |
+| 43 | E3-03 | Logo mark, favicon and touch icon | Epic E3 — Brand foundation | done | auto |
+| 44 | E4-03 | Steam persona, avatar and the non-limited account check | Epic E4 — Content and flows | done | auto |
+| 45 | E4-06 | The partner program: kinds, application, approval and dashboard | Epic E4 — Content and flows | done | auto |
+| 46 | E4-07 | Giveaway 1 entries: joining, referred friends and the cap | Epic E4 — Content and flows | done | auto |
+| 47 | E4-08 | Giveaway 1 entries for sharing on X and joining Discord | Epic E4 — Content and flows | done | auto |
+| 48 | E4-09 | Giveaway 1 rules, draw and winner | Epic E4 — Content and flows | done | auto |
+| 49 | E4-12 | Giveaway 2 and referral competition data, and the pre-launch leaderboard | Epic E4 — Content and flows | done | auto |
+| 50 | E5-03 | Trust strip | Epic E5 — Front-end redesign, page by page | done | auto |
+| 51 | E5-04 | How joining works | Epic E5 — Front-end redesign, page by page | done | auto |
+| 52 | E5-05 | Built for traders who sell | Epic E5 — Front-end redesign, page by page | done | auto |
+| 53 | E5-07 | Giveaway 1 section | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 54 | E5-08 | Referral program and Giveaway 2 section | Epic E5 — Front-end redesign, page by page | done | auto |
+| 55 | E5-09 | Referral competition: prize ladder and leaderboard | Epic E5 — Front-end redesign, page by page | done | auto |
+| 56 | E5-10 | Partner program section | Epic E5 — Front-end redesign, page by page | done | auto |
+| 57 | E5-11 | How trading works at launch | Epic E5 — Front-end redesign, page by page | done | auto |
+| 58 | E5-13 | Closing call to action | Epic E5 — Front-end redesign, page by page | done | auto |
+| 59 | E5-15 | Partner pages: information, application and dashboard | Epic E5 — Front-end redesign, page by page | done | auto |
+| 60 | E6-02 | The partners and attributions export | Epic E6 — Export contract | done | auto |
+| 61 | E6-03 | Export run procedure and the freeze at launch | Epic E6 — Export contract | todo | manual |
+| 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | done | auto |
+| 63 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | done | auto |
+| 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | todo | auto |
+| 65 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
+| 66 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
+| 67 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
+| 68 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | todo | auto |
+| 69 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
+| 70 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
+| 71 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |
+| 72 | E10-07 | Production readiness sign-off | Epic E10 — Hardening and go-live | todo | manual |
 
 ## Blocking table
 
@@ -98,21 +99,7 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 
 | Ticket | Blocked by | Kind | Becomes `auto` when |
 |---|---|---|---|
-| E4-07 | E4-03 | Dependency | E4-03 is done |
-| E4-08 | E4-07 | Dependency | E4-07 is done |
-| E4-09 | OQ-18; E4-07 | Main-platform question; dependency | OQ-18 is answered and E4-07 is done |
-| E4-12 | OQ-19 | Main-platform question | OQ-19 is answered |
-| E5-07 | E4-07 | Dependency | E4-07 is done |
-| E5-08 | OQ-14; E4-12 | Main-platform question; dependency | OQ-14 is answered and E4-12 is done |
-| E5-09 | OQ-19; E4-12 | Main-platform question; dependency | OQ-19 is answered and E4-12 is done |
-| E5-10 | OQ-24; E4-06 | Main-platform question; dependency | OQ-24 is answered and E4-06 is done |
-| E5-11 | OQ-07 | Main-platform question | OQ-07 is answered |
-| E5-15 | E4-06 | Dependency | E4-06 is done |
-| E6-02 | OQ-19; E4-06 | Main-platform question; dependency | OQ-19 is answered and E4-06 is done |
 | E6-03 | E6-02 | Dependency | E6-02 is done (stays `manual`) |
-| E7-05 | E4-06 | Dependency | E4-06 is done |
-| E8-02 | OQ-33 | Main-platform question | OQ-33 is answered |
-| E8-03 | OQ-18; E4-09 | Main-platform question; dependency | OQ-18 is answered and E4-09 is done |
 
 ## Counts
 
@@ -121,11 +108,11 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 | E1 Baseline and tooling | 6 | 0 | 1 (E1-04) |
 | E2 Remove | 8 | 0 | 0 |
 | E3 Brand foundation | 5 | 0 | 0 |
-| E4 Content and flows | 12 | 4 | 0 |
-| E5 Front-end redesign | 16 | 6 | 0 |
-| E6 Export contract | 3 | 2 | 1 (E6-03) |
-| E7 E-mails | 5 | 1 | 0 |
-| E8 Admin | 3 | 2 | 0 |
+| E4 Content and flows | 12 | 0 | 0 |
+| E5 Front-end redesign | 16 | 0 | 0 |
+| E6 Export contract | 3 | 1 | 1 (E6-03) |
+| E7 E-mails | 5 | 0 | 0 |
+| E8 Admin | 3 | 0 | 0 |
 | E9 Analytics and SEO | 2 | 0 | 0 |
-| E10 Hardening and go-live | 7 | 0 | 2 (E10-06, E10-07) |
-| **Total** | **67** (+ 4 gates) | **15** | **4** |
+| E10 Hardening and go-live | 8 | 0 | 2 (E10-06, E10-07) |
+| **Total** | **68** (+ 4 gates) | **1** | **4** |

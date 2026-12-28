@@ -230,27 +230,21 @@ test('/dsr on GET renders the request form or the signed-link confirmation', () 
   }
 });
 
-test('the award card takes the canvas tile and notice kind for every state and outcome', () => {
-  assert.deepEqual(awardTile('checks'), { icon: 'gift', tone: 'accent' });
-  assert.deepEqual(awardTile('substitution'), { icon: 'gift', tone: 'accent' });
-  assert.deepEqual(awardTile('confirmed'), {
-    icon: 'check-circle',
-    tone: 'success',
-  });
+// E4-09 item 20 (P-050): the read-only status page's states; the form's
+// outcomes and the substitution and exhausted states are gone.
+test('the award card takes the canvas tile and notice kind for every state', () => {
+  assert.deepEqual(awardTile('notified'), { icon: 'gift', tone: 'accent' });
+  for (const state of ['confirmed', 'delivered'] as const)
+    assert.deepEqual(awardTile(state), {
+      icon: 'check-circle',
+      tone: 'success',
+    });
   assert.deepEqual(awardTile('unavailable'), { icon: 'link', tone: 'neutral' });
   assert.deepEqual(awardTile('replaced'), { icon: 'gift', tone: 'neutral' });
-  assert.deepEqual(awardTile('exhausted'), { icon: 'gift', tone: 'neutral' });
 
-  assert.equal(awardNoticeTone('challenge_failed'), 'error');
-  assert.equal(awardNoticeTone('invalid_input'), 'error');
-  assert.equal(awardNoticeTone('rate_limited'), 'wait');
-  assert.equal(awardNoticeTone('disabled'), 'info');
   assert.equal(awardNoticeTone('unavailable'), 'info');
   assert.equal(awardNoticeTone('replaced'), 'info');
-  for (const outcome of [
-    'accepted',
-    'confirmed',
-    'substitution_offered',
-  ] as const)
-    assert.equal(awardNoticeTone(outcome), 'success', outcome);
+  assert.equal(awardNoticeTone('notified'), 'info');
+  for (const state of ['confirmed', 'delivered'] as const)
+    assert.equal(awardNoticeTone(state), 'success', state);
 });

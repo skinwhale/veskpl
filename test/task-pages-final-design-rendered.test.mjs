@@ -1,6 +1,7 @@
 // E11.5-11t: the final-design task pages (Task.dc.html and its placements on
 // TaskUnsubDsr1440/390, Award1440/390 and Errors). Asserts /dsr's own POST
-// and every outcome it renders, the award checks step's country field error,
+// and every outcome it renders, the award status page's states (E4-09 item
+// 20),
 // the redesign's geometry (E11.9-17) at rest at 390, 768, 1024 and 1440 in
 // both themes, the entrance
 // and the outcome fade with motion allowed, nothing moving under reduced
@@ -9,7 +10,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -47,30 +48,11 @@ const appPassword =
 const browserImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const browserContainer = 'velskins-task-final-' + process.pid;
-const rulesVersion = 'VAL-GW-LAUNCH-20261009-r1';
+// E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+const rulesVersion = 'VS-GW1-20270115-r1';
 // The redesign's widths (E11.9-17): the split from 1024px, the stack below
 // it, and the card's 40px padding from 768px.
 const taskWidths = [390, 768, 1024, 1440];
-const offer = {
-  approvedBy: 'founder',
-  unavailableProductIds: ['bundle-item'],
-  cashEurCents: 5000,
-  availableOriginalValueEurCents: 25000,
-  statedBundleValueEurCents: 30000,
-  replacements: [
-    {
-      id: 'replacement-one',
-      name: 'Replacement one',
-      retailValueEurCents: 5000,
-    },
-    {
-      id: 'replacement-two',
-      name: 'Replacement two',
-      retailValueEurCents: 6000,
-    },
-  ],
-};
-
 function token(id) {
   return deriveEmailToken(id, process.env.EMAIL_TOKEN_SECRET);
 }
@@ -190,9 +172,10 @@ async function fixture() {
       "INSERT INTO giveaway_award (id,draw_id,prize_slot,entry_snapshot_hash,selection_position,entry_id,subscriber_id,notified_at,response_deadline_at) VALUES ($1,$2,1,decode($3,'hex'),1,$4,$5,'2026-10-01T00:03:00Z','2099-01-01T00:00:00Z')",
       [awardId, drawId, 'cd'.repeat(32), entryId, winnerId],
     );
-    // The earlier provisional winner the award passed over.
+    // The earlier provisional winner the award passed over. E4-09's
+    // migration names the actor of every replacement.
     await database.query(
-      "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z')",
+      "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at,replaced_by) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z','system:award')",
       [drawId, awardId, replacedId],
     );
     return {
@@ -622,7 +605,7 @@ function outcomeFadeOnFirstStyle(page) {
   );
 }
 
-test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the award field error, geometry at rest, motion and axe', async () => {
+test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the award status states, geometry at rest, motion and axe', async () => {
   await ensureAppBuild();
   const data = await fixture();
   const workspace = await mkdtemp(join(tmpdir(), 'velskins-task-award-'));
@@ -647,24 +630,6 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
     await cp(join(root, 'src/content'), join(workspace, 'src/content'), {
       recursive: true,
     });
-    await writeFile(
-      join(workspace, 'src/content/giveaway-award-catalog.json'),
-      JSON.stringify({
-        rulesVersion,
-        approvedBy: 'fixture-operator',
-        bundleProductIds: ['fixture-bundle'],
-        products: [
-          {
-            id: 'fixture-bundle',
-            name: 'Fixture bundle',
-            retailValueEurCents: 30000,
-            availableGlobally: true,
-            unavailableCountries: [],
-            replacementEligible: false,
-          },
-        ],
-      }),
-    );
     app = await startAppServer({
       label: 'Final task pages',
       cwd: workspace,
@@ -999,136 +964,63 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
     );
     assertTile(card(html, 'rate-limited'), 'rate-limited', 'neutral', 'clock');
 
-    // The award checks step: invalid_input is the country field's error, with
-    // the bearer's answers kept (founder decision 2026-11-12).
+    // The award status page (E4-09 item 20, P-050): read-only, with no form
+    // and nothing collected, for every state of the bearer's own award. The
+    // Valstara checks step, substitution and cash flow are gone.
     const awardPath =
       '/giveaway/award?award=' +
       data.awardId +
       '&t=' +
       encodeURIComponent(data.winnerStatus);
-    await capture('checks', awardPath, await get(awardPath), 200, 'GET');
-    html = await capture(
-      'checks',
-      awardPath + '&state=country-error',
-      await post(awardPath, {
-        step: 'checks',
-        country: '1X',
-        skill_answer: '50',
-        publicity_permission: 'yes',
-        turnstile_token: 'ok',
-      }),
-      200,
-      'POST',
-    );
-    body = card(html, 'checks');
-    assert.doesNotMatch(body, /data-tone="error"/u);
-    const country = body.match(/<input[^>]*id="award-country"[^>]*>/u)[0];
-    assert.match(country, /aria-invalid="true"/u);
-    assert.match(country, /aria-describedby="award-country-error"/u);
-    assert.match(country, /value="1X"/u);
-    assert.match(country, /pattern="\[A-Za-z\]\{2\}"/u);
-    assert.doesNotMatch(body, /<select\b/u);
-    const error = body.match(/id="award-country-error"[^>]*>([^<]*)</u);
-    assert.equal(error?.[1], giveawayAwardCopy.invalidInput);
-    // The error sits under the country input, and nothing under the skill
-    // field: it comes before the skill answer in the markup.
-    assert.ok(
-      body.indexOf('award-country-error') < body.indexOf('name="skill_answer"'),
-    );
-    assert.equal([...body.matchAll(/class="field__error"/gu)].length, 1);
-    assert.match(body, /name="publicity_permission"[^>]*checked/u);
-    assert.match(body, /<input[^>]*name="skill_answer"[^>]*value="50"/u);
-    // A first GET never shows an error or keeps an answer.
-    const fresh = card(await (await get(awardPath)).text(), 'checks');
-    assert.doesNotMatch(fresh, /aria-invalid|class="field__error"|checked/u);
-
+    const awardState = async (state, path, tone, icon) => {
+      const response = await get(path);
+      assert.equal(
+        response.headers.get('cache-control'),
+        'private, no-store',
+        state,
+      );
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+      html = await capture(state, path, response, 200, 'GET');
+      body = card(html, state);
+      assertTile(body, state, tone, icon);
+      assert.ok(body.includes(giveawayAwardCopy[state]), `${state} line`);
+      assert.doesNotMatch(
+        body,
+        /<form\b|<input\b|field__error|aria-invalid/u,
+        `${state} collects nothing`,
+      );
+    };
+    await awardState('unavailable', '/giveaway/award', 'neutral', 'link');
+    await awardState('notified', awardPath, 'accent', 'gift');
     const award = (columns) =>
       data.database.query(`UPDATE giveaway_award SET ${columns} WHERE id=$1`, [
         data.awardId,
       ]);
-    // The award's closed states: no link, no reserve left, passed over.
-    await capture(
-      'unavailable',
-      '/giveaway/award',
-      await get('/giveaway/award'),
-      200,
-      'GET',
-    );
-    const nativeAward = await nativeSubmit(awardPath, async () => {
-      await native.locator('main form').evaluate((form) => {
-        const challenge = globalThis.document.createElement('input');
-        challenge.type = 'hidden';
-        challenge.name = 'turnstile_token';
-        challenge.value = 'turnstile-ok';
-        form.append(challenge);
-        form.elements.namedItem('country').value = 'SE';
-      });
-    });
-    assert.equal(nativeAward.status(), 200);
-    assert.equal(
-      (
-        await data.database.query(
-          'SELECT state FROM giveaway_award WHERE id=$1',
-          [data.awardId],
-        )
-      ).rows[0].state,
-      'confirmed',
-    );
-    await award("state='exhausted'");
-    await capture(
-      'exhausted',
-      awardPath + '&state=exhausted',
-      await get(awardPath),
-      200,
-      'GET',
-    );
-    const replacedPath =
-      '/giveaway/award?award=' +
-      data.awardId +
-      '&t=' +
-      encodeURIComponent(data.replacedStatus);
-    await capture(
-      'replaced',
-      replacedPath,
-      await get(replacedPath),
-      200,
-      'GET',
-    );
-    await award(
-      "state='confirmed', country_of_residence='DE', sanctions_passed=true",
-    );
+    // A passed identity check confirms the award (decision 5).
     await data.database.query(
-      "UPDATE giveaway_award SET substitution_state='offered', substitution_offered_at='2026-10-03T00:00:00Z', substitution_deadline_at='2099-01-01T00:00:00Z', substitution_offer=$2::jsonb WHERE id=$1",
-      [data.awardId, JSON.stringify(offer)],
+      "INSERT INTO giveaway_winner_check (award_id,check_kind,outcome,checked_by,checked_at) VALUES ($1,'identity','passed','task-final-test','2026-10-02T00:00:00Z')",
+      [data.awardId],
     );
-    await capture('substitution', awardPath, await get(awardPath), 200, 'GET');
-    // The substitution step's invalid_input stays a card notice.
-    html = await capture(
-      'substitution',
-      awardPath + '&state=substitution-invalid',
-      await post(awardPath, {
-        step: 'substitution',
-        choice: 'replacement',
-        turnstile_token: 'ok',
-      }),
-      200,
-      'POST',
-    );
-    body = card(html, 'substitution');
-    assert.match(
-      body,
-      /class="task-card__notice"[^>]*data-tone="error"[\s\S]*role="status"[^>]*>Please check your response and try again\./u,
-    );
-    assert.doesNotMatch(body, /field__error|aria-invalid/u);
-    await award(
-      'substitution_state=\'cash\', substitution=\'{"choice":"cash"}\'::jsonb',
-    );
-    await capture(
+    await award("state='confirmed'");
+    await awardState(
       'confirmed',
       awardPath + '&state=confirmed',
-      await get(awardPath),
-      200,
-      'GET',
+      'success',
+      'check-circle',
+    );
+    await award("state='delivered', delivered_at='2026-11-10T00:00:00Z'");
+    await awardState(
+      'delivered',
+      awardPath + '&state=delivered',
+      'success',
+      'check-circle',
+    );
+    await award("state='exhausted', delivered_at=NULL");
+    await awardState(
+      'replaced',
+      awardPath + '&state=replaced',
+      'neutral',
+      'gift',
     );
 
     // 404 and 500, as served.

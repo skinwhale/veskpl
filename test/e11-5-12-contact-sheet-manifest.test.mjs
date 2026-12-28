@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
@@ -32,7 +33,8 @@ const labelsOf = (kind) =>
   manifest.filter((entry) => entry.kind === kind).map((entry) => entry.label);
 
 test('clipboard failure captures deny a write even where the browser permits it', async () => {
-  for (const label of ['verify-success-copy-failed']) {
+  // E5-08: /me's copy failure is captured again with the CopyLink island.
+  for (const label of ['verify-success-copy-failed', 'me-copy-failed']) {
     const entry = manifest.find((candidate) => candidate.label === label);
     assert.ok(entry, label);
     const navigator = { clipboard: { writeText: async () => undefined } };
@@ -56,7 +58,13 @@ test('the manifest covers the file-derived and data-driven route inventory', () 
   const revisions = routes.filter((route) =>
     route.startsWith('/giveaway/rules/'),
   );
-  assert.ok(revisions.length >= 3);
+  // E4-09 item 22 (b): one route per version in the content directory.
+  assert.equal(
+    revisions.length,
+    readdirSync(
+      new URL('../src/content/giveaway-rules/', import.meta.url),
+    ).filter((name) => name.endsWith('.md')).length,
+  );
   for (const route of revisions)
     assert.ok(
       manifest.some((entry) => entry.covers === route),
@@ -90,7 +98,8 @@ test('a route dropped from the manifest, or one the inventory lacks, is reported
   );
   // A rules revision published later joins the inventory: the manifest built
   // without it is reported incomplete.
-  const later = '/giveaway/rules/VAL-GW-LAUNCH-20991231-r1';
+  // E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+  const later = '/giveaway/rules/VS-GW1-20991231-r1';
   assert.deepEqual(coverageGaps(manifest, [...routes, later].sort()), {
     uncovered: [later],
     unknown: [],
@@ -212,6 +221,8 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'me-signed-in-no-email',
     'me-email-pending',
     'me-verified',
+    // E5-08: restored with the CopyLink island on /me.
+    'me-copy-failed',
     'me-verified-referrals-off',
     'me-marketing-saved',
     'me-marketing-error',
@@ -225,6 +236,12 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'me-steam-recheck-still-limited',
     'me-steam-recheck-failed',
     'me-steam-recheck-cooldown',
+    'me-social-entries',
+    'me-social-entries-limited',
+    'me-social-x-dialog',
+    'me-social-discord-dialog',
+    'me-social-entry-granted',
+    'me-social-entry-refused',
   ]);
   assert.deepEqual(labelsOf('leaderboard'), [
     'leaderboard-ten-rows',
@@ -241,6 +258,7 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'partners-apply-confirm',
     'partners-apply-paused',
     'partners-dashboard-invalid',
+    'partners-signup',
     'dsr-export-request',
     'dsr-delete-request',
     'dsr-export-confirm',
@@ -258,14 +276,12 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'unsubscribe-unavailable',
     'unsubscribe-complete',
     'unsubscribe-rate-limited',
-    'award-checks',
-    'award-checks-country-error',
+    // E4-09 item 20 (P-050): the read-only status page's states.
+    'award-notified',
     'award-no-link-unavailable',
-    'award-exhausted',
-    'award-replaced',
-    'award-substitution',
-    'award-substitution-invalid',
     'award-confirmed',
+    'award-delivered',
+    'award-replaced',
   ]);
   assert.deepEqual(labelsOf('error'), [
     'error-404-not-found',

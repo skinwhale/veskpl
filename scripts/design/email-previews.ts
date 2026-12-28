@@ -19,6 +19,7 @@ import type {
 import { createTransactionalRenderers } from '../../src/server/email/transactional-templates.ts';
 import { createLaunchAnnouncementTemplate } from '../../src/server/email/launch-announcement.ts';
 import { createWeeklyTemplate } from '../../src/server/email/weekly-template.ts';
+import { currentRulesFromFiles } from '../../src/server/giveaway/current-rules-file.ts';
 import { getCampaignSettings } from '../../src/server/settings/index.ts';
 
 // E7-01: the previews send from the configured domains.
@@ -26,7 +27,7 @@ const { email } = getCampaignSettings();
 const transactionalDomain = email.transactionalDomain ?? 'example.test';
 const broadcastDomain = email.broadcastDomain ?? 'example.test';
 
-export const previewRulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
+export const previewRulesVersion = (await currentRulesFromFiles()).rulesVersion;
 const awardId = '11111111-1111-4111-8111-111111111111';
 
 const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
@@ -44,8 +45,7 @@ const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   partner_application_received: { status_token_id: 'status-id' },
   partner_approved: { status_token_id: 'status-id' },
   partner_rejected: { status_token_id: 'status-id' },
-  partner_dashboard_link: { token_id: 'dashboard-id' },
-  partner_welcome: { token_id: 'dashboard-id' },
+  partner_welcome: { status_token_id: 'status-id' },
   partner_first_signup: { status_token_id: 'status-id' },
   partner_invite: { status_token_id: 'status-id' },
   partner_digest: { period: '2026-10', status_token_id: 'status-id' },
@@ -186,6 +186,8 @@ export async function renderEmailPreviews(
       template,
       message: await renderer.render({
         email: 'reader@example.test',
+        businessKey: 'partner-welcome:0eaee01c-c3ac-4f35-b25b-d593950bc3a8',
+        subscriberId: 'eed3590d-cd74-480d-ad21-b4a8aa718cb2',
         payload,
         token: async (id) => `${id}-signature`,
         unsubscribePageUrl: unsubscribePageUrl.toString(),

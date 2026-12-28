@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -98,6 +99,15 @@ after(async () => {
   }
 });
 
+// E4-09 item 22 (b): every published rules version's route, read from the
+// content directory.
+const rulesVersionRoutes = readdirSync(
+  new URL('../src/content/giveaway-rules/', import.meta.url),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => `/giveaway/rules/${name.slice(0, -3)}`)
+  .sort();
+
 const good =
   '<!doctype html><html><head><style>body{margin:0}.container{margin:0 16px}.target{display:block;width:44px;height:44px}</style></head><body><main class="container" data-design-container><button class="target" data-grid-align="start">Go</button></main></body></html>';
 
@@ -112,16 +122,16 @@ test('closed widths and themes, with the redesigned pages enforced', () => {
     '/terms',
     '/privacy',
     '/giveaway/rules',
-    '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
-    '/giveaway/rules/VAL-GW-LAUNCH-20261001-r1',
-    '/giveaway/rules/VAL-GW-LAUNCH-20261009-r1',
-    '/giveaway/rules/VAL-GW-LAUNCH-20261126-r1',
+    ...rulesVersionRoutes,
     '/unsubscribe',
     '/dsr',
     '/giveaway/award',
+    // E4-09 item 18 (P-049): the draw proof page.
+    '/giveaway/draw',
     '/partners',
     '/partners/apply',
     '/partners/dashboard',
+    '/partners/signup',
     '/404',
     '/500',
   ]);

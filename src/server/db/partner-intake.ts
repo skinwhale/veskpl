@@ -1,22 +1,14 @@
 import type { PartnerApplicationFields } from '../partner/fields.ts';
 import type { DatabaseConnection } from './pool.ts';
 
-type Application = Omit<PartnerApplicationFields, 'requestedCode'> & {
-  readonly requestedCode: string;
-};
-type IntakePayload =
-  | { readonly kind: 'recovery' }
-  | {
-      readonly kind: 'application';
-      readonly application: Application;
-      readonly ipPrefixHash: Buffer;
-      readonly screenNoMx: boolean;
-    };
-
-export type PartnerIntakeInput = IntakePayload & {
+export interface PartnerIntakeInput {
+  readonly kind: 'application';
+  readonly application: PartnerApplicationFields;
+  readonly ipPrefixHash: Buffer;
+  readonly screenNoMx: boolean;
   readonly email: string;
   readonly challengeTimedOut: boolean;
-};
+}
 
 interface IntakeCandidate {
   readonly id: string;
@@ -25,7 +17,7 @@ interface IntakeCandidate {
 
 export interface PartnerIntakeRow extends IntakeCandidate {
   readonly kind: 'application' | 'recovery';
-  readonly application: Application | null;
+  readonly application: unknown;
   readonly ip_prefix_hash: Buffer | null;
   readonly challenge_timed_out: boolean;
   readonly screen_no_mx: boolean;
@@ -54,12 +46,10 @@ export function createPartnerIntakeRepository(db: DatabaseConnection) {
           id,
           intake.kind,
           intake.email,
-          intake.kind === 'application'
-            ? JSON.stringify(intake.application)
-            : null,
-          intake.kind === 'application' ? intake.ipPrefixHash : null,
+          JSON.stringify(intake.application),
+          intake.ipPrefixHash,
           intake.challengeTimedOut,
-          intake.kind === 'application' && intake.screenNoMx,
+          intake.screenNoMx,
           now,
         ],
       });

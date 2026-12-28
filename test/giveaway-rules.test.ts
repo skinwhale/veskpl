@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -11,36 +11,47 @@ import {
   type GiveawayRulesData,
 } from '../src/server/giveaway/rules.ts';
 
-const rulesVersion = 'VAL-GW-LAUNCH-20261001-r1';
+// E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+const rulesVersion = 'VS-GW1-20270115-r1';
+// E4-09 item 22 (b): the body is the current version's, read from the
+// content directory.
+const contentDirectory = new URL(
+  '../src/content/giveaway-rules/',
+  import.meta.url,
+);
+const currentFile = readdirSync(contentDirectory)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => {
+    const match = /-(\d{8})-r([1-9]\d*)\.md$/u.exec(name);
+    assert.ok(match, name);
+    return { name, date: match[1], revision: Number(match[2]) };
+  })
+  .sort((left, right) =>
+    left.date === right.date
+      ? left.revision - right.revision
+      : left.date.localeCompare(right.date),
+  )
+  .at(-1);
+assert.ok(currentFile);
 const source = readFileSync(
-  new URL(
-    '../src/content/giveaway-rules/VAL-GW-LAUNCH-20261001-r1.md',
-    import.meta.url,
-  ),
+  new URL(currentFile.name, contentDirectory),
   'utf8',
 );
 const body = source.slice(source.indexOf('\n---\n') + '\n---\n'.length);
-const approvedSource = readFileSync(
-  new URL(
-    '../test/fixtures/legacy/giveaway-approved-rules.txt',
-    import.meta.url,
-  ),
-  'utf8',
-);
 const baseData = {
   rulesVersion,
-  publishedOn: '2026-10-01',
-  revision: 1,
   portTarget: '/giveaway/rules',
-  title: 'Valstara Launch Giveaway — Official Rules',
-  description: 'Official rules for the Valstara launch giveaway.',
+  publishedOn: '2027-01-15',
+  revision: 1,
+  title: 'Velskins Giveaway 1 rules',
+  description: 'The rules for Velskins Giveaway 1.',
   versionLabel: 'Rules version:',
   earlierVersionsNote:
     'Earlier versions stay available at their own permanent addresses.',
   prizeCount: 5,
-  prizeApproxRetailValueEur: 300,
-  conservativeUsdPerEur: 2,
-  bundleContents: 'to be announced',
+  prizeValueUsd: 300,
+  placeholder: false,
+  entriesFrom: null,
 } as const;
 
 function fixture(
@@ -67,43 +78,12 @@ function fixture(
   };
 }
 
-test('the approved rules have every required section and statement', () => {
+test('a valid revision returns its version, date and prize values', () => {
   const revision = validateRulesRevision(fixture());
   assert.equal(revision.rulesVersion, rulesVersion);
-  assert.equal(revision.publishedOn, '2026-10-01');
+  assert.equal(revision.publishedOn, '2027-01-15');
   assert.equal(revision.prizeCount, baseData.prizeCount);
-  assert.equal(
-    revision.prizeApproxRetailValueEur,
-    baseData.prizeApproxRetailValueEur,
-  );
-  assert.equal(
-    body.trim(),
-    approvedSource
-      .slice(approvedSource.indexOf('## 1. Who runs this giveaway'))
-      .trim(),
-  );
-  assert.match(body, /country of residence/iu);
-  assert.match(body, /don't need your postal address/iu);
-  assert.match(
-    body,
-    /a person reviews every case before anyone is disqualified/iu,
-  );
-});
-
-test('a missing or empty required section fails validation', () => {
-  const missing = body.replace(/^## 10\. Taxes\n[\s\S]*?(?=^## 11\.)/mu, '');
-  assert.throws(
-    () => validateRulesRevision(fixture({ body: missing })),
-    /required sections|section 10/u,
-  );
-  const empty = body.replace(
-    /^## 10\. Taxes\n[\s\S]*?(?=^## 11\.)/mu,
-    '## 10. Taxes\n\n',
-  );
-  assert.throws(
-    () => validateRulesRevision(fixture({ body: empty })),
-    /section 10 has no content/u,
-  );
+  assert.equal(revision.prizeValueUsd, baseData.prizeValueUsd);
 });
 
 test('placeholders are rejected while the approved unannounced contents are allowed', () => {
@@ -120,59 +100,33 @@ test('placeholders are rejected while the approved unannounced contents are allo
       ),
     /placeholder/u,
   );
-  assert.match(source, /^bundleContents: 'to be announced'$/mu);
   assert.doesNotMatch(source, /\bdummy product\b|^\s*-\s*placeholder/imu);
-  const prizeSection = body.split('## 5. Prizes')[1].split('## 6.')[0];
-  assert.doesNotMatch(prizeSection, /^\s*[-*] /mu);
 });
 
-test('the prize cap and conservative pool cap are enforced from structured values', () => {
-  assert.throws(
-    () =>
-      validateRulesRevision(
-        fixture({ data: { prizeApproxRetailValueEur: 450 } }),
-      ),
-    /exceeds €449/u,
+test('the US$5,000 pool limit is enforced from structured values on a published version', () => {
+  assert.doesNotThrow(() =>
+    validateRulesRevision(fixture({ data: { prizeValueUsd: 999.99 } })),
   );
   assert.throws(
-    () =>
-      validateRulesRevision(fixture({ data: { conservativeUsdPerEur: 10 } })),
+    () => validateRulesRevision(fixture({ data: { prizeValueUsd: 1000 } })),
     /below US\$5,000/u,
   );
   assert.throws(
-    () => validateRulesRevision(fixture({ data: { prizeCount: 6 } })),
-    /prize text/u,
-  );
-});
-
-test('required legal statements cannot be silently removed', () => {
-  const withoutFreeEntry = body.replace(
-    'No purchase or payment is necessary to enter or to win.',
-    'Entry requires payment.',
+    () => validateRulesRevision(fixture({ data: { prizeCount: null } })),
+    /prize count and value/u,
   );
   assert.throws(
-    () => validateRulesRevision(fixture({ body: withoutFreeEntry })),
-    /missing a required statement/u,
+    () => validateRulesRevision(fixture({ data: { prizeValueUsd: null } })),
+    /prize count and value/u,
   );
-  const withPostalCollection = body.replace(
-    "we don't need your postal address",
-    'we need your postal address',
-  );
-  assert.throws(
-    () => validateRulesRevision(fixture({ body: withPostalCollection })),
-    /missing a required statement/u,
-  );
-  assert.throws(
-    () =>
-      validateRulesRevision(
-        fixture({
-          body: body.replace(
-            'support@valstara.com within 14 days',
-            'unlisted@example.com within 14 days',
-          ),
-        }),
-      ),
-    /missing a required statement/u,
+  // The placeholder version (P-012) states no prize, and the limit waits for
+  // a published version.
+  assert.doesNotThrow(() =>
+    validateRulesRevision(
+      fixture({
+        data: { placeholder: true, prizeCount: null, prizeValueUsd: null },
+      }),
+    ),
   );
 });
 
@@ -206,7 +160,7 @@ test('catalogue selects the latest appended revision and preserves old versions'
     validateRulesCatalog([first]).current.rulesVersion,
     rulesVersion,
   );
-  const nextVersion = 'VAL-GW-LAUNCH-20261001-r2';
+  const nextVersion = 'VS-GW1-20270115-r2';
   const nextInput = fixture({
     data: { rulesVersion: nextVersion, revision: 2 },
   });
@@ -223,7 +177,7 @@ test('catalogue selects the latest appended revision and preserves old versions'
     () =>
       validateRulesCatalog([
         first,
-        { ...first, rulesVersion: 'VAL-GW-LAUNCH-20260925-r9' },
+        { ...first, rulesVersion: 'VS-GW1-20270114-r9' },
       ]),
     /publication date and revision must be unique/u,
   );

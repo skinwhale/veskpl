@@ -7,6 +7,8 @@ export interface PersistedLeaderboardSnapshot {
   readonly entries: readonly {
     readonly rank: number;
     readonly display_handle: string;
+    /** The stored Steam profile name, beside the handle (E4-12). */
+    readonly public_name?: string;
     readonly confirmed_referrals: number;
   }[];
 }

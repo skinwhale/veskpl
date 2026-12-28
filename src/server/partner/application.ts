@@ -7,14 +7,11 @@ import {
 import { createPartnerRepository } from '../db/partner.ts';
 import type { PartnerIntakeRow } from '../db/partner-intake.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
-import { tryInSavepoint } from '../db/transaction.ts';
+import { tryInSavepoint, withTransaction } from '../db/transaction.ts';
 import { createSubscriberRepository } from '../db/subscriber.ts';
 import { createEmailQueue } from '../email/queue.ts';
 import type { FraudScreenFlag, ScreenResult } from '../fraud/service.ts';
-import type {
-  PartnerCodeCheck,
-  PartnerCodeRefusalReason,
-} from '../referral/partner-code.ts';
+import { partnerAttributionEnabledForWrite } from '../referral/partner-attribution-flag.ts';
 import { normaliseEmail } from '../subscriber/normalise-email.ts';
 import type { TurnstileOutcome } from '../turnstile/verify.ts';
 import { createVerificationService } from '../verification/service.ts';
@@ -25,6 +22,7 @@ import {
   partnerApplicationStrictIpLimit,
 } from './config.ts';
 import {
+  emailApplicationSchema,
   parsePartnerApplication,
   readPartnerApplicationValues,
   type PartnerApplicationField,
@@ -56,12 +54,11 @@ export function partnerReceivedBusinessKey(partnerId: string): string {
 export type PartnerSubmitOutcome =
   | { readonly kind: 'accepted' }
   | { readonly kind: 'invalid_email' }
-  | { readonly kind: 'blocked_domain' };
+  | { readonly kind: 'blocked_domain' }
+  | { readonly kind: 'paused' };
 
 export interface PartnerSubmitInput {
   readonly fields: PartnerApplicationFields;
-  /** The code that passed the E11.7-01 rules, upper case. */
-  readonly requestedCode: string;
   readonly signupIpPrefixHash: Buffer | null;
   readonly challengeTimedOut: boolean;
   readonly challengeToken: string;
@@ -99,11 +96,32 @@ export function createPartnerSubmitService(
     readonly clock?: () => Date;
     readonly tokenSecret?: string;
     readonly screenEmailDomain: (domain: string) => Promise<ScreenResult>;
+    readonly analytics?: Pick<AnalyticsService, 'track'>;
   },
 ): PartnerApplicationHandlerDependencies['submit'] {
   const clock = dependencies.clock ?? (() => new Date());
   return async (input, beginIntake) => {
-    const email = normaliseEmail(input.fields.email);
+    const { contact } = input.fields;
+    if (contact.method !== 'email') {
+      const recorded = await withTransaction(database, async (connection) => {
+        if (!(await partnerAttributionEnabledForWrite(connection)))
+          return false;
+        await createPartnerRepository(connection).insertApplication({
+          id: randomUUID(),
+          subscriberId: null,
+          createdSubscriber: false,
+          confirmationTokenId: null,
+          submittedAt: clock(),
+          fields: input.fields,
+        });
+        return true;
+      });
+      if (!recorded) return { kind: 'paused' };
+      const analytics = dependencies.analytics ?? createAnalyticsService();
+      void analytics.track('partner_applied', {}).catch(() => {});
+      return { kind: 'accepted' };
+    }
+    const email = normaliseEmail(contact.value);
     if (email === null) return { kind: 'invalid_email' };
     const screen = await dependencies.screenEmailDomain(email.domain);
     if (screen.reject !== undefined) return { kind: screen.reject };
@@ -115,7 +133,7 @@ export function createPartnerSubmitService(
       {
         kind: 'application',
         email: email.normalised,
-        application: { ...input.fields, requestedCode: input.requestedCode },
+        application: input.fields,
         ipPrefixHash: input.signupIpPrefixHash,
         screenNoMx: screen.flags.includes('no_mx'),
         challengeTimedOut: input.challengeTimedOut,
@@ -139,11 +157,12 @@ export function createPartnerApplicationProcessor(
     connection: DatabaseConnection,
     intake: PartnerIntakeRow,
   ): Promise<AfterIntakeCommit | undefined> => {
-    const fields = intake.application;
+    const parsed = emailApplicationSchema.safeParse(intake.application);
     const prefix = intake.ip_prefix_hash;
-    if (fields === null || prefix === null)
+    if (!parsed.success || prefix === null)
       throw new Error('Application intake is incomplete.');
-    const email = normaliseEmail(fields.email);
+    const fields = parsed.data;
+    const email = normaliseEmail(fields.contact.value);
     if (email === null || email.normalised !== intake.email_normalised)
       throw new Error('Application intake address is invalid.');
     const now = intake.received_at;
@@ -181,15 +200,7 @@ export function createPartnerApplicationProcessor(
       createdSubscriber,
       confirmationTokenId: issued.id,
       submittedAt: now,
-      fullName: fields.fullName,
-      countryOfResidence: fields.countryOfResidence,
-      partnerType: fields.partnerType,
-      channels: fields.channels,
-      handles: fields.handles,
-      audienceSize: fields.audienceSize,
-      promotionPlan: fields.promotionPlan,
-      requestedCode: fields.requestedCode,
-      companyName: fields.companyName,
+      fields,
     });
     // Suppression is re-checked again at dispatch (hard rule 5).
     const queued = await createEmailQueue(database, clock).queue(
@@ -242,22 +253,24 @@ export function createPartnerApplicationProcessor(
   };
 }
 
-/** Why a field is refused on the page: the field rules, plus email and code. */
-export type PartnerFormError =
-  PartnerFieldError | 'blocked_domain' | PartnerCodeRefusalReason;
+export type PartnerFormError = PartnerFieldError | 'blocked_domain';
 
 /** The page's outcome for a submitted application. */
 export type PartnerApplicationOutcome =
   | { readonly kind: 'paused' }
-  | { readonly kind: 'accepted' }
+  | {
+      readonly kind: 'accepted';
+      readonly contactMethod?: Exclude<
+        PartnerApplicationFields['contact']['method'],
+        'email'
+      >;
+    }
   | {
       readonly kind: 'refused';
       readonly values: PartnerApplicationValues;
       readonly errors: Readonly<
         Partial<Record<PartnerApplicationField, PartnerFormError>>
       >;
-      /** Up to three available codes, when the requested code was refused. */
-      readonly alternatives: readonly string[];
     }
   | {
       readonly kind: 'challenge_failed' | 'rate_limited' | 'unavailable';
@@ -272,7 +285,6 @@ export interface PartnerApplicationHandlerDependencies {
     now: Date,
     strict: boolean,
   ) => Promise<number>;
-  readonly checkCode: (requested: string) => Promise<PartnerCodeCheck>;
   readonly submit: (
     input: PartnerSubmitInput,
     beginIntake: () => void,
@@ -291,8 +303,7 @@ export function partnerApplicationIpAllowance(strict: boolean): number {
 /**
  * `/partners/apply`'s POST (E11.7-05). Turnstile is verified server-side
  * before any other work, then the flag, then the hashed-prefix rate limit
- * (ADR-006). A refused field or code returns the form with what was typed and
- * the code's alternatives, rendered by the server with no JavaScript.
+ * (ADR-006). The server renders a refused form with its typed values.
  */
 export function createPartnerApplicationHandler(
   dependencies: PartnerApplicationHandlerDependencies,
@@ -326,6 +337,10 @@ export function createPartnerApplicationHandler(
       return { kind: 'unavailable', values };
     }
 
+    if (challengeTimedOut && values.contact_method !== 'email') {
+      return { kind: 'unavailable', values };
+    }
+
     // 3. The hashed IP prefix limit. An unattributable address is limited.
     const prefixHash = dependencies.hashIpPrefix(clientAddress);
     if (prefixHash === null) return { kind: 'rate_limited', values };
@@ -346,32 +361,11 @@ export function createPartnerApplicationHandler(
     // that carries the removed age box is refused and the current form, which
     // has no such box, is shown again.
     if (form.has('age_confirmed')) {
-      return { kind: 'refused', values, errors: {}, alternatives: [] };
+      return { kind: 'refused', values, errors: {} };
     }
 
-    // 5. The fields, then the code rules (E11.7-01). Both report together.
     const parsed = parsePartnerApplication(values);
-    const errors: Partial<Record<PartnerApplicationField, PartnerFormError>> =
-      parsed.ok ? {} : { ...parsed.errors };
-    let alternatives: readonly string[] = [];
-    let requestedCode: string | null = null;
-    if (values.requestedCode.trim() !== '') {
-      let check: PartnerCodeCheck;
-      try {
-        check = await dependencies.checkCode(values.requestedCode.trim());
-      } catch {
-        return { kind: 'unavailable', values };
-      }
-      if (check.outcome === 'refused') {
-        errors.requested_code = check.reason;
-        alternatives = check.alternatives;
-      } else {
-        requestedCode = check.code;
-      }
-    }
-    if (!parsed.ok || requestedCode === null) {
-      return { kind: 'refused', values, errors, alternatives };
-    }
+    if (!parsed.ok) return { kind: 'refused', values, errors: parsed.errors };
 
     // 6. Durable intake, with no membership lookup before responding.
     let waitForFloor: (() => Promise<void>) | undefined;
@@ -380,7 +374,6 @@ export function createPartnerApplicationHandler(
       outcome = await dependencies.submit(
         {
           fields: parsed.fields,
-          requestedCode,
           signupIpPrefixHash: prefixHash,
           challengeTimedOut,
           challengeToken: turnstileToken,
@@ -401,7 +394,6 @@ export function createPartnerApplicationHandler(
         kind: 'refused',
         values,
         errors: { email_address: 'invalid' },
-        alternatives: [],
       };
     }
     if (outcome.kind === 'blocked_domain') {
@@ -409,10 +401,12 @@ export function createPartnerApplicationHandler(
         kind: 'refused',
         values,
         errors: { email_address: 'blocked_domain' },
-        alternatives: [],
       };
     }
     await waitForFloor?.();
-    return { kind: 'accepted' };
+    return outcome.kind === 'accepted' &&
+      parsed.fields.contact.method !== 'email'
+      ? { ...outcome, contactMethod: parsed.fields.contact.method }
+      : outcome;
   };
 }

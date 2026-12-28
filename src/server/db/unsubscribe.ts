@@ -59,8 +59,9 @@ export function createUnsubscribeRepository(connection: DatabaseConnection) {
     async withdrawPartnerOptionalEmail(subscriberId: string): Promise<boolean> {
       return (
         (await connection.execute({
-          text: `UPDATE partner SET nonessential_email_enabled = false
-          WHERE subscriber_id = $1 AND nonessential_email_enabled`,
+          text: `UPDATE partner p SET nonessential_email_enabled = false
+          FROM subscriber s
+          WHERE s.id = $1 AND p.steam_id64 = s.steam_id64 AND p.nonessential_email_enabled`,
           values: [subscriberId],
         })) > 0
       );
