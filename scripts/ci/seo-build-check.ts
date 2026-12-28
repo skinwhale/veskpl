@@ -195,7 +195,7 @@ function titleLines(title: string, maxLines: number): string[] {
       lines.length - (maxLines - 1),
       suffix.length > 20
         ? `…${suffix}`
-        : `…${remainder.slice(-17).trimStart()}`,
+        : `…${remainder.slice(-Math.max(17, suffix.length)).trimStart()}`,
     );
   }
   return lines;
