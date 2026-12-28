@@ -1954,6 +1954,7 @@ test('the E4-06 migration refuses while either kind of intake is unexpired', asy
   assert.deepEqual(await f.migrate(), [
     '0091-partner-steam-link.sql',
     '0092-leaderboard-public-name.sql',
+    '0093-fraud-flag-linked-ip-range.sql',
   ]);
 });
 
@@ -1980,6 +1981,7 @@ test('migration refuses a standard partner and keeps the old answers and kind af
   assert.deepEqual(await f.migrate(), [
     '0091-partner-steam-link.sql',
     '0092-leaderboard-public-name.sql',
+    '0093-fraud-flag-linked-ip-range.sql',
   ]);
   assert.deepEqual(await read(), { ...before, partner_type: 'creator' });
 
