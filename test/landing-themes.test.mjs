@@ -278,7 +278,21 @@ test('rendered landing, leaderboard and document headings use display tracking',
     // leaderboard is off by default, so /leaderboard is rendered once with
     // leaderboard.public on, and the island's poll is aborted so it keeps both
     // panels through its unavailable state. Every other request goes to the
-    // file's server unchanged.
+    // file's server through the fetch-and-fulfil route below (D-244): in the
+    // containerised Firefox, a fulfilled document loads no subresource the
+    // test does not also fulfil. The two specific routes are registered after
+    // it, so they take precedence.
+    await page.route(`${browserOrigin}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      const response = await globalThis.fetch(
+        `${hostOrigin}${url.pathname}${url.search}`,
+      );
+      return route.fulfill({
+        status: response.status,
+        contentType: response.headers.get('content-type') ?? undefined,
+        body: Buffer.from(await response.arrayBuffer()),
+      });
+    });
     const leaderboardPage = await renderLanding({
       flags: [{ key: 'leaderboard.public', enabled: true }],
       paths: ['/leaderboard'],
