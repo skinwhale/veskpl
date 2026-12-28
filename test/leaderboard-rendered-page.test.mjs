@@ -602,9 +602,11 @@ test('E5-09: a failing endpoint with no snapshot renders the §4.9 error line an
         }),
       }),
     );
+    // Well under the 10 s skeleton limit, so only the failed response can
+    // switch the board to the error state.
     await page
       .locator('velskins-leaderboard[data-state="unavailable"]')
-      .waitFor({ timeout: 12_000 });
+      .waitFor({ timeout: 5_000 });
     assert.equal(await boardStatus(board), leaderboardCopy.unavailable);
     assert.equal(
       await board.locator('[data-leaderboard-status]').isVisible(),
