@@ -1,118 +1,81 @@
 import { randomUUID } from 'node:crypto';
 
-import { z } from 'astro/zod';
-
 import { createAuditService } from '../audit/service.ts';
-import {
-  getGiveawaySanctionedCountries,
-  getGiveawaySubstitutionDays,
-} from '../config.ts';
 import {
   awardBatchLimit,
   createGiveawayAwardRepository,
   type AwardRow,
   type AwardSelection,
+  type ReplacementReason,
+  type WinnerCheckKind,
+  type WinnerCheckOutcome,
 } from '../db/giveaway-award.ts';
 import type { DatabasePool, DatabaseConnection } from '../db/pool.ts';
-import { createRateLimitBucketRepository } from '../db/rate-limit-bucket.ts';
-import { createFraudFlagRepository } from '../db/fraud-flag.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createEmailQueue } from '../email/queue.ts';
 import { createEmailRepository } from '../db/email.ts';
 import type { FlagService } from '../flags/types.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 import { createVerificationService } from '../verification/service.ts';
 
-import {
-  availableProducts,
-  loadAwardCatalog,
-  type AwardCatalog,
-} from './award-catalog.ts';
-
-const responseDays = 14;
 const dayMilliseconds = 24 * 60 * 60 * 1_000;
-const checkWindowMilliseconds = 15 * 60 * 1_000;
-const checkIpLimit = 5;
-const strictCheckIpLimit = 2;
-const checkSubscriberLimit = 5;
+const awardActor = 'system:award';
 
-const awardOfferSchema = z.object({
-  approvedBy: z.string().min(1),
-  unavailableProductIds: z.array(z.string()).min(1),
-  cashEurCents: z.number().int().positive(),
-  availableOriginalValueEurCents: z.number().int().nonnegative(),
-  statedBundleValueEurCents: z.number().int().positive(),
-  replacements: z.array(
-    z.object({
-      id: z.string().min(1),
-      name: z.string().min(1),
-      retailValueEurCents: z.number().int().positive(),
-    }),
-  ),
-});
-
-function readOffer(award: AwardRow): z.infer<typeof awardOfferSchema> {
-  return awardOfferSchema.parse(award.substitution_offer);
+/**
+ * FOUNDER-INPUT P-051: the 37-day hold counts from the publication of the
+ * draw that picked the winner (E4-09 item 21). The founder decides whether
+ * it counts from there or from the day the winner's identity is confirmed
+ * (PL-OQ-06 f); this is the one place that says so.
+ */
+export function prizeHoldUntil(
+  drawPublishedAt: Date,
+  prizeHoldDays: number,
+): Date {
+  return afterDays(drawPublishedAt, prizeHoldDays);
 }
 
-export const canadianSkillQuestion = '(8 × 7) − 6';
-const canadianSkillAnswer = 50;
-
-export type AwardOutcome =
-  | 'accepted'
-  | 'disabled'
-  | 'rate_limited'
-  | 'confirmed'
-  | 'substitution_offered'
-  | 'replaced'
-  | 'invalid_input';
-
-export interface AwardCheckInput {
-  readonly awardId: string;
-  readonly token: string;
-  readonly ipPrefixHash: string;
-  readonly country: string;
-  readonly skillAnswer: string;
-  readonly publicityPermission: boolean;
-  readonly challengeTimedOut: boolean;
-}
-
-export interface SubstitutionInput {
-  readonly awardId: string;
-  readonly token: string;
-  readonly ipPrefixHash: string;
-  readonly choice: 'replacement' | 'decline';
-  readonly productIds: readonly string[];
-  readonly challengeTimedOut: boolean;
-}
-
-export interface ActiveOwnAward {
-  readonly id: string;
-  readonly state: AwardRow['state'];
-  readonly substitutionState: AwardRow['substitution_state'];
-  readonly responseDeadline: Date;
-  readonly substitutionDeadline: Date | null;
-  readonly country: string | null;
-  readonly replacements: readonly {
-    id: string;
-    name: string;
-    retailValueEurCents: number;
-  }[];
-}
+/** The reasons a person replaces a winner with (decision 5, item 19). */
+export const adminReplacementReasons = [
+  'identity',
+  'x_entry',
+  'discord_entry',
+  'trade',
+] as const satisfies readonly ReplacementReason[];
+export type AdminReplacementReason = (typeof adminReplacementReasons)[number];
 
 export type OwnAward =
-  ActiveOwnAward | { readonly id: string; readonly state: 'replaced' };
+  | {
+      readonly id: string;
+      readonly state: 'notified' | 'confirmed' | 'delivered';
+    }
+  | { readonly id: string; readonly state: 'replaced' };
+
+export type WinnerDecisionOutcome =
+  | 'recorded'
+  | 'disabled'
+  | 'not_found'
+  | 'conflict'
+  | 'too_early';
 
 export interface AwardServiceDependencies {
   readonly flags: Pick<FlagService, 'isEnabled'>;
   readonly clock?: () => Date;
-  readonly sanctionedCountries?: readonly string[];
-  readonly substitutionDays?: number;
-  readonly catalog?: (rulesVersion: string) => Promise<AwardCatalog>;
+  /** `campaign.giveaway1.winnerResponseDays` (P-050). */
+  readonly winnerResponseDays?: number | null;
+  /** `campaign.giveaway1.prizeHoldDays`. */
+  readonly prizeHoldDays?: number;
   readonly reportP3?: (at: Date, count: number) => void;
 }
 
 function afterDays(at: Date, days: number): Date {
   return new Date(at.getTime() + days * dayMilliseconds);
+}
+
+function requiredActor(actor: string): string {
+  if (actor.trim() === '' || actor.startsWith('system:')) {
+    throw new TypeError('A winner decision requires a person as its actor.');
+  }
+  return actor;
 }
 
 async function authenticate(
@@ -129,17 +92,26 @@ async function authenticate(
     : null;
 }
 
+/**
+ * The Giveaway 1 winner process (decision 5, E4-09 items 14, 20 and 21).
+ * Each published draw's winners get one award each; the founder checks the
+ * winner's identity, and from the end of the hold whether the Steam account
+ * can receive the trade, and replaces a winner who fails. A replaced winner
+ * is drawn again by a new draw (`/api/admin/draw`), never by a reserve. The
+ * winner is asked for nothing on the site (P-050).
+ */
 export function createAwardService(
   database: DatabasePool,
   dependencies: AwardServiceDependencies,
 ) {
   const clock = dependencies.clock ?? (() => new Date());
-  const sanctioned = new Set(
-    dependencies.sanctionedCountries ?? getGiveawaySanctionedCountries(),
-  );
-  const substitutionDays =
-    dependencies.substitutionDays ?? getGiveawaySubstitutionDays();
-  const catalog = dependencies.catalog ?? loadAwardCatalog;
+  const settings = () => getCampaignSettings().campaign.giveaway1;
+  const responseDays = () =>
+    dependencies.winnerResponseDays === undefined
+      ? settings().winnerResponseDays
+      : dependencies.winnerResponseDays;
+  const holdDays = () =>
+    dependencies.prizeHoldDays ?? settings().prizeHoldDays;
   const reportP3 =
     dependencies.reportP3 ??
     ((at: Date, count: number) => {
@@ -152,22 +124,16 @@ export function createAwardService(
         })}\n`,
       );
     });
-  if (!Number.isSafeInteger(substitutionDays) || substitutionDays < 1) {
-    throw new RangeError('The substitution duration must be positive days.');
-  }
 
   async function audit(
     connection: DatabaseConnection,
     action:
       | 'giveaway.award_notified'
       | 'giveaway.award_checked'
-      | 'giveaway.award_replaced'
-      | 'giveaway.substitution_offered'
-      | 'giveaway.substitution_replacement'
-      | 'giveaway.substitution_cash',
+      | 'giveaway.award_replaced',
     awardId: string,
     detail: Record<string, string | number | boolean>,
-    actor = 'system:award',
+    actor: string,
   ): Promise<void> {
     await createAuditService(connection).record({
       action,
@@ -202,118 +168,49 @@ export function createAwardService(
       connection,
     );
     if (inserted) {
-      await audit(connection, 'giveaway.award_notified', awardId, {
-        draw_id: drawId,
-        selection_position: Number(selection.position),
-      });
+      await audit(
+        connection,
+        'giveaway.award_notified',
+        awardId,
+        {
+          draw_id: drawId,
+          selection_position: Number(selection.position),
+        },
+        awardActor,
+      );
     }
   }
 
+  /** The winner leaves; a replacement draw draws the prize (item 14). */
   async function replace(
     connection: DatabaseConnection,
     award: AwardRow,
-    reason: 'sanctions' | 'skill' | 'deadline' | 'erasure',
+    reason: ReplacementReason,
+    actor: string,
     now: Date,
-  ): Promise<AwardOutcome> {
-    const repo = createGiveawayAwardRepository(connection);
-    const marked = await repo.markCandidate({
-      drawId: award.draw_id,
-      position: award.selection_position,
-      outcome: 'replaced',
-      reason,
-      at: now,
-    });
-    if (marked !== 1)
-      throw new Error('The current candidate was not awaiting checks.');
-    await audit(
-      connection,
-      'giveaway.award_checked',
-      award.id,
-      {
-        outcome: 'failed',
-        reason,
-        selection_position: Number(award.selection_position),
-      },
-      reason === 'deadline' ? 'system:award' : 'subscriber',
-    );
-    const next = await repo.nextReserve(award.draw_id);
-    if (next === null) {
-      await repo.exhaust(award.id, now);
-      await audit(connection, 'giveaway.award_replaced', award.id, {
-        reason,
-        outcome: 'reserves_exhausted',
-      });
-      return 'replaced';
-    }
-    await repo.claimCandidate({
-      drawId: award.draw_id,
-      awardId: award.id,
-      selection: next,
-    });
-    await repo.replace({
-      awardId: award.id,
-      selection: next,
-      at: now,
-      deadlineAt: afterDays(now, responseDays),
-    });
-    await queueNotice(connection, award.id, award.draw_id, next, now);
-    await audit(connection, 'giveaway.award_replaced', award.id, {
-      reason,
-      selection_position: Number(next.position),
-    });
-    return 'replaced';
-  }
-
-  async function settleCash(
-    connection: DatabaseConnection,
-    award: AwardRow,
-    now: Date,
-    outcome: 'declined' | 'expired',
   ): Promise<void> {
     const repo = createGiveawayAwardRepository(connection);
-    const offer = readOffer(award);
-    await repo.saveSubstitution({
-      awardId: award.id,
-      state: 'cash',
-      detail: {
-        outcome,
-        unavailableProductIds: offer.unavailableProductIds,
-        cashEurCents: offer.cashEurCents,
-      },
-      at: now,
-    });
+    if (
+      (await repo.replaceCandidate({
+        drawId: award.draw_id,
+        position: award.selection_position,
+        reason,
+        actor,
+        at: now,
+      })) !== 1 ||
+      (await repo.exhaust(award.id, now)) !== 1
+    )
+      throw new Error('The current winner could not be replaced.');
     await audit(
       connection,
-      'giveaway.substitution_cash',
+      'giveaway.award_replaced',
       award.id,
-      { outcome, cash_eur_cents: offer.cashEurCents },
-      outcome === 'declined' ? 'subscriber' : 'system:award',
-    );
-  }
-
-  async function checkRateLimit(
-    connection: DatabaseConnection,
-    ipHash: string,
-    subscriberId: string,
-    now: Date,
-    challengeTimedOut: boolean,
-  ): Promise<boolean> {
-    if (ipHash === '') return false;
-    const limits = createRateLimitBucketRepository(connection);
-    const threshold = new Date(now.getTime() - checkWindowMilliseconds);
-    const ip = await limits.consume(
-      `giveaway-award:ip:${challengeTimedOut ? 'strict:' : ''}${ipHash}`,
-      now,
-      threshold,
-    );
-    const person = await limits.consume(
-      `giveaway-award:subscriber:${subscriberId}`,
-      now,
-      threshold,
-    );
-    return (
-      ip <= (challengeTimedOut ? strictCheckIpLimit : checkIpLimit) &&
-      person <= checkSubscriberLimit
+      {
+        reason,
+        draw_id: award.draw_id,
+        selection_position: Number(award.selection_position),
+      },
+      actor,
     );
   }
 
@@ -327,311 +224,189 @@ export function createAwardService(
       for (;;) {
         const rows = await repo.provisionalForSubject(subscriberId);
         for (const award of rows)
-          await replace(connection, award, 'erasure', clock());
+          await replace(connection, award, 'erasure', awardActor, clock());
         if (rows.length < awardBatchLimit) break;
       }
     },
+    /** One award per winner of every published draw that has none yet. */
     async initialize(): Promise<number> {
       if (!(await dependencies.flags.isEnabled('giveaway.open'))) return 0;
       return withTransaction(database, async (connection) => {
         const repo = createGiveawayAwardRepository(connection);
         await repo.lockFlow();
-        const draw = await repo.publishedDraw();
-        if (draw === null) return 0;
-        await catalog(draw.rules_version);
-        if (draw.prize_count > awardBatchLimit) {
-          throw new Error('The award count exceeds the bounded award batch.');
-        }
         let count = 0;
-        const page = await repo.winnerPage(draw.id, null);
-        if (page.length !== draw.prize_count) {
-          throw new Error(
-            'The published draw winner count does not match prizes.',
-          );
-        }
-        for (const [index, selection] of page.entries()) {
-          const slot = index + 1;
-          if ((await repo.awardForSlot(draw.id, slot)) !== null) continue;
-          const now = clock();
-          const id = randomUUID();
-          await repo.insertAward({
-            id,
-            drawId: draw.id,
-            slot,
-            hash: draw.entry_snapshot_hash,
-            selection,
-            notifiedAt: now,
-            deadlineAt: afterDays(now, responseDays),
-          });
-          await repo.claimCandidate({
-            drawId: draw.id,
-            awardId: id,
-            selection,
-          });
-          if (await repo.erasedSubject(selection.subscriber_id)) {
-            await replace(
-              connection,
-              (await repo.awardById(id))!,
-              'erasure',
-              now,
-            );
-          } else {
-            await queueNotice(connection, id, draw.id, selection, now);
+        for (const draw of await repo.drawsAwaitingAwards()) {
+          if (draw.prize_count > awardBatchLimit) {
+            throw new Error('The award count exceeds the bounded award batch.');
           }
-          count += 1;
+          const days = responseDays();
+          if (days === null) {
+            throw new Error('campaign.giveaway1.winnerResponseDays is empty.');
+          }
+          const page = await repo.winnerPage(draw.id, null);
+          if (page.length !== draw.prize_count) {
+            throw new Error(
+              'The published draw winner count does not match prizes.',
+            );
+          }
+          for (const [index, selection] of page.entries()) {
+            const slot = index + 1;
+            if ((await repo.awardForSlot(draw.id, slot)) !== null) continue;
+            const now = clock();
+            const id = randomUUID();
+            await repo.insertAward({
+              id,
+              drawId: draw.id,
+              slot,
+              hash: draw.entry_snapshot_hash,
+              selection,
+              notifiedAt: now,
+              deadlineAt: afterDays(now, days),
+              holdUntil: prizeHoldUntil(draw.published_at, holdDays()),
+            });
+            await repo.claimCandidate({
+              drawId: draw.id,
+              awardId: id,
+              selection,
+            });
+            if (await repo.erasedSubject(selection.subscriber_id)) {
+              await replace(
+                connection,
+                (await repo.awardById(id))!,
+                'erasure',
+                awardActor,
+                now,
+              );
+            } else {
+              await queueNotice(connection, id, draw.id, selection, now);
+            }
+            count += 1;
+          }
         }
         return count;
       });
     },
+    /** The bearer's own award, for the read-only status page (P-050). */
     async ownAward(awardId: string, token: string): Promise<OwnAward | null> {
       if (!(await dependencies.flags.isEnabled('giveaway.open'))) return null;
       return withTransaction(database, async (connection) => {
         const person = await authenticate(connection, token, clock());
         if (person === null) return null;
-        const repo = createGiveawayAwardRepository(connection);
-        const award = await repo.awardById(awardId);
-        if (award === null) return null;
-        if (award.subscriber_id !== person) {
-          return (await repo.replacedCandidate(awardId, person))
-            ? { id: awardId, state: 'replaced' }
-            : null;
-        }
-        const replacements: ActiveOwnAward['replacements'] =
-          award.substitution_state === 'offered'
-            ? readOffer(award).replacements
-            : [];
-        return {
-          id: award.id,
-          state: award.state,
-          substitutionState: award.substitution_state,
-          responseDeadline: award.response_deadline_at,
-          substitutionDeadline: award.substitution_deadline_at,
-          country: award.country_of_residence,
-          replacements,
-        };
+        const award =
+          await createGiveawayAwardRepository(connection).awardById(awardId);
+        if (award === null || award.subscriber_id !== person) return null;
+        return award.state === 'exhausted'
+          ? { id: award.id, state: 'replaced' }
+          : { id: award.id, state: award.state };
       });
     },
-    async submitChecks(input: AwardCheckInput): Promise<AwardOutcome> {
-      if (!(await dependencies.flags.isEnabled('giveaway.open')))
-        return 'disabled';
-      const outcome = await withTransaction(database, async (connection) => {
-        const repo = createGiveawayAwardRepository(connection);
-        await repo.lockFlow();
-        const now = clock();
-        const person = await authenticate(connection, input.token, now);
-        if (person === null) return 'accepted';
-        if (
-          !(await checkRateLimit(
-            connection,
-            input.ipPrefixHash,
-            person,
-            now,
-            input.challengeTimedOut,
-          ))
-        )
-          return 'rate_limited';
-        if (input.challengeTimedOut) {
-          await createFraudFlagRepository(
-            connection,
-          ).insertChallengeTimeoutFlag({
-            id: randomUUID(),
-            subscriberId: person,
-          });
-        }
-        const award = await repo.awardById(input.awardId);
-        if (award === null || award.subscriber_id !== person) return 'accepted';
-        if (award.state !== 'notified') return 'accepted';
-        if (now >= award.response_deadline_at) {
-          return replace(connection, award, 'deadline', now);
-        }
-        if (!/^[A-Z]{2}$/u.test(input.country)) return 'invalid_input';
-        if (sanctioned.has(input.country))
-          return replace(connection, award, 'sanctions', now);
-        const skillPassed =
-          input.country !== 'CA' ||
-          input.skillAnswer.trim() === String(canadianSkillAnswer);
-        if (!skillPassed) return replace(connection, award, 'skill', now);
-        const draw = await repo.publishedDraw();
-        if (draw?.id !== award.draw_id)
-          throw new Error('The award draw is unavailable.');
-        const awardCatalog = await catalog(draw.rules_version);
-        const products = availableProducts(awardCatalog, input.country);
-        await repo.saveChecks({
-          awardId: award.id,
-          country: input.country,
-          skillPassed: input.country === 'CA' ? true : null,
-          publicity: input.publicityPermission,
-          at: now,
-        });
-        await repo.markCandidate({
-          drawId: award.draw_id,
-          position: award.selection_position,
-          outcome: 'confirmed',
-          reason: null,
-          at: now,
-        });
-        await audit(
-          connection,
-          'giveaway.award_checked',
-          award.id,
-          {
-            outcome: 'passed',
-            selection_position: Number(award.selection_position),
-          },
-          'subscriber',
-        );
-        if (products.unavailable.length === 0) return 'confirmed';
-        const deadlineAt = afterDays(now, substitutionDays);
-        const offer = {
-          approvedBy: awardCatalog.approvedBy,
-          unavailableProductIds: products.unavailable.map(
-            (product) => product.id,
-          ),
-          cashEurCents: products.unavailable.reduce(
-            (sum, product) => sum + product.retailValueEurCents,
-            0,
-          ),
-          availableOriginalValueEurCents: products.original.reduce(
-            (sum, product) => sum + product.retailValueEurCents,
-            0,
-          ),
-          statedBundleValueEurCents: awardCatalog.bundleProductIds.reduce(
-            (sum, id) =>
-              sum +
-              awardCatalog.products.find((product) => product.id === id)!
-                .retailValueEurCents,
-            0,
-          ),
-          replacements: products.replacements.map((product) => ({
-            id: product.id,
-            name: product.name,
-            retailValueEurCents: product.retailValueEurCents,
-          })),
-        };
-        await repo.offerSubstitution({
-          awardId: award.id,
-          at: now,
-          deadlineAt,
-          offer,
-        });
-        await audit(connection, 'giveaway.substitution_offered', award.id, {
-          unavailable_count: products.unavailable.length,
-          deadline_at: deadlineAt.toISOString(),
-        });
-        return 'substitution_offered';
-      });
-      if (outcome === 'replaced') reportP3(clock(), 1);
-      return outcome;
-    },
-    async chooseSubstitution(input: SubstitutionInput): Promise<AwardOutcome> {
+    /**
+     * The founder records a check of the winner (decision 5): the identity
+     * while the award awaits it, the trade once the identity passed and the
+     * hold has ended (item 21). A passed identity check confirms the award.
+     */
+    async recordCheck(input: {
+      readonly awardId: string;
+      readonly kind: WinnerCheckKind;
+      readonly outcome: WinnerCheckOutcome;
+      readonly actor: string;
+    }): Promise<WinnerDecisionOutcome> {
+      const actor = requiredActor(input.actor);
       if (!(await dependencies.flags.isEnabled('giveaway.open')))
         return 'disabled';
       return withTransaction(database, async (connection) => {
         const repo = createGiveawayAwardRepository(connection);
         await repo.lockFlow();
         const now = clock();
-        const person = await authenticate(connection, input.token, now);
-        if (person === null) return 'accepted';
-        if (
-          !(await checkRateLimit(
-            connection,
-            input.ipPrefixHash,
-            person,
-            now,
-            input.challengeTimedOut,
-          ))
-        )
-          return 'rate_limited';
-        if (input.challengeTimedOut) {
-          await createFraudFlagRepository(
-            connection,
-          ).insertChallengeTimeoutFlag({
-            id: randomUUID(),
-            subscriberId: person,
-          });
-        }
         const award = await repo.awardById(input.awardId);
-        if (
-          award === null ||
-          award.subscriber_id !== person ||
-          award.state !== 'confirmed' ||
-          award.substitution_state !== 'offered'
-        )
-          return 'accepted';
-        if (
-          award.substitution_deadline_at === null ||
-          now >= award.substitution_deadline_at
-        ) {
-          await settleCash(connection, award, now, 'expired');
-          return 'confirmed';
+        if (award === null) return 'not_found';
+        if ((await repo.check(award.id, input.kind)) !== null)
+          return 'conflict';
+        if (input.kind === 'identity' && award.state !== 'notified')
+          return 'conflict';
+        if (input.kind === 'trade') {
+          if (award.state !== 'confirmed') return 'conflict';
+          if (award.hold_until === null || now < award.hold_until)
+            return 'too_early';
         }
-        if (input.choice === 'decline') {
-          await settleCash(connection, award, now, 'declined');
-          return 'confirmed';
-        }
-        const offer = readOffer(award);
-        const allowed = new Map(
-          offer.replacements.map((product) => [product.id, product]),
-        );
         if (
-          input.productIds.length === 0 ||
-          new Set(input.productIds).size !== input.productIds.length ||
-          input.productIds.some((id) => !allowed.has(id))
+          (await repo.insertCheck({
+            awardId: award.id,
+            kind: input.kind,
+            outcome: input.outcome,
+            actor,
+            at: now,
+          })) !== 1
         )
-          return 'invalid_input';
-        const total =
-          offer.availableOriginalValueEurCents +
-          input.productIds.reduce(
-            (sum, id) => sum + allowed.get(id)!.retailValueEurCents,
-            0,
-          );
-        if (total < offer.statedBundleValueEurCents) return 'invalid_input';
-        await repo.saveSubstitution({
-          awardId: award.id,
-          state: 'replacement',
-          detail: {
-            outcome: 'chosen',
-            replacementProductIds: input.productIds,
-            deliveredValueEurCents: total,
-          },
-          at: now,
-        });
+          return 'conflict';
+        if (input.kind === 'identity' && input.outcome === 'passed') {
+          if (
+            (await repo.confirm(award.id, now)) !== 1 ||
+            (await repo.confirmCandidate({
+              drawId: award.draw_id,
+              position: award.selection_position,
+              at: now,
+            })) !== 1
+          )
+            throw new Error('The award could not be confirmed.');
+        }
         await audit(
           connection,
-          'giveaway.substitution_replacement',
+          'giveaway.award_checked',
           award.id,
           {
-            replacement_count: input.productIds.length,
-            delivered_value_eur_cents: total,
+            check: input.kind,
+            outcome: input.outcome,
+            selection_position: Number(award.selection_position),
           },
-          'subscriber',
+          actor,
         );
-        return 'confirmed';
+        return 'recorded';
       });
     },
-    async expireDue(): Promise<{ responses: number; substitutions: number }> {
+    /**
+     * The founder replaces a winner (decision 5, item 19): for a failed
+     * identity or trade check, which must be recorded first, or for a fake
+     * X or Discord entry found through E4-08's draw check.
+     */
+    async replaceWinner(input: {
+      readonly awardId: string;
+      readonly reason: AdminReplacementReason;
+      readonly actor: string;
+    }): Promise<WinnerDecisionOutcome> {
+      const actor = requiredActor(input.actor);
       if (!(await dependencies.flags.isEnabled('giveaway.open')))
-        return { responses: 0, substitutions: 0 };
+        return 'disabled';
+      return withTransaction(database, async (connection) => {
+        const repo = createGiveawayAwardRepository(connection);
+        await repo.lockFlow();
+        const award = await repo.awardById(input.awardId);
+        if (award === null) return 'not_found';
+        if (award.state !== 'notified' && award.state !== 'confirmed')
+          return 'conflict';
+        if (input.reason === 'identity' || input.reason === 'trade') {
+          const check = await repo.check(award.id, input.reason);
+          if (check?.outcome !== 'failed') return 'conflict';
+        }
+        await replace(connection, award, input.reason, actor, clock());
+        return 'recorded';
+      });
+    },
+    /** The deadline sweep (P-050): a winner past the deadline is replaced. */
+    async expireDue(): Promise<{ responses: number }> {
+      if (!(await dependencies.flags.isEnabled('giveaway.open')))
+        return { responses: 0 };
       const result = await withTransaction(database, async (connection) => {
         const repo = createGiveawayAwardRepository(connection);
         await repo.lockFlow();
         const now = clock();
         const responses = await repo.overduePage(now);
-        const substitutions = await repo.substitutionOverduePage(now);
         for (const { id } of responses) {
           const award = await repo.awardById(id);
           if (award?.state === 'notified')
-            await replace(connection, award, 'deadline', now);
+            await replace(connection, award, 'deadline', awardActor, now);
         }
-        for (const { id } of substitutions) {
-          const award = await repo.awardById(id);
-          if (award?.substitution_state === 'offered')
-            await settleCash(connection, award, now, 'expired');
-        }
-        return {
-          responses: responses.length,
-          substitutions: substitutions.length,
-        };
+        return { responses: responses.length };
       });
       if (result.responses > 0) reportP3(clock(), result.responses);
       return result;

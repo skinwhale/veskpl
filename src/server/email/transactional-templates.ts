@@ -56,7 +56,7 @@ function reference(
 
 function rulesVersion(payload: Readonly<Record<string, unknown>>): string {
   const version = reference(payload, 'rules_version');
-  if (!/^VAL-GW-[A-Z0-9]+-\d{8}-r[1-9]\d*$/u.test(version)) {
+  if (!/^VS-GW1-\d{8}-r[1-9]\d*$/u.test(version)) {
     throw new Error('email_template_rules_version_invalid');
   }
   return version;
@@ -275,7 +275,7 @@ export function createTransactionalRenderers(
         {
           subject: copy.subject,
           preheader: copy.preheader,
-          paragraphs: [copy.firstLine, copy.deadline(details.deadline)],
+          paragraphs: [copy.firstLine, copy.contact],
           links: [
             link(copy.action, awardLink(base.origin, awardId, statusToken)),
             link(labels.rules, rulesLink(base.origin, details.rulesVersion)),

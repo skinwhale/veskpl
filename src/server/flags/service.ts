@@ -99,19 +99,34 @@ export function createFlagService(
           throw new Error('giveaway_open_requires_paid_resend_tier');
         }
       }
-      const periodStart = giveaway.periodStart ?? getGiveawayEntryPeriodStart();
-      if (key === 'giveaway.open' && enabled && periodStart === null) {
-        throw new ConfigurationError(
-          'WAITLIST_LIVE_AT',
-          'is required before giveaway.open is enabled',
-        );
+      const currentRules = giveaway.currentRules ?? currentRulesFromFiles;
+      let periodStart: Date | null = null;
+      if (key === 'giveaway.open' && enabled) {
+        // E4-09 AC3: never while the published rules version is the
+        // placeholder (P-012, P-048).
+        const rules = await currentRules();
+        if (rules.placeholder !== false) {
+          await refuseEnable(key, actor, {
+            reason: 'rules_placeholder',
+            rules_version: rules.rulesVersion,
+          });
+          throw new Error('giveaway_open_requires_published_rules');
+        }
+        periodStart =
+          giveaway.periodStart ?? getGiveawayEntryPeriodStart(process.env, rules);
+        if (periodStart === null) {
+          throw new ConfigurationError(
+            'WAITLIST_LIVE_AT',
+            'and a rules version with entriesFrom are required before giveaway.open is enabled',
+          );
+        }
       }
       await service.set(key, enabled, actor);
       if (key === 'giveaway.open' && enabled) {
         const job = createGiveawayEntryReconciliationJob(
           database,
           service,
-          giveaway.currentRules ?? currentRulesFromFiles,
+          currentRules,
           periodStart,
           undefined,
           giveaway.onGiveawayEntry,

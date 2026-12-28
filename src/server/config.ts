@@ -47,8 +47,6 @@ const optionalKeys = [
   'DRAND_CHAIN_HASH',
   'DRAND_CHAIN_PUBLIC_KEY',
   'DRAND_RELAY_URLS',
-  'GIVEAWAY_SANCTIONED_COUNTRIES',
-  'GIVEAWAY_SUBSTITUTION_DAYS',
   'SEED_TEST_CONFIG_PATH',
   'BREVO_API_KEY',
   'BREVO_LIST_ID',
@@ -141,8 +139,6 @@ export function validateConfig(
     referralAttribution: referralAttribution(environment),
     waitlistLiveAt: waitlistLiveAt(environment),
     drand: drandConfiguration(environment),
-    giveawaySanctionedCountries: getGiveawaySanctionedCountries(environment),
-    giveawaySubstitutionDays: getGiveawaySubstitutionDays(environment),
     weeklySendUtc:
       environment.WEEKLY_SEND_UTC === undefined
         ? null
@@ -456,19 +452,26 @@ export function getIpVelocityConfiguration(
   return ipVelocity(environment);
 }
 
-export const giveawayPublishedStart = new Date('2026-10-01T00:00:00.000Z');
-
-/** Production must record the actual launch time before opening the draw. */
+/**
+ * The Giveaway 1 entry-period start (E4-09 item 16): the later of
+ * `WAITLIST_LIVE_AT` and the current rules version's `entriesFrom`, and
+ * `null` while either is missing. The placeholder rules version has no
+ * `entriesFrom`, so while it is current entries have no start.
+ */
 export function getGiveawayEntryPeriodStart(
   environment: NodeJS.ProcessEnv = process.env,
+  rules: { readonly entriesFrom?: string | null } = {},
 ): Date | null {
   const liveAt = waitlistLiveAt(environment);
-  if (liveAt === null) {
-    return nodeEnvironment(environment) === 'production'
+  const entriesFrom =
+    rules.entriesFrom === undefined || rules.entriesFrom === null
       ? null
-      : giveawayPublishedStart;
+      : new Date(rules.entriesFrom);
+  if (liveAt === null || entriesFrom === null) return null;
+  if (Number.isNaN(entriesFrom.getTime())) {
+    throw new RangeError('The rules version entriesFrom is not a timestamp.');
   }
-  return liveAt > giveawayPublishedStart ? liveAt : giveawayPublishedStart;
+  return liveAt > entriesFrom ? liveAt : entriesFrom;
 }
 
 // The commit SHA of the running image, set by Compose from the deploy's
@@ -986,8 +989,6 @@ export interface AppConfig {
   readonly waitlistLiveAt: Date | null;
   readonly release: string | null;
   readonly drand: DrandConfiguration | null;
-  readonly giveawaySanctionedCountries: readonly string[];
-  readonly giveawaySubstitutionDays: number;
   readonly weeklySendUtc: {
     readonly isoWeekday: number;
     readonly hour: number;
@@ -1087,31 +1088,6 @@ export function getPartnerDigestConfiguration(
     hour: Number(match[1]),
     minute: Number(match[2]),
   });
-}
-
-export function getGiveawaySubstitutionDays(
-  environment: NodeJS.ProcessEnv = process.env,
-): number {
-  return positiveInteger(environment, 'GIVEAWAY_SUBSTITUTION_DAYS', 14);
-}
-
-/** ISO 3166-1 alpha-2 codes, configured by the founder; an empty list is valid. */
-export function getGiveawaySanctionedCountries(
-  environment: NodeJS.ProcessEnv = process.env,
-): readonly string[] {
-  const raw = environment.GIVEAWAY_SANCTIONED_COUNTRIES;
-  if (raw === undefined || raw.trim() === '') return Object.freeze([]);
-  const countries = raw.split(',').map((value) => value.trim());
-  if (
-    countries.some((value) => !/^[A-Z]{2}$/u.test(value)) ||
-    new Set(countries).size !== countries.length
-  ) {
-    return invalid(
-      'GIVEAWAY_SANCTIONED_COUNTRIES',
-      'must be distinct uppercase two-letter country codes separated by commas',
-    );
-  }
-  return Object.freeze(countries);
 }
 
 export interface DrandConfiguration {

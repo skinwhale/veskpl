@@ -52,6 +52,12 @@
 
 ## `giveaway_discord_code`
 
+## `giveaway_activity_check`
+
+## `giveaway_entry_review`
+
+## `giveaway_winner_check`
+
 ## `giveaway_award`
 
 A separate `giveaway_award_candidate`

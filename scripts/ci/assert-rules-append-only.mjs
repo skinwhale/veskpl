@@ -4,6 +4,15 @@ import { join } from 'node:path';
 
 const rulesDirectory = 'src/content/giveaway-rules';
 
+// Founder decision 2026-12-28 (E4-09 item 10): the four Valstara revisions may
+// be deleted, and only deleted. Every other revision stays append-only.
+const deletableRevisions = new Set([
+  `${rulesDirectory}/VAL-GW-LAUNCH-20260925-r1.md`,
+  `${rulesDirectory}/VAL-GW-LAUNCH-20261001-r1.md`,
+  `${rulesDirectory}/VAL-GW-LAUNCH-20261009-r1.md`,
+  `${rulesDirectory}/VAL-GW-LAUNCH-20261126-r1.md`,
+]);
+
 function git(root, args) {
   return execFileSync('git', args, { cwd: root });
 }
@@ -27,6 +36,7 @@ export function assertRulesAppendOnly(root, baseRevision) {
     try {
       working = readFileSync(join(root, file));
     } catch {
+      if (deletableRevisions.has(file)) continue;
       throw new Error(`Published giveaway rules revision was deleted: ${file}`);
     }
     if (!published.equals(working)) {

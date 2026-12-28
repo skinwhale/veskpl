@@ -39,6 +39,13 @@ export const subjectExportTables = {
   giveaway_draw_selection: 'subscriber_id=$1',
   giveaway_award: 'subscriber_id=$1',
   giveaway_award_candidate: 'subscriber_id=$1',
+  // FOUNDER-INPUT P-052: the activity check's decision on the member's
+  // referral entries, with any reason the founder typed (E4-09 item 31).
+  giveaway_entry_review:
+    'entry_id IN (SELECT id FROM giveaway_entry WHERE subscriber_id=$1::uuid)',
+  // FOUNDER-INPUT P-052: the identity and trade checks on the member's prize.
+  giveaway_winner_check:
+    'award_id IN (SELECT id FROM giveaway_award WHERE subscriber_id=$1::uuid)',
   giveaway_draw_void: 'subscriber_id=$1',
   fraud_flag: `subscriber_id=$1 OR (kind='duplicate_identity'
     AND detail->'matched_subscriber_ids' @> jsonb_build_array($1::text))`,

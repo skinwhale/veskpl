@@ -176,6 +176,28 @@ const relatedPolicyFields = {
       'expires_at',
     ],
   },
+  // E4-09: the activity check, its per-entry decisions and the winner checks.
+  giveaway_activity_check: {
+    'Giveaway entries': ['id', 'completed_by', 'completed_at'],
+  },
+  giveaway_entry_review: {
+    'Giveaway entries': [
+      'entry_id',
+      'decision',
+      'reviewed_by',
+      'reason',
+      'reviewed_at',
+    ],
+  },
+  giveaway_winner_check: {
+    'Giveaway entries': [
+      'award_id',
+      'check_kind',
+      'outcome',
+      'checked_by',
+      'checked_at',
+    ],
+  },
 
   giveaway_award: {
     "A provisional winner's country of residence": [
@@ -189,15 +211,6 @@ const relatedPolicyFields = {
       'state',
       'notified_at',
       'response_deadline_at',
-      'country_of_residence',
-      'sanctions_passed',
-      'skill_passed',
-      'substitution_state',
-      'substitution_offered_at',
-      'substitution_deadline_at',
-      'substitution_offer',
-      'substitution',
-      'publicity_permission',
       'delivered_at',
       'created_at',
       'updated_at',
