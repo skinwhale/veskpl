@@ -136,6 +136,8 @@ export const flagAnalysis = Object.freeze({
     'not read by any page; the launch announcement send command only, which refuses while the flag is off (E7-04)',
   'steam.profile':
     "not a landing variant: the Steam callback reads it (the joining gate and the sign-in refresh), the header and /me show the persona and avatar, /me the re-check, /images/avatar serves the avatar; the join block's limited and no-profile states are captured with it on (E4-03)",
+  'giveaway.social_entries':
+    'not read by the landing; /me shows the X and Discord entry actions and their dialogs, POST /api/me/giveaway and the Discord bot (/api/discord/interactions) issue nothing while it is off (E4-08)',
 });
 
 const on = (value) => (value ? 'on' : 'off');
@@ -710,6 +712,46 @@ function memberEntries() {
       state: 'verified',
       path: '/me?steam=cooldown',
       flags: { 'steam.profile': true },
+    }),
+    // E4-08 decision 6: the X and Discord entry actions, their dialogs and
+    // the result states, each with `giveaway.social_entries` on.
+    me('me-social-entries', 'verified', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true },
+      run: waitFor('[data-me-social="eligible"]'),
+    }),
+    me('me-social-entries-limited', 'limited', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true, 'steam.profile': true },
+      run: waitFor('[data-me-social="limited"]'),
+    }),
+    me('me-social-x-dialog', 'verified', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true },
+      run: async (page) => {
+        await page.locator('[data-me-social="eligible"]').waitFor();
+        await page.locator('[data-me-social-action="x"]').click();
+        await page.locator('#me-social-x-dialog').waitFor();
+      },
+    }),
+    me('me-social-discord-dialog', 'verified', {
+      state: 'verified',
+      flags: { 'giveaway.social_entries': true },
+      run: async (page) => {
+        await page.locator('[data-me-social="eligible"]').waitFor();
+        await page.locator('[data-me-social-action="discord"]').click();
+        await page.locator('#me-social-discord-dialog').waitFor();
+      },
+    }),
+    me('me-social-entry-granted', 'verified', {
+      state: 'verified',
+      path: '/me?giveaway=x-granted',
+      flags: { 'giveaway.social_entries': true },
+    }),
+    me('me-social-entry-refused', 'verified', {
+      state: 'verified',
+      path: '/me?giveaway=invalid-link',
+      flags: { 'giveaway.social_entries': true },
     }),
   ];
 }

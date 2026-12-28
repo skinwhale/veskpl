@@ -7,7 +7,8 @@ export const drawBatchLimit = 1_000;
 export interface LedgerEntryRow {
   readonly id: string;
   readonly subscriber_id: string;
-  readonly method: 'base' | 'referral';
+  // E4-08: the X-share and Discord-join entries are drawn as one row each.
+  readonly method: 'base' | 'referral' | 'x_share' | 'discord_join';
   readonly source_edge_id: string | null;
   readonly rules_version: string;
   readonly rules_sha256: Buffer;

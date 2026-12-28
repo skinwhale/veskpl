@@ -48,6 +48,10 @@
 
 ## `giveaway_entry`
 
+## `giveaway_social_entry`
+
+## `giveaway_discord_code`
+
 ## `giveaway_award`
 
 A separate `giveaway_award_candidate`

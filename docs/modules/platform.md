@@ -15,7 +15,7 @@ Status: authoritative for the target. Tickets E1-01, E1-05, E9-01.
   | `email_submitted` | server | `source_bucket`, `had_ref`, `marketing_opt_in` | `src/pages/api/signup.ts` (`onCreated`), once per e-mail step recorded |
   | `email_verified` | server | `hours_to_verify_bucket`, `source_bucket` | `src/pages/verify.astro`, after the verification commits |
   | `referral_confirmed` | server | none | verification and the maintenance sweep, after the confirmation commits |
-  | `giveaway_entered` | server | `method` (`base`, `referral`) | each entry credited |
+  | `giveaway_entered` | server | `method` (`base`, `referral`) | each join or referral entry credited (X and Discord entries fire none, E4-08) |
   | `partner_applied` | server | none (OQ-24) | `src/server/partner/application.ts`, once per recorded application, after the intake transaction commits |
   | `comparison_changed` | client | `website`, `hostname`, `url` | `src/islands/comparison.ts`, once per preset, custom price or competitor choice that changes the shown result |
 

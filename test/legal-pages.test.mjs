@@ -157,7 +157,26 @@ const relatedPolicyFields = {
       'voided_by_referral_void',
       'created_at',
     ],
+  }, // E4-08: the member's social-entry records and the bot's codes.
+  giveaway_social_entry: {
+    'Giveaway entries': [
+      'subscriber_id',
+      'kind',
+      'x_post_url',
+      'discord_user_id',
+      'discord_joined_at',
+      'created_at',
+    ],
   },
+  giveaway_discord_code: {
+    'Giveaway entries': [
+      'code_hash',
+      'discord_user_id',
+      'discord_joined_at',
+      'expires_at',
+    ],
+  },
+
   giveaway_award: {
     "A provisional winner's country of residence": [
       'id',

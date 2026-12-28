@@ -228,6 +228,12 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'me-steam-recheck-still-limited',
     'me-steam-recheck-failed',
     'me-steam-recheck-cooldown',
+    'me-social-entries',
+    'me-social-entries-limited',
+    'me-social-x-dialog',
+    'me-social-discord-dialog',
+    'me-social-entry-granted',
+    'me-social-entry-refused',
   ]);
   assert.deepEqual(labelsOf('leaderboard'), [
     'leaderboard-ten-rows',

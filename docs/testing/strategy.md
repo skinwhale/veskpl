@@ -122,7 +122,7 @@ The test inputs below record copied behaviour from `7b80e2a`. The named owner re
 | `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | [`docs/api/README.md`](../api/README.md#admin-csv), E8-01 (CI-096) |
 | `docs/design/redesign-2026-11/` snapshot | `redesign-snapshot.test.mjs` | Named test rewrite. D-010 and CI-222 retire the snapshot checksum test. The shipping-source guard remains. |
 | `docs/ops/runbook.md` production flag command | `production-image-entry-closure.test.mjs` | [Production flag command line](../../infra/ENV.md#production-flag-command-line), E1-02 item 5. E10-06 also adds the new runbook to the test's inputs. |
-| `docs/features/README.md` copied flag defaults | `flags.test.ts` | Named test rewrite. The [transitional code registry](../features/code-registry.md) holds the eighteen defaults until code matches the target (E1-02 item 6). |
+| `docs/features/README.md` copied flag defaults | `flags.test.ts` | Named test rewrite. `flags.test.ts` reads [`docs/features/README.md`](../features/README.md) directly, since E4-08 deleted the transitional code registry once the code matched the target (E1-02 item 6). |
 | `docs/architecture/adr/030-founder-legal-review-risk-acceptance.md` | `security-gates.mjs`, `privacy-allowlist.json`, `security-gates.test.mjs` | [Founder-approved Turnstile disclosure](../legal/compliance.md#cloudflare-turnstile-processor-disclosure), E1-01 item 8 as amended. |
 
 Replacement fixture paths in this table are relative to `test/fixtures/legacy/`.
