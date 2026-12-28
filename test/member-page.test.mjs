@@ -919,6 +919,9 @@ test(
         'giveaway.open': true,
         'giveaway.social_entries': true,
       },
+      // The shipped rules are the placeholder, which opens no entry period:
+      // a sample version and its derived start (E4-09 item 26 rule (e)).
+      sampleRules: true,
     });
     const owner = testPool({ connectionString: app.ownerDatabaseUrl });
     const database = createPool(app.databaseUrl);
