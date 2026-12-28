@@ -20,7 +20,7 @@ import { isFlagKey } from '../src/server/flags/registry.ts';
 import { transactionalDomain } from './helpers/sending-domains.ts';
 
 const baseUrl = 'https://site.example.test';
-const rulesVersion = 'VAL-GW-LAUNCH-20260925-r1';
+const rulesVersion = 'VS-GW1-20260925-r1';
 const awardId = '11111111-1111-4111-8111-111111111111';
 const deadline = new Date('2027-04-15T09:00:00.000Z');
 const referralStatus: ReferralStatus = {
@@ -154,10 +154,7 @@ test('E8-03 required links and plain-text parity hold for each template', async 
       emailCopy.receipt.firstLine,
       emailCopy.receipt.count(6, rulesVersion),
     ],
-    giveaway_winner: [
-      emailCopy.winner.firstLine,
-      emailCopy.winner.deadline(deadline),
-    ],
+    giveaway_winner: [emailCopy.winner.firstLine, emailCopy.winner.contact],
   };
   for (const { template, payload, verified, statusToken } of cases) {
     const renderer = renderers.get(template);
@@ -261,7 +258,7 @@ test('E8-03 welcome uses the shared referral presentation', async () => {
   }
 });
 
-test('E8-03 receipt and winner use immutable rules links and the winner deadline', async () => {
+test('E8-03 receipt and winner use immutable rules links, and the winner e-mail states no deadline', async () => {
   const receipt = await renderers.get('giveaway_entry_receipt')!.render({
     email: 'reader@example.test',
     payload: { status_token_id: 'status-id', rules_version: rulesVersion },
@@ -279,16 +276,17 @@ test('E8-03 receipt and winner use immutable rules links and the winner deadline
     assert.ok(message.html?.includes(`/giveaway/rules/${rulesVersion}`));
   }
   assert.match(receipt.text, /6 entries under rules version/u);
-  assert.ok(winner.text.includes(deadline.toISOString()));
+  // E4-09 items 20 and 24 (P-050): the winner is asked for nothing, so the
+  // e-mail states no response deadline.
+  assert.ok(!winner.text.includes(deadline.toISOString()));
+  assert.doesNotMatch(`${winner.text}\n${winner.html}`, /respond by|deadline/iu);
   assert.ok(winner.text.includes('/giveaway/award?'));
   assert.ok(winner.html?.includes('/giveaway/award?'));
 });
 
 test('E8-03 rendered subjects and bodies contain no forbidden copy', async () => {
-  // E7-02 item 7: the winner keeps its Valstara copy until E4-09 changes
-  // it; no other template is exempt.
-  const legacyRenderedTerms = new Set(['valstara']);
-  const legacyTemplates = new Set(['giveaway_winner']);
+  // E4-09 item 24 rewrote the winner e-mail: no template is exempt.
+  const legacyTemplates = new Set<string>();
   const policy = JSON.parse(
     readFileSync('scripts/forbidden-copy.json', 'utf8'),
   ) as {
@@ -304,8 +302,7 @@ test('E8-03 rendered subjects and bodies contain no forbidden copy', async () =>
     const copy =
       `${message.subject}\n${message.text}\n${message.html}`.toLowerCase();
     for (const { term } of policy.entries) {
-      if (legacyTemplates.has(template) && legacyRenderedTerms.has(term))
-        continue;
+      if (legacyTemplates.has(template)) continue;
       assert.doesNotMatch(
         copy,
         new RegExp(`\\b${term}\\b`, 'iu'),
@@ -334,6 +331,7 @@ const openGiveaway: Giveaway1Settings = {
     cap: 11,
   },
   prizeHoldDays: 37,
+  winnerResponseDays: 7,
 };
 
 async function renderWelcome(

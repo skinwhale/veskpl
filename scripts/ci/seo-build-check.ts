@@ -17,6 +17,7 @@ import sharp from 'sharp';
 import { dsrCopy } from '../../src/copy/dsr.ts';
 import { errorPagesCopy } from '../../src/copy/error-pages.ts';
 import { giveawayAwardCopy } from '../../src/copy/giveaway-award.ts';
+import { giveawayDrawCopy } from '../../src/copy/giveaway-draw.ts';
 import { landingCopy } from '../../src/copy/landing.ts';
 import { leaderboardCopy } from '../../src/copy/leaderboard.ts';
 import { legalPageCopy } from '../../src/copy/legal.ts';
@@ -49,6 +50,8 @@ const pageBindings: Record<string, string> = {
   '/500': 'errorPagesCopy.serverError.meta',
   '/dsr': 'dsrCopy',
   '/giveaway/award': 'copy.meta',
+  // E4-09 item 18 (P-049): the draw proof page.
+  '/giveaway/draw': 'copy.meta',
   '/leaderboard': 'leaderboardCopy.meta',
   '/me': 'memberStatusCopy.meta',
   '/partners': 'programme',
@@ -121,6 +124,7 @@ export async function collectSeoPages(
     page('/unsubscribe', unsubscribeCopy.meta),
     page('/dsr', dsrCopy),
     page('/giveaway/award', giveawayAwardCopy.meta),
+    page('/giveaway/draw', giveawayDrawCopy.meta),
     page('/partners', partnerProgrammeContent),
     page('/partners/apply', partnersCopy.apply),
     page('/partners/dashboard', partnerDashboardCopy),

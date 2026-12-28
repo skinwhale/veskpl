@@ -1,4 +1,5 @@
 /* global document, window, getComputedStyle */
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { stubTurnstileScript } from './turnstile-script.mjs';
 
@@ -6,6 +7,15 @@ export const designWidths = Object.freeze([
   320, 360, 390, 768, 1024, 1280, 1440, 1920,
 ]);
 export const designThemes = Object.freeze(['light', 'dark']);
+
+// E4-09 item 22 (b): every published rules version's route, read from the
+// content directory.
+const rulesVersionRoutes = readdirSync(
+  new URL('../../src/content/giveaway-rules/', import.meta.url),
+)
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => `/giveaway/rules/${name.slice(0, -3)}`)
+  .sort();
 
 // Pages enter this list in the ticket that redesigns them. E11.5-12 compares
 // it to the complete rendered-page inventory.
@@ -19,14 +29,13 @@ export const enforcedPages = Object.freeze([
   '/terms',
   '/privacy',
   '/giveaway/rules',
-  '/giveaway/rules/VAL-GW-LAUNCH-20260925-r1',
-  '/giveaway/rules/VAL-GW-LAUNCH-20261001-r1',
-  '/giveaway/rules/VAL-GW-LAUNCH-20261009-r1',
-  '/giveaway/rules/VAL-GW-LAUNCH-20261126-r1',
+  ...rulesVersionRoutes,
   // E11.5-10: the task pages and the branded error pages.
   '/unsubscribe',
   '/dsr',
   '/giveaway/award',
+  // E4-09 item 18 (P-049): the draw proof page.
+  '/giveaway/draw',
   // E11.7-05: the partner programme page and the application.
   '/partners',
   '/partners/apply',

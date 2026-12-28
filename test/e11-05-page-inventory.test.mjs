@@ -235,7 +235,8 @@ async function seedEmailLinkedPages(database, applicationUrl) {
   const drawId = randomUUID();
   const entryId = randomUUID();
   const awardId = randomUUID();
-  const rulesVersion = 'VAL-GW-LAUNCH-20261009-r1';
+  // E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+  const rulesVersion = 'VS-GW1-20270115-r1';
   await database.query(
     `INSERT INTO campaign_flag (key, enabled, updated_by)
      VALUES ('giveaway.open', true, 'privacy-audit')

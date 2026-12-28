@@ -38,21 +38,8 @@ const unreachableDatabaseUrl =
 const browserImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const browserContainer = 'velskins-task-pages-' + process.pid;
-const rulesVersion = 'VAL-GW-LAUNCH-20261009-r1';
-const offer = {
-  approvedBy: 'founder',
-  unavailableProductIds: ['bundle-item'],
-  cashEurCents: 5000,
-  availableOriginalValueEurCents: 25000,
-  statedBundleValueEurCents: 30000,
-  replacements: [
-    {
-      id: 'replacement-one',
-      name: 'Replacement one',
-      retailValueEurCents: 5000,
-    },
-  ],
-};
+// E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+const rulesVersion = 'VS-GW1-20270115-r1';
 
 function token(id) {
   return deriveEmailToken(id, process.env.EMAIL_TOKEN_SECRET);
@@ -161,9 +148,10 @@ async function fixture() {
       "INSERT INTO giveaway_award (id,draw_id,prize_slot,entry_snapshot_hash,selection_position,entry_id,subscriber_id,notified_at,response_deadline_at) VALUES ($1,$2,1,decode($3,'hex'),1,$4,$5,'2026-10-01T00:03:00Z','2099-01-01T00:00:00Z')",
       [awardId, drawId, 'cd'.repeat(32), winnerEntry, winnerId],
     );
-    // The earlier provisional winner the award passed over.
+    // The earlier provisional winner the award passed over. E4-09's
+    // migration names the actor of every replacement.
     await database.query(
-      "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z')",
+      "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at,replaced_by) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z','system:award')",
       [drawId, awardId, replacedId],
     );
     return {
@@ -438,112 +426,81 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
       assert.equal(count(body, /button--primary/gu), 1);
     }
 
-    // /giveaway/award, every state of the bearer's own award
+    // /giveaway/award, every state of the bearer's own award. E4-09 item 20
+    // (P-050): a read-only status page with no form; the Valstara checks,
+    // substitution and cash flow are gone.
     const awardPath = (status) =>
       '/giveaway/award?award=' +
       data.awardId +
       '&t=' +
       encodeURIComponent(status);
     const winnerPath = awardPath(data.winnerStatus);
-    await capture(
+    const statusPage = async (state, path, response, line) => {
+      assert.equal(
+        response.headers.get('cache-control'),
+        'private, no-store',
+        state,
+      );
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+      const page = await capture(state, path, response, 200);
+      const statusCard = card(page, state);
+      assert.ok(statusCard.includes(line), `${state} line`);
+      assert.equal(count(statusCard, /<form\b/gu), 0, `${state} has no form`);
+      assert.equal(count(statusCard, /<input\b/gu), 0, `${state} input`);
+      assert.doesNotMatch(page, /turnstile/u, state);
+      return page;
+    };
+    await statusPage(
       'unavailable',
       '/giveaway/award',
       await get('/giveaway/award'),
-      200,
+      'This prize link is not available.',
     );
-    html = await capture('checks', winnerPath, await get(winnerPath), 200);
-    body = card(html, 'checks');
-    assert.match(body, /name="step" type="hidden" value="checks"/u);
-    for (const field of ['country', 'skill_answer', 'publicity_permission'])
-      assert.match(body, new RegExp(`name="${field}"`, 'u'));
-    assert.match(body, /class="cf-turnstile"/u);
-    assert.equal(count(body, /button--primary/gu), 1);
-    assert.doesNotMatch(body, /role="status"/u);
-    html = await capture(
-      'checks',
-      winnerPath + '&state=challenge-failed',
-      await post(winnerPath, { step: 'checks', country: 'DE' }),
-      200,
+    await statusPage(
+      'notified',
+      winnerPath,
+      await get(winnerPath),
+      'There is nothing to do on this page.',
     );
-    body = card(html, 'checks');
-    assert.match(
-      body,
-      /data-tone="error"[\s\S]*role="status"[^>]*>That security check did not go through/u,
+    // A passed identity check confirms the award (decision 5).
+    await data.database.query(
+      "INSERT INTO giveaway_winner_check (award_id,check_kind,outcome,checked_by,checked_at) VALUES ($1,'identity','passed','task-pages-test','2026-10-02T00:00:00Z')",
+      [data.awardId],
     );
     const award = (columns) =>
       data.database.query(`UPDATE giveaway_award SET ${columns} WHERE id=$1`, [
         data.awardId,
       ]);
-    await award("state='exhausted'");
-    html = await capture(
-      'exhausted',
-      winnerPath + '&state=exhausted',
-      await get(winnerPath),
-      200,
-    );
-    assert.match(card(html, 'exhausted'), /No reserve remains/u);
-    await award(
-      "state='confirmed', country_of_residence='DE', sanctions_passed=true",
-    );
-    html = await capture(
+    await award("state='confirmed'");
+    await statusPage(
       'confirmed',
       winnerPath + '&state=confirmed',
       await get(winnerPath),
-      200,
+      'Your identity is confirmed.',
     );
-    assert.match(card(html, 'confirmed'), /Your award is confirmed\./u);
-    await data.database.query(
-      "UPDATE giveaway_award SET substitution_state='offered', substitution_offered_at='2026-10-03T00:00:00Z', substitution_deadline_at='2099-01-01T00:00:00Z', substitution_offer=$2::jsonb WHERE id=$1",
-      [data.awardId, JSON.stringify(offer)],
-    );
-    html = await capture(
-      'substitution',
-      winnerPath + '&state=substitution',
+    await award("state='delivered'");
+    await statusPage(
+      'delivered',
+      winnerPath + '&state=delivered',
       await get(winnerPath),
-      200,
+      'Your prize has been sent.',
     );
-    body = card(html, 'substitution');
-    assert.match(body, /name="step" type="hidden" value="substitution"/u);
-    assert.match(
-      body,
-      /name="product" type="checkbox" value="replacement-one"/u,
-    );
-    assert.equal(count(body, /button--primary/gu), 1);
-    assert.equal(count(body, /button--secondary/gu), 1);
-    assert.match(body, /value="replacement"/u);
-    assert.match(body, /value="decline"/u);
-    await award(
-      'substitution_state=\'cash\', substitution=\'{"choice":"cash"}\'::jsonb',
-    );
-    html = await capture(
-      'confirmed',
-      winnerPath + '&state=cash',
-      await get(winnerPath),
-      200,
-    );
-    assert.match(
-      card(html, 'confirmed'),
-      /cash substitution has been recorded/u,
-    );
-    await award("substitution_state='replacement'");
-    html = await capture(
-      'confirmed',
-      winnerPath + '&state=replacement',
-      await get(winnerPath),
-      200,
-    );
-    assert.match(
-      card(html, 'confirmed'),
-      /Your replacement choice has been recorded\./u,
-    );
-    const replacedPath = awardPath(data.replacedStatus);
-    html = await capture(
+    await award("state='exhausted'");
+    await statusPage(
       'replaced',
+      winnerPath + '&state=replaced',
+      await get(winnerPath),
+      'This prize has passed to a new draw',
+    );
+    // The provisional winner the award passed over holds no award of their
+    // own.
+    const replacedPath = awardPath(data.replacedStatus);
+    await statusPage(
+      'unavailable',
       replacedPath,
       await get(replacedPath),
-      200,
+      'This prize link is not available.',
     );
-    assert.match(card(html, 'replaced'), /not eligible for this prize/u);
 
     // The branded 404, for any unknown route
     for (const path of ['/not-a-page', '/giveaway/rules/not-a-version']) {

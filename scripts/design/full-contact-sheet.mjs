@@ -1012,96 +1012,43 @@ function taskEntries() {
         12,
       ),
     ),
-    award('award-checks', {
+    // E4-09 item 20 (P-050): the read-only status page, in each state of the
+    // bearer's own award; the Valstara checks, substitution and cash steps
+    // are gone.
+    award('award-notified', {
       document: async (context) =>
         textOf(await context.get(awardPath(context))),
       record: true,
     }),
-    award('award-checks-country-error', {
-      path: (context) => `${awardPath(context)}&state=country-error`,
-      document: async (context) =>
-        textOf(
-          await context.post(awardPath(context), {
-            step: 'checks',
-            country: '1X',
-            skill_answer: '50',
-            publicity_permission: 'yes',
-            turnstile_token: 'ok',
-          }),
-        ),
-    }),
     award('award-no-link-unavailable', { path: '/giveaway/award' }),
-    award('award-exhausted', {
-      path: (context) => `${awardPath(context)}&state=exhausted`,
+    award('award-confirmed', {
+      path: (context) => `${awardPath(context)}&state=confirmed`,
+      document: async (context) => {
+        // A passed identity check confirms the award (decision 5).
+        await context.database.query(
+          "INSERT INTO giveaway_winner_check (award_id,check_kind,outcome,checked_by,checked_at) VALUES ($1,'identity','passed','e11-5-12-contact-sheet','2026-10-02T00:00:00Z') ON CONFLICT DO NOTHING",
+          [context.awardId],
+        );
+        await updateAward(context, "state='confirmed'");
+        return textOf(await context.get(awardPath(context)));
+      },
+    }),
+    award('award-delivered', {
+      path: (context) => `${awardPath(context)}&state=delivered`,
+      document: async (context) => {
+        await updateAward(context, "state='delivered'");
+        return textOf(await context.get(awardPath(context)));
+      },
+    }),
+    award('award-replaced', {
+      path: (context) => `${awardPath(context)}&state=replaced`,
       document: async (context) => {
         await updateAward(context, "state='exhausted'");
         return textOf(await context.get(awardPath(context)));
       },
     }),
-    award('award-replaced', {
-      path: (context) => awardPath(context, context.tokens.replacedStatus),
-      document: async (context) =>
-        textOf(
-          await context.get(awardPath(context, context.tokens.replacedStatus)),
-        ),
-    }),
-    award('award-substitution', {
-      path: (context) => `${awardPath(context)}&state=substitution`,
-      document: async (context) => {
-        await updateAward(
-          context,
-          "state='confirmed', country_of_residence='DE', sanctions_passed=true",
-        );
-        await context.database.query(
-          "UPDATE giveaway_award SET substitution_state='offered', substitution_offered_at='2026-10-03T00:00:00Z', substitution_deadline_at='2099-01-01T00:00:00Z', substitution_offer=$2::jsonb WHERE id=$1",
-          [context.awardId, JSON.stringify(substitutionOffer)],
-        );
-        return textOf(await context.get(awardPath(context)));
-      },
-    }),
-    award('award-substitution-invalid', {
-      path: (context) => `${awardPath(context)}&state=substitution-invalid`,
-      document: async (context) =>
-        textOf(
-          await context.post(awardPath(context), {
-            step: 'substitution',
-            choice: 'replacement',
-            turnstile_token: 'ok',
-          }),
-        ),
-    }),
-    award('award-confirmed', {
-      path: (context) => `${awardPath(context)}&state=confirmed`,
-      document: async (context) => {
-        await updateAward(
-          context,
-          'substitution_state=\'cash\', substitution=\'{"choice":"cash"}\'::jsonb',
-        );
-        return textOf(await context.get(awardPath(context)));
-      },
-    }),
   ];
 }
-
-const substitutionOffer = {
-  approvedBy: 'founder',
-  unavailableProductIds: ['bundle-item'],
-  cashEurCents: 5000,
-  availableOriginalValueEurCents: 25000,
-  statedBundleValueEurCents: 30000,
-  replacements: [
-    {
-      id: 'replacement-one',
-      name: 'Replacement one',
-      retailValueEurCents: 5000,
-    },
-    {
-      id: 'replacement-two',
-      name: 'Replacement two',
-      retailValueEurCents: 6000,
-    },
-  ],
-};
 
 function errorEntries() {
   return [
@@ -1377,7 +1324,8 @@ async function seed(database, fixtureUrl) {
     await pool.close();
   }
 
-  const rulesVersion = 'VAL-GW-LAUNCH-20261126-r1';
+  // E4-09 item 22 (a): a fixture version in the Velskins pattern (P-048).
+  const rulesVersion = 'VS-GW1-20270115-r1';
   const task = {
     winner: randomUUID(),
     exporter: randomUUID(),
@@ -1456,7 +1404,7 @@ async function seed(database, fixtureUrl) {
     [awardId, drawId, 'cd'.repeat(32), entryId, task.winner],
   );
   await database.query(
-    "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z')",
+    "INSERT INTO giveaway_award_candidate (draw_id,selection_position,award_id,subscriber_id,outcome,reason,checked_at,replaced_by) VALUES ($1,2,$2,$3,'replaced','deadline','2026-10-02T00:00:00Z','system:award')",
     [drawId, awardId, task.replaced],
   );
   return { tokens, awardId, joinCookies, meCookies };
