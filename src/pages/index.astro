@@ -150,17 +150,19 @@ const referralsProps = {
   referralCode: ownReferralCode,
   completedReferrals,
 } as const;
+// Read from the member, not from `state`: the same test as its 'verified'.
+const verifiedMember = member !== null && isVerifiedMember(member);
 const giveaway = await giveawayChecklist(
   getSessionDatabase(),
   giveawayEnabled,
-  state === 'verified' && member !== null ? member.id : null,
+  verifiedMember ? member.id : null,
 );
 const giveawayViewer =
   session === null
     ? 'signed-out'
     : member === null
       ? 'no-member'
-      : state === 'verified'
+      : verifiedMember
         ? 'verified'
         : 'not-verified';
 // Match the destination's plain /me state and the flag that enables its form.
@@ -171,7 +173,7 @@ const canRecheckSteam =
     memberPageState({
       signedIn: true,
       dashboardEnabled: enabled('member.dashboard'),
-      member: { status: member.status, verified: state === 'verified' },
+      member: { status: member.status, verified: verifiedMember },
     }),
   ) !== null;
 const freshLanding =
