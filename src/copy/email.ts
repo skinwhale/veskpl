@@ -31,6 +31,10 @@ export const emailCopy = {
     body: 'Use the link below if you still want to join the waitlist.',
     action: 'Verify email address',
   },
+  // E6-03: shown on both confirmation e-mails while the freeze comes before
+  // the link's own expiry.
+  confirmBefore: (deadline: string) =>
+    `Confirm before ${deadline}. The waitlist closes then, and this link stops working.`,
   welcome: {
     subject: 'Welcome to the Velskins waitlist',
     preheader: 'Your place is confirmed. Your current details are inside.',

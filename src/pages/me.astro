@@ -27,6 +27,7 @@ import {
   memberPageState,
 } from '../server/referral/status-presentation.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
+import { isFrozen } from '../server/settings/index.ts';
 import { steamDisplay } from '../server/steam/profile.ts';
 import { z } from 'zod';
 
@@ -113,6 +114,8 @@ const profileEnabled =
 const steam = await steamDisplay(getSessionDatabase(), member, profileEnabled);
 // The states that show the e-mail status (signed in, pending, verified),
 // and never while confirming leave: exactly where `inboxStatus` is set.
+// E6-03: a re-check can only add entries, so it closes at the freeze.
+const recheckOpen = profileEnabled && !isFrozen(new Date());
 const steamLimited = member?.steam_limited === true && inboxStatus !== null;
 // The re-check's outcome, from its native 303 (decision 8).
 const steamOutcome = z
@@ -300,7 +303,7 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                 <TextLink href={memberStatusCopy.steam.instructionsUrl} arrow>
                   {memberStatusCopy.steam.instructions}
                 </TextLink>
-                {profileEnabled && session !== null && (
+                {recheckOpen && session !== null && (
                   <form
                     action="/api/me/steam-recheck"
                     method="post"

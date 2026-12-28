@@ -44,6 +44,7 @@ import {
 } from '../session/token.ts';
 import {
   getCampaignSettings,
+  isFrozen,
   type CampaignSettings,
 } from '../settings/index.ts';
 import {
@@ -74,6 +75,8 @@ const failures = {
 const gateLocations = {
   noProfile: '/?join=steam-no-profile',
   limited: '/?join=steam-limited',
+  // E6-03: a Steam account with no member, at or after the freeze.
+  closed: '/?join=error-closed',
 } as const;
 
 const referralFormField = z.string();
@@ -143,6 +146,8 @@ interface SteamFlowOptions {
   readonly settings: CampaignSettings['session'];
   readonly alerts: AlertTransport;
   readonly clock?: () => Date;
+  /** The freeze (E6-03); absent, 24 hours before `launch.at`. */
+  readonly freezeAt?: Date | null;
   /** Funnel events (E9-01); absent, the cookieless collector service. */
   readonly analytics?: Pick<AnalyticsService, 'track'>;
   /** E4-03: the Steam profile gate, read only while `steam.profile` is on. */
@@ -424,10 +429,17 @@ export function createSteamSignIn(options: SteamFlowOptions) {
               verified.expiresAt,
             );
             if (!fresh) return null;
+            const members = createSubscriberRepository(connection);
+            // E6-03: from the freeze on, only a member who joined in time
+            // signs in. A new account makes no member, edge or session.
+            if (
+              isFrozen(finished, options.freezeAt) &&
+              (await members.findSteamMember(verified.steamId64, true)) === null
+            )
+              return { kind: 'closed' as const };
             // Decision 7: no profile consumes the nonce only.
             if (gate.kind === 'no-profile')
               return { kind: 'no-profile' as const };
-            const members = createSubscriberRepository(connection);
             if (
               gate.kind === 'limited' &&
               (await members.findSteamMember(verified.steamId64, true)) === null
@@ -507,10 +519,12 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           },
         );
         if (session === null) return failed();
-        if (session.kind === 'no-profile') {
+        if (session.kind === 'no-profile' || session.kind === 'closed') {
           // Decision 7: no session either; the pre-authentication cookie goes.
           clearSessionCookie(input.cookies);
-          return gateLocations.noProfile;
+          return session.kind === 'closed'
+            ? gateLocations.closed
+            : gateLocations.noProfile;
         }
         setSessionCookie(input.cookies, session.token, session.maxAgeSeconds);
         if (profile !== undefined && session.member !== null)

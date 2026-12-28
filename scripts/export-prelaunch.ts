@@ -1,4 +1,5 @@
-// E6-02: `tsx scripts/export-prelaunch.ts --output=<new directory>`.
+// E6-02, E6-03:
+// `tsx scripts/export-prelaunch.ts --output=<new directory> [--rehearsal]`.
 //
 // Writes the pre-launch export (docs/data/export-contract.md) into a new
 // directory: the main contract's partners.jsonl and attributions.jsonl, and
@@ -8,7 +9,13 @@
 // anything that could be committed), is refused. After writing, every line of
 // every file is validated against its schema. A failure removes the
 // directory, so a partial or invalid export never remains to be handed over.
-// Prints each file's line count. The freeze and hand-over are E6-03's.
+// Prints each file's line count.
+//
+// Without `--rehearsal` it is the final export: it refuses to run before the
+// freeze (24 hours before `launch.at`), while signup.enabled or
+// referral.enabled is on, or when the data holds a member or referral made
+// after the freeze. A rehearsal skips those checks and is never handed over.
+// The procedure is docs/ops/export-runbook.md.
 import { createWriteStream, type WriteStream } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { once } from 'node:events';
@@ -18,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 import { getDatabaseUrl } from '../src/server/config.ts';
 import { createPool } from '../src/server/db/pool.ts';
+import { assertExportFrozen } from '../src/server/export/freeze.ts';
 import {
   runPrelaunchExport,
   type PrelaunchExportFile,
@@ -27,9 +35,11 @@ import {
   prelaunchExportFiles,
   validateExportDirectory,
 } from '../src/server/export/validate.ts';
+import { getFreezeAt } from '../src/server/settings/index.ts';
 
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const usage = 'Usage: tsx scripts/export-prelaunch.ts --output=<new directory>';
+const usage =
+  'Usage: tsx scripts/export-prelaunch.ts --output=<new directory> [--rehearsal]';
 
 /** The output directory, refused inside the repository. */
 export function exportOutputDirectory(args: readonly string[]): string {
@@ -50,7 +60,9 @@ export function exportOutputDirectory(args: readonly string[]): string {
 }
 
 async function main(): Promise<void> {
-  const output = exportOutputDirectory(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const rehearsal = args.at(-1) === '--rehearsal';
+  const output = exportOutputDirectory(rehearsal ? args.slice(0, -1) : args);
   const database = createPool(getDatabaseUrl());
   const streams = new Map<PrelaunchExportFile, WriteStream>();
   let created = false;
@@ -65,11 +77,21 @@ async function main(): Promise<void> {
         createWriteStream(join(output, name), { flags: 'wx', mode: 0o600 }),
       );
     }
-    const counts = await runPrelaunchExport(database, async (file, chunk) => {
-      const stream = streams.get(file);
-      if (stream === undefined) throw new Error(`Unknown export file ${file}.`);
-      if (!stream.write(chunk)) await once(stream, 'drain');
-    });
+    const counts = await runPrelaunchExport(
+      database,
+      async (file, chunk) => {
+        const stream = streams.get(file);
+        if (stream === undefined)
+          throw new Error(`Unknown export file ${file}.`);
+        if (!stream.write(chunk)) await once(stream, 'drain');
+      },
+      rehearsal
+        ? {}
+        : {
+            check: (snapshot) =>
+              assertExportFrozen(snapshot, getFreezeAt(), new Date()),
+          },
+    );
     await Promise.all(
       [...streams.values()].map(async (stream) => {
         const done = finished(stream);
@@ -86,6 +108,11 @@ async function main(): Promise<void> {
     }
     completed = true;
     process.stdout.write(`${JSON.stringify(counts)}\n`);
+    process.stderr.write(
+      rehearsal
+        ? 'Rehearsal: the freeze was not checked. Never hand these files over.\n'
+        : 'Final export: the freeze held.\n',
+    );
   } finally {
     if (created && !completed) {
       for (const stream of streams.values()) stream.destroy();

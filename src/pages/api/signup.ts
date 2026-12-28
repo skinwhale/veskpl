@@ -25,6 +25,7 @@ import {
 import { verifySessionCsrf } from '../../server/session/index.ts';
 import { resolvePageSession } from '../../server/session/runtime.ts';
 import { maskPendingEmail } from '../../server/subscriber/member-email.ts';
+import { isFrozen } from '../../server/settings/index.ts';
 import { emailStepAnswer } from '../../server/subscriber/native-answer.ts';
 import {
   type AdmissionGate,
@@ -111,6 +112,8 @@ export interface SignupRouteDependencies {
   readonly flagChallengeTimeout: (subscriberId: string) => Promise<void>;
   readonly ipPrefixPepper: string;
   readonly clock?: () => Date;
+  /** The freeze (E6-03); absent, 24 hours before `launch.at`. */
+  readonly freezeAt?: Date | null;
   readonly monotonicClock?: () => number;
   readonly sleep?: (milliseconds: number) => Promise<void>;
 }
@@ -310,9 +313,11 @@ export function createSignupRoute(
     // store, so doing it first would violate the challenge boundary on this
     // public write route. A disabled route returns honest paused copy before
     // rate limiting or signup work.
+    // E6-03: the freeze closes the step by the clock, whatever the flag.
+    const closed = isFrozen(clock(), dependencies.freezeAt);
     let signupEnabled: boolean;
     try {
-      signupEnabled = await dependencies.isSignupEnabled();
+      signupEnabled = !closed && (await dependencies.isSignupEnabled());
     } catch (error) {
       return dependencyRejection(error);
     }
@@ -322,7 +327,7 @@ export function createSignupRoute(
           request,
           jsonResponse(200, {
             status: 'paused',
-            message: signupCopy.paused,
+            message: closed ? signupCopy.closed : signupCopy.paused,
           }),
         ),
       };

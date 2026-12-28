@@ -9,13 +9,18 @@ import TextLink from '../components/text-link.astro';
 import NativeWidgets from '../components/landing/join-block-native-widgets.astro';
 import ResendForm from '../components/landing/join-block-resend-form.astro';
 import { landingCopy } from '../copy/landing.ts';
-import { joinCopy, signupFormCopy, steamLimitHelpUrl } from '../copy/join.ts';
+import {
+  joinCopy,
+  signupCopy,
+  signupFormCopy,
+  steamLimitHelpUrl,
+} from '../copy/join.ts';
 import { STEAM_API_KEY_WARNING, VERIFY_EXACT_URL } from '../copy/security.ts';
 import { purposeLifetimeMs } from '../server/verification/service.ts';
 import { memberEntryCount } from '../server/giveaway/member-entry.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
 import { getConfig } from '../server/config.ts';
-import { getCampaignSettings } from '../server/settings/index.ts';
+import { getCampaignSettings, getFreezeAt } from '../server/settings/index.ts';
 
 interface Props {
   signedReferralCapture: string | null;
@@ -31,6 +36,8 @@ interface Props {
     | 'signed-in-no-email'
     | 'email-sent'
     | 'verified';
+  /** From the freeze on (E6-03), signed out and paused say it closed. */
+  readonly signupsClosed?: boolean;
   readonly csrf?: string;
   readonly maskedEmail?: string;
   readonly error?: string;
@@ -48,6 +55,7 @@ const {
   referralLink,
   giveawayEnabled,
   state,
+  signupsClosed = false,
   csrf,
   maskedEmail,
   error,
@@ -70,7 +78,14 @@ const protectedForm = acceptsEmail || emailSent;
 const turnstileSiteKey = protectedForm
   ? getConfig().turnstileSiteKey
   : undefined;
-const expiryHours = purposeLifetimeMs.verify / 3_600_000;
+// A link lives a week, or until the freeze when that comes first (E6-03).
+const freezeAt = getFreezeAt();
+const expiryHours = Math.floor(
+  Math.min(
+    purposeLifetimeMs.verify,
+    freezeAt === null ? Infinity : freezeAt.getTime() - Date.now(),
+  ) / 3_600_000,
+);
 // E4-03 decision 2: the limited-account step names `contact.email` while
 // it is set.
 const contactEmail =
@@ -96,6 +111,16 @@ const entryCount =
         <>
           <Icon name="alert-circle" size="base" />
           <span>{error}</span>
+        </>
+      </p>
+    )
+  }
+  {
+    state === 'signed-out' && signupsClosed && !error && (
+      <p class="signup-notice signup-notice--info" role="status">
+        <>
+          <Icon name="info" size="base" />
+          <span>{joinCopy.closed}</span>
         </>
       </p>
     )
@@ -213,9 +238,13 @@ const entryCount =
           <span class="landing-paused__tile">
             <Icon name="pause" size="md" />
           </span>
-          <h2>{landingCopy.paused.heading}</h2>
+          <h2>
+            {signupsClosed
+              ? signupCopy.closedHeading
+              : landingCopy.paused.heading}
+          </h2>
         </div>
-        <p>{landingCopy.paused.body}</p>
+        <p>{signupsClosed ? signupCopy.closed : landingCopy.paused.body}</p>
       </div>
     )
   }

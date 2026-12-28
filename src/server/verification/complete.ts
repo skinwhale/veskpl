@@ -23,12 +23,25 @@ import {
 } from '../giveaway/accrue.ts';
 import type { FlagService } from '../flags/types.ts';
 import type { UtmParameters } from '../referral/capture.ts';
+import { isFrozen } from '../settings/index.ts';
 
 import { createVerificationService } from './service.ts';
 import type { ConsumeResult } from './types.ts';
 
+/**
+ * Thrown inside the transaction when a first use arrives at or after the
+ * freeze (E6-03), so everything it did rolls back, the token included.
+ */
+export class SignupsClosedError extends Error {
+  public constructor() {
+    super('Sign-ups are closed.');
+    this.name = 'SignupsClosedError';
+  }
+}
+
 export interface VerificationCompletion {
-  readonly outcome: ConsumeResult;
+  /** `closed`: a link not used before the freeze (E6-03). */
+  readonly outcome: ConsumeResult | 'closed';
   readonly referralCode: string | null;
   readonly referralStatus: ReferralStatus | null;
 }
@@ -49,6 +62,8 @@ export interface VerificationCompletionDependencies {
   readonly clock?: () => Date;
   readonly addressPepper?: string;
   readonly referralEnabled?: boolean;
+  /** The freeze (E6-03); absent, 24 hours before `launch.at`. */
+  readonly freezeAt?: Date | null;
   readonly giveaway?: {
     flags: Pick<FlagService, 'isEnabled'>;
     currentRules: () => CurrentGiveawayRules;
@@ -81,7 +96,9 @@ export interface VerificationCompletionSteps {
  * edge confirmation. `/verify` runs it after consuming a `verify` token, and
  * the partner application's confirmation (E11.7-05, D-050) after consuming a
  * `partner_application` token for a `pending` subscriber, so a member created
- * by an application is identical to a waitlist signup.
+ * by an application is identical to a waitlist signup. From the freeze on
+ * (E6-03) a fresh completion throws `SignupsClosedError`: this is the only
+ * place a member becomes verified, so nothing confirmed later counts.
  */
 export async function completeVerificationInTransaction(
   connection: DatabaseConnection,
@@ -106,6 +123,8 @@ export async function completeVerificationInTransaction(
     // counters and giveaway entries together.
     await completion.lockFreshCompletion();
     const verificationTime = clock();
+    if (isFrozen(verificationTime, dependencies.freezeAt))
+      throw new SignupsClosedError();
     const verified = await completion.markVerified(
       subscriberId,
       verificationTime,
@@ -258,6 +277,13 @@ export function createVerificationCompletionService(
         outcome: consumed.outcome,
         referralCode: referralEnabled ? subscriber.referral_code : null,
         referralStatus: await referral.status(subscriberId),
+      };
+    }).catch((error: unknown) => {
+      if (!(error instanceof SignupsClosedError)) throw error;
+      return {
+        outcome: 'closed' as const,
+        referralCode: null,
+        referralStatus: null,
       };
     });
     if (

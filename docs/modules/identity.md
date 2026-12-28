@@ -32,6 +32,14 @@ Under FOUNDER-INPUT P-029, an export through the partner application's confirmed
 
 FOUNDER-INPUT P-015 keeps a Steam-only member until they give an e-mail, leave after verification, are erased, or the pre-launch database is deleted (PL-OQ-15 (d)). There is no member expiry job. The session expires and signing in again returns the visitor to the same member.
 
+## The freeze (E6-03)
+
+From `getFreezeAt()` (`launch.at` minus 24 hours; `null` while `launch.at` is empty) no one becomes a member or a verified member, by the server's clock and whatever the flags say. Founder decision 2026-12-28, PL-OQ-15.
+
+- `completeVerificationInTransaction` is the only place a member becomes verified. On an unused token it throws `SignupsClosedError` from the freeze on, so the transaction rolls back and the token stays unspent. A token already used still answers as success. A partner's confirmation goes through the same code and answers paused.
+- The Steam callback creates no member, referral or session for a SteamID64 with no member and redirects to `/?join=error-closed`. An existing member signs in as before.
+- `POST /api/signup` and `POST /api/resend-verification` answer paused; the limited-account re-check answers as switched off; verification reminders stop. The final reminder can be sent only in the 24 hours before the freeze.
+
 ## Steam profile and the joining gate (E4-03)
 
 Behind `steam.profile` (default off). `SteamProfileProvider` (`src/server/steam/profile.ts`, VF-02) reads persona, avatar hash and `profilestate` from `GetPlayerSummaries`, the ban flags from `GetPlayerBans`, and `isLimitedAccount` from `https://steamcommunity.com/profiles/<id>/?xml=1&nocache=<unique>`, each with a five-second deadline and a size cap. JSON answers are validated with Zod; the XML page is read strictly (one `<profile>` root, CDATA and comments removed, the SteamID64 must match, `isLimitedAccount` exactly once, `0` or `1`). Any HTTP error, timeout, unreadable answer, missing field or vanished page is "could not be checked": one sanitized P3 log line with no SteamID64, URL or key. Without `STEAM_WEB_API_KEY` every check fails, with one P2 alert per process start.

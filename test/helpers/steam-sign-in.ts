@@ -77,6 +77,8 @@ export interface SteamSignInFixtureOptions {
   readonly database: DatabasePool;
   readonly secret: string;
   readonly clock: () => Date;
+  /** The freeze (E6-03); absent, the shipped settings'. */
+  readonly freezeAt?: Date | null;
   /** `auth.steam` is on; every other key is answered here. */
   readonly isEnabled: (key: string) => Promise<boolean>;
   readonly attributeReferral?: SteamReferralAttribution;
@@ -103,6 +105,7 @@ export function createSteamSignInFixture(options: SteamSignInFixtureOptions) {
     settings: fixtureSessionSettings,
     alerts: { send: async () => undefined },
     clock: options.clock,
+    ...(options.freezeAt === undefined ? {} : { freezeAt: options.freezeAt }),
     ...(options.attributeReferral === undefined
       ? {}
       : { attributeReferral: options.attributeReferral }),

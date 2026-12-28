@@ -7,6 +7,29 @@ import { createVerificationService } from '../verification/service.ts';
 
 export const finalReminderBatchSize = 500;
 
+const finalReminderWindowMs = 24 * 60 * 60 * 1_000;
+
+/**
+ * The final reminder goes out in the day before the freeze (E6-03, founder
+ * 2026-12-28), while a confirmation still counts. Outside that day it throws.
+ */
+export function assertFinalReminderWindow(
+  now: Date,
+  freezeAt: Date | null,
+): void {
+  if (freezeAt === null)
+    throw new Error('launch.at is empty, so there is no freeze to remind of.');
+  const left = freezeAt.getTime() - now.getTime();
+  if (left <= 0)
+    throw new Error(
+      `The freeze was at ${freezeAt.toISOString()}; a confirmation no longer counts.`,
+    );
+  if (left > finalReminderWindowMs)
+    throw new Error(
+      `Send the final reminder in the 24 hours before the freeze at ${freezeAt.toISOString()}.`,
+    );
+}
+
 export function createFinalReminderJob(
   database: DatabasePool,
   clock: () => Date,

@@ -154,7 +154,25 @@ export type ExportPage<Row> = (
   limit: number,
 ) => Promise<readonly Row[]>;
 
+/** What the final export checks about the freeze (E6-03). */
+export interface ExportFreezeFacts {
+  /** The stored switches among the keys asked for; a missing one is absent. */
+  readonly flags: readonly {
+    readonly key: string;
+    readonly enabled: boolean;
+  }[];
+  /** Steam members made, or members confirmed, at or after the freeze. */
+  readonly lateMembers: number;
+  /** Referral edges made at or after the freeze. */
+  readonly lateReferrals: number;
+}
+
 export interface ExportSnapshot {
+  /** Read in the export's own snapshot, so it describes the exported data. */
+  freezeFacts(
+    freezeAt: Date,
+    flagKeys: readonly string[],
+  ): Promise<ExportFreezeFacts>;
   readonly partners: ExportPage<ExportPartnerRow>;
   readonly attributions: ExportPage<ExportAttributionRow>;
   readonly members: ExportPage<ExportMemberRow>;
@@ -319,6 +337,35 @@ export async function openExportSnapshot(
       text: 'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY',
     });
     return {
+      async freezeFacts(freezeAt, flagKeys) {
+        if (closed) throw new Error('The export snapshot is closed.');
+        const flags = await connection.list<{ key: string; enabled: boolean }>(
+          {
+            text: `SELECT key, enabled FROM campaign_flag
+              WHERE key = ANY ($1::text[]) ORDER BY key`,
+            values: [flagKeys],
+          },
+          flagKeys.length,
+        );
+        const late = await connection.readOne<{
+          members: number;
+          referrals: number;
+        }>({
+          text: `SELECT
+              (SELECT count(*)::int FROM subscriber
+                WHERE (steam_id64 IS NOT NULL AND created_at >= $1)
+                  OR verified_at >= $1) AS members,
+              (SELECT count(*)::int FROM referral_edge
+                WHERE created_at >= $1) AS referrals`,
+          values: [freezeAt],
+        });
+        if (late === null) throw new Error('The freeze could not be read.');
+        return {
+          flags,
+          lateMembers: late.members,
+          lateReferrals: late.referrals,
+        };
+      },
       partners: capped(partnersPage(connection)),
       attributions: capped(attributionsPage(connection)),
       members: capped(membersPage(connection)),

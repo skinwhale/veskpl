@@ -7,6 +7,7 @@ import {
 import { withTransaction } from '../db/transaction.ts';
 import { createEmailRepository } from '../db/email.ts';
 import { createEmailQueue } from '../email/queue.ts';
+import { isFrozen } from '../settings/index.ts';
 import { createVerificationService } from '../verification/service.ts';
 
 export const verificationReminderOffsetsHours = [1, 24, 72] as const;
@@ -22,6 +23,8 @@ export interface VerificationReminderJob {
 
 export interface VerificationReminderDependencies {
   readonly clock?: () => Date;
+  /** The freeze (E6-03); absent, 24 hours before `launch.at`. */
+  readonly freezeAt?: Date | null;
 }
 
 export function verificationReminderBusinessKey(
@@ -40,6 +43,7 @@ export function createVerificationReminderJob(
     createSubscriberMaintenanceRepository(database),
     database,
     dependencies.clock ?? (() => new Date()),
+    dependencies.freezeAt,
   );
 }
 
@@ -47,9 +51,12 @@ function createVerificationReminderJobWithRepository(
   repository: SubscriberMaintenanceRepository,
   database: DatabasePool,
   clock: () => Date,
+  freezeAt?: Date | null,
 ): VerificationReminderJob {
   return {
     async run(limit) {
+      // E6-03: a link sent from the freeze on could not be used.
+      if (isFrozen(clock(), freezeAt)) return { queued: 0, scanned: 0 };
       const due = await repository.listDueVerificationReminders(clock(), limit);
       let queued = 0;
 

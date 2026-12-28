@@ -16,6 +16,7 @@ import {
 import { verifySessionCsrf } from '../../server/session/index.ts';
 import { resolvePageSession } from '../../server/session/runtime.ts';
 import { rejectsEmailStep } from '../../server/subscriber/member-email.ts';
+import { isFrozen } from '../../server/settings/index.ts';
 import { emailStepAnswer } from '../../server/subscriber/native-answer.ts';
 import { resendVerificationCopy } from '../../copy/resend-verification.ts';
 import { getConfig } from '../../server/config.ts';
@@ -66,6 +67,8 @@ export interface ResendVerificationRouteDependencies {
   ) => Promise<ResendVerificationOutcome>;
   readonly flagChallengeTimeout: (subscriberId: string) => Promise<void>;
   readonly clock?: () => Date;
+  /** The freeze (E6-03); absent, 24 hours before `launch.at`. */
+  readonly freezeAt?: Date | null;
   readonly monotonicClock?: () => number;
   readonly sleep?: (milliseconds: number) => Promise<void>;
 }
@@ -158,6 +161,15 @@ export function createResendVerificationRoute(
         if (session === null) return reject('session_required');
         if (!verifySessionCsrf(session.csrf, formData?.get('csrf')))
           return reject('csrf_failed');
+        // E6-03: a link sent from the freeze on could not be used.
+        if (isFrozen(now, dependencies.freezeAt))
+          return emailStepAnswer(
+            request,
+            jsonResponse(200, {
+              status: 'paused',
+              message: signupCopy.closed,
+            }),
+          );
         if (
           (await dependencies.consumeIpRateLimit(
             clientAddress,

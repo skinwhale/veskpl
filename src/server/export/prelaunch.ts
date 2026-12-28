@@ -216,11 +216,16 @@ function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
 export async function runPrelaunchExport(
   database: DatabasePool,
   write: PrelaunchExportSink,
-  options: { readonly batchSize?: number } = {},
+  options: {
+    readonly batchSize?: number;
+    /** Runs first, on the export's own snapshot; a throw stops the export. */
+    readonly check?: (snapshot: ExportSnapshot) => Promise<void>;
+  } = {},
 ): Promise<PrelaunchExportCounts> {
   const batchSize = options.batchSize ?? exportBatchSize;
   const snapshot = await openExportSnapshot(database);
   try {
+    await options.check?.(snapshot);
     const counts = {} as PrelaunchExportCounts;
     for (const { file, schema, pages } of sources) {
       let count = 0;
