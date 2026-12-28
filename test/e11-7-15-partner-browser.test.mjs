@@ -63,7 +63,8 @@ const playwrightImage =
 const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const islandElements = new Set([
   'velskins-join-block',
-  'valstara-leaderboard',
+  // E5-09 named rewrite (founder-authorised 2026-12-28).
+  'velskins-leaderboard',
   'velskins-comparison',
 ]);
 

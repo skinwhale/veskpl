@@ -1,0 +1,434 @@
+---
+import Card from '../card.astro';
+import Pill from '../pill.astro';
+import Section from '../section.astro';
+import Leaderboard from '../../islands/Leaderboard.astro';
+import { landingCopy } from '../../copy/landing.ts';
+import { getCampaignSettings } from '../../server/settings/index.ts';
+
+/*
+  Design spec §4.9 (mock-up 08, E5-09): the referral competition.
+
+  The heading, the subline, the distinction line, the prize ladder and the
+  footer line always render; the subline only while its pool is set. The
+  ladder renders exactly `campaign.competition.prizes`: the first item large,
+  the other items as smaller cards, balance places as one row each, and
+  "Prizes are announced with the rules." while the list is empty. An item
+  without an `imagePath` shows the neutral tile with its name (design spec
+  §7); 2nd and 3rd place keep the labels the setting holds (P-046, E5-09
+  founder decision 7). The cards are built here, not in a shared prize card
+  (founder decision 7).
+
+  The leaderboard table sits beside the first prize while
+  `leaderboard.public` is on. Off, the table's column is left out with no
+  notice, the ladder takes the full width and no island ships (founder
+  decision 4).
+*/
+interface Props {
+  leaderboardEnabled: boolean;
+}
+
+const { leaderboardEnabled } = Astro.props;
+const { competition: copy } = landingCopy;
+const competition = getCampaignSettings().campaign.competition;
+
+function money(minor: bigint, currency: string): string {
+  const base = new Intl.NumberFormat('en', { style: 'currency', currency });
+  const digits = base.resolvedOptions().maximumFractionDigits ?? 2;
+  const scale = 10n ** BigInt(digits);
+  const whole = minor / scale;
+  const part = minor % scale;
+  if (part === 0n) {
+    return new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(`${whole}` as `${number}`);
+  }
+  return base.format(
+    `${whole}.${part.toString().padStart(digits, '0')}` as `${number}`,
+  );
+}
+
+const amount = (minor: bigint | null | undefined) =>
+  minor == null || competition.currency === null
+    ? null
+    : money(minor, competition.currency);
+
+const ordinalSuffix = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
+const ordinal = (place: number) =>
+  `${place}${ordinalSuffix[ordinalRules.select(place) as keyof typeof ordinalSuffix] ?? ordinalSuffix.other}`;
+const placesLabel = ({ from, to }: { from: number; to: number }) =>
+  from === to ? ordinal(from) : `${ordinal(from)}–${ordinal(to)}`;
+
+const pool = amount(competition.poolMinor);
+const entryUnit = amount(competition.entryUnitMinor);
+
+// The distinction line (design spec §4.9): its places and entry unit from
+// the prizes and `entryUnitMinor`; a part whose setting is empty is left out.
+const ranked = competition.prizes.filter((prize) => prize.award === 'ranked');
+const drawn = competition.prizes.filter((prize) => prize.award === 'drawn');
+const distinction = [
+  copy.distinction.joining,
+  ranked.length > 0 &&
+    copy.distinction.ranked(
+      ordinal(Math.min(...ranked.map((prize) => prize.places.from))),
+    ),
+  drawn.length > 0 &&
+    copy.distinction.drawn(
+      ordinal(Math.min(...drawn.map((prize) => prize.places.from))),
+      ordinal(Math.max(...drawn.map((prize) => prize.places.to))),
+      entryUnit,
+    ),
+  copy.distinction.started,
+  copy.distinction.onePrize,
+]
+  .filter(Boolean)
+  .join(' ');
+
+const imageSource = (imagePath: string | null | undefined) =>
+  imagePath == null ? null : imagePath.slice('public'.length);
+
+const ladder = competition.prizes.map((prize, index) => ({
+  key: `${prize.places.from}`,
+  places: placesLabel(prize.places),
+  label: prize.label,
+  value: amount(prize.valueMinor),
+  image: imageSource(prize.imagePath),
+  drawn: prize.award === 'drawn',
+  kind: prize.kind,
+  first: index === 0 && prize.kind === 'item',
+  each: prize.places.to > prize.places.from,
+}));
+// The value line as the copy layer words it, with its figure set apart so
+// only the figure is in mono (design spec §2).
+const valueParts = (value: string) => {
+  const line = copy.ladder.value(value);
+  const at = line.indexOf(value);
+  return [line.slice(0, at), line.slice(at + value.length)] as const;
+};
+const items = ladder.filter((prize) => prize.kind === 'item');
+const balances = ladder.filter((prize) => prize.kind === 'balance');
+---
+
+<Section
+  id="competition"
+  class="competition"
+  aria-labelledby="competition-title"
+  data-competition
+>
+  <Fragment slot="heading">
+    <h2 id="competition-title">{copy.heading}</h2>
+    {
+      pool !== null && (
+        <p data-competition-subline>{copy.subline(competition.topN, pool)}</p>
+      )
+    }
+    <p class="competition__distinction" data-competition-distinction>
+      {distinction}
+    </p>
+  </Fragment>
+  <div class="competition__grid">
+    <div class="competition__ladder" data-competition-ladder>
+      {
+        ladder.length === 0 ? (
+          <p class="competition__empty" data-competition-empty>
+            {copy.ladder.empty}
+          </p>
+        ) : (
+          <>
+            {items.length > 0 && (
+              <ol class="competition__items">
+                {items.map((prize) => (
+                  <li
+                    class:list={[
+                      'competition__item',
+                      prize.first && 'competition__item--first',
+                    ]}
+                  >
+                    <Card
+                      class="competition__card"
+                      data-competition-prize={prize.key}
+                      data-competition-first={prize.first ? '' : undefined}
+                    >
+                      <div class="competition__card-head">
+                        <h3 class="competition__place">
+                          {copy.ladder.place(prize.places)}
+                        </h3>
+                        {prize.drawn && (
+                          <Pill data-competition-drawn>
+                            {copy.ladder.drawn}
+                          </Pill>
+                        )}
+                      </div>
+                      {prize.image === null ? (
+                        <div class="competition__tile" data-competition-tile>
+                          <span data-competition-name>{prize.label}</span>
+                        </div>
+                      ) : (
+                        <>
+                          <img
+                            class="competition__image"
+                            src={prize.image}
+                            alt=""
+                            decoding="async"
+                            loading="lazy"
+                          />
+                          <p class="competition__name" data-competition-name>
+                            {prize.label}
+                          </p>
+                        </>
+                      )}
+                      {prize.value !== null && (
+                        <p class="competition__value" data-competition-value>
+                          {valueParts(prize.value)[0]}
+                          <span class="competition__figure">{prize.value}</span>
+                          {valueParts(prize.value)[1]}
+                        </p>
+                      )}
+                    </Card>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {balances.map((prize) => (
+              <div
+                class="competition__balance"
+                data-competition-balance={prize.key}
+              >
+                <p class="competition__balance-line">
+                  {copy.ladder.balance(
+                    prize.places,
+                    prize.value,
+                    prize.each,
+                    prize.drawn,
+                  )}
+                </p>
+                <p class="competition__balance-note">
+                  {copy.ladder.balanceNote}
+                </p>
+              </div>
+            ))}
+          </>
+        )
+      }
+    </div>
+    {
+      leaderboardEnabled && (
+        <div class="competition__board" data-leaderboard-column>
+          <Leaderboard />
+        </div>
+      )
+    }
+  </div>
+  <p class="competition__footer" data-competition-footer>
+    {copy.footer(competition.prizeHoldDays)}
+  </p>
+</Section>
+
+<style>
+  .competition {
+    --gutter: var(--space-3);
+    --gutter-wide: var(--space-3);
+
+    padding-block-end: var(--section-gap);
+  }
+
+  .competition__distinction {
+    color: var(--bone-50);
+    text-wrap: pretty;
+  }
+
+  /* The ladder above the table below lg; the table beside the first prize
+     from lg (design spec §4.9). Without the table the ladder takes the full
+     width (founder decision 4). */
+  .competition__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+
+  .competition__ladder {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-inline-size: var(--space-0);
+  }
+
+  .competition__items {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin: var(--space-0);
+    padding: var(--space-0);
+    list-style: none;
+  }
+
+  .competition__item {
+    display: flex;
+    min-inline-size: var(--space-0);
+  }
+
+  .competition :global(.competition__card) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    min-inline-size: var(--space-0);
+  }
+
+  .competition__card-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .competition .competition__place {
+    margin: var(--space-0);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-1);
+  }
+
+  .competition__item--first .competition__place {
+    color: var(--bone-50);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+  }
+
+  /* The item: its image, or the neutral tile with its name (design spec
+     §7, PL-OQ-19). */
+  .competition__tile,
+  .competition__image {
+    box-sizing: border-box;
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
+    border: var(--border-thin) solid var(--ink-600);
+    border-radius: var(--radius-control);
+    background-color: var(--ink-900);
+  }
+
+  .competition__image {
+    display: block;
+    object-fit: contain;
+  }
+
+  .competition__tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-2);
+    color: var(--bone-50);
+    font-size: var(--step-1);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-1);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* The first prize's tile takes the height its card is given. */
+  .competition__item--first .competition__tile,
+  .competition__item--first .competition__image {
+    flex-grow: 1;
+  }
+
+  .competition__item--first .competition__tile {
+    font-size: var(--step-3);
+    line-height: var(--leading-3);
+  }
+
+  .competition__grid p {
+    margin: var(--space-0);
+  }
+
+  .competition__name {
+    color: var(--bone-50);
+    font-weight: var(--weight-semibold);
+  }
+
+  .competition__value {
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-2);
+  }
+
+  .competition__figure {
+    color: var(--bone-50);
+    font-family: var(--font-mono);
+    font-size: var(--step-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .competition__balance {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+    padding: var(--space-2) var(--space-3);
+    background-color: var(--ink-800);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-1);
+  }
+
+  .competition__balance-line {
+    color: var(--bone-50);
+    font-size: var(--step-2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-2);
+  }
+
+  .competition__balance-note,
+  .competition__empty {
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+
+  .competition__footer {
+    margin: var(--space-0);
+    padding-block-start: var(--space-3);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+  }
+
+  /* 2nd and 3rd side by side from sm (design spec §3.3). */
+  @media (min-width: 48rem) {
+    .competition__items {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .competition__item--first {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .competition {
+      padding-block-end: var(--section-gap-wide);
+    }
+
+    .competition__grid:has(> [data-leaderboard-column]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* The full-width ladder: the first prize on the left, the smaller cards
+       stacked beside it. */
+    .competition__grid:not(:has(> [data-leaderboard-column]))
+      .competition__items {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .competition__grid:not(:has(> [data-leaderboard-column]))
+      .competition__item--first {
+      grid-column: 1;
+      grid-row: span 2;
+    }
+  }
+</style>

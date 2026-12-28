@@ -10,6 +10,7 @@ import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { testPool } from './helpers/pg-pool.ts';
 
+import { landingCopy } from '../src/copy/landing.ts';
 import { leaderboardCopy } from '../src/copy/leaderboard.ts';
 import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
 import { createPool } from '../src/server/db/pool.ts';
@@ -232,7 +233,9 @@ after(async () => {
   await databaseFixture?.dispose();
 });
 
-test('the short anonymised board renders exact counts and the snapshot age', async () => {
+// E5-09 named rewrite (founder-authorised 2026-12-28): the count cells show
+// the figures alone and the meta line reads "Updated {time}".
+test('the short anonymised board renders exact counts and the snapshot time', async () => {
   const context = await browser.newContext();
   const requests = [];
   const page = await context.newPage();
@@ -245,12 +248,11 @@ test('the short anonymised board renders exact counts and the snapshot age', asy
   );
   assert.equal(await entries.count(), 2, 'a two-row snapshot is not padded');
   assert.deepEqual(await page.locator('.leaderboard-count').allTextContents(), [
-    leaderboardCopy.confirmedReferrals(7),
-    leaderboardCopy.confirmedReferrals(3),
+    '7',
+    '3',
   ]);
   const meta = await page.locator('[data-leaderboard-meta]').textContent();
-  assert.match(meta ?? '', /Snapshot taken at/u);
-  assert.match(meta ?? '', /Snapshot age:/u);
+  assert.match(meta ?? '', /Updated /u);
 
   assert.deepEqual(await context.cookies(), []);
   assert.deepEqual(
@@ -302,7 +304,7 @@ test('flipping leaderboard.public off removes the section within the flag TTL', 
   const pageResponse = await globalThis.fetch(`${hostOrigin}/leaderboard`);
   const pageBody = await pageResponse.text();
   assert.equal(pageResponse.status, 200);
-  assert.doesNotMatch(pageBody, /<valstara-leaderboard\b/u);
+  assert.doesNotMatch(pageBody, /<velskins-leaderboard\b/u);
   assert.doesNotMatch(pageBody, /data-leaderboard-section/u);
   await context.close();
 });
@@ -315,10 +317,10 @@ test('the built route contains the third island and no fourth', async () => {
   for (let attempt = 0; attempt < 30; attempt += 1) {
     const response = await globalThis.fetch(`${hostOrigin}/leaderboard`);
     body = await response.text();
-    if (body.includes('<valstara-leaderboard')) break;
+    if (body.includes('<velskins-leaderboard')) break;
     await new Promise((resolve) => globalThis.setTimeout(resolve, 250));
   }
-  assert.match(body, /<valstara-leaderboard\b/u);
+  assert.match(body, /<velskins-leaderboard\b/u);
   const scripts = [
     ...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu),
   ].map(([, attributes, content]) => ({ attributes, content }));
@@ -326,7 +328,7 @@ test('the built route contains the third island and no fourth', async () => {
     script.content.includes('valstara-theme'),
   );
   const leaderboard = scripts.filter((script) =>
-    script.content.includes('valstara-leaderboard'),
+    script.content.includes('velskins-leaderboard'),
   );
   const structuredData = scripts.filter((script) =>
     script.attributes.includes('type="application/ld+json"'),
@@ -343,4 +345,176 @@ test('the built route contains the third island and no fourth', async () => {
     scripts.length,
     theme.length + leaderboard.length + structuredData.length + pageView.length,
   );
+});
+
+// --- E5-09 founder decision 4: both flag states, on / and /leaderboard ----
+
+async function setLeaderboardFlag(enabled) {
+  await databaseFixture.database.query(
+    `
+      INSERT INTO campaign_flag (key, enabled, updated_by)
+      VALUES ('leaderboard.public', $1, 'leaderboard-rendered-test')
+      ON CONFLICT (key) DO UPDATE
+      SET enabled = EXCLUDED.enabled,
+          updated_at = CURRENT_TIMESTAMP,
+          updated_by = EXCLUDED.updated_by
+    `,
+    [enabled],
+  );
+}
+
+// The page as the server renders it once the flag cache has the new state.
+async function renderedOnceFlag(path, test) {
+  let body = '';
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    body = await (await globalThis.fetch(`${hostOrigin}${path}`)).text();
+    if (test(body)) return body;
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 250));
+  }
+  return body;
+}
+
+const competitionSection = (body) =>
+  /<section\b[^>]*\bid="competition"[^>]*>[\s\S]*?<\/section>/u.exec(
+    body,
+  )?.[0] ?? '';
+
+const islandScripts = (body) =>
+  [...body.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gu)].filter(
+    ([, content]) => content.includes('velskins-leaderboard'),
+  );
+
+test('E5-09: leaderboard.public on, the landing table shows the same snapshot rows as /leaderboard under <th scope> headers', async () => {
+  await setLeaderboardFlag(true);
+  const body = await renderedOnceFlag('/', (html) =>
+    html.includes('<velskins-leaderboard'),
+  );
+  const section = competitionSection(body);
+  assert.match(section, /data-leaderboard-column/u);
+  assert.equal((body.match(/<velskins-leaderboard\b/gu) ?? []).length, 1);
+  assert.equal(islandScripts(body).length, 1);
+  const headers = [
+    ...section.matchAll(/<th\b[^>]*scope="col"[^>]*>([\s\S]*?)<\/th>/gu),
+  ].map(([, text]) => text.replace(/<[^>]+>/gu, '').trim());
+  assert.deepEqual(headers, Object.values(leaderboardCopy.columns));
+
+  const context = await browser.newContext();
+  try {
+    const rows = async (path) => {
+      const page = await context.newPage();
+      await page.goto(`${browserOrigin}${path}`);
+      const board = page.locator('velskins-leaderboard');
+      await board.scrollIntoViewIfNeeded();
+      await board
+        .locator('.leaderboard-entry')
+        .first()
+        .waitFor({ timeout: 12_000 });
+      const read = await board
+        .locator('.leaderboard-entry')
+        .evaluateAll((entries) =>
+          entries.map((row) => [
+            row.querySelector('.leaderboard-rank').textContent,
+            row.querySelector('th[scope="row"].leaderboard-handle').textContent,
+            row.querySelector('.leaderboard-count').textContent,
+          ]),
+        );
+      const meta = await board.locator('[data-leaderboard-meta]').textContent();
+      await page.close();
+      return { read, meta };
+    };
+    const landing = await rows('/');
+    const full = await rows('/leaderboard');
+    assert.deepEqual(
+      landing.read.map(([rank, , count]) => [rank, count]),
+      [
+        ['1', '7'],
+        ['2', '3'],
+      ],
+    );
+    assert.deepEqual(landing.read, full.read);
+    assert.match(landing.meta ?? '', /Updated /u);
+    assert.equal(landing.meta, full.meta);
+  } finally {
+    await context.close();
+  }
+});
+
+test('E5-09: with leaderboard.public on, a paused poll on the landing removes only the table column', async () => {
+  await setLeaderboardFlag(true);
+  await renderedOnceFlag('/', (html) => html.includes('<velskins-leaderboard'));
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(`${browserOrigin}/`);
+    const board = page.locator('velskins-leaderboard');
+    await board.scrollIntoViewIfNeeded();
+    await board.locator('.leaderboard-entry').first().waitFor({
+      timeout: 12_000,
+    });
+    await setLeaderboardFlag(false);
+    await page.locator('[data-leaderboard-column]').waitFor({
+      state: 'detached',
+      timeout: flagCacheTtlMilliseconds * 2 + 1_500,
+    });
+    assert.equal(await page.locator('#competition').count(), 1);
+    assert.equal(await page.locator('velskins-leaderboard').count(), 0);
+    assert.equal(
+      await page.locator('#competition [data-competition-ladder]').count(),
+      1,
+    );
+    assert.equal(
+      (
+        await page
+          .locator('#competition [data-competition-distinction]')
+          .textContent()
+      )
+        .trim()
+        .startsWith(landingCopy.competition.distinction.joining),
+      true,
+    );
+    // No paused card or notice takes the column's place.
+    assert.equal(
+      await page.locator('#competition [data-leaderboard-paused]').count(),
+      0,
+    );
+    assert.ok(
+      !(await page.locator('#competition').textContent()).includes(
+        leaderboardCopy.paused,
+      ),
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test('E5-09: leaderboard.public off, the landing section keeps its heading, distinction line, ladder and footer, with no table, notice or island, and /leaderboard shows the paused card', async () => {
+  await setLeaderboardFlag(false);
+  try {
+    const body = await renderedOnceFlag(
+      '/',
+      (html) => !html.includes('<velskins-leaderboard'),
+    );
+    const section = competitionSection(body);
+    assert.match(section, /<h2\b[^>]*>Referral competition<\/h2>/u);
+    assert.match(section, /data-competition-distinction/u);
+    assert.match(section, /data-competition-ladder/u);
+    assert.match(section, /data-competition-footer/u);
+    assert.doesNotMatch(
+      section,
+      /data-leaderboard-column|<table\b|data-leaderboard-paused/u,
+    );
+    assert.ok(!section.includes(leaderboardCopy.paused));
+    assert.doesNotMatch(body, /<velskins-leaderboard\b/u);
+    assert.equal(islandScripts(body).length, 0, 'no Leaderboard island ships');
+
+    const paused = await renderedOnceFlag(
+      '/leaderboard',
+      (html) => !html.includes('data-leaderboard-section'),
+    );
+    assert.match(paused, /data-leaderboard-paused/u);
+    assert.doesNotMatch(paused, /<velskins-leaderboard\b/u);
+    assert.ok(paused.includes(leaderboardCopy.paused));
+  } finally {
+    await setLeaderboardFlag(true);
+  }
 });

@@ -135,6 +135,7 @@
     "src/components/input.astro",
     "src/components/landing/closing.astro",
     "src/components/landing/comparison.astro",
+    "src/components/landing/competition.astro",
     "src/components/landing/faq-section.astro",
     "src/components/landing/giveaway-section.astro",
     "src/components/landing/hero.astro",

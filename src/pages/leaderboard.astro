@@ -1,6 +1,9 @@
 ---
-import { leaderboardCopy } from '../copy/leaderboard.ts';
+import { leaderboardCopy, leaderboardPanelCopy } from '../copy/leaderboard.ts';
+import Button from '../components/button.astro';
+import Card from '../components/card.astro';
 import Container from '../components/container.astro';
+import Icon from '../components/icon.astro';
 import LeaderboardPaused from '../layouts/leaderboard-paused.astro';
 import Leaderboard from '../islands/Leaderboard.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -29,8 +32,53 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
     <Container class="wrap leaderboard-container">
       {
         // With the switch off, the heading, the intro and the paused card
-        // only, outside the flagged section (E11.5-11r decision 3).
-        leaderboardEnabled ? <Leaderboard /> : <LeaderboardPaused />
+        // only, outside the flagged section (E11.5-11r decision 3). The
+        // explanation and the call to action sit inside the flagged section,
+        // so the kill switch removes the whole surface; the table is the one
+        // the landing page's #competition shows (E5-09 founder decision 5).
+        leaderboardEnabled ? (
+          <section class="leaderboard-section" data-leaderboard-section>
+            <div class="leaderboard-grid">
+              <div class="leaderboard-intro">
+                <h1 class="leaderboard-heading">{leaderboardCopy.heading}</h1>
+                <p class="leaderboard-introduction">
+                  {leaderboardCopy.introduction}
+                </p>
+              </div>
+              <Leaderboard />
+              <div class="leaderboard-aside">
+                <Card class="leaderboard-panel" data-leaderboard-counts>
+                  <div class="leaderboard-panel__head">
+                    <span class="leaderboard-panel__tile">
+                      <Icon name="list" size="base" />
+                    </span>
+                    <h2>{leaderboardPanelCopy.counts.heading}</h2>
+                  </div>
+                  <ul>
+                    {leaderboardPanelCopy.counts.lines.map((line) => (
+                      <li>
+                        <Icon name="check" size="sm" />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+                <Card class="leaderboard-panel" data-leaderboard-cta>
+                  <h2>{leaderboardPanelCopy.cta.heading}</h2>
+                  <Button href={'/#join'} full>
+                    {leaderboardPanelCopy.cta.join}
+                  </Button>
+                  <p>{leaderboardPanelCopy.cta.member}</p>
+                </Card>
+              </div>
+            </div>
+            <template data-leaderboard-paused-template>
+              <LeaderboardPaused />
+            </template>
+          </section>
+        ) : (
+          <LeaderboardPaused />
+        )
       }
     </Container>
   </div>
@@ -60,6 +108,101 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
   @media (min-width: 64rem) {
     :global(.leaderboard-container) {
       padding-block-start: var(--space-8);
+    }
+  }
+</style>
+
+<style is:global>
+  /* The side panels: "What counts" and the call to action. */
+  .leaderboard-aside {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .leaderboard-aside > .card.leaderboard-panel {
+    padding: var(--space-3);
+  }
+
+  .leaderboard-panel h2,
+  .leaderboard-panel p,
+  .leaderboard-panel ul {
+    margin: 0;
+  }
+
+  .leaderboard-panel p,
+  .leaderboard-panel ul {
+    font-family: var(--font-body);
+  }
+
+  .leaderboard-panel__head {
+    display: flex;
+    gap: var(--space-1-5);
+    align-items: center;
+  }
+
+  .leaderboard-panel__tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--tile-size);
+    block-size: var(--tile-size);
+    color: var(--bone-50);
+    background-color: var(--bone-50-alpha-06);
+    border-radius: var(--radius-control);
+  }
+
+  .leaderboard-panel h2 {
+    min-inline-size: 0;
+    color: var(--bone-50);
+    font-family: var(--font-display);
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+    letter-spacing: var(--tracking-display);
+  }
+
+  .leaderboard-panel ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    margin-block-start: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+
+  .leaderboard-panel li {
+    display: flex;
+    gap: var(--space-1);
+    align-items: flex-start;
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+
+  .leaderboard-panel li .icon {
+    flex: none;
+    margin-block-start: var(--border-strong);
+    color: var(--bone-50);
+  }
+
+  .leaderboard-panel .button {
+    margin-block-start: var(--space-2);
+  }
+
+  .leaderboard-panel p {
+    margin-block-start: var(--space-2);
+    color: var(--ash-300);
+    font-size: var(--step-1);
+    line-height: var(--leading-1);
+    text-wrap: pretty;
+  }
+
+  @media (min-width: 48rem) {
+    .leaderboard-aside > .card.leaderboard-panel {
+      padding: var(--space-4);
     }
   }
 </style>

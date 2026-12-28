@@ -514,10 +514,12 @@ test('the member page and the leaderboard render every state from their sources,
             row.querySelector('.leaderboard-count').textContent,
           ]),
         ),
+      // E5-09 named rewrite (founder-authorised 2026-12-28): the §4.9
+      // table, the rank and count cells showing only their figure.
       snapshot.entries.map((entry) => [
-        leaderboardCopy.rank(entry.rank),
+        String(entry.rank),
         leaderboardCopy.handle(entry.display_handle),
-        leaderboardCopy.confirmedReferrals(entry.confirmed_referrals),
+        String(entry.confirmed_referrals),
       ]),
     );
     for (const selector of [
@@ -529,8 +531,8 @@ test('the member page and the leaderboard render every state from their sources,
       assert.equal(figure.numeric, 'tabular-nums', selector);
     }
     const meta = await board.locator('[data-leaderboard-meta]').textContent();
-    assert.match(meta, new RegExp(leaderboardCopy.snapshotAsOf, 'u'));
-    assert.match(meta, /Snapshot age: \d+ (?:seconds?|minutes?)\./u);
+    // E5-09 named rewrite (founder-authorised 2026-12-28): "Updated {time}".
+    assert.match(meta, /Updated /u);
     assert.deepEqual(
       (
         await board.locator('[data-leaderboard-counts] li').allTextContents()

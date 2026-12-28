@@ -1,3 +1,5 @@
+import { leaderboardCopy } from '../copy/leaderboard.ts';
+
 export const leaderboardPollIntervalMilliseconds = 5_000;
 
 /**
@@ -93,14 +95,6 @@ export function parseLeaderboardSnapshot(
   });
 }
 
-export function snapshotAgeSeconds(asOf: string, now: Date): number {
-  const snapshotTime = Date.parse(asOf);
-  if (Number.isNaN(snapshotTime)) {
-    return 0;
-  }
-  return Math.max(0, Math.floor((now.getTime() - snapshotTime) / 1_000));
-}
-
 export function formatSnapshotTimestamp(asOf: string): string {
   return new Intl.DateTimeFormat('en', {
     day: 'numeric',
@@ -113,6 +107,38 @@ export function formatSnapshotTimestamp(asOf: string): string {
   }).format(new Date(asOf));
 }
 
+/**
+ * The snapshot line, "Updated {time}" (design spec §4.9), and the time in it,
+ * so the island can set the time in mono without rewording the line.
+ */
+export function updatedLine(asOf: string): {
+  readonly line: string;
+  readonly time: string;
+} {
+  const time = formatSnapshotTimestamp(asOf);
+  return { line: leaderboardCopy.updated(time), time };
+}
+
+/**
+ * Design spec §3.6: an island that fetches after load shows its skeleton for
+ * at most 10 s, then the error state.
+ */
+export const leaderboardSkeletonLimitMilliseconds = 10_000;
+
+/**
+ * How long the skeleton may still show, read from an injected clock: the
+ * limit less the time since loading started, never below zero.
+ */
+export function skeletonRemainingMilliseconds(
+  loadingSince: number,
+  now: number,
+): number {
+  return Math.max(
+    0,
+    leaderboardSkeletonLimitMilliseconds - Math.max(0, now - loadingSince),
+  );
+}
+
 export function leaderboardErrorMessage(value: unknown): string | null {
   if (!isRecord(value) || !isRecord(value.error)) {
     return null;
@@ -122,9 +148,9 @@ export function leaderboardErrorMessage(value: unknown): string | null {
 
 /**
  * Splits a copy-layer sentence around one of its figures, so the figure can
- * be set in mono without rewording the sentence: "Snapshot age: 3 minutes."
- * becomes ["Snapshot age: ", "3", " minutes."]. A sentence without the
- * figure is returned whole.
+ * be set in mono without rewording the sentence: "Updated Oct 28, 2026,
+ * 06:40 AM UTC" becomes ["Updated ", "Oct 28, 2026, 06:40 AM UTC", ""]. A
+ * sentence without the figure is returned whole.
  */
 export function splitOnFigure(
   text: string,
@@ -133,9 +159,4 @@ export function splitOnFigure(
   const at = text.indexOf(figure);
   if (figure === '' || at < 0) return [text, '', ''];
   return [text.slice(0, at), figure, text.slice(at + figure.length)];
-}
-
-/** The figure snapshotAge prints: seconds below a minute, then minutes. */
-export function snapshotAgeFigure(seconds: number): number {
-  return seconds < 60 ? seconds : Math.floor(seconds / 60);
 }
