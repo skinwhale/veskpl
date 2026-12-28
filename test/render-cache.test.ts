@@ -27,10 +27,15 @@ import { renderLanding } from './helpers/landing-render.mjs';
 
 const secret = 'landing-rendered-page-referral-secret';
 const at = new Date('2026-11-14T09:00:00.000Z');
-// The code defaults with referral switched on: its code default is off
-// (E4-05), and these cases exercise the referral field.
+// The code defaults with referral and the leaderboard switched on: their code
+// defaults are off (E4-05, E4-12), and these cases exercise the referral
+// field and the leaderboard kill switch.
+const switchedOn: readonly Flag['key'][] = [
+  'referral.enabled',
+  'leaderboard.public',
+];
 const defaults: readonly Flag[] = campaignFlagKeys.map((key) => ({
-  enabled: key === 'referral.enabled' ? true : campaignFlagRegistry[key],
+  enabled: switchedOn.includes(key) ? true : campaignFlagRegistry[key],
   key,
 }));
 const referralOn: readonly Flag[] = [

@@ -1,10 +1,24 @@
 export const leaderboardPollIntervalMilliseconds = 5_000;
 
-export interface PublicLeaderboardEntry {
-  readonly confirmedReferrals: number;
-  readonly displayHandle: string;
-  readonly rank: number;
-}
+/**
+ * A row carries exactly one name: the Steam profile name, or, while none is
+ * stored or shown, the anonymous handle (D-241 Q2).
+ */
+export type PublicLeaderboardEntry =
+  | {
+      readonly confirmedReferrals: number;
+      readonly displayHandle: string;
+      readonly publicName?: undefined;
+      readonly rank: number;
+    }
+  | {
+      readonly confirmedReferrals: number;
+      readonly displayHandle?: undefined;
+      readonly publicName: string;
+      readonly rank: number;
+    };
+
+const publicNameMaximumLength = 128;
 
 export interface PublicLeaderboardSnapshot {
   readonly asOf: string;
@@ -21,6 +35,14 @@ function isNonNegativeInteger(value: unknown): value is number {
 
 function isPositiveInteger(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) > 0;
+}
+
+function isName(value: unknown, maximumLength: number): value is string {
+  return (
+    typeof value === 'string' &&
+    value !== '' &&
+    [...value].length <= maximumLength
+  );
 }
 
 export function parseLeaderboardSnapshot(
@@ -40,10 +62,22 @@ export function parseLeaderboardSnapshot(
     if (
       !isRecord(candidate) ||
       !isNonNegativeInteger(candidate.confirmed_referrals) ||
-      typeof candidate.display_handle !== 'string' ||
-      candidate.display_handle === '' ||
-      !isPositiveInteger(candidate.rank)
+      !isPositiveInteger(candidate.rank) ||
+      // Exactly one of the two names, never both and never neither.
+      'display_handle' in candidate === 'public_name' in candidate
     ) {
+      return null;
+    }
+    if ('public_name' in candidate) {
+      if (!isName(candidate.public_name, publicNameMaximumLength)) return null;
+      entries.push({
+        confirmedReferrals: candidate.confirmed_referrals,
+        publicName: candidate.public_name,
+        rank: candidate.rank,
+      });
+      continue;
+    }
+    if (!isName(candidate.display_handle, Number.POSITIVE_INFINITY)) {
       return null;
     }
     entries.push({

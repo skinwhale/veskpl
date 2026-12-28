@@ -709,6 +709,9 @@ function leaderboardEntries() {
     now: sampleNow,
     answers: answer === undefined ? {} : { '/api/leaderboard': answer },
     run: waitFor(ready),
+    // E4-12 (D-242 Q3): leaderboard.public's code default is off; the board
+    // states are captured with it on, the paused state with it off.
+    flags: { 'leaderboard.public': true },
     ...extra,
   });
   return [

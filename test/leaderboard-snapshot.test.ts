@@ -13,11 +13,10 @@ import type {
 import { createPersistedSnapshotCache } from '../src/server/leaderboard/persisted.ts';
 import {
   createLeaderboardSnapshotCache,
-  leaderboardRefreshIntervalMilliseconds,
-  leaderboardSnapshotSize,
   startLeaderboardSnapshotScheduler,
   type LeaderboardSnapshot,
 } from '../src/server/leaderboard/snapshot.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 
 const candidates = [
   {
@@ -40,7 +39,7 @@ test('E6-01 snapshot is bounded to the authorised top 10 and discards source IDs
   );
 
   const snapshot = await cache.refresh();
-  assert.deepEqual(limits, [leaderboardSnapshotSize]);
+  assert.deepEqual(limits, [getCampaignSettings().leaderboard.publicRows]);
   assert.deepEqual(
     snapshot.entries.map((entry) => entry.rank),
     [1],
@@ -66,7 +65,7 @@ test('E6-01 keeps the last good snapshot when a refresh fails', async () => {
   assert.deepEqual(cache.read(), good);
 });
 
-test('E6-01 scheduler refreshes immediately and every five minutes', async () => {
+test('E6-01 scheduler refreshes immediately and every leaderboard.snapshotMinutes', async () => {
   let refreshes = 0;
   let scheduledAfter: number | undefined;
   let callback: (() => void) | undefined;
@@ -91,7 +90,10 @@ test('E6-01 scheduler refreshes immediately and every five minutes', async () =>
   await new Promise((resolve) => setImmediate(resolve));
   scheduler.stop();
 
-  assert.equal(scheduledAfter, leaderboardRefreshIntervalMilliseconds);
+  assert.equal(
+    scheduledAfter,
+    getCampaignSettings().leaderboard.snapshotMinutes * 60_000,
+  );
   assert.equal(refreshes, 2);
 });
 
@@ -117,7 +119,9 @@ test('E6-01 production route reads only the flag and supplied snapshot and expos
       databaseOperations.push(
         `list: ${'cursor' in statement ? statement.cursor : statement.text}`,
       );
-      return [];
+      // E4-12 (D-242 Q3): leaderboard.public is off by default; the stored
+      // flag switches it on.
+      return [{ key: 'leaderboard.public', enabled: true }] as never[];
     },
     async readOne(statement) {
       databaseOperations.push(`readOne: ${statement.text}`);

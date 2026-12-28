@@ -247,13 +247,21 @@ const skeletonRows = 5;
             span('leaderboard-rank-figure tabular-figure', String(entry.rank)),
           );
           const handle = span('leaderboard-handle');
-          const [before, displayHandle, after] = splitOnFigure(
-            leaderboardCopy.handle(entry.displayHandle),
-            entry.displayHandle,
-          );
-          const handleFigure = document.createElement('b');
-          handleFigure.textContent = displayHandle;
-          handle.append(before, handleFigure, after);
+          if (entry.publicName !== undefined) {
+            // The Steam name as plain text, isolated so right-to-left
+            // characters in it cannot reorder the row (D-241 Q2).
+            const name = document.createElement('bdi');
+            name.textContent = entry.publicName;
+            handle.append(name);
+          } else {
+            const [before, displayHandle, after] = splitOnFigure(
+              leaderboardCopy.handle(entry.displayHandle),
+              entry.displayHandle,
+            );
+            const handleFigure = document.createElement('b');
+            handleFigure.textContent = displayHandle;
+            handle.append(before, handleFigure, after);
+          }
           const count = span('leaderboard-count');
           count.append(
             span(

@@ -129,7 +129,10 @@ function rewardRow(body, kind) {
 
 test('the four read-only flags remove only their own landing surfaces', async () => {
   const giveawayOn = { key: 'giveaway.open', enabled: true };
-  const allOn = await renderLanding({ flags: [giveawayOn] });
+  // The leaderboard's code default is off (E4-12); the variants that show its
+  // link seed it on.
+  const leaderboardOn = { key: 'leaderboard.public', enabled: true };
+  const allOn = await renderLanding({ flags: [giveawayOn, leaderboardOn] });
   assert.match(
     rewardRow(allOn.body, 'giveaway'),
     /5 bundles worth about €300 each/u,
@@ -141,7 +144,11 @@ test('the four read-only flags remove only their own landing surfaces', async ()
   assert.match(allOn.body, /href="\/leaderboard"/u);
 
   const referralOff = await renderLanding({
-    flags: [giveawayOn, { key: 'referral.enabled', enabled: false }],
+    flags: [
+      giveawayOn,
+      leaderboardOn,
+      { key: 'referral.enabled', enabled: false },
+    ],
   });
   assert.doesNotMatch(referralOff.body, /data-reward-row="referral"/u);
   assert.match(giveawayCard(referralOff.body), /1 entry when you verify\./u);

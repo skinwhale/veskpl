@@ -1951,7 +1951,10 @@ test('the E4-06 migration refuses while either kind of intake is unexpired', asy
       values: [id],
     });
   }
-  assert.deepEqual(await f.migrate(), ['0091-partner-steam-link.sql']);
+  assert.deepEqual(await f.migrate(), [
+    '0091-partner-steam-link.sql',
+    '0092-leaderboard-public-name.sql',
+  ]);
 });
 
 test('migration refuses a standard partner and keeps the old answers and kind after migration', async (t) => {
@@ -1974,7 +1977,10 @@ test('migration refuses a standard partner and keeps the old answers and kind af
     text: "UPDATE partner SET partner_type = 'creator' WHERE id = $1",
     values: [old.id],
   });
-  assert.deepEqual(await f.migrate(), ['0091-partner-steam-link.sql']);
+  assert.deepEqual(await f.migrate(), [
+    '0091-partner-steam-link.sql',
+    '0092-leaderboard-public-name.sql',
+  ]);
   assert.deepEqual(await read(), { ...before, partner_type: 'creator' });
 
   const approve = createPartnerCommandHandler(

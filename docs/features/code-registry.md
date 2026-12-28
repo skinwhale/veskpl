@@ -7,7 +7,7 @@ This transitional table records the defaults currently declared in code. The [fe
 |---|---|---|---|
 | `signup.enabled` | off | `signup.md` | The kill switch. Off yields an honest paused message, never a broken form |
 | `referral.enabled` | **off** | `referral.md` | Off stops new attribution; existing edges are untouched. Off, the landing signs no capture and shows no typed code, Steam sign-in carries no referral, the callback writes no edge and the Verified state shows no link (E4-05) |
-| `leaderboard.public` | on | `leaderboard.md` | **Off during a credibility incident.** The weekly-email top-10 is the fallback surface |
+| `leaderboard.public` | **off** | `leaderboard.md` | Off until the founder turns it on (E4-12, as the [feature registry](README.md) registers it). Off, `/leaderboard` shows the paused card, the landing shows no leaderboard link and `GET /api/leaderboard` answers `unavailable`. **Off during a credibility incident** |
 | `giveaway.open` | **off** | `giveaway.md` | **Stays off until the global rules page is published (ADR-026) and Resend's tier is upgraded** (Brevo's tier no longer gates it, founder 2026-12-12) |
 | `member.dashboard` | **off** | `member-status.md` | Off, `/me` shows the member page unavailable and reads no member data, and `POST /api/me/marketing` and `POST /api/me/leave` answer `unavailable` and write nothing (E5-14). It stays off until the founder turns it on |
 | `email.broadcast` | **off** | `email-campaign.md` | **Off until domain authentication is verified end to end.** Transactional mail is unaffected |

@@ -53,25 +53,28 @@ const referralOff = { key: 'referral.enabled', enabled: false };
 // Referral's code default is off (E4-05); the referral variants seed it on.
 const referralOn = { key: 'referral.enabled', enabled: true };
 const leaderboardOff = { key: 'leaderboard.public', enabled: false };
+// The leaderboard's code default is off (E4-12); the variants that show its
+// link seed it on.
+const leaderboardOn = { key: 'leaderboard.public', enabled: true };
 
 // Keep the original Switches.dc.html scenarios through the real route. F
 // renders a changed published rules revision.
 const variants = {
   A: {
     referral: true,
-    flags: [giveawayOn, referralOn],
+    flags: [giveawayOn, referralOn, leaderboardOn],
     rows: ['giveaway'],
     leaderboard: true,
   },
   B: {
     referral: true,
-    flags: [referralOn],
+    flags: [referralOn, leaderboardOn],
     rows: [],
     leaderboard: true,
   },
   C: {
     referral: false,
-    flags: [giveawayOn, referralOff],
+    flags: [giveawayOn, referralOff, leaderboardOn],
     rows: ['giveaway'],
     leaderboard: true,
   },
@@ -89,13 +92,13 @@ const variants = {
   },
   F: {
     referral: true,
-    flags: [giveawayOn, referralOn],
+    flags: [giveawayOn, referralOn, leaderboardOn],
     rows: ['giveaway'],
     leaderboard: true,
   },
   G: {
     referral: false,
-    flags: [referralOff],
+    flags: [referralOff, leaderboardOn],
     rows: [],
     leaderboard: true,
   },

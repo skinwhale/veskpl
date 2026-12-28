@@ -411,6 +411,145 @@ test('E7-01 the sending domains come from the two distinct settings; boot reject
   }
 });
 
+// The parts of config/campaign.json the E4-12 boot cases change.
+interface CampaignFile {
+  campaign: {
+    competition: {
+      entryUnitMinor?: string;
+      prizes: { award?: string }[];
+    };
+    giveaway2?: unknown;
+  };
+  leaderboard: { publicRows: number };
+}
+
+// E4-12: boots the configuration module against the shipped campaign file
+// with one change, in a fresh process, as the server boots it.
+async function bootWithCampaignSettings(
+  context: TestContext,
+  change: (settings: CampaignFile) => void,
+) {
+  const root = await mkdtemp(join(tmpdir(), 'velskins-config-campaign-'));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'config'));
+  const settings: CampaignFile = JSON.parse(
+    await readFile(new URL('../config/campaign.json', import.meta.url), 'utf8'),
+  );
+  change(settings);
+  await writeFile(join(root, 'config/campaign.json'), JSON.stringify(settings));
+  await writeFile(
+    join(root, 'config/comparison.json'),
+    await readFile(new URL('../config/comparison.json', import.meta.url)),
+  );
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--import',
+      new URL('../src/server/config.ts', import.meta.url).href,
+      '--eval',
+      '',
+    ],
+    { cwd: root, encoding: 'utf8', timeout: 10_000 },
+  );
+  assert.ifError(result.error);
+  assert.equal(result.signal, null, result.stderr);
+  return result;
+}
+
+test('E4-12 the shipped competition ladder boots with its entry unit and awards', async (context) => {
+  const booted = await bootWithCampaignSettings(context, () => undefined);
+  assert.equal(booted.status, 0, booted.stderr);
+
+  const { competition } = getCampaignSettings().campaign;
+  assert.equal(competition.currency, 'USD');
+  assert.equal(competition.poolMinor, 1_960_000n);
+  assert.equal(competition.entryUnitMinor, 1_000n);
+  assert.deepEqual(
+    competition.prizes.map(({ places, label, valueMinor, kind, award }) => [
+      `${places.from}-${places.to}`,
+      label,
+      valueMinor,
+      kind,
+      award,
+    ]),
+    [
+      ['1-1', 'AWP | Dragon Lore (Factory New)', 1_000_000n, 'item', 'ranked'],
+      ['2-2', 'An item', 500_000n, 'item', 'drawn'],
+      ['3-3', 'An item', 250_000n, 'item', 'drawn'],
+      ['4-10', 'On-site balance', 30_000n, 'balance', 'drawn'],
+    ],
+  );
+  assert.ok(competition.prizes.every((prize) => prize.imagePath == null));
+  // The ladder adds up to the pool: 1st, 2nd, 3rd and seven balances.
+  assert.equal(
+    competition.prizes.reduce(
+      (total, { places, valueMinor }) =>
+        total + (valueMinor ?? 0n) * BigInt(places.to - places.from + 1),
+      0n,
+    ),
+    competition.poolMinor,
+  );
+  assert.equal(
+    Object.hasOwn(getCampaignSettings().campaign, 'giveaway2'),
+    false,
+  );
+});
+
+test('E4-12 a missing or unknown award, a missing entry unit and a leftover giveaway2 abort boot with their setting path', async (context) => {
+  const cases: readonly [string, (settings: CampaignFile) => void, RegExp][] = [
+    [
+      'missing award',
+      (settings) => {
+        delete settings.campaign.competition.prizes[1].award;
+      },
+      /campaign\.competition\.prizes\[1\]\.award: invalid value\./u,
+    ],
+    [
+      'unknown award',
+      (settings) => {
+        settings.campaign.competition.prizes[0].award = 'raffled';
+      },
+      /campaign\.competition\.prizes\[0\]\.award: invalid value\./u,
+    ],
+    [
+      'missing entryUnitMinor',
+      (settings) => {
+        delete settings.campaign.competition.entryUnitMinor;
+      },
+      /campaign\.competition\.entryUnitMinor: invalid value\./u,
+    ],
+    [
+      'leftover giveaway2',
+      (settings) => {
+        settings.campaign.giveaway2 = { entryUnitMinor: '1000' };
+      },
+      /campaign\.giveaway2: unknown setting\./u,
+    ],
+  ];
+  for (const [name, change, diagnostic] of cases) {
+    await context.test(name, async (subtest) => {
+      const failed = await bootWithCampaignSettings(subtest, change);
+      assert.equal(failed.status, 1);
+      assert.match(failed.stderr, diagnostic);
+      assert.equal(failed.stdout, '');
+    });
+  }
+});
+
+test('E4-12 leaderboard.publicRows boots from 1 to 10 and refuses 11, the snapshot cap', async (context) => {
+  for (const rows of [1, 10]) {
+    const booted = await bootWithCampaignSettings(context, (settings) => {
+      settings.leaderboard.publicRows = rows;
+    });
+    assert.equal(booted.status, 0, booted.stderr);
+  }
+  const refused = await bootWithCampaignSettings(context, (settings) => {
+    settings.leaderboard.publicRows = 11;
+  });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /leaderboard\.publicRows: invalid value\./u);
+});
+
 test('E8-02 rejects production sandbox configuration and live mode outside production', () => {
   const production = {
     ...validEnvironment,

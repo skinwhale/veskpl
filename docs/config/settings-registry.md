@@ -55,17 +55,13 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 
 | Key | Type | Value | Status | Source |
 |---|---|---|---|---|
-| `campaign.giveaway2.prizeName` | string | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | Founder note |
-| `campaign.giveaway2.prizeValueMinor` | minor | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | BP §8.4 |
-| `campaign.giveaway2.currency` | ISO 4217 | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | — |
-| `campaign.giveaway2.entryUnitMinor` | minor | empty | Decided 2026-12-20: $10 of net fee revenue from referred users = 1 entry in the competition's 2nd–10th place draw; E4-12 moves it to `campaign.competition.entryUnitMinor` (PL-OQ-08) | BP §8.4 |
-| `campaign.giveaway2.imagePath` | path | empty | Removed by E4-12: folded into `campaign.competition.*` (PL-OQ-08, 2026-12-20: Giveaway 2 is the competition's draw) | Founder note |
 | `campaign.competition.topN` | integer | `10` | Decided | BP §8.4 |
-| `campaign.competition.poolMinor` | minor | empty | Decided 2026-12-20: $19,600 for the competition; about $21,000 promoted with Giveaway 1 (PL-OQ-08) | BP §8.4 |
-| `campaign.competition.currency` | ISO 4217 | empty | Decided 2026-12-20: `USD` (OQ-15) | — |
-| `campaign.competition.prizes` | list of `{ places, label, valueMinor?, imagePath?, kind: item \| balance }`. `places` is a strict inclusive range `{ from, to }` with positive integer endpoints and `from ≤ to`. Ranges are ascending and do not overlap. | empty | Decided 2026-12-20 (PL-OQ-08): 1st AWP \| Dragon Lore (FN) about $10,000, ranked; 2nd an item about $5,000 and 3rd an item about $2,500, drawn; 4th–10th $300 on-site balance each, drawn. E4-12 adds `award: ranked \| drawn` | BP §8.4, founder note |
+| `campaign.competition.poolMinor` | minor | `1960000` | Decided 2026-12-20: $19,600 for the competition; about $21,000 promoted with Giveaway 1 (PL-OQ-08) | BP §8.4 |
+| `campaign.competition.currency` | ISO 4217 | `USD` | Decided 2026-12-20 (OQ-15) | — |
+| `campaign.competition.entryUnitMinor` | minor | `1000` | Decided 2026-12-20: $10 of net fee revenue from referred users = 1 entry in the competition's 2nd–10th place draw (PL-OQ-08). It replaces `campaign.giveaway2.entryUnitMinor`: Giveaway 2 is the competition's draw, so E4-12 removed every `campaign.giveaway2.*` setting | BP §8.4 |
+| `campaign.competition.prizes` | list of `{ places, label, valueMinor?, imagePath?, kind: item \| balance, award: ranked \| drawn }`. `places` is a strict inclusive range `{ from, to }` with positive integer endpoints and `from ≤ to`. Ranges are ascending and do not overlap. `award` is required: `ranked` (1st place, by net fee revenue) or `drawn` (2nd to 10th). | `[{"places":{"from":1,"to":1},"label":"AWP \| Dragon Lore (Factory New)","valueMinor":"1000000","kind":"item","award":"ranked"},{"places":{"from":2,"to":2},"label":"An item","valueMinor":"500000","kind":"item","award":"drawn"},{"places":{"from":3,"to":3},"label":"An item","valueMinor":"250000","kind":"item","award":"drawn"},{"places":{"from":4,"to":10},"label":"On-site balance","valueMinor":"30000","kind":"balance","award":"drawn"}]` | Decided 2026-12-20 (PL-OQ-08): 1st AWP \| Dragon Lore (FN) about $10,000, ranked; 2nd an item about $5,000 and 3rd an item about $2,500, drawn; 4th–10th $300 on-site balance each, drawn. The 2nd and 3rd labels "An item" are stand-ins (P-046, [open questions §6](../open-questions.md#6-placeholders-to-replace-before-go-live)); no image until PL-OQ-19 | BP §8.4, founder note |
 | `campaign.competition.prizeHoldDays` | integer | `37` | Decided | BP §8.4 |
-| `leaderboard.publicRows` | integer | `10` | Default (configurable) | BP §8.4 (top 10) |
+| `leaderboard.publicRows` | integer | `10` | Default (configurable), 1 to 10: boot refuses more, because a stored snapshot holds at most 10 rows | BP §8.4 (top 10) |
 | `leaderboard.snapshotMinutes` | integer | `15` | Default (configurable) | copied behaviour |
 
 ## Partners

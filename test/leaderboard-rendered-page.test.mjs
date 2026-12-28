@@ -99,6 +99,11 @@ async function createDatabaseFixture() {
     } finally {
       await snapshotDatabase.close();
     }
+    // E4-12 (D-242 Q3): leaderboard.public's code default is off; this
+    // fixture's board has it on.
+    await database.query(
+      "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('leaderboard.public', true, 'leaderboard-rendered-test')",
+    );
   } catch (error) {
     await database.end();
     await admin.query(`DROP DATABASE "${databaseName}"`);
