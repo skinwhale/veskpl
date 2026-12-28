@@ -10,6 +10,7 @@ import HowJoining from '../components/landing/how-joining.astro';
 import GiveawaySection from '../components/landing/giveaway-section.astro';
 import PartnersSection from '../components/landing/partners.astro';
 import ReferralsSection from '../components/landing/referrals.astro';
+import CompetitionSection from '../components/landing/competition.astro';
 import TradingSection from '../components/landing/trading.astro';
 import { landingCopy } from '../copy/landing.ts';
 import JoinBlock from '../islands/JoinBlock.astro';
@@ -221,6 +222,14 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       */
     }
     <ReferralsSection {...referralsProps} />
+
+    {
+      /*
+        The referral competition (design spec §4.9, E5-09): always on the
+        page; its leaderboard table only while leaderboard.public is on.
+      */
+    }
+    <CompetitionSection {leaderboardEnabled} />
 
     {partnersEnabled && <PartnersSection />}
 

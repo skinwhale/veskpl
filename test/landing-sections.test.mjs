@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { joinCopy } from '../src/copy/join.ts';
 import { landingCopy } from '../src/copy/landing.ts';
+import { leaderboardCopy } from '../src/copy/leaderboard.ts';
 import { durationTokenMs } from '../src/islands/copy-link.ts';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { scanForbiddenCopy } from '../scripts/ci/security-gates.mjs';
@@ -1081,4 +1090,349 @@ test('E5-08: the CopyLink hold reads the duration token in milliseconds', () => 
   assert.equal(durationTokenMs('0.5s'), 500);
   assert.equal(durationTokenMs(''), 0);
   assert.equal(durationTokenMs('soon'), 0);
+});
+
+// --- E5-09 Referral competition (design spec §4.9, PL-OQ-07, PL-OQ-08) ----
+
+const leaderboardOn = { key: 'leaderboard.public', enabled: true };
+let competitionPages;
+
+// A root whose config/campaign.json empties the competition's optional
+// settings and its prizes; the app build and the comparison data are the
+// repository's own (as test/landing-hero.test.mjs does for the hero).
+async function emptiedCompetitionRoot() {
+  const campaign = JSON.parse(
+    await readFile(join(root, 'config/campaign.json'), 'utf8'),
+  );
+  const fixture = await mkdtemp(join(tmpdir(), 'velskins-competition-'));
+  await mkdir(join(fixture, 'config'));
+  await writeFile(
+    join(fixture, 'config/campaign.json'),
+    JSON.stringify({
+      ...campaign,
+      campaign: {
+        ...campaign.campaign,
+        competition: {
+          ...campaign.campaign.competition,
+          poolMinor: null,
+          entryUnitMinor: null,
+          prizes: [],
+        },
+      },
+    }),
+  );
+  await symlink(join(root, 'dist'), join(fixture, 'dist'));
+  await symlink(
+    join(root, 'config/comparison.json'),
+    join(fixture, 'config/comparison.json'),
+  );
+  return fixture;
+}
+
+before(async () => {
+  const on = await renderInTurn({ flags: [leaderboardOn] });
+  // The empty-settings render waits its turn too, then builds its root.
+  const emptied = await (renders ?? Promise.resolve())
+    .then(() => emptiedCompetitionRoot())
+    .then(async (fixture) => {
+      try {
+        return await renderInTurn({ root: fixture, flags: [leaderboardOn] });
+      } finally {
+        await rm(fixture, { recursive: true, force: true });
+      }
+    });
+  competitionPages = { off: page, on: on.body, emptied: emptied.body };
+});
+
+function competitionSection(body) {
+  const sections = [
+    ...body.matchAll(
+      /<section\b[^>]*\bid="competition"[^>]*>[\s\S]*?<\/section>/gu,
+    ),
+  ];
+  assert.equal(sections.length, 1, 'the page renders one competition section');
+  return sections[0];
+}
+
+const competitionCopy = landingCopy.competition;
+const expectedDistinction =
+  "Joining the waitlist does not enter you in the competition. 1st place goes to the referrer whose referred users generate the most net fee revenue. 2nd to 10th place are drawn: every $10 of net fee revenue gives 1 entry. The competition has started: friends you refer now count. Their net fee revenue is counted from launch, and the competition ends when it reaches the prizes' value. One prize per person.";
+const leaderboardScripts = (body) =>
+  [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu)].filter(
+    ([, attributes, content]) =>
+      /Leaderboard\.astro/u.test(attributes) ||
+      content.includes('velskins-leaderboard'),
+  );
+
+test('E5-09: the heading, subline, distinction line, ladder and footer render in both leaderboard.public states', () => {
+  for (const name of ['off', 'on']) {
+    const [section] = competitionSection(competitionPages[name]);
+    assert.match(section, /aria-labelledby="competition-title"/u);
+    assert.equal(
+      decode(/<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(section)[1]),
+      'Referral competition',
+      name,
+    );
+    assert.equal(
+      decode(
+        /<p\b[^>]*data-competition-subline[^>]*>([\s\S]*?)<\/p>/u.exec(
+          section,
+        )[1],
+      ),
+      'Top 10 referrers share $19,600 in prizes.',
+      name,
+    );
+    assert.equal(
+      decode(
+        /<p\b[^>]*data-competition-distinction[^>]*>([\s\S]*?)<\/p>/u.exec(
+          section,
+        )[1],
+      ),
+      expectedDistinction,
+      name,
+    );
+    assert.match(section, /data-competition-ladder/u, name);
+    assert.equal(
+      decode(
+        /<p\b[^>]*data-competition-footer[^>]*>([\s\S]*?)<\/p>/u.exec(
+          section,
+        )[1],
+      ),
+      '37-day hold on prizes. Winners must pass identity verification.',
+      name,
+    );
+  }
+});
+
+test('E5-09: every configured place renders, in the order campaign.competition.prizes holds them', () => {
+  const { prizes } = getCampaignSettings().campaign.competition;
+  const [section] = competitionSection(competitionPages.on);
+  const cards = [
+    ...section.matchAll(
+      /<article\b([^>]*)data-competition-prize="(\d+)"([^>]*)>([\s\S]*?)<\/article>/gu,
+    ),
+  ].map(([, before, key, after, html]) => ({
+    key,
+    first: /data-competition-first/u.test(before + after),
+    place: decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(html)[1]),
+    name: decode(
+      /<span\b[^>]*data-competition-name[^>]*>([\s\S]*?)<\/span>/u.exec(
+        html,
+      )?.[1] ?? '',
+    ),
+    tile: /data-competition-tile/u.test(html),
+    image: /<img\b/u.test(html),
+    value: decode(
+      /<p\b[^>]*data-competition-value[^>]*>([\s\S]*?)<\/p>/u.exec(html)?.[1] ??
+        '',
+    ),
+    drawn: /data-competition-drawn/u.test(html)
+      ? decode(
+          /<span\b[^>]*data-competition-drawn[^>]*>([\s\S]*?)<\/span>/u.exec(
+            html,
+          )[1],
+        )
+      : null,
+  }));
+  // PL-OQ-08: the large first card, then 2nd and 3rd (P-046 labels kept).
+  assert.deepEqual(cards, [
+    {
+      key: '1',
+      first: true,
+      place: '1st place',
+      name: prizes[0].label,
+      tile: true,
+      image: false,
+      value: 'About $10,000',
+      drawn: null,
+    },
+    {
+      key: '2',
+      first: false,
+      place: '2nd place',
+      name: prizes[1].label,
+      tile: true,
+      image: false,
+      value: 'About $5,000',
+      drawn: 'Drawn',
+    },
+    {
+      key: '3',
+      first: false,
+      place: '3rd place',
+      name: prizes[2].label,
+      tile: true,
+      image: false,
+      value: 'About $2,500',
+      drawn: 'Drawn',
+    },
+  ]);
+  const balance =
+    /<div\b[^>]*data-competition-balance="4"[^>]*>([\s\S]*?)<\/div>/u.exec(
+      section,
+    );
+  assert.ok(balance, 'the 4th-10th row');
+  assert.deepEqual(
+    [...balance[1].matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gu)].map(([, text]) =>
+      decode(text),
+    ),
+    [
+      '4th–10th: $300 on-site balance each, drawn',
+      'On-site balance buys items. It cannot be withdrawn.',
+    ],
+  );
+  // Exactly the setting: one card or row per prize, nothing invented.
+  assert.equal(cards.length + 1, prizes.length);
+  assert.doesNotMatch(section, /data-competition-empty/u);
+  // Design spec §8: no mock-up leaderboard handle, count or prize figure.
+  for (const value of [
+    '@Anomaly',
+    '@TradeLink',
+    '@Skins_EU',
+    '@Kev_CS2',
+    '@NeedleTr',
+    '$15,000',
+    '$1,842.50',
+    'Pre-launch Referral Competition',
+  ])
+    assert.ok(!decode(section).includes(value), value);
+});
+
+test('E5-09: leaderboard.public on, the table sits beside the ladder with <th scope> headers, Rank, Name and Completed referrals', () => {
+  const [section] = competitionSection(competitionPages.on);
+  const column =
+    /<div\b[^>]*data-leaderboard-column[^>]*>([\s\S]*?<\/velskins-leaderboard>)/u.exec(
+      section,
+    );
+  assert.ok(column, 'the table column');
+  assert.ok(
+    section.indexOf('data-competition-ladder') <
+      section.indexOf('data-leaderboard-column'),
+    'the ladder comes first, above the table below lg',
+  );
+  const headers = [
+    ...column[1].matchAll(/<th\b([^>]*)>([\s\S]*?)<\/th>/gu),
+  ].map(([, attributes, text]) => [
+    /scope="col"/u.exec(attributes)?.[0] ?? attributes,
+    decode(text),
+  ]);
+  assert.deepEqual(headers, [
+    ['scope="col"', leaderboardCopy.columns.rank],
+    ['scope="col"', leaderboardCopy.columns.name],
+    ['scope="col"', leaderboardCopy.columns.referrals],
+  ]);
+  assert.deepEqual(Object.values(leaderboardCopy.columns), [
+    'Rank',
+    'Name',
+    'Completed referrals',
+  ]);
+  // Server HTML: the loading skeleton, one row per public row, no spinner.
+  const { publicRows } = getCampaignSettings().leaderboard;
+  const skeleton =
+    /<tbody\b[^>]*class="leaderboard-skeleton"[^>]*>([\s\S]*?)<\/tbody>/u.exec(
+      column[1],
+    );
+  assert.equal(
+    [...skeleton[1].matchAll(/<tr\b/gu)].length,
+    publicRows,
+    'a skeleton of the final size',
+  );
+  assert.match(column[1], /data-state="loading"/u);
+  assert.doesNotMatch(
+    competitionPages.on,
+    /leaderboard-spinner|leaderboard-spin/u,
+  );
+  assert.equal(leaderboardScripts(competitionPages.on).length, 1);
+  // The §4.9 empty and error wording.
+  assert.equal(
+    leaderboardCopy.empty,
+    'The leaderboard fills as referrals are confirmed.',
+  );
+  assert.equal(
+    leaderboardCopy.unavailable,
+    'The leaderboard is unavailable right now.',
+  );
+  assert.equal(leaderboardCopy.updated('{time}'), 'Updated {time}');
+});
+
+test('E5-09: leaderboard.public off (the default), no table, notice or Leaderboard island ships; the ladder takes the full width', () => {
+  const [section] = competitionSection(competitionPages.off);
+  assert.doesNotMatch(
+    section,
+    /data-leaderboard-column|velskins-leaderboard|<table\b|data-leaderboard-paused/u,
+  );
+  assert.ok(!decode(section).includes(leaderboardCopy.paused));
+  assert.ok(!decode(section).includes(leaderboardCopy.unavailable));
+  assert.doesNotMatch(competitionPages.off, /<velskins-leaderboard\b/u);
+  assert.equal(
+    leaderboardScripts(competitionPages.off).length,
+    0,
+    'no Leaderboard island ships on /',
+  );
+  // The landing shows no leaderboard link while the flag is off.
+  assert.doesNotMatch(section, /href="\/leaderboard"/u);
+});
+
+test('E5-09: with the competition settings empty, the ladder says prizes are announced with the rules, and the subline and the parts that need a setting are left out', () => {
+  const [section] = competitionSection(competitionPages.emptied);
+  assert.equal(
+    decode(
+      /<p\b[^>]*data-competition-empty[^>]*>([\s\S]*?)<\/p>/u.exec(section)[1],
+    ),
+    'Prizes are announced with the rules.',
+  );
+  assert.doesNotMatch(
+    section,
+    /data-competition-subline|data-competition-prize|data-competition-balance/u,
+  );
+  // The distinction line is always present, without the places and entry
+  // unit no setting gives.
+  assert.equal(
+    decode(
+      /<p\b[^>]*data-competition-distinction[^>]*>([\s\S]*?)<\/p>/u.exec(
+        section,
+      )[1],
+    ),
+    [
+      competitionCopy.distinction.joining,
+      competitionCopy.distinction.started,
+      competitionCopy.distinction.onePrize,
+    ].join(' '),
+  );
+  assert.match(section, /data-competition-footer/u);
+  // The visible text only: the table's island script ships inline here.
+  assert.doesNotMatch(
+    decode(section.replace(/<script\b[\s\S]*?<\/script>/gu, '')),
+    /\$/u,
+    'no figure without a setting',
+  );
+  // A drawn place with no entry unit keeps its sentence without a figure.
+  assert.equal(
+    competitionCopy.distinction.drawn('2nd', '10th', null),
+    '2nd to 10th place are drawn.',
+  );
+});
+
+test('E5-09: the section sits after the referral section and before the partner program, and passes the forbidden-word scan', () => {
+  for (const body of [competitionPages.on, competitionPages.off]) {
+    const [html] = competitionSection(body);
+    const competition = body.indexOf(html);
+    const referrals = body.search(/<section\b[^>]*\bid="referrals"/u);
+    const trading = body.search(/<section\b[^>]*\bid="trading"/u);
+    assert.ok(referrals >= 0 && trading >= 0);
+    assert.ok(referrals < competition && competition < trading);
+    const asBuilt = { path: 'dist/client/index.html', content: html };
+    assert.deepEqual(
+      scanForbiddenCopy([asBuilt], policy, { builtHtml: true }),
+      [],
+    );
+  }
+  const partnersPage = partnerPages.on;
+  assert.ok(
+    partnersPage.indexOf(competitionSection(partnersPage)[0]) <
+      partnersPage.indexOf(partnersSection(partnersPage)),
+  );
+  assert.ok(
+    policy.approvedPaths.includes('src/components/landing/competition.astro'),
+  );
 });

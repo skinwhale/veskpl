@@ -637,7 +637,9 @@ test('the leaderboard never pads the list and its exact counts are at rest from 
     });
     try {
       const expected = snapshotBody(count).entries.map((entry) => ({
-        count: leaderboardCopy.confirmedReferrals(entry.confirmed_referrals),
+        // E5-09 named rewrite (founder-authorised 2026-12-28): the figure
+        // alone under its column header.
+        count: String(entry.confirmed_referrals),
         opacity: '1',
         translate: 'none',
         transform: 'none',
@@ -668,10 +670,11 @@ test('the leaderboard is still the third island, and a paused poll swaps the who
   const html = await (
     await globalThis.fetch(`${localOrigin}/leaderboard`)
   ).text();
-  assert.equal((html.match(/<valstara-leaderboard\b/gu) ?? []).length, 1);
+  // E5-09 named rewrite (founder-authorised 2026-12-28): velskins-leaderboard.
+  assert.equal((html.match(/<velskins-leaderboard\b/gu) ?? []).length, 1);
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gu)];
   assert.equal(
-    scripts.filter(([, content]) => content.includes('valstara-leaderboard'))
+    scripts.filter(([, content]) => content.includes('velskins-leaderboard'))
       .length,
     1,
   );
@@ -690,7 +693,7 @@ test('the leaderboard is still the third island, and a paused poll swaps the who
   });
   try {
     assert.equal(await page.locator('[data-leaderboard-section]').count(), 0);
-    assert.equal(await page.locator('valstara-leaderboard').count(), 0);
+    assert.equal(await page.locator('velskins-leaderboard').count(), 0);
     assert.equal(await page.locator('[data-leaderboard-counts]').count(), 0);
     assert.equal(await page.locator('[data-leaderboard-cta]').count(), 0);
     assert.equal(await page.locator('h1').count(), 1);
@@ -1059,7 +1062,8 @@ test('both pages load nothing off-origin beyond the existing Turnstile script, s
     stateOptions('Me', 'signed-in'),
     {
       path: '/leaderboard',
-      ready: 'valstara-leaderboard:not([data-state="loading"])',
+      // E5-09 named rewrite (founder-authorised 2026-12-28, D-249 Q2).
+      ready: 'velskins-leaderboard:not([data-state="loading"])',
     },
   ]) {
     const context = await browser.newContext();

@@ -7,8 +7,10 @@ import { flagCacheTtlMilliseconds } from '../src/server/flags/service.ts';
 import {
   formatSnapshotTimestamp,
   leaderboardPollIntervalMilliseconds,
+  leaderboardSkeletonLimitMilliseconds,
   parseLeaderboardSnapshot,
-  snapshotAgeSeconds,
+  skeletonRemainingMilliseconds,
+  updatedLine,
 } from '../src/islands/leaderboard.ts';
 
 test('E6-02 preserves exact snapshot counts and never pads a short board', () => {
@@ -34,7 +36,9 @@ test('E6-02 preserves exact snapshot counts and never pads a short board', () =>
     snapshot?.entries.map((entry) => entry.confirmedReferrals),
     [7, 3],
   );
-  assert.equal(leaderboardCopy.confirmedReferrals(7), '7 confirmed referrals');
+  // E5-09 named rewrite (founder-authorised 2026-12-28): the count shows
+  // under its column header (design spec §4.9).
+  assert.equal(leaderboardCopy.columns.referrals, 'Completed referrals');
 });
 
 test('E6-02 rejects malformed snapshot values instead of manufacturing display data', () => {
@@ -56,14 +60,48 @@ test('E6-02 rejects malformed snapshot values instead of manufacturing display d
   }
 });
 
-test('E6-02 exposes the snapshot timestamp and a clock-derived age', () => {
+// E5-09 named rewrite (founder-authorised 2026-12-28, D-249 Q1): the
+// snapshot age goes with snapshotAgeSeconds; the Updated line and the 10 s
+// skeleton limit are tested here with an injected clock.
+test('E6-02 exposes the snapshot timestamp and the Updated line', () => {
   const asOf = '2026-09-21T10:00:00.000Z';
-  assert.equal(
-    snapshotAgeSeconds(asOf, new Date('2026-09-21T10:02:05.900Z')),
-    125,
-  );
   assert.match(formatSnapshotTimestamp(asOf), /2026/u);
-  assert.equal(leaderboardCopy.snapshotAge(125), 'Snapshot age: 2 minutes.');
+  assert.equal(
+    leaderboardCopy.updated('Sep 21, 2026, 10:00 AM UTC'),
+    'Updated Sep 21, 2026, 10:00 AM UTC',
+  );
+  assert.deepEqual(updatedLine(asOf), {
+    line: `Updated ${formatSnapshotTimestamp(asOf)}`,
+    time: formatSnapshotTimestamp(asOf),
+  });
+  // The line reads the snapshot's own time, never the clock.
+  assert.notEqual(
+    updatedLine('2026-09-21T10:15:00.000Z').time,
+    updatedLine(asOf).time,
+  );
+
+  // Design spec §3.6: the skeleton for at most 10 s, then the error state.
+  assert.equal(leaderboardSkeletonLimitMilliseconds, 10_000);
+  const loadingSince = Date.parse('2026-09-21T10:00:00.000Z');
+  for (const [elapsed, remaining] of [
+    [0, 10_000],
+    [1, 9_999],
+    [4_250, 5_750],
+    [9_999, 1],
+    [10_000, 0],
+    [60_000, 0],
+  ] as const) {
+    assert.equal(
+      skeletonRemainingMilliseconds(loadingSince, loadingSince + elapsed),
+      remaining,
+      `${elapsed} ms`,
+    );
+  }
+  // A clock that steps back never extends the limit.
+  assert.equal(
+    skeletonRemainingMilliseconds(loadingSince, loadingSince - 5_000),
+    10_000,
+  );
 });
 
 test('E6-02 polling cannot outlive the registered flag TTL', () => {

@@ -267,6 +267,53 @@ export const landingCopy = {
     // design spec §4.8; TD §15 (meters are computed on the main platform)
     meter: 'The meter starts at launch.',
   },
+  // design spec §4.9 (mock-up 08, E5-09): the referral competition. Every
+  // figure, place and prize comes from `campaign.competition`; the table's
+  // own wording is the leaderboard's (src/copy/leaderboard.ts).
+  competition: {
+    heading: 'Referral competition', // design spec §4.9; PL-OQ-07
+    // design spec §4.9; BP §8.4, PL-OQ-08 ($19,600 pool), OQ-15 (USD)
+    subline: (topN: number, pool: string) =>
+      `Top ${topN} referrers share ${pool} in prizes.`,
+    // The distinction line, always shown (design spec §4.9; BP §8.4,
+    // PL-OQ-08: start, end and one prize per referrer).
+    distinction: {
+      joining: 'Joining the waitlist does not enter you in the competition.',
+      // PL-OQ-08: 1st place is ranked by net fee revenue (PL-OQ-12 g).
+      ranked: (place: string) =>
+        `${place} place goes to the referrer whose referred users generate the most net fee revenue.`,
+      // PL-OQ-08: 2nd to 10th place are drawn; the entry unit is
+      // `campaign.competition.entryUnitMinor`.
+      drawn: (from: string, to: string, unit: string | null) =>
+        unit === null
+          ? `${from} to ${to} place are drawn.`
+          : `${from} to ${to} place are drawn: every ${unit} of net fee revenue gives 1 entry.`,
+      started:
+        "The competition has started: friends you refer now count. Their net fee revenue is counted from launch, and the competition ends when it reaches the prizes' value.",
+      onePrize: 'One prize per person.', // PL-OQ-08
+    },
+    // The prize ladder (design spec §4.9; BP §8.4, PL-OQ-08).
+    ladder: {
+      place: (place: string) => `${place} place`, // design spec §4.9
+      // PL-OQ-08: the item values are approximate ("about $10,000").
+      value: (value: string) => `About ${value}`,
+      drawn: 'Drawn', // design spec §4.9 (the tag on drawn places)
+      // design spec §4.9: "4th–10th: $300 on-site balance each, drawn"
+      balance: (
+        places: string,
+        value: string | null,
+        each: boolean,
+        drawn: boolean,
+      ) =>
+        `${places}: ${value === null ? '' : `${value} `}on-site balance${each ? ' each' : ''}${drawn ? ', drawn' : ''}`,
+      // design spec §4.9; BP §8.4, PL-OQ-08 (on-site balance)
+      balanceNote: 'On-site balance buys items. It cannot be withdrawn.',
+      empty: 'Prizes are announced with the rules.', // design spec §4.9
+    },
+    // design spec §4.9; BP §8.4 (`campaign.competition.prizeHoldDays`, OQ-03)
+    footer: (holdDays: number) =>
+      `${holdDays}-day hold on prizes. Winners must pass identity verification.`,
+  },
   // design spec §6: the CopyLink island, one wording with /verify's button.
   copyLink: {
     copy: verificationCopy.referral.copy,

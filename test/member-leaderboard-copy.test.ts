@@ -141,8 +141,11 @@ test('E11.5-08 member and leaderboard copy stays within the E11.5 copy budget', 
     memberStatusCopy.leave.submit,
     memberStatusCopy.recovery.submit,
     leaderboardPanelCopy.cta.join,
-    leaderboardCopy.rank(10),
-    leaderboardCopy.confirmedReferrals(12),
+    // E5-09 named rewrite (founder-authorised 2026-12-28): the column
+    // headers replace the rank and count wording (design spec §4.9).
+    leaderboardCopy.columns.rank,
+    leaderboardCopy.columns.name,
+    leaderboardCopy.columns.referrals,
   ];
   const supportingLines = [
     memberStatusCopy.authenticated.body,
@@ -165,12 +168,18 @@ test('E11.5-08 member and leaderboard copy stays within the E11.5 copy budget', 
 });
 
 test('E11.5-08 leaderboard figures compose back to the copy-layer wording', () => {
-  for (const count of [0, 1, 7]) {
-    assert.equal(
-      `${count} ${leaderboardCopy.confirmedReferralsLabel(count)}`,
-      leaderboardCopy.confirmedReferrals(count),
-    );
+  // E5-09 named rewrite (founder-authorised 2026-12-28): the figures stand
+  // alone under the design spec §4.9 column headers, and the snapshot time
+  // composes back into the "Updated {time}" line.
+  assert.deepEqual(leaderboardCopy.columns, {
+    rank: 'Rank',
+    name: 'Name',
+    referrals: 'Completed referrals',
+  });
+  for (const time of [
+    'Oct 28, 2026, 06:40 AM UTC',
+    'Jan 1, 2027, 12:00 AM UTC',
+  ]) {
+    assert.equal(`Updated ${time}`, leaderboardCopy.updated(time));
   }
-  assert.equal(leaderboardCopy.confirmedReferrals(1), '1 confirmed referral');
-  assert.equal(`${leaderboardCopy.rankLabel} ${4}`, leaderboardCopy.rank(4));
 });
