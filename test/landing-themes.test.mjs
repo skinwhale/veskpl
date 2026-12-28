@@ -274,6 +274,24 @@ test('rendered landing, leaderboard and document headings use display tracking',
   try {
     const page = await context.newPage();
     await stubTurnstileScript(page);
+    // E4-12 named rewrite (founder-authorised 2026-12-28, D-243): the
+    // leaderboard is off by default, so /leaderboard is rendered once with
+    // leaderboard.public on, and the island's poll is aborted so it keeps both
+    // panels through its unavailable state. Every other request goes to the
+    // file's server unchanged.
+    const leaderboardPage = await renderLanding({
+      flags: [{ key: 'leaderboard.public', enabled: true }],
+      paths: ['/leaderboard'],
+    });
+    await page.route(`${browserOrigin}/leaderboard`, (route) =>
+      route.fulfill({
+        body: leaderboardPage.body,
+        contentType: 'text/html; charset=utf-8',
+      }),
+    );
+    await page.route(`${browserOrigin}/api/leaderboard**`, (route) =>
+      route.abort(),
+    );
     for (const [path, selector] of [
       ['/', '#landing-title'],
       ['/leaderboard', '.leaderboard-panel h2'],
