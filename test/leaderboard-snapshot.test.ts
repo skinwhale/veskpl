@@ -48,6 +48,23 @@ test('E6-01 snapshot is bounded to the authorised top 10 and discards source IDs
   assert.doesNotMatch(JSON.stringify(snapshot), /86d37cb5/u);
 });
 
+test('E4-12 snapshot takes its row limit from leaderboard.publicRows', async () => {
+  const limits: number[] = [];
+  const cache = createLeaderboardSnapshotCache(
+    {
+      async leaderboardCandidates(limit) {
+        limits.push(limit);
+        return candidates;
+      },
+    },
+    { now: () => new Date('2026-09-20T10:00:00.000Z') },
+    { settings: { publicRows: 3, snapshotMinutes: 15 } },
+  );
+
+  await cache.refresh();
+  assert.deepEqual(limits, [3]);
+});
+
 test('E6-01 keeps the last good snapshot when a refresh fails', async () => {
   let shouldFail = false;
   const cache = createLeaderboardSnapshotCache(
