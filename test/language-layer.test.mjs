@@ -51,7 +51,7 @@ const sitemap = (xml) =>
   );
 test('the existing leaderboard poll preserves the anonymous snapshot', async () => {
   const request = new globalThis.Request(
-    'https://valstara.com/api/leaderboard',
+    'http://localhost:4321/api/leaderboard',
   );
   const snapshot = {
     asOf: '2026-12-05T09:00:00.000Z',
@@ -173,7 +173,7 @@ test('warmed legal pages retain their cache policy', async () => {
     serveCachedRender(
       {
         method: 'GET',
-        url: new URL('https://valstara.com/privacy'),
+        url: new URL('http://localhost:4321/privacy'),
         locals: {},
       },
       render,
@@ -249,7 +249,7 @@ test(
 function post(path, fields) {
   return {
     clientAddress: '192.0.2.1',
-    request: new globalThis.Request(`https://valstara.com${path}`, {
+    request: new globalThis.Request(`http://localhost:4321${path}`, {
       method: 'POST',
       body: new globalThis.URLSearchParams({
         turnstile_token: 'fixture',
