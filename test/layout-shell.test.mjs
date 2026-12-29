@@ -65,6 +65,13 @@ const socialSettings = {
   reddit: 'https://reddit.example.com/r/velskins-fixture',
 };
 const trustpilotUrl = 'https://trustpilot.example.com/review/velskins-fixture';
+// E5-17: fixture company details for the social root, so the footer and the
+// metadata are proved to read the settings, not the shipped values.
+const fixtureCompany = {
+  name: 'Fixture Trading Limited',
+  address: 'Fixture Street, Fixture District',
+  registrationNumber: 'FIXTURE-0001',
+};
 
 let site;
 let pausedSite;
@@ -176,6 +183,7 @@ async function socialSettingsRoot() {
   );
   campaign.social = socialSettings;
   campaign.trustpilot = { url: trustpilotUrl };
+  campaign.company = fixtureCompany;
   await writeFile(
     join(root, 'config/campaign.json'),
     `${JSON.stringify(campaign, null, 2)}\n`,
@@ -894,6 +902,123 @@ function footerOf(body) {
   assert.ok(footer, 'the page has the shell footer');
   return footer[0];
 }
+
+// E5-17: one quiet line under the copyright line names the company that
+// runs Velskins, from company.name and company.address; the organisation
+// metadata carries the same as legalName and address. The registration
+// number shows nowhere.
+const shippedCompany = JSON.parse(
+  await readFile(new URL('../config/campaign.json', import.meta.url), 'utf8'),
+).company;
+
+function companyLinesOf(body) {
+  return [
+    ...footerOf(body).matchAll(
+      /<address class="site-footer__company"[^>]*>([\s\S]*?)<\/address>/gu,
+    ),
+  ].map((match) => match[1]);
+}
+
+function organisationOf(body) {
+  const data = [
+    ...body.matchAll(
+      /<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gu,
+    ),
+  ]
+    .map((match) => JSON.parse(match[1]))
+    .find((item) => item['@type'] === 'Organization');
+  assert.ok(data, 'the page carries the organisation metadata');
+  return data;
+}
+
+const companyPages = [
+  '/',
+  '/me',
+  '/privacy',
+  '/terms',
+  '/partners',
+  '/partners/apply',
+  '/giveaway/rules',
+  '/leaderboard',
+];
+
+test('E5-17: every page with the footer names the company and its address from the settings, in the footer and the organisation metadata, and never the registration number', async () => {
+  const cases = [
+    [site, shippedCompany],
+    [socialSite, fixtureCompany],
+  ];
+  assert.equal(shippedCompany.name, '3NITY Digital Limited');
+  assert.equal(
+    shippedCompany.address,
+    '28 Yee Wo Street, Causeway Bay, Hong Kong',
+  );
+  for (const [server, company] of cases) {
+    const line = `${company.name}, ${company.address}`;
+    for (const path of companyPages) {
+      const body = await fetchPage(server, path);
+      const where = `${path} (${company.name})`;
+      assert.deepEqual(companyLinesOf(body), [line], where);
+      // Under the copyright line, in the bottom row.
+      assert.match(
+        footerOf(body),
+        /<div class="site-footer__lines"[^>]*>\s*<p[^>]*>[^<]*<\/p>\s*<address class="site-footer__company"/u,
+        where,
+      );
+      const organisation = organisationOf(body);
+      assert.equal(organisation.legalName, company.name, where);
+      assert.equal(organisation.address, company.address, where);
+      assert.ok(!body.includes(company.registrationNumber), where);
+    }
+  }
+  // The built 404 and 500 pages carry the shipped details too.
+  for (const page of ['404', '500']) {
+    const body = await readFile(
+      new URL(`../dist/client/${page}.html`, import.meta.url),
+      'utf8',
+    );
+    assert.deepEqual(
+      companyLinesOf(body),
+      [`${shippedCompany.name}, ${shippedCompany.address}`],
+      page,
+    );
+    assert.equal(organisationOf(body).legalName, shippedCompany.name, page);
+    assert.ok(!body.includes(shippedCompany.registrationNumber), page);
+  }
+
+  // Readable at every breakpoint: visible, inside the page, upright.
+  for (const { name, width } of breakpoints) {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      const page = await context.newPage();
+      await stubTurnstileScript(page);
+      await page.goto(`${browserOrigin()}/privacy`);
+      const company = page.getByRole('contentinfo').locator('address');
+      assert.equal(await company.count(), 1, name);
+      assert.equal(await company.isVisible(), true, name);
+      const box = await company.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= width, name);
+      assert.equal(
+        await company.evaluate(
+          (element) => globalThis.getComputedStyle(element).fontStyle,
+        ),
+        'normal',
+        name,
+      );
+      assert.equal(
+        await page.evaluate(
+          () => globalThis.document.documentElement.scrollWidth,
+        ),
+        width,
+        `${name}: no sideways scroll`,
+      );
+    } finally {
+      await context.close();
+    }
+  }
+});
 
 test('the footer shows a self-hosted mark for each social and Trustpilot setting that is set, and only those', async () => {
   const expected = [

@@ -9,7 +9,7 @@ import { sessionSteamDisplay } from '../server/steam/profile.ts';
 import BrandLockup from '../components/brand-lockup.astro';
 import Button from '../components/button.astro';
 import Container from '../components/container.astro';
-import { layoutCopy, type NavTarget } from '../copy/layout.ts';
+import { companyLine, layoutCopy, type NavTarget } from '../copy/layout.ts';
 import { STEAM_API_KEY_WARNING } from '../copy/security.ts';
 import PageViewEmitter from './page-view-emitter.astro';
 import { seoCopy } from '../copy/seo.ts';
@@ -105,7 +105,6 @@ const navLinks = layoutCopy.navLinks
   .filter((link) => existingTargets.includes(link.target))
   .map((link) => ({ href: targetHref(link.target), label: link.label }));
 
-// FOUNDER-INPUT P-004
 const { email: contactEmail } = settings.contact;
 const contactHref = contactEmail ? `mailto:${contactEmail}` : null;
 const footerColumns = layoutCopy.footerColumns
@@ -125,6 +124,9 @@ const footerColumns = layoutCopy.footerColumns
     }),
   )
   .filter((column) => column.length > 0);
+
+// E5-17: the company's name and address, from the settings (PL-OQ-14).
+const company = companyLine(settings.company);
 
 // The seller fee as a target until OQ-04 is answered (copy rules §3).
 const sellerFee = `${settings.fees.sellerFeeBps / 100}%`;
@@ -530,7 +532,9 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
         <div class="site-footer__lines">
           <p>{layoutCopy.footerLine(new Date().getUTCFullYear())}</p>
           {
-            /* FOUNDER-INPUT P-004: omit the legal-entity line pending confirmation. */
+            company !== null && (
+              <address class="site-footer__company">{company}</address>
+            )
           }
         </div>
       </Container>
@@ -1038,12 +1042,19 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
     border-block-start: var(--border-thin) solid var(--bone-50-alpha-12);
   }
 
-  .site-footer__lines p {
+  .site-footer__lines p,
+  .site-footer__company {
     margin: 0;
     color: var(--bone-50-alpha-74);
     font-size: var(--step-1);
     line-height: var(--leading-1);
     text-wrap: pretty;
+  }
+
+  /* E5-17: the company line, as quiet as the line above it. */
+  .site-footer__company {
+    margin-block-start: var(--space-1);
+    font-style: normal;
   }
 
   @media (min-width: 48rem) {

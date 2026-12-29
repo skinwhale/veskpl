@@ -9,8 +9,23 @@ import { VERIFY_EXACT_URL } from './security.ts';
 export type NavTarget =
   'how-joining' | 'giveaway' | 'referrals' | '/partners' | 'comparison' | 'faq';
 
-// FOUNDER-INPUT P-004
 const footerCopyright = (year: number) => `© ${year} Velskins`;
+
+/**
+ * E5-17: the one line naming the company that runs Velskins, from the
+ * `company.name` and `company.address` settings: the footer and every e-mail
+ * footer use it. No line while the name is empty; the name alone while the
+ * address is. The registration number is never part of it.
+ */
+export function companyLine(company: {
+  readonly name: string | null;
+  readonly address: string | null;
+}): string | null {
+  if (company.name === null) return null;
+  return company.address === null
+    ? company.name
+    : `${company.name}, ${company.address}`;
+}
 
 export const layoutCopy = {
   skipToContent: 'Skip to content',

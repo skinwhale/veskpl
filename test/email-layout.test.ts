@@ -154,7 +154,21 @@ const document: EmailDocument = {
   ],
 };
 
-function renderFixture(css: string, supportEmail?: string | null) {
+// E5-17: fixture company details, not the shipped ones, so a footer that
+// ignored the passed details would fail.
+const fixtureCompany = {
+  name: 'Fixture Trading Limited',
+  address: 'Fixture Street, Fixture District',
+} as const;
+const fixtureCompanyLine =
+  'Fixture Trading Limited, Fixture Street, Fixture District';
+const noCompany = { name: null, address: null } as const;
+
+function renderFixture(
+  css: string,
+  supportEmail?: string | null,
+  company?: { readonly name: string | null; readonly address: string | null },
+) {
   return renderEmailDocument({
     from: senderAddress(transactionalDomain),
     to: 'reader@example.test',
@@ -162,10 +176,11 @@ function renderFixture(css: string, supportEmail?: string | null) {
     unsubscribePageUrl: `${baseUrl}/unsubscribe?t=unsubscribe-signature`,
     theme: emailThemeFromCss(css),
     supportEmail,
+    company,
   });
 }
 
-// E7-01 (P-019): the footer's support address is the contact.email setting.
+// E7-01: the footer's support address is the contact.email setting.
 const fixtureSupportEmail = 'support@example.test';
 
 function footerOf(markup: string): string {
@@ -456,8 +471,14 @@ test('E11.5-12 every link in every template is at least 44px tall', () => {
   }
 });
 
-test('E11.5-11 the footer carries the support address only while contact.email is set, no legal-entity line and the unsubscribe link, and plain text keeps every link', () => {
+test('E11.5-11 the footer carries the support address only while contact.email is set, the company line from the settings and the unsubscribe link, and plain text keeps every link', () => {
   const contactEmail = getCampaignSettings().contact.email;
+  const { company } = getCampaignSettings();
+  // E5-17 (named rewrite): the legal-entity line is there, in both parts,
+  // built from company.name and company.address; the registration number
+  // never shows.
+  const line = `${company.name}, ${company.address}`;
+  assert.equal(emailCopy.companyLine(company), line);
   assert.equal('footer' in emailCopy, false);
   for (const { template, message } of previews) {
     const markup = html(message);
@@ -466,19 +487,28 @@ test('E11.5-11 the footer carries the support address only while contact.email i
     assert.match(
       footer[1],
       new RegExp(
-        `<a href="${baseUrl}/unsubscribe\\?t=unsubscribe-signature">${emailCopy.unsubscribe}</a>`,
+        `<div style="[^"]+">${line}</div><div class="v-link-small"><a href="${baseUrl}/unsubscribe\\?t=unsubscribe-signature">${emailCopy.unsubscribe}</a>`,
         'u',
       ),
-      template,
+      `${template}: the company line above the unsubscribe link`,
     );
+    const text = message.text.split('\n\n');
+    assert.equal(text.at(-2), line, `${template}: plain-text company line`);
+    for (const part of [markup, message.text]) {
+      assert.ok(
+        !part.includes(company.registrationNumber!),
+        `${template}: no registration number`,
+      );
+    }
     if (contactEmail === null) {
       assert.ok(
-        footer[1].startsWith('<div class="v-link-small">'),
-        `${template}: no support address and no legal-entity line`,
+        footer[1].startsWith(`<div style="`) &&
+          footer[1].split('<div').length - 1 === 2,
+        `${template}: no support address`,
       );
     } else {
       assert.ok(footer[1].includes(contactEmail), template);
-      assert.ok(message.text.includes(contactEmail), template);
+      assert.equal(text.at(-3), contactEmail, template);
     }
     assert.ok(markup.includes(`>${emailCopy.wordmark}</td>`), template);
     // Every link in the HTML, the button included, is in the plain text.
@@ -487,33 +517,56 @@ test('E11.5-11 the footer carries the support address only while contact.email i
   }
 
   const unsubscribeLine = `${emailCopy.unsubscribe}: ${baseUrl}/unsubscribe?t=unsubscribe-signature`;
-  const set = renderFixture(tokensCss, fixtureSupportEmail);
+  const set = renderFixture(tokensCss, fixtureSupportEmail, fixtureCompany);
   const setFooter = footerOf(html(set));
   assert.match(
     setFooter,
-    /^<div style="[^"]+">support@example\.test<\/div><div class="v-link-small">/u,
+    /^<div style="[^"]+">support@example\.test<\/div><div style="[^"]+">Fixture Trading Limited, Fixture Street, Fixture District<\/div><div class="v-link-small">/u,
   );
-  assert.equal(setFooter.split('<div').length - 1, 2);
-  assert.deepEqual(set.text.split('\n\n').slice(-2), [
+  assert.equal(setFooter.split('<div').length - 1, 3);
+  assert.deepEqual(set.text.split('\n\n').slice(-3), [
     fixtureSupportEmail,
+    fixtureCompanyLine,
+    unsubscribeLine,
+  ]);
+  assert.ok(!html(set).includes(company.name!), 'the passed details win');
+
+  // The name alone while the address is empty.
+  const nameOnly = renderFixture(tokensCss, null, {
+    name: fixtureCompany.name,
+    address: null,
+  });
+  assert.match(
+    footerOf(html(nameOnly)),
+    /^<div style="[^"]+">Fixture Trading Limited<\/div><div class="v-link-small">/u,
+  );
+  assert.deepEqual(nameOnly.text.split('\n\n').slice(-2), [
+    fixtureCompany.name,
     unsubscribeLine,
   ]);
 
-  const empty = renderFixture(tokensCss, null);
+  // Both settings empty: no support address and no company line.
+  const empty = renderFixture(tokensCss, null, noCompany);
   const emptyFooter = footerOf(html(empty));
   assert.ok(emptyFooter.startsWith('<div class="v-link-small">'));
   assert.equal(emptyFooter.split('<div').length - 1, 1);
   assert.ok(!html(empty).includes(fixtureSupportEmail));
+  assert.ok(!html(empty).includes(fixtureCompany.name));
   assert.deepEqual(empty.text.split('\n\n').slice(-2), [
     `Secondary: ${baseUrl}/privacy`,
     unsubscribeLine,
   ]);
+
+  // Without passed details the footer reads the settings.
+  const shipped = renderFixture(tokensCss, null);
+  assert.ok(footerOf(html(shipped)).includes(`>${line}</div>`));
+  assert.equal(shipped.text.split('\n\n').at(-2), line);
 });
 
 test('E7-01 the rendered layout and the chrome of every template carry no Valstara string', () => {
   const valstara = /valstara/iu;
   for (const supportEmail of [fixtureSupportEmail, null]) {
-    const message = renderFixture(tokensCss, supportEmail);
+    const message = renderFixture(tokensCss, supportEmail, fixtureCompany);
     assert.doesNotMatch(message.from, valstara);
     assert.doesNotMatch(html(message), valstara);
     assert.doesNotMatch(message.text, valstara);
@@ -580,7 +633,7 @@ test('E11.5-11 the layout reads the one token palette and declares itself dark o
 });
 
 test('E11.5-11 the layout escapes copy and keeps paragraphs, facts and links in reading order', () => {
-  const message = renderFixture(tokensCss, fixtureSupportEmail);
+  const message = renderFixture(tokensCss, fixtureSupportEmail, fixtureCompany);
   const markup = html(message);
   assert.ok(
     markup.includes(
@@ -594,6 +647,7 @@ test('E11.5-11 the layout escapes copy and keeps paragraphs, facts and links in 
     '>Main action</a>',
     '>Secondary</a>',
     `>${fixtureSupportEmail}</div>`,
+    `>${fixtureCompanyLine}</div>`,
     `>${emailCopy.unsubscribe}</a>`,
   ].map((marker) => markup.indexOf(marker));
   assert.ok(order.every((index) => index > 0));

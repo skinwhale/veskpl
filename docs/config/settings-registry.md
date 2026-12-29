@@ -84,7 +84,7 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 | `steam.recheckCooldownMinutes` | integer | `10` | Default (configurable; decided by the tech lead, E4-03 decision 3). A limited member's re-check on `/me` is refused within this many minutes of the last one; the limit fails closed | — |
 | `verification.tokenHours` | integer | `168` (7 days) | Default (configurable) | copied behaviour |
 
-## E-mail, contact, social and images
+## E-mail, contact, company, social and images
 
 | Key | Type | Value | Status | Source |
 |---|---|---|---|---|
@@ -92,6 +92,9 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 | `email.transactionalDomain` | host, lowercase | `mail.velskins.com` | Decided 2026-12-20 (PL-OQ-14); set in `config/campaign.json` by E7-01. Empty: no Resend mail is sent, and maintenance raises a P1 alert in production | — |
 | `email.broadcastDomain` | host, lowercase | `news.velskins.com` | Decided 2026-12-20 (PL-OQ-14); set in `config/campaign.json` by E7-01. Must differ from `email.transactionalDomain`; boot rejects the two when equal. Empty: no broadcast is sent | — |
 | `contact.email` | e-mail | `support@velskins.com` | Founder 2026-12-19 (PL-OQ-18, in part); set in `config/campaign.json` by E4-03 (done) | BG §11.3 |
+| `company.name` | string | `3NITY Digital Limited` | Founder 2026-12-29 (PL-OQ-14); set in `config/campaign.json` by E5-17. Shown in the site footer, as the organisation metadata's `legalName` and in every e-mail footer. Empty: the company line and `legalName` are not shown | — |
+| `company.address` | string | `28 Yee Wo Street, Causeway Bay, Hong Kong` | Founder 2026-12-29 (PL-OQ-14); set in `config/campaign.json` by E5-17. Shown after the name in the footer and e-mail line, and as the organisation metadata's `address`. Empty: the line shows the name alone and the metadata has no address | — |
+| `company.registrationNumber` | string | `79886556` | Founder 2026-12-29 (PL-OQ-14); set in `config/campaign.json` by E5-17. No page or e-mail shows it yet; the legal pages will (P-011) | — |
 | `social.x`, `social.discord`, `social.youtube`, `social.tiktok`, `social.instagram`, `social.reddit` | URL | empty | Open (PL-OQ-18) | BG §2.5, §7.1 |
 | `trustpilot.url` | URL | empty | Open (OQ-47) | BP §8.8 |
 | `hero.imagePath` | path | empty | Open (PL-OQ-19) | — |

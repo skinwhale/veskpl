@@ -68,6 +68,7 @@ const defaults = {
     broadcastDomain: null,
   },
   contact: { email: null },
+  company: { name: null, address: null, registrationNumber: null },
   social: {
     x: null,
     discord: null,
@@ -185,6 +186,12 @@ test('campaign.json ships every registered key with its documented default', asy
   assert.equal(parsed.launch.at, null);
   assert.equal(parsed.campaign.giveaway1.prizeValueMinor, null);
   assert.equal(parsed.social.discord, null);
+  // E5-17 (PL-OQ-14, founder 2026-12-29): the company that runs Velskins.
+  assert.deepEqual(parsed.company, {
+    name: '3NITY Digital Limited',
+    address: '28 Yee Wo Street, Causeway Bay, Hong Kong',
+    registrationNumber: '79886556',
+  });
   assert.deepEqual(parsed.campaign.competition.prizes, [
     {
       places: { from: 1, to: 1 },
@@ -234,6 +241,12 @@ test('the boot module accepts both defaults and a filled configuration', async (
       marketplaceUrl: 'https://market.example.test/',
     },
     contact: { email: 'contact@example.test' },
+    // E5-17: fixture company details, not the shipped ones.
+    company: {
+      name: 'Fixture Trading Limited',
+      address: 'Fixture Street, Fixture District',
+      registrationNumber: 'FIXTURE-0001',
+    },
     email: {
       fromName: 'Velskins',
       transactionalDomain: 'send.example.test',
@@ -287,6 +300,7 @@ test('the boot module accepts both defaults and a filled configuration', async (
   assert.equal(parsed.campaign.giveaway1.winnerResponseDays, 7);
   assert.equal(parsed.campaign.competition.prizes[1].valueMinor, 65_000n);
   assert.equal(parsed.launch.at, settings.launch.at);
+  assert.deepEqual(parsed.company, settings.company);
 });
 
 test('malformed or missing files abort boot without printing raw input', async (context) => {
@@ -478,6 +492,13 @@ test('strict schema rejects missing keys, invalid formats and inconsistent price
       'site.marketplaceUrl',
     ],
     [{ ...defaults, contact: { email: 'not-an-email' } }, 'contact.email'],
+    // E5-17: an empty company value is null, never a blank string.
+    ...(['name', 'address', 'registrationNumber'] as const).map(
+      (key): [unknown, string] => [
+        { ...defaults, company: { ...defaults.company, [key]: '  ' } },
+        `company.${key}`,
+      ],
+    ),
     ...(['transactionalDomain', 'broadcastDomain'] as const).map(
       (key): [unknown, string] => [
         {

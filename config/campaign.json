@@ -91,6 +91,11 @@
     "broadcastDomain": "news.velskins.com"
   },
   "contact": { "email": "support@velskins.com" },
+  "company": {
+    "name": "3NITY Digital Limited",
+    "address": "28 Yee Wo Street, Causeway Bay, Hong Kong",
+    "registrationNumber": "79886556"
+  },
   "social": {
     "x": null,
     "discord": null,

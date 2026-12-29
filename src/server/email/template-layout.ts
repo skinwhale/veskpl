@@ -315,6 +315,7 @@ function body(
   unsubscribePageUrl: string,
   theme: EmailTheme,
   supportEmail: string | null,
+  company: string | null,
 ): string {
   const { palette, px } = theme;
   const [action, ...secondary] = document.links;
@@ -370,7 +371,7 @@ function body(
     'font-size': px.label,
     'line-height': px.labelLeading,
     color: palette.muted,
-  })}">${supportEmail === null ? '' : `<div style="${footerLine}">${escapeHtml(supportEmail)}</div>`}<div class="v-link-small"><a href="${escapeHtml(unsubscribePageUrl)}">${escapeHtml(emailCopy.unsubscribe)}</a></div></td></tr>`;
+  })}">${supportEmail === null ? '' : `<div style="${footerLine}">${escapeHtml(supportEmail)}</div>`}${company === null ? '' : `<div style="${footerLine}">${escapeHtml(company)}</div>`}<div class="v-link-small"><a href="${escapeHtml(unsubscribePageUrl)}">${escapeHtml(emailCopy.unsubscribe)}</a></div></td></tr>`;
   const preheader = `<div style="${style({
     display: 'none',
     'max-height': 0,
@@ -430,17 +431,23 @@ export function renderEmailDocument(input: {
   readonly theme?: EmailTheme;
   /** The footer's support address; defaults to the `contact.email` setting. */
   readonly supportEmail?: string | null;
+  /** The footer's company details; default to the `company.*` settings. */
+  readonly company?: {
+    readonly name: string | null;
+    readonly address: string | null;
+  };
 }): Message {
   const { document, unsubscribePageUrl } = input;
   const theme = input.theme ?? emailTheme();
-  // FOUNDER-INPUT P-004, FOUNDER-INPUT P-019: the footer carries no
-  // legal-entity line until
-  // the founder confirms the entity and whether it belongs in e-mail. The
-  // support address is `contact.email`, shown only while it is set.
+  // The support address is `contact.email`, shown only while it is set.
+  // E5-17: the company's name and address sit above the unsubscribe link,
+  // in the HTML and the plain text (PL-OQ-14).
+  const settings = getCampaignSettings();
   const supportEmail =
     input.supportEmail === undefined
-      ? getCampaignSettings().contact.email
+      ? settings.contact.email
       : input.supportEmail;
+  const company = emailCopy.companyLine(input.company ?? settings.company);
   const [action, ...secondary] = document.links;
   const lines = [
     ...document.paragraphs,
@@ -453,9 +460,10 @@ export function renderEmailDocument(input: {
       `${label}: ${url}`,
     ]),
     ...(supportEmail === null ? [] : [supportEmail]),
+    ...(company === null ? [] : [company]),
     `${emailCopy.unsubscribe}: ${unsubscribePageUrl}`,
   ];
-  const html = `<!doctype html><html lang="en">${head(document.subject, theme)}${body(document, unsubscribePageUrl, theme, supportEmail)}</html>`;
+  const html = `<!doctype html><html lang="en">${head(document.subject, theme)}${body(document, unsubscribePageUrl, theme, supportEmail, company)}</html>`;
   return {
     from: input.from,
     to: input.to,

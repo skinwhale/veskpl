@@ -172,6 +172,15 @@ export const campaignSettingsSchema = z.strictObject({
       { path: ['broadcastDomain'] },
     ),
   contact: z.strictObject({ email: z.email().nullable() }),
+  // E5-17 (PL-OQ-14, founder 2026-12-29): the company that runs Velskins.
+  // The name and address show in the footer, the organisation metadata and
+  // every e-mail footer; the registration number is for the legal pages and
+  // nothing renders it yet.
+  company: z.strictObject({
+    name: text.nullable(),
+    address: text.nullable(),
+    registrationNumber: text.nullable(),
+  }),
   social: z.strictObject({
     x: url.nullable(),
     discord: url.nullable(),

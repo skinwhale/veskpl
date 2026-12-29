@@ -28,7 +28,7 @@ import {
 } from './helpers/sending-domains.ts';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
 
-const baseUrl = 'https://valstara.test';
+const baseUrl = 'https://site.example.test';
 const email = 'reader@example.test';
 const query = '?t=sample%2Btoken&mode=a+b#section';
 
@@ -42,6 +42,9 @@ function hrefs(html: string | undefined): string[] {
 test('every queued template renders English copy, page links and footer in both parts', async () => {
   const english = await renderEmailPreviews(baseUrl);
   const contactEmail = getCampaignSettings().contact.email;
+  const { company } = getCampaignSettings();
+  assert.ok(company.name !== null && company.address !== null);
+  const companyLine = `${company.name}, ${company.address}`;
   assert.deepEqual(
     [...english.map(({ template }) => template), 'partner_announcement'].sort(),
     Object.keys(emailTemplates).sort(),
@@ -57,19 +60,37 @@ test('every queued template renders English copy, page links and footer in both 
         `${emailCopy.unsubscribe}: ${baseUrl}/unsubscribe?t=unsubscribe-signature`,
       ),
     );
-    // E7-01 (P-019): no legal-entity line; the support address is the
-    // contact.email setting, shown in both parts only while it is set.
+    // E7-01: the support address is the contact.email setting, shown in
+    // both parts only while it is set. E5-17 (named rewrite): the
+    // legal-entity line is there, from company.name and company.address,
+    // above the unsubscribe link in both parts; the registration number is
+    // not.
     const footer = /<td class="v-muted"[^>]*>([\s\S]*?)<\/td>/u.exec(
       message.html ?? '',
     )?.[1];
     assert.ok(footer, `${template} HTML footer`);
+    assert.ok(
+      footer.includes(`>${companyLine}</div><div class="v-link-small">`),
+      `${template} HTML footer company line`,
+    );
+    const paragraphs = message.text.split('\n\n');
+    assert.equal(
+      paragraphs.at(-2),
+      companyLine,
+      `${template} text company line`,
+    );
+    assert.ok(
+      !`${message.html}\n${message.text}`.includes(company.registrationNumber!),
+      `${template} carries no registration number`,
+    );
     if (contactEmail === null) {
-      assert.ok(
-        footer.startsWith('<div class="v-link-small">'),
-        `${template} HTML footer has no support address or legal line`,
+      assert.equal(
+        footer.split('<div').length - 1,
+        2,
+        `${template} HTML footer has no support address`,
       );
     } else {
-      assert.ok(message.text.includes(contactEmail), template);
+      assert.equal(paragraphs.at(-3), contactEmail, template);
       assert.ok(
         footer.includes(`>${contactEmail}</div>`),
         `${template} HTML footer support address`,
@@ -164,7 +185,7 @@ test('email links keep queries, fragments, mailto, permanent codes and the one-c
   const urls = [
     `${baseUrl}/leaderboard${query}`,
     `${baseUrl}/r/AB12${query}`,
-    'mailto:support@valstara.test?subject=Hello%20there',
+    'mailto:support@example.test?subject=Hello%20there',
     'https://another.example/me?t=opaque',
     `${baseUrl}/admin/me${query}`,
   ];
@@ -322,7 +343,7 @@ test('dispatch sends English for members and partners, and rerenders when retryi
     assert.match(actual?.message.html ?? '', /<html lang="en">/u);
     assert.match(
       actual?.message.text ?? '',
-      /https:\/\/valstara\.test\/unsubscribe\?t=/u,
+      /https:\/\/site\.example\.test\/unsubscribe\?t=/u,
     );
   }
 

@@ -53,13 +53,25 @@ export function canonicalUrl(pathname: string): string {
   return new URL(permanentPath, siteOrigin).toString();
 }
 
-export function organisationData() {
+/**
+ * The organisation's structured data. E5-17: `legalName` and `address` are
+ * the `company.name` and `company.address` settings, each left out while it
+ * is empty; the address is one line, as the setting holds it (schema.org
+ * allows text). The registration number is not part of it.
+ */
+export function organisationData(
+  company: {
+    readonly name: string | null;
+    readonly address: string | null;
+  } = getCampaignSettings().company,
+) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     '@id': organisationId,
     name: seoCopy.organisationName,
-    // FOUNDER-INPUT P-004: omit legalName pending confirmation.
+    ...(company.name === null ? {} : { legalName: company.name }),
+    ...(company.address === null ? {} : { address: company.address }),
     url: `${siteOrigin}/`,
   } as const;
 }
