@@ -76,7 +76,7 @@ test(
     const { root } = await priceFixtureSite();
     const { port, databaseUrl, dispose } = await startRenderedSiteServer({
       root,
-      flags: { 'signup.enabled': true },
+      flags: { 'giveaway.visible': true, 'signup.enabled': true },
     });
     const database = createPool(databaseUrl);
     t.after(async () => {
@@ -93,7 +93,8 @@ test(
       sitemap(maps.get(path).body),
     );
     const privatePaths = ['/me', '/verify', '/partners/dashboard'];
-    const paths = [...indexable, ...privatePaths];
+    // The sitemap leaves the giveaway out while its code default is hidden.
+    const paths = [...indexable, '/giveaway/rules', ...privatePaths];
     const served = await fetchRoutes(port, paths);
     for (const path of paths) {
       const english = served.get(path);
@@ -116,6 +117,7 @@ test(
     const { root } = await priceFixtureSite();
     const { port, dispose } = await startRenderedSiteServer({
       root,
+      flags: { 'giveaway.visible': true },
     });
     t.after(dispose);
     const paths = ['/', '/privacy', '/terms', '/giveaway/rules', '/partners'];
@@ -224,14 +226,11 @@ test(
       }),
     });
     t.after(app.stop);
-    const paths = [
-      '/privacy',
-      '/terms',
-      '/partners',
-      '/giveaway/rules',
-      ...versions,
-    ];
-    const routes = await fetchRoutes(app.port, paths);
+    const paths = ['/privacy', '/terms', '/partners'];
+    // With no database to say otherwise, the giveaway stays hidden.
+    const hidden = ['/giveaway/rules', ...versions];
+    const routes = await fetchRoutes(app.port, [...paths, ...hidden]);
+    for (const path of hidden) assert.equal(routes.get(path).status, 404, path);
     for (const path of paths) {
       const page = routes.get(path);
       assert.equal(page.status, 200, path);

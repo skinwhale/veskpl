@@ -234,7 +234,7 @@ async function seedEmailLinkedPages(database, applicationUrl) {
   const rulesVersion = 'VS-GW1-20270115-r1';
   await database.query(
     `INSERT INTO campaign_flag (key, enabled, updated_by)
-     VALUES ('giveaway.open', true, 'privacy-audit')
+     VALUES ('giveaway.visible', true, 'privacy-audit'), ('giveaway.open', true, 'privacy-audit')
      ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled`,
   );
   await database.query(

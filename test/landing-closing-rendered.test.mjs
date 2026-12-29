@@ -947,7 +947,7 @@ test('every closing string matches the approved designs and comes from the copy 
     frameCopy.faqQuestions,
   );
   assert.deepEqual(
-    landingFaq().map((item) => item.question),
+    landingFaq(true).map((item) => item.question),
     frameCopy.faqQuestions,
   );
   // E5-13 item 3: design spec §4.13's heading, with the suite's launch.month.

@@ -121,7 +121,7 @@ test('sitemap routes reconcile with page files and include only the current rule
   const revisions = (await readdir(join(root, 'src/content/giveaway-rules')))
     .filter((file) => file.endsWith('.md'))
     .map((file) => file.slice(0, -3));
-  const routes = sitemapPaths(pageFiles, revisions);
+  const routes = sitemapPaths(pageFiles, revisions, true);
   const eligiblePaths: string[] = [];
   for (const file of pageFiles) {
     if (
@@ -172,7 +172,16 @@ test('sitemap routes reconcile with page files and include only the current rule
   );
   assert.deepEqual(
     generatedUrls.toSorted(),
-    eligiblePaths.map(canonicalUrl).toSorted(),
+    eligiblePaths
+      .filter((path) => !path.startsWith('/giveaway/'))
+      .map(canonicalUrl)
+      .toSorted(),
+    'the published sitemap lists every page but the hidden giveaway',
+  );
+  assert.deepEqual(
+    sitemapPaths(pageFiles, revisions),
+    routes.filter((path) => !path.startsWith('/giveaway/')),
+    'hidden by default',
   );
   assert.ok(
     sitemapPaths([...pageFiles, 'src/pages/new.astro'], revisions).includes(
@@ -199,6 +208,7 @@ test('sitemap excludes r2 when r10 is published on the same day', () => {
   const routes = sitemapPaths(
     ['src/pages/giveaway/rules/index.astro'],
     [r10, r2],
+    true,
   );
   assert.ok(routes.includes(`/giveaway/rules/${r10}`));
   assert.ok(!routes.includes(`/giveaway/rules/${r2}`));
@@ -261,10 +271,7 @@ test('the published llms.txt summarizes only existing public routes', async () =
     llms.matchAll(/\]\((https?:\/\/[^)]+)\)/gu),
     (match) => match[1],
   );
-  assert.deepEqual(
-    links,
-    ['/', '/giveaway/rules', '/terms', '/privacy'].map(canonicalUrl),
-  );
+  assert.deepEqual(links, ['/', '/terms', '/privacy'].map(canonicalUrl));
   assert.doesNotMatch(llms, /\/api\/|\/me(?:\b|\/)|\/verify\b/u);
 });
 
@@ -503,6 +510,7 @@ test('a missing page PNG serves the typed fallback through both rendered card la
   await ensureAppBuild();
   const { port, dispose } = await startRenderedSiteServer({
     label: 'SEO social fallback',
+    flags: { 'giveaway.visible': true },
   });
   t.after(dispose);
   for (const pathname of ['/terms', '/giveaway/rules']) {

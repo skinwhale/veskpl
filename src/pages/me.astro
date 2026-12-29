@@ -84,6 +84,8 @@ const marketingOn =
   marketingPreference?.verified === true &&
   marketingPreference.marketing_consent_at !== null;
 
+// Off, the page does not name the giveaway (docs/modules/giveaway.md).
+const giveawayVisible = await flags.isEnabled('giveaway.visible');
 const confirmingLeave = verified !== null && query.leave === 'confirm';
 // The e-mail status only, never the address (decision 8).
 const inboxCopy = memberStatusCopy.emailStatus;
@@ -130,7 +132,12 @@ const steamNotice: { tone: 'success' | 'error'; message: string } | null =
     ? null
     : steamOutcome === 'lifted'
       ? member.steam_limited === false
-        ? { tone: 'success', message: memberStatusCopy.steam.lifted }
+        ? {
+            tone: 'success',
+            message: giveawayVisible
+              ? memberStatusCopy.steam.lifted
+              : memberStatusCopy.steam.liftedWithoutGiveaway,
+          }
         : null
       : member.steam_limited !== true
         ? null
@@ -144,7 +151,8 @@ const steamNotice: { tone: 'success' | 'error'; message: string } | null =
                   : memberStatusCopy.steam.cooldown,
           };
 
-const showGiveaway = session !== null && inboxStatus !== null;
+const showGiveaway =
+  giveawayVisible && session !== null && inboxStatus !== null;
 const giveawayOpen = showGiveaway && (await flags.isEnabled('giveaway.open'));
 const socialEnabled =
   showGiveaway && (await flags.isEnabled('giveaway.social_entries'));
@@ -222,7 +230,9 @@ const step: {
       : state === 'disqualified'
         ? {
             heading: memberStatusCopy.disqualified.heading,
-            line: memberStatusCopy.disqualified.body,
+            line: giveawayVisible
+              ? memberStatusCopy.disqualified.body
+              : memberStatusCopy.disqualified.bodyWithoutGiveaway,
             icon: 'alert-circle',
           }
         : null;
@@ -337,7 +347,11 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                 aria-labelledby="me-steam-title"
                 data-me-steam={profileEnabled ? 'limited' : 'limited-paused'}
               >
-                <h2 id="me-steam-title">{memberStatusCopy.steam.heading}</h2>
+                <h2 id="me-steam-title">
+                  {giveawayVisible
+                    ? memberStatusCopy.steam.heading
+                    : memberStatusCopy.steam.headingWithoutGiveaway}
+                </h2>
                 <p>{memberStatusCopy.steam.body}</p>
                 <TextLink href={memberStatusCopy.steam.instructionsUrl} arrow>
                   {memberStatusCopy.steam.instructions}
@@ -348,7 +362,11 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                     method="post"
                     data-me-steam-recheck
                   >
-                    <p>{memberStatusCopy.steam.recheckBody}</p>
+                    <p>
+                      {giveawayVisible
+                        ? memberStatusCopy.steam.recheckBody
+                        : memberStatusCopy.steam.recheckBodyWithoutGiveaway}
+                    </p>
                     <input type="hidden" name="csrf" value={session.csrf} />
                     <Button type="submit" variant="secondary">
                       {memberStatusCopy.steam.recheck}

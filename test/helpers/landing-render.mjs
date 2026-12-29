@@ -44,7 +44,7 @@ function startServer(databaseUrl, root) {
   });
 }
 
-async function createDatabaseFixture() {
+export async function createDatabaseFixture() {
   const databaseName = `velskins_landing_${randomUUID().replaceAll('-', '')}`;
   const adminUrl = new URL(process.env.TEST_DATABASE_URL ?? defaultDatabaseUrl);
   const databaseUrl = new URL(adminUrl);
@@ -164,8 +164,24 @@ async function seedPublishedDraw(database) {
   );
 }
 
+const withShownGiveaway = (flags) =>
+  flags.some(({ key, enabled }) => key === 'giveaway.open' && enabled) &&
+  !flags.some(({ key }) => key === 'giveaway.visible')
+    ? [{ key: 'giveaway.visible', enabled: true }, ...flags]
+    : flags;
+
+/** An owner database of its own with `giveaway.visible` on. */
+export async function shownGiveawayDatabase() {
+  const fixture = await createDatabaseFixture();
+  await fixture.database.query(
+    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('giveaway.visible', true, 'test:shown-giveaway')",
+  );
+  return fixture;
+}
+
 // `flags` seeds `campaign_flag` rows before the server boots, so the server's
 // first flag read already reflects them (its in-process cache starts empty).
+// A test that opens the giveaway also shows it, unless its flags say otherwise.
 // `paths` fetches one or more paths from the same running server. The single
 // path is returned unwrapped so the common case reads as before.
 // `memberStatus` ('pending' or 'verified') signs in a member who has sent, or
@@ -188,7 +204,7 @@ export async function renderLanding({
   const fixture = await createDatabaseFixture();
   let app;
   try {
-    for (const { key, enabled } of flags) {
+    for (const { key, enabled } of withShownGiveaway(flags)) {
       await fixture.database.query(
         `INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ($1, $2, $3)`,
         [key, enabled, 'landing-rendered-page-test'],

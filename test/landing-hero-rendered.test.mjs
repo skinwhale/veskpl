@@ -623,7 +623,7 @@ test('the giveaway line stands under the button with the giveaway open, and no a
   const full = `${signupFormCopy.giveawayAgeStatement} ${signupFormCopy.freeEntryDisclosure} ${signupFormCopy.giveawayRulesLink}${signupFormCopy.giveawayRulesLinkEnd}`;
   assert.equal(
     full,
-    'The giveaway is for people aged 18 and over. No purchase necessary. See the giveaway rules.',
+    'By entering, you confirm you are 13 or older. No purchase necessary. See the giveaway rules.',
   );
   for (const width of [1440, 390]) {
     const open = await openHero({ width, html: giveawayOpenPage });

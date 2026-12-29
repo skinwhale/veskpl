@@ -1,6 +1,5 @@
 ---
 import Card from '../card.astro';
-import Pill from '../pill.astro';
 import Section from '../section.astro';
 import Leaderboard from '../../islands/Leaderboard.astro';
 import { landingCopy } from '../../copy/landing.ts';
@@ -64,29 +63,14 @@ const placesLabel = ({ from, to }: { from: number; to: number }) =>
   from === to ? ordinal(from) : `${ordinal(from)}–${ordinal(to)}`;
 
 const pool = amount(competition.poolMinor);
-const entryUnit = amount(competition.entryUnitMinor);
 
-// The distinction line (design spec §4.9): its places and entry unit from
-// the prizes and `entryUnitMinor`; a part whose setting is empty is left out.
-const ranked = competition.prizes.filter((prize) => prize.award === 'ranked');
-const drawn = competition.prizes.filter((prize) => prize.award === 'drawn');
 const distinction = [
+  copy.distinction.planned,
+  copy.distinction.ranked,
+  copy.distinction.period(competition.durationMonths),
   copy.distinction.joining,
-  ranked.length > 0 &&
-    copy.distinction.ranked(
-      ordinal(Math.min(...ranked.map((prize) => prize.places.from))),
-    ),
-  drawn.length > 0 &&
-    copy.distinction.drawn(
-      ordinal(Math.min(...drawn.map((prize) => prize.places.from))),
-      ordinal(Math.max(...drawn.map((prize) => prize.places.to))),
-      entryUnit,
-    ),
-  copy.distinction.started,
   copy.distinction.onePrize,
-]
-  .filter(Boolean)
-  .join(' ');
+].join(' ');
 
 const imageSource = (imagePath: string | null | undefined) =>
   imagePath == null ? null : imagePath.slice('public'.length);
@@ -97,7 +81,6 @@ const ladder = competition.prizes.map((prize, index) => ({
   label: prize.label,
   value: amount(prize.valueMinor),
   image: imageSource(prize.imagePath),
-  drawn: prize.award === 'drawn',
   kind: prize.kind,
   first: index === 0 && prize.kind === 'item',
   each: prize.places.to > prize.places.from,
@@ -157,11 +140,6 @@ const balances = ladder.filter((prize) => prize.kind === 'balance');
                         <h3 class="competition__place">
                           {copy.ladder.place(prize.places)}
                         </h3>
-                        {prize.drawn && (
-                          <Pill data-competition-drawn>
-                            {copy.ladder.drawn}
-                          </Pill>
-                        )}
                       </div>
                       {prize.image === null ? (
                         <div class="competition__tile" data-competition-tile>
@@ -199,12 +177,7 @@ const balances = ladder.filter((prize) => prize.kind === 'balance');
                 data-competition-balance={prize.key}
               >
                 <p class="competition__balance-line">
-                  {copy.ladder.balance(
-                    prize.places,
-                    prize.value,
-                    prize.each,
-                    prize.drawn,
-                  )}
+                  {copy.ladder.balance(prize.places, prize.value, prize.each)}
                 </p>
                 <p class="competition__balance-note">
                   {copy.ladder.balanceNote}

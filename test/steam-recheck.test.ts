@@ -257,7 +257,11 @@ test('a native form gets a 303 back to /me with the outcome', async (t) => {
 test('/me: a limited member sees "Not eligible for giveaways", Steam\'s instructions and the re-check button', async (t) => {
   const app = await startRenderedSiteServer({
     label: 'E4-03 re-check',
-    flags: { 'member.dashboard': true, 'steam.profile': true },
+    flags: {
+      'giveaway.visible': true,
+      'member.dashboard': true,
+      'steam.profile': true,
+    },
   });
   const owner = createPool(app.ownerDatabaseUrl);
   const database = createPool(app.databaseUrl);

@@ -43,8 +43,6 @@ const prizes = z
       valueMinor: minor.nullish(),
       imagePath: itemPath.nullish(),
       kind: z.enum(['item', 'balance']),
-      // PL-OQ-08: 1st place is ranked, 2nd to 10th are drawn.
-      award: z.enum(['ranked', 'drawn']),
     }),
   )
   .superRefine((rows, context) => {
@@ -126,14 +124,13 @@ export const campaignSettingsSchema = z.strictObject({
       // sweep replaces them; empty until the founder sets it (E4-09 item 20).
       winnerResponseDays: positiveInteger.nullable(),
     }),
-    // Giveaway 2 is the competition's draw (PL-OQ-08): its settings are
-    // the competition's, and campaign.giveaway2 is gone (E4-12).
+    // Every place is ranked by net fee revenue (PL-OQ-08, amended
+    // 2026-12-29); nothing is drawn. It runs `durationMonths` from launch.
     competition: z.strictObject({
       topN: positiveInteger,
       poolMinor: minor.nullable(),
       currency: currency.nullable(),
-      // Net fee revenue per entry in the 2nd-to-10th place draw.
-      entryUnitMinor: minor.nullable(),
+      durationMonths: positiveInteger,
       prizes,
       prizeHoldDays: positiveInteger,
     }),

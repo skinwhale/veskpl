@@ -118,11 +118,12 @@ for (const { referral, giveaway } of combinations) {
       root: emptyContactRoot,
       flags: [
         { key: 'referral.enabled', enabled: referral },
+        { key: 'giveaway.visible', enabled: true },
         { key: 'giveaway.open', enabled: giveaway },
       ],
     });
     const section = faqSection(body);
-    const expected = landingFaq();
+    const expected = landingFaq(true);
     assert.equal(expected.length, 7);
 
     const rendered = renderedItems(section);
@@ -160,5 +161,5 @@ test('with contact.email set, #faq shows the support line and links to that addr
     new RegExp(`href="mailto:${contactEmail.replace('.', '\\.')}"`, 'u'),
   );
   assert.ok(decode(section).includes(landingCopy.faq.emailAction));
-  assert.equal(renderedItems(section).length, 7);
+  assert.equal(renderedItems(section).length, landingFaq().length);
 });

@@ -1,6 +1,6 @@
 # Velskins pre-launch
 
-The Velskins pre-launch site on `velskins.com`: a waitlist joined by Steam sign-in and a verified e-mail, Giveaway 1, the referral program, the Giveaway 2 and referral-competition announcements, the partner program, and the comparison of net payouts. It runs from early 2027 until the marketplace launches in July 2027 (BP §1, §8.4).
+The Velskins pre-launch site on `velskins.com`: a waitlist joined by Steam sign-in and a verified e-mail, Giveaway 1, the referral program, the referral-competition announcement, the partner program, and the comparison of net payouts. It runs from early 2027 until the marketplace launches in July 2027 (BP §1, §8.4).
 
 **Status (2026-12-15):** this repository is a baseline copy of the Valstara pre-launch site (Valstara commit `688931c8`, see `docs/00-valstara-prelaunch-review.md`, local only). The code still behaves as the Valstara site. The documentation is already Velskins. Every code change is a ticket in [`docs/plan/development-plan.md`](docs/plan/development-plan.md), run in the order of [`docs/plan/ticket-register.md`](docs/plan/ticket-register.md).
 

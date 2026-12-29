@@ -45,35 +45,31 @@
       "topN": 10,
       "poolMinor": "1960000",
       "currency": "USD",
-      "entryUnitMinor": "1000",
+      "durationMonths": 3,
       "prizes": [
         {
           "places": { "from": 1, "to": 1 },
           "label": "AWP | Dragon Lore (Factory New)",
           "valueMinor": "1000000",
-          "kind": "item",
-          "award": "ranked"
+          "kind": "item"
         },
         {
           "places": { "from": 2, "to": 2 },
           "label": "An item",
           "valueMinor": "500000",
-          "kind": "item",
-          "award": "drawn"
+          "kind": "item"
         },
         {
           "places": { "from": 3, "to": 3 },
           "label": "An item",
           "valueMinor": "250000",
-          "kind": "item",
-          "award": "drawn"
+          "kind": "item"
         },
         {
           "places": { "from": 4, "to": 10 },
           "label": "On-site balance",
           "valueMinor": "30000",
-          "kind": "balance",
-          "award": "drawn"
+          "kind": "balance"
         }
       ],
       "prizeHoldDays": 37

@@ -103,7 +103,7 @@ async function fixture() {
     const replacedStatus = await insertToken(database, replacedId, 'status');
 
     await database.query(
-      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('giveaway.open',true,'task-pages-test') ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled",
+      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('giveaway.visible',true,'task-pages-test'), ('giveaway.open',true,'task-pages-test') ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled",
     );
     const drawId = randomUUID();
     const winnerEntry = randomUUID();

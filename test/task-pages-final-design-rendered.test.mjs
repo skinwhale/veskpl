@@ -127,7 +127,7 @@ async function fixture() {
     const deleteToken = await insertToken(database, eraserId, 'dsr_delete');
 
     await database.query(
-      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('giveaway.open',true,'task-final-test') ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled",
+      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('giveaway.visible',true,'task-final-test'), ('giveaway.open',true,'task-final-test') ON CONFLICT (key) DO UPDATE SET enabled = EXCLUDED.enabled",
     );
     const drawId = randomUUID();
     const entryId = randomUUID();

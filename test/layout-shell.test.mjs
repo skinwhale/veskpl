@@ -188,7 +188,7 @@ before(async () => {
   site = await startRenderedSiteServer({
     label: 'Layout shell',
     host: '0.0.0.0',
-    flags: { 'referral.enabled': true },
+    flags: { 'giveaway.visible': true, 'referral.enabled': true },
   });
   pausedSite = await startRenderedSiteServer({
     label: 'Layout shell, Steam sign-in paused',

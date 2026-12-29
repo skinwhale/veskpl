@@ -57,10 +57,12 @@ const enabled = (key: keyof typeof campaignFlagRegistry) =>
 const signupsClosed = isFrozen(new Date());
 const signupEnabled = enabled('signup.enabled') && !signupsClosed;
 const referralEnabled = enabled('referral.enabled');
-const giveawayEnabled = enabled('giveaway.open');
+// Hidden, the page never names the giveaway, whatever `giveaway.open` says.
+const giveawayVisible = enabled('giveaway.visible');
+const giveawayEnabled = giveawayVisible && enabled('giveaway.open');
 const leaderboardEnabled = enabled('leaderboard.public');
 const partnersEnabled = enabled('partners.enabled');
-const faqItems = landingFaq();
+const faqItems = landingFaq(giveawayVisible);
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
   Astro.url,
@@ -132,6 +134,7 @@ const joinProps = {
   ...(ownReferralCode === null
     ? {}
     : { referralLink: referralLandingUrl(ownReferralCode) }),
+  giveawayVisible,
   giveawayEnabled,
   ...(session === null ? {} : { csrf: session.csrf }),
   ...(state === 'email-sent' && member?.email != null
@@ -250,19 +253,23 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 
     <ComparisonSection />
 
-    <GiveawayOne
-      {...giveaway}
-      viewer={giveawayViewer}
-      limited={member?.steam_limited === true}
-      social={enabled('giveaway.social_entries')}
-      csrf={session?.csrf ?? null}
-      discordServerUrl={getCampaignSettings().social.discord}
-      recheckHref={canRecheckSteam ? '/me#me-steam-title' : null}
-    />
+    {
+      giveawayVisible && (
+        <GiveawayOne
+          {...giveaway}
+          viewer={giveawayViewer}
+          limited={member?.steam_limited === true}
+          social={enabled('giveaway.social_entries')}
+          csrf={session?.csrf ?? null}
+          discordServerUrl={getCampaignSettings().social.discord}
+          recheckHref={canRecheckSteam ? '/me#me-steam-title' : null}
+        />
+      )
+    }
 
     {
       /*
-        The referral program and Giveaway 2 (design spec §4.8, E5-08): always
+        The referral program (design spec §4.8, E5-08): always
         on the page; its referral-link card only while referral.enabled is on.
       */
     }

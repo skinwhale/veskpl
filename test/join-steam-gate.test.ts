@@ -503,7 +503,11 @@ test('two concurrent first sign-ins for one SteamID64 create exactly one member'
 test('the landing page shows the limited step to a session with no member, and the no-profile message', async (t) => {
   const app = await startRenderedSiteServer({
     label: 'E4-03 join gate',
-    flags: { 'auth.steam': true, 'steam.profile': true },
+    flags: {
+      'giveaway.visible': true,
+      'auth.steam': true,
+      'steam.profile': true,
+    },
   });
   const database = createPool(app.databaseUrl);
   t.after(async () => {

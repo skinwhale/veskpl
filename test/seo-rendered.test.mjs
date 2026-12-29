@@ -19,7 +19,7 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   });
   const { port, dispose } = await startRenderedSiteServer({
     label: 'Rendered document SEO',
-    flags: { 'partners.enabled': true },
+    flags: { 'giveaway.visible': true, 'partners.enabled': true },
   });
   t.after(dispose);
 
@@ -154,7 +154,9 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
     const archived =
       path.startsWith('/giveaway/rules/') &&
       !path.endsWith(`/${currentVersion}`);
-    assert.equal(listed, !privatePaths.has(path) && !archived, path);
+    // The sitemap follows the code default of `giveaway.visible`: hidden.
+    const hidden = path.startsWith('/giveaway/');
+    assert.equal(listed, !privatePaths.has(path) && !archived && !hidden, path);
   }
   assert.ok(!sitemap.includes('<loc>https://velskins.com/me</loc>'));
   assert.ok(!sitemap.includes('<loc>https://velskins.com/verify</loc>'));

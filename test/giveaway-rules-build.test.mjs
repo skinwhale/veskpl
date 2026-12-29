@@ -152,6 +152,7 @@ test(
   async (t) => {
     const app = await startRenderedSiteServer({
       label: 'Giveaway rules',
+      flags: { 'giveaway.visible': true },
     });
     t.after(() => app.dispose());
     const origin = `http://127.0.0.1:${app.port}`;

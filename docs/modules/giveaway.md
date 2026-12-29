@@ -15,6 +15,22 @@ Entry accrual (`join`, `referral` up to 3, `x_share`, `discord_join`, cap 10 —
 5. No code path sets `disqualified` without a recorded human actor.
 6. Rules are published before entries open and never changed; a change is a new version (BG §4.5).
 
+## Hidden giveaway
+
+**Founder decision, 2026-12-29: Giveaway 1 is hidden until the founder decides to open it. Nothing is removed.** The switch is `giveaway.visible` (default off).
+
+**Off:**
+
+- The home page has no Giveaway 1 section, and no FAQ question about giveaways. The menu and footer have no giveaway link. The join block treats `giveaway.open` as off and does not mention giveaways to a limited account.
+- `/me` has no entries section. Its limited-account and disqualified texts do not mention giveaways.
+- `/rules` and every page under `/giveaway/` answer 404 (`src/middleware.ts`).
+- The sitemap lists no giveaway page. It is built before a database exists, so it follows the **code default** in `src/server/flags/registry.ts`, not the stored value.
+- Keep `giveaway.open` off too: it alone decides entries, receipts and the giveaway lines in e-mails.
+
+The referral competition is separate and is not hidden by this flag.
+
+**To show the giveaway again:** change the code default to `true` (this puts the pages back in the sitemap), add the rules line back to `public/llms.txt`, deploy, and check that no stored value still says off. `giveaway.open` is then switched on as before, once the rules are published.
+
 ## Accrual (E4-07)
 
 - **One accrual path** (`src/server/giveaway/accrue.ts`, SQL in `src/server/db/giveaway-entry.ts`) serves verification, the reconciliation and the re-check. Under the member's row lock it credits an entry only to a verified member whose `steam_limited` is `false` or `null`, inside the entry period, while the kind's setting is `1`, below `referralMax` credited friends for a referral and below `cap` entry rows. The unique key on (member, kind, source) keeps it idempotent; each credited entry fires `giveaway_entered` once with its `method`, after the commit, and stamps the rules version and hash in force. E4-07 adds no migration: migration 0026's one-unit rows and the existing unique keys are its constraints.
@@ -70,4 +86,4 @@ When `campaign.giveaway1.drawAt` is set, the landing subline shows its date and 
 
 ## Not this module
 
-Giveaway 2 and the referral competition are announced here but run on the main platform after launch ([`campaigns.md`](campaigns.md)).
+The referral competition is announced here but runs on the main platform after launch ([`campaigns.md`](campaigns.md)).

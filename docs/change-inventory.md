@@ -62,7 +62,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-040 | Public leaderboard (`/leaderboard`, `Leaderboard` island, snapshot, `leaderboard.public`) | CHANGE | Per PL-OQ-07 and OQ-19 | [BG §7.4], [note], [mock-up 08] | E4-12, E5-09 |
 | CI-041 | Partner leaderboard snapshot and rank | CHANGE | One public leaderboard, the member ranking, which ranks each partner once through its linked verified Steam member. The partner snapshot and rank stay, unpublished, for the partner dashboard and the partner digest | [OQ PL-OQ-07] | E4-12 |
-| CI-042 | Giveaway 2 announcement and meter | NEW | Now the referral competition's draw for 2nd to 10th place (PL-OQ-08, 2026-12-20); announced pre-launch; the meter runs on the marketplace after launch | [BP §8.4], [mock-up 07], [note] | E4-12, E5-08 |
+| CI-042 | Giveaway 2 announcement and meter | NEW | Removed 2026-12-29 (PL-OQ-08, amended): the referral competition has no draw, so Giveaway 2 no longer exists | [BP §8.4], [mock-up 07], [note] | E4-12, E5-08 |
 | CI-043 | Referral competition prize ladder | NEW | Per PL-OQ-08, OQ-06 | [BP §8.4], [note], [mock-up 08] | E4-12, E5-09 |
 | CI-044 | Top-twenty review before awards | KEEP | Applies to Giveaway 1 winners | [BP §8.4] | E4-09 |
 
@@ -202,7 +202,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-142 | Comparison engine (net payout by marketplace and price) | NEW | Dated, sourced, best-case. Implemented with server-side presets and typed-price calculations. | [note], [BP §2.3, §8.6], [BG §7.5] | E4-11 |
 | CI-143 | Comparison section (replaces the mock-up's calculator) | NEW | Compact, one competitor at a time | [note], [mock-up 05] | E5-06 |
 | CI-144 | Giveaway 1 section | NEW | — | [mock-up 06], [note] | E5-07 |
-| CI-145 | Referral program and Giveaway 2 section | NEW | — | [mock-up 07], [note] | E5-08 |
+| CI-145 | Referral program section | NEW | Its Giveaway 2 card was removed on 2026-12-29 (PL-OQ-08, amended) | [mock-up 07], [note] | E5-08 |
 | CI-146 | Referral competition section with prize ladder and leaderboard | NEW | — | [mock-up 08], [note] | E5-09 |
 | CI-147 | Partner program section | NEW | — | [mock-up 09], [BG §5.1, §8] | E5-10 |
 | CI-148 | How trading works at launch | NEW | — | [mock-up 10], [BP §4.2], [BG §6.8] | E5-11 |
@@ -268,7 +268,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-205 | `public/images/brand/*`, favicons, touch icon | REBRAND | The founder's kit, `docs/brand/velskins-logo/` (PL-OQ-11, 2026-12-20) | [BG §6.9] | E3-03 |
 | CI-206 | `public/images/providers/*`, `public/images/flags/*` | REMOVE | Removed in E2-01. The language button shows its code below 80rem. | — | E2-01 |
 | CI-207 | `public/fonts/*` | REBRAND | — | [BG §6.6] | E3-02 |
-| CI-208 | Item renders (hero, Giveaway 1, Giveaway 2, competition prizes) | NEW | Self-hosted, founder-supplied | [BG §6.7], [OQ PL-OQ-19] | E5-02, E5-07, E5-08, E5-09 |
+| CI-208 | Item renders (hero, Giveaway 1, competition prizes) | NEW | Self-hosted, founder-supplied | [BG §6.7], [OQ PL-OQ-19] | E5-02, E5-07, E5-08, E5-09 |
 
 ### 1.18 Tests and checks
 

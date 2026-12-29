@@ -51,7 +51,7 @@ const defaults = {
       topN: 10,
       poolMinor: null,
       currency: null,
-      entryUnitMinor: null,
+      durationMonths: 3,
       prizes: [],
       prizeHoldDays: 37,
     },
@@ -191,28 +191,24 @@ test('campaign.json ships every registered key with its documented default', asy
       label: 'AWP | Dragon Lore (Factory New)',
       valueMinor: 1_000_000n,
       kind: 'item',
-      award: 'ranked',
     },
     {
       places: { from: 2, to: 2 },
       label: 'An item',
       valueMinor: 500_000n,
       kind: 'item',
-      award: 'drawn',
     },
     {
       places: { from: 3, to: 3 },
       label: 'An item',
       valueMinor: 250_000n,
       kind: 'item',
-      award: 'drawn',
     },
     {
       places: { from: 4, to: 10 },
       label: 'On-site balance',
       valueMinor: 30_000n,
       kind: 'balance',
-      award: 'drawn',
     },
   ]);
   assert.equal(parsed.comparison.defaultPriceMinor, 10_000n);
@@ -263,20 +259,17 @@ test('the boot module accepts both defaults and a filled configuration', async (
         ...defaults.campaign.competition,
         poolMinor: '800000',
         currency: 'EUR',
-        entryUnitMinor: '2500',
         prizes: [
           {
             places: { from: 1, to: 1 },
             label: 'First place item',
             kind: 'item',
-            award: 'ranked',
             imagePath: 'public/images/items/first.webp',
           },
           {
             places: { from: 2, to: 10 },
             label: 'Account balance',
             kind: 'balance',
-            award: 'drawn',
             valueMinor: '65000',
           },
         ],
@@ -359,9 +352,9 @@ test('duplicate campaign properties abort boot with redacted setting paths', asy
       raw: JSON.stringify(defaults).replace(
         '"prizes":[]',
         `"prizes":[
-          {"places":{"from":1,"to":1},"kind":"item","award":"ranked",
+          {"places":{"from":1,"to":1},"kind":"item",
            "label":${JSON.stringify('First prize ["label": "display text"]')}},
-          {"places":{"from":2,"to":2},"kind":"item","award":"drawn",
+          {"places":{"from":2,"to":2},"kind":"item",
            "label":${JSON.stringify(credential)},"l\\u0061bel":"Second prize"}
         ]`,
       ),
@@ -406,7 +399,6 @@ test('boot rejects each credential format with a redacted setting diagnostic', a
               {
                 places: { from: 1, to: 1 },
                 kind: 'item',
-                award: 'ranked',
                 label: value,
               },
             ],
@@ -578,7 +570,6 @@ test('competition places must be strict positive ranges in ascending non-overlap
             places,
             label: 'Prize',
             kind: 'item',
-            award: 'ranked',
           })),
         },
       },

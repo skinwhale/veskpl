@@ -222,7 +222,7 @@ export const landingCopy = {
   // commission wording: only approved partners earn commission (OQ-14,
   // answered 2026-12-27).
   referrals: {
-    heading: 'Referral program and Giveaway 2', // design spec §4.8
+    heading: 'Referral program', // design spec §4.8
     // design spec §4.8; BP §8.4, PL-OQ-12 d, OQ-17
     subline: 'Referrals made now stay attributed after launch.',
     title: 'Your personal referral link', // design spec §4.8
@@ -235,20 +235,6 @@ export const landingCopy = {
     // design spec §4.8; BP §8.4, PL-OQ-12 b and d (neutral outline chip)
     attributed: 'Attributed after launch',
   },
-  // design spec §4.8: BP §8.4's Giveaway 2 is the referral competition's draw
-  // for the drawn places (PL-OQ-08, answered 2026-12-20). The item and the
-  // entry unit come from `campaign.competition`.
-  giveaway2: {
-    title: 'The referral draw', // design spec §4.8
-    // design spec §4.8; BP §8.4, PL-OQ-12 g (net fee revenue), OQ-15 (USD)
-    entry: (unit: string) =>
-      `Every ${unit} of net fee revenue your referred users generate = 1 entry.`,
-    // design spec §4.8; PL-OQ-08 (the places the prizes setting draws)
-    drawn: (from: string, to: string) =>
-      `${from} to ${to} place are drawn at random.`,
-    // design spec §4.8; TD §15 (meters are computed on the main platform)
-    meter: 'The meter starts at launch.',
-  },
   // design spec §4.9 (mock-up 08, E5-09): the referral competition. Every
   // figure, place and prize comes from `campaign.competition`; the table's
   // own wording is the leaderboard's (src/copy/leaderboard.ts).
@@ -257,21 +243,18 @@ export const landingCopy = {
     // design spec §4.9; BP §8.4, PL-OQ-08 ($19,600 pool), OQ-15 (USD)
     subline: (topN: number, pool: string) =>
       `Top ${topN} referrers share ${pool} in prizes.`,
-    // The distinction line, always shown (design spec §4.9; BP §8.4,
-    // PL-OQ-08: start, end and one prize per referrer).
+    // The distinction line, always shown (design spec §4.9; PL-OQ-08, amended
+    // 2026-12-29).
     distinction: {
+      planned:
+        'A referral competition is planned for launch. The rules and dates will be published before it starts.',
+      // PL-OQ-12 g (net fee revenue).
+      ranked:
+        'All places are ranked by net fee revenue: the more your referred users generate, the higher you finish. If two people are level, whoever got there first finishes higher.',
+      // `campaign.competition.durationMonths`.
+      period: (months: number) =>
+        `It starts at launch and ends ${months} ${months === 1 ? 'month' : 'months'} later, for all places.`,
       joining: 'Joining the waitlist does not enter you in the competition.',
-      // PL-OQ-08: 1st place is ranked by net fee revenue (PL-OQ-12 g).
-      ranked: (place: string) =>
-        `${place} place goes to the referrer whose referred users generate the most net fee revenue.`,
-      // PL-OQ-08: 2nd to 10th place are drawn; the entry unit is
-      // `campaign.competition.entryUnitMinor`.
-      drawn: (from: string, to: string, unit: string | null) =>
-        unit === null
-          ? `${from} to ${to} place are drawn.`
-          : `${from} to ${to} place are drawn: every ${unit} of net fee revenue gives 1 entry.`,
-      started:
-        "The competition has started: friends you refer now count. Their net fee revenue is counted from launch, and the competition ends when it reaches the prizes' value.",
       onePrize: 'One prize per person.', // PL-OQ-08
     },
     // The prize ladder (design spec §4.9; BP §8.4, PL-OQ-08).
@@ -279,15 +262,9 @@ export const landingCopy = {
       place: (place: string) => `${place} place`, // design spec §4.9
       // PL-OQ-08: the item values are approximate ("about $10,000").
       value: (value: string) => `About ${value}`,
-      drawn: 'Drawn', // design spec §4.9 (the tag on drawn places)
-      // design spec §4.9: "4th–10th: $300 on-site balance each, drawn"
-      balance: (
-        places: string,
-        value: string | null,
-        each: boolean,
-        drawn: boolean,
-      ) =>
-        `${places}: ${value === null ? '' : `${value} `}on-site balance${each ? ' each' : ''}${drawn ? ', drawn' : ''}`,
+      // design spec §4.9: "4th–10th: $300 on-site balance each"
+      balance: (places: string, value: string | null, each: boolean) =>
+        `${places}: ${value === null ? '' : `${value} `}on-site balance${each ? ' each' : ''}`,
       // design spec §4.9; BP §8.4, PL-OQ-08 (on-site balance)
       balanceNote: 'On-site balance buys items. It cannot be withdrawn.',
       empty: 'Prizes are announced with the rules.', // design spec §4.9

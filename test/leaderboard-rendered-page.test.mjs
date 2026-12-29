@@ -469,7 +469,7 @@ test('E5-09: with leaderboard.public on, a paused poll on the landing removes on
           .textContent()
       )
         .trim()
-        .startsWith(landingCopy.competition.distinction.joining),
+        .includes(landingCopy.competition.distinction.joining),
       true,
     );
     // No paused card or notice takes the column's place.

@@ -65,8 +65,17 @@ const steam =
       );
 const accountLabel = steam.persona ?? layoutCopy.signedInLabel;
 
+// While `giveaway.visible` is off, no menu or footer link names the giveaway.
+// The prerendered 404 and 500 pages read no flag and never show those links.
+const giveawayVisible =
+  !Astro.isPrerendered &&
+  (await getFlagService().isEnabled('giveaway.visible'));
+
 // A navigation link shows only once its target exists (item 4).
-const existingTargets: readonly NavTarget[] = layoutCopy.existingNavTargets;
+const existingTargets: readonly NavTarget[] =
+  layoutCopy.existingNavTargets.filter(
+    (target) => giveawayVisible || target !== 'giveaway',
+  );
 const targetHref = (target: NavTarget) =>
   target.startsWith('/') ? target : `${sectionPrefix}#${target}`;
 const navLinks = layoutCopy.navLinks
@@ -84,7 +93,9 @@ const footerColumns = layoutCopy.footerColumns
           ? []
           : [{ href: contactHref, label: link.label }];
       if ('href' in link && link.href !== undefined)
-        return [{ href: link.href, label: link.label }];
+        return !giveawayVisible && link.href.startsWith('/giveaway/')
+          ? []
+          : [{ href: link.href, label: link.label }];
       return link.target !== undefined && existingTargets.includes(link.target)
         ? [{ href: targetHref(link.target), label: link.label }]
         : [];

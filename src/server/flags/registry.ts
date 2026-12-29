@@ -4,6 +4,10 @@ export const campaignFlagRegistry = Object.freeze({
   // E4-12: the public leaderboard. Off until the founder turns it on; off,
   // /leaderboard shows the paused card and /api/leaderboard answers 503.
   'leaderboard.public': false,
+  // Everything public about Giveaway 1. Off until the founder turns it on; off,
+  // no page names the giveaway and its pages answer 404
+  // (docs/modules/giveaway.md#hidden-giveaway).
+  'giveaway.visible': false,
   'giveaway.open': false,
   'member.dashboard': false,
   'email.broadcast': false,

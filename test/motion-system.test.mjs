@@ -85,7 +85,7 @@ before(async () => {
   app = await startRenderedSiteServer({
     label: 'Motion system test',
     host: '0.0.0.0',
-    flags: { 'partners.enabled': true },
+    flags: { 'giveaway.visible': true, 'partners.enabled': true },
   });
   browserOrigin = `http://host.docker.internal:${app.port}`;
   const projectRoot = fileURLToPath(new URL('..', import.meta.url));
