@@ -1267,7 +1267,10 @@ test('E8-04 the migration adds the ground and validated checks, keeping a kept d
              VALUES ($1, 'kept', 'admin:reviewer', NULL, $2)`,
       values: [entries[0]!.entry, afterFreeze],
     });
-    assert.deepEqual(await db.migrate(), [exclusionGround]);
+    assert.deepEqual(await db.migrate(), [
+      exclusionGround,
+      '0100-giveaway-draw-public-list.sql',
+    ]);
     assert.deepEqual(await reviewColumns(db.owner), [
       'decision',
       'entry_id',

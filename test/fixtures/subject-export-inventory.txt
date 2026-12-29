@@ -11,6 +11,7 @@
 `giveaway_entry`
 `giveaway_social_entry`
 `giveaway_draw_snapshot_row`
+`giveaway_draw_pseudonym`
 `giveaway_draw_selection`
 `giveaway_award`
 `giveaway_award_candidate`
