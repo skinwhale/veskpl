@@ -1,6 +1,6 @@
 # Export contract — the hand-over to the main platform
 
-Status: authoritative. Source: the main platform's [`../sources/main-platform/referrals-partners-campaigns.md`](../sources/main-platform/referrals-partners-campaigns.md) §1 and §2.1 (snapshot 2026-12-15). **If the snapshot and this file differ, the snapshot wins**, and a change to the main spec is copied here in the same change that refreshes the snapshot. Tickets E6-01, E6-02, E6-03; [ADR-012](../architecture/adr/012-export-contract.md).
+Status: authoritative. Source: the main platform's [`../sources/main-platform/referrals-partners-campaigns.md`](../sources/main-platform/referrals-partners-campaigns.md) §1 and §2.1 (snapshot 2026-12-15). **If the snapshot and this file differ, the snapshot wins**, and a change to the main spec is copied here in the same change that refreshes the snapshot. Tickets E6-01, E6-02, E6-03, E6-04; [ADR-012](../architecture/adr/012-export-contract.md).
 
 ## Files
 
@@ -39,10 +39,10 @@ Snapshot SHA-256: `525c0e4a5683f365ccf731bd2184e7b9d3828ec88f505df78703a334490cf
 
 ## The site's own lines (E6-02)
 
-Strict Zod objects in `src/server/export/site-lines.ts`. An optional field is left out, never `null`, while the site holds no value. Timestamps are ISO 8601 in UTC to the microsecond (`2026-11-01T10:00:00.000000Z`); IDs are the site's UUIDs. What each line holds is a registered stand-in until the founder decides it (`../open-questions.md` §6, P-041 to P-044).
+Strict Zod objects in `src/server/export/site-lines.ts`. An optional field is left out, never `null`, while the site holds no value. Timestamps are ISO 8601 in UTC to the microsecond (`2026-11-01T10:00:00.000000Z`); IDs are the site's UUIDs. Which members and referrals each line holds is a registered stand-in until the founder decides it (`../open-questions.md` §6, P-041, P-044); the fields of the member and partner-status lines are the founder's answers of 2026-12-29 (E6-04).
 
 ```ts
-// members.jsonl (FOUNDER-INPUT P-041, P-042)
+// members.jsonl (FOUNDER-INPUT P-041; fields: founder, 2026-12-29)
 PrelaunchMemberLine = z.object({
   memberId: z.guid(),                       // subscriber.id
   steamId64: SteamId64Schema,
@@ -51,9 +51,13 @@ PrelaunchMemberLine = z.object({
   firstSignInAt: z.iso.datetime(),     // created_at: the first Steam sign-in
   email: z.string().min(3).max(320).regex(/^[^@\s]+@[^@\s]+$/u).optional(),
   emailVerifiedAt: z.iso.datetime().optional(),  // verified_at
+  marketingConsent: z.object({              // only while the news consent is in force
+    givenAt: z.iso.datetime(),              // marketing_consent_at
+    version: z.enum(['v4']),                // marketing_consent_version: a wording below
+  }).strict().optional(),
 }).strict();  // email and emailVerifiedAt only together, only when verified_at is set
 
-// partner-statuses.jsonl (FOUNDER-INPUT P-043)
+// partner-statuses.jsonl (fields: founder, 2026-12-29)
 PrelaunchPartnerStatusLine = z.object({
   externalPartnerId: z.guid(),              // partner.id
   status: z.enum(['unconfirmed', 'applied', 'approved', 'contract_sent',
@@ -66,6 +70,8 @@ PrelaunchPartnerStatusLine = z.object({
   approvedAt: z.iso.datetime().optional(),
   steamId64: SteamId64Schema.optional(),
   displayName: z.string().min(1).max(200).optional(),  // the partner's own name, in full
+  contactMethod: z.enum(['email', 'discord', 'whatsapp', 'telegram']).optional(),  // active and paused only
+  contactValue: z.string().min(1).max(100).optional(),  // exactly for discord, whatsapp, telegram
 }).strict();
 
 // referrals.jsonl (FOUNDER-INPUT P-044)
@@ -85,9 +91,17 @@ PrelaunchReferralLine = z.object({
 
 **Which rows.**
 
-- **Members (P-041):** every member with a SteamID64 except `unsubscribed`, `erasure_pending` and `erased`, each with its status. Members who signed in with Steam and never verified an e-mail are included, without an e-mail. No avatar, limited-account flag, bans, UTM tags, referral hint or marketing consent (P-042). An e-mail-only partner contact is not a member line.
-- **Partner statuses (P-043):** every partner row in every status, purged ones too. A purged partner has only `externalPartnerId`, `status` and its times. No handles, platforms, follower range, contact method or value, note or other application answer. `approvedAt` is the time of the partner's approval, recorded by its `partner.approved` audit record (`after.status_changed_at`).
+- **Members (P-041):** every member with a SteamID64 except `unsubscribed`, `erasure_pending` and `erased`, each with its status. Members who signed in with Steam and never verified an e-mail are included, without an e-mail. No avatar, limited-account flag, bans, UTM tags or referral hint. An e-mail-only partner contact is not a member line.
+- **Marketing consent (founder, 2026-12-29; E6-04):** `marketingConsent` is on the line only while the member's news consent is in force (`marketing_consent_at` set): `givenAt` is the exact stored time it was given and `version` the version of the wording the member agreed to, listed below. A member who never gave it, or withdrew it (withdrawal clears the stored consent), has no `marketingConsent`; it is never `null`. How it was given (`marketing_consent_source`) stays on the site. The proof of consent so survives the deletion of the pre-launch database.
+- **Partner statuses (founder, 2026-12-29; E6-04):** every partner row in every status, purged ones too. A purged partner has only `externalPartnerId`, `status` and its times. No handles, platforms, follower range, note or other application answer. `approvedAt` is the time of the partner's approval, recorded by its `partner.approved` audit record (`after.status_changed_at`).
+- **Partner contact (founder, 2026-12-29; E6-04):** `contactMethod` and `contactValue` only for a signed partner (`active` or `paused`) that is not purged, as the partner gave them on the application. For the method `email` the site stores no separate value, so `contactValue` is left out: the address is the `email` on the linked member's line (`partner.subscriber_id`). A partner in any other status, a purged one, or a copied application with no method has no contact field.
 - **Referrals (P-044):** every edge whose friend is still linked and has a SteamID64, in every state, voided ones marked `voided: true`. Edges of friends who left stay. Every detached edge, whichever end was erased, is left out of both files: erasure clears `referred_id` on the edge whether the friend or the referrer was erased (`src/server/db/dsr.ts`), so it has no friend SteamID64 to export, and it is neither a referral line nor an attribution line (plan E6-02 item 11). The friend of an erased referrer keeps their own member line. The admin's void reason and name (`void_reason`, `voided_by`) stay on the site.
+
+**Consent wordings by version.** The exact sentence a member agreed to, for each `marketingConsent.version` (`marketingOptInWordingByVersion` in `src/copy/marketing.ts`; `test/export-contract.test.ts` checks this table against it). A version is added here in the same change that adds it there; the export refuses a stored version it cannot name.
+
+| Version | Wording |
+|---|---|
+| `v4` | Yes, email me weekly updates and product news from Velskins. Unsubscribe anytime. |
 
 **Contract lines.**
 

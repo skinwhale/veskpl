@@ -90,7 +90,7 @@
 | 68 | E4-15 | An invite code survives moving between pages | Epic E4 — Content and flows | done | auto |
 | 69 | E5-17 | Company details in the footer, the site metadata and every e-mail | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 70 | E7-06 | The launch e-mail text, and a weekly e-mail that needs no leaderboard | Epic E7 — E-mails | todo | auto |
-| 71 | E6-04 | Marketing consent and signed partners' contact in the export | Epic E6 — Export contract | todo | auto |
+| 71 | E6-04 | Marketing consent and signed partners' contact in the export | Epic E6 — Export contract | done | auto |
 | 72 | E4-13 | Remove the Discord entry and the Discord winner condition | Epic E4 — Content and flows | todo | auto |
 | 73 | E8-04 | Lack of trading is never a ground to exclude a friend's entry | Epic E8 — Admin | todo | auto |
 | 74 | E8-05 | The anonymous entry list beside the draw proof | Epic E8 — Admin | todo | auto |

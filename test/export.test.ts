@@ -13,7 +13,9 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { marketingOptInCopy } from '../src/copy/marketing.ts';
 import {
+  contactPartnerStatuses,
   exportBatchSize,
   exportedPartnerStatuses,
   openExportSnapshot,
@@ -43,6 +45,7 @@ import {
   partnerErasure,
   type PartnerFixture,
 } from './helpers/partner-review-fixture.ts';
+import { createMarketingRepository } from '../src/server/db/marketing.ts';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const run = promisify(execFile);
@@ -54,6 +57,10 @@ const attributedAt = new Date('2026-11-05T10:00:00.000Z');
 const confirmedAt = new Date('2026-11-05T12:00:00.000Z');
 const voidedAt = new Date('2026-11-06T08:00:00.000Z');
 const terminatedAt = new Date('2026-11-07T08:00:00.000Z');
+const consentAt = new Date('2026-11-02T09:15:30.250Z');
+const withdrawnAt = new Date('2026-11-04T09:00:00.000Z');
+// Stored to the microsecond, as signup's promotion can store it.
+const consentAtMicros = '2026-11-02T09:15:30.123456Z';
 
 /** The export's timestamp form: ISO 8601 UTC to the microsecond. */
 function iso(instant: Date): string {
@@ -233,6 +240,7 @@ const world = {} as {
     'credited' | 'attributed' | 'rejected' | 'voided' | 'left' | 'detached',
     Member
   >;
+  consent: Record<'given' | 'givenAtSignup' | 'withdrawn', Member>;
   partners: Record<string, string>;
   linked: Member;
   pausedLinked: Member;
@@ -289,6 +297,36 @@ before(async () => {
   world.members.erased = await insertSteamMember(fixture, {
     status: 'verified',
   });
+
+  // News consent (E6-04): given on the member status page, given at signup
+  // to the microsecond, and given then withdrawn.
+  const marketing = createMarketingRepository(fixture.app);
+  world.consent = {
+    given: await insertSteamMember(fixture, { status: 'verified' }),
+    givenAtSignup: await insertSteamMember(fixture, { status: 'verified' }),
+    withdrawn: await insertSteamMember(fixture, { status: 'verified' }),
+  };
+  await marketing.grant(
+    world.consent.given.id,
+    marketingOptInCopy.version,
+    consentAt,
+  );
+  await fixture.owner.execute({
+    text: `UPDATE subscriber SET marketing_consent_at = $2::timestamptz,
+        marketing_consent_version = $3, marketing_consent_source = 'signup'
+      WHERE id = $1`,
+    values: [
+      world.consent.givenAtSignup.id,
+      consentAtMicros,
+      marketingOptInCopy.version,
+    ],
+  });
+  await marketing.grant(
+    world.consent.withdrawn.id,
+    marketingOptInCopy.version,
+    consentAt,
+  );
+  await marketing.withdraw(world.consent.withdrawn.id, withdrawnAt);
 
   // A member referrer and every kind of edge (item 1).
   world.user = await insertSteamMember(fixture, { status: 'verified' });
@@ -469,6 +507,27 @@ before(async () => {
         'An application note.', true)`,
     values: [world.partners.contact, joinedAt],
   });
+  // Signed partners whose contact the site stores as a value (E6-04): an
+  // active WhatsApp and a paused Telegram contact, and a terminated Discord
+  // contact that stays off the line.
+  for (const [key, status, method, value] of [
+    ['whatsappActive', 'active', 'whatsapp', 'whatsapp-contact-5678'],
+    ['telegramPaused', 'paused', 'telegram', 'telegram-contact-9012'],
+    ['discordTerminated', 'terminated', 'discord', 'discord-contact-3456'],
+  ] as const) {
+    const id = randomUUID();
+    await fixture.owner.execute({
+      text: `INSERT INTO partner (id, subscriber_id, status, status_changed_at,
+          submitted_at, applied_at, partner_type, social_handles,
+          promotion_platforms, follower_range, contact_method, contact_value,
+          no_gambling, contract_sent_at, contract_signed_at, contract_version)
+        VALUES ($1, NULL, $2, $3, $3, $3, 'creator', '{"x":"@signedhandle"}',
+          ARRAY['x'], '5000_19999', $4, $5, true, $3,
+          ($3 AT TIME ZONE 'UTC')::date, 'v1')`,
+      values: [id, status, joinedAt, method, value],
+    });
+    world.partners[key] = id;
+  }
   // An e-mail-only partner contact is not a Steam member (item 7).
   world.members.emailOnly = {
     ...(await insertMember(fixture, { status: 'verified' })),
@@ -1023,7 +1082,7 @@ test('item 8: the member line carries exactly the documented fields, and the e-m
   );
 });
 
-test('item 9: a purged partner has only its id, status and times; contact details are never exported', () => {
+test('item 9: a purged partner has only its id, status and times; an unsigned partner has no contact details', () => {
   const statusLine = (key: string) =>
     byKey(
       'partner-statuses.jsonl',
@@ -1067,6 +1126,7 @@ test('item 9: a purged partner has only its id, status and times; contact detail
     referralCode: statusLine('long')?.referralCode,
     approvedAt: iso(approvedAt),
     displayName: longName,
+    contactMethod: 'email',
   });
   assert.equal(statusLine('active')?.steamId64, world.linked.steamId64);
   assert.equal(statusLine('paused')?.displayName, undefined);
@@ -1085,6 +1145,149 @@ test('item 9: a purged partner has only its id, status and times; contact detail
       contactMethod: 'discord',
     }).success,
     false,
+  );
+});
+
+test('E6-04: a member whose consent is in force carries its exact time and version; one who withdrew has none', () => {
+  const member = (key: 'given' | 'givenAtSignup' | 'withdrawn') =>
+    byKey('members.jsonl', 'memberId', world.consent[key].id)[0];
+  assert.deepEqual(member('given'), {
+    memberId: world.consent.given.id,
+    steamId64: world.consent.given.steamId64,
+    steamName: `Persona ${world.consent.given.steamId64.slice(-4)}`,
+    status: 'verified',
+    firstSignInAt: iso(joinedAt),
+    email: world.consent.given.email,
+    emailVerifiedAt: iso(verifiedAt),
+    marketingConsent: { givenAt: iso(consentAt), version: 'v4' },
+  });
+  assert.equal(marketingOptInCopy.version, 'v4');
+  assert.deepEqual(member('givenAtSignup')?.marketingConsent, {
+    givenAt: consentAtMicros,
+    version: 'v4',
+  });
+  // Withdrawn: the object is left out, never null.
+  const withdrawn = member('withdrawn');
+  assert.ok(withdrawn);
+  assert.equal('marketingConsent' in withdrawn, false);
+  assert.deepEqual(Object.keys(withdrawn), [
+    'memberId',
+    'steamId64',
+    'steamName',
+    'status',
+    'firstSignInAt',
+    'email',
+    'emailVerifiedAt',
+  ]);
+  assert.equal(
+    files['members.jsonl'].includes('"marketingConsent":null'),
+    false,
+  );
+  // Only the three consent members carry it in this world.
+  assert.deepEqual(
+    lines['members.jsonl']
+      .filter((line) => 'marketingConsent' in line)
+      .map((line) => line.memberId)
+      .sort(),
+    [world.consent.given.id, world.consent.givenAtSignup.id].sort(),
+  );
+  // The schema stays strict: no null, no unknown version, no other field.
+  const given = member('given')!;
+  for (const marketingConsent of [
+    null,
+    { givenAt: iso(consentAt) },
+    { givenAt: iso(consentAt), version: 'v3' },
+    { givenAt: iso(consentAt), version: 'v4', source: 'signup' },
+    { givenAt: 'yesterday', version: 'v4' },
+  ]) {
+    assert.equal(
+      PrelaunchMemberLine.safeParse({ ...given, marketingConsent }).success,
+      false,
+      JSON.stringify(marketingConsent),
+    );
+  }
+});
+
+test('E6-04: only an active or paused, unpurged partner carries its contact; the value only when the site stores one', () => {
+  assert.deepEqual([...contactPartnerStatuses], ['active', 'paused']);
+  const statusLine = (key: string) =>
+    byKey(
+      'partner-statuses.jsonl',
+      'externalPartnerId',
+      world.partners[key]!,
+    )[0];
+  assert.deepEqual(statusLine('whatsappActive'), {
+    externalPartnerId: world.partners.whatsappActive,
+    status: 'active',
+    statusChangedAt: iso(joinedAt),
+    submittedAt: iso(joinedAt),
+    appliedAt: iso(joinedAt),
+    kind: 'creator',
+    contactMethod: 'whatsapp',
+    contactValue: 'whatsapp-contact-5678',
+  });
+  assert.equal(statusLine('telegramPaused')?.contactMethod, 'telegram');
+  assert.equal(
+    statusLine('telegramPaused')?.contactValue,
+    'telegram-contact-9012',
+  );
+  // E-mail: the method only; the address is on the linked member's line.
+  for (const key of ['active', 'paused', 'long', 'surrogate']) {
+    assert.equal(statusLine(key)?.contactMethod, 'email', key);
+    assert.equal('contactValue' in (statusLine(key) ?? {}), false, key);
+  }
+  // Every other status, and a purged partner, has no contact field.
+  for (const [key, id] of Object.entries(world.partners)) {
+    const line = statusLine(key)!;
+    const signed =
+      (contactPartnerStatuses as readonly string[]).includes(
+        String(line.status),
+      ) && !key.startsWith('purged');
+    if (signed) continue;
+    assert.equal('contactMethod' in line, false, key);
+    assert.equal('contactValue' in line, false, key);
+    assert.equal(line.externalPartnerId, id);
+  }
+  assert.equal(statusLine('discordTerminated')?.status, 'terminated');
+  assert.equal(statusLine('purgedActive')?.status, 'active');
+  for (const value of [
+    'discord',
+    'discord-contact-3456',
+    'contact-value-1234',
+  ]) {
+    assert.equal(files['partner-statuses.jsonl'].includes(value), false, value);
+  }
+  // The schema refuses a contact on any other status, a value for e-mail,
+  // a missing value for a valued method, and null.
+  const valued = statusLine('whatsappActive')!;
+  const email = statusLine('active')!;
+  for (const [base, change] of [
+    [valued, { status: 'terminated' }],
+    [valued, { status: 'approved' }],
+    [valued, { contactValue: undefined }],
+    [valued, { contactValue: null }],
+    [valued, { contactValue: 'x'.repeat(101) }],
+    [valued, { contactMethod: 'signal' }],
+    [email, { contactValue: 'someone@example.test' }],
+    [email, { contactMethod: undefined, contactValue: 'value' }],
+  ] as const) {
+    const candidate = Object.fromEntries(
+      Object.entries({ ...base, ...change }).filter(
+        ([, value]) => value !== undefined,
+      ),
+    );
+    assert.equal(
+      PrelaunchPartnerStatusLine.safeParse(candidate).success,
+      false,
+      JSON.stringify(change),
+    );
+  }
+  assert.equal(
+    PrelaunchPartnerStatusLine.safeParse({
+      ...valued,
+      contactValue: 'x'.repeat(100),
+    }).success,
+    true,
   );
 });
 

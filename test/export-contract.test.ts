@@ -9,6 +9,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
+import { marketingOptInWordingByVersion } from '../src/copy/marketing.ts';
 import {
   PrelaunchAttributionLine,
   PrelaunchPartnerLine,
@@ -18,6 +19,7 @@ import {
   formatExportReport,
   validateExportDirectory,
 } from '../src/server/export/validate.ts';
+import { PrelaunchMemberLine } from '../src/server/export/site-lines.ts';
 
 // E6-01: the main platform's two line schemas, copied character for character
 // (ADR-012), and the validator every export is checked against. The schema
@@ -372,4 +374,59 @@ test('package.json runs the validator as export:validate', async () => {
     manifest.scripts['export:validate'],
     'tsx scripts/validate-export.ts',
   );
+});
+
+// E6-04: the marketplace reads the consent wordings from the contract
+// document, so its table must be the copy layer's wordings, version for
+// version, and the member line accepts exactly those versions.
+test("the documented consent wordings by version are the copy layer's, and the member line accepts only them", async () => {
+  const markdown = await readFile(trackedCopyPath, 'utf8');
+  const heading = markdown.indexOf('**Consent wordings by version.**');
+  assert.notEqual(heading, -1, 'the contract lists the consent wordings');
+  const after = markdown.slice(heading).split('\n');
+  const start = after.findIndex((line) => line.startsWith('| Version |'));
+  assert.notEqual(start, -1, 'the wordings are a table');
+  const end = after.findIndex(
+    (line, index) => index > start && !line.startsWith('|'),
+  );
+  // The header and its rule, then one row per version.
+  const rows = after.slice(start + 2, end);
+  assert.ok(rows.length > 0, 'at least one wording');
+  const documented = Object.fromEntries(
+    rows
+      .map((line) => /^\| `([^`]+)` \| (.+) \|$/u.exec(line))
+      .map((match) => {
+        assert.ok(match, 'each row is a version and its wording');
+        return [match[1], match[2]];
+      }),
+  );
+  assert.deepEqual(documented, { ...marketingOptInWordingByVersion });
+  const line = {
+    memberId: '00000000-0000-4000-8000-000000000001',
+    steamId64: '10000000000000001',
+    status: 'verified',
+    firstSignInAt: '2026-11-01T10:00:00.000000Z',
+    email: 'member@example.test',
+    emailVerifiedAt: '2026-11-01T11:00:00.000000Z',
+  };
+  for (const version of Object.keys(marketingOptInWordingByVersion)) {
+    assert.equal(
+      PrelaunchMemberLine.safeParse({
+        ...line,
+        marketingConsent: { givenAt: '2026-11-02T09:00:00.000000Z', version },
+      }).success,
+      true,
+      version,
+    );
+  }
+  for (const version of ['v1', 'v2', 'v3', 'v5', '']) {
+    assert.equal(
+      PrelaunchMemberLine.safeParse({
+        ...line,
+        marketingConsent: { givenAt: '2026-11-02T09:00:00.000000Z', version },
+      }).success,
+      false,
+      version,
+    );
+  }
 });
