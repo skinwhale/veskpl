@@ -9,6 +9,7 @@ export interface ActivityCheckRow {
 export interface EntryReviewRow {
   readonly entry_id: string;
   readonly decision: 'kept' | 'excluded';
+  readonly ground: string | null;
   readonly reviewed_by: string;
   readonly reason: string | null;
   readonly reviewed_at: Date;
@@ -60,7 +61,8 @@ export function createGiveawayActivityCheckRepository(
     },
     review(entryId: string): Promise<EntryReviewRow | null> {
       return database.readOne<EntryReviewRow>({
-        text: `SELECT entry_id::text, decision, reviewed_by, reason, reviewed_at
+        text: `SELECT entry_id::text, decision, ground, reviewed_by, reason,
+                      reviewed_at
                FROM giveaway_entry_review WHERE entry_id = $1`,
         values: [entryId],
       });
@@ -68,17 +70,19 @@ export function createGiveawayActivityCheckRepository(
     insertReview(input: {
       readonly entryId: string;
       readonly decision: 'kept' | 'excluded';
+      readonly ground: string | null;
       readonly actor: string;
       readonly reason: string | null;
       readonly at: Date;
     }): Promise<number> {
       return database.execute({
         text: `INSERT INTO giveaway_entry_review
-                 (entry_id, decision, reviewed_by, reason, reviewed_at)
-               VALUES ($1, $2, $3, $4, $5)`,
+                 (entry_id, decision, ground, reviewed_by, reason, reviewed_at)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
         values: [
           input.entryId,
           input.decision,
+          input.ground,
           input.actor,
           input.reason,
           input.at,

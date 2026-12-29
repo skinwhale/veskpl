@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import type { APIContext } from 'astro';
 
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
-import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
+import { adminCopy } from '../src/copy/admin.ts';
+import { createEntryReviewRoute } from '../src/pages/api/admin/giveaway/entries/[id]/review.ts';
+import {
+  createActivityCheckService,
+  entryExclusionGrounds,
+} from '../src/server/giveaway/activity-check.ts';
 import {
   activityFileHeader,
   activityFileMaxBytes,
@@ -367,7 +378,8 @@ test('AC1 and AC3: a valid file lists exactly the referral entries whose friend 
       await checks.reviewEntry({
         entryId: zero!.entry,
         decision: 'excluded',
-        reason: 'The invited friend never traded.',
+        ground: 'duplicate_identity',
+        reason: 'The invited friend is the referrer’s second account.',
         actor: 'admin:reviewer',
       }),
       'recorded',
@@ -647,6 +659,7 @@ test('the list is written in batches and read in pages of 500 with the friend St
       await checks.reviewEntry({
         entryId: entries[0]!.entry,
         decision: 'kept',
+        ground: null,
         reason: null,
         actor: 'admin:reviewer',
       }),
@@ -670,12 +683,18 @@ test('the list is written in batches and read in pages of 500 with the friend St
       assert.equal(response.status, 200);
       const body = (await response.json()) as {
         activity_list: {
+          notice: string;
           imported_at: string;
           entries: typeof seen;
           next_cursor: string | null;
         };
       };
       assert.ok(body.activity_list.entries.length <= activityListPageSize);
+      // E8-04: the list says that it only starts a check.
+      assert.equal(
+        body.activity_list.notice,
+        adminCopy.giveaway.activityListNotice,
+      );
       importedAt = body.activity_list.imported_at;
       seen.push(...body.activity_list.entries);
       cursor = body.activity_list.next_cursor;
@@ -839,4 +858,458 @@ test('flag off: all four routes answer 503 unavailable and read and write nothin
     await off.recordXPost({ awardId: id, outcome: 'passed', actor }),
     'disabled',
   );
+});
+
+// E8-04 (D-269): lack of trading is never a ground. An exclusion names one
+// ground from the closed list (FOUNDER-INPUT P-057), a kept decision names
+// none, and the route and the database refuse anything else.
+
+function reviewContext(entryId: string, body: unknown): APIContext {
+  return {
+    locals: { adminActor: 'admin:reviewer' },
+    params: { id: entryId },
+    request: new Request(
+      `https://velskins.test/api/admin/giveaway/entries/${entryId}/review`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    ),
+  } as unknown as APIContext;
+}
+
+async function reviews(db: Fixture) {
+  return db.owner.list<{
+    entry_id: string;
+    decision: string;
+    ground: string | null;
+    reviewed_by: string;
+    reason: string | null;
+  }>(
+    {
+      text: `SELECT entry_id::text, decision, ground, reviewed_by, reason
+             FROM giveaway_entry_review ORDER BY entry_id`,
+    },
+    100,
+  );
+}
+
+test('E8-04 the grounds are exactly the P-057 list, and lack of trading is not one', () => {
+  assert.deepEqual(
+    [...entryExclusionGrounds],
+    ['self_referral', 'duplicate_identity', 'fake_account'],
+  );
+  for (const text of [
+    adminCopy.giveaway.entryReviewInvalid,
+    adminCopy.giveaway.activityListNotice,
+  ]) {
+    for (const ground of entryExclusionGrounds)
+      assert.ok(text.includes(ground));
+    assert.match(text, /never a ground/u);
+  }
+});
+
+test('E8-04 the review route: each ground excludes; a missing, unknown or blank ground, or a ground on kept, is refused and changes nothing', async () => {
+  const db = await fixture();
+  try {
+    const { entries } = await referrals(db, 5);
+    const ids = entries.map((entry) => entry.entry);
+    const route = createEntryReviewRoute(
+      createActivityCheckService(db.app, {
+        flags: { isEnabled: async () => true },
+        clock: () => afterFreeze,
+      }),
+    );
+    const post = async (entryId: string, body: unknown) => {
+      const response = await route(reviewContext(entryId, body));
+      return {
+        status: response.status,
+        body: (await response.json()) as Record<string, unknown>,
+      };
+    };
+    const refused = {
+      status: 400,
+      body: {
+        error: {
+          code: 'invalid_input',
+          message: adminCopy.giveaway.entryReviewInvalid,
+        },
+      },
+    };
+    const reason = 'Seen by the reviewer.';
+
+    const before = await counts(db);
+    for (const [label, body] of [
+      ['no ground', { decision: 'excluded', reason }],
+      ['null ground', { decision: 'excluded', ground: null, reason }],
+      ['blank ground', { decision: 'excluded', ground: '', reason }],
+      ['spaces', { decision: 'excluded', ground: ' ', reason }],
+      ['unknown', { decision: 'excluded', ground: 'no_trade', reason }],
+      ['inactive', { decision: 'excluded', ground: 'inactive', reason }],
+      ['case', { decision: 'excluded', ground: 'Fake_Account', reason }],
+      ['kept, valid ground', { decision: 'kept', ground: 'fake_account' }],
+      ['kept, unknown ground', { decision: 'kept', ground: 'no_trade' }],
+      ['kept, blank ground', { decision: 'kept', ground: '' }],
+      ['kept, null ground', { decision: 'kept', ground: null }],
+    ] as const)
+      assert.deepEqual(await post(ids[0]!, body), refused, label);
+    assert.deepEqual(await counts(db), before);
+    assert.deepEqual(await reviews(db), []);
+
+    for (const [index, ground] of entryExclusionGrounds.entries())
+      assert.deepEqual(
+        await post(ids[index]!, { decision: 'excluded', ground, reason }),
+        {
+          status: 200,
+          body: {
+            entry_review: { entry_id: ids[index], decision: 'excluded' },
+          },
+        },
+        ground,
+      );
+    assert.deepEqual(await post(ids[3]!, { decision: 'kept' }), {
+      status: 200,
+      body: { entry_review: { entry_id: ids[3], decision: 'kept' } },
+    });
+    // A kept entry may still carry its typed reason.
+    assert.deepEqual(await post(ids[4]!, { decision: 'kept', reason }), {
+      status: 200,
+      body: { entry_review: { entry_id: ids[4], decision: 'kept' } },
+    });
+
+    const expected = new Map<string, string | null>([
+      [ids[0]!, 'self_referral'],
+      [ids[1]!, 'duplicate_identity'],
+      [ids[2]!, 'fake_account'],
+      [ids[3]!, null],
+      [ids[4]!, null],
+    ]);
+    assert.deepEqual(
+      await reviews(db),
+      [...expected]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([entryId, ground]) => ({
+          entry_id: entryId,
+          decision: ground === null ? 'kept' : 'excluded',
+          ground,
+          reviewed_by: 'admin:reviewer',
+          reason: entryId === ids[3] ? null : reason,
+        })),
+    );
+    // The audit row carries the ground as it carries the decision.
+    const audits = await db.owner.list<{
+      subject_id: string;
+      action: string;
+      detail: Record<string, unknown>;
+    }>(
+      {
+        text: `SELECT subject_id, action, detail FROM audit_log
+               WHERE action LIKE 'giveaway.entry_%' ORDER BY subject_id`,
+      },
+      10,
+    );
+    assert.deepEqual(
+      audits,
+      [...expected]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([entryId, ground]) =>
+          ground === null
+            ? {
+                subject_id: entryId,
+                action: 'giveaway.entry_kept',
+                detail: { decision: 'kept' },
+              }
+            : {
+                subject_id: entryId,
+                action: 'giveaway.entry_excluded',
+                detail: { decision: 'excluded', ground },
+              },
+        ),
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('E8-04 the service refuses a ground on kept and an exclusion without one from the list', async () => {
+  const db = await fixture();
+  try {
+    const { entries } = await referrals(db, 1);
+    const checks = createActivityCheckService(db.app, {
+      flags: { isEnabled: async () => true },
+      clock: () => afterFreeze,
+    });
+    for (const [decision, ground] of [
+      ['kept', 'fake_account'],
+      ['excluded', null],
+      ['excluded', ''],
+      ['excluded', 'no_trade'],
+    ] as const)
+      await assert.rejects(
+        checks.reviewEntry({
+          entryId: entries[0]!.entry,
+          decision,
+          ground,
+          reason: 'Seen by the reviewer.',
+          actor: 'admin:reviewer',
+        }),
+        TypeError,
+        `${decision} ${String(ground)}`,
+      );
+    assert.equal((await counts(db))!.reviews, 0);
+  } finally {
+    await db.close();
+  }
+});
+
+test('E8-04 the database: each ground on an exclusion is accepted; a missing, unknown or blank ground, or a ground on kept, is refused', async () => {
+  const db = await fixture();
+  try {
+    const { entries } = await referrals(db, 5);
+    const ids = entries.map((entry) => entry.entry);
+    const insert = (
+      entryId: string,
+      decision: string,
+      ground: string | null,
+      reason: string | null = 'Seen by the reviewer.',
+    ) =>
+      db.app.execute({
+        text: `INSERT INTO giveaway_entry_review
+                 (entry_id, decision, ground, reviewed_by, reason, reviewed_at)
+               VALUES ($1, $2, $3, 'admin:reviewer', $4, $5)`,
+        values: [entryId, decision, ground, reason, afterFreeze],
+      });
+    const checkViolation = { code: '23514' };
+    for (const [decision, ground] of [
+      ['excluded', null],
+      ['excluded', ''],
+      ['excluded', ' '],
+      ['excluded', 'no_trade'],
+      ['excluded', 'FAKE_ACCOUNT'],
+      ['kept', 'fake_account'],
+      ['kept', 'no_trade'],
+      ['kept', ''],
+    ] as const)
+      await assert.rejects(
+        insert(ids[0]!, decision, ground),
+        checkViolation,
+        `${decision} ${String(ground)}`,
+      );
+    assert.deepEqual(await reviews(db), []);
+
+    for (const [index, ground] of entryExclusionGrounds.entries())
+      assert.equal(await insert(ids[index]!, 'excluded', ground), 1, ground);
+    assert.equal(await insert(ids[3]!, 'kept', null, null), 1);
+    // The exclusion-reason check stays: a ground does not replace the reason.
+    await assert.rejects(
+      insert(ids[4]!, 'excluded', 'fake_account', null),
+      checkViolation,
+    );
+    assert.deepEqual(
+      (await reviews(db)).map((row) => [row.decision, row.ground]).sort(),
+      [
+        ['excluded', 'duplicate_identity'],
+        ['excluded', 'fake_account'],
+        ['excluded', 'self_referral'],
+        ['kept', null],
+      ],
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+// D-269 item 3: the migration refuses, changing nothing, while any
+// exclusion exists, as 0098 refuses (E4-13 item 4).
+
+const exclusionGround = '0099-giveaway-exclusion-ground.sql';
+const migrationsDirectory = fileURLToPath(
+  new URL('../src/server/db/migrations/', import.meta.url),
+);
+
+/** A scratch database migrated up to the E8-04 migration, not including it. */
+async function beforeExclusionGround(): Promise<
+  Fixture & { migrate(): Promise<readonly string[]> }
+> {
+  const name = `velskins_e804_${randomUUID().replaceAll('-', '')}`;
+  const adminUrl = new URL(baseUrl);
+  const ownerUrl = new URL(adminUrl);
+  ownerUrl.pathname = `/${name}`;
+  const appUrl = new URL(ownerUrl);
+  appUrl.username = 'velskins_app';
+  appUrl.password = appPassword;
+  const admin = createPool(adminUrl.toString());
+  await admin.execute({ text: `CREATE DATABASE "${name}"` });
+  const owner = createPool(ownerUrl.toString());
+  const app = createPool(appUrl.toString());
+  const close = async () => {
+    await app.close();
+    await owner.close();
+    await admin.list(
+      {
+        text: 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1',
+        values: [name],
+      },
+      10,
+    );
+    await admin.execute({ text: `DROP DATABASE "${name}"` });
+    await admin.close();
+  };
+  const legacy = await mkdtemp(join(tmpdir(), 'velskins-before-e8-04-'));
+  try {
+    await cp(migrationsDirectory, legacy, {
+      recursive: true,
+      filter: (path) =>
+        path === migrationsDirectory || basename(path) < '0099-',
+    });
+    await runMigrations(owner, {
+      applicationRolePassword: appPassword,
+      directory: legacy,
+      release: 'before-E8-04',
+    });
+  } catch (error) {
+    await close();
+    throw error;
+  } finally {
+    await rm(legacy, { recursive: true, force: true });
+  }
+  return {
+    owner,
+    app,
+    close,
+    migrate: () =>
+      runMigrations(owner, {
+        applicationRolePassword: appPassword,
+        release: 'E8-04',
+      }),
+  };
+}
+
+async function reviewColumns(owner: DatabasePool): Promise<string[]> {
+  return (
+    await owner.list<{ column_name: string }>(
+      {
+        text: `SELECT column_name FROM information_schema.columns
+               WHERE table_schema = 'public'
+                 AND table_name = 'giveaway_entry_review'
+               ORDER BY column_name`,
+      },
+      20,
+    )
+  ).map((row) => row.column_name);
+}
+
+async function reviewConstraints(owner: DatabasePool): Promise<string[]> {
+  return (
+    await owner.list<{ conname: string }>(
+      {
+        text: `SELECT conname FROM pg_constraint
+               WHERE conrelid = 'giveaway_entry_review'::regclass
+               ORDER BY conname`,
+      },
+      20,
+    )
+  ).map((row) => row.conname);
+}
+
+test('E8-04 the migration refuses and changes nothing while an exclusion exists', async () => {
+  const db = await beforeExclusionGround();
+  try {
+    const { entries } = await referrals(db, 2);
+    await db.owner.execute({
+      text: `INSERT INTO giveaway_entry_review
+               (entry_id, decision, reviewed_by, reason, reviewed_at)
+             VALUES ($1, 'excluded', 'admin:reviewer', 'Seen.', $3),
+                    ($2, 'kept', 'admin:reviewer', NULL, $3)`,
+      values: [entries[0]!.entry, entries[1]!.entry, afterFreeze],
+    });
+    const rows = await db.owner.list(
+      { text: 'SELECT * FROM giveaway_entry_review ORDER BY entry_id' },
+      10,
+    );
+    const columns = await reviewColumns(db.owner);
+    const constraints = await reviewConstraints(db.owner);
+    assert.ok(!columns.includes('ground'));
+
+    await assert.rejects(db.migrate(), {
+      message:
+        'E8-04 does not add the exclusion ground while giveaway_entry_review holds an excluded decision',
+    });
+    assert.deepEqual(
+      await db.owner.list(
+        { text: 'SELECT * FROM giveaway_entry_review ORDER BY entry_id' },
+        10,
+      ),
+      rows,
+    );
+    assert.deepEqual(await reviewColumns(db.owner), columns);
+    assert.deepEqual(await reviewConstraints(db.owner), constraints);
+    assert.equal(
+      await db.owner.readOne({
+        text: 'SELECT filename FROM migration_ledger WHERE filename = $1',
+        values: [exclusionGround],
+      }),
+      null,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('E8-04 the migration adds the ground and validated checks, keeping a kept decision without a ground', async () => {
+  const db = await beforeExclusionGround();
+  try {
+    const { entries } = await referrals(db, 1);
+    await db.owner.execute({
+      text: `INSERT INTO giveaway_entry_review
+               (entry_id, decision, reviewed_by, reason, reviewed_at)
+             VALUES ($1, 'kept', 'admin:reviewer', NULL, $2)`,
+      values: [entries[0]!.entry, afterFreeze],
+    });
+    assert.deepEqual(await db.migrate(), [exclusionGround]);
+    assert.deepEqual(await reviewColumns(db.owner), [
+      'decision',
+      'entry_id',
+      'ground',
+      'reason',
+      'reviewed_at',
+      'reviewed_by',
+    ]);
+    assert.deepEqual(
+      await db.owner.list(
+        {
+          text: `SELECT conname, convalidated FROM pg_constraint
+                 WHERE conrelid = 'giveaway_entry_review'::regclass
+                   AND conname IN ('giveaway_entry_review_ground',
+                                   'giveaway_entry_review_exclusion_ground',
+                                   'giveaway_entry_review_exclusion_reason')
+                 ORDER BY conname`,
+        },
+        10,
+      ),
+      [
+        {
+          conname: 'giveaway_entry_review_exclusion_ground',
+          convalidated: true,
+        },
+        {
+          conname: 'giveaway_entry_review_exclusion_reason',
+          convalidated: true,
+        },
+        { conname: 'giveaway_entry_review_ground', convalidated: true },
+      ],
+    );
+    assert.deepEqual(await reviews(db), [
+      {
+        entry_id: entries[0]!.entry,
+        decision: 'kept',
+        ground: null,
+        reviewed_by: 'admin:reviewer',
+        reason: null,
+      },
+    ]);
+  } finally {
+    await db.close();
+  }
 });

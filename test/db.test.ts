@@ -219,6 +219,7 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       '0096-giveaway-activity-import.sql',
       '0097-weekly-run-without-snapshot.sql',
       '0098-remove-discord-entry.sql',
+      '0099-giveaway-exclusion-ground.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -510,6 +511,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0096-giveaway-activity-import.sql',
       '0097-weekly-run-without-snapshot.sql',
       '0098-remove-discord-entry.sql',
+      '0099-giveaway-exclusion-ground.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -613,6 +615,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0096-giveaway-activity-import.sql',
         '0097-weekly-run-without-snapshot.sql',
         '0098-remove-discord-entry.sql',
+        '0099-giveaway-exclusion-ground.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -778,7 +781,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 98);
+        assert.equal(appliedCount, 99);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -880,6 +883,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0096-giveaway-activity-import.sql',
             '0097-weekly-run-without-snapshot.sql',
             '0098-remove-discord-entry.sql',
+            '0099-giveaway-exclusion-ground.sql',
           ],
         );
       } finally {

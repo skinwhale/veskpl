@@ -61,6 +61,7 @@ import {
   broadcastDomain,
   transactionalDomain,
 } from './helpers/sending-domains.ts';
+import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 
 let nextSteamId = 76561198000409000n;
 
@@ -1441,6 +1442,57 @@ test('export covers each modelled subject table and never includes the other ref
   });
   assert.ok(message.text.includes('/dsr?operation=delete'));
   assert.ok(message.html?.includes('/dsr?operation=delete'));
+});
+
+test('E8-04 the data copy carries an exclusion ground as it carries the decision', async (t) => {
+  const f = await fixture();
+  t.after(() => f.close());
+  const p = await person(f.owner),
+    excludedFriend = await person(f.owner),
+    keptFriend = await person(f.owner);
+  await seedGiveawayEntryRows(f.owner, p.id, 3, {
+    referredIds: [excludedFriend.id, keptFriend.id],
+    rulesVersion: 'VS-GW1-20270115-r1',
+  });
+  const entries = await f.owner.list<{ id: string; referred_id: string }>(
+    {
+      text: `SELECT entry.id::text, edge.referred_id::text
+             FROM giveaway_entry entry
+             JOIN referral_edge edge ON edge.id = entry.source_edge_id
+             WHERE entry.subscriber_id = $1 AND entry.method = 'referral'`,
+      values: [p.id],
+    },
+    10,
+  );
+  const excludedId = entries.find(
+    (entry) => entry.referred_id === excludedFriend.id,
+  )!.id;
+  const keptId = entries.find(
+    (entry) => entry.referred_id === keptFriend.id,
+  )!.id;
+  await f.owner.execute({
+    text: `INSERT INTO giveaway_entry_review
+             (entry_id, decision, ground, reviewed_by, reason, reviewed_at)
+           VALUES ($1, 'excluded', 'self_referral', 'admin:reviewer',
+                   'Seen by the reviewer.', $3),
+                  ($2, 'kept', NULL, 'admin:reviewer', NULL, $3)`,
+    values: [excludedId, keptId, new Date('2026-10-02')],
+  });
+  const rows: { table: string; data: Record<string, unknown> }[] = [];
+  for await (const part of exportSubject(f.app, p.id))
+    rows.push(JSON.parse(part));
+  const copied = rows
+    .filter((row) => row.table === 'giveaway_entry_review')
+    .map((row) => ({
+      entry_id: row.data.entry_id,
+      decision: row.data.decision,
+      ground: row.data.ground,
+    }))
+    .sort((a, b) => String(a.decision).localeCompare(String(b.decision)));
+  assert.deepEqual(copied, [
+    { entry_id: excludedId, decision: 'excluded', ground: 'self_referral' },
+    { entry_id: keptId, decision: 'kept', ground: null },
+  ]);
 });
 
 test('pending commit waits for an in-flight Brevo upsert and restart cannot upsert the subject', async (t) => {

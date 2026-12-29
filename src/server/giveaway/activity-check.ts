@@ -10,6 +10,39 @@ import { normaliseReferralVoidReason } from '../referral/void.ts';
 export type ActivityCheckOutcome =
   'recorded' | 'disabled' | 'not_found' | 'conflict';
 
+/**
+ * The grounds on which a person may exclude a referral entry (E8-04). A
+ * friend who never traded is not one: the activity list only starts a
+ * check. The database holds the same list (migration 0099).
+ */
+// FOUNDER-INPUT P-057: the founder confirms or changes the grounds, and the
+// Giveaway 1 rules (P-012) must name the same ones.
+export const entryExclusionGrounds = [
+  'self_referral',
+  'duplicate_identity',
+  'fake_account',
+] as const;
+
+export type EntryExclusionGround = (typeof entryExclusionGrounds)[number];
+
+/**
+ * Only an exclusion carries a ground, and every exclusion carries one from
+ * the closed list (D-269 item 2).
+ */
+function requiredGround(
+  decision: 'kept' | 'excluded',
+  ground: string | null,
+): EntryExclusionGround | null {
+  if (decision === 'kept') {
+    if (ground !== null)
+      throw new TypeError('A kept entry carries no exclusion ground.');
+    return null;
+  }
+  if (!entryExclusionGrounds.includes(ground as EntryExclusionGround))
+    throw new TypeError('An exclusion needs a ground from the closed list.');
+  return ground as EntryExclusionGround;
+}
+
 function requiredActor(actor: string): string {
   if (actor.trim() === '' || actor.startsWith('system:')) {
     throw new TypeError('The activity check requires a person as its actor.');
@@ -61,10 +94,12 @@ export function createActivityCheckService(
     async reviewEntry(input: {
       readonly entryId: string;
       readonly decision: 'kept' | 'excluded';
+      readonly ground: string | null;
       readonly reason: string | null;
       readonly actor: string;
     }): Promise<ActivityCheckOutcome> {
       const person = requiredActor(input.actor);
+      const ground = requiredGround(input.decision, input.ground);
       // An exclusion needs a reason; a kept entry may carry one. Either is
       // one line of 1 to 200 characters with no e-mail or IP address, as a
       // referral void's reason is.
@@ -89,6 +124,7 @@ export function createActivityCheckService(
         await repository.insertReview({
           entryId: input.entryId,
           decision: input.decision,
+          ground,
           actor: person,
           reason,
           at: clock(),
@@ -101,7 +137,11 @@ export function createActivityCheckService(
           actor: person,
           subjectId: input.entryId,
           subjectType: 'giveaway_entry',
-          detail: { decision: input.decision },
+          // The audit row carries the ground as it carries the decision.
+          detail:
+            ground === null
+              ? { decision: input.decision }
+              : { decision: input.decision, ground },
         });
         return 'recorded';
       });

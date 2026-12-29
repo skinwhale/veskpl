@@ -4,8 +4,11 @@ import { adminCopy } from '../../copy/admin.ts';
 import { DatabaseUnavailableError } from '../db/errors.ts';
 import { ReferralVoidInputError } from '../referral/void.ts';
 
-import type { createActivityCheckService } from './activity-check.ts';
-import type { ActivityCheckOutcome } from './activity-check.ts';
+import {
+  entryExclusionGrounds,
+  type ActivityCheckOutcome,
+  type createActivityCheckService,
+} from './activity-check.ts';
 import {
   adminReplacementReasons,
   type createAwardService,
@@ -86,12 +89,18 @@ async function parsed<T>(
 }
 
 const emptyBody = z.object({}).strict();
+// E8-04: an exclusion names a ground from the closed list, and a kept
+// decision names none (D-269 item 2). Lack of trading is never a ground.
 const reviewBody = z
   .object({
     decision: z.enum(['kept', 'excluded']),
+    ground: z.enum(entryExclusionGrounds).optional(),
     reason: z.string().optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (body) => (body.decision === 'excluded') === (body.ground !== undefined),
+  );
 const checkBody = z
   .object({
     check: z.enum(['identity', 'trade']),
@@ -132,6 +141,7 @@ export function createEntryReviewHandler(service: ActivityCheckService) {
         await service.reviewEntry({
           entryId: input.id!,
           decision: body.decision,
+          ground: body.ground ?? null,
           reason: body.reason ?? null,
           actor: input.actor,
         }),

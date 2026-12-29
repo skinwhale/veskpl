@@ -169,6 +169,7 @@ const relatedPolicyFields = {
     'Giveaway entries': [
       'entry_id',
       'decision',
+      'ground',
       'reviewed_by',
       'reason',
       'reviewed_at',

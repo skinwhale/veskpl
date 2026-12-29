@@ -1076,12 +1076,13 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       clock: () => originalCommit,
     });
 
-    // An exclusion needs a person and a reason, and only a referral entry
+    // An exclusion needs a person, a ground and a reason, and only a referral entry
     // can be reviewed.
     await assert.rejects(
       checks.reviewEntry({
         entryId: excludedId,
         decision: 'excluded',
+        ground: 'fake_account',
         reason: null,
         actor: 'founder:test',
       }),
@@ -1090,7 +1091,8 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       checks.reviewEntry({
         entryId: excludedId,
         decision: 'excluded',
-        reason: 'The friend never became active.',
+        ground: 'fake_account',
+        reason: 'The friend’s account was made to collect entries.',
         actor: 'system:activity',
       }),
       TypeError,
@@ -1098,8 +1100,8 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
     await assert.rejects(
       f.app.execute({
         text: `INSERT INTO giveaway_entry_review
-                 (entry_id, decision, reviewed_by, reason, reviewed_at)
-               VALUES ($1, 'excluded', 'founder:test', NULL, $2)`,
+                 (entry_id, decision, ground, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'excluded', 'fake_account', 'founder:test', NULL, $2)`,
         values: [excludedId, originalCommit],
       }),
     );
@@ -1107,6 +1109,7 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       await checks.reviewEntry({
         entryId: baseEntry!.id,
         decision: 'kept',
+        ground: null,
         reason: null,
         actor: 'founder:test',
       }),
@@ -1116,6 +1119,7 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       await checks.reviewEntry({
         entryId: randomUUID(),
         decision: 'kept',
+        ground: null,
         reason: null,
         actor: 'founder:test',
       }),
@@ -1126,6 +1130,7 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       await checks.reviewEntry({
         entryId: keptId,
         decision: 'kept',
+        ground: null,
         reason: null,
         actor: 'founder:test',
       }),
@@ -1135,7 +1140,8 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       await checks.reviewEntry({
         entryId: excludedId,
         decision: 'excluded',
-        reason: 'The friend never became active.',
+        ground: 'fake_account',
+        reason: 'The friend’s account was made to collect entries.',
         actor: 'founder:test',
       }),
       'recorded',
@@ -1144,6 +1150,7 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
       await checks.reviewEntry({
         entryId: excludedId,
         decision: 'kept',
+        ground: null,
         reason: null,
         actor: 'founder:test',
       }),
@@ -1152,7 +1159,7 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
     assert.deepEqual(
       await f.owner.list(
         {
-          text: `SELECT entry_id::text, decision, reviewed_by, reason
+          text: `SELECT entry_id::text, decision, ground, reviewed_by, reason
                  FROM giveaway_entry_review ORDER BY decision`,
         },
         5,
@@ -1161,12 +1168,14 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
         {
           entry_id: excludedId,
           decision: 'excluded',
+          ground: 'fake_account',
           reviewed_by: 'founder:test',
-          reason: 'The friend never became active.',
+          reason: 'The friend’s account was made to collect entries.',
         },
         {
           entry_id: keptId,
           decision: 'kept',
+          ground: null,
           reviewed_by: 'founder:test',
           reason: null,
         },
@@ -1187,7 +1196,7 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
           actor: 'founder:test',
           subject_type: 'giveaway_entry',
           subject_id: excludedId,
-          detail: { decision: 'excluded' },
+          detail: { decision: 'excluded', ground: 'fake_account' },
         },
         {
           action: 'giveaway.entry_kept',
@@ -1250,16 +1259,16 @@ test('E4-09: nothing is excluded without a person, so an unreviewed referral ent
     await assert.rejects(
       f.app.execute({
         text: `INSERT INTO giveaway_entry_review
-                 (entry_id, decision, reviewed_by, reason, reviewed_at)
-               VALUES ($1, 'excluded', 'system:activity', 'inactive', $2)`,
+                 (entry_id, decision, ground, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'excluded', 'fake_account', 'system:activity', 'fake', $2)`,
         values: [referrals[0], originalCommit],
       }),
     );
     await assert.rejects(
       f.app.execute({
         text: `INSERT INTO giveaway_entry_review
-                 (entry_id, decision, reviewed_by, reason, reviewed_at)
-               VALUES ($1, 'excluded', ' ', 'inactive', $2)`,
+                 (entry_id, decision, ground, reviewed_by, reason, reviewed_at)
+               VALUES ($1, 'excluded', 'fake_account', ' ', 'fake', $2)`,
         values: [referrals[0], originalCommit],
       }),
     );
