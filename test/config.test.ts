@@ -475,7 +475,7 @@ test('E4-12 the shipped competition ladder boots, with no draw settings', async 
     ]),
     [
       ['1-1', 'AWP | Dragon Lore (Factory New)', 1_000_000n, 'item'],
-      ['2-2', 'An item', 500_000n, 'item'],
+      ['2-2', 'M4A4 | Howl (Factory New)', 500_000n, 'item'],
       ['3-3', 'An item', 250_000n, 'item'],
       ['4-10', 'On-site balance', 30_000n, 'balance'],
     ],

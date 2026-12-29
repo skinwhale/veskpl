@@ -6,6 +6,7 @@ import { createTopTwentyReviewRepository } from '../src/server/db/top-twenty-rev
 import { createErasureService } from '../src/server/dsr/service.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import assert from 'node:assert/strict';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
@@ -52,6 +53,11 @@ const drand: DrandConfiguration = {
   publicKey: chainInfo.public_key,
   relays: ['https://relay-one.test', 'https://relay-two.test'],
 };
+// The shipped response time (founder, 2026-12-29, E4-16): the draw takes its
+// snapshot with it, and refuses only when the setting is empty.
+const shippedResponseDays =
+  getCampaignSettings().campaign.giveaway1.winnerResponseDays;
+assert.equal(shippedResponseDays, 7);
 const originalCommit = new Date(chainInfo.genesis_time * 1000);
 const verifiedBeforeClose = new Date(originalCommit.getTime() - 86_400_000);
 
@@ -196,7 +202,7 @@ function setup(
       fetch: relayRequest(state),
       periodStart: new Date('2026-10-01T00:00:00.000Z'),
       drawOpensAt: originalCommit,
-      winnerResponseDays: 7,
+      winnerResponseDays: shippedResponseDays,
       reconcile: async () => undefined,
     },
   );
@@ -472,7 +478,7 @@ test('E7-05 refuses flag-off, a missing close, response days, prize count or sta
           }),
           periodStart: new Date('2026-10-01T00:00:00.000Z'),
           drawOpensAt: originalCommit,
-          winnerResponseDays: 7,
+          winnerResponseDays: shippedResponseDays,
           reconcile: async () => undefined,
           ...overrides,
         },

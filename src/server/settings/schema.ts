@@ -120,8 +120,8 @@ export const campaignSettingsSchema = z.strictObject({
         cap: positiveInteger,
       }),
       prizeHoldDays: positiveInteger,
-      // FOUNDER-INPUT P-050: the days a drawn winner has before the deadline
-      // sweep replaces them; empty until the founder sets it (E4-09 item 20).
+      // The days a drawn winner has before the deadline sweep replaces them
+      // (E4-09 item 20); the draw refuses while it is empty.
       winnerResponseDays: positiveInteger.nullable(),
     }),
     // Every place is ranked by net fee revenue (PL-OQ-08, amended

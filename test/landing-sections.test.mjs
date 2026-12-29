@@ -1207,7 +1207,7 @@ test('E5-09: every configured place renders, in the order campaign.competition.p
         '',
     ),
   }));
-  // PL-OQ-08: the large first card, then 2nd and 3rd (P-046 labels kept).
+  // PL-OQ-08: the large first card, then 2nd and 3rd (2nd named by the founder, E4-16; 3rd keeps the P-046 label).
   assert.deepEqual(cards, [
     {
       key: '1',
