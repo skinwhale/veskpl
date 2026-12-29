@@ -111,13 +111,11 @@ export function createWeeklyTemplate(input: {
     kind: 'broadcast',
     async render({ email, payload, unsubscribePageUrl }) {
       const copy = emailTemplates.weekly_campaign_update();
-      // The job still pins each run to the served leaderboard snapshot and
-      // queues its ID (E8-07); the message no longer reads it.
-      // FOUNDER-INPUT P-020: the update lists no other member (no top 10)
-      // until the founder decides OQ-19 (docs/open-questions.md §6).
-      const snapshotId = payload.snapshot_id;
+      // E7-06: the update lists no other member (no top 10) and reads no
+      // leaderboard snapshot. Rows queued before E7-06 still carry
+      // snapshot_id; the message ignores it.
       const statusTokenId = payload.status_token_id;
-      if (typeof snapshotId !== 'string' || typeof statusTokenId !== 'string')
+      if (typeof statusTokenId !== 'string')
         throw new Error('weekly_reference_missing');
       const [status, giveawayOpen, note] = await Promise.all([
         input.data.referralStatus(statusTokenId),

@@ -281,7 +281,6 @@ const scheduler = createReferralAttributionMaintenanceScheduler(
     weeklyCampaign: createWeeklyCampaignJob({
       database,
       flags: broadcastFlags,
-      snapshot: sharedSnapshot,
       email: createEmailQueue(database, clock),
       alerts,
       clock,

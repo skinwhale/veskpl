@@ -583,7 +583,6 @@ async function harness(app: DatabasePool, notes: string): Promise<Harness> {
   const dependencies: WeeklyCampaignDependencies = {
     database: app,
     flags: { isEnabled: async (key) => key === 'email.broadcast' },
-    snapshot: store,
     email: { queue: (input, connection) => queue.queue(input, connection) },
     alerts: { send: async () => undefined },
     clock,
@@ -696,10 +695,7 @@ test('E11.8-03 week matching against a real database: flag off sends the unchang
         note_left_out_at: null,
       });
       for (const { payload } of await payloads(owner, '2026-W41'))
-        assert.deepEqual(Object.keys(payload).sort(), [
-          'snapshot_id',
-          'status_token_id',
-        ]);
+        assert.deepEqual(Object.keys(payload).sort(), ['status_token_id']);
       // Switching the flag on mid-run changes nothing for a run that
       // recorded no note.
       h.setFlag(true);

@@ -57,8 +57,6 @@ export function createLeaderboardSnapshotRepository(db: DatabaseConnection) {
       return db.readOne({
         text: `SELECT s.id, s.as_of, s.entries FROM leaderboard_snapshot s
           WHERE s.id = COALESCE(
-            (SELECT r.snapshot_id FROM weekly_campaign_run r
-              WHERE r.iso_week = $1 AND r.state IN ('started', 'completed')),
             (SELECT p.snapshot_id FROM leaderboard_served_snapshot p
               WHERE p.singleton AND $1::text IS NOT NULL),
             (SELECT latest.id FROM leaderboard_snapshot latest

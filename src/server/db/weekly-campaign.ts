@@ -7,13 +7,12 @@ export function createWeeklyCampaignRepository(db: DatabaseConnection) {
   return {
     run(isoWeek: string): Promise<{
       state: string;
-      snapshot_id: string | null;
       alerted_at: Date | null;
       note_hash: string | null;
       note_left_out_at: Date | null;
     } | null> {
       return db.readOne({
-        text: `SELECT state, snapshot_id, alerted_at, note_hash, note_left_out_at
+        text: `SELECT state, alerted_at, note_hash, note_left_out_at
           FROM weekly_campaign_run WHERE iso_week = $1`,
         values: [isoWeek],
       });
@@ -23,21 +22,15 @@ export function createWeeklyCampaignRepository(db: DatabaseConnection) {
         text: 'SELECT iso_week FROM weekly_campaign_run ORDER BY iso_week',
       });
     },
-    firstSnapshot(): Promise<{ as_of: Date } | null> {
-      return db.readOne({
-        text: 'SELECT as_of FROM leaderboard_snapshot ORDER BY as_of, id',
-      });
-    },
     async start(
       isoWeek: string,
-      snapshotId: string,
       now: Date,
       noteHash: string | null = null,
     ): Promise<void> {
       await db.execute({
-        text: `INSERT INTO weekly_campaign_run (iso_week, state, snapshot_id, recorded_at, note_hash)
-          VALUES ($1, 'started', $2, $3, $4) ON CONFLICT (iso_week) DO NOTHING`,
-        values: [isoWeek, snapshotId, now, noteHash],
+        text: `INSERT INTO weekly_campaign_run (iso_week, state, recorded_at, note_hash)
+          VALUES ($1, 'started', $2, $3) ON CONFLICT (iso_week) DO NOTHING`,
+        values: [isoWeek, now, noteHash],
       });
     },
     /**

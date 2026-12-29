@@ -150,6 +150,48 @@ test('E7-04 the template carries the P-022 copy and one button to site.marketpla
   );
 });
 
+test('E7-06 the launch e-mail renders its four texts exactly, in HTML and plain text', async () => {
+  const subject = 'Velskins is open';
+  const preview = 'Sign in with the Steam account you joined with.';
+  const body =
+    'The Velskins marketplace is live. Sign in with the same Steam account you used for the waitlist.';
+  const button = 'Open Velskins';
+  assert.deepEqual(emailCopy.launch, {
+    subject,
+    preheader: preview,
+    paragraphs: [body],
+    button,
+  });
+  const message = await createLaunchAnnouncementTemplate({
+    sendingDomain: broadcastDomain,
+    marketplaceUrl: () => marketplace,
+  }).render({
+    email: 'reader@example.test',
+    payload: { status_token_id: randomUUID() },
+    token: async () => assert.fail('the launch e-mail signs no token'),
+    unsubscribePageUrl: 'https://velskins.com/unsubscribe?t=bound-token',
+  });
+  const html = message.html ?? '';
+  assert.equal(message.subject, subject);
+  assert.ok(html.includes(`<title>${subject}</title>`));
+  // The preview text is the HTML's hidden preheader; the plain text, like
+  // every e-mail's, opens with the body.
+  assert.match(
+    html,
+    new RegExp(`>${preview.replaceAll('.', '\\.')}&zwnj;`, 'u'),
+  );
+  assert.ok(html.includes(`>${body}<`));
+  assert.ok(html.includes(`<a href="${marketplace}"`));
+  assert.match(
+    html,
+    new RegExp(`<a href="${marketplace}"[^>]*>${button}</a>`, 'u'),
+  );
+  assert.ok(message.text.startsWith(`${body}\n\n`));
+  assert.ok(message.text.includes(`\n\n${button}: ${marketplace}\n\n`));
+  for (const part of [message.subject, message.text, html])
+    assert.doesNotMatch(part, /placeholder/iu);
+});
+
 test('E7-04 the send refuses while either flag is off or site.marketplaceUrl is empty, and queues nothing', async () => {
   const flags = { 'email.launch_announcement': false, 'email.broadcast': true };
   let url: string | null = marketplace;
