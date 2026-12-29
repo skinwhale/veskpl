@@ -109,7 +109,22 @@ async function heroRenderer(
   loadHero = () => import('../.astro/landing-hero-test/hero.js'),
 ) {
   const fixture = await campaignRoot(t, settings);
-  const { default: Hero } = await loadHero();
+  // The bundle reads both files when it loads (src/server/config.ts).
+  await writeFile(
+    join(fixture, 'config/comparison.json'),
+    await readFile(new URL('../config/comparison.json', import.meta.url)),
+  );
+  // The bundle caches its settings when it first loads, since a shared link
+  // component imports the server config (E4-15), so each instance loads
+  // under its fixture.
+  const cwd = process.cwd();
+  let Hero;
+  try {
+    process.chdir(fixture);
+    ({ default: Hero } = await loadHero());
+  } finally {
+    process.chdir(cwd);
+  }
   // The engine as the page builds it, from the same settings.
   const engine = createComparisonEngine({
     settings: campaignSettingsSchema.parse(settings),

@@ -504,3 +504,192 @@ test(
     );
   },
 );
+
+// E4-15: an invite code survives moving between pages. In a browser, with
+// JavaScript off and on: the partner short link, the landing, a click on the
+// header's Partners link, and a press of the header's "Sign in with Steam"
+// there. The browser's own submission goes through Steam start and the
+// callback, and the edge goes to the partner. A member who already exists
+// gets no new edge.
+test(
+  'E4-15: /r/{CODE} → landing → Partners → the header sign-in writes one edge to the right referrer, with JavaScript off and on',
+  { timeout: 300_000 },
+  async (t) => {
+    await ensureAppBuild();
+    const fixture = await migratedDatabase('E4-15-carried-attribution');
+    t.after(fixture.dispose);
+    const now = new Date();
+    const partnerReferrer = await submitMemberEmail(fixture.app, now);
+    await verifyFixtureMember(fixture.app, now, partnerReferrer.token);
+    const { partnerId } = await seedPartnerDashboard(
+      {
+        query: async (text, values) =>
+          text.startsWith('SELECT')
+            ? { rows: await fixture.owner.list({ text, values }, 1) }
+            : fixture.owner.execute({ text, values }),
+      },
+      partnerReferrer.id,
+      fixture.databaseUrl,
+      partnerCode,
+    );
+    const memberReferrer = await submitMemberEmail(fixture.app, now);
+    await verifyFixtureMember(fixture.app, now, memberReferrer.token);
+    const memberCode = (
+      await fixture.owner.readOne({
+        text: 'SELECT referral_code FROM subscriber WHERE id = $1',
+        values: [memberReferrer.id],
+      })
+    )?.referral_code;
+    assert.match(memberCode ?? '', /^[A-HJ-NP-Z2-9]{12}$/u);
+    await fixture.owner.execute({
+      text: `INSERT INTO campaign_flag (key, enabled, updated_by)
+        VALUES ('referral.enabled', true, 'e4-15-carried-attribution'),
+               ('partners.enabled', true, 'e4-15-carried-attribution')`,
+    });
+    const { port, request } = await startAttributionApp(t, fixture, '0.0.0.0');
+    const browserOrigin = `http://host.docker.internal:${port}`;
+    const browser = await startBrowser(t);
+    const edgesOf = (steamId64) =>
+      fixture.owner.list({ text: edgeQuery, values: [steamId64] }, 10);
+
+    /**
+     * Opens `start` in a browser, clicks the header's Partners link, presses
+     * the header's "Sign in with Steam" there, and returns the fields the
+     * browser posted, with the address it posted them from.
+     */
+    async function browseAndSignIn(start, javaScriptEnabled) {
+      const context = await browser.newContext({
+        javaScriptEnabled,
+        viewport: { width: 1440, height: 900 },
+      });
+      try {
+        const page = await context.newPage();
+        // Nothing leaves the test: no Turnstile or other third-party load.
+        await page.route(
+          (url) => url.origin !== browserOrigin,
+          (route) => route.abort(),
+        );
+        let posted;
+        await page.route('**/auth/steam/start', async (route) => {
+          posted = route.request().postData();
+          await route.fulfill({ status: 204 });
+        });
+        await page.goto(browserOrigin + start);
+        await page
+          .locator('header .site-nav a', { hasText: 'Partners' })
+          .click();
+        await page.waitForURL((url) => url.pathname === '/partners');
+        const partnersUrl = new URL(page.url());
+        await page
+          .locator('header .site-header__buttons form button[type="submit"]')
+          .click();
+        await expectPosted(() => posted);
+        return {
+          fields: new globalThis.URLSearchParams(posted),
+          partnersUrl,
+        };
+      } finally {
+        await context.close();
+      }
+    }
+
+    for (const javaScriptEnabled of [false, true]) {
+      const label = `JavaScript ${javaScriptEnabled ? 'on' : 'off'}`;
+      const short = await request(`/r/${partnerCode}`);
+      assert.equal(short.status, 302, label);
+      assert.equal(short.headers.get('location'), `/?ref=${partnerCode}`);
+      const { fields, partnersUrl } = await browseAndSignIn(
+        `/r/${partnerCode}`,
+        javaScriptEnabled,
+      );
+      assert.equal(partnersUrl.searchParams.get('ref'), partnerCode, label);
+      assert.deepEqual(
+        signedCapture(fields.get('referral_capture')),
+        { ref: partnerCode, utm: null },
+        `${label}: the Partners page signs the code the landing carried`,
+      );
+      const friend = freshSteamId64();
+      await returnFromSteam(request, fields, friend);
+      assert.deepEqual(
+        await edgesOf(friend),
+        [
+          {
+            referrer_id: partnerReferrer.id,
+            partner_id: partnerId,
+            state: 'attributed',
+            attribution_method: 'link',
+          },
+        ],
+        label,
+      );
+
+      // The same friend, now a member, comes back through another code and
+      // signs in from Partners again: still the one first edge.
+      const again = await browseAndSignIn(
+        `/?ref=${memberCode}`,
+        javaScriptEnabled,
+      );
+      assert.equal(
+        signedCapture(again.fields.get('referral_capture')).ref,
+        memberCode,
+      );
+      await returnFromSteam(request, again.fields, friend);
+      assert.deepEqual(
+        await edgesOf(friend),
+        [
+          {
+            referrer_id: partnerReferrer.id,
+            partner_id: partnerId,
+            state: 'attributed',
+            attribution_method: 'link',
+          },
+        ],
+        `${label}: a member who already exists gets no new edge`,
+      );
+    }
+
+    // A member who already exists without an edge gets none either.
+    const existing = freshSteamId64();
+    const plain = await request('/partners');
+    assert.equal(plain.status, 200);
+    await returnFromSteam(
+      request,
+      headerStartForm(await plain.text()),
+      existing,
+    );
+    assert.deepEqual(await edgesOf(existing), []);
+    const carried = await request(`/partners?ref=${memberCode}`);
+    const carriedFields = headerStartForm(await carried.text());
+    assert.equal(
+      signedCapture(carriedFields.get('referral_capture')).ref,
+      memberCode,
+    );
+    await returnFromSteam(request, carriedFields, existing);
+    assert.deepEqual(await edgesOf(existing), []);
+  },
+);
+
+/** Waits until the browser's Steam start submission was seen. */
+async function expectPosted(read) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (read() !== undefined) return;
+    await delay(100);
+  }
+  assert.fail('the header form posted to /auth/steam/start');
+}
+
+/** The name and value of every input in the header bar's Steam form. */
+function headerStartForm(html) {
+  const form =
+    /<form\b[^>]*\bclass="site-header__account[^"]*"[^>]*\baction="\/auth\/steam\/start"[^>]*>([\s\S]*?)<\/form>/u.exec(
+      html,
+    )?.[1];
+  assert.ok(form, 'the page renders the header Steam form');
+  const fields = new globalThis.URLSearchParams();
+  for (const [input] of form.matchAll(/<input\b[^>]*>/gu)) {
+    const name = /\bname="([^"]*)"/u.exec(input)?.[1];
+    if (name !== undefined)
+      fields.append(name, /\bvalue="([^"]*)"/u.exec(input)?.[1] ?? '');
+  }
+  return fields;
+}

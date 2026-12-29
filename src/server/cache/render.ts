@@ -2,7 +2,9 @@ import { normalPagePath } from '../http/page-path.ts';
 import { campaignFlagRegistry } from '../flags/registry.ts';
 import type { Flag } from '../flags/types.ts';
 import {
+  carriedLinkQuery,
   forwardedCaptureInputs,
+  hasCarriedRef,
   referralPrefill,
   type ReferralCaptureService,
 } from '../referral/capture.ts';
@@ -23,7 +25,9 @@ import { landingFlagGeneration } from './landing.ts';
  * generation, plus the UTC day on the landing when comparison is on. It
  * never grows with distinct referral codes: the referral and campaign fields
  * the landing forms carry are bound per request, as the signed field and the
- * prefill are (pre-PR finding R1-B1).
+ * prefill are (pre-PR finding R1-B1), and so is the invite code every page's
+ * own links carry to the next page and the signed field of every page's
+ * header (E4-15).
  */
 
 /** What a cacheable page reports about its own render, through locals. */
@@ -37,6 +41,12 @@ export interface RenderCacheReport {
 
 export interface RenderCacheLocals {
   renderCache?: RenderCacheReport;
+  /**
+   * The signed field the layout's header rendered on a page other than the
+   * landing, or null for none (E4-15). The landing reports its own field in
+   * `renderCache`.
+   */
+  layoutReferralField?: string | null;
 }
 
 interface CachedRender {
@@ -53,6 +63,11 @@ interface CachedRender {
    * campaign fields, so every place it put them is a slot each request fills.
    */
   readonly carriedSlots: boolean;
+  /**
+   * The page was rendered for a request whose links carry an invite code, so
+   * every link that carried it holds a slot each request fills (E4-15).
+   */
+  readonly linkSlots: boolean;
 }
 
 /** A bound well above the five variants one flag generation can produce. */
@@ -120,6 +135,35 @@ export function landingReferralField(
     : null;
 }
 
+/**
+ * The signed referral field of the header on a page other than the landing,
+ * or null (E4-15). The layout and the cache both call this, so the field a
+ * cached body receives is exactly the one a fresh render would have signed.
+ * Unlike the landing, a page signs only a `ref` in the registry's format:
+ * any other `ref` changes nothing on it.
+ */
+export function pageReferralField(
+  service: Pick<ReferralCaptureService, 'capture' | 'signRef'>,
+  url: URL,
+  flags: readonly Flag[],
+): string | null {
+  return flagEnabled(flags, 'auth.steam') &&
+    flagEnabled(flags, 'referral.enabled') &&
+    hasCarriedRef(url.searchParams)
+    ? service.signRef(service.capture(url))
+    : null;
+}
+
+/**
+ * The invite code a page's own links carry for this request, or '' (E4-15):
+ * with `referral.enabled` off, no link carries one.
+ */
+export function pageLinkQuery(url: URL, flags: readonly Flag[]): string {
+  return flagEnabled(flags, 'referral.enabled')
+    ? carriedLinkQuery(url.searchParams)
+    : '';
+}
+
 // A signed field is base64url, a dot and base64url: it needs no escaping in
 // the attribute it fills, and the cache refuses anything else.
 const signedFieldPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/u;
@@ -132,6 +176,45 @@ const prefillPattern =
 const carriedSlot = '\u0000';
 const carriedInputPattern =
   /<input\b[^>]*\bname="(?:ref|utm_(?:source|medium|campaign|content|term))"/u;
+
+// Where a carried link query stood in the stored body (E4-15): after the
+// link's `?`, or after the `&amp;` that follows a query of its own. A
+// rendered page never contains either character, and the cache refuses to
+// store one that does.
+const linkQuerySlot = '\u0001';
+const linkAmpersandSlot = '\u0002';
+// A link that still carries a `ref` after the slots are cut out.
+const carriedLinkPattern = /\bhref="[^"]*(?:\?|&amp;)ref=/u;
+
+/** A link query as it stands in an attribute: Astro escapes its `&`. */
+function attributeQuery(query: string): string {
+  return query.replaceAll('&', '&amp;');
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+/** Cuts every link's carried query out of `body`, leaving its slot. */
+function unbindLinks(body: string, query: string): string {
+  const carried = new RegExp(
+    `(\\?|&amp;)${escapeRegExp(attributeQuery(query))}(?=["#])`,
+    'gu',
+  );
+  return body.replace(carried, (_match, separator: string) =>
+    separator === '?' ? linkQuerySlot : linkAmpersandSlot,
+  );
+}
+
+/** Fills each link slot with this request's own query, or with nothing. */
+function bindLinks(body: string, query: string): string {
+  const value = attributeQuery(query);
+  return body
+    .split(linkQuerySlot)
+    .join(query === '' ? '' : `?${value}`)
+    .split(linkAmpersandSlot)
+    .join(query === '' ? '' : `&amp;${value}`);
+}
 
 /** The cache stores empty form attributes, never the first request's code. */
 function bindPrefill(body: string, code: string): string {
@@ -221,10 +304,11 @@ export async function serveCachedRender(
   const field =
     route === 'landing'
       ? landingReferralField(dependencies.referral, request.url, flags)
-      : null;
+      : pageReferralField(dependencies.referral, request.url, flags);
   if (field !== null && !signedFieldPattern.test(field)) return next();
   const carried =
     route === 'landing' ? forwardedCaptureInputs(request.url.searchParams) : '';
+  const links = pageLinkQuery(request.url, flags);
   const key = [
     documentCache !== undefined ? path : route,
     field === null ? 'plain' : 'field',
@@ -237,13 +321,20 @@ export async function serveCachedRender(
 
   const cache = documentCache ?? dependencies.cache;
   const cached = cache.get(key);
-  // A render made without carried fields has no slot for them: render this
-  // request afresh, and store it in place of that entry.
-  if (cached !== undefined && (carried === '' || cached.carriedSlots)) {
-    const body = cached.parts
-      .join(field ?? '')
-      .split(carriedSlot)
-      .join(carried);
+  // A render made without carried fields or links has no slot for them:
+  // render this request afresh, and store it in place of that entry.
+  if (
+    cached !== undefined &&
+    (carried === '' || cached.carriedSlots) &&
+    (links === '' || cached.linkSlots)
+  ) {
+    const body = bindLinks(
+      cached.parts
+        .join(field ?? '')
+        .split(carriedSlot)
+        .join(carried),
+      links,
+    );
     const prefill =
       cached.hasPrefill && field !== null
         ? referralPrefill(request.url.searchParams.get('ref'))
@@ -274,10 +365,16 @@ export async function serveCachedRender(
   // Store only a render that matches this request's key: the page saw the
   // same flag generation and signed a field exactly when this request needs
   // one. A flag flip between the two reads simply skips the store.
-  const report =
+  // Every page but the landing reports the field its layout's header
+  // rendered (E4-15); the document pages report no generation of their own.
+  const pageReport =
     documentCache === undefined
       ? request.locals.renderCache
       : { generation, field: null };
+  const report =
+    pageReport === undefined || route === 'landing'
+      ? pageReport
+      : { ...pageReport, field: request.locals.layoutReferralField ?? null };
   if (report === undefined || report.generation !== generation) return rendered;
   if ((report.field === null) !== (field === null)) return rendered;
   // Each signup form has two matching inputs, and the landing has two forms.
@@ -285,11 +382,22 @@ export async function serveCachedRender(
     const inputs = [...body.matchAll(prefillPattern)].length;
     if (inputs === 0 || inputs % 2 !== 0) return rendered;
   }
-  // Each request binds its own carried inputs; a body that still holds any
-  // after this, or already held the slot, is not stored.
-  if (body.includes(carriedSlot)) return rendered;
-  const unbound = carried === '' ? body : body.split(carried).join(carriedSlot);
-  if (carriedInputPattern.test(unbound)) return rendered;
+  // Each request binds its own carried inputs and links; a body that still
+  // holds any after this, or already held a slot, is not stored. A page
+  // rendered for a carried query has at least its home link carrying it.
+  if (
+    [carriedSlot, linkQuerySlot, linkAmpersandSlot].some((slot) =>
+      body.includes(slot),
+    )
+  )
+    return rendered;
+  const unboundInputs =
+    carried === '' ? body : body.split(carried).join(carriedSlot);
+  const unbound =
+    links === '' ? unboundInputs : unbindLinks(unboundInputs, links);
+  if (links !== '' && unbound === unboundInputs) return rendered;
+  if (carriedInputPattern.test(unbound) || carriedLinkPattern.test(unbound))
+    return rendered;
   const cacheBody =
     report.prefill !== undefined && report.prefill !== ''
       ? bindPrefill(unbound, '')
@@ -309,6 +417,7 @@ export async function serveCachedRender(
     parts,
     hasPrefill: report.prefill !== undefined,
     carriedSlots: carried !== '',
+    linkSlots: links !== '',
   });
   return rendered;
 }

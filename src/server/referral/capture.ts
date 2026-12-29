@@ -99,6 +99,81 @@ export function forwardedCaptureInputs(searchParams: URLSearchParams): string {
     .join('');
 }
 
+/**
+ * The public pages that take part in carrying an invite code (E4-15): a page
+ * opened with a valid `ref` signs it into its header's Steam forms, and its
+ * own links to these pages carry it on. `/me`, admin, the partner dashboard
+ * and the e-mail token pages (`/verify`, `/dsr`, `/unsubscribe`,
+ * `/giveaway/award`, `/partners/signup`) do not; neither do the prerendered
+ * 404 and 500 pages, which are built without a request (E5-01 item 10).
+ */
+const capturePages = new Set([
+  '/',
+  '/leaderboard',
+  '/partners',
+  '/partners/apply',
+  '/privacy',
+  '/terms',
+  '/giveaway/draw',
+  '/giveaway/rules',
+]);
+
+/** Whether `pathname` is a page that carries an invite code (E4-15). */
+export function isCapturePage(pathname: string): boolean {
+  const path = pathname === '/' ? '/' : pathname.replace(/\/+$/u, '');
+  return capturePages.has(path) || /^\/giveaway\/rules\/[^/]+$/u.test(path);
+}
+
+/**
+ * Whether the request's `ref` is a code in the registry's format (ADR-005),
+ * the only `ref` a page carries to another page (E4-15).
+ */
+export function hasCarriedRef(searchParams: URLSearchParams): boolean {
+  const ref = searchParams.get('ref');
+  return (
+    ref !== null &&
+    carriedReferralCodePattern.test(normaliseReferralCodeForLookup(ref))
+  );
+}
+
+/**
+ * The query a page's own links carry to the next page (E4-15): the request's
+ * `forwardedCaptureQuery` when its `ref` is in the registry's format, else
+ * nothing. URL-encoded, so it holds no character an attribute must escape
+ * but the `&` between its parameters.
+ */
+export function carriedLinkQuery(searchParams: URLSearchParams): string {
+  return hasCarriedRef(searchParams)
+    ? new URLSearchParams(
+        forwardedCaptureQuery(searchParams).map(([name, value]) => [
+          name,
+          value,
+        ]),
+      ).toString()
+    : '';
+}
+
+/**
+ * `href` with `query` appended, when it is a link to a page that carries an
+ * invite code (E4-15). A link within the page (`#…`), to another site, or
+ * to any other page stays as it is, and so does every link when `query` is
+ * empty. The query goes last, before the fragment, so the render cache finds
+ * it in one place.
+ */
+export function carryLink(href: string, query: string): string {
+  if (query === '' || !href.startsWith('/') || href.startsWith('//'))
+    return href;
+  const hashAt = href.indexOf('#');
+  const beforeHash = hashAt === -1 ? href : href.slice(0, hashAt);
+  const hash = hashAt === -1 ? '' : href.slice(hashAt);
+  const queryAt = beforeHash.indexOf('?');
+  const path = queryAt === -1 ? beforeHash : beforeHash.slice(0, queryAt);
+  if (!isCapturePage(path)) return href;
+  const separator =
+    queryAt === -1 ? '?' : queryAt === beforeHash.length - 1 ? '' : '&';
+  return `${beforeHash}${separator}${query}${hash}`;
+}
+
 export function submittedReferral(
   form: FormData,
   capture: ReferralCapture | null,
