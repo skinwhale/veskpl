@@ -1957,6 +1957,7 @@ test('the E4-06 migration refuses while either kind of intake is unexpired', asy
     '0094-giveaway-social-entries.sql',
     '0095-giveaway-draw-and-winner.sql',
     '0096-giveaway-activity-import.sql',
+    '0097-weekly-run-without-snapshot.sql',
   ]);
 });
 
@@ -1987,6 +1988,7 @@ test('migration refuses a standard partner and keeps the old answers and kind af
     '0094-giveaway-social-entries.sql',
     '0095-giveaway-draw-and-winner.sql',
     '0096-giveaway-activity-import.sql',
+    '0097-weekly-run-without-snapshot.sql',
   ]);
   assert.deepEqual(await read(), { ...before, partner_type: 'creator' });
 

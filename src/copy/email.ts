@@ -100,8 +100,8 @@ export const emailCopy = {
     // `giveaway.open` is on (plan E7-03 item 1).
     giveawayEntries: (entries: number) => `Your Giveaway 1 entries: ${entries}`,
     confirmedReferrals: (count: number) => `Your confirmed referrals: ${count}`,
-    // FOUNDER-INPUT P-020: no top-10 section and no other member's name or
-    // figures, until the founder decides OQ-19 (docs/open-questions.md §6).
+    // No top-10 section and no other member's name or figures (founder,
+    // 2026-12-29, E7-06).
     // E11.8-03: the heading above the founder's note, as in the partner
     // digest. The note itself is the founder's own words, from
     // src/content/weekly-notes/.
@@ -110,12 +110,13 @@ export const emailCopy = {
     noteHeading: 'A note from the founder:',
   },
   // E7-04: the launch announcement. Its one button opens site.marketplaceUrl.
-  // FOUNDER-INPUT P-022: placeholder wording until the founder writes the
-  // subject, preview text, body and button label (docs/open-questions.md §6).
+  // E7-06: the founder's wording (2026-12-29).
   launch: {
-    subject: 'Placeholder: launch e-mail subject to come',
-    preheader: 'Placeholder: launch e-mail preview text to come',
-    paragraphs: ['Placeholder: launch e-mail text to come'],
-    button: 'Placeholder: launch e-mail button to come',
+    subject: 'Velskins is open',
+    preheader: 'Sign in with the Steam account you joined with.',
+    paragraphs: [
+      'The Velskins marketplace is live. Sign in with the same Steam account you used for the waitlist.',
+    ],
+    button: 'Open Velskins',
   },
 } as const;

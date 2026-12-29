@@ -217,6 +217,7 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       '0094-giveaway-social-entries.sql',
       '0095-giveaway-draw-and-winner.sql',
       '0096-giveaway-activity-import.sql',
+      '0097-weekly-run-without-snapshot.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -506,6 +507,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0094-giveaway-social-entries.sql',
       '0095-giveaway-draw-and-winner.sql',
       '0096-giveaway-activity-import.sql',
+      '0097-weekly-run-without-snapshot.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -607,6 +609,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0094-giveaway-social-entries.sql',
         '0095-giveaway-draw-and-winner.sql',
         '0096-giveaway-activity-import.sql',
+        '0097-weekly-run-without-snapshot.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -773,7 +776,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
           100,
         );
 
-        assert.equal(appliedCount, 96);
+        assert.equal(appliedCount, 97);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -873,6 +876,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0094-giveaway-social-entries.sql',
             '0095-giveaway-draw-and-winner.sql',
             '0096-giveaway-activity-import.sql',
+            '0097-weekly-run-without-snapshot.sql',
           ],
         );
       } finally {

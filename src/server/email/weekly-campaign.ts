@@ -2,13 +2,11 @@ import {
   createWeeklyCampaignRepository,
   maxWeeklyQueueBatch,
 } from '../db/weekly-campaign.ts';
-import { withLeaderboardPublicationLock } from '../db/leaderboard-snapshot.ts';
 import type { DatabaseConnection, DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { createVerificationService } from '../verification/service.ts';
 import type { FlagService } from '../flags/types.ts';
 import type { AlertTransport } from '../verification-rate/p1-webhook.ts';
-import type { SharedLeaderboardSnapshot } from '../leaderboard/persisted.ts';
 
 import type { QueueEmailInput } from './service.ts';
 import type { WeeklyNoteService } from './weekly-note.ts';
@@ -63,18 +61,10 @@ export function weeklyWindow(now: Date, schedule: WeeklySendSchedule) {
 export interface WeeklyCampaignDependencies {
   readonly database: DatabasePool;
   readonly flags: Pick<FlagService, 'isEnabled'>;
-  readonly snapshot: {
-    latest(
-      connection: DatabaseConnection,
-    ): Promise<SharedLeaderboardSnapshot | null>;
-    served(
-      connection: DatabaseConnection,
-    ): Promise<SharedLeaderboardSnapshot | null>;
-  };
   readonly email: {
     queue(
       input: QueueEmailInput,
-      connection?: import('../db/pool.ts').DatabaseConnection,
+      connection?: DatabaseConnection,
     ): Promise<boolean>;
   };
   readonly alerts: AlertTransport;
@@ -110,21 +100,17 @@ export function createWeeklyCampaignJob(
     now: Date,
     currentWeek: string,
   ): Promise<void> {
+    // E7-06 (D-267 item 3): with no run recorded yet, no earlier window
+    // counts as missed; the first run starts the record.
     const firstRun = await repository.firstRunWeek();
-    const firstSnapshot =
-      firstRun === null ? await repository.firstSnapshot() : null;
+    if (firstRun === null) return;
     for (let weeksAgo = 1; weeksAgo <= maxMissedWeeksPerRun; weeksAgo += 1) {
       const past = weeklyWindow(
         new Date(now.getTime() - weeksAgo * 7 * dayMs),
         dependencies.schedule,
       );
       if (past.isoWeek >= currentWeek || now < past.endsAt) continue;
-      if (firstRun !== null && past.isoWeek < firstRun.iso_week) break;
-      if (
-        firstRun === null &&
-        (firstSnapshot === null || firstSnapshot.as_of >= past.endsAt)
-      )
-        break;
+      if (past.isoWeek < firstRun.iso_week) break;
       const run = await repository.run(past.isoWeek);
       if (
         run?.state === 'completed' &&
@@ -168,22 +154,12 @@ export function createWeeklyCampaignJob(
       if (run === null) {
         const noteHash =
           (await dependencies.note?.atRunStart(window.isoWeek)) ?? null;
-        await withLeaderboardPublicationLock(database, async (connection) => {
-          const snapshot =
-            (await dependencies.snapshot.served(connection)) ??
-            (await dependencies.snapshot.latest(connection));
-          if (snapshot === null) throw new Error('weekly_snapshot_unavailable');
-          await createWeeklyCampaignRepository(connection).start(
-            window.isoWeek,
-            snapshot.id,
-            now,
-            noteHash,
-          );
-        });
+        // E7-06: the run reads and stores no leaderboard snapshot and takes
+        // no leaderboard lock.
+        await repository.start(window.isoWeek, now, noteHash);
         run = await repository.run(window.isoWeek);
       }
-      if (run?.snapshot_id === null || run === null)
-        throw new Error('weekly_snapshot_unavailable');
+      if (run === null) throw new Error('weekly_run_unavailable');
       let queued = 0;
       for (let batch = 0; batch < maxWeeklyBatchesPerRun; batch += 1) {
         if (clock() >= window.endsAt) break;
@@ -220,7 +196,6 @@ export function createWeeklyCampaignJob(
                   businessKey: key,
                   provider: 'brevo',
                   payload: {
-                    snapshot_id: run.snapshot_id!,
                     status_token_id: status.id,
                     // E11.8-03: the run's week, only when it recorded a note.
                     ...(run.note_hash === null

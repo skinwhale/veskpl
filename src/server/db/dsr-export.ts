@@ -63,7 +63,6 @@ export const subjectExportTables = {
     'id IN (SELECT batch_id FROM top_twenty_review WHERE subscriber_id=$1::uuid)',
   leaderboard_snapshot: `id IN (${snapshotIds})`,
   leaderboard_served_snapshot: `snapshot_id IN (${snapshotIds})`,
-  weekly_campaign_run: `snapshot_id IN (${snapshotIds})`,
   suppression:
     'email_normalised=(SELECT email_normalised FROM subscriber WHERE id=$1::uuid AND verified_at IS NOT NULL)',
   brevo_contact_sync: 'subscriber_id=$1',

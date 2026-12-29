@@ -49,15 +49,12 @@ const payloads: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   partner_first_signup: { status_token_id: 'status-id' },
   partner_invite: { status_token_id: 'status-id' },
   partner_digest: { period: '2026-10', status_token_id: 'status-id' },
-  weekly_campaign_update: {
-    snapshot_id: 'snapshot-id',
-    status_token_id: 'status-id',
-  },
+  weekly_campaign_update: { status_token_id: 'status-id' },
   launch_announcement: { status_token_id: 'status-id' },
 };
 
 // E7-04 (item 6): the configured marketplace address, or a reserved test
-// address while site.marketplaceUrl is empty (P-022), read when called.
+// address while site.marketplaceUrl is empty (PL-OQ-15), read when called.
 export function previewMarketplaceUrl(): string {
   return (
     getCampaignSettings().site.marketplaceUrl ??
@@ -116,7 +113,7 @@ export function emailPreviewRenderers(
     }),
     ['partner_invite', partnerInviteRenderer(origin, broadcastDomain)],
     // E7-04: the configured marketplace address, or a reserved test address
-    // while site.marketplaceUrl is empty (P-022).
+    // while site.marketplaceUrl is empty (PL-OQ-15).
     [
       'launch_announcement',
       createLaunchAnnouncementTemplate({

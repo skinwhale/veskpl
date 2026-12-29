@@ -227,18 +227,10 @@ test("E7-03 the update carries only the member's own figures and a plain /me", a
   assert.ok(message.text.includes('Your confirmed referrals: 1'));
   assert.ok(message.text.includes('https://velskins.com/me\n'));
   assert.ok(message.html?.includes('href="https://velskins.com/me"'));
-  // The removed top-10 copy keys stay removed (P-020).
+  // The removed top-10 copy keys stay removed (E7-06).
   for (const key of ['leaderboardHeading', 'snapshotAsOf', 'empty', 'entry'])
     assert.ok(!(key in emailCopy.weekly), key);
-  // The job's snapshot reference stays required in the payload.
-  await assert.rejects(
-    renderWeekly({
-      launch: noLaunchAt,
-      now: '2026-10-06T09:00:00Z',
-      payload: { status_token_id: 'status-token-id' },
-    }),
-    /weekly_reference_missing/u,
-  );
+  // The status token reference stays required in the payload.
   await assert.rejects(
     renderWeekly({
       launch: noLaunchAt,
@@ -268,7 +260,7 @@ test('E8-07 computes ISO UTC windows at the configured boundary', () => {
   );
 });
 
-test('E8-07 serializes weekly selection with a delayed site cache publication', async () => {
+test('E7-06 the weekly run completes while a site cache publication is held', async () => {
   const name = `velskins_e807_overlap_${randomUUID().replaceAll('-', '')}`;
   const admin = createPool(adminUrl);
   await admin.execute({ text: `CREATE DATABASE "${name}"` });
@@ -327,7 +319,6 @@ test('E8-07 serializes weekly selection with a delayed site cache publication', 
     const job = createWeeklyCampaignJob({
       database: app,
       flags: { isEnabled: async () => true },
-      snapshot: store,
       email: {
         async queue() {
           assert.fail('there is no audience');
@@ -342,31 +333,27 @@ test('E8-07 serializes weekly selection with a delayed site cache publication', 
       tokenSecret: secret,
       schedule,
     });
-    const selection = job.run();
     try {
+      // The run takes no leaderboard lock, so it completes while the
+      // publication is still held.
       const outcome = await Promise.race([
-        selection.then(() => 'selected'),
+        job.run().then(({ state }) => state),
         new Promise<'waiting'>((resolve) =>
-          setTimeout(() => resolve('waiting'), 100),
+          setTimeout(() => resolve('waiting'), 5_000),
         ),
       ]);
       assert.equal(
         outcome,
-        'waiting',
-        'selection must wait for cache publication',
+        'completed',
+        'the weekly run must not wait for the cache publication',
       );
+      assert.equal(cache.read()?.id, first.id);
     } finally {
       allowPublication();
     }
     await refresh;
-    assert.equal((await selection).state, 'completed');
     assert.equal(cache.read()?.id, second.id);
     assert.equal((await store.served())?.id, second.id);
-    const run = await owner.readOne<{ snapshot_id: string }>({
-      text: 'SELECT snapshot_id FROM weekly_campaign_run WHERE iso_week = $1',
-      values: ['2026-W41'],
-    });
-    assert.equal(run?.snapshot_id, cache.read()?.id);
   } finally {
     await app?.close();
     await owner.close();
@@ -375,7 +362,7 @@ test('E8-07 serializes weekly selection with a delayed site cache publication', 
   }
 });
 
-test('E8-07 keeps the site and weekly selection on the served snapshot after commit fails', async () => {
+test('E7-06 the site stays on the served snapshot after the commit fails, and the weekly run still completes', async () => {
   const name = `velskins_e807_commit_${randomUUID().replaceAll('-', '')}`;
   const admin = createPool(adminUrl);
   await admin.execute({ text: `CREATE DATABASE "${name}"` });
@@ -437,7 +424,7 @@ test('E8-07 keeps the site and weekly selection on the served snapshot after com
     );
     await cache.refresh();
     now = new Date('2026-10-06T08:59:59Z');
-    const second = await store.refresh();
+    await store.refresh();
     failCommit = true;
     await assert.rejects(cache.refresh(), /injected commit failure/u);
     assert.equal(cache.read()?.id, first.id);
@@ -447,7 +434,6 @@ test('E8-07 keeps the site and weekly selection on the served snapshot after com
     const job = createWeeklyCampaignJob({
       database: app,
       flags: { isEnabled: async () => true },
-      snapshot: store,
       email: {
         async queue() {
           assert.fail('there is no audience');
@@ -463,12 +449,6 @@ test('E8-07 keeps the site and weekly selection on the served snapshot after com
       schedule,
     });
     assert.equal((await job.run()).state, 'completed');
-    const run = await owner.readOne<{ snapshot_id: string }>({
-      text: 'SELECT snapshot_id FROM weekly_campaign_run WHERE iso_week = $1',
-      values: ['2026-W41'],
-    });
-    assert.equal(run?.snapshot_id, first.id);
-    assert.notEqual(run?.snapshot_id, second.id);
   } finally {
     await app?.close();
     await owner.close();
@@ -675,7 +655,6 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
     const jobDependencies: WeeklyCampaignDependencies = {
       database: app,
       flags: { isEnabled: async () => enabled },
-      snapshot: store,
       email: {
         queue: async (input, connection) => {
           calls += 1;
@@ -724,7 +703,7 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
     const queued = await owner.list<{
       subscriber_id: string;
       business_key: string;
-      payload: { snapshot_id: string };
+      payload: Record<string, unknown>;
       expires_at: Date;
     }>(
       {
@@ -744,27 +723,13 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
           row.expires_at.toISOString() === '2026-10-07T09:00:00.000Z',
       ),
     );
-    assert.equal(
-      queued[0]?.payload.snapshot_id,
-      cache.read()?.id,
-      'the queued ID must match the lagging site cache, not the newest row',
-    );
     failLoad = false;
     await cache.refresh();
     failLoad = true;
-    assert.equal(cache.read()?.id, queued[0]?.payload.snapshot_id);
-    await assert.rejects(
-      app.execute({
-        text: 'UPDATE weekly_campaign_run SET snapshot_id = $2 WHERE iso_week = $1',
-        values: ['2026-W41', randomUUID()],
-      }),
-    );
-    await assert.rejects(
-      owner.execute({
-        text: `INSERT INTO weekly_campaign_run (iso_week, state, recorded_at)
-        VALUES ('2026-W40', 'started', $1)`,
-        values: [now],
-      }),
+    // E7-06: the queued payload carries no snapshot reference.
+    assert.ok(
+      queued.every((row) => !('snapshot_id' in row.payload)),
+      'the queued payload carries no snapshot_id',
     );
     now = new Date('2026-10-07T09:00:00Z');
     assert.equal((await job.run()).state, 'skipped');
@@ -935,6 +900,171 @@ test('E8-07 shares one persisted snapshot and queues only the eligible weekly au
       )?.count,
       '0',
     );
+  } finally {
+    await app?.close();
+    await owner.close();
+    await admin.execute({ text: `DROP DATABASE "${name}" WITH (FORCE)` });
+    await admin.close();
+  }
+});
+
+test('E7-06 with no run recorded and an empty leaderboard, a weekly run queues the audience, completes and raises no missed-window alert', async () => {
+  const name = `velskins_e706_${randomUUID().replaceAll('-', '')}`;
+  const admin = createPool(adminUrl);
+  await admin.execute({ text: `CREATE DATABASE "${name}"` });
+  const ownerUrl = new URL(adminUrl);
+  ownerUrl.pathname = `/${name}`;
+  const appUrl = new URL(ownerUrl);
+  appUrl.username = 'velskins_app';
+  appUrl.password = appPassword;
+  const owner = createPool(ownerUrl.toString());
+  let app: ReturnType<typeof createPool> | undefined;
+  try {
+    await runMigrations(owner, {
+      applicationRolePassword: appPassword,
+      release: 'e7-06-test',
+    });
+    app = createPool(appUrl.toString());
+    const joined = new Date('2026-09-01T00:00:00Z');
+    const optedIn = { marketingOptInVersion: 'v1' };
+    const first = await submitMemberEmail(app, joined, optedIn);
+    const second = await submitMemberEmail(app, joined, optedIn);
+    const noConsent = await submitMemberEmail(app, joined);
+    for (const member of [first, second, noConsent])
+      await verifyFixtureMember(app, joined, member.token);
+    await owner.execute({
+      text: "DELETE FROM email_send WHERE template = 'verification_test'",
+    });
+    const count = async (table: string) =>
+      (
+        await owner.readOne<{ count: string }>({
+          text: `SELECT COUNT(*)::text AS count FROM ${table}`,
+        })
+      )?.count;
+    assert.equal(await count('leaderboard_snapshot'), '0');
+    assert.equal(await count('leaderboard_served_snapshot'), '0');
+    assert.equal(await count('weekly_campaign_run'), '0');
+
+    // Five windows (2026-W41 to 2026-W44 and this one) have opened since
+    // the members joined; none of the earlier ones counts as missed.
+    let now = new Date('2026-11-03T09:00:00Z');
+    const clock = () => now;
+    const queue = createEmailService(app, {
+      clock,
+      tokenSecret: secret,
+      baseUrl: 'https://velskins.com',
+      providers: new Map(),
+      renderers: new Map(),
+      isBroadcastEnabled: async () => false,
+      operatorTask: async () => undefined,
+    });
+    const alerts: { severity: string; event: string; detail: unknown }[] = [];
+    const job = createWeeklyCampaignJob({
+      database: app,
+      flags: { isEnabled: async () => true },
+      email: { queue: (input, connection) => queue.queue(input, connection) },
+      alerts: {
+        send: async ({ severity, event, detail }) => {
+          alerts.push({ severity, event, detail });
+        },
+      },
+      clock,
+      tokenSecret: secret,
+      schedule,
+    });
+    assert.deepEqual(await job.run(), { queued: 2, state: 'completed' });
+    assert.deepEqual(alerts, []);
+    const runs = await owner.list<{ iso_week: string; state: string }>(
+      {
+        text: 'SELECT iso_week, state FROM weekly_campaign_run ORDER BY iso_week',
+      },
+      20,
+    );
+    assert.deepEqual(
+      runs.map((run) => ({ ...run })),
+      [{ iso_week: '2026-W45', state: 'completed' }],
+    );
+    const queued = await owner.list<{
+      subscriber_id: string;
+      business_key: string;
+      payload: Record<string, unknown>;
+    }>(
+      {
+        text: `SELECT subscriber_id, business_key, payload FROM email_send
+          WHERE template = 'weekly_campaign_update' ORDER BY subscriber_id`,
+      },
+      10,
+    );
+    assert.deepEqual(
+      queued.map((row) => row.subscriber_id).sort(),
+      [first.id, second.id].sort(),
+    );
+    for (const row of queued) {
+      assert.equal(row.business_key, `weekly:2026-W45:${row.subscriber_id}`);
+      assert.deepEqual(Object.keys(row.payload), ['status_token_id']);
+    }
+
+    // The queued update sends with no leaderboard behind it.
+    const delivered: string[] = [];
+    const sending = createEmailService(app, {
+      clock,
+      tokenSecret: secret,
+      baseUrl: 'https://velskins.com',
+      providers: new Map([
+        [
+          'brevo',
+          {
+            id: 'brevo',
+            sendingDomain: broadcastDomain,
+            capabilities: {
+              broadcast: true,
+              contactSync: true,
+              dailyFreeCap: 300,
+            },
+            async send({ message }) {
+              delivered.push(message.to);
+              return { providerMessageId: randomUUID() };
+            },
+          },
+        ],
+      ]),
+      renderers: new Map([
+        [
+          'weekly_campaign_update',
+          createWeeklyTemplate({
+            baseUrl: 'https://velskins.com',
+            sendingDomain: broadcastDomain,
+            data: fakeData({ confirmedReferrals: 0, giveawayEntries: 1 }),
+            clock,
+            launch: () => noLaunchAt,
+          }),
+        ],
+      ]),
+      isBroadcastEnabled: async () => true,
+      operatorTask: async () => undefined,
+    });
+    assert.equal((await sending.dispatch(10)).sent, 2);
+    assert.deepEqual(
+      delivered.sort(),
+      [`${first.id}@example.test`, `${second.id}@example.test`].sort(),
+    );
+
+    // Once the record has started, a later missed window raises its P2.
+    now = new Date('2026-11-17T09:30:00Z');
+    assert.deepEqual(await job.run(), { queued: 2, state: 'completed' });
+    assert.deepEqual(alerts, [
+      {
+        severity: 'P2',
+        event: 'weekly_campaign_window_missed',
+        detail: { iso_week: '2026-W46' },
+      },
+    ]);
+    const missed = await owner.readOne<{ state: string }>({
+      text: 'SELECT state FROM weekly_campaign_run WHERE iso_week = $1',
+      values: ['2026-W46'],
+    });
+    assert.equal(missed?.state, 'skipped');
+    assert.equal(await count('leaderboard_snapshot'), '0');
   } finally {
     await app?.close();
     await owner.close();

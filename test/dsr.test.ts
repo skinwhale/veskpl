@@ -1341,8 +1341,8 @@ test('export covers each modelled subject table and never includes the other ref
     values: [snapshotId],
   });
   await f.owner.execute({
-    text: "INSERT INTO weekly_campaign_run(iso_week,state,snapshot_id,recorded_at) VALUES('2026-W40','completed',$1,$2)",
-    values: [snapshotId, new Date('2026-10-02')],
+    text: "INSERT INTO weekly_campaign_run(iso_week,state,recorded_at) VALUES('2026-W40','completed',$1)",
+    values: [new Date('2026-10-02')],
   });
   await f.owner.execute({
     text: `INSERT INTO fraud_flag(id,subscriber_id,kind,detail,state)
@@ -1396,7 +1396,7 @@ test('export covers each modelled subject table and never includes the other ref
   assert.ok(
     exportedRows.some((row) => row.table === 'leaderboard_served_snapshot'),
   );
-  assert.ok(exportedRows.some((row) => row.table === 'weekly_campaign_run'));
+  assert.ok(!exportedRows.some((row) => row.table === 'weekly_campaign_run'));
   for (const row of exportedRows) {
     const columns = await f.owner.list<{ column_name: string }>(
       {

@@ -25,7 +25,6 @@
 `top_twenty_review_batch`
 `leaderboard_snapshot`
 `leaderboard_served_snapshot`
-`weekly_campaign_run`
 `suppression`
 `brevo_contact_sync`
 `dsr_erasure`
