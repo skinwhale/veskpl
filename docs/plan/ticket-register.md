@@ -86,7 +86,7 @@
 | 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | done | auto |
 | 65 | E2-09 | The news-consent sentence and the last Valstara leftovers in copy and fixtures | Epic E2 — Remove what Velskins does not use | done | auto |
 | 66 | E4-16 | Put the founder's small settings answers in place | Epic E4 — Content and flows | done | auto |
-| 67 | E5-18 | A switch that hides the bank payout figures until the fee is confirmed | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 67 | E5-18 | A switch that hides the bank payout figures until the fee is confirmed | Epic E5 — Front-end redesign, page by page | done | auto |
 | 68 | E4-15 | An invite code survives moving between pages | Epic E4 — Content and flows | todo | auto |
 | 69 | E5-17 | Company details in the footer, the site metadata and every e-mail | Epic E5 — Front-end redesign, page by page | todo | auto |
 | 70 | E7-06 | The launch e-mail text, and a weekly e-mail that needs no leaderboard | Epic E7 — E-mails | todo | auto |

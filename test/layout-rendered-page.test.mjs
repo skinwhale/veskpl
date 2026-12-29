@@ -41,12 +41,12 @@ const permanentFooterUrls = ['/terms', '/privacy'];
 // hidden by default, so no link names it (test/giveaway-hidden.test.mjs).
 // A section anchor leads back to the landing page from every other page.
 // Contact shows only while it is set.
+// E5-18 item 2 (named rewrite D-265): these servers run on the registry
+// defaults, where payout.figures is off, so no Fees link shows;
+// test/layout-shell.test.mjs proves the on state.
 function footerColumns(prefix, contact = false) {
   return [
-    [
-      ['/partners', 'Partner program'],
-      [`${prefix}#comparison`, 'Fees'],
-    ],
+    [['/partners', 'Partner program']],
     [
       [`${prefix}#faq`, 'FAQ'],
       ...(contact ? [[`mailto:${contactEmail}`, 'Contact']] : []),
@@ -71,7 +71,8 @@ const sectionLinks = [
   ['#how-joining', 'How it works'],
   ['#referrals', 'Referrals'],
   ['/partners', 'Partners'],
-  ['#comparison', 'Fees'],
+  // E5-18 item 2 (named rewrite D-265): no Fees link while payout.figures
+  // is off, as it is on these servers.
   ['#faq', 'FAQ'],
 ];
 const sectionHref = (href, prefix) =>
@@ -290,7 +291,12 @@ test('the landing page ships only the JoinBlock and Comparison islands', async (
   const { body } = await renderLanding({
     root: emptyContactRoot,
     signedIn: true,
-    flags: [{ key: 'signup.enabled', enabled: true }],
+    // E5-18 named rewrite (D-265): the Comparison island renders only while
+    // payout.figures is on.
+    flags: [
+      { key: 'signup.enabled', enabled: true },
+      { key: 'payout.figures', enabled: true },
+    ],
   });
   const hostOrigin = `http://127.0.0.1:${app.port}`;
   const context = await browser.newContext();
@@ -1507,13 +1513,13 @@ test('footer links take the coral-lift focus outline and the on-midnight text', 
       outlineColor: 'var(--crimson-rose-400)',
     });
     // Shift+Tab from the top walks the footer's columns backwards (design
-    // spec §4.14 and E5-06 item 8), with Contact after FAQ.
+    // spec §4.14 and E5-06 item 8), with Contact after FAQ. E5-18 item 2
+    // (named rewrite D-265): no Fees link while payout.figures is off.
     for (const name of [
       'Privacy',
       'Terms',
       'Contact',
       'FAQ',
-      'Fees',
       'Partner program',
     ]) {
       const link = page

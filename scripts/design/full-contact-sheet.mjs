@@ -139,6 +139,8 @@ export const flagAnalysis = Object.freeze({
     "not a landing variant: the Steam callback reads it (the joining gate and the sign-in refresh), the header and /me show the persona and avatar, /me the re-check, /images/avatar serves the avatar; the join block's limited and no-profile states are captured with it on (E4-03)",
   'giveaway.social_entries':
     'not read by the landing; /me shows the X and Discord entry actions and their dialogs, POST /api/me/giveaway and the Discord bot (/api/discord/interactions) issue nothing while it is off (E4-08)',
+  'payout.figures':
+    'on in every capture, so that the hero’s What you keep card and the comparison are captured; off, the hero renders without the card, the comparison section is not rendered and the menu and footer show no Fees link (E5-18)',
 });
 
 const on = (value) => (value ? 'on' : 'off');
@@ -1585,6 +1587,7 @@ function flagController(database) {
     const desired = {
       ...campaignFlagRegistry,
       'giveaway.visible': true,
+      'payout.figures': true,
       ...overrides,
     };
     const changed = Object.keys(desired).filter(

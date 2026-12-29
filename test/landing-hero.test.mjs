@@ -127,6 +127,8 @@ async function heroRenderer(
             state: 'signed-out',
             steamSignIn: true,
             referralField: null,
+            // E5-18: the existing cases render with payout.figures on.
+            payoutFigures: true,
             comparison,
             ...props,
           },
@@ -393,6 +395,8 @@ test('with hero.imagePath empty no image is requested, and with it set the rende
 const referralOn = [
   { key: 'signup.enabled', enabled: true },
   { key: 'referral.enabled', enabled: true },
+  // E5-18: the existing cases render with the payout figures on.
+  { key: 'payout.figures', enabled: true },
 ];
 
 function referralFields(html) {
@@ -495,4 +499,68 @@ test('the rendered landing uses the configured comparison default price', async 
     keepRows(parseDocument(hero)),
     expectedRows(await engine.atPrice(31415n)),
   );
+});
+
+// E5-18: with payout.figures off no figure that lands in the bank shows.
+
+// Every amount or share that lands in the bank at the default price and at
+// each preset, as the receipt and the comparison format them.
+async function bankFigures(engine) {
+  const euro = (minor) =>
+    `€${(minor / 100n).toLocaleString('en')}.${String(minor % 100n).padStart(2, '0')}`;
+  const results = [await engine.atPrice(), ...(await engine.presets())];
+  return [
+    ...new Set(
+      results.flatMap(({ velskins }) => [
+        euro(velskins.netMinor),
+        euro(velskins.landedMinor),
+        `${Number((velskins.landedMinor * 10000n) / velskins.listPriceMinor) / 100}%`,
+      ]),
+    ),
+  ];
+}
+
+test('E5-18: payout.figures off, the hero renders without the card and its panel, and the text column stays', async (t) => {
+  const { render } = await heroRenderer(t);
+  const on = await render();
+  const off = await render({ payoutFigures: false });
+  assert.equal(all(on, byClass('landing-hero__panel')).length, 1);
+  assert.equal(all(off, byClass('landing-hero__panel')).length, 0);
+  assert.equal(all(off, byClass('keep-card')).length, 0);
+  assert.deepEqual(keepRows(off), []);
+  // The text column is the grid's one child, with the same content.
+  const grid = one(off, byClass('landing-hero__grid'));
+  assert.deepEqual(
+    grid.children
+      .filter((node) => node.type === 'tag')
+      .map((node) => node.attribs.class.split(/\s+/u)[0]),
+    ['landing-hero__copy'],
+  );
+  assert.equal(
+    DomUtils.getOuterHTML(one(off, byClass('landing-hero__copy'))),
+    DomUtils.getOuterHTML(one(on, byClass('landing-hero__copy'))),
+  );
+  const html = DomUtils.getOuterHTML(off);
+  for (const figure of await bankFigures(getComparisonEngine()))
+    assert.ok(!html.includes(figure), `no bank figure ${figure}`);
+  // The fee targets may still show as targets (the ticket's Scope out).
+  assert.match(text(one(off, byClass('landing-hero__subline'))), /1\.8%/u);
+});
+
+test('E5-18: with the registered defaults the rendered landing shows no payout amount, no card and no #comparison link', async () => {
+  await ensureAppBuild();
+  const { body } = await renderLanding({
+    flags: [
+      { key: 'signup.enabled', enabled: true },
+      { key: 'referral.enabled', enabled: true },
+      // comparison.enabled keeps its meaning and does not bring them back.
+      { key: 'comparison.enabled', enabled: true },
+    ],
+  });
+  assert.doesNotMatch(body, /\bkeep-card\b|landing-hero__panel|data-keep-row/u);
+  assert.doesNotMatch(body, /id="comparison"/u);
+  assert.doesNotMatch(body, /href="\/?#comparison"/u);
+  for (const figure of await bankFigures(getComparisonEngine()))
+    assert.ok(!body.includes(figure), `no bank figure ${figure}`);
+  assert.ok(body.includes('class="landing-hero__copy"'));
 });

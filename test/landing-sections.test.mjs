@@ -54,9 +54,40 @@ const renderInTurn = (options) => {
 };
 
 let page;
+// E5-18: the shared page renders with the payout figures on; the registered
+// default (off) is rendered for its own cases.
+const payoutOn = { key: 'payout.figures', enabled: true };
+let payoutOffPage;
 
 before(async () => {
-  page = (await renderInTurn()).body;
+  page = (await renderInTurn({ flags: [payoutOn] })).body;
+  payoutOffPage = (await renderInTurn()).body;
+});
+
+// --- E5-18 The payout figures switch (P-009) -------------------------------
+
+const sectionIds = (body) =>
+  [...body.matchAll(/<section\b[^>]*\bid="([^"]+)"/gu)].map(([, id]) => id);
+
+test('E5-18: payout.figures on, the comparison section renders after the traders section and the Fees links point at it', () => {
+  assert.match(page, /<section\b[^>]*\bid="comparison"/u);
+  assert.match(page, /\bkeep-card\b/u);
+  const ids = sectionIds(page);
+  assert.ok(ids.indexOf('comparison') > ids.indexOf('traders'));
+  assert.ok((page.match(/href="#comparison"/gu) ?? []).length >= 3);
+});
+
+test('E5-18: payout.figures off (the default), no comparison section, no #comparison link and no What you keep card', () => {
+  assert.doesNotMatch(payoutOffPage, /\bid="comparison"/u);
+  assert.doesNotMatch(payoutOffPage, /href="\/?#comparison"/u);
+  assert.doesNotMatch(payoutOffPage, /\bkeep-card\b|data-keep-row/u);
+  assert.ok(!decode(payoutOffPage).includes(landingCopy.comparison.landed));
+  assert.ok(!decode(payoutOffPage).includes(landingCopy.keepCard.landed));
+  // Every other section stays, in the same order.
+  assert.deepEqual(
+    sectionIds(payoutOffPage),
+    sectionIds(page).filter((id) => id !== 'comparison'),
+  );
 });
 
 // --- E5-03 Trust strip (design spec §4.3, PL-OQ-12 a) ---------------------
