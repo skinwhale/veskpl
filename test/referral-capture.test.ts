@@ -21,7 +21,7 @@ test('a server-captured referral and UTM envelope verifies until its 24-hour exp
   const service = createReferralCaptureService(secret, { clock: () => now });
   const capture = service.capture(
     new URL(
-      'https://valstara.test/?ref=ABCDEF123456&utm_source=launch&utm_campaign=autumn',
+      'https://velskins.com/?ref=ABCDEF123456&utm_source=launch&utm_campaign=autumn',
     ),
   );
   const signed = service.signRef(capture);
