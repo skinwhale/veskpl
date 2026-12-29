@@ -689,7 +689,7 @@ test('both e-mail forms display an unticked v4 opt-in with the registered wordin
       0,
     );
     const box = form.getByRole('checkbox', {
-      name: 'Placeholder: marketing e-mail consent wording to come.',
+      name: 'Yes, email me weekly updates and product news from Velskins. Unsubscribe anytime.',
       exact: true,
     });
     assert.equal(await box.count(), 1);

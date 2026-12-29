@@ -25,6 +25,7 @@ import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { marketingOptInCopy } from '../src/copy/marketing.ts';
 import { createPartnerSeedRepository } from '../src/server/db/partner-seed.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createSubscriberRepository } from '../src/server/db/subscriber.ts';
@@ -195,7 +196,7 @@ export async function seedPartnerProgramme(
     const outcome = await signup({
       steamId64,
       email,
-      marketingOptInVersion: marketing ? 'v1' : null,
+      marketingOptInVersion: marketing ? marketingOptInCopy.version : null,
       signupIpPrefixHash: null,
       // The service hands the token to this callback; the queued mail keeps
       // only its id.

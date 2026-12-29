@@ -177,6 +177,7 @@
     "src/copy/layout.ts",
     "src/copy/leaderboard.ts",
     "src/copy/legal.ts",
+    "src/copy/marketing.ts",
     "src/copy/member-status.ts",
     "src/copy/partner-dashboard.ts",
     "src/copy/partners.ts",

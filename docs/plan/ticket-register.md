@@ -84,7 +84,7 @@
 | 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | done | auto |
 | 63 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | done | auto |
 | 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | done | auto |
-| 65 | E2-09 | The news-consent sentence and the last Valstara leftovers in copy and fixtures | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 65 | E2-09 | The news-consent sentence and the last Valstara leftovers in copy and fixtures | Epic E2 — Remove what Velskins does not use | done | auto |
 | 66 | E4-16 | Put the founder's small settings answers in place | Epic E4 — Content and flows | done | auto |
 | 67 | E5-18 | A switch that hides the bank payout figures until the fee is confirmed | Epic E5 — Front-end redesign, page by page | done | auto |
 | 68 | E4-15 | An invite code survives moving between pages | Epic E4 — Content and flows | done | auto |

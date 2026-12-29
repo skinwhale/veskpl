@@ -1,4 +1,3 @@
-// removed by E5-16
 
 ## `subscriber`
 

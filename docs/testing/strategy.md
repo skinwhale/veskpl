@@ -108,17 +108,16 @@ E2-03 retired the storefront access-window and referral coupon-ladder checks wit
 E2-07 retired the translation checks, reviewed translation fixtures and English source-header records (CI-121).
 E3-04 retired the English never-use fixture in favour of reconciling the policy against the live copy rules (CI-215).
 E4-09 retired the copied giveaway rules, cutover-version and prize-limit fixtures with the Valstara revisions they copied (CI-046, D-255 item 30).
+E2-09 removed `test/fixtures/legacy/`: it deleted `signup-error-codes.txt`, which nothing read, and moved the three live inventories to `test/fixtures/`.
 
-The test inputs below record copied behaviour from `7b80e2a`. The named owner removes each fixture when it changes or removes that behaviour. E10-05 requires the fixture directory to be empty or absent.
-
-Four fixtures outlived the tickets they name: `interface-icons.txt` (E3-05), `signup-error-codes.txt` and `subject-export-inventory.txt` (E4-02) and `privacy-model-inventory.txt` (E5-16) are still on `main` after those tickets were done, and no open ticket removes them. `signup-error-codes.txt` is read by nothing. The founder assigns their removal before E10-05 starts (the E10-05 entry of [`../plan/development-plan.md`](../plan/development-plan.md)).
+The test inputs below replaced copied behaviour from `7b80e2a`. E10-05 requires `test/fixtures/legacy/` to be empty or absent; E2-09 removed it. The three inventories that tests still read, `interface-icons.txt`, `subject-export-inventory.txt` and `privacy-model-inventory.txt`, are live fixtures in `test/fixtures/`: the ticket that changes the icons, the subject export or the personal-data model updates its inventory, and the test fails while a table or field is missing from it.
 
 | Previous input | Test or script | Replacement and owner |
 |---|---|---|
 | `docs/prerequisites/p8-provider-list.md` | `e11-04-claims-audit.test.mjs` | `provider-showcase-confirmations.txt`, E2-01 (CI-115 to CI-117) |
 | `docs/brand/identity-guidelines.md` palette and type names | `tokens.test.mjs` | `palette.txt`, E3-01 (E1-02 item 1), and `docs/brand/tokens.md`, E3-02 (CI-131, retired `brand-typography.txt`) |
 | `docs/design/final-ui/project/icons.svg` | `interface-primitives.test.mjs` | `interface-icons.txt`, E3-05 (CI-133, live icon registry) |
-| `docs/api/README.md` signup error codes | `signup.test.ts` | Live closed-code table for E4-02's session-authenticated e-mail step |
+| `docs/api/README.md` signup error codes | `signup.test.ts` | Live closed-code table for E4-02's session-authenticated e-mail step; E2-09 deleted the unread `signup-error-codes.txt` |
 | `docs/data/model.md` DSR export inventory | `dsr.test.ts` | `subject-export-inventory.txt` |
 | `docs/data/model.md` subscriber fields and privacy inventory | `legal-pages.test.mjs` | `privacy-model-inventory.txt`, E5-16 (CI-112, removal of the copied privacy text) |
 | `docs/data/model.md` admin CSV payload | `admin-export.test.ts` | [`docs/api/README.md`](../api/README.md#admin-csv), E8-01 (CI-096) |
@@ -127,7 +126,7 @@ Four fixtures outlived the tickets they name: `interface-icons.txt` (E3-05), `si
 | `docs/features/README.md` copied flag defaults | `flags.test.ts` | Named test rewrite. `flags.test.ts` reads [`docs/features/README.md`](../features/README.md) directly, since E4-08 deleted the transitional code registry once the code matched the target (E1-02 item 6). |
 | `docs/architecture/adr/030-founder-legal-review-risk-acceptance.md` | `security-gates.mjs`, `privacy-allowlist.json`, `security-gates.test.mjs` | [Founder-approved Turnstile disclosure](../legal/compliance.md#cloudflare-turnstile-processor-disclosure), E1-01 item 8 as amended. |
 
-Replacement fixture paths in this table are relative to `test/fixtures/legacy/`.
+Replacement fixture paths in this table are relative to `test/fixtures/`.
 
 The inventory found these additional references in tests and scripts:
 

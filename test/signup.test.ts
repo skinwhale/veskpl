@@ -144,13 +144,12 @@ test('a form left open across a marketing copy version change keeps its shown ve
     string,
     string
   >;
-  // v2 is the copied 16+ wording no form accepts (E2-05), so the next
-  // wording is simulated under an unused version.
+  // The next wording is simulated under an unused version.
   const adultVersions = marketingOptInAcceptedVersions as unknown as string[];
   const originalVersion = copy.version;
   const originalWording = copy.wording;
   try {
-    // A cached form still submits v1 after a deployment starts rendering v9.
+    // A cached form still submits v4 after a deployment starts rendering v9.
     wordingByVersion.v9 = 'New marketing opt-in wording.';
     adultVersions.push('v9');
     copy.version = 'v9';
@@ -179,6 +178,22 @@ test('a form left open across a marketing copy version change keeps its shown ve
     );
     assert.equal(current.status, 200);
     assert.deepEqual(await current.json(), untickedBody);
+    assert.deepEqual(received, [null, originalVersion, 'v9']);
+    // The copied site's wordings v1 to v3 are not retained (E2-09): a form
+    // that submits one is refused as an unknown version is.
+    for (const version of ['v1', 'v2', 'v3', 'v3-unknown']) {
+      const refused = await route(
+        routeContext(
+          makeRequest({
+            email: 'person@example.test',
+            turnstile_token: 'valid-token',
+            marketing_opt_in: version,
+          }),
+        ),
+      );
+      assert.equal(refused.status, 400, version);
+      assert.equal((await refused.json()).error.code, 'invalid_input', version);
+    }
     assert.deepEqual(received, [null, originalVersion, 'v9']);
   } finally {
     copy.version = originalVersion;
