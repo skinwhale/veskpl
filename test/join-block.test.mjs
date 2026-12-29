@@ -456,7 +456,7 @@ test('the Verified state shows the member their own Giveaway 1 entry count only 
   for (const open of [true, false]) {
     await t.test(open ? 'on' : 'off', async (t) => {
       const { page, join, member, database } = await landing(t, {
-        flags: { 'giveaway.open': open },
+        flags: { 'giveaway.visible': true, 'giveaway.open': open },
         memberStatus: 'verified',
       });
       // The joining entry and two friends' entries, one of them voided.
@@ -708,7 +708,7 @@ test('both e-mail forms display an unticked v4 opt-in with the registered wordin
     assert.equal(await form.getByText('Optional', { exact: true }).count(), 0);
     assert.doesNotMatch(
       await form.textContent(),
-      /18 and over|Optional|We'll email you a link/u,
+      /13 or older|Optional|We'll email you a link/u,
       scope,
     );
   }

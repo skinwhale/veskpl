@@ -37,13 +37,13 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const contactEmail = 'support@example.test';
 const permanentFooterUrls = ['/terms', '/privacy'];
 // Design spec §4.14, as the copy layer gives it: the links whose targets
-// exist today, in their columns (E5-01 item 4, E5-06 item 8).
+// exist today, in their columns (E5-01 item 4, E5-06 item 8). The giveaway is
+// hidden by default, so no link names it (test/giveaway-hidden.test.mjs).
 // A section anchor leads back to the landing page from every other page.
 // Contact shows only while it is set.
 function footerColumns(prefix, contact = false) {
   return [
     [
-      ['/giveaway/rules', 'Giveaway rules'],
       ['/partners', 'Partner program'],
       [`${prefix}#comparison`, 'Fees'],
     ],
@@ -69,7 +69,6 @@ const designWidths = [320, 360, 390, 768, 1024, 1280, 1440, 1920];
 // founder-authorised 2026-12-28: #referrals).
 const sectionLinks = [
   ['#how-joining', 'How it works'],
-  ['#giveaway', 'Giveaway'],
   ['#referrals', 'Referrals'],
   ['/partners', 'Partners'],
   ['#comparison', 'Fees'],
@@ -1516,7 +1515,6 @@ test('footer links take the coral-lift focus outline and the on-midnight text', 
       'FAQ',
       'Fees',
       'Partner program',
-      'Giveaway rules',
     ]) {
       const link = page
         .getByRole('contentinfo')

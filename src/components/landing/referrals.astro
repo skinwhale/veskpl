@@ -7,13 +7,12 @@ import Pill from '../pill.astro';
 import Section from '../section.astro';
 import CopyLink from '../../islands/CopyLink.astro';
 import { landingCopy } from '../../copy/landing.ts';
-import { getCampaignSettings } from '../../server/settings/index.ts';
 import { referralLandingUrl } from '../../server/referral/status.ts';
 
 /*
-  Design spec §4.8 (mock-up 07, E5-08): the referral program and Giveaway 2.
+  Design spec §4.8 (mock-up 07, E5-08): the referral program.
 
-  The heading, the subline and the referral draw card always render. The
+  The heading and the subline always render. The
   referral-link card renders only while `referral.enabled` is on, in one of
   three states (founder decisions 2026-12-28 items 1 and 2): signed out (the
   disabled field and the Steam button), signed in but not verified (the
@@ -49,7 +48,7 @@ const {
   referralCode,
   completedReferrals,
 } = Astro.props;
-const { referrals, giveaway2 } = landingCopy;
+const { referrals } = landingCopy;
 
 const cardState =
   state === 'verified'
@@ -58,60 +57,6 @@ const cardState =
       ? 'signed-out'
       : 'not-verified';
 const ownCode = cardState === 'verified' ? referralCode : null;
-
-// The referral draw (design spec §4.8, §7): the 2nd-place item's name and
-// image, the entry unit and the drawn places, each from
-// `campaign.competition`; an unset part is not shown.
-const competition = getCampaignSettings().campaign.competition;
-const secondPlace = competition.prizes.find(
-  (prize) =>
-    prize.kind === 'item' && prize.places.from <= 2 && prize.places.to >= 2,
-);
-const imageSource =
-  secondPlace?.imagePath == null
-    ? null
-    : secondPlace.imagePath.slice('public'.length);
-
-function money(minor: bigint, currency: string): string {
-  const base = new Intl.NumberFormat('en', { style: 'currency', currency });
-  const digits = base.resolvedOptions().maximumFractionDigits ?? 2;
-  const scale = 10n ** BigInt(digits);
-  const whole = minor / scale;
-  const part = minor % scale;
-  if (part === 0n) {
-    return new Intl.NumberFormat('en', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(`${whole}` as `${number}`);
-  }
-  return base.format(
-    `${whole}.${part.toString().padStart(digits, '0')}` as `${number}`,
-  );
-}
-
-const entryUnit =
-  competition.entryUnitMinor === null || competition.currency === null
-    ? null
-    : money(competition.entryUnitMinor, competition.currency);
-
-const ordinalSuffix = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
-const ordinalRules = new Intl.PluralRules('en', { type: 'ordinal' });
-const ordinal = (place: number) =>
-  `${place}${ordinalSuffix[ordinalRules.select(place) as keyof typeof ordinalSuffix] ?? ordinalSuffix.other}`;
-const drawnPrizes = competition.prizes.filter(
-  (prize) => prize.award === 'drawn',
-);
-const drawnPlaces =
-  drawnPrizes.length === 0
-    ? null
-    : {
-        from: ordinal(
-          Math.min(...drawnPrizes.map((prize) => prize.places.from)),
-        ),
-        to: ordinal(Math.max(...drawnPrizes.map((prize) => prize.places.to))),
-      };
 ---
 
 <Section
@@ -124,11 +69,9 @@ const drawnPlaces =
     <h2 id="referrals-title">{referrals.heading}</h2>
     <p>{referrals.subline}</p>
   </Fragment>
-  <div
-    class:list={['referrals__grid', referralEnabled && 'referrals__grid--pair']}
-  >
-    {
-      referralEnabled && (
+  {
+    referralEnabled && (
+      <div class="referrals__body">
         <Card class="referrals__card" data-referral-card={cardState}>
           <h3>{referrals.title}</h3>
           {cardState === 'verified' && ownCode !== null ? (
@@ -198,50 +141,9 @@ const drawnPlaces =
             {referrals.attributed}
           </Pill>
         </Card>
-      )
-    }
-    <Card class="referrals__card" data-giveaway2-card>
-      <h3>{giveaway2.title}</h3>
-      {
-        secondPlace !== undefined && (
-          <div class="referrals__prize" data-giveaway2-prize>
-            {imageSource === null ? (
-              <div class="referrals__tile" data-giveaway2-tile>
-                <span data-giveaway2-name>{secondPlace.label}</span>
-              </div>
-            ) : (
-              <>
-                <img
-                  class="referrals__image"
-                  src={imageSource}
-                  alt=""
-                  decoding="async"
-                  loading="lazy"
-                />
-                <p class="referrals__name" data-giveaway2-name>
-                  {secondPlace.label}
-                </p>
-              </>
-            )}
-          </div>
-        )
-      }
-      {
-        (entryUnit !== null || drawnPlaces !== null) && (
-          <p data-giveaway2-rules>
-            {[
-              entryUnit !== null && giveaway2.entry(entryUnit),
-              drawnPlaces !== null &&
-                giveaway2.drawn(drawnPlaces.from, drawnPlaces.to),
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </p>
-        )
-      }
-      <p class="referrals__meter" data-giveaway2-meter>{giveaway2.meter}</p>
-    </Card>
-  </div>
+      </div>
+    )
+  }
 </Section>
 
 <style>
@@ -250,14 +152,6 @@ const drawnPlaces =
     --gutter-wide: var(--space-3);
 
     padding-block-end: var(--section-gap);
-  }
-
-  /* One column; the two cards side by side from 48rem (design spec §4.8:
-     they stack below md). */
-  .referrals__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
   }
 
   .referrals :global(.referrals__card) {
@@ -275,7 +169,7 @@ const drawnPlaces =
     text-wrap: balance;
   }
 
-  .referrals__grid p {
+  .referrals__body p {
     margin: var(--space-0);
     color: var(--ash-300);
     font-size: var(--step-1);
@@ -321,57 +215,9 @@ const drawnPlaces =
     align-self: flex-start;
   }
 
-  /* The 2nd-place item: its image, or the neutral tile with its name
-     (design spec §7, PL-OQ-19). */
-  .referrals__prize {
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  .referrals__tile,
-  .referrals__image {
-    box-sizing: border-box;
-    inline-size: 100%;
-    aspect-ratio: 16 / 9;
-    border: var(--border-thin) solid var(--ink-600);
-    border-radius: var(--radius-control);
-    background-color: var(--ink-900);
-  }
-
-  .referrals__image {
-    display: block;
-    object-fit: contain;
-  }
-
-  .referrals__tile {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-2);
-    color: var(--bone-50);
-    font-weight: var(--weight-semibold);
-    text-align: center;
-  }
-
-  .referrals__grid .referrals__name {
-    color: var(--bone-50);
-    font-weight: var(--weight-semibold);
-  }
-
-  .referrals__grid .referrals__meter {
-    color: var(--bone-50);
-  }
-
   @media (min-width: 64rem) {
     .referrals {
       padding-block-end: var(--section-gap-wide);
-    }
-  }
-
-  @media (min-width: 48rem) {
-    .referrals__grid--pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
     }
   }
 </style>

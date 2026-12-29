@@ -345,7 +345,11 @@ test(
     });
     const app = await startRenderedSiteServer({
       label: 'E5-14 member page',
-      flags: { 'member.dashboard': true, 'referral.enabled': true },
+      flags: {
+        'giveaway.visible': true,
+        'member.dashboard': true,
+        'referral.enabled': true,
+      },
     });
     const owner = testPool({ connectionString: app.ownerDatabaseUrl });
     const database = createPool(app.databaseUrl);
@@ -916,6 +920,7 @@ test(
       label: 'E4-08 member page',
       flags: {
         'member.dashboard': true,
+        'giveaway.visible': true,
         'giveaway.open': true,
         'giveaway.social_entries': true,
       },

@@ -1,6 +1,7 @@
 import { seoCopy } from '../copy/seo.ts';
 import { compareRulesRevisions, type RulesRevision } from './giveaway/rules.ts';
 
+import { campaignFlagRegistry } from './flags/registry.ts';
 import { getCampaignSettings } from './settings/index.ts';
 
 export const siteOrigin = `https://${getCampaignSettings().site.canonicalHost}`;
@@ -182,9 +183,14 @@ export function sitemapIndexXml(): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${children}\n</sitemapindex>\n`;
 }
 
+/**
+ * The sitemap is built before any database exists, so it follows the code
+ * default of `giveaway.visible`: hidden, it lists no giveaway page.
+ */
 export function sitemapPaths(
   files: readonly string[],
   versions: readonly string[],
+  giveawayVisible: boolean = campaignFlagRegistry['giveaway.visible'],
 ): string[] {
   const routes = files
     .map(routeFromPageFile)
@@ -215,5 +221,7 @@ export function sitemapPaths(
     .sort(compareRulesRevisions)
     .at(-1)?.rulesVersion;
   if (currentVersion) publicRoutes.push(`/giveaway/rules/${currentVersion}`);
-  return [...new Set(publicRoutes)].sort();
+  return [...new Set(publicRoutes)]
+    .filter((route) => giveawayVisible || !route.startsWith('/giveaway/'))
+    .sort();
 }

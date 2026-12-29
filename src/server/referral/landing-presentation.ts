@@ -1,4 +1,5 @@
 import { landingCopy } from '../../copy/landing.ts';
+import { campaignFlagRegistry } from '../flags/registry.ts';
 import { getCampaignSettings } from '../settings/index.ts';
 
 function launchMonth(): string {
@@ -26,11 +27,14 @@ function percent(bps: number): string {
 }
 
 /**
- * The seven FAQ items of design spec §4.12, in its order, in every flag
- * state (E5-12 founder decision 2). The fees come from the `fees.*` settings
+ * The seven FAQ items of design spec §4.12, in its order (E5-12 founder
+ * decision 2). While `giveaway.visible` is off, the question that names
+ * giveaways is left out; no other flag changes the list. The fees come from the `fees.*` settings
  * and the launch month from `launch.month`.
  */
-export function landingFaq(): readonly LandingFaqItem[] {
+export function landingFaq(
+  giveawayVisible: boolean = campaignFlagRegistry['giveaway.visible'],
+): readonly LandingFaqItem[] {
   const { questions, answers } = landingCopy.faq;
   const { fees } = getCampaignSettings();
   return [
@@ -46,7 +50,9 @@ export function landingFaq(): readonly LandingFaqItem[] {
     },
     { question: questions.earlyPayout, answer: answers.earlyPayout },
     { question: questions.nonGambling, answer: answers.nonGambling },
-    { question: questions.campaigns, answer: answers.campaigns },
+    ...(giveawayVisible
+      ? [{ question: questions.campaigns, answer: answers.campaigns }]
+      : []),
     { question: questions.launch, answer: answers.launch(launchMonth()) },
   ];
 }

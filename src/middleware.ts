@@ -11,6 +11,7 @@ import {
 import { adminWriteLimiter } from './server/admin-auth/write-limit-runtime.ts';
 import { serveRender } from './server/cache/render-runtime.ts';
 import { getConfig, getRelease } from './server/config.ts';
+import { getFlagService } from './server/flags/app-service.ts';
 import { withReleaseHeader } from './server/release-header.ts';
 import { hasSessionCookie } from './server/session/cookie.ts';
 import { resolveRenderSession } from './server/session/runtime.ts';
@@ -70,6 +71,10 @@ const privateNativeFormPaths = new Set([
   '/giveaway/award',
 ]);
 
+// Giveaway 1's own pages and their /rules shortcut.
+const isGiveawayPage = (path: string) =>
+  path === '/rules' || path.startsWith('/giveaway/');
+
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await handleRequest(context, next);
   if (context.isPrerendered) return response;
@@ -126,6 +131,13 @@ async function handleRequest(
   }
   if (context.isPrerendered && (path === '/404' || path === '/500'))
     return next();
+
+  // While the giveaway is hidden, its pages answer as an unknown page does.
+  if (
+    isGiveawayPage(path) &&
+    !(await getFlagService().isEnabled('giveaway.visible'))
+  )
+    return new Response(null, { status: 404 });
 
   const hasMemberCookie = hasSessionCookie(context.request);
   if (path === '/me' && (method === 'GET' || method === 'HEAD')) {

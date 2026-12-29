@@ -32,6 +32,7 @@ function rendersCopy(body, value) {
 }
 const signupOn = { enabled: true, key: 'signup.enabled' };
 const signupOff = { enabled: false, key: 'signup.enabled' };
+const giveawayShown = { enabled: true, key: 'giveaway.visible' };
 
 before(async () => {
   await ensureAppBuild();
@@ -39,7 +40,7 @@ before(async () => {
 
 test('with signup.enabled on, the landing page renders the signup form and every section', async () => {
   const { body, setCookie } = await renderLanding({
-    flags: [signupOn],
+    flags: [signupOn, giveawayShown],
     signedIn: true,
   });
 
@@ -67,7 +68,7 @@ test('with signup.enabled on, the landing page renders the signup form and every
   assert.ok(rendersCopy(body, giveaway1Copy.heading));
   // E11.9-11 named rewrite (founder-authorised 2026-12-01): the questions
   // for the rendered flag state (giveaway.open off, its registered default).
-  for (const item of landingFaq()) {
+  for (const item of landingFaq(true)) {
     assert.ok(rendersCopy(body, item.question));
     assert.ok(rendersCopy(withoutLinks, item.answer));
   }
@@ -80,7 +81,7 @@ test('with signup.enabled on, the landing page renders the signup form and every
 });
 
 test('sections and header targets follow the landing brief in DOM order', async () => {
-  const { body } = await renderLanding();
+  const { body } = await renderLanding({ flags: [giveawayShown] });
   // E5-04 named rewrite (founder-authorised 2026-12-27): #join sits inside
   // How joining works.
   const anchors = ['how-joining', 'join', 'giveaway', 'faq', 'join-close'];

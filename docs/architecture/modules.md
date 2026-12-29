@@ -60,4 +60,4 @@ The copied lint rules that enforce these (vendor SDKs, SQL outside `db`) stay an
 
 ## Module documents
 
-[`../modules/`](../modules/): `identity.md` (steam, session, subscriber, verification), `referral.md`, `partner.md`, `giveaway.md`, `campaigns.md` (leaderboard, Giveaway 2, competition), `comparison.md`, `email.md`, `admin.md` (admin, fraud, audit), `platform.md` (settings, flags, analytics, db, export pointers).
+[`../modules/`](../modules/): `identity.md` (steam, session, subscriber, verification), `referral.md`, `partner.md`, `giveaway.md`, `campaigns.md` (leaderboard, competition), `comparison.md`, `email.md`, `admin.md` (admin, fraud, audit), `platform.md` (settings, flags, analytics, db, export pointers).

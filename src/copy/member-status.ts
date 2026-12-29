@@ -25,6 +25,11 @@ export const memberStatusCopy = {
   // re-check's outcomes (decision 8). Never "unverified".
   steam: {
     heading: 'Not eligible for giveaways',
+    // The three lines shown while `giveaway.visible` is off.
+    headingWithoutGiveaway: 'Your Steam account is limited',
+    recheckBodyWithoutGiveaway:
+      'Once Steam lifts the limit, check your account again here.',
+    liftedWithoutGiveaway: 'Steam no longer lists this account as limited.',
     body: 'Steam lists this account as limited: a new account, or one that has not spent $5.00 USD in the Steam store.',
     recheckBody:
       'Once Steam lifts the limit, check your account again here and you become eligible at once.',
@@ -46,6 +51,9 @@ export const memberStatusCopy = {
   disqualified: {
     heading: 'Not taking part',
     body: 'After a review, this account no longer takes part in the waitlist, its referrals or its giveaways.',
+    // Shown while `giveaway.visible` is off.
+    bodyWithoutGiveaway:
+      'After a review, this account no longer takes part in the waitlist or its referrals.',
   },
   authenticated: {
     body: 'This private page shows the waitlist details attached to this link.',

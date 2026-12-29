@@ -112,6 +112,8 @@ export const flagAnalysis = Object.freeze({
     'landing variant: the form card or the paused panel (and no sticky bar)',
   'referral.enabled':
     'landing variant: the referral-link card; also /verify (referral card and meter)',
+  'giveaway.visible':
+    'on in every capture, so that the giveaway states are captured; off, the landing, /me, the menu and the footer do not name the giveaway and its pages answer 404',
   'giveaway.open':
     'landing variant: the Giveaway 1 entries card, the form microline and consent wording; also /giveaway/award',
   'leaderboard.public':
@@ -1580,7 +1582,11 @@ export async function waitForBrowserReach(endpoint, url) {
 function flagController(database) {
   let current = { ...campaignFlagRegistry };
   return async (overrides = {}) => {
-    const desired = { ...campaignFlagRegistry, ...overrides };
+    const desired = {
+      ...campaignFlagRegistry,
+      'giveaway.visible': true,
+      ...overrides,
+    };
     const changed = Object.keys(desired).filter(
       (key) => desired[key] !== current[key],
     );

@@ -130,7 +130,7 @@ async function createDatabaseFixture() {
   await database.query(
     // E4-12: leaderboard.public's code default is off; the gate checks the
     // board, so this fixture has it on.
-    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('signup.enabled', true, 'test:accessibility'), ('partners.enabled', true, 'test:accessibility'), ('leaderboard.public', true, 'test:accessibility')",
+    "INSERT INTO campaign_flag (key, enabled, updated_by) VALUES ('giveaway.visible', true, 'test:accessibility'), ('signup.enabled', true, 'test:accessibility'), ('partners.enabled', true, 'test:accessibility'), ('leaderboard.public', true, 'test:accessibility')",
   );
   const partnerDashboard = await seedPartnerDashboard(
     database,

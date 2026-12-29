@@ -45,7 +45,7 @@ export const signupFormCopy = {
   referralLabel: 'Referral code',
   marketing: marketingOptInCopy,
   // Beside the form while the giveaway is open.
-  giveawayAgeStatement: 'The giveaway is for people aged 18 and over.',
+  giveawayAgeStatement: 'By entering, you confirm you are 13 or older.',
   freeEntryDisclosure: 'No purchase necessary.',
   // The link is the sentence; its full stop sits after it (E11.5-11c).
   giveawayRulesLink: 'See the giveaway rules',

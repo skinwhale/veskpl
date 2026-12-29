@@ -181,8 +181,9 @@ async function assertMeWithoutMember() {
   );
 }
 
-test('every signup placement states the 18+ age of the giveaway alone, with no giveaway box and no age field', async () => {
+test('every signup placement states the 13+ age of the giveaway alone, with no giveaway box and no age field', async () => {
   await setFlags({
+    'giveaway.visible': true,
     'giveaway.open': true,
     'signup.enabled': true,
     'partners.enabled': true,
@@ -193,7 +194,8 @@ test('every signup placement states the 18+ age of the giveaway alone, with no g
     assert.equal(lines.length, formLines(path), path);
     for (const line of lines) {
       assert.ok(line.startsWith(signupFormCopy.giveawayAgeStatement), line);
-      assert.doesNotMatch(line, /13 and over/u);
+      assert.match(line, /13 or older/u);
+      assert.doesNotMatch(line, /18/u);
     }
     const fields = inputs(html);
     assert.equal(
@@ -230,7 +232,7 @@ test('the partner application explains contact and review before the giveaway en
     import { mock } from 'node:test';
     mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-26T23:59:59.999Z') });
   `)}`;
-  await setFlags({ 'giveaway.open': true });
+  await setFlags({ 'giveaway.visible': true, 'giveaway.open': true });
   const beforeEntries = await startAppServer({
     ...appOptions,
     label: 'E11.8-06 before entries open',

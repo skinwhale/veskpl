@@ -458,27 +458,26 @@ async function bootWithCampaignSettings(
   return result;
 }
 
-test('E4-12 the shipped competition ladder boots with its entry unit and awards', async (context) => {
+test('E4-12 the shipped competition ladder boots, with no draw settings', async (context) => {
   const booted = await bootWithCampaignSettings(context, () => undefined);
   assert.equal(booted.status, 0, booted.stderr);
 
   const { competition } = getCampaignSettings().campaign;
   assert.equal(competition.currency, 'USD');
   assert.equal(competition.poolMinor, 1_960_000n);
-  assert.equal(competition.entryUnitMinor, 1_000n);
+  assert.equal(competition.durationMonths, 3);
   assert.deepEqual(
-    competition.prizes.map(({ places, label, valueMinor, kind, award }) => [
+    competition.prizes.map(({ places, label, valueMinor, kind }) => [
       `${places.from}-${places.to}`,
       label,
       valueMinor,
       kind,
-      award,
     ]),
     [
-      ['1-1', 'AWP | Dragon Lore (Factory New)', 1_000_000n, 'item', 'ranked'],
-      ['2-2', 'An item', 500_000n, 'item', 'drawn'],
-      ['3-3', 'An item', 250_000n, 'item', 'drawn'],
-      ['4-10', 'On-site balance', 30_000n, 'balance', 'drawn'],
+      ['1-1', 'AWP | Dragon Lore (Factory New)', 1_000_000n, 'item'],
+      ['2-2', 'An item', 500_000n, 'item'],
+      ['3-3', 'An item', 250_000n, 'item'],
+      ['4-10', 'On-site balance', 30_000n, 'balance'],
     ],
   );
   assert.ok(competition.prizes.every((prize) => prize.imagePath == null));
@@ -497,28 +496,22 @@ test('E4-12 the shipped competition ladder boots with its entry unit and awards'
   );
 });
 
-test('E4-12 a missing or unknown award, a missing entry unit and a leftover giveaway2 abort boot with their setting path', async (context) => {
+test('E4-12 a leftover draw setting or giveaway2 aborts boot with their setting path', async (context) => {
   const cases: readonly [string, (settings: CampaignFile) => void, RegExp][] = [
+    // The draw is gone (PL-OQ-08, amended 2026-12-29).
     [
-      'missing award',
+      'leftover award',
       (settings) => {
-        delete settings.campaign.competition.prizes[1].award;
+        settings.campaign.competition.prizes[1].award = 'drawn';
       },
-      /campaign\.competition\.prizes\[1\]\.award: invalid value\./u,
+      /campaign\.competition\.prizes\[1\]\.award: unknown setting\./u,
     ],
     [
-      'unknown award',
+      'leftover entryUnitMinor',
       (settings) => {
-        settings.campaign.competition.prizes[0].award = 'raffled';
+        settings.campaign.competition.entryUnitMinor = '1000';
       },
-      /campaign\.competition\.prizes\[0\]\.award: invalid value\./u,
-    ],
-    [
-      'missing entryUnitMinor',
-      (settings) => {
-        delete settings.campaign.competition.entryUnitMinor;
-      },
-      /campaign\.competition\.entryUnitMinor: invalid value\./u,
+      /campaign\.competition\.entryUnitMinor: unknown setting\./u,
     ],
     [
       'leftover giveaway2',

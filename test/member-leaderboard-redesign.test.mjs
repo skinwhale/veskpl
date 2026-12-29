@@ -157,7 +157,7 @@ async function fixture() {
     // E5-14: member.dashboard defaults to off; this fixture's /me has it on.
     // E4-12: so does leaderboard.public; this fixture's board has it on.
     await database.query(
-      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('member.dashboard',true,'e11-5-08-test'), ('leaderboard.public',true,'e11-5-08-test')",
+      "INSERT INTO campaign_flag (key,enabled,updated_by) VALUES ('giveaway.visible',true,'e11-5-08-test'), ('member.dashboard',true,'e11-5-08-test'), ('leaderboard.public',true,'e11-5-08-test')",
     );
     const session = await seedMemberSession(appUrl.toString());
     return {

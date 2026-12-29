@@ -32,6 +32,7 @@ import {
   containerOwnerArguments,
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
+import { shownGiveawayDatabase } from './helpers/landing-render.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 
 const executeFile = promisify(execFile);
@@ -76,9 +77,7 @@ const drawnWidths = () => [390, 768, 1024, 1440];
 const serverEnv = () => ({
   ADMIN_CREDENTIAL: 'document-final-admin-credential-32-chars',
   ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-  DATABASE_URL:
-    process.env.TEST_DATABASE_URL ??
-    'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres',
+  DATABASE_URL: shownGiveaway.databaseUrl,
   HOST: '0.0.0.0',
   IP_PREFIX_PEPPER: 'document-final-prefix-pepper',
   REFERRAL_SIGNING_SECRET: 'document-final-referral-secret',
@@ -91,12 +90,15 @@ const serverEnv = () => ({
 });
 
 let app;
+let shownGiveaway;
 let browserServer;
 let browser;
 let origin;
 let hostOrigin;
 before(async () => {
   await executeFile('npm', ['run', 'build'], { cwd: root });
+  // The rules pages exist only while `giveaway.visible` is on.
+  shownGiveaway = await shownGiveawayDatabase();
   app = await startAppServer({
     label: 'Document pages final design',
     readyPath: '/privacy',
@@ -183,6 +185,7 @@ after(async () => {
   if (headedDirectory)
     await rm(headedDirectory, { recursive: true, force: true });
   await app?.stop();
+  await shownGiveaway?.dispose();
 });
 
 // E4-09 item 38: the shipped placeholder has no heading anchors, so no side

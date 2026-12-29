@@ -9,6 +9,7 @@ Status: authoritative. Flags live in `src/server/flags/registry.ts` (copied mech
 | `signup.enabled` | off | The e-mail step (joining) | E4-02 |
 | `referral.enabled` | off | Referral capture, links and counts | E4-04, E4-05, E5-08 |
 | `leaderboard.public` | off | Public leaderboard | E4-12 |
+| `giveaway.visible` | off | Every public mention of Giveaway 1 (off = hidden, [how it works and how to show it again](../modules/giveaway.md#hidden-giveaway)) | Founder decision 2026-12-29 |
 | `giveaway.open` | off | Giveaway 1 entries (on only once the rules are published) | E4-07 |
 | `member.dashboard` | off | `/me` | E5-14 |
 | `email.broadcast` | off | Broadcast sending (weekly update) | E7-01, E7-03 |

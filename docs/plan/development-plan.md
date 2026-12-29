@@ -107,7 +107,7 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 
 ### Design rules for every UI ticket
 
-*Founder decision 2026-12-15.* A UI ticket is one whose entry carries `**Design skill:** Taste Skill (required)`: E3-01, E3-02, E3-03, E3-05, E5-01 to E5-16 and E9-02.
+*Founder decision 2026-12-15.* A UI ticket is one whose entry carries `**Design skill:** Taste Skill (required)`: E3-01, E3-02, E3-03, E3-05, E4-13, E4-14, E5-01 to E5-18, E8-05 and E9-02.
 
 1. **Load the skill first.** Before any UI work, run `npm run taste-skill -- check` and load `design-taste-frontend` (Claude Code invokes it; Codex opens and reads the linked `SKILL.md`). If it cannot be loaded, report `BLOCKED:` and stop. The workflow is [`../engineering/taste-skill.md`](../engineering/taste-skill.md).
 2. **The design is fixed; the skill raises its craft.** Build exactly what the design spec, the mock-up screen it names (as the spec applies it, never its sample data), the Brand Guidelines, the tokens and the copy rules say. Use the skill for what those leave open: spacing, alignment, hierarchy, responsive behaviour, states, the quality of the allowed motion, finish checks.
@@ -123,15 +123,15 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 | Milestone | Epic | Tickets | Gate |
 |---|---|---|---|
 | 1 Baseline and tooling | E1 | 6 | GATE-1 (with E2) |
-| 2 Remove what Velskins does not use | E2 | 8 | GATE-1 |
+| 2 Remove what Velskins does not use | E2 | 9 | GATE-1; E2-09 GATE-5 |
 | 3 Brand foundation | E3 | 5 | GATE-2 (with E4) |
-| 4 Content and flows | E4 | 12 | GATE-2 |
-| 5 Front-end redesign, page by page | E5 | 16 | GATE-3 (with E6, E7, E8) |
-| 6 Export contract | E6 | 3 | GATE-3; E6-01 GATE-2 |
-| 7 E-mails | E7 | 5 | GATE-3; E7-01 GATE-2 |
-| 8 Admin | E8 | 3 | GATE-3 |
+| 4 Content and flows | E4 | 16 | GATE-2; E4-13 to E4-16 GATE-5 |
+| 5 Front-end redesign, page by page | E5 | 18 | GATE-3 (with E6, E7, E8); E5-17 and E5-18 GATE-5 |
+| 6 Export contract | E6 | 4 | GATE-3; E6-01 GATE-2; E6-04 GATE-5 |
+| 7 E-mails | E7 | 6 | GATE-3; E7-01 GATE-2; E7-06 GATE-5 |
+| 8 Admin | E8 | 5 | GATE-3; E8-04 and E8-05 GATE-5 |
 | 9 Analytics and SEO | E9 | 2 | GATE-5 |
-| 10 Hardening and go-live | E10 | 8 | GATE-5 |
+| 10 Hardening and go-live | E10 | 9 | GATE-5 |
 
 **Register order.** The register lists the tickets that can run now in milestone order, with a gate after each group. **Every blocked ticket sits in one block after E9 and before the E10 audits**, because the orchestrator makes a gate wait for every row before it: a blocked row placed before GATE-1 would hold up all later work. When an open question is answered, its tickets become `auto` where they stand and run as soon as their dependencies are done. A ticket that waits only for other tickets is `auto` from the start (founder decision 2026-12-27), because the orchestrator holds it until its dependencies are done; GATE-5 audits them together with E9 and the E10 audits. A dependency map written by the tech lead (orchestrator) lets unblocked tickets of one group run side by side; tickets that change the same files never run together.
 
@@ -148,6 +148,12 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 **E10-08 runs early, directly after E9-02 and before the answered block** (founder decision D-234, from E4-06's decision session, which adds the ticket). The production Caddy logs request query strings and client addresses on every path, so the token pages already on `main` (`/verify`, `/dsr`, `/unsubscribe`) leak into them today, and E4-06 adds `/partners/signup?t={token}`. E10-08 depends on nothing, so it runs as soon as a lane is free instead of waiting behind the blocked block. GATE-5 still audits it, together with E9, the answered tickets and the other E10 tickets. E10-06 and E10-07 depend on it *(decided by the tech lead: settled by founder decision D-234, [`../security/threat-model.md`](../security/threat-model.md) §3, `AGENTS.md` §3 rule 8 and [`ticket-register.md`](ticket-register.md) rules 1 and 6)*.
 
 **E6-03 and E5-07 never run at the same time.** Both change `src/pages/index.astro` and `src/pages/me.astro` (their **Files** lines), and tickets that change the same files never run together (register order, above). E6-03 is manual, so the founder runs it outside the orchestrator, and the orchestrator cannot hold back a run it does not make. So the founder does not start E6-03 while E5-07 is in progress, and does not let the orchestrator start E5-07 while E6-03 is in progress. Either may run first. No dependency, register row or Mode changes *(decided by the tech lead: settled by the register-order paragraph of this section ("tickets that change the same files never run together"), the **Files** lines of E5-07 and E6-03, and [`ticket-register.md`](ticket-register.md) rule 3 (a `manual` row is run by the founder))*.
+
+**Twelve tickets put the founder's answers of 2026-12-29 in place, before the E10 audits** (founder decision 2026-12-29, the authorisation register rule 6 requires).
+1. They sit after E8-03 and before E10-01: E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04, E4-13, E8-04, E8-05, E4-14, E10-09. The audits check the site as it will open, so E10-01, E10-02 and E10-03 wait for all of them, and GATE-5 audits them.
+2. E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04 come first. The four Giveaway 1 tickets follow, because the giveaway is hidden. E10-09 is last.
+3. Tickets that change the same files never run together. Beyond the **Depends on** lines: E5-18 not beside E4-15 or E5-17 (the landing page, the layout and the page cache); E4-16 not beside E4-13 or E4-14 (`config/campaign.json`); no two tickets that add a migration (E4-13, E4-14, E7-06, E8-04).
+4. **Built directly in the founder's session of 2026-12-29, without a ticket:** Giveaway 1 is hidden by `giveaway.visible`; the join form says “13 or older”; the referral competition ranks all ten places with no draw, runs for three months from launch, and puts whoever reached an amount first ahead in a tie. [`../open-questions.md`](../open-questions.md) (PL-OQ-06, PL-OQ-08, PL-OQ-13) records them. Where an earlier entry here (E2-05, E4-07, E4-12, E5-07, E5-08, E5-09, E5-12) says otherwise, those answers win, and no audit or gate treats the difference as a defect.
 
 **Schedule** (recommended; the go-live date is PL-OQ-02, recommended 2027-01-15):
 
@@ -818,6 +824,30 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Named test rewrite (founder-authorised 2026-12-18):** `test/admin-export.test.ts`, "the authenticated export reconciles the handoff set and records actor and row count": the two consent-row patterns lose the trailing `,true` of the dropped `subslush_customer` column and end at the row break (item 24); every other assertion stays.
 **Named test rewrite (founder-authorised 2026-12-18):** `test/document-pages-rendered.test.mjs`, "no content file changed: every recorded file is byte-identical": the pins for `src/content/privacy.md` and `src/content/privacy-storage.md` are re-recorded with a dated comment line, because items 8 and 17 edit those files (item 25); every other pin and assertion stays.
 **Docs:** [`../architecture/overview.md`](../architecture/overview.md), [`../security/threat-model.md`](../security/threat-model.md).
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E2-09 — The news-consent sentence and the last Valstara leftovers in copy and fixtures
+**Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** copy and tests
+**Milestone:** 2 Remove what Velskins does not use · **Lane:** C · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** — · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-017 · E10-03 item 2 and the note after its item 4 · E10-05, the two notes after its item 4 · E4-02 item 67
+**Goal:** the news-e-mail box shows the founder's sentence, `src/copy/marketing.ts` names no Valstara, and `test/fixtures/legacy/` is gone, so E10-03 and E10-05 can pass.
+**Scope in:** the consent wording and its version list; the four files in `test/fixtures/legacy/`.
+**Scope out:** every other placeholder; the consent columns and migrations; any change to who receives e-mail.
+**Files:** `src/copy/marketing.ts`, `scripts/forbidden-copy.json` (`approvedPaths`), `test/fixtures/legacy/*` (removed), `test/fixtures/interface-icons.txt`, `test/fixtures/subject-export-inventory.txt` and `test/fixtures/privacy-model-inventory.txt` (moved there), `docs/testing/strategy.md`, `docs/open-questions.md`, the tests below.
+**Build:**
+- `v4` becomes, exactly: “Yes, email me weekly updates and product news from Velskins. Unsubscribe anytime.” Its `FOUNDER-INPUT P-017` marker and the P-017 row go.
+- **`v1`, `v2` and `v3` are deleted**, from `marketingOptInWordingByVersion` and from `marketingOptInAcceptedVersions`, which then holds only `v4`. They are wordings of the copied Valstara site. The Velskins site has never been open to the public, so no real person agreed to them. *(Recommended when this ticket was written; the founder authorises it by merging this entry.)* **Check first:** if a production database exists, or E10-06 has gone live, stop and report.
+- `src/copy/marketing.ts` joins `approvedPaths`.
+- `signup-error-codes.txt` is deleted: no test or script reads it. The other three files are live inventories that tests read. They move out of `legacy/` to `test/fixtures/` with their contents unchanged, except that the first line (“// removed by …”) goes. The tests read the new paths.
+**Security:** a stored consent names the version of its wording; only a version whose text is in the code may be submitted.
+**Acceptance criteria:**
+- The join form and `/me` show the sentence; a new consent is stored as `v4`; `v1`, `v2`, `v3` and an unknown version are refused as an unknown version is today.
+- `git grep -i valstara -- src/copy` finds nothing, and `test/fixtures/legacy/` does not exist.
+- The three moved inventories still fail their tests when a table or field is missing from them.
+**Tests:** `test/signup.test.ts`, `test/language-layer.test.mjs`, `test/me-marketing-age.test.ts`, `test/signup-states-rendered.test.mjs`, `test/signup-form-rendered-page.test.mjs`, `test/forbidden-copy.test.mjs`, `test/interface-primitives.test.mjs`, `test/dsr.test.ts`, `test/legal-pages.test.mjs`.
+**Named test rewrites (authorised by the founder with this entry):** in `test/language-layer.test.mjs` and `test/signup.test.ts`, a submitted or expected `v3` becomes `v4`, and the retained-version cases expect `v1` to `v3` to be refused. In `test/forbidden-copy.test.mjs`, the skip proof uses a path that is not on the list in place of `src/copy/marketing.ts`. In `test/interface-primitives.test.mjs`, `test/dsr.test.ts` and `test/legal-pages.test.mjs`, only the fixture path changes. In `test/signup-states-rendered.test.mjs`, the consent-row height is read again for the new line count. No other assertion changes.
+**Docs:** [`../testing/strategy.md`](../testing/strategy.md) (the fixture table), [`../open-questions.md`](../open-questions.md) §6.
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ## Epic E3 — Brand foundation
@@ -1932,6 +1962,105 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Docs:** [`../modules/campaigns.md`](../modules/campaigns.md), [`../config/settings-registry.md`](../config/settings-registry.md) (adds `campaign.competition.entryUnitMinor`, removes `campaign.giveaway2.*`), `AGENTS.md` §3 rule 9 and `src/server/leaderboard/AGENTS.md` rule 1 (the public name).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
+### E4-13 — Remove the Discord entry and the Discord winner condition
+**Model:** Opus 5.5 — High · **Priority:** Medium · **Flag:** `giveaway.social_entries` · **Area:** giveaway
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** L · **Review:** human
+**Depends on:** — · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) PL-OQ-05 and PL-OQ-06 (amended 2026-12-29) · E4-08 · E8-03 · [`../modules/giveaway.md`](../modules/giveaway.md)
+**Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
+**Goal:** joining the Discord earns no Giveaway 1 entry, and a winner need not be a Discord member. Nothing built for it is left.
+**Scope in:** the entry kind `discord_join`, the verification codes, the bot endpoint and command, the member check at the draw, the winner view's Discord result, their settings, environment variables, copy, tables, tests and docs.
+**Scope out:** the X entry, which stays as it is; the `social.discord` link in the footer; Discord as a partner's contact method (E4-06); the entry cap, which stays 10.
+**Files:** `src/server/discord/` and `src/pages/api/discord/interactions.ts` (removed), `scripts/discord-register-command.ts` (removed), `src/server/giveaway/{social-entry,social-entry-runtime,member-entry,award}.ts`, `src/server/db/{giveaway-social-entry,giveaway-entry,giveaway-award,giveaway-draw,dsr-export}.ts`, a new migration, `src/server/config.ts`, `src/server/settings/schema.ts`, `config/campaign.json`, `src/components/{landing/entries,giveaway/social-entry-dialog}.astro`, `src/pages/me.astro`, `src/pages/api/me/giveaway.ts`, `src/pages/api/admin/giveaway/awards/[id]/{index,replace}.ts`, `src/copy/{giveaway,admin}.ts`, `infra/compose/docker-compose.production.yml`, `infra/ENV.md`, `.env.example`, the tests and docs below.
+**Build:**
+- Code for the removed feature is deleted, not switched off (`AGENTS.md` §2 rule 5). The setting `campaign.giveaway1.entries.discordJoin` goes from the config, the schema and the registry.
+- One new migration, with the next free number, drops the Discord code table and the Discord columns, and takes `discord_join` and the replacement reason `discord_entry` out of their checks. It refuses to run if a `discord_join` entry exists, so nothing is deleted silently. Earlier migrations are not edited.
+- The checklist shows three ways to earn entries: joining, up to three friends, and the X post.
+- The parts of the texts approved under P-035 that are about X stay word for word.
+**Security:** the public endpoint `POST /api/discord/interactions` and its two secrets go; no other route changes its checks.
+**Acceptance criteria:**
+- `git grep -i discord -- src scripts config infra` finds only the footer link, the partner contact method and earlier migrations.
+- A member can still earn the X entry; the draw, the replacement draw and the winner checks run without any Discord step.
+- The member's data copy and erasure still work after the migration.
+- The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
+**Tests:** `test/giveaway-social-entries.test.ts`, `test/giveaway-accrual.test.ts`, `test/giveaway-winner.test.ts`, `test/giveaway-draw.test.ts`, `test/giveaway-hidden.test.mjs`, `test/member-page.test.mjs`, `test/landing-sections.test.mjs`, `test/settings.test.ts`, `test/config.test.ts`, `test/dsr.test.ts`, `test/legal-pages.test.mjs`, `test/export.test.ts`, `test/transactional-templates.test.ts` (updated); `test/discord-interactions.test.ts` goes with the feature. Tests of Discord behaviour in the other files go with it too (`AGENTS.md` §7).
+**Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../data/model.md`](../data/model.md), [`../api/README.md`](../api/README.md), [`../config/settings-registry.md`](../config/settings-registry.md), [`../features/README.md`](../features/README.md), ADR-008, `infra/ENV.md`, [`../open-questions.md`](../open-questions.md) (P-035, P-036).
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E4-14 — Ask for the country when a member enters Giveaway 1
+**Model:** Opus 5.5 — High · **Priority:** Medium · **Flag:** `giveaway.open`, `giveaway.visible` · **Area:** giveaway
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** L · **Review:** human
+**Depends on:** E4-13 · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) PL-OQ-06 (amended 2026-12-29) · [`../modules/giveaway.md`](../modules/giveaway.md) · `AGENTS.md` §3 rules 6 and 16
+**Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
+**Goal:** a member enters Giveaway 1 by an own action that states their country of residence. Nobody is entered automatically, and only residents of an open country hold entries.
+**Scope in:** an “Enter the giveaway” step on `/me`; the stored answer; accrual, reconciliation and the draw population reading it; the setting for the open countries.
+**Scope out:** the waitlist, which stays open to every country; the age line, which stays on the join form (PL-OQ-13); the US state, which is not asked; any country check by IP address; the rules text (P-012); the referral competition.
+**Files:** `src/pages/me.astro`, `src/components/landing/entries.astro`, `src/copy/giveaway.ts`, `src/pages/api/me/giveaway.ts`, `src/server/giveaway/{accrue,member-entry}.ts`, `src/server/db/{giveaway-entry,giveaway-draw,dsr-export}.ts`, a new migration, `src/server/settings/schema.ts`, `config/campaign.json`, the tests and docs below.
+**Build:**
+- New setting `campaign.giveaway1.openCountries`: a list of ISO 3166-1 alpha-2 codes, empty until the founder supplies it. **While it is empty, `giveaway.open` cannot be switched on**, the same way as while the rules are a placeholder.
+- **Registered stand-in P-056:** the founder still supplies the list of open countries and the wording of the step. The stand-in is the empty list and short factual wording. The ticket adds the P-056 row to [`../open-questions.md`](../open-questions.md) §6.
+- The step is a form on `/me` for a verified member while `giveaway.open` is on: one select with every country (names from `Intl.DisplayNames`, no new dependency), a link to the rules and one button. It needs the session and its CSRF token.
+- The answer is one row per member: the country, the time and the rules version and hash in force. It is written once. A member whose country is not open is told that the giveaway is not open there and gets no entry; they stay on the waitlist and keep their referrals.
+- No entry of any kind accrues before the member has entered. On entering, the joining entry and the entries for friends who already count are credited, oldest first, within `referralMax` and `cap`, by the one accrual path. Reconciliation returns no candidate that accrual would refuse.
+- Whether a friend counts for the inviter does not change: the friend must be a verified member. The friend's country is not looked at, because it is known only if they enter too.
+- The answer is in the member's data copy, is deleted at erasure, and is never sent to analytics, shown publicly or put in the export to the marketplace.
+**Security:** the country is personal data: collected only at entry, never guessed from an IP address, never logged.
+**Acceptance criteria:**
+- A verified member who has not entered has no entry, and a reconciliation run creates none.
+- Two simultaneous submissions store one answer and one joining entry (tested under real concurrency).
+- With an empty list `giveaway.open` cannot be switched on, and the refusal is audited.
+- With `giveaway.visible` off, `/me` shows none of this.
+- The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
+**Tests:** `test/giveaway-accrual.test.ts`, `test/giveaway-eligibility.test.ts`, `test/giveaway-draw.test.ts`, `test/giveaway-hidden.test.mjs`, `test/member-page.test.mjs`, `test/settings.test.ts`, `test/dsr.test.ts`, `test/legal-pages.test.mjs` (updated); `test/giveaway-entry-country.test.ts` (new).
+**Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../data/model.md`](../data/model.md), [`../api/README.md`](../api/README.md), [`../config/settings-registry.md`](../config/settings-registry.md), [`../design/design-spec.md`](../design/design-spec.md) (the step on `/me`), ADR-008, [`../open-questions.md`](../open-questions.md).
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E4-15 — An invite code survives moving between pages
+**Model:** Opus 5.5 — High · **Priority:** High · **Flag:** `referral.enabled` · **Area:** referral
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** — · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-026 · [`../modules/referral.md`](../modules/referral.md) · [`../architecture/fallbacks.md`](../architecture/fallbacks.md) · ADR-005 · plan §6 D-198 item 2
+**Goal:** a friend who opens an invite link, visits another page (such as Partners) and signs in from there is still linked to the person who invited them.
+**Scope in:** the site's own links and header sign-in forms on every public page; the signed capture on those pages; the page cache.
+**Scope out:** cookies, browser storage and client code, none of which takes part (ADR-002, `src/server/referral/AGENTS.md` rule 5); first touch, which stays; links to other sites; `/me`, admin, partner dashboard and e-mail pages.
+**Files:** `src/server/referral/capture.ts`, `src/layouts/BaseLayout.astro`, `src/pages/index.astro`, the public pages that use the layout, `src/server/cache/render.ts`, the tests and docs below.
+**Build:**
+- When a public page is opened with a valid `ref` (the registry format), its own internal page links carry the same `ref` and accepted `utm_*` values, and its header sign-in forms carry the signed capture, as the landing page's do today. Reuse `forwardedCaptureInputs` and the capture service; write no second parser.
+- An invalid or missing `ref` changes nothing on the page. Values are never copied from the address unchecked.
+- The canonical link, the sitemap and the social cards never carry `ref` or `utm_*`.
+- The page cache keeps one stored copy per page: the links are filled in per request, as the referral field is now. It never grows with the number of codes, and one visitor never receives another visitor's code.
+- With `referral.enabled` off, no link carries a code. The two `FOUNDER-INPUT P-026` markers and the P-026 row go, and both paragraphs describe the new behaviour.
+**Security:** a code in a link can only name a referrer; it grants nothing. The page-view event carries no query string.
+**Acceptance criteria:**
+- `/r/{CODE}` → landing → Partners → sign in from the header writes one edge to the right referrer, with JavaScript on and off.
+- Two requests for the same page with different codes each get their own code from a warm cache.
+- A member who already exists still gets no new edge.
+**Tests:** `test/referral-capture.test.ts`, `test/referral-attribution-rendered.test.mjs`, `test/render-cache.test.ts`, `test/layout-shell.test.mjs`, `test/seo-rendered.test.mjs` (updated).
+**Docs:** [`../modules/referral.md`](../modules/referral.md), [`../architecture/fallbacks.md`](../architecture/fallbacks.md), [`../open-questions.md`](../open-questions.md) §6.
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E4-16 — Put the founder's small settings answers in place
+**Model:** Opus 5.5 — Low · **Priority:** Medium · **Flag:** — · **Area:** settings
+**Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** S · **Review:** standard
+**Depends on:** — · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-006, P-046, P-050 · [`../config/settings-registry.md`](../config/settings-registry.md)
+**Goal:** three answers that are only values are in the configuration.
+**Scope in:** the winner's response time, the name of the 2nd prize, three partner-code terms.
+**Scope out:** the 3rd prize, which stays “An item” until the founder names it; prize images (PL-OQ-19); any other code.
+**Files:** `config/campaign.json`, `config/partner-code-blocklist.json`, `docs/config/settings-registry.md`, `docs/open-questions.md`, the tests below.
+**Build:**
+- `campaign.giveaway1.winnerResponseDays` becomes `7`.
+- The label of `campaign.competition.prizes[1]` becomes `M4A4 | Howl (Factory New)`; its value stays `500000`.
+- `STEAM`, `VALVE` and `VELSK` join `brand.contains`. If a code in a seed or fixture contains one of them, change that fixture code, not the term.
+- The rows P-006 and P-050 go, with their markers. The P-046 row stays for the 3rd prize only.
+**Security:** —
+**Acceptance criteria:**
+- The landing page shows the 2nd prize by name; the draw no longer refuses for a missing response time; a partner code that contains one of the three terms is refused.
+**Tests:** `test/settings.test.ts`, `test/config.test.ts`, `test/partner-code.test.ts`, `test/landing-sections.test.mjs`, `test/giveaway-draw.test.ts`, `test/giveaway-winner.test.ts` (updated).
+**Docs:** [`../config/settings-registry.md`](../config/settings-registry.md), [`../open-questions.md`](../open-questions.md) §6.
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
 ## Epic E5 — Front-end redesign, page by page
 
 **Goal:** every page matches [`../design/design-spec.md`](../design/design-spec.md) and the mock-up's look, with BG's rules and no mock-up sample data. Each ticket removes the Valstara section it replaces, meets the section's responsive and accessibility rules (design spec §3), and adds its section to the axe and privacy suites. *16 tickets; six are blocked.*
@@ -2407,6 +2536,52 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 **Docs:** [`../legal/compliance.md`](../legal/compliance.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
+### E5-17 — Company details in the footer, the site metadata and every e-mail
+**Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** shell and e-mail
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** E4-15 *(both change `src/layouts/BaseLayout.astro`)* · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-004 (and P-019), PL-OQ-14 · [`../design/design-spec.md`](../design/design-spec.md) (footer)
+**Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
+**Goal:** a visitor and an e-mail reader can see which company runs Velskins.
+**Scope in:** the company's name and address in the footer, in the organisation metadata and in the footer of every e-mail (HTML and plain text).
+**Scope out:** the registration number, which belongs on the legal pages (P-011); the legal texts; the “© Velskins” line, which stays.
+**Files:** `config/campaign.json`, `src/server/settings/schema.ts`, `src/layouts/BaseLayout.astro`, `src/copy/{layout,email}.ts`, `src/server/seo.ts`, `src/server/email/template-layout.ts`, the tests and docs below.
+**Build:**
+- New settings `company.name` (`3NITY Digital Limited`), `company.address` (`28 Yee Wo Street, Causeway Bay, Hong Kong`) and `company.registrationNumber` (`79886556`). Nothing renders the number yet; the legal pages will read it.
+- Footer: one quiet line with the name and address. Metadata: `legalName` and the postal address of the organisation. E-mail: the same line above the unsubscribe link.
+- The `FOUNDER-INPUT P-004` and `P-019` markers and the P-004 row go.
+**Security:** the details are the founder's, already recorded in this public repository; nothing else about the company or the founder is added.
+**Acceptance criteria:**
+- Every page with the footer, and every e-mail template in both versions, carries the name and address, each from the setting.
+- No page or e-mail shows the registration number.
+- The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
+**Tests:** `test/layout-shell.test.mjs`, `test/seo.test.ts`, `test/email-layout.test.ts`, `test/dispatch-language.test.ts`, `test/settings.test.ts` (updated).
+**Named test rewrite (authorised by the founder with this entry):** in `test/email-layout.test.ts` and `test/dispatch-language.test.ts`, the assertions that there is no legal-entity line become assertions that the line is there.
+**Docs:** [`../config/settings-registry.md`](../config/settings-registry.md), [`../design/design-spec.md`](../design/design-spec.md), [`../modules/email.md`](../modules/email.md), [`../open-questions.md`](../open-questions.md) §6.
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E5-18 — A switch that hides the bank payout figures until the fee is confirmed
+**Model:** Opus 5.5 — Medium · **Priority:** Highest · **Flag:** `payout.figures` (new, default off) · **Area:** landing
+**Milestone:** 5 Front-end redesign · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** — · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-009, OQ-04 · [`../design/design-spec.md`](../design/design-spec.md) §4.2 and §4.6
+**Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
+**Goal:** no page shows an amount or share that lands in the bank (€97.71, 97.71%, €977.09) until the payment provider has confirmed the 0.5% withdrawal fee.
+**Scope in:** the hero's “What you keep” card and the comparison section. **Both show the figure today:** the comparison section renders its Velskins panel even while `comparison.enabled` is off, so that flag does not hold the figure back.
+**Scope out:** the fee targets themselves (“1.8%”, “0.5% target”), which may be shown as targets; the comparison engine; `comparison.enabled`, which keeps its meaning.
+**Files:** `src/server/flags/registry.ts`, `src/pages/index.astro`, `src/components/landing/hero.astro`, `src/server/cache/render.ts`, `src/copy/layout.ts` or the layout's link list, the tests and docs below.
+**Build:**
+- Off: the hero renders without the card and its panel, and its text column keeps its place and width. The comparison section is not rendered, and the menu and footer links to it are not shown.
+- On: both render exactly as today. The page cache separates the two states.
+- The E10-06 runbook turns the flag on only after the confirmation is recorded under P-009. The P-009 row and markers stay until then.
+**Security:** —
+**Acceptance criteria:**
+- With the flag off, the built landing page contains no payout amount and no link to `#comparison`; with it on, the existing hero and comparison tests pass unchanged.
+- The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
+**Tests:** `test/landing-hero.test.mjs`, `test/landing-hero-rendered.test.mjs`, `test/landing-sections.test.mjs`, `test/layout-shell.test.mjs`, `test/render-cache.test.ts`, `test/flags.test.ts` (updated: existing cases switch the flag on, new cases cover it off).
+**Docs:** [`../features/README.md`](../features/README.md), [`../design/design-spec.md`](../design/design-spec.md) §4.2 and §4.6, [`../open-questions.md`](../open-questions.md) §6 (P-009: where the figure shows).
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
 ## Epic E6 — Export contract
 
 **Goal:** at launch, the main platform imports this site's partners and attributions from JSON Lines files: two that match its contract exactly, and the site's own documented lines for everything else it holds (PL-OQ-09, 2026-12-20). *3 tickets; two are blocked.*
@@ -2487,6 +2662,27 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 2. **The founder moves the files.** They download them from the server over an encrypted connection (SSH) and upload them on the marketplace's owner-only import page. The files never go through e-mail, chat, Telegram or cloud storage. Every copy is deleted once the import is checked. The marketplace's import takes `partners.jsonl` and `attributions.jsonl` today; the other three files wait until it supports them, and the pre-launch database is not deleted before that (PL-OQ-15 (d)).
 3. **The subdomain's name stays open** and is chosen closer to launch (PL-OQ-15 (b)). The procedure marks the place.
 **Docs:** [`../ops/README.md`](../ops/README.md).
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E6-04 — Marketing consent and signed partners' contact in the export
+**Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** export
+**Milestone:** 6 Export contract · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** — · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-042, P-043; PL-OQ-09 · [`../data/export-contract.md`](../data/export-contract.md) · E6-02
+**Goal:** the proof of a member's news consent, and the way to reach a signed partner, reach the marketplace before the pre-launch database is deleted.
+**Scope in:** the site's own member line and partner-status line.
+**Scope out:** the main platform's partner and attribution lines, which do not change; the limited-account flag; application answers; the export procedure and the freeze (E6-03).
+**Files:** `src/server/export/{site-lines,prelaunch}.ts`, `src/server/db/export.ts`, the tests and docs below.
+**Build:**
+- Member line: a new optional object `marketingConsent` with the time it was given and the version of its wording, only for a member whose consent is in force. Without consent the object is left out, never `null`.
+- Partner-status line: `contactMethod` and `contactValue` for `active` and `paused` partners only. For the method `email` the site stores no separate value, so `contactValue` is left out; the address is on the linked member's line.
+- The schemas stay strict. The `P-042` and `P-043` markers and rows go. `docs/data/export-contract.md` also lists the consent wordings by version, so the marketplace can read them.
+**Security:** the export carries more personal data than before: only the named fields are added, and the run's access and logging rules stay as they are.
+**Acceptance criteria:**
+- A member who withdrew consent has no `marketingConsent`; one who gave it has the exact stored time and version.
+- A partner in any other status, or purged, has no contact field.
+**Tests:** `test/export.test.ts`, `test/export-contract.test.ts`, `test/export-freeze.test.ts` (updated).
+**Docs:** [`../data/export-contract.md`](../data/export-contract.md), [`../data/model.md`](../data/model.md), `src/server/export/AGENTS.md` if it names the fields, [`../open-questions.md`](../open-questions.md) §6.
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
 ## Epic E7 — E-mails
@@ -2638,6 +2834,28 @@ Item numbers continue from the 2026-12-15 block.
 **Docs:** [`../modules/email.md`](../modules/email.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
+### E7-06 — The launch e-mail text, and a weekly e-mail that needs no leaderboard
+**Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `email.launch_announcement`, `email.broadcast` · **Area:** e-mail
+**Milestone:** 7 E-mails · **Lane:** C · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** E5-17 *(both change `src/copy/email.ts`)* · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-020, P-022 · E7-03 · E7-04 · [`../modules/email.md`](../modules/email.md)
+**Goal:** the launch e-mail has its real text, and the weekly e-mail goes out even when no leaderboard snapshot exists.
+**Scope in:** the four launch texts; the weekly run's snapshot pin and payload field.
+**Scope out:** who receives either e-mail; the 7-day limit; `site.marketplaceUrl`, which the founder sets before launch; the leaderboard itself.
+**Files:** `src/copy/email.ts`, `src/server/email/{weekly-campaign,weekly-template}.ts`, `src/server/db/weekly-campaign.ts`, a new migration, the scripts that build previews and proofs of the weekly e-mail, the tests and docs below.
+**Build:**
+- Launch e-mail: subject “Velskins is open”; preview text “Sign in with the Steam account you joined with.”; body “The Velskins marketplace is live. Sign in with the same Steam account you used for the waitlist.”; button “Open Velskins”.
+- The weekly run reads and stores no snapshot, takes no leaderboard lock, and its payload has no `snapshot_id`. A new migration drops the check that a started run needs a snapshot, and the column if nothing else reads it (the leaderboard's clean-up and the data copy read it today; both change with it). Queued mail with the old field still sends.
+- The `P-020` and `P-022` markers and rows go. The weekly e-mail still lists no other member.
+**Security:** one e-mail per business key and the suppression check at dispatch stay as they are.
+**Acceptance criteria:**
+- With an empty leaderboard table, a weekly run queues one e-mail per eligible member and completes.
+- The launch e-mail renders the four texts exactly, in HTML and plain text.
+**Tests:** `test/weekly-campaign.test.ts`, `test/weekly-note.test.ts`, `test/launch-announcement.test.ts`, `test/send-template-proofs.test.ts`, `test/email-sending-domains.test.ts`, `test/dsr.test.ts` (updated).
+**Named test rewrite (authorised by the founder with this entry):** in the weekly suites, assertions that a run or payload carries the served snapshot's ID, or fails without a snapshot, go; every audience, note and business-key assertion stays.
+**Docs:** [`../modules/email.md`](../modules/email.md), [`../data/model.md`](../data/model.md), [`../open-questions.md`](../open-questions.md) §6.
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
 ## Epic E8 — Admin
 
 **Goal:** the operator can find members by SteamID64, review referrals and fraud flags, and run the giveaway checks. *3 tickets; two are blocked.*
@@ -2766,6 +2984,52 @@ Item numbers continue from the 2026-12-15 block.
 **Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../data/model.md`](../data/model.md) *(decided by the tech lead: settled by this entry's migration and `AGENTS.md` §3 rule 18)*.
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
+### E8-04 — Lack of trading is never a ground to exclude a friend's entry
+**Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `giveaway.open` · **Area:** admin
+**Milestone:** 8 Admin · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** — · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) PL-OQ-06 (amended 2026-12-29), main OQ-18 · E4-09 decision 7 · E8-03 · [`../modules/giveaway.md`](../modules/giveaway.md)
+**Goal:** an operator can exclude a friend's entry only for a named kind of abuse, never because the friend did not trade.
+**Scope in:** the exclusion decision on a referral entry; what the activity list and its texts say.
+**Scope out:** the import file and its format, which stay: a friend without a trade may still be looked at; the draw; excluding members.
+**Files:** `src/server/giveaway/{activity-check,activity-import,admin-http}.ts`, `src/server/db/giveaway-activity-check.ts`, a new migration, `src/pages/api/admin/giveaway/entries/[id]/review.ts`, `src/copy/admin.ts`, the tests and docs below.
+**Build:**
+- An exclusion needs a `ground` from a closed list, beside the typed reason. A request without one, or with any other value, is `400 invalid_input` and changes nothing. A database check holds the same list.
+- **Registered stand-in P-057:** the grounds are `self_referral`, `duplicate_identity` and `fake_account`. The founder confirms or changes the list, and the rules (P-012) must name the same grounds. The ticket adds the P-057 row to [`../open-questions.md`](../open-questions.md) §6.
+- The list endpoint and the admin texts say that no completed trade only starts a check and is never a ground.
+- The audit row and the member's data copy carry the ground as they carry the decision.
+**Security:** admin routes keep their authorisation; nothing is excluded without a person.
+**Acceptance criteria:**
+- Each ground is accepted, and a missing or unknown one is refused by the route and by the database.
+- Importing an activity file still excludes nothing.
+**Tests:** `test/giveaway-activity-import.test.ts`, `test/giveaway-draw.test.ts`, `test/dsr.test.ts`, `test/legal-pages.test.mjs` (updated).
+**Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../modules/admin.md`](../modules/admin.md), [`../api/README.md`](../api/README.md), [`../data/model.md`](../data/model.md), [`../open-questions.md`](../open-questions.md).
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E8-05 — The anonymous entry list beside the draw proof
+**Model:** Opus 5.5 — High · **Priority:** Medium · **Flag:** `giveaway.open` · **Area:** giveaway
+**Milestone:** 8 Admin · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
+**Depends on:** E4-13 · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 P-049; PL-OQ-06 (c) · E4-09 item 18 · [`../modules/giveaway.md`](../modules/giveaway.md)
+**Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
+**Goal:** anyone can recompute the winner of a published draw from a public list that names nobody.
+**Scope in:** a download for each published draw on `/giveaway/draw`; the instructions for recomputing.
+**Scope out:** draws that are not published; names, SteamID64s, member IDs; the draw algorithm and the snapshot hash.
+**Files:** `src/server/giveaway/draw-proof.ts`, `src/server/db/giveaway-draw.ts`, `src/pages/giveaway/draw.astro`, a new download route under `src/pages/giveaway/`, `src/copy/giveaway-draw.ts`, the tests and docs below.
+**Build:**
+- The list holds, for each entry in the draw's snapshot, a random entry ID and one pseudonym per person, in the order the draw used. A pseudonym cannot be traced to a member and differs from draw to draw.
+- With the list and the evidence already on the page, the documented steps give the published winning entries. **If the snapshot hash covers member IDs, so that the public list cannot reproduce it, stop and report**; do not publish the IDs and do not change the hash.
+- The file is read in capped batches, answers 404 for an unknown or unpublished draw, and answers 404 while `giveaway.visible` is off.
+- The `P-049` markers and row go. That the privacy notice must mention the list stays recorded under P-011.
+**Security:** no public response carries another person's data (`AGENTS.md` §3 rule 9): a test shows that no stored member ID, SteamID64, e-mail or name is in the file.
+**Acceptance criteria:**
+- A test recomputes the winners of a published draw from the downloaded file and the page's evidence alone.
+- The same member has different pseudonyms in two draws.
+- The Taste Skill was loaded and its finish gate run; the report in the PR lists what it improved and every skill rule not applied, with the document and section that overrode it.
+**Tests:** `test/giveaway-draw.test.ts`, `test/giveaway-draw-route.test.ts`, `test/giveaway-hidden.test.mjs` (updated); `test/giveaway-entry-list.test.ts` (new).
+**Docs:** [`../modules/giveaway.md`](../modules/giveaway.md), [`../api/README.md`](../api/README.md), [`../security/threat-model.md`](../security/threat-model.md), [`../open-questions.md`](../open-questions.md) §6.
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
 ## Epic E9 — Analytics and SEO
 
 **Goal:** a cookieless funnel that measures BP §11's pre-launch metrics, and search and social metadata for the remaining routes. *2 tickets.*
@@ -2839,7 +3103,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E10-01 — Accessibility audit
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** quality
 **Milestone:** 10 Hardening and go-live · **Lane:** B · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** every E5 ticket, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Goal (every route, every breakpoint) and the Build of E2-05, which removes the age boxes from the signup form and the partner application, and of E2-07, which removes the language routes and the header language menu, and the register order)*, E6-03 *(decided by the tech lead: settled by this entry's Goal (every route) and E6-03's Files and decision 1, which give `/`, `/me`, `/verify` and the JoinBlock their closed state at the freeze, and `AGENTS.md` §3 rule 20; E10-01 waits for it as E10-03 waits for E4-09)* · **Blocked by:** —
+**Depends on:** every E5 ticket, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Goal (every route, every breakpoint) and the Build of E2-05, which removes the age boxes from the signup form and the partner application, and of E2-07, which removes the language routes and the header language menu, and the register order)*, E6-03 *(decided by the tech lead: settled by this entry's Goal (every route) and E6-03's Files and decision 1, which give `/`, `/me`, `/verify` and the JoinBlock their closed state at the freeze, and `AGENTS.md` §3 rule 20; E10-01 waits for it as E10-03 waits for E4-09)*, and the tickets of 2026-12-29 (§5): E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04, E4-13, E8-04, E8-05, E4-14, E10-09 · **Blocked by:** —
 **References:** [BG §6.3] · [`../design/design-spec.md`](../design/design-spec.md) §3.5 · CI-152, CI-214
 **Goal:** WCAG 2.2 AA on every route, at every breakpoint.
 **Scope in:** axe on every route; keyboard walkthrough; screen-reader spot checks of the JoinBlock, countdown, comparison and leaderboard; fixes inside this ticket only where trivial, otherwise findings.
@@ -2856,7 +3120,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E10-02 — Privacy and third-party audit
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** quality
 **Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** human
-**Depends on:** every E4 and E5 ticket, E9-01, E9-02 *(decided by the tech lead: settled by this entry's Goal and Scope in (every route, every third-party request), E9-01's page-view emitter and E9-02's new routes, and the register order)*, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Scope in (every route, the personal-data inventory) and the Build of E2-05, which drops the age fields and stored age answers, and of E2-07, which removes the language routes and the `language` field on every form and endpoint, and the register order)*, E6-02, E8-02, E8-03 *(decided by the tech lead: settled by this entry's Scope in (the personal-data inventory) and the personal data each of these adds: E6-02 writes every member to the export files (its Goal and Scope in), E8-02 stores fraud flags and IP-velocity records (its Files, `src/server/db/fraud-flag.ts` and `src/server/db/ip-velocity.ts`), and E8-03 imports the main platform's activity data (its Scope in); no E4 or E5 ticket reaches them, so E10-02 waits for them as it already waits for the E4 and E5 tickets)*, E6-03 *(decided by the tech lead: settled by this entry's Scope in (every route, the personal-data inventory against retention rules) and E6-03's Scope in and Files, which add the freeze to `/`, `/me` and `/verify`, the final reminder e-mail, the move of the site, read-only, to its subdomain and the deletion of the pre-launch database, and `AGENTS.md` §3 rule 20)* · **Blocked by:** —
+**Depends on:** every E4 and E5 ticket, E9-01, E9-02 *(decided by the tech lead: settled by this entry's Goal and Scope in (every route, every third-party request), E9-01's page-view emitter and E9-02's new routes, and the register order)*, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Scope in (every route, the personal-data inventory) and the Build of E2-05, which drops the age fields and stored age answers, and of E2-07, which removes the language routes and the `language` field on every form and endpoint, and the register order)*, E6-02, E8-02, E8-03 *(decided by the tech lead: settled by this entry's Scope in (the personal-data inventory) and the personal data each of these adds: E6-02 writes every member to the export files (its Goal and Scope in), E8-02 stores fraud flags and IP-velocity records (its Files, `src/server/db/fraud-flag.ts` and `src/server/db/ip-velocity.ts`), and E8-03 imports the main platform's activity data (its Scope in); no E4 or E5 ticket reaches them, so E10-02 waits for them as it already waits for the E4 and E5 tickets)*, E6-03 *(decided by the tech lead: settled by this entry's Scope in (every route, the personal-data inventory against retention rules) and E6-03's Scope in and Files, which add the freeze to `/`, `/me` and `/verify`, the final reminder e-mail, the move of the site, read-only, to its subdomain and the deletion of the pre-launch database, and `AGENTS.md` §3 rule 20)*, and the tickets of 2026-12-29 (§5): E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04, E4-13, E8-04, E8-05, E4-14, E10-09 · **Blocked by:** —
 **References:** [`../security/threat-model.md`](../security/threat-model.md) · [ADR-002](../architecture/adr/002-member-session.md) · CI-213
 **Goal:** prove the site sets one cookie, stores nothing in the browser, and makes no third-party request beyond Turnstile and the user-started Steam redirect.
 **Scope in:** crawl of every route; personal-data inventory (Steam data, e-mail, sessions) against retention rules.
@@ -2873,7 +3137,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E10-03 — Claims and copy audit
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** quality
 **Milestone:** 10 Hardening and go-live · **Lane:** C · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** every E5 and E7 ticket, E9-02 *(decided by the tech lead: settled by this entry's Goal (every claim on the site), E9-02's titles, descriptions, social cards and `llms.txt`, and the register order)*, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Goal (every claim on the site and in e-mails) and the Build of E2-05, which removes the age copy, and of E2-07, which deletes the six translations, and the register order)*, E3-03, E4-09 *(decided by the tech lead: settled by item 4 below)*, E6-03 *(decided by the tech lead: settled by this entry's Goal (every claim on the site and in e-mails) and E6-03's Files and decision 1, which change `src/copy/join.ts`, `src/copy/verification.ts`, `src/copy/email.ts` and the transactional templates and add the final reminder that names the deadline, and `AGENTS.md` §3 rule 20)* · **Blocked by:** —
+**Depends on:** every E5 and E7 ticket, E9-02 *(decided by the tech lead: settled by this entry's Goal (every claim on the site), E9-02's titles, descriptions, social cards and `llms.txt`, and the register order)*, E2-05, E2-07 *(decided by the tech lead: settled by this entry's Goal (every claim on the site and in e-mails) and the Build of E2-05, which removes the age copy, and of E2-07, which deletes the six translations, and the register order)*, E3-03, E4-09 *(decided by the tech lead: settled by item 4 below)*, E6-03 *(decided by the tech lead: settled by this entry's Goal (every claim on the site and in e-mails) and E6-03's Files and decision 1, which change `src/copy/join.ts`, `src/copy/verification.ts`, `src/copy/email.ts` and the transactional templates and add the final reminder that names the deadline, and `AGENTS.md` §3 rule 20)*, and the tickets of 2026-12-29 (§5): E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04, E4-13, E8-04, E8-05, E4-14, E10-09 · **Blocked by:** —
 **References:** [BG §4.4, §7.5] · [BP §8.6] · CI-215
 **Goal:** every factual claim on the site and in e-mails has its source, and none is forbidden.
 **Scope in:** list every claim with its source comment; check fee targets, comparison dating, campaign wording (BG §4.5).
@@ -2891,6 +3155,7 @@ Item numbers continue from the 2026-12-15 block.
 3. **Three files E3-04 leaves off the approved-path list have an owner already, recorded before E3-04 is `done` because E3-05 runs right after it.** `src/copy/e1-11.ts`, the unused copy of the copied thin verification path: E4-02 (its item 2, CI-223). `test/fixtures/interface-primitives/src/pages/sheet.astro` and `test/fixtures/interface-primitives/src/pages/final.astro`, fixture pages that `test/interface-primitives.test.mjs` opens: E3-05 (its item 1). E10-03 waits for both through the E5 tickets (E5-01 depends on E3-05; E5-02, E5-04, E5-13 and E5-14 depend on E4-02). Item 2's check of E3-04's list, once E3-04 is `done`, still covers every other file on it. E10-03 changes none of these files *(decided by the tech lead: settled by item 2, CI-223, E4-02's Files and E3-05's Tests line)*.
 4. **Two more files E3-04 leaves off the approved-path list have an owner already, and E10-03 waits for both owners.** `src/components/brand-lockup.astro`, whose comments describe the Valstara lockup and its brand file `public/images/brand/valstara-stacked-on-dark.svg`: E3-03, whose Scope in replaces the lockup with the supplied Velskins logo files and to which E3-01 item 6 gives the mark. E5-01, which E10-03 already waits for, also lists the file, for the text wordmark it shows until E3-03. `src/copy/giveaway-award.ts` ("Respond to your provisional Valstara giveaway award."): E4-09 (its Files). No E5 or E7 ticket, E9-02, E2-05 or E2-07 reaches E3-03 or E4-09, so both join this entry's **Depends on**. E10-03 waits for E4-09 as it already waits for the E5 tickets. Item 2's check of E3-04's list, once E3-04 is `done`, still covers every other file on it. E10-03 changes neither file *(decided by the tech lead: settled by item 2, E3-01 item 6, E3-03's Scope in and E4-09's Files)*.
 - **Item 2's check, on `main` after E5-07: one file the scan will cover is still off the approved-path list, `src/copy/marketing.ts`, and no open ticket owns it, so E10-03 cannot pass yet.** Every other tracked file under `src/copy/`, `src/content/` or `*.astro` is on the list. `src/copy/marketing.ts` keeps the marketing consent wordings `v1`, `v2` and `v3`, which name Valstara, byte-identical, because stored consents refer to them by version (E4-02 item 67). E4-02 is `done`. No unfinished ticket's **Files** line names the file, and E4-09 item 45 uses it as the unapproved path in the skip proof of `test/forbidden-copy.test.mjs`. Changing those wordings changes what stored consent records say their members agreed to, so the founder decides how they are handled. The founder assigns that decision and any named test rewrite it needs to an open ticket or a follow-up before E10-03 starts. Until then E10-03 does what item 2 says: it stops and reports, does not change the file and adds no path exception. The same three wordings are a leftover for E10-05's scan (its entry) *(decided by the tech lead: settled by item 2, E4-02 item 67, E4-09 item 45 and its named test rewrite, `scripts/forbidden-copy.json` (`approvedPaths`), [`ticket-register.md`](ticket-register.md) (E4-02 and E4-09 `done`) and `AGENTS.md` §4)*
+- **Owner recorded, 2026-12-29:** `src/copy/marketing.ts` belongs to E2-09, which deletes the wordings `v1` to `v3` and puts the file on the approved-path list. E10-03 waits for it, so the note above no longer stops this ticket.
 **Docs:** the audit record.
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -2945,6 +3210,7 @@ Item numbers continue from the 2026-12-15 block.
 4. **The scan exempts exactly one literal, the local-only review file's name `docs/00-valstara-prelaunch-review.md`, and the allowlist does not change (§6, D-207 item 2; QA finding G3-4-P2).** `.gitignore` must name that file to keep it out of the public repository, and `test/docs-references.test.mjs` must name it to skip it (`AGENTS.md` §1 item 7), so neither can drop it. `scripts/ci/legacy-brand-scan.mjs` removes each occurrence of that exact, case-sensitive string from a line before matching, and then scans the rest of the line as usual, so any other term on the same line still fails. No other spelling, path, prefix or file is exempt, and `scripts/ci/legacy-brand-allowlist.json` still holds only what Scope in lists, so neither `.gitignore` nor `test/docs-references.test.mjs` is allowlisted. `.gitignore` joins Files: E10-05 rewords its local-only comment ("the review of the copied Valstara code") so that it names no Valstara, and keeps the two ignore patterns `/docs/sources` and `/docs/00-valstara-prelaunch-review.md` exactly as they are. `test/legacy-brand-scan.test.mjs` shows that a line holding only the exempt name passes, while each of these fails: a line holding the exempt name plus another scanned term, the same name in another case, and a longer or different file name containing `valstara`. Nobody renames the local-only file *(founder decision 2026-12-27)*.
 - **Four legacy fixtures are still on `main`, every ticket they name is `done`, and no open ticket removes them, so the acceptance criterion "`test/fixtures/legacy/` is empty or absent on `main`" cannot pass yet.** `interface-icons.txt` names E3-05, `signup-error-codes.txt` and `subject-export-inventory.txt` name E4-02, and `privacy-model-inventory.txt` names E5-16. Later tickets kept and extended two of them by named test rewrites (E4-03, E4-08, E4-09 and E8-03 for `subject-export-inventory.txt`; E4-02, E4-03, E4-08 and E4-09 for `privacy-model-inventory.txt`). Three are still read: `interface-icons.txt` by `test/interface-primitives.test.mjs`, `subject-export-inventory.txt` by `test/dsr.test.ts` and `privacy-model-inventory.txt` by `test/legal-pages.test.mjs`. `signup-error-codes.txt` is read by no test or script. Removing a fixture that a test reads changes that test, which needs a founder-authorised named test rewrite. E10-05 does not delete or move any of the four: they are not on its **Files** line, and its Scope out sends each leftover back to its owner. The founder assigns their removal, with the named test rewrites it needs, to an open ticket or a follow-up before E10-05 starts. Until then the criterion stays exactly as it is and E10-05 does not pass it. *(decided by the tech lead: settled by this entry's Scope in, Scope out, **Files** and acceptance criteria, [`ticket-register.md`](ticket-register.md) (E3-05, E4-02, E4-03, E4-08, E4-09, E5-16 and E8-03 `done`), the named test rewrites of E4-02, E4-03, E4-08, E4-09 and E8-03, plan §0 rule 1 and `AGENTS.md` §7)*
 - **The marketing consent wordings `v1` to `v3` in `src/copy/marketing.ts` name Valstara, and no open ticket owns them** (E10-03's entry, the note after its item 4). They fail this scan too. E10-05 does not change them and does not allowlist the file. The founder's assignment recorded there settles them for both scans, and until then E10-05 does not pass "Zero matches outside the allowlist" *(decided by the tech lead: settled by this entry's Scope in, Scope out and acceptance criteria, E4-02 item 67 and E10-03 item 2)*
+- **Owner recorded, 2026-12-29:** the four legacy fixtures and the consent wordings `v1` to `v3` belong to E2-09, which E10-05 waits for (**Depends on**: every earlier ticket). The two notes above no longer stop this ticket.
 **Docs:** [`../engineering/ci-cd.md`](../engineering/ci-cd.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -2970,6 +3236,9 @@ Item numbers continue from the 2026-12-15 block.
 2. **E10-06 adds `docs/ops/runbook.md` back to what the image-closure test reads.** When it writes the runbook, "every production source entry point loads only files the runtime image copies" in `test/production-image-entry-closure.test.mjs` reads the runbook as well as `infra/ENV.md` (E1-02 item 5). The expected entry list changes only if the runbook runs a further `node ./src/…` entry point, and then it gains that entry; no assertion is loosened. *(decided by the tech lead under the founder's standing rule of 2026-12-02)*
 **Founder decisions (2026-12-26):**
 3. **The runbook turns `member.dashboard` on before `signup.enabled` and before `email.broadcast`, and `scripts/cutover-check.ts` fails otherwise (§6, D-198 item 3).** The welcome and weekly e-mails' only button opens `/me`, which shows "unavailable" while `member.dashboard` is off. The runbook's flag order puts `member.dashboard` first of the three. The cutover check fails while `signup.enabled` or `email.broadcast` is on and `member.dashboard` is off. `test/cutover-check.test.ts` covers a failing case for each of the two flags and a passing case with all three on *(founder decision 2026-12-26)*.
+**Founder decisions (2026-12-29):**
+4. **The marker search leaves out the files that only explain or record it:** `AGENTS.md`, `docs/plan/`, `docs/engineering/prompts/` and earlier migration files, which are never edited. E10-09 removes the answered markers. The criterion is otherwise unchanged.
+5. **The runbook turns `payout.figures` on only after the payment provider's confirmation of the withdrawal fee is recorded under P-009** (E5-18). The site may go live with it off.
 **Docs:** [`../ops/README.md`](../ops/README.md).
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
 
@@ -3007,4 +3276,26 @@ Item numbers continue from the 2026-12-15 block.
 - `docs/security/threat-model.md` §3 names the reverse-proxy logs and what they never carry.
 **Tests:** `test/caddy-log-redaction.test.mjs` (new).
 **Docs:** [`../security/threat-model.md`](../security/threat-model.md).
+**Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.
+
+### E10-09 — Close the answered placeholders
+**Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** docs and comments
+**Milestone:** 10 Hardening and go-live · **Lane:** D · **Status:** todo · **Effort:** M · **Review:** standard
+**Depends on:** E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04, E4-13, E8-04, E8-05, E4-14 · **Blocked by:** —
+**References:** [`../open-questions.md`](../open-questions.md) §6 (“Founder answers, 2026-12-29”) · `AGENTS.md` §4, “Registered stand-ins” · E10-06
+**Goal:** the list of placeholders shows only what the founder still has to supply.
+**Scope in:** every row in §6 answered “as built” or “approved”, and every row whose ticket is done: its `FOUNDER-INPUT` markers and the row itself.
+**Scope out:** behaviour, copy and tests' assertions, none of which change; the rows still open.
+**Files:** every file `git grep -l "FOUNDER-INPUT P-0"` lists, except those named below; `docs/open-questions.md`.
+**Build:**
+- A marker comment that only says “until the founder decides” goes. Where it also explains the code, the explanation stays, without the marker, and names the decision and its date.
+- These rows stay, with their markers: P-009 (fee confirmation), P-011 and P-012 (legal texts), P-046 (the 3rd prize), P-048 (the prize limit), P-056 (open countries), P-057 (exclusion grounds), and any row added after this entry was written.
+- Before removing a row, compare its answer with the code. If they differ, stop and report; do not change the code.
+- `AGENTS.md`, `docs/plan/` and `docs/engineering/prompts/` only explain the marker and are not changed. Earlier migration files are never edited.
+**Security:** —
+**Acceptance criteria:**
+- `git grep "FOUNDER-INPUT P-"`, outside those paths, finds only the numbers that still have a row, and every row that remains has at least one marker or names its file and key.
+- The full suite passes with no assertion changed.
+**Tests:** the full suite; no new test.
+**Docs:** [`../open-questions.md`](../open-questions.md) §6, and each document that carried a marker.
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.

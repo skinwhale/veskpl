@@ -32,6 +32,7 @@ import {
   containerOwnerArguments,
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
+import { shownGiveawayDatabase } from './helpers/landing-render.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 
 const executeFile = promisify(execFile);
@@ -82,6 +83,7 @@ const articlePattern =
   /<article\b[^>]*data-rules-version="([^"]+)"[^>]*data-rules-sha256="([a-f0-9]{64})"[^>]*>([\s\S]*?)<\/article>/u;
 
 let app;
+let shownGiveaway;
 let browserServer;
 let browser;
 let origin;
@@ -91,9 +93,7 @@ const html = new Map();
 const serverEnv = () => ({
   ADMIN_CREDENTIAL: 'document-pages-admin-credential-32-chars',
   ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
-  DATABASE_URL:
-    process.env.TEST_DATABASE_URL ??
-    'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres',
+  DATABASE_URL: shownGiveaway.databaseUrl,
   HOST: '0.0.0.0',
   IP_PREFIX_PEPPER: 'document-pages-prefix-pepper',
   REFERRAL_SIGNING_SECRET: 'document-pages-referral-secret',
@@ -137,6 +137,8 @@ function textOf(fragment) {
 
 before(async () => {
   await executeFile('npm', ['run', 'build'], { cwd: root });
+  // The rules pages exist only while `giveaway.visible` is on.
+  shownGiveaway = await shownGiveawayDatabase();
   app = await startAppServer({
     label: 'Document pages',
     readyPath: '/privacy',
@@ -209,6 +211,7 @@ after(async () => {
     await exited;
   }
   await app?.stop();
+  await shownGiveaway?.dispose();
 });
 
 test('no content file changed: every recorded file is byte-identical', async () => {

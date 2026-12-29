@@ -146,6 +146,7 @@ test('E11.8-05: no current surface states the superseded giveaway dates', async 
   }
   const { port, dispose } = await startRenderedSiteServer({
     label: 'Claims audit',
+    flags: { 'giveaway.visible': true },
   });
   t.after(dispose);
   for (const path of [
@@ -174,7 +175,7 @@ test('current giveaway claims match the approved rules and prize limits', async 
     'utf8',
   );
   assert.match(signup, /No purchase necessary/u);
-  assert.match(signup, /giveaway is for people aged 18 and over/u);
+  assert.match(signup, /By entering, you confirm you are 13 or older\./u);
   assert.doesNotMatch(award, /18 or older/u);
   // E4-09 item 28: the landing giveaway card is deleted; E5-07 builds the
   // Giveaway 1 section.

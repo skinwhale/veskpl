@@ -820,7 +820,7 @@ test('E5-11: the section sits before the FAQ and passes the forbidden-word scan'
   );
 });
 
-// --- E5-08 Referral program and Giveaway 2 (design spec §4.8, D-246) ------
+// --- E5-08 Referral program (design spec §4.8, D-246) ------
 
 const referralOn = { key: 'referral.enabled', enabled: true };
 const ownCode = 'REFCD2345678';
@@ -866,10 +866,6 @@ const referralCard = (section) =>
   /<article\b[^>]*data-referral-card="([a-z-]+)"[^>]*>([\s\S]*?)<\/article>/u.exec(
     section,
   );
-const drawCard = (section) =>
-  /<article\b[^>]*data-giveaway2-card[^>]*>([\s\S]*?)<\/article>/u.exec(
-    section,
-  )?.[1];
 // The CopyLink island's markup, or its script inline or bundled. Its
 // stylesheet may ship with the page's CSS, which runs nothing.
 const copyLinkShips = (body) =>
@@ -880,7 +876,7 @@ const copyLinkShips = (body) =>
       content.includes('velskins-copy-link'),
   );
 
-test('E5-08: the heading, the subline and the referral draw card render in every flag state', () => {
+test('E5-08: the heading and the subline render in every flag state', () => {
   for (const [name, body] of Object.entries(referralPages)) {
     const [section] = referralsSection(body);
     const heading = /<h2\b[^>]*>([\s\S]*?)<\/h2>/u.exec(section);
@@ -893,7 +889,6 @@ test('E5-08: the heading, the subline and the referral draw card render in every
       decode(section).includes(landingCopy.referrals.subline),
       `${name}: the subline`,
     );
-    assert.ok(drawCard(section), `${name}: the referral draw card`);
   }
 });
 
@@ -1011,36 +1006,23 @@ test('E5-08: referral.enabled on and verified, the card shows the member’s own
   );
 });
 
-test('E5-08: the referral draw card shows the 2nd-place item from settings, the entry rule and that the meter starts at launch', () => {
-  const competition = getCampaignSettings().campaign.competition;
-  const second = competition.prizes.find(
-    (prize) => prize.places.from <= 2 && prize.places.to >= 2,
-  );
-  assert.equal(second.imagePath ?? null, null, 'no image until PL-OQ-19');
-  const card = drawCard(referralsSection(page)[0]);
-  assert.equal(
-    decode(/<h3\b[^>]*>([\s\S]*?)<\/h3>/u.exec(card)[1]),
-    landingCopy.giveaway2.title,
-  );
-  // No image: the neutral tile with the item name (design spec §7).
-  assert.match(card, /data-giveaway2-tile/u);
-  assert.doesNotMatch(card, /<img\b/u);
-  assert.equal(
-    decode(
-      /<span\b[^>]*data-giveaway2-name[^>]*>([\s\S]*?)<\/span>/u.exec(card)[1],
-    ),
-    second.label,
-  );
-  assert.equal(
-    decode(/<p\b[^>]*data-giveaway2-rules[^>]*>([\s\S]*?)<\/p>/u.exec(card)[1]),
-    'Every $10 of net fee revenue your referred users generate = 1 entry. 2nd to 10th place are drawn at random.',
-  );
-  assert.equal(
-    decode(/<p\b[^>]*data-giveaway2-meter[^>]*>([\s\S]*?)<\/p>/u.exec(card)[1]),
-    'The meter starts at launch.',
-  );
-  // The meter itself is the main platform's (Scope out).
-  assert.doesNotMatch(card, /<meter\b|role="progressbar"/u);
+// Founder decision 2026-12-29 (PL-OQ-08 amended): the competition is ranked.
+test('no draw is left: neither section names Giveaway 2, a draw, a drawn place or an entry', () => {
+  for (const [name, body] of Object.entries({
+    ...referralPages,
+    ...competitionPages,
+  })) {
+    for (const [html] of [referralsSection(body), competitionSection(body)]) {
+      const text = decode(
+        html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gu, ''),
+      );
+      assert.doesNotMatch(
+        text,
+        /giveaway|\bdraw|\braffle|\brandom|\bentry\b|\bentries\b|\bodds\b/iu,
+        name,
+      );
+    }
+  }
 });
 
 test('E5-08: regular users are not told that they earn commission (OQ-14)', () => {
@@ -1048,17 +1030,16 @@ test('E5-08: regular users are not told that they earn commission (OQ-14)', () =
     const text = decode(referralsSection(body)[0]);
     assert.doesNotMatch(text, /commission|\bearn|for life|reward/iu);
   }
-  for (const value of [
-    ...Object.values(landingCopy.referrals),
-    landingCopy.giveaway2.entry('$10'),
-    landingCopy.giveaway2.drawn('2nd', '10th'),
-    landingCopy.giveaway2.meter,
-  ])
+  for (const value of Object.values(landingCopy.referrals))
     assert.doesNotMatch(String(value), /commission|\bearn|for life/iu);
 });
 
-test('E5-08: the section sits after the giveaway section and before the partner program, and passes the forbidden-word scan', () => {
-  const body = referralPages.verified;
+test('E5-08: the section sits after the giveaway section and before the partner program, and passes the forbidden-word scan', async () => {
+  const { body } = await renderInTurn({
+    flags: [referralOn, { key: 'giveaway.visible', enabled: true }],
+    memberStatus: 'verified',
+    referral: { code: ownCode, completed: 2 },
+  });
   const [html, ,] = referralsSection(body);
   const referrals = body.indexOf(html);
   const giveaway = body.search(/<section\b[^>]*\bid="giveaway"/u);
@@ -1116,7 +1097,6 @@ async function emptiedCompetitionRoot() {
         competition: {
           ...campaign.campaign.competition,
           poolMinor: null,
-          entryUnitMinor: null,
           prizes: [],
         },
       },
@@ -1155,9 +1135,8 @@ function competitionSection(body) {
   return sections[0];
 }
 
-const competitionCopy = landingCopy.competition;
 const expectedDistinction =
-  "Joining the waitlist does not enter you in the competition. 1st place goes to the referrer whose referred users generate the most net fee revenue. 2nd to 10th place are drawn: every $10 of net fee revenue gives 1 entry. The competition has started: friends you refer now count. Their net fee revenue is counted from launch, and the competition ends when it reaches the prizes' value. One prize per person.";
+  'A referral competition is planned for launch. The rules and dates will be published before it starts. All places are ranked by net fee revenue: the more your referred users generate, the higher you finish. If two people are level, whoever got there first finishes higher. It starts at launch and ends 3 months later, for all places. Joining the waitlist does not enter you in the competition. One prize per person.';
 const leaderboardScripts = (body) =>
   [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu)].filter(
     ([, attributes, content]) =>
@@ -1227,13 +1206,6 @@ test('E5-09: every configured place renders, in the order campaign.competition.p
       /<p\b[^>]*data-competition-value[^>]*>([\s\S]*?)<\/p>/u.exec(html)?.[1] ??
         '',
     ),
-    drawn: /data-competition-drawn/u.test(html)
-      ? decode(
-          /<span\b[^>]*data-competition-drawn[^>]*>([\s\S]*?)<\/span>/u.exec(
-            html,
-          )[1],
-        )
-      : null,
   }));
   // PL-OQ-08: the large first card, then 2nd and 3rd (P-046 labels kept).
   assert.deepEqual(cards, [
@@ -1245,7 +1217,6 @@ test('E5-09: every configured place renders, in the order campaign.competition.p
       tile: true,
       image: false,
       value: 'About $10,000',
-      drawn: null,
     },
     {
       key: '2',
@@ -1255,7 +1226,6 @@ test('E5-09: every configured place renders, in the order campaign.competition.p
       tile: true,
       image: false,
       value: 'About $5,000',
-      drawn: 'Drawn',
     },
     {
       key: '3',
@@ -1265,7 +1235,6 @@ test('E5-09: every configured place renders, in the order campaign.competition.p
       tile: true,
       image: false,
       value: 'About $2,500',
-      drawn: 'Drawn',
     },
   ]);
   const balance =
@@ -1278,7 +1247,7 @@ test('E5-09: every configured place renders, in the order campaign.competition.p
       decode(text),
     ),
     [
-      '4th–10th: $300 on-site balance each, drawn',
+      '4th–10th: $300 on-site balance each',
       'On-site balance buys items. It cannot be withdrawn.',
     ],
   );
@@ -1374,7 +1343,7 @@ test('E5-09: leaderboard.public off (the default), no table, notice or Leaderboa
   assert.doesNotMatch(section, /href="\/leaderboard"/u);
 });
 
-test('E5-09: with the competition settings empty, the ladder says prizes are announced with the rules, and the subline and the parts that need a setting are left out', () => {
+test('E5-09: with the competition settings empty, the ladder says prizes are announced with the rules, and the subline is left out', () => {
   const [section] = competitionSection(competitionPages.emptied);
   assert.equal(
     decode(
@@ -1386,19 +1355,14 @@ test('E5-09: with the competition settings empty, the ladder says prizes are ann
     section,
     /data-competition-subline|data-competition-prize|data-competition-balance/u,
   );
-  // The distinction line is always present, without the places and entry
-  // unit no setting gives.
+  // The distinction line needs no setting.
   assert.equal(
     decode(
       /<p\b[^>]*data-competition-distinction[^>]*>([\s\S]*?)<\/p>/u.exec(
         section,
       )[1],
     ),
-    [
-      competitionCopy.distinction.joining,
-      competitionCopy.distinction.started,
-      competitionCopy.distinction.onePrize,
-    ].join(' '),
+    expectedDistinction,
   );
   assert.match(section, /data-competition-footer/u);
   // The visible text only: the table's island script ships inline here.
@@ -1406,11 +1370,6 @@ test('E5-09: with the competition settings empty, the ladder says prizes are ann
     decode(section.replace(/<script\b[\s\S]*?<\/script>/gu, '')),
     /\$/u,
     'no figure without a setting',
-  );
-  // A drawn place with no entry unit keeps its sentence without a figure.
-  assert.equal(
-    competitionCopy.distinction.drawn('2nd', '10th', null),
-    '2nd to 10th place are drawn.',
   );
 });
 
@@ -1453,8 +1412,11 @@ const giveawayRow = (body, kind) =>
   )?.[0];
 const giveawayCopy = giveaway1Copy.entries;
 
-test('E5-07: flag off gives the neutral prize and rules-publication notice', () => {
-  const section = giveawaySection(page);
+test('E5-07: flag off gives the neutral prize and rules-publication notice', async () => {
+  const { body } = await renderInTurn({
+    flags: [{ key: 'giveaway.visible', enabled: true }],
+  });
+  const section = giveawaySection(body);
   assert.ok(decode(section).includes(giveaway1Copy.heading));
   assert.ok(decode(section).includes(giveaway1Copy.prize.notSet));
   assert.ok(decode(section).includes(giveawayCopy.notOpen));
