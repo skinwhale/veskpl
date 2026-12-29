@@ -2,7 +2,7 @@
 
 Status: done · Ticket: E4-08 · Needed by: E4-08 (and through it E4-09 and E8-03) · Run: 2026-12-28 by the founder and Claude
 
-Historical record: E4-13 removed the Discord entry and the Discord winner condition (PL-OQ-07, amended 2026-12-29), so nothing on the site uses these findings now.
+Historical record: E4-13 removed the Discord entry and the Discord winner condition (PL-OQ-06, amended 2026-12-29), so nothing on the site uses these findings now.
 
 ## How it was run
 

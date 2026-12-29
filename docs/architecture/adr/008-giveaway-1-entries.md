@@ -8,7 +8,7 @@
 
 **Consequences.** E4-07, E4-08, E4-09, E4-13.
 
-**No Discord entry (PL-OQ-07, amended 2026-12-29).** Joining the Discord earns no entry, and a winner need not be a Discord member. E4-13 removes the `discord_join` kind, the bot's codes and the winner's Discord check; its migration refuses while any Discord entry, draw snapshot row or award record exists.
+**No Discord entry (PL-OQ-06, amended 2026-12-29).** Joining the Discord earns no entry, and a winner need not be a Discord member. E4-13 removes the `discord_join` kind, the bot's codes and the winner's Discord check; its migration refuses while any Discord entry, draw snapshot row or award record exists.
 
 **Age confirmation (PL-OQ-13, answered 2026-12-20).** Steam's own age requirement applies. E2-05 removes the copied giveaway opt-in and age checks from accrual, reconciliation, the draw and award verification.
 

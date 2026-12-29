@@ -1,5 +1,5 @@
 -- E4-13: joining the Discord earns no Giveaway 1 entry, and a winner need not
--- be a Discord member (PL-OQ-07, amended 2026-12-29). The X entry stays.
+-- be a Discord member (PL-OQ-06, amended 2026-12-29). The X entry stays.
 --
 -- Refuse first, changing nothing, while any Discord entry, recorded draw
 -- snapshot row or award record exists, so none is lost silently (D-268
