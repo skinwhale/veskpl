@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 
@@ -50,7 +51,10 @@ const appPassword =
 const rulesVersion = 'VS-GW1-20270115-r1';
 const timestamp = new Date('2027-04-01T12:00:00.000Z');
 const day = 86_400_000;
-const responseDays = 7;
+// The shipped setting (founder, 2026-12-29, E4-16): the award step runs on it.
+const responseDays =
+  getCampaignSettings().campaign.giveaway1.winnerResponseDays;
+assert.equal(responseDays, 7);
 const holdDays = 37;
 
 interface Fixture {

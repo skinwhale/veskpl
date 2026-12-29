@@ -44,8 +44,8 @@ const defaults = {
         cap: 10,
       },
       prizeHoldDays: 37,
-      // FOUNDER-INPUT P-050: empty until the founder sets it (E4-09 item 20).
-      winnerResponseDays: null,
+      // The founder's answer of 2026-12-29 (E4-16).
+      winnerResponseDays: 7,
     },
     competition: {
       topN: 10,
@@ -194,7 +194,7 @@ test('campaign.json ships every registered key with its documented default', asy
     },
     {
       places: { from: 2, to: 2 },
-      label: 'An item',
+      label: 'M4A4 | Howl (Factory New)',
       valueMinor: 500_000n,
       kind: 'item',
     },

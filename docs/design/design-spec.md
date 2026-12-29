@@ -252,7 +252,7 @@ All use the shell (§4.1, §4.14). Tickets E5-14, E5-15, E5-16.
 | `/partners/dashboard` | Partner dashboard | Code, link, completed referrals, status; no discount figures | E5-15 |
 | `/giveaway/rules`, `/giveaway/rules/{version}`, `/rules` | Published rules per version; `/rules` redirects to the current rules (BG §4.5 sample copy names velskins.com/rules) | Markdown content, version and hash, published date | E5-16 |
 | `/giveaway/draw` | Draw proof | For each published draw only: rules version and hash, entry count, commit time, drand chain, round and beacon, seed, snapshot hash, winning entry IDs and the draw it replaces; no entry list, download, subscriber ID or name. Before any published draw, or with `giveaway.open` off, one line saying no draw has taken place. Stand-in wording FOUNDER-INPUT P-049 | E4-09 |
-| `/giveaway/award` | Winner status (status token) | Read-only: the award's state (notified, confirmed, delivered, replaced) or "not available"; no form, nothing collected. Stand-in wording FOUNDER-INPUT P-050 | E4-09 |
+| `/giveaway/award` | Winner status (status token) | Read-only: the award's state (notified, confirmed, delivered, replaced) or "not available"; no form, nothing collected | E4-09 |
 | `/leaderboard` | Full leaderboard | Same table as §4.9 with more rows | E5-09 |
 | `/privacy`, `/terms` | **Placeholder routes only** | "This page will be published before the site opens." No legal text (brief rule 8, PL-OQ-14) | E5-16 |
 | `/dsr` | Data request | Export and erasure request flow | E5-16 |

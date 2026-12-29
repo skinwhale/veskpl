@@ -164,6 +164,13 @@ test('blocklist entries match regardless of case, by contained or exact term', a
     ['chatgpt4u', 'brand'],
     ['3n8n23', 'brand'],
     ['Appletv', 'brand'],
+    // The founder's three terms of 2026-12-29 (E4-16).
+    ['STEAM2', 'brand'],
+    ['mysteamdeals', 'brand'],
+    ['VALVE7', 'brand'],
+    ['xxValvexx', 'brand'],
+    ['VELSK2', 'brand'],
+    ['velskfan', 'brand'],
     ['partner', 'reserved'],
     ['PARTNER', 'reserved'],
     ['Launch', 'reserved'],

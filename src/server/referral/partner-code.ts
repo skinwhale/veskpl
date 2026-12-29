@@ -47,7 +47,6 @@ export interface PartnerCodeRulesDependencies {
 }
 
 const partnerCodePattern = /^[A-HJ-NP-Z2-9]{6,16}$/u;
-// FOUNDER-INPUT P-006: confirm which additional terms to block before go-live.
 const blocklistTerm = z.string().regex(/^[A-HJ-NP-Z2-9]+$/u);
 const blocklistCategory = z
   .object({
