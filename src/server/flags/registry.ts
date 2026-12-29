@@ -33,6 +33,12 @@ export const campaignFlagRegistry = Object.freeze({
   'email.launch_announcement': false,
   // E4-08: the X-share and Discord-join entries on /me and the Discord bot.
   'giveaway.social_entries': false,
+  // E5-18: every figure that lands in the bank (the hero's What you keep card
+  // and the comparison section). Off until the payment provider confirms the
+  // withdrawal fee (FOUNDER-INPUT P-009, OQ-04); off, the hero renders without
+  // the card, the comparison section is not rendered and no menu or footer
+  // link points at it (docs/features/README.md).
+  'payout.figures': false,
 } as const);
 
 export type FlagKey = keyof typeof campaignFlagRegistry;

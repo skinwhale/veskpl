@@ -21,6 +21,12 @@ interface Props {
   steamSignIn: boolean;
   /** The page's one signed `referral_capture` value (E5-01 items 3 and 9). */
   referralField: string | null;
+  /**
+   * `payout.figures` (E5-18): off, the hero renders without the What you
+   * keep card and its panel, and the text column keeps its place and width
+   * (FOUNDER-INPUT P-009).
+   */
+  payoutFigures: boolean;
   /** The comparison engine's result at `comparison.defaultPriceMinor`. */
   comparison: {
     currency: string;
@@ -30,7 +36,8 @@ interface Props {
   clock?: () => number;
 }
 
-const { state, steamSignIn, referralField, comparison, clock } = Astro.props;
+const { state, steamSignIn, referralField, payoutFigures, comparison, clock } =
+  Astro.props;
 const settings = getCampaignSettings();
 const { hero } = landingCopy;
 
@@ -103,28 +110,30 @@ const imageSource =
         <span>{hero.verifyUrl} · {hero.apiKey}</span>
       </p>
     </div>
-    <div
-      class:list={[
-        'landing-hero__panel',
-        imageSource !== null && 'landing-hero__panel--image',
-      ]}
-    >
-      {
-        imageSource !== null && (
-          <img
-            class="landing-hero__image"
-            src={imageSource}
-            alt=""
-            decoding="async"
+    {
+      payoutFigures && (
+        <div
+          class:list={[
+            'landing-hero__panel',
+            imageSource !== null && 'landing-hero__panel--image',
+          ]}
+        >
+          {imageSource !== null && (
+            <img
+              class="landing-hero__image"
+              src={imageSource}
+              alt=""
+              decoding="async"
+            />
+          )}
+          <KeepCard
+            currency={comparison.currency}
+            payout={comparison.velskins}
+            buyerFeeBps={settings.fees.buyerFeeBps}
           />
-        )
-      }
-      <KeepCard
-        currency={comparison.currency}
-        payout={comparison.velskins}
-        buyerFeeBps={settings.fees.buyerFeeBps}
-      />
-    </div>
+        </div>
+      )
+    }
   </Container>
 </section>
 

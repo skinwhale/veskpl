@@ -33,6 +33,8 @@ const at = new Date('2026-11-14T09:00:00.000Z');
 const switchedOn: readonly Flag['key'][] = [
   'referral.enabled',
   'leaderboard.public',
+  // E5-18: the existing cases run with the payout figures on.
+  'payout.figures',
 ];
 const defaults: readonly Flag[] = campaignFlagKeys.map((key) => ({
   enabled: switchedOn.includes(key) ? true : campaignFlagRegistry[key],
@@ -107,8 +109,11 @@ function fakeSite(
         const leaderboard = flags.find(
           (flag) => flag.key === 'leaderboard.public',
         )?.enabled;
+        const payout = flags.find(
+          (flag) => flag.key === 'payout.figures',
+        )?.enabled;
         return new Response(
-          `<main data-path="${url.pathname}" data-render="${renders}" data-leaderboard="${String(leaderboard)}">${
+          `<main data-path="${url.pathname}" data-render="${renders}" data-leaderboard="${String(leaderboard)}" data-payout="${String(payout)}">${
             field === null
               ? ''
               : `<input name="referral_capture" type="hidden" value="${field}" />`
@@ -355,6 +360,58 @@ test('a flag change re-renders', async () => {
   site.setFlags(defaults);
   assert.equal(await (await site.request('/leaderboard')).text(), enabledBody);
   assert.equal(site.renders, 4);
+});
+
+// E5-18: the page cache separates the payout.figures states. A flip renders
+// afresh under its own key, never the other state's body, and flipping back
+// serves the first state's stored body again.
+test('E5-18: payout.figures on and off are cached apart', async () => {
+  const site = fakeSite(defaults);
+  const on = await (await site.request('/?ref=ABCDEFGHJKMN')).text();
+  assert.match(on, /data-payout="true"/u);
+  site.setFlags(withFlag(defaults, 'payout.figures', false));
+  const off = await (await site.request('/?ref=ABCDEFGHJKMN')).text();
+  assert.equal(site.renders, 2);
+  assert.match(off, /data-payout="false"/u);
+  await site.request('/?ref=ABCDEFGHJKMN');
+  assert.equal(site.renders, 2);
+  site.setFlags(defaults);
+  const again = await (await site.request('/?ref=ABCDEFGHJKMN')).text();
+  assert.equal(site.renders, 2);
+  assert.match(again, /data-payout="true"/u);
+  assert.notEqual(
+    landingFlagGeneration(defaults),
+    landingFlagGeneration(withFlag(defaults, 'payout.figures', false)),
+  );
+});
+
+test('E5-18: the rendered landing caches its card and comparison only in the payout.figures on state', async () => {
+  const paths = ['/?ref=ABCDEFGHJKMN', '/?ref=ABCDEFGHJKMN'];
+  const on = await renderPages({
+    paths,
+    flags: [...referralOn, { key: 'payout.figures', enabled: true }],
+  });
+  const off = await renderPages({ paths, flags: referralOn });
+  const shows = (body: string) => ({
+    card: /\bkeep-card\b/u.test(body),
+    comparison: /\bid="comparison"/u.test(body),
+    fees: /href="#comparison"/u.test(body),
+  });
+  for (const page of on)
+    assert.deepEqual(shows(page.body), {
+      card: true,
+      comparison: true,
+      fees: true,
+    });
+  for (const page of off)
+    assert.deepEqual(shows(page.body), {
+      card: false,
+      comparison: false,
+      fees: false,
+    });
+  assert.notEqual(on[0]?.flagGeneration, off[0]?.flagGeneration);
+  assert.equal(on[1]?.flagGeneration, on[0]?.flagGeneration);
+  assert.equal(off[1]?.flagGeneration, off[0]?.flagGeneration);
 });
 
 test('the cache does not grow with referral codes', async () => {

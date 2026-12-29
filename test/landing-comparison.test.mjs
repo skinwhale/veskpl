@@ -88,7 +88,7 @@ async function serve(t, settings, enabled = true) {
     label: 'Landing comparison',
     host: '0.0.0.0',
     root,
-    flags: { 'comparison.enabled': enabled },
+    flags: { 'comparison.enabled': enabled, 'payout.figures': true },
   });
   t.after(site.dispose);
   const engine = createComparisonEngine({

@@ -289,7 +289,8 @@ test(
     assert.match(code ?? '', /^[A-Z0-9]{12}$/u);
     await fixture.owner.execute({
       text: `INSERT INTO campaign_flag (key, enabled, updated_by)
-        VALUES ('referral.enabled', true, 'gate-3-comparison-attribution')`,
+        VALUES ('referral.enabled', true, 'gate-3-comparison-attribution'),
+               ('payout.figures', true, 'gate-3-comparison-attribution')`,
     });
     const { port, request } = await startAttributionApp(t, fixture, '0.0.0.0');
     const browserOrigin = `http://host.docker.internal:${port}`;
@@ -430,7 +431,8 @@ test(
     const [first, second] = referrers;
     await fixture.owner.execute({
       text: `INSERT INTO campaign_flag (key, enabled, updated_by)
-        VALUES ('referral.enabled', true, 'gate-3-comparison-cache')`,
+        VALUES ('referral.enabled', true, 'gate-3-comparison-cache'),
+               ('payout.figures', true, 'gate-3-comparison-cache')`,
     });
     // One server, so the second landing can be served from the render cache
     // the first one filled.

@@ -188,7 +188,13 @@ before(async () => {
   site = await startRenderedSiteServer({
     label: 'Layout shell',
     host: '0.0.0.0',
-    flags: { 'giveaway.visible': true, 'referral.enabled': true },
+    // E5-18: payout.figures on, so the Fees links show; the socialSite runs
+    // on the registry defaults and proves them hidden.
+    flags: {
+      'giveaway.visible': true,
+      'referral.enabled': true,
+      'payout.figures': true,
+    },
   });
   pausedSite = await startRenderedSiteServer({
     label: 'Layout shell, Steam sign-in paused',
@@ -441,6 +447,84 @@ test('item 4: every listed link target exists, and every design spec link whose 
   for (const { target } of layoutCopy.navLinks) {
     if (layoutCopy.existingNavTargets.includes(target)) continue;
     assert.doesNotMatch(landing, new RegExp(`href="/?#${target}"`, 'u'));
+  }
+});
+
+// E5-18 founder decision 2 (2026-12-29): the Fees link follows
+// payout.figures. On, the header's section links carry #comparison "Fees"
+// between Partners and FAQ, and the footer's first column carries it after
+// "Partner program", on / and with the / prefix on another page; off, neither
+// shows.
+function headerNavLinks(header) {
+  const bar = /<nav class="site-nav"[\s\S]*?<\/nav>/u.exec(header);
+  const menu = /<nav\s+class="site-mobile-menu__links"[\s\S]*?<\/nav>/u.exec(
+    header,
+  );
+  assert.ok(bar && menu, 'the bar and the menu carry the section links');
+  return [bar[0], menu[0]].map((nav) =>
+    [...nav.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/gu)].map(
+      ([, href, label]) => [href, label.trim()],
+    ),
+  );
+}
+
+function footerFirstColumn(body) {
+  const column =
+    /<ul class="footer-links site-footer__column"[^>]*>([\s\S]*?)<\/ul>/u.exec(
+      body,
+    );
+  assert.ok(column, 'the footer has a first column');
+  return [
+    ...column[1].matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/gu),
+  ].map(([, href, label]) => [href, label.trim()]);
+}
+
+test('E5-18: payout.figures on, the Fees link stands between Partners and FAQ in the header and after Partner program in the footer', async () => {
+  for (const [path, prefix] of [
+    ['/', ''],
+    ['/privacy', '/'],
+  ]) {
+    const body = await fetchPage(site, path);
+    for (const links of headerNavLinks(headerOf(body))) {
+      const labels = links.map(([, label]) => label);
+      const fees = labels.indexOf('Fees');
+      assert.ok(fees > 0, `${path}: the header carries Fees`);
+      assert.deepEqual(
+        links[fees],
+        [`${prefix}#comparison`, 'Fees'],
+        `${path}: Fees points at the comparison`,
+      );
+      assert.equal(labels[fees - 1], 'Partners', path);
+      assert.equal(labels[fees + 1], 'FAQ', path);
+    }
+    const column = footerFirstColumn(body);
+    const programme = column.findIndex(
+      ([, label]) => label === 'Partner program',
+    );
+    assert.ok(programme >= 0, `${path}: the footer carries Partner program`);
+    assert.deepEqual(
+      column[programme + 1],
+      [`${prefix}#comparison`, 'Fees'],
+      `${path}: Fees follows Partner program`,
+    );
+  }
+});
+
+test('E5-18: payout.figures off (the default), neither the header nor the footer shows a Fees link', async () => {
+  for (const path of ['/', '/privacy']) {
+    const body = await fetchPage(socialSite, path);
+    for (const links of headerNavLinks(headerOf(body))) {
+      const labels = links.map(([, label]) => label);
+      assert.ok(!labels.includes('Fees'), `${path}: no Fees in the header`);
+      // The rest of the section links stay, Partners then FAQ.
+      assert.equal(labels[labels.indexOf('Partners') + 1], 'FAQ', path);
+    }
+    assert.ok(
+      !footerFirstColumn(body).some(([, label]) => label === 'Fees'),
+      `${path}: no Fees in the footer`,
+    );
+    assert.doesNotMatch(body, /href="\/?#comparison"/u, path);
+    assert.doesNotMatch(body, /\bid="comparison"/u, path);
   }
 });
 
