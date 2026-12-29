@@ -21,7 +21,7 @@ Status: authoritative. Flags live in `src/server/flags/registry.ts` (copied mech
 | `auth.steam` | on | Steam sign-in (off = sign-in paused with an honest message; the shell header hides its Sign in form on server-rendered pages, E5-01) | E4-01 |
 | `steam.profile` | off | Persona, avatar and limited-account checks | E4-03 |
 | `email.launch_announcement` | off | The launch announcement send | E7-04 |
-| `giveaway.social_entries` | off | X and Discord entries | E4-08 |
+| `giveaway.social_entries` | off | The X entry (E4-13 removed the Discord entry) | E4-08, E4-13 |
 | `payout.figures` | off | Every figure that lands in the bank: the hero's What you keep card and the comparison section (off = the hero renders without the card, its text column in place; the comparison section is not rendered and the menu and footer show no Fees link). On only once the payment provider's confirmation of the withdrawal fee is recorded under P-009 (OQ-04); the E10-06 runbook turns it on | E5-18 |
 
 ## Removed flags

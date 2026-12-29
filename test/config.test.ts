@@ -114,10 +114,6 @@ test('E1-12 validates and types the complete application environment', () => {
     resendApiKey: 'local-test-resend-key',
     resendWebhookSecret: validEnvironment.RESEND_WEBHOOK_SECRET,
     steamWebApiKey: null,
-    discordPublicKey: null,
-    discordBotToken: null,
-    discordApplicationId: null,
-    discordGuildId: null,
     brevoWebhookToken: validEnvironment.BREVO_WEBHOOK_TOKEN,
     resendWebhookGapMinutes: 120,
     resendDomainAuthentication: {

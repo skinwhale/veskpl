@@ -16,7 +16,6 @@ src/
   server/
     settings/       the settings registry loader (E1-05)
     steam/          Steam OpenID and profile providers (E4-01, E4-03) — new
-    discord/        Discord interactions and the guild-member lookup (E4-08) — new
     session/        member sessions and CSRF (E4-01)                 — new
     subscriber/     membership, e-mail step, reminders, expiry, DSR hooks
     verification/   e-mail verification tokens
@@ -54,7 +53,7 @@ The report opens a separate pool. The optional second argument to `createPool` s
 | `pages/`, `islands/` | `server/<module>/index.ts`, `copy/`, `components/`, `layouts/` |
 | `server/<module>/` | `server/db/`, `server/settings/`, `server/flags/`, other modules' `index.ts` |
 | `server/db/` | `pg` only |
-| `server/steam/`, `server/discord/provider.ts`, `server/email/providers/`, `server/turnstile/`, `server/giveaway/beacon.ts` | their vendor's HTTP API — the only places that call a third party |
+| `server/steam/`, `server/email/providers/`, `server/turnstile/`, `server/giveaway/beacon.ts` | their vendor's HTTP API — the only places that call a third party |
 
 The copied lint rules that enforce these (vendor SDKs, SQL outside `db`) stay and are extended to the new modules.
 

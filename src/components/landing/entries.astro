@@ -23,9 +23,9 @@ import { getCampaignSettings } from '../../server/settings/index.ts';
     (FOUNDER-INPUT P-055) and no actionable row.
   - a limited account (PL-OQ-12): "Not eligible for giveaways", every row
     greyed out and not clickable, and a link when the re-check form is available.
-  The X and Discord rows show only with `giveaway.social_entries` on; for an
-  eligible verified member they open E4-08's dialogs, which post to
-  /api/me/giveaway and come back to /me.
+  The X row shows only with `giveaway.social_entries` on; for an eligible
+  verified member it opens E4-08's dialog, which posts to /api/me/giveaway
+  and comes back to /me.
 */
 type Viewer = 'signed-out' | 'no-member' | 'not-verified' | 'verified';
 
@@ -42,7 +42,6 @@ interface Props {
   entries: MemberEntries | null;
   social: boolean;
   csrf: string | null;
-  discordServerUrl: string | null;
   recheckHref: string | null;
   memberPage?: boolean;
 }
@@ -58,7 +57,6 @@ const {
   entries,
   social,
   csrf,
-  discordServerUrl,
   recheckHref,
   memberPage = false,
 } = Astro.props;
@@ -68,13 +66,13 @@ const values = getCampaignSettings().campaign.giveaway1.entries;
 const phase = !open ? 'not-open' : drawn ? 'drawn' : closed ? 'closed' : 'open';
 const own = viewer === 'verified' ? entries : null;
 const checklist = phase === 'open' || phase === 'closed';
-// The X and Discord rows act only for a verified member while entries are
-// open; a limited member sees them greyed out (E4-08, PL-OQ-12).
+// The X row acts only for a verified member while entries are open; a
+// limited member sees it greyed out (E4-08, PL-OQ-12).
 const socialRows = social && checklist;
 const socialMember = socialRows && viewer === 'verified' && csrf !== null;
 const actionable = socialMember && phase === 'open' && !limited;
 
-type RowKey = 'join' | 'referral' | 'x' | 'discord';
+type RowKey = 'join' | 'referral' | 'x';
 const rows: {
   key: RowKey;
   label: string;
@@ -118,24 +116,10 @@ const rows: {
         },
       ]
     : []),
-  ...(socialRows && values.discordJoin > 0
-    ? [
-        {
-          key: 'discord' as const,
-          label: memberPage
-            ? giveawaySocialCopy.discord.action
-            : copy.rows.discord,
-          value: copy.value(values.discordJoin),
-          ticked: own?.discord === true,
-        },
-      ]
-    : []),
 ];
-const socialEntry = (key: RowKey) =>
-  key === 'x' || key === 'discord' ? key : null;
-// An eligible member's X or Discord row that is not yet ticked opens its
-// dialog.
-const opens = (key: 'x' | 'discord') =>
+const socialEntry = (key: RowKey) => (key === 'x' ? key : null);
+// An eligible member's X row that is not yet ticked opens its dialog.
+const opens = (key: 'x') =>
   actionable && rows.some((row) => row.key === key && !row.ticked);
 const line =
   phase === 'closed'
@@ -272,15 +256,6 @@ const line =
   }
 
   {csrf !== null && opens('x') && <SocialEntryDialog entry="x" csrf={csrf} />}
-  {
-    csrf !== null && opens('discord') && (
-      <SocialEntryDialog
-        entry="discord"
-        csrf={csrf}
-        serverUrl={discordServerUrl}
-      />
-    )
-  }
 
   <div class="entries__footer" data-entries-footer>
     <p>{copy.eligibility}</p>
@@ -380,7 +355,7 @@ const line =
     line-height: var(--leading-2);
   }
 
-  /* The X and Discord actions read as the row's label, underlined. */
+  /* The X action reads as the row's label, underlined. */
   .entries :global(.entries__action) {
     min-block-size: var(--tap-min);
     padding-inline: var(--space-0);

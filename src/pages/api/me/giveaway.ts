@@ -14,8 +14,8 @@ import { verifySessionCsrf } from '../../../server/session/index.ts';
 import { resolvePageSession } from '../../../server/session/runtime.ts';
 
 /**
- * `POST /api/me/giveaway` (E4-08): the member's X post link or Discord code
- * from the dialog on `/me`, granted at once. Session, CSRF, member and flag
+ * `POST /api/me/giveaway` (E4-08): the member's X post link from the dialog
+ * on `/me`, granted at once. Session, CSRF, member and flag
  * first; then the service limits, parses and decides. A request whose
  * `Accept` header contains `text/html` gets a native `303` back to `/me`
  * with one closed `giveaway` value; every other request gets JSON.
@@ -50,18 +50,14 @@ const statuses: Record<ErrorCode, number> = {
 const refusalStates: Record<SocialEntryRefusal, string> = {
   not_eligible: 'not-eligible',
   invalid_link: 'invalid-link',
-  invalid_code: 'invalid-code',
   already_entered: 'already-entered',
-  discord_taken: 'discord-taken',
   cap_reached: 'cap-reached',
 };
 
 const refusalMessages: Record<SocialEntryRefusal, string> = {
   not_eligible: giveawaySocialCopy.results.notEligible,
   invalid_link: giveawaySocialCopy.results.invalidLink,
-  invalid_code: giveawaySocialCopy.results.invalidCode,
   already_entered: giveawaySocialCopy.results.alreadyEntered,
-  discord_taken: giveawaySocialCopy.results.discordTaken,
   cap_reached: giveawaySocialCopy.results.capReached,
 };
 
@@ -97,10 +93,10 @@ function nativeAnswer(
   return new Response(null, { status: 303, headers });
 }
 
-const form = z.discriminatedUnion('entry', [
-  z.object({ entry: z.literal('x'), link: z.string().max(2_048) }),
-  z.object({ entry: z.literal('discord'), code: z.string().max(64) }),
-]);
+const form = z.object({
+  entry: z.literal('x'),
+  link: z.string().max(2_048),
+});
 
 export function createGiveawayRoute(
   dependencies: GiveawayRouteDependencies,
@@ -135,24 +131,18 @@ export function createGiveawayRoute(
     const fields = await request.formData().catch(() => null);
     if (!verifySessionCsrf(session.csrf, fields?.get('csrf')))
       return reject('csrf_failed', securityCopy.csrfFailed, 'error');
-    const entry = z.enum(['x', 'discord']).safeParse(fields?.get('entry'));
     const parsed = form.safeParse({
-      entry: entry.data,
+      entry: fields?.get('entry') ?? undefined,
       link: fields?.get('link') ?? undefined,
-      code: fields?.get('code') ?? undefined,
     });
     let outcome: SocialEntryOutcome;
     try {
       outcome = await dependencies.submit({
         steamId64: session.steamId64,
-        entry: entry.data === 'discord' ? 'discord_join' : 'x_share',
+        entry: 'x_share',
         // A missing or unexpected field is refused by the service after the
         // member, flag and rate-limit checks, as a malformed one is.
-        value: !parsed.success
-          ? null
-          : parsed.data.entry === 'x'
-            ? parsed.data.link
-            : parsed.data.code,
+        value: parsed.success ? parsed.data.link : null,
       });
     } catch (error) {
       return failed(error);
@@ -184,12 +174,9 @@ export function createGiveawayRoute(
           request,
           json(200, {
             status: 'accepted',
-            message:
-              outcome.entry === 'x_share'
-                ? giveawaySocialCopy.results.xGranted
-                : giveawaySocialCopy.results.discordGranted,
+            message: giveawaySocialCopy.results.xGranted,
           }),
-          outcome.entry === 'x_share' ? 'x-granted' : 'discord-granted',
+          'x-granted',
         );
     }
   };

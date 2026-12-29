@@ -43,7 +43,6 @@ export interface MemberEntries {
   /** Friends' referral entries held, shown up to `referralMax`. */
   readonly referrals: number;
   readonly x: boolean;
-  readonly discord: boolean;
   /** Every entry the member holds that is not voided. */
   readonly total: number;
 }
@@ -62,8 +61,7 @@ export function presentMemberEntries(
     join: live.base > 0,
     referrals: Math.min(live.referral, Math.max(referralMax, 0)),
     x: live.xShare > 0,
-    discord: live.discordJoin > 0,
-    total: live.base + live.referral + live.xShare + live.discordJoin,
+    total: live.base + live.referral + live.xShare,
   };
 }
 

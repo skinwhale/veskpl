@@ -91,7 +91,7 @@ function service(
     clock: () => options.now ?? afterFreeze,
     freezeAt: () =>
       options.freezeAt === undefined ? freeze : options.freezeAt,
-    drawCheck: async () => ({ xPostUrl: null, discord: 'not_linked' }),
+    drawCheck: async () => ({ xPostUrl: null }),
   });
 }
 
@@ -797,7 +797,7 @@ test('flag off: all four routes answer 503 unavailable and read and write nothin
     freezeAt: () => freeze,
     drawCheck: async () => {
       drawChecks += 1;
-      return { xPostUrl: null, discord: 'unknown' };
+      return { xPostUrl: null };
     },
   });
   const id = randomUUID();

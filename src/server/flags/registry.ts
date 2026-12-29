@@ -31,7 +31,7 @@ export const campaignFlagRegistry = Object.freeze({
   // joining are exactly as E4-02 left them (docs/features/README.md).
   'steam.profile': false,
   'email.launch_announcement': false,
-  // E4-08: the X-share and Discord-join entries on /me and the Discord bot.
+  // E4-08: the X-share entry on /me.
   'giveaway.social_entries': false,
   // E5-18: every figure that lands in the bank (the hero's What you keep card
   // and the comparison section). Off until the payment provider confirms the

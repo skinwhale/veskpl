@@ -7,8 +7,8 @@ import {
   type ActivityImportService,
 } from '../../../../../../server/giveaway/activity-import.ts';
 
-// E8-03 (D-263 item 3): the winner view. A drawn winner's stored X link,
-// E4-08's Discord draw check and the recorded X post outcome.
+// E8-03 (D-263 item 3): the winner view. A drawn winner's stored X link and
+// the recorded X post outcome.
 export function createAwardReviewRoute(
   service: ActivityImportService,
 ): APIRoute {

@@ -29,7 +29,6 @@ import {
 } from '../src/server/giveaway/award.ts';
 import { createDrawService } from '../src/server/giveaway/draw.ts';
 import { createSocialEntryService } from '../src/server/giveaway/social-entry.ts';
-import type { GuildMembership } from '../src/server/discord/provider.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 import {
@@ -609,14 +608,8 @@ test('the winner checks are insert-only, need a person, and a confirmed or deliv
   }
 });
 
-test('a failed check, a fake X or Discord entry and the deadline replace the winner with reason and actor; a person decides every reason but deadline and erasure', async () => {
-  for (const reason of [
-    'identity',
-    'trade',
-    'x_entry',
-    'discord_entry',
-    'deadline',
-  ] as const) {
+test('a failed check, a fake X entry and the deadline replace the winner with reason and actor; a person decides every reason but deadline and erasure', async () => {
+  for (const reason of ['identity', 'trade', 'x_entry', 'deadline'] as const) {
     const db = await fixture();
     try {
       const winner = await person(db.owner);
@@ -727,7 +720,7 @@ test('a failed check, a fake X or Discord entry and the deadline replace the win
   }
 });
 
-test('the candidate reason check accepts the six E4-09 reasons with their actors and refuses sanctions, skill and age', async () => {
+test('the candidate reason check accepts the five reasons with their actors and refuses sanctions, skill, age and the removed Discord entry (E4-13)', async () => {
   const db = await fixture();
   try {
     const winner = await person(db.owner);
@@ -749,7 +742,7 @@ test('the candidate reason check accepts the six E4-09 reasons with their actors
                WHERE subscriber_id = $1`,
         values: [winner],
       });
-    for (const reason of ['age', 'sanctions', 'skill'])
+    for (const reason of ['age', 'sanctions', 'skill', 'discord_entry'])
       await assert.rejects(() => mark(reason, 'founder:test'), {
         code: '23514',
         constraint: 'giveaway_award_candidate_reason_check',
@@ -757,7 +750,6 @@ test('the candidate reason check accepts the six E4-09 reasons with their actors
     for (const [reason, actor] of [
       ['identity', 'founder:test'],
       ['x_entry', 'founder:test'],
-      ['discord_entry', 'founder:test'],
       ['trade', 'founder:test'],
       ['deadline', 'system:award'],
       ['erasure', 'system:award'],
@@ -772,7 +764,7 @@ test('the candidate reason check accepts the six E4-09 reasons with their actors
       assert.equal(await reset(), 1, reason);
     }
     // Only the deadline sweep and erasure replace without a person.
-    for (const reason of ['identity', 'x_entry', 'discord_entry', 'trade'])
+    for (const reason of ['identity', 'x_entry', 'trade'])
       await assert.rejects(() => mark(reason, 'system:award'), {
         code: '23514',
         constraint: 'giveaway_award_candidate_replaced_actor',
@@ -1108,11 +1100,8 @@ test('E4-09 AC4: a replaced winner is drawn again by a new draw that leaves out 
   }
 });
 
-/** E4-08's real draw check, with the Discord answer the test chooses. */
-function socialCheck(
-  db: DatabasePool,
-  discord: () => Promise<GuildMembership>,
-) {
+/** E4-08's real draw check. */
+function socialCheck(db: DatabasePool) {
   const social = createSocialEntryService(db, {
     flags: { isEnabled: async () => true },
     currentRules: () => {
@@ -1124,26 +1113,18 @@ function socialCheck(
       referralMax: 3,
       cap: 10,
       xShare: 1,
-      discordJoin: 1,
     },
-    discordCodeTtlMinutes: 15,
-    pepper: 'e8-03-test-pepper-not-a-secret',
-    discord: { guildMembership: () => discord() },
     clock: () => timestamp,
   });
   return (subscriberId: string) => social.drawCheck(subscriberId);
 }
 
-function reviewService(
-  db: DatabasePool,
-  discord: () => Promise<GuildMembership>,
-  now: () => Date = () => timestamp,
-) {
+function reviewService(db: DatabasePool, now: () => Date = () => timestamp) {
   return createActivityImportService(db, {
     flags: { isEnabled: async () => true },
     clock: now,
     freezeAt: () => timestamp,
-    drawCheck: socialCheck(db, discord),
+    drawCheck: socialCheck(db),
   });
 }
 
@@ -1183,7 +1164,7 @@ async function auditCount(db: Fixture): Promise<number> {
   return row?.count ?? 0;
 }
 
-test('E8-03 AC4: the winner view shows the stored X link and the Discord draw check; unknown stores nothing; the X post outcome is recorded once with its actor', async () => {
+test('E8-03 AC4: the winner view shows the stored X link and stores nothing; the X post outcome is recorded once with its actor', async () => {
   const db = await fixture();
   try {
     const winner = await person(db.owner);
@@ -1192,21 +1173,13 @@ test('E8-03 AC4: the winner view shows the stored X link and the Discord draw ch
     await service(db.app, () => now.value).initialize();
     const award = await onlyAward(db);
 
-    // No X or Discord entry: no link, and the Discord user is not linked.
-    let discordCalls = 0;
-    const answer: { value: GuildMembership | 'throw' } = { value: 'member' };
-    const reviews = reviewService(db.app, async () => {
-      discordCalls += 1;
-      if (answer.value === 'throw') throw new Error('Discord is down');
-      return answer.value;
-    });
+    // No X entry: no link.
+    const reviews = reviewService(db.app);
     assert.deepEqual(await view(reviews, award.id), {
       award_id: award.id,
       x_post_url: null,
-      discord: 'not_linked',
       x_post_outcome: null,
     });
-    assert.equal(discordCalls, 0);
 
     const xPostUrl = 'https://x.com/example_user/status/1234567890';
     await db.owner.execute({
@@ -1215,32 +1188,14 @@ test('E8-03 AC4: the winner view shows the stored X link and the Discord draw ch
              VALUES ($1, 'x_share', $2, $3)`,
       values: [winner, xPostUrl, timestamp],
     });
-    await db.owner.execute({
-      text: `INSERT INTO giveaway_social_entry
-               (subscriber_id, kind, discord_user_id, discord_joined_at, created_at)
-             VALUES ($1, 'discord_join', '123456789012345678', $2, $2)`,
-      values: [winner, timestamp],
-    });
-    for (const discord of ['member', 'not_member'] as const) {
-      answer.value = discord;
-      assert.deepEqual(await view(reviews, award.id), {
-        award_id: award.id,
-        x_post_url: xPostUrl,
-        discord,
-        x_post_outcome: null,
-      });
-    }
-    // Discord unreachable: `unknown`, nothing stored and no audit row.
-    answer.value = 'throw';
+    // Reading the view stores nothing and writes no audit row.
     const audits = await auditCount(db);
     assert.deepEqual(await view(reviews, award.id), {
       award_id: award.id,
       x_post_url: xPostUrl,
-      discord: 'unknown',
       x_post_outcome: null,
     });
     assert.equal(await auditCount(db), audits);
-    assert.equal(discordCalls, 3);
 
     // A malformed body or an unknown award is refused.
     for (const response of [
@@ -1291,11 +1246,9 @@ test('E8-03 AC4: the winner view shows the stored X link and the Discord draw ch
         },
       ],
     );
-    answer.value = 'member';
     assert.deepEqual(await view(reviews, award.id), {
       award_id: award.id,
       x_post_url: xPostUrl,
-      discord: 'member',
       x_post_outcome: 'failed',
     });
 
@@ -1340,7 +1293,7 @@ test('E8-03: the X post outcome is accepted only for a notified or confirmed awa
     const awards = service(db.app, () => timestamp);
     await awards.initialize();
     const award = await onlyAward(db);
-    const reviews = reviewService(db.app, async () => 'member');
+    const reviews = reviewService(db.app);
 
     const outcomes = await Promise.all(
       (['passed', 'failed', 'passed', 'failed', 'passed'] as const).map(
@@ -1378,12 +1331,12 @@ test('E8-03: the X post outcome is accepted only for a notified or confirmed awa
       assert.equal(
         await secondAwards.replaceWinner({
           awardId: replaced.id,
-          reason: 'discord_entry',
+          reason: 'x_entry',
           actor: 'founder:test',
         }),
         'recorded',
       );
-      const secondReviews = reviewService(second.app, async () => 'member');
+      const secondReviews = reviewService(second.app);
       const refused = await xPost(secondReviews, replaced.id, {
         outcome: 'passed',
       });

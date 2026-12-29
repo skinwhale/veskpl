@@ -35,7 +35,6 @@
   "test/cross-site-form-guard.test.mjs": 0.9,
   "test/db.test.ts": 14.7,
   "test/deploy.test.mjs": 111.5,
-  "test/discord-interactions.test.ts": 4.1,
   "test/dispatch-language.test.ts": 1.4,
   "test/docs-references.test.mjs": 1.9,
   "test/document-contents.test.ts": 0.2,

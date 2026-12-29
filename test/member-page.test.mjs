@@ -913,7 +913,7 @@ test(
 );
 
 test(
-  'E4-08 /me: the X and Discord entry actions for an eligible member, greyed out for a limited one, and none with the flag off',
+  'E4-08 /me: the X entry action for an eligible member, greyed out for a limited one, and none with the flag off',
   { timeout: 300_000 },
   async (t) => {
     const app = await startRenderedSiteServer({
@@ -990,14 +990,18 @@ test(
       ).rows.map((row) => row.method);
 
     await t.test(
-      'an eligible member sees both actions and their dialogs',
+      'an eligible member sees the X action and its dialog, and no Discord action',
       async () => {
         const body = await page('/me', sessions.eligible);
         assert.match(body, /data-me-social="eligible"/u);
         assert.match(body, /data-entries="open"/u);
         assert.match(body, /data-entries-row="x"/u);
-        assert.match(body, /data-entries-row="discord"/u);
-        for (const entry of ['x', 'discord']) {
+        // E4-13: joining the Discord earns no entry.
+        assert.doesNotMatch(
+          body,
+          /data-entries-row="discord"|data-me-social-action="discord"|me-social-discord-dialog/u,
+        );
+        for (const entry of ['x']) {
           const action = actionOf(body, entry);
           assert.ok(action, entry);
           assert.doesNotMatch(action, /\sdisabled\b/u);
@@ -1027,24 +1031,22 @@ test(
           );
         }
         assert.ok(body.includes(giveawaySocialCopy.x.action));
-        assert.ok(body.includes(giveawaySocialCopy.discord.action));
         // No island and no third-party script: the dialogs run without one.
         assert.doesNotMatch(body, /discord\.com|x\.com|twitter\.com/u);
       },
     );
 
     await t.test(
-      'a limited member sees both actions greyed out and no dialog',
+      'a limited member sees the X action greyed out and no dialog',
       async () => {
         const body = await page('/me', sessions.limited);
         assert.match(body, /data-me-social="limited"/u);
         assert.ok(body.includes(memberStatusCopy.steam.heading));
-        for (const entry of ['x', 'discord']) {
-          const action = actionOf(body, entry);
-          assert.ok(action, entry);
-          assert.match(action, /\sdisabled\b/u);
-          assert.doesNotMatch(action, /commandfor|popovertarget/u);
-        }
+        const action = actionOf(body, 'x');
+        assert.ok(action);
+        assert.match(action, /\sdisabled\b/u);
+        assert.doesNotMatch(action, /commandfor|popovertarget/u);
+        assert.equal(actionOf(body, 'discord'), undefined);
         assert.doesNotMatch(body, /<dialog\b[^>]*id="me-social-/u);
         // The server refuses the limited member by every route.
         const refused = await post(
@@ -1091,7 +1093,8 @@ test(
           /data-me-social-entry="x"[\s\S]*?data-me-social-done/u,
         );
         assert.doesNotMatch(body, /<dialog\b[^>]*id="me-social-x-dialog"/u);
-        assert.ok(actionOf(body, 'discord'));
+        // No other action is left to take.
+        assert.doesNotMatch(body, /data-me-social-action=/u);
         // Every other value is ignored.
         const bogus = await page('/me?giveaway=granted', sessions.eligible);
         for (const message of Object.values(giveawaySocialCopy.results))
@@ -1118,7 +1121,6 @@ test(
           );
           for (const text of [
             giveawaySocialCopy.x.action,
-            giveawaySocialCopy.discord.action,
             giveawaySocialCopy.results.xGranted,
           ])
             assert.ok(!body.includes(text), text);
@@ -1126,8 +1128,8 @@ test(
         const paused = await post(
           {
             csrf: sessions.eligible.csrf,
-            entry: 'discord',
-            code: 'ABCDE-FGHJK',
+            entry: 'x',
+            link: 'https://x.com/someone/status/2',
           },
           sessions.eligible,
         );

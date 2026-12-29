@@ -94,8 +94,7 @@ export const adminCopy = {
       'Send { "decision": "kept" } or { "decision": "excluded", "reason" }, the reason one line of 1 to 200 characters, with no email or IP address.',
     awardCheckInvalid:
       'Send { "check": "identity" or "trade", "outcome": "passed" or "failed" }.',
-    awardReplaceInvalid:
-      'Send { "reason": "identity", "x_entry", "discord_entry" or "trade" }.',
+    awardReplaceInvalid: 'Send { "reason": "identity", "x_entry" or "trade" }.',
     notFound: 'Nothing exists with that id.',
     conflict:
       'That decision cannot be recorded now: it is already recorded, it does not apply to this record in its state, or the activity check or a draw snapshot has closed it.',

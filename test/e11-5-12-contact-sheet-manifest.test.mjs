@@ -239,7 +239,6 @@ test('every /verify, /me, leaderboard, task and error state is on the sheet', ()
     'me-social-entries',
     'me-social-entries-limited',
     'me-social-x-dialog',
-    'me-social-discord-dialog',
     'me-social-entry-granted',
     'me-social-entry-refused',
   ]);

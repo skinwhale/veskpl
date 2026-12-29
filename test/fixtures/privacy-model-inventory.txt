@@ -49,8 +49,6 @@
 
 ## `giveaway_social_entry`
 
-## `giveaway_discord_code`
-
 ## `giveaway_activity_check`
 
 ## `giveaway_entry_review`

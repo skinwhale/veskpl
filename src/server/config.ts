@@ -51,10 +51,6 @@ const optionalKeys = [
   'BREVO_API_KEY',
   'BREVO_LIST_ID',
   'STEAM_WEB_API_KEY',
-  'DISCORD_PUBLIC_KEY',
-  'DISCORD_BOT_TOKEN',
-  'DISCORD_APPLICATION_ID',
-  'DISCORD_GUILD_ID',
   'RESEND_WEBHOOK_GAP_MINUTES',
   'WEEKLY_SEND_UTC',
   'PARTNER_DIGEST_CADENCE',
@@ -147,7 +143,6 @@ export function validateConfig(
     emailQuota: getEmailQuotaConfiguration(environment),
     release: getRelease(environment),
     steamWebApiKey: steamWebApiKey(environment),
-    ...getDiscordConfiguration(environment),
   };
   return Object.freeze(config);
 }
@@ -223,58 +218,6 @@ function steamWebApiKey(environment: NodeJS.ProcessEnv): string | null {
       'must be a 32-character uppercase hexadecimal Steam Web API key',
     );
   return key;
-}
-
-/**
- * The Discord application's values (E4-08 decision 2). Each is optional and
- * `null` while unset; the IDs stay digit strings, never numbers. None is
- * ever logged or echoed.
- */
-export function getDiscordConfiguration(
-  environment: NodeJS.ProcessEnv = process.env,
-): {
-  readonly discordPublicKey: string | null;
-  readonly discordBotToken: string | null;
-  readonly discordApplicationId: string | null;
-  readonly discordGuildId: string | null;
-} {
-  const value = (
-    key:
-      | 'DISCORD_PUBLIC_KEY'
-      | 'DISCORD_BOT_TOKEN'
-      | 'DISCORD_APPLICATION_ID'
-      | 'DISCORD_GUILD_ID',
-    pattern: RegExp,
-    shape: string,
-  ): string | null => {
-    const raw = optionalValue(environment, key);
-    if (raw === undefined) return null;
-    if (!pattern.test(raw)) return invalid(key, shape);
-    return raw;
-  };
-  const snowflake = /^[0-9]{1,20}$/u;
-  return {
-    discordPublicKey: value(
-      'DISCORD_PUBLIC_KEY',
-      /^[0-9a-fA-F]{64}$/u,
-      'must be the 64 hexadecimal characters of the application public key',
-    ),
-    discordBotToken: value(
-      'DISCORD_BOT_TOKEN',
-      /^[!-~]{1,512}$/u,
-      'must be printable ASCII with no spaces',
-    ),
-    discordApplicationId: value(
-      'DISCORD_APPLICATION_ID',
-      snowflake,
-      'must be a string of 1 to 20 digits',
-    ),
-    discordGuildId: value(
-      'DISCORD_GUILD_ID',
-      snowflake,
-      'must be a string of 1 to 20 digits',
-    ),
-  };
 }
 
 let cachedConfig: AppConfig | undefined;
@@ -998,14 +941,6 @@ export interface AppConfig {
   readonly emailQuota: EmailQuotaConfiguration;
   /** `STEAM_WEB_API_KEY`; absent, every Steam profile check fails (E4-03). */
   readonly steamWebApiKey: string | null;
-  /** `DISCORD_PUBLIC_KEY`; unset, the interactions endpoint answers 503 (E4-08). */
-  readonly discordPublicKey: string | null;
-  /** `DISCORD_BOT_TOKEN`; unset, the draw check answers unknown (E4-08). */
-  readonly discordBotToken: string | null;
-  /** `DISCORD_APPLICATION_ID`; read only by the command registration script. */
-  readonly discordApplicationId: string | null;
-  /** `DISCORD_GUILD_ID`; unset, no code is issued and the draw check answers unknown. */
-  readonly discordGuildId: string | null;
 }
 
 export interface ProviderQuotaConfiguration {

@@ -31,7 +31,7 @@ import {
 import { getSessionDatabase } from '../server/session/runtime.ts';
 import { steamDisplay } from '../server/steam/profile.ts';
 import { giveawayChecklist } from '../server/giveaway/member-entry.ts';
-import { getCampaignSettings, isFrozen } from '../server/settings/index.ts';
+import { isFrozen } from '../server/settings/index.ts';
 import { z } from 'zod';
 
 // The member page (E5-14, design spec §5). Server-rendered, no island and no
@@ -161,17 +161,13 @@ const giveaway = await giveawayChecklist(
   giveawayOpen,
   verified?.id ?? null,
 );
-const discordServerUrl = getCampaignSettings().social.discord;
 // The result of a submission, from its native 303.
 const socialResults = giveawaySocialCopy.results;
 const socialStates = {
   'x-granted': { tone: 'success', message: socialResults.xGranted },
-  'discord-granted': { tone: 'success', message: socialResults.discordGranted },
   'not-eligible': { tone: 'error', message: socialResults.notEligible },
   'invalid-link': { tone: 'error', message: socialResults.invalidLink },
-  'invalid-code': { tone: 'error', message: socialResults.invalidCode },
   'already-entered': { tone: 'error', message: socialResults.alreadyEntered },
-  'discord-taken': { tone: 'error', message: socialResults.discordTaken },
   'cap-reached': { tone: 'error', message: socialResults.capReached },
   'rate-limited': { tone: 'error', message: socialResults.rateLimited },
   unavailable: { tone: 'error', message: socialResults.unavailable },
@@ -455,7 +451,6 @@ const showsData = state !== 'signed-out' && state !== 'unavailable';
                   limited={member?.steam_limited === true}
                   social={socialEnabled}
                   csrf={session.csrf}
-                  {discordServerUrl}
                   recheckHref={canRecheckSteam ? '#me-steam-title' : null}
                   memberPage
                 />

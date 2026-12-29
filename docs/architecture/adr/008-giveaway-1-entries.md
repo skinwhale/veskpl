@@ -4,9 +4,11 @@
 
 **Context.** Valstara entries came from verification and referral tiers under its own rules. BP §8.4 defines Giveaway 1: about $1,500 skin funded by Velskins; 1 entry for joining (Steam sign-in and verified e-mail); 1 per referred friend who joins and verifies, maximum 3; 1 for sharing on X; 1 for joining Discord; maximum about 10; drawn a few weeks after launch; activity and linked-account checks; winners verified; 37-day prize hold. BG §7.4: non-limited Steam account and verified e-mail; no Instagram, TikTok or YouTube entries; audited draw.
 
-**Decision.** Entry kinds `join`, `referral`, `x_share`, `discord_join`, valued and capped by `campaign.giveaway1.entries.*`. Entries accrue only to verified members with a non-limited account, are idempotent per (member, kind, source), and stamp the rules version and hash. The copied drand-based draw is kept for the audited, reproducible draw.
+**Decision.** Entry kinds `join`, `referral`, `x_share`, valued and capped by `campaign.giveaway1.entries.*`. Entries accrue only to verified members with a non-limited account, are idempotent per (member, kind, source), and stamp the rules version and hash. The copied drand-based draw is kept for the audited, reproducible draw.
 
-**Consequences.** E4-07, E4-08, E4-09.
+**Consequences.** E4-07, E4-08, E4-09, E4-13.
+
+**No Discord entry (PL-OQ-06, amended 2026-12-29).** Joining the Discord earns no entry, and a winner need not be a Discord member. E4-13 removes the `discord_join` kind, the bot's codes and the winner's Discord check; its migration refuses while any Discord entry, draw snapshot row or award record exists.
 
 **Age confirmation (PL-OQ-13, answered 2026-12-20).** Steam's own age requirement applies. E2-05 removes the copied giveaway opt-in and age checks from accrual, reconciliation, the draw and award verification.
 
