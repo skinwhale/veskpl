@@ -84,14 +84,26 @@
 | 62 | E7-05 | Partner digest and announcement e-mails | Epic E7 — E-mails | done | auto |
 | 63 | E8-02 | Fraud review signals for Steam identities | Epic E8 — Admin | done | auto |
 | 64 | E8-03 | Giveaway 1 entry review and the activity-check import | Epic E8 — Admin | done | auto |
-| 65 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
-| 66 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
-| 67 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
-| 68 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | done | auto |
-| 69 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
-| 70 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
-| 71 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |
-| 72 | E10-07 | Production readiness sign-off | Epic E10 — Hardening and go-live | todo | manual |
+| 65 | E2-09 | The news-consent sentence and the last Valstara leftovers in copy and fixtures | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 66 | E4-16 | Put the founder's small settings answers in place | Epic E4 — Content and flows | todo | auto |
+| 67 | E5-18 | A switch that hides the bank payout figures until the fee is confirmed | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 68 | E4-15 | An invite code survives moving between pages | Epic E4 — Content and flows | todo | auto |
+| 69 | E5-17 | Company details in the footer, the site metadata and every e-mail | Epic E5 — Front-end redesign, page by page | todo | auto |
+| 70 | E7-06 | The launch e-mail text, and a weekly e-mail that needs no leaderboard | Epic E7 — E-mails | todo | auto |
+| 71 | E6-04 | Marketing consent and signed partners' contact in the export | Epic E6 — Export contract | todo | auto |
+| 72 | E4-13 | Remove the Discord entry and the Discord winner condition | Epic E4 — Content and flows | todo | auto |
+| 73 | E8-04 | Lack of trading is never a ground to exclude a friend's entry | Epic E8 — Admin | todo | auto |
+| 74 | E8-05 | The anonymous entry list beside the draw proof | Epic E8 — Admin | todo | auto |
+| 75 | E4-14 | Ask for the country when a member enters Giveaway 1 | Epic E4 — Content and flows | todo | auto |
+| 76 | E10-09 | Close the answered placeholders | Epic E10 — Hardening and go-live | todo | auto |
+| 77 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
+| 78 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
+| 79 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
+| 80 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | done | auto |
+| 81 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
+| 82 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
+| 83 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |
+| 84 | E10-07 | Production readiness sign-off | Epic E10 — Hardening and go-live | todo | manual |
 
 ## Blocking table
 
@@ -99,20 +111,20 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 
 | Ticket | Blocked by | Kind | Becomes `auto` when |
 |---|---|---|---|
-| E6-03 | E6-02 | Dependency | E6-02 is done (stays `manual`) |
+| — | No ticket is blocked | — | — |
 
 ## Counts
 
 | Milestone | Tickets | Of which blocked | Manual by nature |
 |---|---|---|---|
 | E1 Baseline and tooling | 6 | 0 | 1 (E1-04) |
-| E2 Remove | 8 | 0 | 0 |
+| E2 Remove | 9 | 0 | 0 |
 | E3 Brand foundation | 5 | 0 | 0 |
-| E4 Content and flows | 12 | 0 | 0 |
-| E5 Front-end redesign | 16 | 0 | 0 |
-| E6 Export contract | 3 | 1 | 1 (E6-03) |
-| E7 E-mails | 5 | 0 | 0 |
-| E8 Admin | 3 | 0 | 0 |
+| E4 Content and flows | 16 | 0 | 0 |
+| E5 Front-end redesign | 18 | 0 | 0 |
+| E6 Export contract | 4 | 0 | 1 (E6-03) |
+| E7 E-mails | 6 | 0 | 0 |
+| E8 Admin | 5 | 0 | 0 |
 | E9 Analytics and SEO | 2 | 0 | 0 |
-| E10 Hardening and go-live | 8 | 0 | 2 (E10-06, E10-07) |
-| **Total** | **68** (+ 4 gates) | **1** | **4** |
+| E10 Hardening and go-live | 9 | 0 | 2 (E10-06, E10-07) |
+| **Total** | **80** (+ 4 gates) | **0** | **4** |
