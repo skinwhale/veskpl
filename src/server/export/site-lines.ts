@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+import {
+  marketingOptInWordingByVersion,
+  type MarketingOptInVersion,
+} from '../../copy/marketing.ts';
+import { contactPartnerStatuses } from '../db/export.ts';
 import { SteamId64Schema } from './contract.ts';
 
 // E6-02: the site's own export lines beyond the main contract (PL-OQ-09,
@@ -10,10 +15,18 @@ import { SteamId64Schema } from './contract.ts';
 const id = z.guid();
 const timestamp = z.iso.datetime();
 
-// FOUNDER-INPUT P-042: the member line carries exactly these details; no
-// avatar, limited-account flag, bans, UTM tags, referral hint or marketing
-// consent. The e-mail is present, with its verification time, only once
-// `verified_at` is set.
+// The consent wordings by version (`src/copy/marketing.ts`), listed in
+// docs/data/export-contract.md so the marketplace can read them. A stored
+// version the site cannot name fails the line.
+const consentVersions = Object.keys(marketingOptInWordingByVersion) as [
+  MarketingOptInVersion,
+  ...MarketingOptInVersion[],
+];
+
+// The member line carries exactly these details (founder, 2026-12-29): no
+// avatar, limited-account flag, bans, UTM tags or referral hint. The e-mail is present, with its verification time, only once
+// `verified_at` is set. `marketingConsent` is present only while the news
+// consent is in force: the time it was given and the version of its wording.
 export const PrelaunchMemberLine = z
   .object({
     memberId: id,
@@ -35,6 +48,10 @@ export const PrelaunchMemberLine = z
       .regex(/^[^@\s]+@[^@\s]+$/u)
       .optional(),
     emailVerifiedAt: timestamp.optional(),
+    marketingConsent: z
+      .object({ givenAt: timestamp, version: z.enum(consentVersions) })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine(
@@ -43,10 +60,18 @@ export const PrelaunchMemberLine = z
     { message: 'email and emailVerifiedAt are present together' },
   );
 
-// FOUNDER-INPUT P-043: the partner-status line carries the status, the times
-// and the programme data; no handles, follower range, contact method or
-// value, application note or other application answer. A purged partner has
-// only its id, status and times.
+// Contact methods whose value the site stores; for `email` the address is on
+// the linked member's line.
+const valuedContactMethods: readonly string[] = [
+  'discord',
+  'whatsapp',
+  'telegram',
+];
+
+// The partner-status line carries the status, the times, the programme data
+// and, for a signed partner, the contact method and value; no handles,
+// follower range, application note or other application answer. A purged
+// partner has only its id, status and times.
 export const PrelaunchPartnerStatusLine = z
   .object({
     externalPartnerId: id,
@@ -71,8 +96,30 @@ export const PrelaunchPartnerStatusLine = z
     approvedAt: timestamp.optional(),
     steamId64: SteamId64Schema.optional(),
     displayName: z.string().min(1).max(200).optional(),
+    contactMethod: z
+      .enum(['email', 'discord', 'whatsapp', 'telegram'])
+      .optional(),
+    contactValue: z.string().min(1).max(100).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (line) =>
+      line.contactMethod === undefined ||
+      (contactPartnerStatuses as readonly string[]).includes(line.status),
+    {
+      message: 'contactMethod is present only for active and paused partners',
+    },
+  )
+  .refine(
+    (line) =>
+      (line.contactValue !== undefined) ===
+      (line.contactMethod !== undefined &&
+        valuedContactMethods.includes(line.contactMethod)),
+    {
+      message:
+        'contactValue is present exactly when contactMethod is discord, whatsapp or telegram',
+    },
+  );
 
 // FOUNDER-INPUT P-044: the referral line carries both timestamps and the void
 // marker, without the admin's void reason or who voided it.

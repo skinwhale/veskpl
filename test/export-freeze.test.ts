@@ -59,6 +59,8 @@ import {
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { verificationCopy } from '../src/copy/verification.ts';
+import { marketingOptInCopy } from '../src/copy/marketing.ts';
+import { createMarketingRepository } from '../src/server/db/marketing.ts';
 import {
   migratedDatabase,
   type MigratedDatabase,
@@ -553,9 +555,17 @@ test('the final export refuses an unfrozen site and leaves no files; frozen, it 
       { cwd, env: { ...process.env, DATABASE_URL: site.databaseUrl } },
     );
   try {
-    await verifiedReferrer(
+    const member = await verifiedReferrer(
       site.app,
       new Date(past.getTime() - 24 * 60 * 60 * 1_000),
+    );
+    // E6-04: the news consent the member gave before the freeze is on the
+    // final member line, with its exact stored time and version.
+    const consentAt = new Date(past.getTime() - 23 * 60 * 60 * 1_000);
+    await createMarketingRepository(site.app).grant(
+      member.id,
+      marketingOptInCopy.version,
+      consentAt,
     );
     await assert.rejects(exportTo('final', root), /launch\.at is empty/u);
     await assert.rejects(exportTo('final', open), /The freeze is at/u);
@@ -571,6 +581,17 @@ test('the final export refuses an unfrozen site and leaves no files; frozen, it 
     const final = await exportTo('final', frozen);
     assert.match(final.stderr, /Final export: the freeze held\./u);
     assert.equal(JSON.parse(final.stdout)['members.jsonl'], 1);
+    const [memberLine] = (
+      await readFile(join(parent, 'final', 'members.jsonl'), 'utf8')
+    )
+      .split('\n')
+      .filter((text) => text !== '')
+      .map((text) => JSON.parse(text) as Record<string, unknown>);
+    assert.equal(memberLine?.memberId, member.id);
+    assert.deepEqual(memberLine?.marketingConsent, {
+      givenAt: consentAt.toISOString().replace(/Z$/u, '000Z'),
+      version: marketingOptInCopy.version,
+    });
     assert.equal(
       (
         await validateExportDirectory(
