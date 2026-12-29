@@ -141,12 +141,15 @@ if (giveawayOpen) {
     line-height: var(--leading-4);
   }
 
+  /* The step numbers sit inside the column, so every step starts on the
+     container's left line with the heading above it. */
   .draw-check ol {
     display: grid;
     gap: var(--space-1-5);
     margin: var(--space-0);
-    padding-inline-start: var(--space-3);
+    padding-inline-start: var(--space-0);
     color: var(--ash-300);
+    list-style-position: inside;
   }
 
   :global(.draw-proof) {
