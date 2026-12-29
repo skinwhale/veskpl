@@ -100,19 +100,21 @@ const selectors = {
 // remeasure their notices and the boxes below. The sent panel remeasures
 // the masked-address well and icon, the boxes below, and the remaining
 // action counts and placement after the expiry line and address-change removal.
+// E2-09 re-read the consent height for the founder's wording: two lines at
+// 1440, as at 390.
 const frames = {
   1440: {
     '01': {
       input: [[0, 0, 327.15625, 48]],
       button: [[335.15625, 0, 224.84375, 48]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 32]],
+      consent: [[0, 116, 560, 40]],
     },
     '02': {
       input: [[0, 0, 327.15625, 48]],
       button: [[335.15625, 0, 224.84375, 48]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 32]],
+      consent: [[0, 116, 560, 40]],
     },
     '03': {
       input: [[0, 0, 327.15625, 48]],
@@ -120,7 +122,7 @@ const frames = {
       error: [[0, 56, 327.15625, 20]],
       errorIcon: [[67.078125, 56, 20, 20]],
       micro: [[0, 88, 560, 40]],
-      consent: [[0, 144, 560, 32]],
+      consent: [[0, 144, 560, 40]],
     },
     '04': {
       input: [[0, 0, 327.15625, 48]],
@@ -128,7 +130,7 @@ const frames = {
       error: [[0, 56, 327.15625, 40]],
       errorIcon: [[0, 56, 20, 20]],
       micro: [[0, 108, 560, 40]],
-      consent: [[0, 164, 560, 32]],
+      consent: [[0, 164, 560, 40]],
     },
     '05': {
       input: [[0, 0, 327.15625, 48]],
@@ -136,21 +138,21 @@ const frames = {
       error: [[0, 56, 327.15625, 40]],
       errorIcon: [[0, 56, 20, 20]],
       micro: [[0, 108, 560, 40]],
-      consent: [[0, 164, 560, 32]],
+      consent: [[0, 164, 560, 40]],
     },
     '06': {
       input: [[0, 0, 241.875, 48]],
       button: [[249.875, 0, 310.125, 48]],
       spinner: [[273.875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 32]],
+      consent: [[0, 116, 560, 40]],
     },
     '07': {
       input: [[0, 0, 277.1875, 48]],
       button: [[285.1875, 0, 274.8125, 48]],
       spinner: [[309.1875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
-      consent: [[0, 116, 560, 32]],
+      consent: [[0, 116, 560, 40]],
     },
     '08': {
       input: [[0, 0, 241.875, 48]],
@@ -158,7 +160,7 @@ const frames = {
       spinner: [[273.875, 16, 16, 16]],
       micro: [[0, 60, 560, 40]],
       check: [[130, 112, 300, 65]],
-      consent: [[0, 193, 560, 32]],
+      consent: [[0, 193, 560, 40]],
     },
     '09': {
       note: [[0, 0, 560, 52]],
@@ -167,7 +169,7 @@ const frames = {
       input: [[0, 68, 327.15625, 48]],
       button: [[335.15625, 68, 224.84375, 48]],
       micro: [[0, 128, 560, 40]],
-      consent: [[0, 184, 560, 32]],
+      consent: [[0, 184, 560, 40]],
     },
     10: {
       note: [[0, 0, 560, 72]],
@@ -176,7 +178,7 @@ const frames = {
       input: [[0, 88, 327.15625, 48]],
       button: [[335.15625, 88, 224.84375, 48]],
       micro: [[0, 148, 560, 40]],
-      consent: [[0, 204, 560, 32]],
+      consent: [[0, 204, 560, 40]],
     },
     11: {
       note: [[0, 0, 560, 52]],
@@ -185,7 +187,7 @@ const frames = {
       input: [[0, 68, 327.15625, 48]],
       button: [[335.15625, 68, 224.84375, 48]],
       micro: [[0, 128, 560, 40]],
-      consent: [[0, 184, 560, 32]],
+      consent: [[0, 184, 560, 40]],
     },
     12: {
       note: [[0, 0, 560, 52]],
@@ -194,7 +196,7 @@ const frames = {
       input: [[0, 68, 327.15625, 48]],
       button: [[335.15625, 68, 224.84375, 48]],
       micro: [[0, 128, 560, 40]],
-      consent: [[0, 184, 560, 32]],
+      consent: [[0, 184, 560, 40]],
     },
     13: {
       panel: [[0, 0, 560, 305]],
@@ -239,7 +241,7 @@ const frames = {
       input: [[0, 88, 327.15625, 48]],
       button: [[335.15625, 88, 224.84375, 48]],
       micro: [[0, 148, 560, 40]],
-      consent: [[0, 204, 560, 32]],
+      consent: [[0, 204, 560, 40]],
     },
     17: {
       panel: [[0, 0, 560, 172]],

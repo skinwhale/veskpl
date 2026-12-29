@@ -1413,7 +1413,7 @@ test('export covers each modelled subject table and never includes the other ref
   }
 
   const model = await readFile(
-    'test/fixtures/legacy/subject-export-inventory.txt',
+    'test/fixtures/subject-export-inventory.txt',
     'utf8',
   );
   for (const table of Object.keys(subjectExportTables))

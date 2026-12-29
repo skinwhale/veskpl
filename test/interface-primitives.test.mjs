@@ -2033,7 +2033,7 @@ const easeOut = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 test('the registry adds the icon sheet additions as drawn, at 16, 20 and 24px, hidden from assistive technology', async () => {
   const sprite = await readFile(
-    join(projectRoot, 'test/fixtures/legacy/interface-icons.txt'),
+    join(projectRoot, 'test/fixtures/interface-icons.txt'),
     'utf8',
   );
   const drawn = (id) => {

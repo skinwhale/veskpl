@@ -51,7 +51,7 @@ const sitemap = (xml) =>
   );
 test('the existing leaderboard poll preserves the anonymous snapshot', async () => {
   const request = new globalThis.Request(
-    'https://valstara.com/api/leaderboard',
+    'http://localhost:4321/api/leaderboard',
   );
   const snapshot = {
     asOf: '2026-12-05T09:00:00.000Z',
@@ -173,7 +173,7 @@ test('warmed legal pages retain their cache policy', async () => {
     serveCachedRender(
       {
         method: 'GET',
-        url: new URL('https://valstara.com/privacy'),
+        url: new URL('http://localhost:4321/privacy'),
         locals: {},
       },
       render,
@@ -249,7 +249,7 @@ test(
 function post(path, fields) {
   return {
     clientAddress: '192.0.2.1',
-    request: new globalThis.Request(`https://valstara.com${path}`, {
+    request: new globalThis.Request(`http://localhost:4321${path}`, {
       method: 'POST',
       body: new globalThis.URLSearchParams({
         turnstile_token: 'fixture',
@@ -287,12 +287,12 @@ test('signup accepts a grant under the English wording version and refuses an un
   const accepted = await signup(
     post('/api/signup', {
       email: 'person@example.test',
-      marketing_opt_in: 'v3',
+      marketing_opt_in: 'v4',
       csrf: signupFixtureSession.csrf,
     }),
   );
   assert.equal(accepted.status, 200);
-  assert.deepEqual(received, ['v3']);
+  assert.deepEqual(received, ['v4']);
   const refused = await signup(
     post('/api/signup', {
       email: 'other@example.test',
@@ -302,7 +302,7 @@ test('signup accepts a grant under the English wording version and refuses an un
   );
   assert.equal(refused.status, 400);
   assert.equal((await refused.json()).error.code, 'invalid_input');
-  assert.deepEqual(received, ['v3']);
+  assert.deepEqual(received, ['v4']);
 });
 
 test('the member endpoint refuses marketing without opening a member session', async () => {
@@ -419,7 +419,7 @@ test(
         {
           // Use a domain with mail exchangers. The fixture only queues mail.
           email: `language${status}@gmail.com`,
-          marketing_opt_in: 'v3',
+          marketing_opt_in: 'v4',
           csrf: memberSession.csrf,
         },
         memberSession.cookie,
@@ -448,8 +448,8 @@ test(
     assert.deepEqual(
       (await subscribers()).map((row) => Object.values(row)),
       [
-        ['languagepending@gmail.com', null, 'v3'],
-        ['languageunknown@gmail.com', null, 'v3'],
+        ['languagepending@gmail.com', null, 'v4'],
+        ['languageunknown@gmail.com', null, 'v4'],
         ['languageverified@gmail.com', null, null],
       ],
     );

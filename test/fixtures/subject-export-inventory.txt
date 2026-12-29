@@ -1,4 +1,3 @@
-// removed by E4-02
 
 `subscriber`
 `member_session`

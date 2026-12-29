@@ -112,7 +112,7 @@ test('the source scan checks all eligible tracked paths and skips unapproved pat
   assert.deepEqual(
     scanForbiddenCopy(
       [
-        { path: 'src/copy/marketing.ts', content: 'Valstara' },
+        { path: 'src/copy/not-on-the-approved-list.ts', content: 'Valstara' },
         { path: 'src/copy/security.ts', content: 'Better lucks' },
       ],
       policy,

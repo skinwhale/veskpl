@@ -359,7 +359,7 @@ async function withMigratedSchema(run) {
 }
 
 test('the modelled personal-data fields reconcile to the schema inventory', async () => {
-  const model = await read('test/fixtures/legacy/privacy-model-inventory.txt');
+  const model = await read('test/fixtures/privacy-model-inventory.txt');
   const modelSection = model
     .split('## `subscriber`\n', 2)[1]
     ?.split('\n---', 1)[0];
