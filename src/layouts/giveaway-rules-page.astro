@@ -17,6 +17,7 @@ import {
   rulesPageData,
   rulesPageMetadata,
 } from '../server/seo.ts';
+import { carriedHref } from '../server/cache/render-runtime.ts';
 
 interface Props {
   revision: RulesRevision;
@@ -34,6 +35,8 @@ const structuredData = rulesPageData(revision, path);
 const html = revision.html;
 const datesLine = rulesDatesLine();
 const canonicalHost = getCampaignSettings().site.canonicalHost;
+// E4-15: the link to the current rules carries the request's invite code.
+const carriedRulesHref = await carriedHref(Astro, '/giveaway/rules');
 ---
 
 <BaseLayout title={metadata.title} description={metadata.description}>
@@ -63,7 +66,7 @@ const canonicalHost = getCampaignSettings().site.canonicalHost;
           <Icon name="history" size="base" />
           <p>
             {giveawayRulesCopy.archivedNoticeBeforeLink}
-            <a href={'/giveaway/rules'}>
+            <a href={carriedRulesHref}>
               {giveawayRulesCopy.archivedNoticeLink(canonicalHost)}
             </a>
             {giveawayRulesCopy.archivedNoticeAfterLink}

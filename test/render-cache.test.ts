@@ -5,9 +5,13 @@ import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { landingFlagGeneration } from '../src/server/cache/landing.ts';
 import {
   createRenderCache,
+  documentCacheControl,
   landingReferralField,
+  pageLinkQuery,
+  pageReferralField,
   renderCacheMaxEntries,
   serveCachedRender,
+  type RenderCache,
   type RenderCacheLocals,
 } from '../src/server/cache/render.ts';
 import {
@@ -16,6 +20,7 @@ import {
 } from '../src/server/flags/registry.ts';
 import type { Flag } from '../src/server/flags/types.ts';
 import {
+  carryLink,
   createReferralCaptureService,
   forwardedCaptureInputs,
   referralPrefill,
@@ -74,8 +79,18 @@ function withFlag(
 }
 
 /**
+ * The layout's home link as a page renders it: with the request's carried
+ * invite code, if any, and Astro's attribute escaping (E4-15).
+ */
+function homeLink(url: URL, flags: readonly Flag[]): string {
+  return `<a class="site-name" href="${carryLink('/', pageLinkQuery(url, flags)).replaceAll('&', '&amp;')}">Velskins</a>`;
+}
+
+/**
  * A stand-in for the Astro page: it reads the same flags, signs the same
- * field, reports both through locals and counts its renders.
+ * field, reports both through locals and counts its renders. Like the real
+ * layout, it renders a home link that carries the request's invite code
+ * (E4-15).
  */
 function fakeSite(
   initialFlags: readonly Flag[],
@@ -113,7 +128,7 @@ function fakeSite(
           (flag) => flag.key === 'payout.figures',
         )?.enabled;
         return new Response(
-          `<main data-path="${url.pathname}" data-render="${renders}" data-leaderboard="${String(leaderboard)}" data-payout="${String(payout)}">${
+          `${homeLink(url, flags)}<main data-path="${url.pathname}" data-render="${renders}" data-leaderboard="${String(leaderboard)}" data-payout="${String(payout)}">${
             field === null
               ? ''
               : `<input name="referral_capture" type="hidden" value="${field}" />`
@@ -504,7 +519,7 @@ test('GATE-3 run 2: a landing whose comparison forms carry ref and utm is cached
         // As comparison.astro renders it: the same markup in both forms.
         const carried = forwardedCaptureInputs(url.searchParams);
         return new Response(
-          `<main>${
+          `${homeLink(url, flags)}<main>${
             field === null
               ? ''
               : `<input name="referral_capture" type="hidden" value="${field}" />`
@@ -568,5 +583,255 @@ test('GATE-3 run 2: a landing whose comparison forms carry ref and utm is cached
       'delta',
     ])
       assert.ok(!stored.includes(value), `${key} stores ${value}`);
+  }
+});
+
+// E4-15: an invite code survives moving between pages. A stand-in for a
+// public page other than the landing, as BaseLayout renders it: the header's
+// two Steam forms carry the layout's signed field, reported through locals,
+// and its own links to public pages carry the request's invite code.
+function fakePage(initialFlags: readonly Flag[]) {
+  let flags = initialFlags;
+  let tick = 0;
+  const referral = createReferralCaptureService(secret, {
+    clock: () => new Date(at.getTime() + (tick += 1_000)),
+  });
+  const cache = createRenderCache();
+  const documents: Record<'legal' | 'rules' | 'partners', RenderCache> = {
+    legal: createRenderCache(),
+    rules: createRenderCache(),
+    partners: createRenderCache(),
+  };
+  let renders = 0;
+  async function request(path: string) {
+    const url = new URL(path, 'https://velskins.com');
+    const locals: RenderCacheLocals = {};
+    const response = await serveCachedRender(
+      { method: 'GET', url, locals },
+      async () => {
+        renders += 1;
+        const field = pageReferralField(referral, url, flags);
+        locals.layoutReferralField = field;
+        if (url.pathname === '/leaderboard')
+          locals.renderCache = {
+            generation: landingFlagGeneration(flags),
+            field: null,
+          };
+        const query = pageLinkQuery(url, flags);
+        const link = (href: string) =>
+          `<a href="${carryLink(href, query).replaceAll('&', '&amp;')}">`;
+        const form = `<form action="/auth/steam/start" method="post">${
+          field === null
+            ? ''
+            : `<input name="referral_capture" type="hidden" value="${field}">`
+        }<button>Sign in</button></form>`;
+        return new Response(
+          `<a class="skip-link" href="#main">${link('/')}${link('/partners')}${link('/#join')}${link('/privacy')}<header>${form}${form}</header><main data-render="${renders}">${link('/partners/apply?kind=creator')}${link('/me')}${link('/dsr?operation=export')}<a href="https://example.com/">${link('/giveaway/rules')}</main>`,
+          {
+            headers: {
+              'Cache-Control': 'private, no-store',
+              'Content-Type': 'text/html',
+            },
+          },
+        );
+      },
+      {
+        cache,
+        clock: () => at,
+        documents,
+        flags: async () => flags,
+        referral,
+      },
+    );
+    return { response, body: await response.text() };
+  }
+  return {
+    cache,
+    documents,
+    request,
+    referral,
+    get renders() {
+      return renders;
+    },
+    setFlags(next: readonly Flag[]) {
+      flags = next;
+    },
+  };
+}
+
+/** The internal links of a fake page, in order. */
+function linksOf(body: string): string[] {
+  return [...body.matchAll(/<a\b[^>]*\bhref="([^"]*)"/gu)].map(
+    ([, href]) => href ?? '',
+  );
+}
+
+function plainLinks(): string[] {
+  return [
+    '#main',
+    '/',
+    '/partners',
+    '/#join',
+    '/privacy',
+    '/partners/apply?kind=creator',
+    '/me',
+    '/dsr?operation=export',
+    'https://example.com/',
+    '/giveaway/rules',
+  ];
+}
+
+/** The links a page carrying `query` renders: only the public pages'. */
+function carriedLinks(query: string): string[] {
+  const value = query.replaceAll('&', '&amp;');
+  return [
+    '#main',
+    `/?${value}`,
+    `/partners?${value}`,
+    `/?${value}#join`,
+    `/privacy?${value}`,
+    `/partners/apply?kind=creator&amp;${value}`,
+    '/me',
+    '/dsr?operation=export',
+    'https://example.com/',
+    `/giveaway/rules?${value}`,
+  ];
+}
+
+const pageFieldPattern =
+  /name="referral_capture" type="hidden" value="([^"]+)"/gu;
+
+test('E4-15: two requests for the same page with different codes each get their own code from a warm cache', async () => {
+  for (const path of ['/partners', '/privacy', '/leaderboard']) {
+    const site = fakePage(defaults);
+    const visits = [
+      ['ABCDEFGHJKMN', 'utm_source=alpha&utm_campaign=one'],
+      ['PQRSTUVWXYZ2', 'utm_source=beta'],
+      ['abcdefghjkm3', ''],
+      ['ABCDEFGHJKMN', 'utm_source=alpha&utm_campaign=one'],
+    ] as const;
+    for (const [code, utm] of visits) {
+      const query = `ref=${code}${utm === '' ? '' : `&${utm}`}`;
+      const { body } = await site.request(`${path}?${query}`);
+      assert.deepEqual(linksOf(body), carriedLinks(query), `${path}?${query}`);
+      const fields = [...body.matchAll(pageFieldPattern)].map(
+        ([, field]) => field ?? null,
+      );
+      assert.equal(fields.length, 2, `${path}: both header forms`);
+      assert.equal(fields[0], fields[1]);
+      assert.deepEqual(site.referral.verifyRef(fields[0] ?? null), {
+        ref: code,
+        utm:
+          utm === ''
+            ? null
+            : Object.fromEntries(
+                [...new URLSearchParams(utm)].map(([key, value]) => [
+                  key.slice('utm_'.length),
+                  value,
+                ]),
+              ),
+      });
+      // No other visitor's code or campaign is in this body.
+      for (const [other] of visits)
+        if (other.toUpperCase() !== code.toUpperCase())
+          assert.ok(!body.toUpperCase().includes(other.toUpperCase()), other);
+    }
+    assert.equal(site.renders, 1, `${path}: one render serves every code`);
+  }
+});
+
+test('E4-15: the stored copy holds no code and does not grow with the number of codes', async () => {
+  const site = fakePage(defaults);
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const codes = Array.from({ length: 40 }, (_, index) =>
+    Array.from(
+      { length: 12 },
+      (_, position) => alphabet[(index * 7 + position * 3) % alphabet.length],
+    ).join(''),
+  );
+  for (const code of codes) {
+    const { body } = await site.request(`/partners?ref=${code}`);
+    assert.deepEqual(linksOf(body), carriedLinks(`ref=${code}`), code);
+  }
+  await site.request('/partners');
+  assert.equal(site.renders, 2, 'one copy with the code, one without');
+  assert.equal(site.documents.partners.size, 2);
+  const generation = landingFlagGeneration(defaults);
+  const entry = site.documents.partners.get(
+    ['/partners', 'field', 'ref', generation].join('|'),
+  );
+  assert.ok(entry);
+  const stored = entry.parts.join('');
+  for (const code of codes) assert.ok(!stored.includes(code), code);
+  assert.doesNotMatch(stored, /\bref=/u);
+  assert.ok(!stored.includes('referral_capture" type="hidden" value="ey'));
+});
+
+test('E4-15: an invalid or missing ref changes nothing on the page, and a copy cut without links is never served to a code', async () => {
+  const site = fakePage(defaults);
+  const plain = await site.request('/partners');
+  assert.deepEqual(linksOf(plain.body), plainLinks());
+  assert.deepEqual([...plain.body.matchAll(pageFieldPattern)], []);
+  for (const ref of [
+    'ABCDEF123456',
+    'not-a-code',
+    'ABCDE',
+    'ABCDEF%22%3E%3Cscript%3E',
+    '',
+  ]) {
+    const { body } = await site.request(
+      `/partners?ref=${ref}&utm_source=alpha`,
+    );
+    assert.equal(
+      body.replace(/data-render="\d+"/u, ''),
+      plain.body.replace(/data-render="\d+"/u, ''),
+      ref,
+    );
+  }
+  // The `ref` copy so far was cut from a render without carried links: a
+  // valid code renders afresh and replaces it, then hits.
+  const rendersBefore = site.renders;
+  const carried = await site.request('/partners?ref=ABCDEFGHJKMN');
+  assert.deepEqual(linksOf(carried.body), carriedLinks('ref=ABCDEFGHJKMN'));
+  assert.equal(site.renders, rendersBefore + 1);
+  const invalid = await site.request('/partners?ref=not-a-code');
+  assert.deepEqual(linksOf(invalid.body), plainLinks());
+  await site.request('/partners?ref=PQRSTUVWXYZ2');
+  assert.equal(site.renders, rendersBefore + 1);
+});
+
+test('E4-15: with referral.enabled off no link carries a code and no header signs one', async () => {
+  const site = fakePage(withFlag(defaults, 'referral.enabled', false));
+  for (const path of [
+    '/partners?ref=ABCDEFGHJKMN&utm_source=alpha',
+    '/leaderboard?ref=ABCDEFGHJKMN',
+  ]) {
+    const { body } = await site.request(path);
+    assert.deepEqual(linksOf(body), plainLinks(), path);
+    assert.deepEqual([...body.matchAll(pageFieldPattern)], [], path);
+    assert.doesNotMatch(body, /ABCDEFGHJKMN/u, path);
+  }
+  // Steam sign-in paused: the links still carry the code, no form signs one.
+  const paused = fakePage(withFlag(defaults, 'auth.steam', false));
+  const { body } = await paused.request('/partners?ref=ABCDEFGHJKMN');
+  assert.deepEqual(linksOf(body), carriedLinks('ref=ABCDEFGHJKMN'));
+  assert.deepEqual([...body.matchAll(pageFieldPattern)], []);
+  await paused.request('/partners?ref=PQRSTUVWXYZ2');
+  assert.equal(paused.renders, 1);
+});
+
+test('E4-15: a document page keeps its cache header with or without a code', async () => {
+  const site = fakePage(defaults);
+  for (const path of ['/privacy', '/privacy?ref=ABCDEFGHJKMN']) {
+    const first = await site.request(path);
+    const again = await site.request(path);
+    assert.equal(
+      first.response.headers.get('cache-control'),
+      documentCacheControl,
+    );
+    assert.equal(
+      again.response.headers.get('cache-control'),
+      documentCacheControl,
+    );
   }
 });

@@ -19,7 +19,12 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
   });
   const { port, dispose } = await startRenderedSiteServer({
     label: 'Rendered document SEO',
-    flags: { 'giveaway.visible': true, 'partners.enabled': true },
+    // E4-15: referral on, so a page opened with a code carries it.
+    flags: {
+      'giveaway.visible': true,
+      'partners.enabled': true,
+      'referral.enabled': true,
+    },
   });
   t.after(dispose);
 
@@ -158,6 +163,47 @@ test('built pages emit unique metadata, permanent canonicals and valid organisat
     const hidden = path.startsWith('/giveaway/');
     assert.equal(listed, !privatePaths.has(path) && !archived && !hidden, path);
   }
+  // E4-15: opened with an invite code, a page's links carry it, but its
+  // canonical link, social cards and structured data name the page alone,
+  // and neither the sitemap nor llms.txt ever carries a code.
+  const carried = 'ref=ABCDEFGHJKMN&utm_source=launch';
+  const headOf = (html) =>
+    [
+      ...html.matchAll(
+        /<(?:link rel="canonical"|meta (?:property|name)="(?:og|twitter):[a-z:]+")[^>]*>/gu,
+      ),
+      ...html.matchAll(
+        /<script[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gu,
+      ),
+    ].map(([tag]) => tag);
+  for (const path of paths) {
+    const plain = await servedPageText(port, path);
+    const withCode = await servedPageText(port, `${path}?${carried}`);
+    assert.deepEqual(headOf(withCode), headOf(plain), path);
+    for (const tag of headOf(withCode))
+      assert.doesNotMatch(
+        tag,
+        /ABCDEFGHJKMN|utm_|[?&]ref=/u,
+        `${path}: ${tag}`,
+      );
+    // The code is really carried on the public pages, so the head's
+    // silence is not for want of one.
+    if (
+      !privatePaths.has(path) &&
+      !['/unsubscribe', '/dsr', '/giveaway/award'].includes(path)
+    )
+      assert.match(
+        withCode,
+        /href="\/\?ref=ABCDEFGHJKMN&amp;utm_source=launch"/u,
+        path,
+      );
+  }
+  for (const document of ['/sitemap.xml', '/sitemaps/pages.xml', '/llms.txt'])
+    assert.doesNotMatch(
+      await servedPageText(port, document),
+      /ABCDEFGHJKMN|utm_|[?&]ref=/u,
+      document,
+    );
   assert.ok(!sitemap.includes('<loc>https://velskins.com/me</loc>'));
   assert.ok(!sitemap.includes('<loc>https://velskins.com/verify</loc>'));
 });

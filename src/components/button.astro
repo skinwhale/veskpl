@@ -1,5 +1,6 @@
 ---
 import type { HTMLAttributes } from 'astro/types';
+import { carriedHref } from '../server/cache/render-runtime.ts';
 
 type Variant = 'primary' | 'secondary' | 'ghost';
 // The component sheet's sizes: 48px by default, h44 and xs at 44px.
@@ -22,6 +23,11 @@ const {
   full = false,
   ...attributes
 } = Astro.props;
+// E4-15: a link to another public page carries the request's invite code.
+const href =
+  attributes.href === undefined
+    ? undefined
+    : await carriedHref(Astro, attributes.href);
 const classes = [
   'button',
   `button--${variant}`,
@@ -43,6 +49,7 @@ const classes = [
   ) : (
     <a
       {...(attributes as HTMLAttributes<'a'>)}
+      href={href}
       type={type}
       class:list={classes}
     >

@@ -348,7 +348,7 @@ function assertOwnField(body, query, where) {
   return fields[0];
 }
 
-test('items 3 and 9: on a referral landing both Steam forms carry the identical field, the render cache gives each request its own, and no other page carries one', async () => {
+test('items 3 and 9: on a referral landing both Steam forms carry the identical field, the render cache gives each request its own, and no other page carries one for a code outside the registry format', async () => {
   // Three requests through the origin render cache: the first fills it, the
   // next two are served from it with their own field put back.
   const first = assertOwnField(
@@ -389,6 +389,8 @@ test('items 3 and 9: on a referral landing both Steam forms carry the identical 
   // Without a referral the header forms carry no field.
   assert.deepEqual(referralFields(await fetchPage(site, '/')), []);
 
+  // E4-15: `ABCDEF123456` is outside the registry format (it holds a 1), so
+  // it changes nothing on the other pages.
   for (const path of [
     '/privacy',
     '/terms',
@@ -401,6 +403,106 @@ test('items 3 and 9: on a referral landing both Steam forms carry the identical 
     const header = headerOf(await fetchPage(site, `${path}${firstRef}`));
     assert.equal(steamForms(header).length, 2, path);
     assert.deepEqual(referralFields(header), [], path);
+  }
+});
+
+// E4-15: an invite code in the registry format survives moving between
+// pages. Codes in the registry format (ADR-005), never a real member's.
+const carriedCodes = ['ABCDEFGHJKMN', 'PQRSTUVWXYZ2'];
+
+/** Every internal link of a page (`<a href="/…">`), as rendered. */
+function internalLinks(html) {
+  return [...html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/gu)].map(
+    ([, href]) => href,
+  );
+}
+
+const leftOutTargets =
+  /^\/(?:me|verify|dsr|unsubscribe|giveaway\/award|partners\/signup|partners\/dashboard)(?:[?#/]|$)/u;
+
+test('E4-15: a public page opened with a code carries it in its own links and both header forms, each request its own from a warm cache', async () => {
+  for (const path of [
+    '/',
+    '/partners',
+    '/partners/apply',
+    '/privacy',
+    '/terms',
+    '/leaderboard',
+    '/giveaway/rules',
+    '/giveaway/draw',
+  ]) {
+    // Each code twice: the second request of each comes from the cache on
+    // the pages that have one.
+    for (const code of [...carriedCodes, ...carriedCodes]) {
+      const query = `ref=${code}&utm_source=launch`;
+      const body = await fetchPage(site, `${path}?${query}`);
+      const where = `${path}?${query}`;
+      const links = internalLinks(body);
+      assert.ok(links.length > 3, where);
+      for (const href of links) {
+        const target = new URL(href.replaceAll('&amp;', '&'), 'http://x');
+        if (leftOutTargets.test(href) || href.startsWith('/fonts/')) {
+          assert.equal(
+            target.searchParams.get('ref'),
+            null,
+            `${where}: ${href}`,
+          );
+          continue;
+        }
+        assert.equal(target.searchParams.get('ref'), code, `${where}: ${href}`);
+        assert.equal(
+          target.searchParams.get('utm_source'),
+          'launch',
+          `${where}: ${href}`,
+        );
+        assert.match(
+          href,
+          new RegExp(`[?;]${query.replace('&', '&amp;')}(#|$)`, 'u'),
+        );
+      }
+      for (const other of carriedCodes)
+        if (other !== code)
+          assert.ok(!body.includes(other), `${where}: ${other}`);
+      const fields = referralFields(headerOf(body));
+      assert.equal(fields.length, 2, `${where}: both header forms`);
+      assert.equal(fields[0], fields[1]);
+      assert.deepEqual(
+        referral.verifyRef(fields[0]),
+        { ref: code, utm: { source: 'launch' } },
+        where,
+      );
+    }
+  }
+  // The Partners link the header and the footer name carries the code.
+  const landing = await fetchPage(site, `/?ref=${carriedCodes[0]}`);
+  assert.ok(
+    headerOf(landing).includes(`href="/partners?ref=${carriedCodes[0]}"`),
+  );
+});
+
+test('E4-15: the left-out pages, an invalid code and referral.enabled off carry nothing', async () => {
+  const code = carriedCodes[0];
+  for (const path of ['/verify', '/me', '/dsr', '/unsubscribe']) {
+    const body = await fetchPage(site, `${path}?ref=${code}&utm_source=launch`);
+    assert.deepEqual(referralFields(headerOf(body)), [], path);
+    for (const href of internalLinks(body))
+      assert.doesNotMatch(href, /[?;]ref=/u, `${path}: ${href}`);
+  }
+  for (const ref of ['ABCDEF123456', 'ABCDE', 'not-a-code']) {
+    const body = await fetchPage(
+      site,
+      `/partners?ref=${ref}&utm_source=launch`,
+    );
+    assert.deepEqual(referralFields(headerOf(body)), [], ref);
+    for (const href of internalLinks(body))
+      assert.doesNotMatch(href, /[?;](?:ref|utm_source)=/u, `${ref}: ${href}`);
+  }
+  // socialSite runs on the registry defaults: referral.enabled is off.
+  for (const path of ['/', '/partners', '/privacy', '/leaderboard']) {
+    const body = await fetchPage(socialSite, `${path}?ref=${code}`);
+    assert.deepEqual(referralFields(body), [], path);
+    for (const href of internalLinks(body))
+      assert.doesNotMatch(href, /[?;]ref=/u, `${path}: ${href}`);
   }
 });
 

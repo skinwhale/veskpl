@@ -3,6 +3,8 @@ import { getCampaignSettings } from '../server/settings/index.ts';
 import { normalPagePath } from '../server/http/page-path.ts';
 import { getFlagService } from '../server/flags/app-service.ts';
 import { getSessionDatabase } from '../server/session/runtime.ts';
+import { pageCapture } from '../server/cache/render-runtime.ts';
+import { carryLink } from '../server/referral/capture.ts';
 import { sessionSteamDisplay } from '../server/steam/profile.ts';
 import BrandLockup from '../components/brand-lockup.astro';
 import Button from '../components/button.astro';
@@ -35,7 +37,7 @@ interface Props {
   referralField?: string | null;
 }
 
-const { title, description, referralField = null } = Astro.props;
+const { title, description, referralField: landingField = null } = Astro.props;
 const path = normalPagePath(Astro.url.pathname);
 const isLanding = Astro.url.pathname === '/';
 const sectionPrefix = isLanding ? '' : '/';
@@ -51,6 +53,19 @@ const signedIn =
 const steamSignIn =
   Astro.isPrerendered || (await getFlagService().isEnabled('auth.steam'));
 const account = signedIn ? 'signed-in' : steamSignIn ? 'sign-in' : null;
+// E4-15: a public page opened with an invite code in the registry's format
+// carries it on. Its own links to other public pages carry the code and the
+// accepted utm_* values, and on a page other than the landing its header's
+// Steam forms carry the signed capture, reported to the render cache, which
+// binds both per request. The landing signs its own field (its prop).
+const capture = await pageCapture(Astro);
+const carry = (href: string) => carryLink(href, capture.linkQuery);
+const referralField = isLanding
+  ? landingField
+  : account === 'sign-in'
+    ? capture.field
+    : null;
+if (!isLanding) Astro.locals.layoutReferralField = referralField;
 // E4-03: the member's Steam persona and avatar in place of "Signed in"
 // while `steam.profile` is on and a persona is stored (design spec §4.1).
 const accountSession =
@@ -85,7 +100,7 @@ const existingTargets: readonly NavTarget[] =
       (payoutFigures || target !== 'comparison'),
   );
 const targetHref = (target: NavTarget) =>
-  target.startsWith('/') ? target : `${sectionPrefix}#${target}`;
+  carry(target.startsWith('/') ? target : `${sectionPrefix}#${target}`);
 const navLinks = layoutCopy.navLinks
   .filter((link) => existingTargets.includes(link.target))
   .map((link) => ({ href: targetHref(link.target), label: link.label }));
@@ -103,7 +118,7 @@ const footerColumns = layoutCopy.footerColumns
       if ('href' in link && link.href !== undefined)
         return !giveawayVisible && link.href.startsWith('/giveaway/')
           ? []
-          : [{ href: link.href, label: link.label }];
+          : [{ href: carry(link.href), label: link.label }];
       return link.target !== undefined && existingTargets.includes(link.target)
         ? [{ href: targetHref(link.target), label: link.label }]
         : [];
@@ -159,6 +174,8 @@ const socialLinks = (
     ? []
     : [{ href, label: layoutCopy.socialLabels[key], ...socialMarks[key] }],
 );
+// The canonical link and the social cards name the page alone, never the
+// request's ref or utm_* values (E4-15).
 const canonical = canonicalUrl(path);
 const socialKind = socialPageKind(Astro.url.pathname);
 const image = socialImageUrl(Astro.url.pathname);
@@ -213,7 +230,7 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
     <a class="skip-link" href="#main">{layoutCopy.skipToContent}</a>
     <header class="site-header">
       <Container class="wrap site-header__inner">
-        <a class="site-name" href="/" data-grid-align="start">
+        <a class="site-name" href={carry('/')} data-grid-align="start">
           <BrandLockup
             name={layoutCopy.siteName}
             descriptor={layoutCopy.siteDescriptor}
@@ -454,7 +471,7 @@ const fallbackImage = socialFallbackImageUrl(socialKind);
       <Container class="wrap site-footer__inner">
         <div class="site-footer__grid">
           <div class="site-footer__brand">
-            <a class="site-name site-name--footer" href="/">
+            <a class="site-name site-name--footer" href={carry('/')}>
               <BrandLockup name={layoutCopy.siteName} />
             </a>
             <p>
