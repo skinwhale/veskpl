@@ -1,9 +1,11 @@
-// The sender name is the `email.fromName` setting (E7-01).
-// FOUNDER-INPUT P-004, FOUNDER-INPUT P-019: the footer has no legal-entity
-// line, and its support address is the `contact.email` setting, until the
-// founder confirms the entity and what e-mail must carry.
+import { companyLine } from './layout.ts';
+
+// The sender name is the `email.fromName` setting (E7-01). The footer's
+// support address is the `contact.email` setting, and its company line the
+// `company.name` and `company.address` settings (E5-17).
 export const emailCopy = {
   wordmark: 'Velskins',
+  companyLine,
   seed: {
     subject: (marker: string) => `Velskins delivery seed ${marker}`,
     text: (marker: string) =>

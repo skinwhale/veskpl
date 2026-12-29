@@ -42,6 +42,7 @@ import {
 } from '../src/server/seo.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { legalPageCopy } from '../src/copy/legal.ts';
+import { getCampaignSettings } from '../src/server/settings/index.ts';
 import {
   servedPageText,
   startRenderedSiteServer,
@@ -277,13 +278,44 @@ test('the published llms.txt summarizes only existing public routes', async () =
 
 test('organisation and every rules-page schema have permanent URLs and only approved claims', async () => {
   const org = organisationData();
+  // E5-17: legalName and address are the company.name and company.address
+  // settings; the registration number is not part of the metadata.
   assert.deepEqual(org, {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     '@id': organisationId,
     name: 'Velskins',
+    legalName: '3NITY Digital Limited',
+    address: '28 Yee Wo Street, Causeway Bay, Hong Kong',
     url: 'https://velskins.com/',
   });
+  assert.doesNotMatch(
+    jsonLd(org),
+    new RegExp(getCampaignSettings().company.registrationNumber!, 'u'),
+  );
+  // From the setting: fixture details replace the shipped ones, and an
+  // empty value leaves its field out.
+  assert.deepEqual(
+    organisationData({
+      name: 'Fixture Trading Limited',
+      address: 'Fixture Street, Fixture District',
+    }),
+    {
+      ...org,
+      legalName: 'Fixture Trading Limited',
+      address: 'Fixture Street, Fixture District',
+    },
+  );
+  assert.deepEqual(
+    Object.keys(
+      organisationData({ name: 'Fixture Trading Limited', address: null }),
+    ),
+    ['@context', '@type', '@id', 'name', 'legalName', 'url'],
+  );
+  assert.deepEqual(
+    Object.keys(organisationData({ name: null, address: null })),
+    ['@context', '@type', '@id', 'name', 'url'],
+  );
   assert.equal(jsonLd({ name: '</script>' }), '{"name":"\\u003c/script>"}');
   const files = (
     await readdir(join(root, 'src/content/giveaway-rules'))
