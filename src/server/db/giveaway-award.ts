@@ -6,7 +6,7 @@ export type WinnerCheckKind = 'identity' | 'trade';
 export type WinnerCheckOutcome = 'passed' | 'failed';
 /** Why a drawn winner was replaced by a new draw (E4-09 items 12 and 14). */
 export type ReplacementReason =
-  'identity' | 'x_entry' | 'discord_entry' | 'trade' | 'deadline' | 'erasure';
+  'identity' | 'x_entry' | 'trade' | 'deadline' | 'erasure';
 
 export interface PublishedAwardDraw {
   readonly id: string;

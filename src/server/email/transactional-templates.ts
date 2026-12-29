@@ -123,9 +123,7 @@ async function giveawayBlock(
       copy.howToEnter,
       copy.join(entries.join),
       copy.referral(entries.referralPerFriend, entries.referralMax),
-      ...(social
-        ? [copy.xShare(entries.xShare), copy.discordJoin(entries.discordJoin)]
-        : []),
+      ...(social ? [copy.xShare(entries.xShare)] : []),
       copy.cap(entries.cap),
       copy.eligibility,
     ],

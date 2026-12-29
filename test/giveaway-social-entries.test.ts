@@ -1,23 +1,22 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { giveawaySocialCopy } from '../src/copy/giveaway.ts';
 import { createGiveawayRoute } from '../src/pages/api/me/giveaway.ts';
 import { exportSubjectPage } from '../src/server/db/dsr-export.ts';
-import { expiredDiscordCodeBatch } from '../src/server/db/giveaway-social-entry.ts';
+import { runMigrations } from '../src/server/db/migration.ts';
+import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
-import {
-  createDiscordProvider,
-  type DiscordProvider,
-} from '../src/server/discord/provider.ts';
 import { createErasureService } from '../src/server/dsr/service.ts';
 import type { FlagKey } from '../src/server/flags/registry.ts';
 import {
   canonicalXPostUrl,
   createSocialEntryService,
-  newDiscordCode,
-  normaliseDiscordCode,
   socialEntryLimit,
   type SocialEntryDependencies,
 } from '../src/server/giveaway/social-entry.ts';
@@ -27,7 +26,8 @@ import {
   type MigratedDatabase,
 } from './helpers/migrated-database.ts';
 
-// E4-08: the Giveaway 1 entries for sharing on X and joining Discord.
+// E4-08: the Giveaway 1 entry for sharing on X. E4-13 removed the Discord
+// entry; its migration's refusals are tested at the end of this file.
 
 const now = new Date('2026-12-28T12:00:00.000Z');
 const periodStart = new Date('2026-12-01T00:00:00.000Z');
@@ -41,12 +41,6 @@ function flagSet(...enabled: FlagKey[]) {
 
 const openFlags = () => flagSet('giveaway.open', 'giveaway.social_entries');
 
-const neverCalled: DiscordProvider = {
-  guildMembership: async () => {
-    throw new Error('The draw check must not be called here.');
-  },
-};
-
 function service(
   f: MigratedDatabase,
   overrides: Partial<SocialEntryDependencies> = {},
@@ -55,9 +49,6 @@ function service(
     flags: openFlags(),
     currentRules: () => rules,
     entries: shippedEntries,
-    discordCodeTtlMinutes: 30,
-    pepper: 'e4-08-test-pepper',
-    discord: neverCalled,
     clock: () => now,
     periodStart,
     ...overrides,
@@ -67,7 +58,7 @@ function service(
 let nextSteamId = 76561198000808000n;
 
 async function seedMember(
-  f: MigratedDatabase,
+  f: Pick<MigratedDatabase, 'owner'>,
   options: { status?: string; limited?: boolean | null } = {},
 ) {
   const id = randomUUID();
@@ -90,7 +81,10 @@ async function seedMember(
   return { id, steamId64 };
 }
 
-async function entriesOf(f: MigratedDatabase, subscriberId: string) {
+async function entriesOf(
+  f: Pick<MigratedDatabase, 'owner'>,
+  subscriberId: string,
+) {
   return f.owner.list<{
     method: string;
     rules_version: string;
@@ -105,32 +99,17 @@ async function entriesOf(f: MigratedDatabase, subscriberId: string) {
   );
 }
 
-async function recordsOf(f: MigratedDatabase, subscriberId: string) {
-  return f.owner.list<{
-    kind: string;
-    x_post_url: string | null;
-    discord_user_id: string | null;
-    discord_joined_at: Date | null;
-  }>(
+async function recordsOf(
+  f: Pick<MigratedDatabase, 'owner'>,
+  subscriberId: string,
+) {
+  return f.owner.list<{ kind: string; x_post_url: string | null }>(
     {
-      text: `SELECT kind, x_post_url, discord_user_id, discord_joined_at
+      text: `SELECT kind, x_post_url
              FROM giveaway_social_entry WHERE subscriber_id = $1 ORDER BY kind`,
       values: [subscriberId],
     },
     5,
-  );
-}
-
-async function codeRows(f: MigratedDatabase) {
-  return f.owner.list<{
-    code_hash: Buffer;
-    discord_user_id: string;
-    expires_at: Date;
-  }>(
-    {
-      text: 'SELECT code_hash, discord_user_id, expires_at FROM giveaway_discord_code ORDER BY discord_user_id',
-    },
-    500,
   );
 }
 
@@ -139,17 +118,6 @@ async function bucketCount(f: MigratedDatabase) {
     text: 'SELECT count(*)::int AS count FROM rate_limit_bucket',
   });
   return row?.count ?? 0;
-}
-
-const joinedAt = new Date('2026-12-27T08:30:00.000Z');
-
-async function issue(
-  social: ReturnType<typeof service>,
-  discordUserId: string,
-): Promise<string> {
-  const issued = await social.issueDiscordCode({ discordUserId, joinedAt });
-  assert.equal(issued.kind, 'issued');
-  return issued.kind === 'issued' ? issued.code : '';
 }
 
 test('E4-08 item 13: an X post link is stored canonical, and every other form is refused', () => {
@@ -219,27 +187,6 @@ test('E4-08 item 13: an X post link is stored canonical, and every other form is
   );
 });
 
-test('E4-08: codes are ten symbols of the referral alphabet, shown in two groups', () => {
-  const seen = new Set<string>();
-  for (let index = 0; index < 200; index += 1) {
-    const code = newDiscordCode();
-    assert.match(code, /^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/u);
-    seen.add(code);
-  }
-  assert.equal(seen.size, 200);
-  assert.equal(normaliseDiscordCode('abcde-fgh23'), 'ABCDEFGH23');
-  assert.equal(normaliseDiscordCode(' ABCDE FGH23 '), 'ABCDEFGH23');
-  for (const refused of [
-    'ABCDE-FGH2',
-    'ABCDE-FGH234',
-    'ABCD0-FGH23',
-    'ABCDI-FGH23',
-    12,
-    null,
-  ])
-    assert.equal(normaliseDiscordCode(refused), null, String(refused));
-});
-
 test('E4-08 an X link grants one entry at once, stamped with the rules; a second is refused', async (t) => {
   const f = await migratedDatabase('e4-08-x');
   t.after(f.dispose);
@@ -277,8 +224,6 @@ test('E4-08 an X link grants one entry at once, stamped with the rules; a second
     {
       kind: 'x_share',
       x_post_url: 'https://x.com/someone/status/1876543210',
-      discord_user_id: null,
-      discord_joined_at: null,
     },
   ]);
   const stamp = await f.owner.readOne<{ giveaway_rules_version: string }>({
@@ -313,247 +258,34 @@ test('E4-08 an X link grants one entry at once, stamped with the rules; a second
   assert.deepEqual(await recordsOf(f, other.id), []);
 });
 
-test('E4-08 a valid code grants one entry and links the Discord user; unknown, used and expired codes are refused', async (t) => {
-  const f = await migratedDatabase('e4-08-discord');
-  t.after(f.dispose);
-  const social = service(f);
-  const alpha = await seedMember(f);
-  const bravo = await seedMember(f);
-  const charlie = await seedMember(f);
-
-  const code = await issue(social, '900000000000000102');
-  const stored = await codeRows(f);
-  assert.equal(stored.length, 1);
-  // Only the hash is kept, never the code.
-  assert.deepEqual(
-    stored[0]?.code_hash,
-    createHash('sha256').update(code.replace('-', '')).digest(),
-  );
-  assert.equal(stored[0]?.expires_at.getTime(), now.getTime() + 30 * 60_000);
-
-  const calls: string[] = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: string | URL | Request) => {
-    calls.push(String(input));
-    throw new Error('No request is expected.');
-  }) as typeof globalThis.fetch;
-  try {
-    assert.deepEqual(
-      await social.submit({
-        steamId64: alpha.steamId64,
-        entry: 'discord_join',
-        value: code.toLowerCase(),
-      }),
-      { kind: 'granted', entry: 'discord_join' },
-    );
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-  assert.deepEqual(calls, [], 'a granted Discord entry tracks no event');
-  assert.deepEqual(await entriesOf(f, alpha.id), [
-    {
-      method: 'discord_join',
-      rules_version: rules.rulesVersion,
-      source_edge_id: null,
-    },
-  ]);
-  assert.deepEqual(await recordsOf(f, alpha.id), [
-    {
-      kind: 'discord_join',
-      x_post_url: null,
-      discord_user_id: '900000000000000102',
-      discord_joined_at: joinedAt,
-    },
-  ]);
-  // A used code is deleted, so it is refused as unknown.
-  assert.deepEqual(await codeRows(f), []);
-  assert.deepEqual(
-    await social.submit({
-      steamId64: bravo.steamId64,
-      entry: 'discord_join',
-      value: code,
-    }),
-    { kind: 'refused', reason: 'invalid_code' },
-  );
-  assert.deepEqual(
-    await social.submit({
-      steamId64: bravo.steamId64,
-      entry: 'discord_join',
-      value: 'ABCDE-FGHJK',
-    }),
-    { kind: 'refused', reason: 'invalid_code' },
-  );
-  assert.deepEqual(
-    await social.submit({
-      steamId64: bravo.steamId64,
-      entry: 'discord_join',
-      value: 'not a code',
-    }),
-    { kind: 'refused', reason: 'invalid_code' },
-  );
-
-  // An expired code is refused and is not used up.
-  const expiring = await issue(social, '900000000000000201');
-  const later = service(f, {
-    clock: () => new Date(now.getTime() + 30 * 60_000),
-  });
-  assert.deepEqual(
-    await later.submit({
-      steamId64: bravo.steamId64,
-      entry: 'discord_join',
-      value: expiring,
-    }),
-    { kind: 'refused', reason: 'invalid_code' },
-  );
-  assert.equal((await codeRows(f)).length, 1);
-  // One minute before it expires, the same code still works.
-  const justInTime = service(f, {
-    clock: () => new Date(now.getTime() + 29 * 60_000),
-  });
-  assert.deepEqual(
-    await justInTime.submit({
-      steamId64: bravo.steamId64,
-      entry: 'discord_join',
-      value: expiring,
-    }),
-    { kind: 'granted', entry: 'discord_join' },
-  );
-
-  // One Discord user cannot give entries to two members; the code stays.
-  const again = await issue(social, '900000000000000102');
-  assert.deepEqual(
-    await social.submit({
-      steamId64: charlie.steamId64,
-      entry: 'discord_join',
-      value: again,
-    }),
-    { kind: 'refused', reason: 'discord_taken' },
-  );
-  assert.deepEqual(await entriesOf(f, charlie.id), []);
-  assert.deepEqual(await recordsOf(f, charlie.id), []);
-  assert.equal(
-    (await codeRows(f)).filter(
-      (row) => row.discord_user_id === '900000000000000102',
-    ).length,
-    1,
-  );
-
-  // A member who already has the entry is refused before the code lookup,
-  // so the code is not used up.
-  const spare = await issue(social, '900000000000000301');
-  assert.deepEqual(
-    await social.submit({
-      steamId64: alpha.steamId64,
-      entry: 'discord_join',
-      value: spare,
-    }),
-    { kind: 'refused', reason: 'already_entered' },
-  );
-  assert.equal(
-    (await codeRows(f)).filter(
-      (row) => row.discord_user_id === '900000000000000301',
-    ).length,
-    1,
-  );
-});
-
-test('E4-08 a new code replaces the earlier one; used codes and expired codes are deleted, at most 100 a time', async (t) => {
-  const f = await migratedDatabase('e4-08-codes');
-  t.after(f.dispose);
-  const social = service(f);
-  const member = await seedMember(f);
-
-  const first = await issue(social, '900000000000000501');
-  const second = await issue(social, '900000000000000501');
-  assert.notEqual(first, second);
-  assert.equal((await codeRows(f)).length, 1);
-  assert.deepEqual(
-    await social.submit({
-      steamId64: member.steamId64,
-      entry: 'discord_join',
-      value: first,
-    }),
-    { kind: 'refused', reason: 'invalid_code' },
-  );
-
-  const expiredAt = new Date(now.getTime() - 1);
-  for (let index = 0; index < expiredDiscordCodeBatch + 5; index += 1)
-    await f.owner.execute({
-      text: `INSERT INTO giveaway_discord_code
-               (code_hash, discord_user_id, discord_joined_at, expires_at)
-             VALUES ($1, $2, $3, $4)`,
-      values: [
-        createHash('sha256')
-          .update(`expired-${String(index)}`)
-          .digest(),
-        String(800000000000000000n + BigInt(index)),
-        joinedAt,
-        new Date(expiredAt.getTime() - index * 1_000),
-      ],
-    });
-  await issue(social, '900000000000000502');
-  const remaining = await codeRows(f);
-  // The 100 oldest expired codes went; 5 expired, the replaced user's
-  // live code and the new one stay.
-  assert.equal(remaining.length, 5 + 2);
-  assert.equal(remaining.filter((row) => row.expires_at <= now).length, 5);
-  assert.deepEqual(
-    remaining
-      .filter((row) => row.expires_at <= now)
-      .map((row) => row.expires_at.getTime())
-      .sort((a, b) => a - b),
-    [0, 1, 2, 3, 4]
-      .map((index) => expiredAt.getTime() - index * 1_000)
-      .sort((a, b) => a - b),
-  );
-
-  assert.deepEqual(
-    await social.submit({
-      steamId64: member.steamId64,
-      entry: 'discord_join',
-      value: second,
-    }),
-    { kind: 'granted', entry: 'discord_join' },
-  );
-  assert.equal(
-    (await codeRows(f)).some(
-      (row) => row.discord_user_id === '900000000000000501',
-    ),
-    false,
-    'a used code is deleted',
-  );
-});
-
-test('E4-08 a limited or unverified member gets neither entry, and a valid code is not used up', async (t) => {
+test('E4-08 a limited or unverified member gets no X entry', async (t) => {
   const f = await migratedDatabase('e4-08-limited');
   t.after(f.dispose);
   const social = service(f);
   const limited = await seedMember(f, { limited: true });
   const unchecked = await seedMember(f, { limited: null });
   const signedIn = await seedMember(f, { status: 'signed_in' });
-  const code = await issue(social, '900000000000000601');
 
   for (const member of [limited, signedIn]) {
-    for (const [entry, value] of [
-      ['x_share', 'https://x.com/someone/status/1'],
-      ['discord_join', code],
-    ] as const)
-      assert.deepEqual(
-        await social.submit({ steamId64: member.steamId64, entry, value }),
-        { kind: 'refused', reason: 'not_eligible' },
-      );
+    assert.deepEqual(
+      await social.submit({
+        steamId64: member.steamId64,
+        entry: 'x_share',
+        value: 'https://x.com/someone/status/1',
+      }),
+      { kind: 'refused', reason: 'not_eligible' },
+    );
     assert.deepEqual(await entriesOf(f, member.id), []);
     assert.deepEqual(await recordsOf(f, member.id), []);
   }
-  assert.equal((await codeRows(f)).length, 1);
   // `steam_limited = null` (the check could not run) is eligible.
   assert.deepEqual(
     await social.submit({
       steamId64: unchecked.steamId64,
-      entry: 'discord_join',
-      value: code,
+      entry: 'x_share',
+      value: 'https://x.com/someone/status/1',
     }),
-    { kind: 'granted', entry: 'discord_join' },
+    { kind: 'granted', entry: 'x_share' },
   );
 
   // Giveaway 1 closed, or the kind set to 0, refuses as accrual would.
@@ -581,7 +313,7 @@ test('E4-08 a limited or unverified member gets neither entry, and a valid code 
 test('E4-08 the total never exceeds the cap, also under concurrency', async (t) => {
   const f = await migratedDatabase('e4-08-cap');
   t.after(f.dispose);
-  const social = service(f, { entries: { ...shippedEntries, cap: 2 } });
+  const social = service(f, { entries: { ...shippedEntries, cap: 1 } });
   const member = await seedMember(f);
   await f.owner.execute({
     text: `INSERT INTO giveaway_entry (id, subscriber_id, method, entries,
@@ -594,32 +326,37 @@ test('E4-08 the total never exceeds the cap, also under concurrency', async (t) 
       Buffer.from(rules.sha256, 'hex'),
     ],
   });
-  const code = await issue(social, '900000000000000701');
-  const outcomes = await Promise.all([
-    social.submit({
-      steamId64: member.steamId64,
-      entry: 'x_share',
-      value: 'https://x.com/someone/status/1',
-    }),
-    social.submit({
-      steamId64: member.steamId64,
-      entry: 'discord_join',
-      value: code,
-    }),
-  ]);
-  assert.equal(
-    outcomes.filter((outcome) => outcome.kind === 'granted').length,
-    1,
+  // The joining entry fills the cap of 1, so no concurrent X post adds one.
+  const outcomes = await Promise.all(
+    [1, 2, 3].map((index) =>
+      social.submit({
+        steamId64: member.steamId64,
+        entry: 'x_share',
+        value: `https://x.com/someone/status/${String(index)}`,
+      }),
+    ),
   );
   assert.deepEqual(
-    outcomes.filter((outcome) => outcome.kind === 'refused'),
-    [{ kind: 'refused', reason: 'cap_reached' }],
+    outcomes,
+    outcomes.map(() => ({ kind: 'refused', reason: 'cap_reached' })),
+  );
+  assert.equal((await entriesOf(f, member.id)).length, 1);
+  assert.deepEqual(await recordsOf(f, member.id), []);
+
+  // Under a cap of 2, the X entry is the second entry.
+  const roomy = service(f, { entries: { ...shippedEntries, cap: 2 } });
+  assert.deepEqual(
+    await roomy.submit({
+      steamId64: member.steamId64,
+      entry: 'x_share',
+      value: 'https://x.com/someone/status/4',
+    }),
+    { kind: 'granted', entry: 'x_share' },
   );
   assert.equal((await entriesOf(f, member.id)).length, 2);
-  assert.equal((await recordsOf(f, member.id)).length, 1);
 });
 
-test('E4-08 concurrent submissions grant one entry per kind and one member per code', async (t) => {
+test('E4-08 concurrent submissions grant one X entry', async (t) => {
   const f = await migratedDatabase('e4-08-concurrency');
   t.after(f.dispose);
   const social = service(f);
@@ -645,38 +382,6 @@ test('E4-08 concurrent submissions grant one entry per kind and one member per c
     3,
   );
   assert.equal((await entriesOf(f, member.id)).length, 1);
-
-  const racers = await Promise.all([
-    seedMember(f),
-    seedMember(f),
-    seedMember(f),
-  ]);
-  const code = await issue(social, '900000000000000801');
-  const raced = await Promise.all(
-    racers.map((racer) =>
-      social.submit({
-        steamId64: racer.steamId64,
-        entry: 'discord_join',
-        value: code,
-      }),
-    ),
-  );
-  assert.equal(raced.filter((outcome) => outcome.kind === 'granted').length, 1);
-  assert.equal(
-    raced.filter(
-      (outcome) =>
-        outcome.kind === 'refused' && outcome.reason === 'invalid_code',
-    ).length,
-    2,
-  );
-  const linked = await f.owner.list<{ count: number }>(
-    {
-      text: `SELECT count(*)::int AS count FROM giveaway_social_entry
-             WHERE discord_user_id = '900000000000000801'`,
-    },
-    1,
-  );
-  assert.equal(linked[0]?.count, 1);
 });
 
 test('E4-08 the member limit refuses the sixth try before the value is read, and the flag off uses no bucket', async (t) => {
@@ -819,12 +524,17 @@ test('E4-08 POST /api/me/giveaway: session, CSRF, the flag, refusals and the nat
   });
   const repeat = await post(eligible.steamId64, link, true);
   assert.equal(repeat.headers.get('Location'), '/me?giveaway=already-entered');
+  // E4-13: a Discord code is no entry; it is refused as a missing X link.
   const discord = await post(
     eligible.steamId64,
     { csrf, entry: 'discord', code: 'ABCDE-FGHJK' },
     true,
   );
-  assert.equal(discord.headers.get('Location'), '/me?giveaway=invalid-code');
+  assert.equal(discord.headers.get('Location'), '/me?giveaway=invalid-link');
+  assert.deepEqual(
+    (await entriesOf(f, eligible.id)).map((row) => row.method),
+    ['x_share'],
+  );
 
   // The flag off: 503 and nothing written, no bucket used.
   flags = flagSet('giveaway.open');
@@ -865,11 +575,6 @@ test("E4-08 erasure deletes the member's social-entry records, and the member's 
     value: 'https://x.com/someone/status/5',
   });
   await social.submit({
-    steamId64: member.steamId64,
-    entry: 'discord_join',
-    value: await issue(social, '900000000000000901'),
-  });
-  await social.submit({
     steamId64: other.steamId64,
     entry: 'x_share',
     value: 'https://x.com/other/status/6',
@@ -882,15 +587,8 @@ test("E4-08 erasure deletes the member's social-entry records, and the member's 
     0,
   );
   assert.deepEqual(
-    exported.map(({ data }) => [
-      data.kind,
-      data.x_post_url,
-      data.discord_user_id,
-    ]),
-    [
-      ['discord_join', null, '900000000000000901'],
-      ['x_share', 'https://x.com/someone/status/5', null],
-    ],
+    exported.map(({ data }) => [data.kind, data.x_post_url]),
+    [['x_share', 'https://x.com/someone/status/5']],
   );
 
   const erasure = createErasureService(f.app, {
@@ -925,146 +623,454 @@ test("E4-08 erasure deletes the member's social-entry records, and the member's 
   );
 });
 
-test('E4-08 the draw check: the stored X link and member, not a member or unknown for the linked Discord user', async (t) => {
+test('E4-08 the draw check: the stored X link, and nothing else is looked up', async (t) => {
   const f = await migratedDatabase('e4-08-draw-check');
   t.after(f.dispose);
   const linked = await seedMember(f);
-  const xOnly = await seedMember(f);
-  const setup = service(f);
-  await setup.submit({
+  const none = await seedMember(f);
+  const social = service(f);
+  await social.submit({
     steamId64: linked.steamId64,
     entry: 'x_share',
     value: 'https://twitter.com/Someone/status/11?s=1',
   });
-  await setup.submit({
-    steamId64: linked.steamId64,
-    entry: 'discord_join',
-    value: await issue(setup, '900000000000001001'),
-  });
-  await setup.submit({
-    steamId64: xOnly.steamId64,
-    entry: 'x_share',
-    value: 'https://x.com/b/status/12',
-  });
 
-  const asked: string[] = [];
-  const answering = (answer: 'member' | 'not_member' | 'unknown') =>
-    service(f, {
-      discord: {
-        guildMembership: async (id) => {
-          asked.push(id);
-          return answer;
-        },
-      },
-    });
-  for (const answer of ['member', 'not_member', 'unknown'] as const)
-    assert.deepEqual(await answering(answer).drawCheck(linked.id), {
-      xPostUrl: 'https://twitter.com/Someone/status/11',
-      discord: answer,
-    });
-  assert.deepEqual(asked, [
-    '900000000000001001',
-    '900000000000001001',
-    '900000000000001001',
-  ]);
-
-  // A provider that throws, and the bot token or server ID unset: unknown,
-  // with no request made.
-  const throwing = service(f, {
-    discord: {
-      guildMembership: async () => {
-        throw new Error('Discord unreachable');
-      },
-    },
-  });
-  assert.deepEqual(await throwing.drawCheck(linked.id), {
-    xPostUrl: 'https://twitter.com/Someone/status/11',
-    discord: 'unknown',
-  });
   const requests: string[] = [];
-  const recordingFetch = (async (input: string | URL | Request) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
     requests.push(String(input));
-    return new Response('{}', { status: 200 });
+    throw new Error('No request is expected.');
   }) as typeof globalThis.fetch;
-  for (const unset of [
-    { botToken: null, guildId: '900000000000000002' },
-    { botToken: 'bot-token-fixture', guildId: null },
-  ]) {
-    const unconfigured = service(f, {
-      discord: createDiscordProvider({ ...unset, fetch: recordingFetch }),
-    });
-    assert.deepEqual(await unconfigured.drawCheck(linked.id), {
+  try {
+    assert.deepEqual(await social.drawCheck(linked.id), {
       xPostUrl: 'https://twitter.com/Someone/status/11',
-      discord: 'unknown',
     });
+    assert.deepEqual(await social.drawCheck(none.id), { xPostUrl: null });
+    assert.deepEqual(await social.drawCheck(randomUUID()), { xPostUrl: null });
+  } finally {
+    globalThis.fetch = originalFetch;
   }
   assert.deepEqual(requests, []);
+});
 
-  assert.deepEqual(await answering('member').drawCheck(xOnly.id), {
-    xPostUrl: 'https://x.com/b/status/12',
-    discord: 'not_linked',
+// E4-13 (D-268 item 4): the migration that removes the Discord entry refuses,
+// changing nothing, while a Discord entry, recorded draw snapshot row or award
+// record exists, and otherwise drops the codes and the Discord columns.
+
+const discordRemoval = '0098-remove-discord-entry.sql';
+const migrationsDirectory = fileURLToPath(
+  new URL('../src/server/db/migrations/', import.meta.url),
+);
+const scratchBaseUrl =
+  process.env.TEST_DATABASE_URL ??
+  'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
+const applicationRolePassword =
+  process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
+const sha = (byte: string) => Buffer.from(byte.repeat(32), 'hex');
+
+/** A scratch database migrated up to the E4-13 migration, not including it. */
+async function beforeDiscordRemoval() {
+  const name = `velskins_e413_${randomUUID().replaceAll('-', '')}`;
+  const adminUrl = new URL(scratchBaseUrl);
+  const ownerUrl = new URL(adminUrl);
+  ownerUrl.pathname = `/${name}`;
+  const admin = createPool(adminUrl.toString());
+  await admin.execute({ text: `CREATE DATABASE "${name}"` });
+  const owner = createPool(ownerUrl.toString());
+  const dispose = async () => {
+    await owner.close();
+    await admin.list(
+      {
+        text: 'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1',
+        values: [name],
+      },
+      10,
+    );
+    await admin.execute({ text: `DROP DATABASE "${name}"` });
+    await admin.close();
+  };
+  const legacy = await mkdtemp(join(tmpdir(), 'velskins-before-e4-13-'));
+  try {
+    await cp(migrationsDirectory, legacy, {
+      recursive: true,
+      filter: (path) =>
+        path === migrationsDirectory || basename(path) < '0098-',
+    });
+    await runMigrations(owner, {
+      applicationRolePassword,
+      directory: legacy,
+      release: 'before-E4-13',
+    });
+  } catch (error) {
+    await dispose();
+    throw error;
+  } finally {
+    await rm(legacy, { recursive: true, force: true });
+  }
+  return {
+    owner,
+    migrate: () =>
+      runMigrations(owner, { applicationRolePassword, release: 'E4-13' }),
+    dispose,
+  };
+}
+
+async function insertEntry(
+  owner: DatabasePool,
+  subscriberId: string,
+  method: string,
+  sourceEdgeId: string | null = null,
+) {
+  const id = randomUUID();
+  await owner.execute({
+    text: `INSERT INTO giveaway_entry (id, subscriber_id, method, entries,
+             rules_version, rules_sha256, source_edge_id)
+           VALUES ($1, $2, $3, 1, $4, $5, $6)`,
+    values: [
+      id,
+      subscriberId,
+      method,
+      rules.rulesVersion,
+      sha('ab'),
+      sourceEdgeId,
+    ],
   });
-  assert.deepEqual(await answering('member').drawCheck(randomUUID()), {
-    xPostUrl: null,
-    discord: 'not_linked',
+  return id;
+}
+
+/**
+ * An uncommitted draw holding one snapshot row of the given method; after a
+ * published draw, it is that draw's replacement.
+ */
+async function pendingSnapshot(
+  owner: DatabasePool,
+  subscriberId: string,
+  method: string,
+  replaces: string | null = null,
+) {
+  const drawId = randomUUID();
+  await owner.execute({
+    text: `INSERT INTO giveaway_draw (id, executed_by, replaces_draw_id)
+           VALUES ($1, $2, $3)`,
+    values: [drawId, 'admin:test', replaces],
+  });
+  await owner.execute({
+    text: `INSERT INTO giveaway_draw_snapshot_row
+             (draw_id, entry_id, subscriber_id, method, rules_version,
+              rules_sha256)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+    values: [
+      drawId,
+      randomUUID(),
+      subscriberId,
+      method,
+      rules.rulesVersion,
+      sha('ab'),
+    ],
+  });
+  return drawId;
+}
+
+/**
+ * A published draw with one winner and their award, written directly as in
+ * test/giveaway-winner.test.ts, whose candidate was replaced for `reason`.
+ */
+async function replacedAward(
+  owner: DatabasePool,
+  subscriberId: string,
+  reason: string,
+) {
+  const drawId = randomUUID();
+  const committed = new Date(now.getTime() - 10 * 60_000);
+  await owner.execute({
+    text: 'INSERT INTO giveaway_draw (id, executed_by) VALUES ($1, $2)',
+    values: [drawId, 'admin:test'],
+  });
+  const entryId = await insertEntry(owner, subscriberId, 'base');
+  await owner.execute({
+    text: `INSERT INTO giveaway_draw_snapshot_row
+             (draw_id, entry_id, subscriber_id, method, rules_version,
+              rules_sha256)
+           VALUES ($1, $2, $3, 'base', $4, $5)`,
+    values: [drawId, entryId, subscriberId, rules.rulesVersion, sha('ab')],
+  });
+  await owner.execute({
+    text: `INSERT INTO giveaway_draw_selection
+             (draw_id, position, subscriber_id, entry_id, is_winner)
+           VALUES ($1, 1, $2, $3, true)`,
+    values: [drawId, subscriberId, entryId],
+  });
+  await owner.execute({
+    text: `UPDATE giveaway_draw SET snapshot_committed_at = $2,
+             entry_snapshot_hash = $3, snapshot_count = 1, prize_count = 1,
+             rules_version = $4, rules_sha256 = $5, drand_chain_hash = $6,
+             drand_chain_info = '{}'::jsonb, target_round = 1,
+             target_round_at = $7
+           WHERE id = $1`,
+    values: [
+      drawId,
+      committed,
+      sha('cd'),
+      rules.rulesVersion,
+      sha('ab'),
+      sha('ef'),
+      new Date(committed.getTime() + 6 * 60_000),
+    ],
+  });
+  await owner.execute({
+    text: `UPDATE giveaway_draw SET state = 'published', seed = $2,
+             seed_generated_at = $3, beacon_round = 1, beacon_randomness = $4,
+             beacon_signature = $5, beacon_relay_used = 'test',
+             beacon_verified_relays = '["one", "two"]'::jsonb,
+             winners = $6::jsonb, reproduced_at = $7, published_at = $7
+           WHERE id = $1`,
+    values: [
+      drawId,
+      'ab'.repeat(32),
+      new Date(committed.getTime() + 60_000),
+      Buffer.from('12'.repeat(32), 'hex'),
+      Buffer.from('34'.repeat(48), 'hex'),
+      JSON.stringify([subscriberId]),
+      now,
+    ],
+  });
+  const awardId = randomUUID();
+  await owner.execute({
+    text: `INSERT INTO giveaway_award
+             (id, draw_id, prize_slot, entry_snapshot_hash, selection_position,
+              entry_id, subscriber_id, notified_at, response_deadline_at)
+           VALUES ($1, $2, 1, $3, 1, $4, $5, $6, $7)`,
+    values: [
+      awardId,
+      drawId,
+      sha('cd'),
+      entryId,
+      subscriberId,
+      now,
+      new Date(now.getTime() + 7 * 86_400_000),
+    ],
+  });
+  await owner.execute({
+    text: `INSERT INTO giveaway_award_candidate
+             (draw_id, selection_position, award_id, subscriber_id, outcome,
+              reason, checked_at, replaced_by)
+           VALUES ($1, 1, $2, $3, 'replaced', $4, $5, 'founder:test')`,
+    values: [drawId, awardId, subscriberId, reason, now],
+  });
+  return drawId;
+}
+
+async function insertDiscordCode(owner: DatabasePool) {
+  await owner.execute({
+    text: `INSERT INTO giveaway_discord_code
+             (code_hash, discord_user_id, discord_joined_at, expires_at)
+           VALUES ($1, '900000000000001101', $2, $3)`,
+    values: [sha('9a'), now, new Date(now.getTime() + 30 * 60_000)],
+  });
+}
+
+const refusals: readonly {
+  readonly found: string;
+  /** Seeds the leftover; `published` is a published draw seeded before it. */
+  readonly seed: (
+    owner: DatabasePool,
+    subscriberId: string,
+    published: string | null,
+  ) => Promise<string | null>;
+  readonly read: (owner: DatabasePool) => Promise<unknown>;
+}[] = [
+  {
+    found: 'giveaway_entry holds a discord_join entry',
+    seed: async (owner, subscriberId) => {
+      await insertEntry(owner, subscriberId, 'discord_join');
+      return null;
+    },
+    read: (owner) =>
+      owner.list({ text: 'SELECT * FROM giveaway_entry ORDER BY id' }, 10),
+  },
+  {
+    found: 'giveaway_social_entry holds a discord_join record',
+    seed: async (owner, subscriberId) => {
+      await owner.execute({
+        text: `INSERT INTO giveaway_social_entry
+                 (subscriber_id, kind, discord_user_id, discord_joined_at,
+                  created_at)
+               VALUES ($1, 'discord_join', '900000000000001201', $2, $2)`,
+        values: [subscriberId, now],
+      });
+      return null;
+    },
+    read: (owner) =>
+      owner.list(
+        { text: 'SELECT * FROM giveaway_social_entry ORDER BY subscriber_id' },
+        10,
+      ),
+  },
+  {
+    found: 'giveaway_draw_snapshot_row holds a discord_join snapshot row',
+    seed: async (owner, subscriberId, published) => {
+      await pendingSnapshot(owner, subscriberId, 'discord_join', published);
+      return null;
+    },
+    read: (owner) =>
+      owner.list(
+        {
+          text: 'SELECT * FROM giveaway_draw_snapshot_row ORDER BY draw_id, entry_id',
+        },
+        10,
+      ),
+  },
+  {
+    found: 'giveaway_award_candidate holds a discord_entry replacement',
+    seed: (owner, subscriberId) =>
+      replacedAward(owner, subscriberId, 'discord_entry'),
+    read: (owner) =>
+      owner.list(
+        {
+          text: 'SELECT * FROM giveaway_award_candidate ORDER BY draw_id, selection_position',
+        },
+        10,
+      ),
+  },
+];
+
+async function socialEntryColumns(owner: DatabasePool) {
+  return (
+    await owner.list<{ column_name: string }>(
+      {
+        text: `SELECT column_name FROM information_schema.columns
+               WHERE table_schema = 'public'
+                 AND table_name = 'giveaway_social_entry'
+               ORDER BY column_name`,
+      },
+      20,
+    )
+  ).map((row) => row.column_name);
+}
+
+async function relationExists(owner: DatabasePool, relation: string) {
+  const row = await owner.readOne<{ present: boolean }>({
+    text: 'SELECT to_regclass($1) IS NOT NULL AS present',
+    values: [`public.${relation}`],
+  });
+  return row?.present ?? false;
+}
+
+for (const refusal of refusals)
+  test(`E4-13 the migration refuses and changes nothing while ${refusal.found}`, async (t) => {
+    const f = await beforeDiscordRemoval();
+    t.after(f.dispose);
+    const member = await seedMember(f);
+    await insertDiscordCode(f.owner);
+    await refusal.seed(f.owner, member.id, null);
+    const before = await refusal.read(f.owner);
+    assert.notDeepEqual(before, []);
+    const columnsBefore = await socialEntryColumns(f.owner);
+
+    await assert.rejects(f.migrate(), {
+      message: `E4-13 does not remove the Discord entry while ${refusal.found}`,
+    });
+    assert.deepEqual(await refusal.read(f.owner), before);
+    assert.deepEqual(await socialEntryColumns(f.owner), columnsBefore);
+    assert.ok(columnsBefore.includes('discord_user_id'));
+    assert.equal(await relationExists(f.owner, 'giveaway_discord_code'), true);
+    const codes = await f.owner.readOne<{ count: number }>({
+      text: 'SELECT count(*)::int AS count FROM giveaway_discord_code',
+    });
+    assert.equal(codes?.count, 1);
+    assert.equal(
+      await f.owner.readOne({
+        text: 'SELECT filename FROM migration_ledger WHERE filename = $1',
+        values: [discordRemoval],
+      }),
+      null,
+    );
+  });
+
+test('E4-13 the migration names every Discord leftover it finds at once', async (t) => {
+  const f = await beforeDiscordRemoval();
+  t.after(f.dispose);
+  const member = await seedMember(f);
+  // In this order: no entry is written after a committed draw, and the
+  // pending draw replaces the published one.
+  const [entry, record, snapshot, award] = refusals;
+  assert.ok(entry && record && snapshot && award);
+  await entry.seed(f.owner, member.id, null);
+  await record.seed(f.owner, member.id, null);
+  const published = await award.seed(f.owner, member.id, null);
+  await snapshot.seed(f.owner, member.id, published);
+  await assert.rejects(f.migrate(), {
+    message: `E4-13 does not remove the Discord entry while ${refusals
+      .map((refusal) => refusal.found)
+      .join('; ')}`,
   });
 });
 
-test('E4-08 DiscordProvider reads 200 as a member, 404 Unknown Member as not a member, and anything else as unknown', async () => {
-  const seen: { url: string; authorization: string | null }[] = [];
-  const answering = (response: () => Response | Promise<Response>) =>
-    createDiscordProvider({
-      botToken: 'bot-token-fixture',
-      guildId: '900000000000000002',
-      fetch: (async (input: string | URL | Request, init?: RequestInit) => {
-        seen.push({
-          url: String(input),
-          authorization: new Headers(init?.headers).get('Authorization'),
-        });
-        return response();
-      }) as typeof globalThis.fetch,
-    });
-  const json = (body: unknown, status: number) =>
-    new Response(JSON.stringify(body), { status });
-  const user = '900000000000000102';
-
-  assert.equal(
-    await answering(() =>
-      json(
-        { user: { id: user }, joined_at: '2026-01-01T00:00:00.000000+00:00' },
-        200,
-      ),
-    ).guildMembership(user),
-    'member',
-  );
-  assert.deepEqual(seen[0], {
-    url: `https://discord.com/api/v10/guilds/900000000000000002/members/${user}`,
-    authorization: 'Bot bot-token-fixture',
+test('E4-13 the migration drops the Discord codes and columns, keeps the X records and narrows every check', async (t) => {
+  const f = await beforeDiscordRemoval();
+  t.after(f.dispose);
+  const member = await seedMember(f);
+  await insertEntry(f.owner, member.id, 'x_share');
+  await f.owner.execute({
+    text: `INSERT INTO giveaway_social_entry
+             (subscriber_id, kind, x_post_url, created_at)
+           VALUES ($1, 'x_share', 'https://x.com/someone/status/21', $2)`,
+    values: [member.id, now],
   });
+  await insertDiscordCode(f.owner);
+
+  assert.deepEqual(await f.migrate(), [discordRemoval]);
+  assert.equal(await relationExists(f.owner, 'giveaway_discord_code'), false);
   assert.equal(
-    await answering(() =>
-      json({ message: 'Unknown Member', code: 10007 }, 404),
-    ).guildMembership(user),
-    'not_member',
+    await relationExists(f.owner, 'uq_giveaway_social_entry_discord_user'),
+    false,
   );
-  for (const response of [
-    () => json({ message: 'Unknown Guild', code: 10004 }, 404),
-    () => json({ message: 'Missing Access', code: 50001 }, 403),
-    () => json({ message: '401: Unauthorized', code: 0 }, 401),
-    () => json({}, 500),
-    () => json({ user: { id: '1' } }, 200),
-    () => json({ joined_at: 'x' }, 200),
-    () => new Response('not json', { status: 200 }),
-    () => {
-      throw new DOMException('The operation timed out.', 'TimeoutError');
+  assert.deepEqual(await socialEntryColumns(f.owner), [
+    'created_at',
+    'kind',
+    'subscriber_id',
+    'x_post_url',
+  ]);
+  assert.deepEqual(await recordsOf(f, member.id), [
+    { kind: 'x_share', x_post_url: 'https://x.com/someone/status/21' },
+  ]);
+  assert.deepEqual(
+    (await entriesOf(f, member.id)).map((row) => row.method),
+    ['x_share'],
+  );
+
+  const third = await seedMember(f);
+  await assert.rejects(insertEntry(f.owner, third.id, 'discord_join'), {
+    code: '23514',
+    constraint: 'giveaway_entry_method_check',
+  });
+  await assert.rejects(
+    insertEntry(f.owner, third.id, 'x_share', randomUUID()),
+    {
+      code: '23514',
+      constraint: 'giveaway_entry_social_without_edge',
     },
-  ])
-    assert.equal(await answering(response).guildMembership(user), 'unknown');
-  // A malformed ID never reaches Discord.
-  const before = seen.length;
-  assert.equal(
-    await answering(() => json({}, 200)).guildMembership('12/../34'),
-    'unknown',
   );
-  assert.equal(seen.length, before);
+  await assert.rejects(
+    f.owner.execute({
+      text: `INSERT INTO giveaway_social_entry
+               (subscriber_id, kind, x_post_url, created_at)
+             VALUES ($1, 'discord_join', 'https://x.com/a/status/1', $2)`,
+      values: [third.id, now],
+    }),
+    { code: '23514', constraint: 'giveaway_social_entry_kind_check' },
+  );
+  await assert.rejects(
+    f.owner.execute({
+      text: `INSERT INTO giveaway_social_entry (subscriber_id, kind, created_at)
+             VALUES ($1, 'x_share', $2)`,
+      values: [third.id, now],
+    }),
+    { code: '23514', constraint: 'giveaway_social_entry_shape' },
+  );
+  // The award candidate's reason check: test/giveaway-winner.test.ts.
+  await assert.rejects(pendingSnapshot(f.owner, third.id, 'discord_join'), {
+    code: '23514',
+    constraint: 'giveaway_draw_snapshot_row_method_check',
+  });
 });

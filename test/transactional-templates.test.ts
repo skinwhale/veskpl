@@ -330,7 +330,6 @@ const openGiveaway: Giveaway1Settings = {
     referralPerFriend: 3,
     referralMax: 4,
     xShare: 5,
-    discordJoin: 6,
     cap: 11,
   },
   prizeHoldDays: 37,
@@ -368,7 +367,7 @@ const blockLines = (social: boolean) => [
   giveawayCopy.howToEnter,
   giveawayCopy.join(2),
   giveawayCopy.referral(3, 4),
-  ...(social ? [giveawayCopy.xShare(5), giveawayCopy.discordJoin(6)] : []),
+  ...(social ? [giveawayCopy.xShare(5)] : []),
   giveawayCopy.cap(11),
   giveawayCopy.eligibility,
 ];
@@ -380,7 +379,6 @@ function assertNoGiveawayBlock(message: { text: string; html: string }) {
       giveawayCopy.join(2),
       giveawayCopy.referral(3, 4),
       giveawayCopy.xShare(5),
-      giveawayCopy.discordJoin(6),
       giveawayCopy.cap(11),
       giveawayCopy.eligibility,
       giveawayCopy.rules,
@@ -471,7 +469,6 @@ test('E7-02 welcome explains how entries work with giveaway.open on and the priz
   );
   assert.equal(first?.[1], new URL('/me', baseUrl).toString());
   assert.ok(!message.text.includes(giveawayCopy.xShare(5)));
-  assert.ok(!message.text.includes(giveawayCopy.discordJoin(6)));
 });
 
 test('E7-02 welcome has no how-entries block with any of its three conditions missing', async () => {
@@ -500,7 +497,7 @@ test('E7-02 welcome has no how-entries block with any of its three conditions mi
   }
 });
 
-test('E7-02 welcome shows the X and Discord rows only with giveaway.social_entries on', async () => {
+test('E7-02 welcome shows the X row only with giveaway.social_entries on, and no Discord row (E4-13)', async () => {
   for (const socialEntries of [true, false]) {
     const message = await renderWelcome({
       referralEnabled: true,
@@ -511,10 +508,11 @@ test('E7-02 welcome shows the X and Discord rows only with giveaway.social_entri
     const textParagraphs = message.text.split('\n\n');
     const start = textParagraphs.indexOf(lines[0]!);
     assert.deepEqual(textParagraphs.slice(start, start + lines.length), lines);
-    for (const row of [giveawayCopy.xShare(5), giveawayCopy.discordJoin(6)]) {
-      assert.equal(message.text.includes(row), socialEntries, row);
-      assert.equal(message.html.includes(`<p>${row}</p>`), socialEntries, row);
-    }
+    const row = giveawayCopy.xShare(5);
+    assert.equal(message.text.includes(row), socialEntries, row);
+    assert.equal(message.html.includes(`<p>${row}</p>`), socialEntries, row);
+    assert.doesNotMatch(message.text, /discord/iu);
+    assert.doesNotMatch(message.html, /discord/iu);
   }
 });
 

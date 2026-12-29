@@ -157,24 +157,9 @@ const relatedPolicyFields = {
       'voided_by_referral_void',
       'created_at',
     ],
-  }, // E4-08: the member's social-entry records and the bot's codes.
+  }, // E4-08: the member's social-entry records (E4-13: the X link only).
   giveaway_social_entry: {
-    'Giveaway entries': [
-      'subscriber_id',
-      'kind',
-      'x_post_url',
-      'discord_user_id',
-      'discord_joined_at',
-      'created_at',
-    ],
-  },
-  giveaway_discord_code: {
-    'Giveaway entries': [
-      'code_hash',
-      'discord_user_id',
-      'discord_joined_at',
-      'expires_at',
-    ],
+    'Giveaway entries': ['subscriber_id', 'kind', 'x_post_url', 'created_at'],
   },
   // E4-09: the activity check, its per-entry decisions and the winner checks.
   giveaway_activity_check: {

@@ -55,7 +55,7 @@ export function createTransactionalTemplateData(
     },
     async socialEntries() {
       // E7-02 item 9: E4-08 registers `giveaway.social_entries`; until then
-      // the X and Discord rows are off, the flag's registered default.
+      // the X row is off, the flag's registered default.
       return isFlagKey(socialEntriesFlag)
         ? flags.isEnabled(socialEntriesFlag)
         : false;

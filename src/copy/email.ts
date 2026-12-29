@@ -56,8 +56,6 @@ export const emailCopy = {
       referral: (entries: number, max: number) =>
         `Refer a friend who joins and verifies: +${entries} each, max ${max}`,
       xShare: (entries: number) => `Share on X: +${entries}`,
-      discordJoin: (entries: number) =>
-        `Join the Velskins Discord: +${entries}`,
       cap: (cap: number) => `Up to ${cap} entries per member.`,
       eligibility:
         'Eligible Steam accounts only (non-limited, verified e-mail). Audited draw.',

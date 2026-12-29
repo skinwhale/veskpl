@@ -22,8 +22,8 @@ import type { DrawCheck } from './social-entry.ts';
  * lists every referral entry whose referred friend is not in the file or has
  * no completed trade. A person then keeps or excludes each one through E4-09's
  * record; the import itself excludes nothing and keeps nothing from the file
- * but the list. The winner view shows a drawn winner's X link and Discord
- * membership, and a person records whether the X post passed.
+ * but the list. The winner view shows a drawn winner's X link, and a person
+ * records whether the X post passed.
  */
 
 // D-263 item 5: operational limits, not settings.
@@ -149,7 +149,6 @@ export interface ActivityListPage {
 export interface AwardReview {
   readonly award_id: string;
   readonly x_post_url: string | null;
-  readonly discord: DrawCheck['discord'];
   readonly x_post_outcome: 'passed' | 'failed' | null;
 }
 
@@ -157,7 +156,7 @@ export type XPostOutcome = 'recorded' | 'disabled' | 'not_found' | 'conflict';
 
 export interface ActivityImportDependencies {
   readonly flags: Pick<FlagService, 'isEnabled'>;
-  /** E4-08's draw check: the stored X link and the Discord membership now. */
+  /** E4-08's draw check: the stored X link. */
   readonly drawCheck: (subscriberId: string) => Promise<DrawCheck>;
   readonly clock?: () => Date;
   /** The close of entries; defaults to the freeze (E4-09 item 11). */
@@ -286,7 +285,7 @@ export function createActivityImportService(
         };
       });
     },
-    /** The winner view: the X link, the Discord check and the X outcome. */
+    /** The winner view: the X link and the X outcome. */
     async awardReview(
       awardId: string,
     ): Promise<AwardReview | 'disabled' | 'not_found'> {
@@ -298,12 +297,10 @@ export function createActivityImportService(
         return { award, check: await repository.xPostCheck(awardId) };
       });
       if (read === null) return 'not_found';
-      // Discord unreachable or failing answers `unknown` and stores nothing.
       const social = await dependencies.drawCheck(read.award.subscriber_id);
       return {
         award_id: read.award.id,
         x_post_url: social.xPostUrl,
-        discord: social.discord,
         x_post_outcome: read.check?.outcome ?? null,
       };
     },

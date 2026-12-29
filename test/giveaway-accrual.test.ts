@@ -1080,14 +1080,13 @@ test('E4-07 table: entries per kind and the cap, for the shipped settings and ea
   try {
     // BP §8.4 through the registry: join 1, 1 per friend, at most 3, cap 10.
     assert.deepEqual(
-      { ...shipped, xShare: undefined, discordJoin: undefined },
+      { ...shipped, xShare: undefined },
       {
         join: 1,
         referralPerFriend: 1,
         referralMax: 3,
         cap: 10,
         xShare: undefined,
-        discordJoin: undefined,
       },
     );
     const table: readonly {
@@ -1937,32 +1936,17 @@ test('E4-09 item 11: an entry of each method earns just before the close and not
       false,
     );
 
-    // The X share and the Discord join: done just before the close earns the
-    // entry; done at the close is refused, and no Discord code is used up.
+    // The X share: done just before the close earns the entry; done at the
+    // close is refused.
     const social = (at: Date) =>
       createSocialEntryService(f.app, {
         flags: stubFlags(['giveaway.open', 'giveaway.social_entries']),
         currentRules: () => firstRules,
         entries: getCampaignSettings().campaign.giveaway1.entries,
-        discordCodeTtlMinutes: 30,
-        pepper: 'e4-09-test-pepper',
-        discord: {
-          guildMembership: async () => {
-            throw new Error('The draw check must not be called here.');
-          },
-        },
         clock: () => at,
         periodStart,
         periodEnd: entriesClosed,
       });
-    const discordCode = async (at: Date, discordUserId: string) => {
-      const issued = await social(at).issueDiscordCode({
-        discordUserId,
-        joinedAt: at,
-      });
-      assert.equal(issued.kind, 'issued');
-      return issued.kind === 'issued' ? issued.code : '';
-    };
     const socialBefore = await member(f);
     const socialAtClose = await member(f);
     assert.deepEqual(
@@ -1981,28 +1965,6 @@ test('E4-09 item 11: an entry of each method earns just before the close and not
       }),
       { kind: 'refused', reason: 'not_eligible' },
     );
-    assert.deepEqual(
-      await social(justBefore).submit({
-        steamId64: await steamIdOf(socialBefore),
-        entry: 'discord_join',
-        value: await discordCode(justBefore, '900000000000000911'),
-      }),
-      { kind: 'granted', entry: 'discord_join' },
-    );
-    const codeAtClose = await discordCode(entriesClosed, '900000000000000912');
-    assert.deepEqual(
-      await social(entriesClosed).submit({
-        steamId64: await steamIdOf(socialAtClose),
-        entry: 'discord_join',
-        value: codeAtClose,
-      }),
-      { kind: 'refused', reason: 'not_eligible' },
-    );
-    const unusedCode = await f.owner.readOne<{ count: number }>({
-      text: `SELECT count(*)::int AS count FROM giveaway_discord_code
-             WHERE discord_user_id = '900000000000000912'`,
-    });
-    assert.equal(unusedCode?.count, 1);
     const kinds = async (id: string) =>
       (
         await f.owner.list<{ method: string }>(
@@ -2014,7 +1976,7 @@ test('E4-09 item 11: an entry of each method earns just before the close and not
           20,
         )
       ).map((row) => row.method);
-    assert.deepEqual(await kinds(socialBefore), ['discord_join', 'x_share']);
+    assert.deepEqual(await kinds(socialBefore), ['x_share']);
     assert.deepEqual(await kinds(socialAtClose), []);
 
     // Missed while nothing accrued them: a member and a friend just before
@@ -2086,29 +2048,21 @@ test('E4-09 item 11: an entry of each method earns just before the close and not
 
 test('E5-07 presents checklist ticks independently and caps the displayed friend count', () => {
   assert.deepEqual(
-    presentMemberEntries(
-      { base: 0, referral: 4, xShare: 1, discordJoin: 0 },
-      3,
-    ),
+    presentMemberEntries({ base: 0, referral: 4, xShare: 1 }, 3),
     {
       join: false,
       referrals: 3,
       x: true,
-      discord: false,
       total: 5,
     },
   );
   assert.deepEqual(
-    presentMemberEntries(
-      { base: 1, referral: 0, xShare: 0, discordJoin: 1 },
-      3,
-    ),
+    presentMemberEntries({ base: 1, referral: 0, xShare: 0 }, 3),
     {
       join: true,
       referrals: 0,
       x: false,
-      discord: true,
-      total: 2,
+      total: 1,
     },
   );
 });
@@ -2141,7 +2095,7 @@ test('E5-07 counts only the session member’s live rows by method', async () =>
     await seedGiveawayEntryRows(f.owner, other, 3);
     for (const [id, method] of [
       [member, 'x_share'],
-      [other, 'discord_join'],
+      [other, 'x_share'],
     ]) {
       await f.owner.execute({
         text: `INSERT INTO giveaway_entry
@@ -2157,7 +2111,6 @@ test('E5-07 counts only the session member’s live rows by method', async () =>
         base: 1,
         referral: 1,
         xShare: 1,
-        discordJoin: 0,
       },
     );
   } finally {

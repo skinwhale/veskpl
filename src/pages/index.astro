@@ -9,7 +9,6 @@ import TradersSection from '../components/landing/traders.astro';
 import HowJoining from '../components/landing/how-joining.astro';
 import GiveawayOne from '../components/landing/giveaway-1.astro';
 import { giveawayChecklist } from '../server/giveaway/member-entry.ts';
-import { getCampaignSettings } from '../server/settings/index.ts';
 import PartnersSection from '../components/landing/partners.astro';
 import ReferralsSection from '../components/landing/referrals.astro';
 import CompetitionSection from '../components/landing/competition.astro';
@@ -266,7 +265,6 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
           limited={member?.steam_limited === true}
           social={enabled('giveaway.social_entries')}
           csrf={session?.csrf ?? null}
-          discordServerUrl={getCampaignSettings().social.discord}
           recheckHref={canRecheckSteam ? '/me#me-steam-title' : null}
         />
       )

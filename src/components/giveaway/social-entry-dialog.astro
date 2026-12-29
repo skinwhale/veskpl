@@ -2,10 +2,9 @@
 import Button from '../button.astro';
 import Field from '../field.astro';
 import Input from '../input.astro';
-import TextLink from '../text-link.astro';
 import { giveawaySocialCopy } from '../../copy/giveaway.ts';
 
-// E4-08: the dialog behind one of the two Giveaway 1 entry actions on /me.
+// E4-08: the dialog behind the Giveaway 1 X entry action on /me.
 // A native modal dialog, opened by its action's command, with the popover
 // attribute as the fallback where invoker commands are not supported, as
 // the header menu is (design spec §4.1). No script drives it, so it adds no
@@ -13,16 +12,14 @@ import { giveawaySocialCopy } from '../../copy/giveaway.ts';
 // CSRF token and comes back to /me with the result. E5-07 picks its final
 // presentation (PL-OQ-05 item 1).
 interface Props {
-  readonly entry: 'x' | 'discord';
+  readonly entry: 'x';
   readonly csrf: string;
-  /** The `social.discord` setting; the server link shows only when set. */
-  readonly serverUrl?: string | null;
 }
 
-const { entry, csrf, serverUrl = null } = Astro.props;
-const copy = entry === 'x' ? giveawaySocialCopy.x : giveawaySocialCopy.discord;
+const { entry, csrf } = Astro.props;
+const copy = giveawaySocialCopy.x;
 const id = `me-social-${entry}-dialog`;
-const field = entry === 'x' ? 'link' : 'code';
+const field = 'link';
 const controlId = `${id}-${field}`;
 ---
 
@@ -41,25 +38,18 @@ const controlId = `${id}-${field}`;
   >
     <h2 id={`${id}-title`}>{copy.title}</h2>
     <p>{copy.instructions}</p>
-    {
-      entry === 'discord' && serverUrl !== null && (
-        <TextLink href={serverUrl} arrow rel="noopener noreferrer">
-          {giveawaySocialCopy.discord.serverLink}
-        </TextLink>
-      )
-    }
     <input type="hidden" name="csrf" value={csrf} />
     <input type="hidden" name="entry" value={entry} />
     <Field controlId={controlId} label={copy.fieldLabel}>
       <Input
         id={controlId}
         name={field}
-        type={entry === 'x' ? 'url' : 'text'}
-        inputmode={entry === 'x' ? 'url' : 'text'}
+        type="url"
+        inputmode="url"
         autocomplete="off"
         spellcheck={false}
         required
-        maxlength={entry === 'x' ? 2048 : 64}
+        maxlength={2048}
       />
     </Field>
     <div class="social-dialog__actions">

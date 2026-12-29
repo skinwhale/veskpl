@@ -38,7 +38,6 @@ export function prizeHoldUntil(
 export const adminReplacementReasons = [
   'identity',
   'x_entry',
-  'discord_entry',
   'trade',
 ] as const satisfies readonly ReplacementReason[];
 export type AdminReplacementReason = (typeof adminReplacementReasons)[number];
@@ -362,7 +361,7 @@ export function createAwardService(
     /**
      * The founder replaces a winner (decision 5, item 19): for a failed
      * identity or trade check, which must be recorded first, or for a fake
-     * X or Discord entry found through E4-08's draw check.
+     * X entry found through E4-08's draw check.
      */
     async replaceWinner(input: {
       readonly awardId: string;

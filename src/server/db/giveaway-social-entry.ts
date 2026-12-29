@@ -2,11 +2,8 @@ import { isVerifiedMember } from './verified-member.ts';
 
 import type { DatabaseConnection } from './pool.ts';
 
-/** The two Giveaway 1 entry kinds a member earns from `/me` (E4-08). */
-export type SocialEntryKind = 'x_share' | 'discord_join';
-
-/** At most this many expired codes are deleted each time a code is issued. */
-export const expiredDiscordCodeBatch = 100;
+/** The Giveaway 1 entry kind a member earns from `/me` (E4-08). */
+export type SocialEntryKind = 'x_share';
 
 export interface LockedSocialMember {
   readonly id: string;
@@ -29,12 +26,6 @@ export interface GiveawaySocialEntryRepository {
     postUrl: string,
     now: Date,
   ): Promise<number>;
-  insertDiscordRecord(
-    subscriberId: string,
-    discordUserId: string,
-    joinedAt: Date,
-    now: Date,
-  ): Promise<number>;
   insertEntry(input: {
     readonly id: string;
     readonly subscriberId: string;
@@ -42,35 +33,8 @@ export interface GiveawaySocialEntryRepository {
     readonly rulesVersion: string;
     readonly rulesSha256: Buffer;
   }): Promise<number>;
-  /** An unexpired code's Discord user and join time, or `null`. */
-  findCode(
-    codeHash: Buffer,
-    now: Date,
-  ): Promise<{ discordUserId: string; joinedAt: Date } | null>;
-  /**
-   * Uses the code up: deletes it while it is unexpired and still names the
-   * same Discord user. A concurrent redeemer waits on the row and then finds
-   * nothing, so one code serves one member.
-   */
-  consumeCode(
-    codeHash: Buffer,
-    discordUserId: string,
-    now: Date,
-  ): Promise<boolean>;
-  discordUserLinked(discordUserId: string): Promise<boolean>;
-  deleteExpiredCodes(now: Date): Promise<number>;
-  /** Deletes the Discord user's earlier code, then stores the new one. */
-  replaceCode(input: {
-    readonly codeHash: Buffer;
-    readonly discordUserId: string;
-    readonly joinedAt: Date;
-    readonly expiresAt: Date;
-  }): Promise<void>;
   /** What the draw check reads for a drawn winner. */
-  drawRecord(subscriberId: string): Promise<{
-    xPostUrl: string | null;
-    discordUserId: string | null;
-  }>;
+  drawRecord(subscriberId: string): Promise<{ xPostUrl: string | null }>;
 }
 
 export function createGiveawaySocialEntryRepository(
@@ -137,15 +101,6 @@ export function createGiveawaySocialEntryRepository(
         values: [subscriberId, postUrl, now],
       });
     },
-    insertDiscordRecord(subscriberId, discordUserId, joinedAt, now) {
-      return database.execute({
-        text: `INSERT INTO giveaway_social_entry
-                 (subscriber_id, kind, discord_user_id, discord_joined_at, created_at)
-               VALUES ($1, 'discord_join', $2, $3, $4)
-               ON CONFLICT DO NOTHING`,
-        values: [subscriberId, discordUserId, joinedAt, now],
-      });
-    },
     insertEntry(input) {
       return database.execute({
         text: `INSERT INTO giveaway_entry
@@ -163,84 +118,14 @@ export function createGiveawaySocialEntryRepository(
         ],
       });
     },
-    async findCode(codeHash, now) {
-      const row = await database.readOne<{
-        discord_user_id: string;
-        discord_joined_at: Date;
-      }>({
-        text: `SELECT discord_user_id, discord_joined_at
-               FROM giveaway_discord_code
-               WHERE code_hash = $1 AND expires_at > $2`,
-        values: [codeHash, now],
-      });
-      return row === null
-        ? null
-        : {
-            discordUserId: row.discord_user_id,
-            joinedAt: row.discord_joined_at,
-          };
-    },
-    async consumeCode(codeHash, discordUserId, now) {
-      return (
-        (await database.execute({
-          text: `DELETE FROM giveaway_discord_code
-                 WHERE code_hash = $1 AND discord_user_id = $2 AND expires_at > $3`,
-          values: [codeHash, discordUserId, now],
-        })) === 1
-      );
-    },
-    async discordUserLinked(discordUserId) {
-      const row = await database.readOne<{ present: boolean }>({
-        text: `SELECT EXISTS (
-                 SELECT 1 FROM giveaway_social_entry WHERE discord_user_id = $1
-               ) AS present`,
-        values: [discordUserId],
-      });
-      return row?.present ?? false;
-    },
-    deleteExpiredCodes(now) {
-      return database.execute({
-        text: `DELETE FROM giveaway_discord_code WHERE code_hash IN (
-                 SELECT code_hash FROM giveaway_discord_code
-                 WHERE expires_at <= $1
-                 ORDER BY expires_at, code_hash
-                 LIMIT $2
-               )`,
-        values: [now, expiredDiscordCodeBatch],
-      });
-    },
-    async replaceCode(input) {
-      await database.execute({
-        text: 'DELETE FROM giveaway_discord_code WHERE discord_user_id = $1',
-        values: [input.discordUserId],
-      });
-      await database.execute({
-        text: `INSERT INTO giveaway_discord_code
-                 (code_hash, discord_user_id, discord_joined_at, expires_at)
-               VALUES ($1, $2, $3, $4)`,
-        values: [
-          input.codeHash,
-          input.discordUserId,
-          input.joinedAt,
-          input.expiresAt,
-        ],
-      });
-    },
     async drawRecord(subscriberId) {
-      const row = await database.readOne<{
-        x_post_url: string | null;
-        discord_user_id: string | null;
-      }>({
+      const row = await database.readOne<{ x_post_url: string | null }>({
         text: `SELECT
-                 max(x_post_url) FILTER (WHERE kind = 'x_share') AS x_post_url,
-                 max(discord_user_id) FILTER (WHERE kind = 'discord_join') AS discord_user_id
+                 max(x_post_url) FILTER (WHERE kind = 'x_share') AS x_post_url
                FROM giveaway_social_entry WHERE subscriber_id = $1`,
         values: [subscriberId],
       });
-      return {
-        xPostUrl: row?.x_post_url ?? null,
-        discordUserId: row?.discord_user_id ?? null,
-      };
+      return { xPostUrl: row?.x_post_url ?? null };
     },
   };
 }

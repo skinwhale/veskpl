@@ -138,7 +138,7 @@ export const flagAnalysis = Object.freeze({
   'steam.profile':
     "not a landing variant: the Steam callback reads it (the joining gate and the sign-in refresh), the header and /me show the persona and avatar, /me the re-check, /images/avatar serves the avatar; the join block's limited and no-profile states are captured with it on (E4-03)",
   'giveaway.social_entries':
-    'not read by the landing; /me shows the X and Discord entry actions and their dialogs, POST /api/me/giveaway and the Discord bot (/api/discord/interactions) issue nothing while it is off (E4-08)',
+    'not read by the landing; /me shows the X entry action and its dialog, POST /api/me/giveaway issues nothing while it is off (E4-08)',
   'payout.figures':
     'on in every capture, so that the hero’s What you keep card and the comparison are captured; off, the hero renders without the card, the comparison section is not rendered and the menu and footer show no Fees link (E5-18)',
 });
@@ -716,8 +716,8 @@ function memberEntries() {
       path: '/me?steam=cooldown',
       flags: { 'steam.profile': true },
     }),
-    // E4-08 decision 6: the X and Discord entry actions, their dialogs and
-    // the result states, each with `giveaway.social_entries` on.
+    // E4-08 decision 6: the X entry action, its dialog and the result
+    // states, each with `giveaway.social_entries` on.
     me('me-social-entries', 'verified', {
       state: 'verified',
       flags: { 'giveaway.social_entries': true },
@@ -735,15 +735,6 @@ function memberEntries() {
         await page.locator('[data-me-social="eligible"]').waitFor();
         await page.locator('[data-me-social-action="x"]').click();
         await page.locator('#me-social-x-dialog').waitFor();
-      },
-    }),
-    me('me-social-discord-dialog', 'verified', {
-      state: 'verified',
-      flags: { 'giveaway.social_entries': true },
-      run: async (page) => {
-        await page.locator('[data-me-social="eligible"]').waitFor();
-        await page.locator('[data-me-social-action="discord"]').click();
-        await page.locator('#me-social-discord-dialog').waitFor();
       },
     }),
     me('me-social-entry-granted', 'verified', {

@@ -1470,7 +1470,9 @@ test('E5-07: only a verified session receives its count and individual ticks on 
   const out = giveawaySection((await renderInTurn({ flags })).body);
   assert.ok(decode(out).includes(giveawayCopy.signedOut));
   assert.match(out, /href="\/giveaway\/rules"/u);
-  assert.match(out, /data-entries-row="discord"/u);
+  assert.match(out, /data-entries-row="x"/u);
+  // E4-13: joining the Discord earns no entry, so the checklist has no row.
+  assert.doesNotMatch(out, /data-entries-row="discord"/u);
   assert.doesNotMatch(
     out,
     /data-entries-count|data-entries-ticked|data-me-social-action/u,
@@ -1515,10 +1517,25 @@ test('E5-07: only a verified session receives its count and individual ticks on 
       assert.match(giveawayRow(body, kind), /data-entries-ticked/u, kind);
     }
     assert.ok(decode(body).includes(giveawayCopy.referralCount(2, 3)));
-    assert.doesNotMatch(giveawayRow(body, 'discord'), /data-entries-ticked/u);
+    // The X entry is held, so no dialog is offered; there is no Discord row.
     assert.doesNotMatch(body, /id="me-social-x-dialog"/u);
-    assert.match(body, /commandfor="me-social-discord-dialog"/u);
-    assert.match(body, /id="me-social-discord-dialog"/u);
+    assert.doesNotMatch(
+      body,
+      /data-entries-row="discord"|me-social-discord-dialog/u,
+    );
+  }
+
+  // Without the X entry, its row opens its dialog.
+  const [openLanding, openMe] = await renderInTurn({
+    flags,
+    memberStatus: 'verified',
+    entries: { referrals: 0, social: [] },
+    paths: ['/', '/me'],
+  });
+  for (const body of [giveawaySection(openLanding.body), openMe.body]) {
+    assert.doesNotMatch(giveawayRow(body, 'x'), /data-entries-ticked/u);
+    assert.match(body, /commandfor="me-social-x-dialog"/u);
+    assert.match(body, /id="me-social-x-dialog"/u);
   }
 });
 
@@ -1542,13 +1559,11 @@ test('E5-07: a limited member sees disabled social actions and the re-check link
     me.body,
     /<form\b[^>]*action="\/api\/me\/steam-recheck"[^>]*data-me-steam-recheck/u,
   );
-  for (const kind of ['x', 'discord']) {
-    const action = new RegExp(
-      `<button\\b[^>]*data-me-social-action="${kind}"[^>]*>`,
-      'u',
-    ).exec(section)?.[0];
-    assert.match(action, /\sdisabled(?:[\s>])/u);
-  }
+  const action = /<button\b[^>]*data-me-social-action="x"[^>]*>/u.exec(
+    section,
+  )?.[0];
+  assert.match(action, /\sdisabled(?:[\s>])/u);
+  assert.doesNotMatch(section, /data-me-social-action="discord"/u);
   assert.doesNotMatch(section, /commandfor=|<dialog/u);
 
   for (const [paused, other] of [
@@ -1599,13 +1614,13 @@ test('E5-07: after the freeze the member keeps the count and ticks without actio
     root: await giveawaySettingsRoot(t, {}, '2024-01-02T00:00:00Z'),
     flags: [giveawayOpen, socialOn],
     memberStatus: 'verified',
-    entries: { referrals: 0, social: ['discord_join'] },
+    entries: { referrals: 0, social: ['x_share'] },
   });
   const section = giveawaySection(body);
   assert.match(section, /data-entries="closed"/u);
   assert.ok(decode(section).includes(giveawayCopy.closed));
   assert.ok(decode(section).includes(giveawayCopy.count(2, 10)));
-  assert.match(giveawayRow(section, 'discord'), /data-entries-ticked/u);
+  assert.match(giveawayRow(section, 'x'), /data-entries-ticked/u);
   assert.doesNotMatch(
     section,
     /data-me-social-action|<dialog|data-entries-drawn/u,
