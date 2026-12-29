@@ -54,6 +54,7 @@ let referralsOffPage;
 let defaultPage;
 let referredPages;
 let signedOutPage;
+let payoutOffPage;
 let signedOutReferralPage;
 let signedOutReferredPages;
 
@@ -155,10 +156,13 @@ before(async () => {
   // stylesheets and island come from the same build.
   const referralsOff = { key: 'referral.enabled', enabled: false };
   const signupOn = { key: 'signup.enabled', enabled: true };
+  // E5-18: the existing cases render with the payout figures on; the
+  // registered default (off) is rendered once more for its own case.
+  const payoutOn = { key: 'payout.figures', enabled: true };
   const referralPaths = ['/?ref=MAYA', '/?ref=OTHER'];
   const [defaultLanding, ...referredLandings] = await renderLanding({
     signedIn: true,
-    flags: [signupOn],
+    flags: [signupOn, payoutOn],
     paths: ['/', ...referralPaths],
   });
   defaultPage = defaultLanding;
@@ -167,24 +171,32 @@ before(async () => {
   );
   giveawayOpenPage = await renderLanding({
     signedIn: true,
-    flags: [signupOn, { key: 'giveaway.open', enabled: true }, referralsOff],
+    flags: [
+      signupOn,
+      { key: 'giveaway.open', enabled: true },
+      referralsOff,
+      payoutOn,
+    ],
   });
   signupsPausedPage = await renderLanding({
     signedIn: true,
-    flags: [{ key: 'signup.enabled', enabled: false }],
+    flags: [{ key: 'signup.enabled', enabled: false }, payoutOn],
   });
   referralsOffPage = await renderLanding({
     signedIn: true,
-    flags: [signupOn, referralsOff],
+    flags: [signupOn, referralsOff, payoutOn],
   });
   // E4-05: the signed-out JoinBlock carries the typed referral code while
   // signup and referral are on. The referred landings come from one server,
   // so the second is the origin render cache's body with its own prefill.
   const referralsOn = { key: 'referral.enabled', enabled: true };
-  signedOutPage = await renderLanding({ flags: [signupOn, referralsOff] });
+  signedOutPage = await renderLanding({
+    flags: [signupOn, referralsOff, payoutOn],
+  });
+  payoutOffPage = await renderLanding({ flags: [signupOn, referralsOff] });
   const [signedOutReferralLanding, ...signedOutReferredLandings] =
     await renderLanding({
-      flags: [signupOn, referralsOn],
+      flags: [signupOn, referralsOn, payoutOn],
       paths: ['/', ...referralPaths],
     });
   signedOutReferralPage = signedOutReferralLanding;
@@ -1339,6 +1351,54 @@ test('with reduced motion the hero renders at rest, with no entrance, in the sam
         );
       near(rested.top, reduced.top, `H1 at rest, ${where}`);
       await moving.context.close();
+    }
+  }
+});
+
+// E5-18: payout.figures off (the registered default), the hero has no card
+// or panel, and its text column keeps the place and width it has with the
+// card beside it, at every design width in both themes.
+test('E5-18: with payout.figures off the hero has no card, and its text column keeps its place and width', async () => {
+  const column = (page) =>
+    page.evaluate(() => {
+      const { document } = globalThis;
+      const copy = document.querySelector('.landing-hero__copy');
+      const rect = copy.getBoundingClientRect();
+      return {
+        left: rect.left,
+        width: rect.width,
+        panels: document.querySelectorAll('.landing-hero__panel').length,
+        cards: document.querySelectorAll('.keep-card').length,
+        comparison: document.querySelectorAll('#comparison').length,
+        feesLinks: document.querySelectorAll('a[href$="#comparison"]').length,
+        scrollWidth: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+      };
+    });
+  for (const colorScheme of themes) {
+    for (const width of [390, 768, 1024, 1440]) {
+      const where = `${colorScheme} at ${width}px`;
+      const on = await openHero({ width, colorScheme, html: signedOutPage });
+      const off = await openHero({ width, colorScheme, html: payoutOffPage });
+      try {
+        const withCard = await column(on.page);
+        const without = await column(off.page);
+        assert.equal(withCard.panels, 1, `${where}: on, the panel shows`);
+        assert.equal(withCard.cards, 1, `${where}: on, the card shows`);
+        assert.equal(without.panels, 0, `${where}: off, no panel`);
+        assert.equal(without.cards, 0, `${where}: off, no card`);
+        assert.equal(without.comparison, 0, `${where}: off, no comparison`);
+        assert.equal(without.feesLinks, 0, `${where}: off, no Fees link`);
+        near(without.left, withCard.left, `${where}: the column's left edge`);
+        near(without.width, withCard.width, `${where}: the column's width`);
+        assert.ok(
+          without.scrollWidth <= without.viewport,
+          `${where}: no sideways scroll`,
+        );
+      } finally {
+        await on.context.close();
+        await off.context.close();
+      }
     }
   }
 });

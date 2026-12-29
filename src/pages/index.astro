@@ -62,6 +62,10 @@ const giveawayVisible = enabled('giveaway.visible');
 const giveawayEnabled = giveawayVisible && enabled('giveaway.open');
 const leaderboardEnabled = enabled('leaderboard.public');
 const partnersEnabled = enabled('partners.enabled');
+// E5-18: off, no figure that lands in the bank is on the page: the hero has
+// no What you keep card and the comparison section is not rendered
+// (FOUNDER-INPUT P-009, OQ-04).
+const payoutFigures = enabled('payout.figures');
 const faqItems = landingFaq(giveawayVisible);
 const signedReferralCapture = landingReferralField(
   createReferralCaptureService(getConfig().referralSigningSecret),
@@ -222,6 +226,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
       {state}
       steamSignIn={enabled('auth.steam')}
       {referralField}
+      {payoutFigures}
       comparison={keep}
     />
 
@@ -251,7 +256,7 @@ Astro.response.headers.set('X-Velskins-Flag-Generation', flagGeneration);
 
     <TradersSection />
 
-    <ComparisonSection />
+    {payoutFigures && <ComparisonSection />}
 
     {
       giveawayVisible && (

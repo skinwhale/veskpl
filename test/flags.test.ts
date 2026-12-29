@@ -151,7 +151,7 @@ async function createDatabaseFixture(): Promise<DatabaseFixture> {
   };
 }
 
-test('the code registry declares exactly the sixteen documented keys and defaults', async () => {
+test('the code registry declares exactly the seventeen documented keys and defaults', async () => {
   const featureIndex = await readFile(
     new URL('../docs/features/README.md', import.meta.url),
     'utf8',
@@ -161,7 +161,7 @@ test('the code registry declares exactly the sixteen documented keys and default
     ([, key, state]) => [key, state === 'on'] as const,
   );
 
-  assert.equal(campaignFlagKeys.length, 16);
+  assert.equal(campaignFlagKeys.length, 17);
   assert.equal(
     Object.values(campaignFlagRegistry).every(
       (value) => typeof value === 'boolean',
@@ -177,6 +177,38 @@ test('the code registry declares exactly the sixteen documented keys and default
     campaignFlagKeys,
     'a persisted retired flag does not re-enter the registry',
   );
+});
+
+// E5-18: the payout figures stay hidden until the founder switches them on.
+test('payout.figures is off by default, off when the store fails, and on only once stored on', async () => {
+  assert.equal(campaignFlagRegistry['payout.figures'], false);
+
+  const empty = createTestFlagService(
+    createMemoryRepository(),
+    createAuditRecorder(),
+  );
+  assert.equal(await empty.isEnabled('payout.figures'), false);
+
+  const failing = createTestFlagService(
+    {
+      async list() {
+        throw new DatabaseUnavailableError(new Error('database stopped'));
+      },
+      async listUnregistered() {
+        throw new Error('not used');
+      },
+      async set() {
+        throw new Error('not used');
+      },
+    },
+    createAuditRecorder(),
+  );
+  assert.equal(await failing.isEnabled('payout.figures'), false);
+
+  const repository = createMemoryRepository();
+  repository.overrides.set('payout.figures', true);
+  const switchedOn = createTestFlagService(repository, createAuditRecorder());
+  assert.equal(await switchedOn.isEnabled('payout.figures'), true);
 });
 
 test('an unregistered key throws without consulting the database', async () => {

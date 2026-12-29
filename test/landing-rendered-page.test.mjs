@@ -216,7 +216,12 @@ test('the landing page ships only the JoinBlock and Comparison islands', async (
   // The built landing page carries the JoinBlock, the first-party
   // page-view emitter (E10-01) and Cloudflare's Turnstile loader. The script
   // inventory also includes the structured data block.
-  const { body } = await renderLanding({ flags: [signupOn], signedIn: true });
+  // E5-18 named rewrite (D-265): the Comparison island renders only while
+  // payout.figures is on.
+  const { body } = await renderLanding({
+    flags: [signupOn, { key: 'payout.figures', enabled: true }],
+    signedIn: true,
+  });
 
   const scripts = [
     ...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu),

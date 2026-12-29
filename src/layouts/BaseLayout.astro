@@ -71,10 +71,18 @@ const giveawayVisible =
   !Astro.isPrerendered &&
   (await getFlagService().isEnabled('giveaway.visible'));
 
+// E5-18: while `payout.figures` is off the comparison section is not
+// rendered, so no menu or footer link points at it (FOUNDER-INPUT P-009).
+// The prerendered 404 and 500 pages read no flag and never show the link.
+const payoutFigures =
+  !Astro.isPrerendered && (await getFlagService().isEnabled('payout.figures'));
+
 // A navigation link shows only once its target exists (item 4).
 const existingTargets: readonly NavTarget[] =
   layoutCopy.existingNavTargets.filter(
-    (target) => giveawayVisible || target !== 'giveaway',
+    (target) =>
+      (giveawayVisible || target !== 'giveaway') &&
+      (payoutFigures || target !== 'comparison'),
   );
 const targetHref = (target: NavTarget) =>
   target.startsWith('/') ? target : `${sectionPrefix}#${target}`;
