@@ -92,6 +92,16 @@ function memberLine(row: ExportMemberRow): unknown {
     ...(verified
       ? { email: row.email, emailVerifiedAt: row.email_verified_at }
       : {}),
+    // Only while the consent is in force; without it the object is left out.
+    ...(row.marketing_consent_at !== null &&
+    row.marketing_consent_version !== null
+      ? {
+          marketingConsent: {
+            givenAt: row.marketing_consent_at,
+            version: row.marketing_consent_version,
+          },
+        }
+      : {}),
   };
 }
 
@@ -103,7 +113,7 @@ function partnerStatusLine(row: ExportPartnerStatusRow): unknown {
     submittedAt: row.submitted_at,
     ...present('appliedAt', row.applied_at),
   };
-  // FOUNDER-INPUT P-043: a purged partner has only its id, status and times.
+  // A purged partner has only its id, status and times.
   if (row.purged) return times;
   return {
     ...times,
@@ -112,6 +122,9 @@ function partnerStatusLine(row: ExportPartnerStatusRow): unknown {
     ...present('approvedAt', row.approved_at),
     ...present('steamId64', row.steam_id64),
     ...present('displayName', row.display_name),
+    // The query gives a contact only for a signed partner (active, paused).
+    ...present('contactMethod', row.contact_method),
+    ...present('contactValue', row.contact_value),
   };
 }
 

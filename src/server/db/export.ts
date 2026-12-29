@@ -18,6 +18,10 @@ export const exportBatchSize = 1000;
 // the referral line.
 export const exportedPartnerStatuses = ['active', 'paused'] as const;
 
+// The partner statuses whose partner-status line carries the contact method
+// and value (founder, 2026-12-29): signed partners only.
+export const contactPartnerStatuses = ['active', 'paused'] as const;
+
 // FOUNDER-INPUT P-041: the member statuses left off the member line. Every
 // other member with a SteamID64 is exported, with its status.
 export const unexportedMemberStatuses = [
@@ -120,6 +124,8 @@ export interface ExportMemberRow {
   readonly first_sign_in_at: string | null;
   readonly email: string | null;
   readonly email_verified_at: string | null;
+  readonly marketing_consent_at: string | null;
+  readonly marketing_consent_version: string | null;
 }
 
 export interface ExportPartnerStatusRow {
@@ -133,6 +139,8 @@ export interface ExportPartnerStatusRow {
   readonly approved_at: string | null;
   readonly steam_id64: string | null;
   readonly display_name: string | null;
+  readonly contact_method: string | null;
+  readonly contact_value: string | null;
   readonly purged: boolean;
 }
 
@@ -240,7 +248,10 @@ function membersPage(connection: DatabaseClient): ExportPage<ExportMemberRow> {
             s.steam_persona AS steam_name, s.status,
             ${iso('s.created_at')} AS first_sign_in_at,
             CASE WHEN s.verified_at IS NOT NULL THEN s.email END AS email,
-            ${iso('s.verified_at')} AS email_verified_at
+            ${iso('s.verified_at')} AS email_verified_at,
+            -- The news consent in force: withdrawal clears both columns.
+            ${iso('s.marketing_consent_at')} AS marketing_consent_at,
+            s.marketing_consent_version
           FROM subscriber s
           WHERE s.steam_id64 IS NOT NULL AND s.status <> ALL ($1::text[])
             AND ($2::text IS NULL OR s.steam_id64 COLLATE "C" > $2::text)
@@ -251,6 +262,8 @@ function membersPage(connection: DatabaseClient): ExportPage<ExportMemberRow> {
     );
 }
 
+// A signed partner's contact (founder, 2026-12-29): only for
+// `contactPartnerStatuses`, never for a purged partner. $2 is that list.
 function partnerStatusesPage(
   connection: DatabaseClient,
 ): ExportPage<ExportPartnerStatusRow> {
@@ -264,13 +277,17 @@ function partnerStatusesPage(
             p.partner_type AS kind, code.code AS referral_code,
             ${iso(approvalTime('p'))} AS approved_at,
             p.steam_id64, p.display_name,
+            CASE WHEN p.status = ANY ($2::text[]) AND p.personal_data_purged_at IS NULL
+              THEN p.contact_method END AS contact_method,
+            CASE WHEN p.status = ANY ($2::text[]) AND p.personal_data_purged_at IS NULL
+              THEN p.contact_value END AS contact_value,
             p.personal_data_purged_at IS NOT NULL AS purged
           FROM partner p
           LEFT JOIN referral_code code
             ON code.owner_kind = 'partner' AND code.owner_id = p.id
           WHERE $1::text IS NULL OR p.id::text COLLATE "C" > $1::text
           ORDER BY p.id::text COLLATE "C"`,
-        values: [after],
+        values: [after, contactPartnerStatuses],
       },
       limit,
     );
