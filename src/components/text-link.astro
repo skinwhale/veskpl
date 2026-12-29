@@ -1,5 +1,6 @@
 ---
 import type { HTMLAttributes } from 'astro/types';
+import { carriedHref } from '../server/cache/render-runtime.ts';
 import Icon from './icon.astro';
 
 type Props = HTMLAttributes<'a'> & {
@@ -14,12 +15,16 @@ const {
   arrow = false,
   class: className,
   variant = 'default',
+  href,
   ...attributes
 } = Astro.props;
+// E4-15: a link to another public page carries the request's invite code.
+const carried = await carriedHref(Astro, href);
 ---
 
 <a
   {...attributes}
+  href={carried}
   class:list={[
     'text-link',
     variant === 'on-midnight' && 'text-link--on-midnight',
