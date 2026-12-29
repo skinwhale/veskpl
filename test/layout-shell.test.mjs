@@ -938,23 +938,23 @@ const companyPages = [
   '/terms',
   '/partners',
   '/partners/apply',
-  '/giveaway/rules',
   '/leaderboard',
 ];
 
 test('E5-17: every page with the footer names the company and its address from the settings, in the footer and the organisation metadata, and never the registration number', async () => {
+  // The rules page is served only while giveaway.visible is on (site).
   const cases = [
-    [site, shippedCompany],
-    [socialSite, fixtureCompany],
+    [site, shippedCompany, [...companyPages, '/giveaway/rules']],
+    [socialSite, fixtureCompany, companyPages],
   ];
   assert.equal(shippedCompany.name, '3NITY Digital Limited');
   assert.equal(
     shippedCompany.address,
     '28 Yee Wo Street, Causeway Bay, Hong Kong',
   );
-  for (const [server, company] of cases) {
+  for (const [server, company, paths] of cases) {
     const line = `${company.name}, ${company.address}`;
-    for (const path of companyPages) {
+    for (const path of paths) {
       const body = await fetchPage(server, path);
       const where = `${path} (${company.name})`;
       assert.deepEqual(companyLinesOf(body), [line], where);
