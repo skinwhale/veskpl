@@ -287,12 +287,12 @@ test('signup accepts a grant under the English wording version and refuses an un
   const accepted = await signup(
     post('/api/signup', {
       email: 'person@example.test',
-      marketing_opt_in: 'v3',
+      marketing_opt_in: 'v4',
       csrf: signupFixtureSession.csrf,
     }),
   );
   assert.equal(accepted.status, 200);
-  assert.deepEqual(received, ['v3']);
+  assert.deepEqual(received, ['v4']);
   const refused = await signup(
     post('/api/signup', {
       email: 'other@example.test',
@@ -302,7 +302,7 @@ test('signup accepts a grant under the English wording version and refuses an un
   );
   assert.equal(refused.status, 400);
   assert.equal((await refused.json()).error.code, 'invalid_input');
-  assert.deepEqual(received, ['v3']);
+  assert.deepEqual(received, ['v4']);
 });
 
 test('the member endpoint refuses marketing without opening a member session', async () => {
@@ -419,7 +419,7 @@ test(
         {
           // Use a domain with mail exchangers. The fixture only queues mail.
           email: `language${status}@gmail.com`,
-          marketing_opt_in: 'v3',
+          marketing_opt_in: 'v4',
           csrf: memberSession.csrf,
         },
         memberSession.cookie,
@@ -448,8 +448,8 @@ test(
     assert.deepEqual(
       (await subscribers()).map((row) => Object.values(row)),
       [
-        ['languagepending@gmail.com', null, 'v3'],
-        ['languageunknown@gmail.com', null, 'v3'],
+        ['languagepending@gmail.com', null, 'v4'],
+        ['languageunknown@gmail.com', null, 'v4'],
         ['languageverified@gmail.com', null, null],
       ],
     );
