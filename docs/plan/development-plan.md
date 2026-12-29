@@ -152,7 +152,7 @@ These are `AGENTS.md` §2–§3, restated because the plan is what an agent read
 **Twelve tickets put the founder's answers of 2026-12-29 in place, before the E10 audits** (founder decision 2026-12-29, the authorisation register rule 6 requires).
 1. They sit after E8-03 and before E10-01: E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04, E4-13, E8-04, E8-05, E4-14, E10-09. The audits check the site as it will open, so E10-01, E10-02 and E10-03 wait for all of them, and GATE-5 audits them.
 2. E2-09, E4-16, E5-18, E4-15, E5-17, E7-06, E6-04 come first. The four Giveaway 1 tickets follow, because the giveaway is hidden. E10-09 is last.
-3. Tickets that change the same files never run together. Beyond the **Depends on** lines: E5-18 not beside E4-15 or E5-17 (the landing page, the layout and the page cache); E4-16 not beside E4-13 or E4-14 (`config/campaign.json`); no two tickets that add a migration (E4-13, E4-14, E7-06, E8-04).
+3. Tickets that change the same files never run together. Beyond the **Depends on** lines, by their **Files** and **Tests** lines: E5-18 not beside E4-15 or E5-17 (the landing page, the layout and the page cache), nor beside E4-16 or E4-13 (`test/landing-sections.test.mjs`); no two of E4-16, E5-17, E4-13 and E4-14 (`config/campaign.json` and `test/settings.test.ts`); no two of E4-16, E4-13, E4-14, E8-04 and E8-05 (`test/giveaway-draw.test.ts`, and for E4-13, E4-14 and E8-05 `src/server/db/giveaway-draw.ts`); E6-04 not beside E4-13 (`test/export.test.ts`); no two tickets that add a migration (E4-13, E4-14, E7-06, E8-04). E4-13, E4-14, E7-06, E8-04 and E6-04 wait for E2-09 (their **Depends on** lines): the first four change tables listed in the inventories E2-09 moves out of `test/fixtures/legacy/`, which `test/dsr.test.ts` and `test/legal-pages.test.mjs` read, and E6-04 lists the consent wordings that E2-09 deletes *(decided by the tech lead: settled by the register-order paragraph of this section (“tickets that change the same files never run together”), item 2, which runs E2-09 among the first seven, and the **Files**, **Tests** and **Build** lines of the tickets named)*.
 4. **Built directly in the founder's session of 2026-12-29, without a ticket:** Giveaway 1 is hidden by `giveaway.visible`; the join form says “13 or older”; the referral competition ranks all ten places with no draw, runs for three months from launch, and puts whoever reached an amount first ahead in a tie. [`../open-questions.md`](../open-questions.md) (PL-OQ-06, PL-OQ-08, PL-OQ-13) records them. Where an earlier entry here (E2-05, E4-07, E4-12, E5-07, E5-08, E5-09, E5-12) says otherwise, those answers win, and no audit or gate treats the difference as a defect.
 
 **Schedule** (recommended; the go-live date is PL-OQ-02, recommended 2027-01-15):
@@ -1965,7 +1965,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-13 — Remove the Discord entry and the Discord winner condition
 **Model:** Opus 5.5 — High · **Priority:** Medium · **Flag:** `giveaway.social_entries` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** L · **Review:** human
-**Depends on:** — · **Blocked by:** —
+**Depends on:** E2-09 *(decided by the tech lead: settled by E2-09's Build, which moves the inventories that `test/dsr.test.ts` and `test/legal-pages.test.mjs` read out of `test/fixtures/legacy/`, this entry's Tests line, whose `test/dsr.test.ts` reads them, and the tables it changes or adds, which they must list, and plan §5, “Twelve tickets”, item 2, which runs E2-09 among the first seven)* · **Blocked by:** —
 **References:** [`../open-questions.md`](../open-questions.md) PL-OQ-05 and PL-OQ-06 (amended 2026-12-29) · E4-08 · E8-03 · [`../modules/giveaway.md`](../modules/giveaway.md)
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** joining the Discord earns no Giveaway 1 entry, and a winner need not be a Discord member. Nothing built for it is left.
@@ -1990,7 +1990,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E4-14 — Ask for the country when a member enters Giveaway 1
 **Model:** Opus 5.5 — High · **Priority:** Medium · **Flag:** `giveaway.open`, `giveaway.visible` · **Area:** giveaway
 **Milestone:** 4 Content and flows · **Lane:** A · **Status:** todo · **Effort:** L · **Review:** human
-**Depends on:** E4-13 · **Blocked by:** —
+**Depends on:** E4-13, E2-09 *(decided by the tech lead: settled by E2-09's Build, which moves the inventories that `test/dsr.test.ts` and `test/legal-pages.test.mjs` read out of `test/fixtures/legacy/`, this entry's Tests line, whose `test/dsr.test.ts` reads them, and the tables it changes or adds, which they must list, and plan §5, “Twelve tickets”, item 2, which runs E2-09 among the first seven)* · **Blocked by:** —
 **References:** [`../open-questions.md`](../open-questions.md) PL-OQ-06 (amended 2026-12-29) · [`../modules/giveaway.md`](../modules/giveaway.md) · `AGENTS.md` §3 rules 6 and 16
 **Design skill:** Taste Skill (required) — [design rules](#design-rules-for-every-ui-ticket), [`../engineering/taste-skill.md`](../engineering/taste-skill.md); the design spec, the mock-up screen and the Brand Guidelines win over the skill.
 **Goal:** a member enters Giveaway 1 by an own action that states their country of residence. Nobody is entered automatically, and only residents of an open country hold entries.
@@ -2667,7 +2667,7 @@ Gate focus: **1** nothing removed is left behind (routes, tables, flags, copy, t
 ### E6-04 — Marketing consent and signed partners' contact in the export
 **Model:** Opus 5.5 — Medium · **Priority:** High · **Flag:** — · **Area:** export
 **Milestone:** 6 Export contract · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
-**Depends on:** — · **Blocked by:** —
+**Depends on:** E2-09 *(decided by the tech lead: settled by E2-09's Build, which deletes the consent wordings `v1` to `v3` and replaces the placeholder `v4`, this entry's Build, which lists the wordings by version in [`../data/export-contract.md`](../data/export-contract.md), and plan §5, “Twelve tickets”, item 2, which runs E2-09 among the first seven)* · **Blocked by:** —
 **References:** [`../open-questions.md`](../open-questions.md) §6 P-042, P-043; PL-OQ-09 · [`../data/export-contract.md`](../data/export-contract.md) · E6-02
 **Goal:** the proof of a member's news consent, and the way to reach a signed partner, reach the marketplace before the pre-launch database is deleted.
 **Scope in:** the site's own member line and partner-status line.
@@ -2837,7 +2837,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E7-06 — The launch e-mail text, and a weekly e-mail that needs no leaderboard
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `email.launch_announcement`, `email.broadcast` · **Area:** e-mail
 **Milestone:** 7 E-mails · **Lane:** C · **Status:** todo · **Effort:** M · **Review:** standard
-**Depends on:** E5-17 *(both change `src/copy/email.ts`)* · **Blocked by:** —
+**Depends on:** E5-17 *(both change `src/copy/email.ts`)*, E2-09 *(decided by the tech lead: settled by E2-09's Build, which moves the inventories that `test/dsr.test.ts` and `test/legal-pages.test.mjs` read out of `test/fixtures/legacy/`, this entry's Tests line, whose `test/dsr.test.ts` reads them, and the tables it changes or adds, which they must list, and plan §5, “Twelve tickets”, item 2, which runs E2-09 among the first seven)* · **Blocked by:** —
 **References:** [`../open-questions.md`](../open-questions.md) §6 P-020, P-022 · E7-03 · E7-04 · [`../modules/email.md`](../modules/email.md)
 **Goal:** the launch e-mail has its real text, and the weekly e-mail goes out even when no leaderboard snapshot exists.
 **Scope in:** the four launch texts; the weekly run's snapshot pin and payload field.
@@ -2987,7 +2987,7 @@ Item numbers continue from the 2026-12-15 block.
 ### E8-04 — Lack of trading is never a ground to exclude a friend's entry
 **Model:** Opus 5.5 — Medium · **Priority:** Medium · **Flag:** `giveaway.open` · **Area:** admin
 **Milestone:** 8 Admin · **Lane:** A · **Status:** todo · **Effort:** M · **Review:** human
-**Depends on:** — · **Blocked by:** —
+**Depends on:** E2-09 *(decided by the tech lead: settled by E2-09's Build, which moves the inventories that `test/dsr.test.ts` and `test/legal-pages.test.mjs` read out of `test/fixtures/legacy/`, this entry's Tests line, whose `test/dsr.test.ts` reads them, and the tables it changes or adds, which they must list, and plan §5, “Twelve tickets”, item 2, which runs E2-09 among the first seven)* · **Blocked by:** —
 **References:** [`../open-questions.md`](../open-questions.md) PL-OQ-06 (amended 2026-12-29), main OQ-18 · E4-09 decision 7 · E8-03 · [`../modules/giveaway.md`](../modules/giveaway.md)
 **Goal:** an operator can exclude a friend's entry only for a named kind of abuse, never because the friend did not trade.
 **Scope in:** the exclusion decision on a referral entry; what the activity list and its texts say.
