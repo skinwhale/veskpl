@@ -2,6 +2,8 @@
 
 Status: done · Ticket: E4-08 · Needed by: E4-08 (and through it E4-09 and E8-03) · Run: 2026-12-28 by the founder and Claude
 
+Historical record: E4-13 removed the Discord entry and the Discord winner condition (PL-OQ-07, amended 2026-12-29), so nothing on the site uses these findings now.
+
 ## How it was run
 
 A throwaway local tool (not committed anywhere) received Discord's interactions and called Discord's API (`v10`) with the bot token. The founder created a test Discord application with a bot and an empty test server, and kept the credentials in a private file outside the repository. A free tunnel gave the local endpoint a public HTTPS address for the session, and was closed afterwards. The tool stored field names and shapes only, never a real ID, name or token.

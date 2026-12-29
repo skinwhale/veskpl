@@ -72,7 +72,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 |---|---|---|---|---|---|
 | CI-045 | Entry accrual stamped with rules version and hash (`src/server/giveaway/accrue.ts`) | CHANGE | Entries: 1 for joining; 1 per referred friend who joins and verifies, max 3; cap 10 | [BP §8.4], [BG §4.5, §7.4] | E4-07 |
 | CI-046 | Valstara rules content (`src/content/giveaway-rules/VAL-GW-LAUNCH-*.md`, 5 × €300, Hong Kong promoter) | REMOVE | Velskins rules are founder input, published before opening, never changed | [BP §8.4] | E4-09 |
-| CI-047 | Entries for sharing on X and joining Discord | NEW | Per PL-OQ-05 | [BP §8.4], [BG §7.4] | E4-08 |
+| CI-047 | Entries for sharing on X and joining Discord | NEW | Per PL-OQ-05. The Discord entry was removed 2026-12-29 (PL-OQ-07, amended): joining the Discord earns no entry; the X entry stays | [BP §8.4], [BG §7.4] | E4-08, E4-13 |
 | CI-048 | Entry cap of 10 per person | NEW | "max about 10 entries" | [BP §8.4] | E4-07 |
 | CI-049 | drand-based reproducible draw (`src/server/giveaway/draw.ts`) | KEEP | Audited draw; never an AI picks | [BG §4.5, §7.4], [OQ PL-OQ-06] | E4-09 |
 | CI-050 | Award page and award flow (`src/pages/giveaway/award.astro`) | CHANGE | Winner verified (OQ-03), 37-day hold, announced in Discord | [BP §8.4], [BG §4.5] | E4-09 |
@@ -252,7 +252,7 @@ Status: authoritative list of what happens to every part of the copied codebase.
 | CI-192 | Leaderboard snapshot job | CHANGE | Per PL-OQ-07 | — | E4-12 |
 | CI-193 | Cloudflare (proxy, Turnstile), drand, Umami | KEEP | Configuration renamed | — | E1-01 |
 | CI-194 | Steam OpenID endpoint and Steam Web API with Velskins' publisher key | NEW | Through a provider interface | [TD §4, §17], [main: OQ-21] | E4-01, E4-03 |
-| CI-195 | X and Discord verification | NEW | Per PL-OQ-05 | [BG §7.4] | E4-08 |
+| CI-195 | X and Discord verification | NEW | Per PL-OQ-05. The Discord part (the bot's codes and the winner's membership check) was removed 2026-12-29 (PL-OQ-07, amended); the X check stays | [BG §7.4] | E4-08, E4-13 |
 | CI-196 | Trustpilot link | CHANGE | No score pre-launch; link hidden until set | [main: OQ-47] | E5-01 |
 | CI-197 | Compose project `valstara-prelaunch`, ports, database `valstara_waitlist`, users, image `valstara-postgres-pgbackrest` | REBRAND | Own names and ports so it never collides with another local stack | — | E1-01 |
 | CI-198 | GitHub Actions workflows, GHCR image name | REBRAND | — | — | E1-03 |
