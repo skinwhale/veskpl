@@ -87,6 +87,8 @@ export const layoutCopy = {
     | { target: NavTarget; label: string }
     | { contact: true; label: string }
   )[])[],
+  // E5-17: the company line under the copyright line (PL-OQ-14)
+  companyLine,
   footerBoilerplate: 'Peer-to-peer CS2 skins marketplace.', // design spec §4.14
   // design spec §4.14; the fee comes from `fees.sellerFeeBps` (OQ-04)
   footerFacts: (sellerFee: string) =>

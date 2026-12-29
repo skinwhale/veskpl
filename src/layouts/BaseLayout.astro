@@ -9,7 +9,7 @@ import { sessionSteamDisplay } from '../server/steam/profile.ts';
 import BrandLockup from '../components/brand-lockup.astro';
 import Button from '../components/button.astro';
 import Container from '../components/container.astro';
-import { companyLine, layoutCopy, type NavTarget } from '../copy/layout.ts';
+import { layoutCopy, type NavTarget } from '../copy/layout.ts';
 import { STEAM_API_KEY_WARNING } from '../copy/security.ts';
 import PageViewEmitter from './page-view-emitter.astro';
 import { seoCopy } from '../copy/seo.ts';
@@ -126,7 +126,7 @@ const footerColumns = layoutCopy.footerColumns
   .filter((column) => column.length > 0);
 
 // E5-17: the company's name and address, from the settings (PL-OQ-14).
-const company = companyLine(settings.company);
+const company = layoutCopy.companyLine(settings.company);
 
 // The seller fee as a target until OQ-04 is answered (copy rules §3).
 const sellerFee = `${settings.fees.sellerFeeBps / 100}%`;
