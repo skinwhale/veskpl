@@ -475,6 +475,8 @@ export function createActivityListHandler(service: ActivityImportService) {
         return errorResponse('unavailable', copy.unavailable);
       return jsonResponse(200, {
         activity_list: {
+          // E8-04: being on the list starts a check; it is never a ground.
+          notice: copy.activityListNotice,
           imported_at: page.importedAt?.toISOString() ?? null,
           entries: page.entries,
           next_cursor: page.nextCursor,

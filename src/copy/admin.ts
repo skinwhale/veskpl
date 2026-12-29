@@ -90,8 +90,10 @@ export const adminCopy = {
   // E4-09: the activity check, the entry decisions and the winner checks.
   giveaway: {
     activityCheckInvalid: 'Send an empty JSON object.',
+    // E8-04: the grounds are FOUNDER-INPUT P-057. No completed trade is
+    // never a ground.
     entryReviewInvalid:
-      'Send { "decision": "kept" } or { "decision": "excluded", "reason" }, the reason one line of 1 to 200 characters, with no email or IP address.',
+      'Send { "decision": "kept" } or { "decision": "excluded", "ground", "reason" }. The ground is self_referral, duplicate_identity or fake_account, and a kept entry has none. The reason is one line of 1 to 200 characters, with no email or IP address. A friend with no completed trade is never a ground on its own.',
     awardCheckInvalid:
       'Send { "check": "identity" or "trade", "outcome": "passed" or "failed" }.',
     awardReplaceInvalid: 'Send { "reason": "identity", "x_entry" or "trade" }.',
@@ -110,6 +112,9 @@ export const adminCopy = {
       'The activity file is accepted only once Giveaway 1 entries have closed.',
     activityImportClosed:
       'The activity file is no longer accepted: the activity check is recorded or a draw snapshot is committed.',
+    // E8-04: what the list means. Grounds: FOUNDER-INPUT P-057.
+    activityListNotice:
+      'A friend on this list is missing from the activity file or has no completed trade. That only starts a check and is never a ground to exclude the entry. Exclude an entry only for self_referral, duplicate_identity or fake_account.',
     activityListInvalid:
       'Send no query, or only cursor set to the next_cursor of the previous page.',
     xPostInvalid: 'Send { "outcome": "passed" or "failed" }.',
