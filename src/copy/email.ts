@@ -71,8 +71,8 @@ export const emailCopy = {
     count: (entries: number, version: string) =>
       `Giveaway 1: you hold ${entries} ${entries === 1 ? 'entry' : 'entries'} under rules version ${version}.`,
   },
-  // FOUNDER-INPUT P-050: stand-in wording for the winner e-mail (E4-09 item
-  // 24): the person was drawn, the status page, and the founder's contact.
+  // The winner e-mail (E4-09 item 24, approved as built 2026-12-29): the
+  // person was drawn, the status page, and the founder's contact.
   winner: {
     subject: 'You were drawn in Velskins Giveaway 1',
     preheader: 'Your Giveaway 1 prize has its own status page.',

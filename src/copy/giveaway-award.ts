@@ -1,7 +1,5 @@
-// FOUNDER-INPUT P-050: stand-in wording for the winner's read-only status
-// page (E4-09 item 20). The founder decides what the winner sees, whether
-// the site collects anything from them (it collects nothing) and how the
-// founder contacts them (PL-OQ-06 f).
+// The winner's read-only status page (E4-09 item 20, approved as built
+// 2026-12-29): the site collects nothing and the founder contacts the winner.
 export const giveawayAwardCopy = {
   meta: {
     title: 'Giveaway 1 prize',
