@@ -44,6 +44,14 @@ export interface LedgerEntryRow {
 
 export interface SnapshotRow extends LedgerEntryRow {
   readonly selection_score: number | null;
+  /** The person's pseudonym in this draw; `null` if none was written. */
+  readonly pseudonym: string | null;
+}
+
+/** One line of a published draw's public entry list (E8-05). */
+export interface EntryListRow {
+  readonly entry_id: string;
+  readonly pseudonym: string | null;
 }
 
 export interface DrawRow {
@@ -142,7 +150,7 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
                ORDER BY d.published_at, d.id`,
       });
     },
-    /** Every published draw's public evidence, oldest first (P-049). */
+    /** Every published draw's public evidence, oldest first. */
     publishedEvidence(
       limit: number,
     ): Promise<readonly PublishedDrawEvidence[]> {
@@ -282,12 +290,81 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
     ): Promise<readonly SnapshotRow[]> {
       return database.list<SnapshotRow>(
         {
-          text: `SELECT entry_id::text AS id, subscriber_id::text, method,
-                      source_edge_id::text, rules_version, rules_sha256,
-                      selection_score
-               FROM giveaway_draw_snapshot_row WHERE draw_id = $1
-                 AND ($2::uuid IS NULL OR entry_id > $2::uuid)
-               ORDER BY entry_id`,
+          text: `SELECT s.entry_id::text AS id, s.subscriber_id::text, s.method,
+                      s.source_edge_id::text, s.rules_version, s.rules_sha256,
+                      s.selection_score, p.pseudonym
+               FROM giveaway_draw_snapshot_row s
+               LEFT JOIN giveaway_draw_pseudonym p
+                 ON p.draw_id = s.draw_id AND p.subscriber_id = s.subscriber_id
+               WHERE s.draw_id = $1
+                 AND ($2::uuid IS NULL OR s.entry_id > $2::uuid)
+               ORDER BY s.entry_id`,
+          values: [drawId, afterId],
+        },
+        drawBatchLimit,
+      );
+    },
+    /**
+     * E8-05: gives each of these people a pseudonym in the draw unless they
+     * already have one. Written before their entries are hashed and copied.
+     */
+    writePseudonyms(
+      drawId: string,
+      subscriberIds: readonly string[],
+      pseudonyms: readonly string[],
+    ): Promise<number> {
+      return database.execute({
+        text: `INSERT INTO giveaway_draw_pseudonym
+                 (draw_id, subscriber_id, pseudonym)
+               SELECT $1, v.subscriber_id, v.pseudonym
+               FROM unnest($2::uuid[], $3::text[]) AS v(subscriber_id, pseudonym)
+               ON CONFLICT (draw_id, subscriber_id) DO NOTHING`,
+        values: [drawId, subscriberIds, pseudonyms],
+      });
+    },
+    /** The pseudonyms of these people in the draw (at most one page). */
+    pseudonyms(
+      drawId: string,
+      subscriberIds: readonly string[],
+    ): Promise<readonly { subscriber_id: string; pseudonym: string }[]> {
+      return database.list<{ subscriber_id: string; pseudonym: string }>(
+        {
+          text: `SELECT subscriber_id::text, pseudonym
+               FROM giveaway_draw_pseudonym
+               WHERE draw_id = $1 AND subscriber_id = ANY($2::uuid[])`,
+          values: [drawId, subscriberIds],
+        },
+        drawBatchLimit,
+      );
+    },
+    /** Whether the draw is published (E8-05: only its list is public). */
+    async isPublished(drawId: string): Promise<boolean> {
+      return (
+        (await database.readOne<{ id: string }>({
+          text: `SELECT id::text FROM giveaway_draw
+                 WHERE id = $1 AND state = 'published'`,
+          values: [drawId],
+        })) !== null
+      );
+    },
+    /**
+     * One page of a published draw's public entry list, in entry-ID order:
+     * the entry ID and the person's pseudonym, and nothing else (E8-05).
+     */
+    entryListPage(
+      drawId: string,
+      afterId: string | null,
+    ): Promise<readonly EntryListRow[]> {
+      return database.list<EntryListRow>(
+        {
+          text: `SELECT s.entry_id::text, p.pseudonym
+               FROM giveaway_draw_snapshot_row s
+               JOIN giveaway_draw d ON d.id = s.draw_id AND d.state = 'published'
+               LEFT JOIN giveaway_draw_pseudonym p
+                 ON p.draw_id = s.draw_id AND p.subscriber_id = s.subscriber_id
+               WHERE s.draw_id = $1
+                 AND ($2::uuid IS NULL OR s.entry_id > $2::uuid)
+               ORDER BY s.entry_id`,
           values: [drawId, afterId],
         },
         drawBatchLimit,

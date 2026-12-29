@@ -1,6 +1,7 @@
 ---
 import Card from '../../components/card.astro';
 import Container from '../../components/container.astro';
+import TextLink from '../../components/text-link.astro';
 import { giveawayDrawCopy as copy } from '../../copy/giveaway-draw.ts';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getFlagService } from '../../server/flags/app-service.ts';
@@ -11,7 +12,8 @@ import {
 } from '../../server/giveaway/draw-proof.ts';
 import { getSessionDatabase } from '../../server/session/runtime.ts';
 
-// E4-09 item 18 (FOUNDER-INPUT P-049): the evidence of each published draw.
+// E4-09 item 18 and E8-05: the evidence of each published draw, a download of
+// its anonymous entry list and the steps to recompute its winning entries.
 // With `giveaway.open` off, the page shows that no draw is published.
 Astro.response.headers.set('Cache-Control', 'no-store');
 const flags = await getFlagService().list();
@@ -35,32 +37,54 @@ if (giveawayOpen) {
             {copy.none}
           </p>
         ) : (
-          proofs.map((proof) => (
-            <Card class="draw-proof" data-draw-proof>
-              <h2>{proof.heading}</h2>
-              <dl>
-                {proof.fields.map((field) => (
-                  <div>
-                    <dt>{field.label}</dt>
-                    <dd>
-                      {field.datetime === undefined ? (
-                        field.value
-                      ) : (
-                        <time datetime={field.datetime}>{field.value}</time>
-                      )}
-                    </dd>
-                  </div>
-                ))}
-                {proof.replaces !== null && (
-                  <div>
-                    <dt>{copy.labels.replaces}</dt>
-                    <dd>{proof.replaces}</dd>
-                  </div>
-                )}
-              </dl>
-            </Card>
-          ))
+          <section
+            class="draw-check"
+            aria-labelledby="draw-check-heading"
+            data-draw-check
+          >
+            <h2 id="draw-check-heading">{copy.check.heading}</h2>
+            <ol>
+              {copy.check.steps.map((step) => (
+                <li>{step}</li>
+              ))}
+            </ol>
+          </section>
         )
+      }
+      {
+        proofs.map((proof) => (
+          <Card class="draw-proof" data-draw-proof>
+            <h2>{proof.heading}</h2>
+            <dl>
+              {proof.fields.map((field) => (
+                <div>
+                  <dt>{field.label}</dt>
+                  <dd>
+                    {field.datetime === undefined ? (
+                      field.value
+                    ) : (
+                      <time datetime={field.datetime}>{field.value}</time>
+                    )}
+                  </dd>
+                </div>
+              ))}
+              {proof.replaces !== null && (
+                <div>
+                  <dt>{copy.labels.replaces}</dt>
+                  <dd>{proof.replaces}</dd>
+                </div>
+              )}
+            </dl>
+            <TextLink
+              href={proof.entryList.href}
+              class="draw-download"
+              download
+              data-draw-entry-list
+            >
+              {proof.entryList.label}
+            </TextLink>
+          </Card>
+        ))
       }
     </Container>
   </div>
@@ -104,6 +128,27 @@ if (giveawayOpen) {
     color: var(--ash-300);
   }
 
+  .draw-check {
+    display: grid;
+    gap: var(--space-2);
+    max-inline-size: var(--measure);
+  }
+
+  .draw-check h2 {
+    margin: var(--space-0);
+    font-size: var(--step-4);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-4);
+  }
+
+  .draw-check ol {
+    display: grid;
+    gap: var(--space-1-5);
+    margin: var(--space-0);
+    padding-inline-start: var(--space-3);
+    color: var(--ash-300);
+  }
+
   :global(.draw-proof) {
     display: grid;
     gap: var(--space-2);
@@ -125,6 +170,11 @@ if (giveawayOpen) {
 
   :global(.draw-proof) dt {
     color: var(--ash-300);
+  }
+
+  :global(.draw-download) {
+    justify-self: start;
+    overflow-wrap: anywhere;
   }
 
   :global(.draw-proof) dd {

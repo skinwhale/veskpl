@@ -18,6 +18,10 @@ const rulesVersions = (
 )
   .filter((name) => name.endsWith('.md'))
   .map((name) => name.slice(0, -3));
+// E8-05 (D-272 item 2): a draw's entry list. Not in giveawayPaths, which
+// answer 200 when visible: with no published draw it is an empty 404 then.
+const entryListPath =
+  '/giveaway/draw/2f1c7a3e-8b4d-4c6a-9e2f-5a7b3c9d1e04/entries.csv';
 const giveawayPaths = [
   '/rules',
   '/giveaway/rules',
@@ -112,6 +116,9 @@ for (const [state, flags] of [
       assert.equal(response.status, 404, path);
       assert.equal(await response.text(), notFound, path);
     }
+    const entryList = await get(entryListPath);
+    assert.equal(entryList.status, 404, entryListPath);
+    assert.equal(await entryList.text(), notFound, entryListPath);
     assert.equal(names(await (await get('/sitemaps/pages.xml')).text()), null);
     assert.equal(names(await (await get('/llms.txt')).text()), null);
 
@@ -152,6 +159,9 @@ test('with giveaway.visible on, everything hidden is back', async (t) => {
   assert.match(landing, /href="\/giveaway\/rules"/u);
   for (const path of giveawayPaths.filter((item) => item !== '/rules'))
     assert.equal((await get(path)).status, 200, path);
+  const entryList = await get(entryListPath);
+  assert.equal(entryList.status, 404, entryListPath);
+  assert.equal(await entryList.text(), '', entryListPath);
   const shortcut = await get('/rules');
   assert.equal(shortcut.status, 302);
   assert.equal(shortcut.headers.get('location'), '/giveaway/rules');

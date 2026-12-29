@@ -7,7 +7,7 @@ import { createErasureService } from '../src/server/dsr/service.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import assert from 'node:assert/strict';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 
 import type { ChainInfo, RandomnessBeacon } from 'drand-client';
@@ -385,6 +385,101 @@ test('E7-05 commits the ledger before the seed, retries a relay outage, then pub
     });
     assert.equal(await service.reproduceDraw(commitment.id), false);
     assert.equal(state.calls, callsBeforeOffline);
+  } finally {
+    await f.close();
+  }
+});
+
+test('E8-05 the snapshot hash is the SHA-256 of the public entry list, and a draw missing or changing a pseudonym does not reproduce', async () => {
+  const f = await fixture();
+  try {
+    const ids = await reviewedEntrants(f);
+    const state = { outage: false, latestRound: 100, calls: 0 };
+    const now = { value: originalCommit };
+    const service = setup(f, state, [], now);
+    const commitment = await service.executeDraw('operator');
+
+    // One random pseudonym per person, written at the snapshot.
+    const pseudonyms = await f.owner.list<{
+      subscriber_id: string;
+      pseudonym: string;
+    }>(
+      {
+        text: `SELECT subscriber_id::text, pseudonym FROM giveaway_draw_pseudonym
+               WHERE draw_id = $1 ORDER BY subscriber_id`,
+        values: [commitment.id],
+      },
+      10,
+    );
+    assert.deepEqual(
+      pseudonyms.map((row) => row.subscriber_id),
+      [...ids].sort(),
+    );
+    for (const { pseudonym } of pseudonyms)
+      assert.match(pseudonym, /^[0-9a-f]{32}$/u);
+    assert.equal(new Set(pseudonyms.map((row) => row.pseudonym)).size, 3);
+
+    // The hashed bytes: the header, then `<entry id>,<pseudonym>` per
+    // snapshot entry in entry-ID order. No member ID, method or rules.
+    const rows = await f.owner.list<{ entry_id: string; pseudonym: string }>(
+      {
+        text: `SELECT s.entry_id::text, p.pseudonym
+               FROM giveaway_draw_snapshot_row s
+               JOIN giveaway_draw_pseudonym p
+                 ON p.draw_id = s.draw_id AND p.subscriber_id = s.subscriber_id
+               WHERE s.draw_id = $1 ORDER BY s.entry_id`,
+        values: [commitment.id],
+      },
+      20,
+    );
+    assert.equal(rows.length, 6);
+    const list = `entry_id,pseudonym\n${rows
+      .map((row) => `${row.entry_id},${row.pseudonym}\n`)
+      .join('')}`;
+    const committed = await f.owner.readOne<{ entry_snapshot_hash: Buffer }>({
+      text: 'SELECT entry_snapshot_hash FROM giveaway_draw WHERE id = $1',
+      values: [commitment.id],
+    });
+    assert.equal(
+      committed?.entry_snapshot_hash.toString('hex'),
+      createHash('sha256').update(list).digest('hex'),
+    );
+
+    // No pseudonym is added once the snapshot is committed.
+    await assert.rejects(
+      f.app.execute({
+        text: `INSERT INTO giveaway_draw_pseudonym (draw_id, subscriber_id, pseudonym)
+               VALUES ($1, $2, $3)`,
+        values: [commitment.id, randomUUID(), 'c'.repeat(32)],
+      }),
+      /committed giveaway snapshot is immutable/u,
+    );
+    await assert.rejects(
+      f.app.execute({
+        text: 'DELETE FROM giveaway_draw_pseudonym WHERE draw_id = $1',
+        values: [commitment.id],
+      }),
+      /permission denied/u,
+    );
+
+    now.value = new Date(commitment.targetRoundAt.getTime() + 1_000);
+    assert.equal(await service.advancePending(), true);
+    assert.equal(await service.reproduceDraw(commitment.id), true);
+
+    // A changed pseudonym breaks the hash; a missing one is refused.
+    const [first] = pseudonyms;
+    await f.owner.execute({
+      text: `UPDATE giveaway_draw_pseudonym SET pseudonym = $3
+             WHERE draw_id = $1 AND subscriber_id = $2`,
+      values: [commitment.id, first!.subscriber_id, 'd'.repeat(32)],
+    });
+    assert.equal(await service.reproduceDraw(commitment.id), false);
+    await f.owner.execute({
+      text: `DELETE FROM giveaway_draw_pseudonym
+             WHERE draw_id = $1 AND subscriber_id = $2`,
+      values: [commitment.id, first!.subscriber_id],
+    });
+    assert.equal(await service.reproduceDraw(commitment.id), false);
   } finally {
     await f.close();
   }

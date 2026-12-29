@@ -1022,6 +1022,7 @@ test('E4-13 the migration drops the Discord codes and columns, keeps the X recor
   assert.deepEqual(await f.migrate(), [
     discordRemoval,
     '0099-giveaway-exclusion-ground.sql',
+    '0100-giveaway-draw-public-list.sql',
   ]);
   assert.equal(await relationExists(f.owner, 'giveaway_discord_code'), false);
   assert.equal(

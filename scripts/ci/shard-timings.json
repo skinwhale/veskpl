@@ -81,6 +81,7 @@
   "test/giveaway-draw-worker.test.ts": 0.2,
   "test/giveaway-draw.test.ts": 9.6,
   "test/giveaway-eligibility.test.ts": 4.9,
+  "test/giveaway-entry-list.test.ts": 7.5,
   "test/giveaway-hidden.test.mjs": 10.9,
   "test/giveaway-maintenance-startup.test.ts": 3.2,
   "test/giveaway-rules-build.test.mjs": 28,

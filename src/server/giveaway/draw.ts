@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 import type { ChainInfo, RandomnessBeacon } from 'drand-client';
 
@@ -12,7 +12,6 @@ import { createGiveawayActivityCheckRepository } from '../db/giveaway-activity-c
 import {
   createGiveawayDrawRepository,
   drawBatchLimit,
-  type LedgerEntryRow,
   type DrawRow,
   type SelectionRow,
 } from '../db/giveaway-draw.ts';
@@ -84,15 +83,20 @@ export interface DrawDependencies {
   readonly entryRules?: () => Promise<CurrentGiveawayRules>;
 }
 
-export function snapshotLine(row: LedgerEntryRow): string {
-  return `${JSON.stringify([
-    row.id,
-    row.subscriber_id,
-    row.method,
-    row.source_edge_id,
-    row.rules_version,
-    row.rules_sha256.toString('hex'),
-  ])}\n`;
+/**
+ * E8-05 (D-271 item 1): the snapshot hash is the SHA-256 of the public entry
+ * list, byte for byte: this header, then one `snapshotLine` per snapshot
+ * entry in entry-ID order. UTF-8, LF line endings, no BOM, no quoting.
+ */
+export const entryListHeader = 'entry_id,pseudonym\n';
+
+export function snapshotLine(entryId: string, pseudonym: string): string {
+  return `${entryId},${pseudonym}\n`;
+}
+
+/** A fresh random pseudonym: 16 bytes, lowercase hex (D-271 item 3). */
+export function newPseudonym(): string {
+  return randomBytes(16).toString('hex');
 }
 
 /** Each ledger row gets one independent exponential race ticket. */
@@ -219,13 +223,32 @@ export function createDrawService(
       }
       const id = randomUUID();
       await repository.createPending(id, actor, replacesDrawId);
-      const hash = createHash('sha256');
+      const hash = createHash('sha256').update(entryListHeader);
       let count = 0;
       let afterId: string | null = null;
       while (true) {
         const page = await repository.ledgerPage(afterId);
         if (page.length === 0) break;
-        for (const entry of page) hash.update(snapshotLine(entry));
+        // E8-05: each person gets one pseudonym in this draw, written before
+        // their entries are hashed and copied.
+        const people = [...new Set(page.map((entry) => entry.subscriber_id))];
+        await repository.writePseudonyms(
+          id,
+          people,
+          people.map(() => newPseudonym()),
+        );
+        const pseudonyms = new Map(
+          (await repository.pseudonyms(id, people)).map((row) => [
+            row.subscriber_id,
+            row.pseudonym,
+          ]),
+        );
+        for (const entry of page) {
+          const pseudonym = pseudonyms.get(entry.subscriber_id);
+          if (pseudonym === undefined)
+            throw new Error('A snapshot entry has no pseudonym.');
+          hash.update(snapshotLine(entry.id, pseudonym));
+        }
         const copied = await repository.copySnapshot(
           id,
           page.map((entry) => entry.id),
@@ -349,14 +372,16 @@ export function createDrawService(
     )
       return false;
 
-    const hash = createHash('sha256');
+    const hash = createHash('sha256').update(entryListHeader);
     let count = 0;
     let afterId: string | null = null;
     while (true) {
       const page = await repository.snapshotPage(drawId, afterId);
       if (page.length === 0) break;
       for (const entry of page) {
-        hash.update(snapshotLine(entry));
+        // E8-05: an entry without a pseudonym cannot be on the public list.
+        if (entry.pseudonym === null) return false;
+        hash.update(snapshotLine(entry.id, entry.pseudonym));
         if (entry.selection_score !== entrySelectionScore(draw.seed, entry.id))
           return false;
       }
