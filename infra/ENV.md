@@ -230,7 +230,7 @@ provider credential.
 | `VELSKINS_CHAOS_STATE_DIR`        | Host path of disposable provider modes and alert output mounted into the drill app and maintenance worker                                                                        | Chaos Compose overlay                                                                       | Temporary local directory; created and removed by the runner  |
 | `VELSKINS_E107_DRILL_DIAGNOSTICS` | Enables per-command timing diagnostics for the local deploy drill                                                                                                                | Deploy tests                                                                                | Optional diagnostic switch; defaults to `0`                   |
 | `VELSKINS_TEST_FILE_LIST`         | Temporary file the discovery hook appends each discovered test file to                                                                                                           | Shard planner, test-file discovery hook                                                     | Per-run temporary path; set by the planner                    |
-| `WSL_DISTRO_NAME`                 | Set by WSL in each process; marks a WSL host, where a test server's port must also be free on the Windows side (E11.6-11a)                                                       | Listen-port helper                                                                          | WSL-provided name; neither live nor sandbox                   |
+| `WSL_DISTRO_NAME`                 | Set by WSL in each process; marks a WSL host, where a test server's port must also be free on the Windows side                                                                   | Listen-port helper                                                                          | WSL-provided name; neither live nor sandbox                   |
 
 Compose derives or fixes the following container variables. They are listed
 separately because developers do not override them directly:
@@ -586,8 +586,8 @@ places, and no third-party service:
 2. **`/etc/velskins/production.env` is the host copy**, owned by `root:root`
    with mode `0600`, one `NAME=value` line per production variable. The
    pgBackRest passphrase was once planned as an exception that never lives on
-   the host. The founder decided on 2026-12-10 (E12-04) that it lives here like
-   every other secret, because pgBackRest cannot back up without it.
+   the host. It lives here like every other secret, because pgBackRest cannot
+   back up without it.
 
 No `.env` file is placed in `infra/compose/`, so Compose never reads secrets
 implicitly. An operator loads the file into the one root shell that runs a
@@ -633,7 +633,7 @@ the production Compose file.
 The host timer `velskins-oom-watch` reads Docker's `oom` events for the
 production project every minute and sends one P1 `container_oom_killed` per
 kill through `P1_ALERT_WEBHOOK_URL`, carrying only the service and its kill
-count in the last 24 hours (founder decision 2026-12-11). Its units are in
+count in the last 24 hours. Its units are in
 `infra/monitoring/systemd/`; it runs through `velskins-run` like the backup
 timers and keeps its state in `OOM_WATCH_STATE_DIR`. Install or update it
 with:
@@ -672,7 +672,7 @@ mail queue is drained by the load sink.
 | `LOAD_ADMIN_CREDENTIAL`     | Disposable admin bearer credential for the deliberately large CSV export                           |
 | `LOAD_ADMIN_TOTP_SECRET`    | Disposable admin TOTP secret for the deliberately large CSV export                                 |
 
-## E11.7-02 founder command line
+## Founder command line
 
 `npm run admin -- <command>` (`src/server/admin/cli.ts`) runs on the founder's
 own machine and calls the admin API over HTTP. It is not part of the app boot
@@ -686,7 +686,7 @@ every run.
 | `ADMIN_API_ORIGIN` | Optional bare origin of the admin API. Plain HTTP is accepted only for `localhost` or a loopback IP                |
 | `ADMIN_CREDENTIAL` | Optional. The same operator bearer credential the app boots with; when unset, the command asks for it without echo |
 
-E11.8-02: `npm run report:sources -- --from YYYY-MM-DD --to YYYY-MM-DD [--csv]`
+`npm run report:sources -- --from YYYY-MM-DD --to YYYY-MM-DD [--csv]`
 is the admin command line's `report sources` command, and reads the same two
 variables and adds none. The UTM convention it reports against is a committed
 file, `config/utm-convention.json`, not configuration from the environment.

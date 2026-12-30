@@ -17,12 +17,12 @@ function runEmitter({ path = '/privacy', fetchImpl, referrer = '' } = {}) {
       pathname: path,
       search: '?ref=private-code&token=private-token',
       hash: '#private-fragment',
-      hostname: 'valstara.com',
+      hostname: 'velskins.test',
     },
     document: {
       currentScript: { dataset: { websiteId } },
       referrer,
-      title: 'Valstara',
+      title: 'Velskins',
       documentElement: { lang: 'en' },
     },
     URL,
@@ -68,10 +68,10 @@ test('one page load sends only the approved fields with no URL query or fragment
     type: 'event',
     payload: {
       website: websiteId,
-      hostname: 'valstara.com',
+      hostname: 'velskins.test',
       url: '/privacy',
       referrer: 'https://partner.example',
-      title: 'Valstara',
+      title: 'Velskins',
       language: 'en',
     },
   });

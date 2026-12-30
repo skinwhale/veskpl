@@ -29,7 +29,7 @@ function run(cwd, command, args, extraEnvironment = {}) {
 }
 
 async function createFixtureRepository(name, fixture) {
-  const temporaryRoot = await mkdtemp(join(tmpdir(), `valstara-${name}-`));
+  const temporaryRoot = await mkdtemp(join(tmpdir(), `velskins-${name}-`));
   const repository = join(temporaryRoot, 'repository');
   const excluded = new Set([
     '.astro',
@@ -50,8 +50,8 @@ async function createFixtureRepository(name, fixture) {
 
   for (const args of [
     ['init', '--quiet'],
-    ['config', 'user.email', 'ci-fixture@valstara.invalid'],
-    ['config', 'user.name', 'Valstara CI fixture'],
+    ['config', 'user.email', 'ci-fixture@example.invalid'],
+    ['config', 'user.name', 'CI fixture'],
     ['add', '.'],
     ['commit', '--quiet', '-m', 'fixture baseline'],
     ['switch', '--quiet', '-c', `fixture/E1-04-${name}`],

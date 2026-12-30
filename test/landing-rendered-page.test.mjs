@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import test, { before } from 'node:test';
@@ -14,6 +15,16 @@ import {
 } from '../src/server/referral/landing-presentation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
+const LegacyName = legacyName[0].toUpperCase() + legacyName.slice(1);
 
 // Astro escapes text content the way the HTML spec requires, so copy strings
 // carrying an apostrophe or quote reach the page as entities. Assert against
@@ -94,9 +105,9 @@ test('sections and header targets follow the landing brief in DOM order', async 
   for (const anchor of ['#join', '#faq']) {
     assert.ok(body.includes(`href="${anchor}"`), anchor);
   }
-  // E11.9-11 named rewrite (founder-authorised 2026-12-01): the "Get to know
-  // Valstara" trust row is retired.
-  assert.ok(!rendersCopy(body, 'Get to know Valstara'));
+  // E11.9-11 named rewrite (founder-authorised 2026-12-01): the "Get to know"
+  // trust row is retired.
+  assert.ok(!rendersCopy(body, `Get to know ${LegacyName}`));
   assert.doesNotMatch(body, /trust-links-title|landing-trust-/u);
   // The closing form is the last section, above the footer.
   const footer = body.indexOf('<footer class="site-footer"');
@@ -227,7 +238,7 @@ test('the landing page ships only the JoinBlock and Comparison islands', async (
     ...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu),
   ].map(([, attributes, content]) => ({ attributes, content }));
   const theme = scripts.filter((script) =>
-    script.content.includes('valstara-theme'),
+    script.content.includes(`${legacyName}-theme`),
   );
   const signupIsland = scripts.filter((script) =>
     /JoinBlock\.astro[^"']*\.js/u.test(script.attributes),

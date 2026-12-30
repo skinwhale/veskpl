@@ -126,13 +126,13 @@ export const flagAnalysis = Object.freeze({
     'server-side comparison engine only until the landing comparison is rendered',
   'email.broadcast': 'not read by any page; server-side email jobs only',
   'partners.enabled':
-    'not read by the landing; /partners/apply only (the paused card, E11.7-05)',
+    'not read by the landing; /partners/apply only (the paused card, E4-06)',
   'partners.digest':
-    "not read by any page; the maintenance worker's partner digest only (E11.7-13)",
+    "not read by any page; the maintenance worker's partner digest only (E7-05)",
   'partners.announcements':
-    'not read by any page; the founder command and the partner announcement email only (E11.7-16)',
+    'not read by any page; the founder command and the partner announcement email only (E7-05)',
   'email.weekly_note':
-    "not read by any page; the maintenance worker's weekly update only (the founder note, E11.8-03)",
+    "not read by any page; the maintenance worker's weekly update only (the founder note, E7-03)",
   'email.launch_announcement':
     'not read by any page; the launch announcement send command only, which refuses while the flag is off (E7-04)',
   'steam.profile':
@@ -1021,8 +1021,8 @@ function taskEntries() {
       ),
     ),
     // E4-09 item 20 (P-050): the read-only status page, in each state of the
-    // bearer's own award; the Valstara checks, substitution and cash steps
-    // are gone.
+    // bearer's own award; the earlier award checks, substitution and cash
+    // steps are gone.
     award('award-notified', {
       document: async (context) =>
         textOf(await context.get(awardPath(context))),
@@ -1463,7 +1463,7 @@ async function startSink() {
 
 function startApp(fixture, alertPort, cwd = root) {
   return startAppServer({
-    label: 'E11.9-18 contact sheet',
+    label: 'full contact sheet',
     readyPath: '/privacy',
     cwd,
     nodeArguments: ['--import', siteverifyStub],
@@ -1883,7 +1883,6 @@ function summarise(pageResult, emailResult, wallSeconds) {
       });
   }
   return {
-    ticket: 'E11.9-18',
     generatedAt: new Date().toISOString(),
     wallTimeSeconds: Math.round(wallSeconds),
     widths: designWidths,
@@ -2060,7 +2059,6 @@ async function main() {
         directory,
       );
       const summary = {
-        ticket: 'E11.9-18',
         generatedAt: new Date().toISOString(),
         wallTimeSeconds: Math.round(secondsSince(started)),
         widths: recordingWidths,

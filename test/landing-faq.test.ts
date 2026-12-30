@@ -21,6 +21,17 @@ import {
   landingFaqPageData,
 } from '../src/server/referral/landing-presentation.ts';
 
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(
+  ({ replacement }: { replacement: string }) => replacement === 'Velskins',
+).term;
+
 // Design spec §4.12, in its order (E5-12 founder decision 1).
 const seven = [
   'How are trades verified without API keys?',
@@ -135,9 +146,9 @@ test('the giveaway and competition answer carries no figure and no claim that re
   assert.match(answer, /separate/u);
 });
 
-test('no answer names Valstara and the support address is not in the copy', () => {
+test('no answer names the retired brand and the support address is not in the copy', () => {
   const serialized = JSON.stringify(landingFaq(true));
-  assert.doesNotMatch(serialized, /valstara/iu);
+  assert.doesNotMatch(serialized, new RegExp(legacyName, 'iu'));
   assert.equal('supportEmail' in landingCopy.faq, false);
 });
 

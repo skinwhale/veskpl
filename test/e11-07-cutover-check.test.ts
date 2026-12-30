@@ -97,7 +97,7 @@ async function fixture(
       response
         .writeHead(200, { 'Content-Type': 'application/xml' })
         .end(
-          `<urlset><url><loc>https://valstara.com/giveaway/rules/${currentVersion}</loc></url></urlset>`,
+          `<urlset><url><loc>https://velskins.test/giveaway/rules/${currentVersion}</loc></url></urlset>`,
         );
     } else if (
       path === '/giveaway/rules' ||

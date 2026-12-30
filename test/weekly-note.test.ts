@@ -58,7 +58,7 @@ const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 const secret = 'weekly-note-test-secret-32-characters!';
 const schedule = { isoWeekday: 2, hour: 9, minute: 0 };
-const origin = 'https://valstara.com';
+const origin = 'https://velskins.test';
 
 const noteA =
   'We finished the supplier checks for December this week.\n\nThe numbers are in [the privacy notice](/privacy), the bad ones included.\n';
@@ -80,7 +80,7 @@ function problemsOf(source: string, isoWeek = '2026-W50'): string {
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
-test('E11.8-03 a valid note parses into paragraphs, one own-origin link and its content hash', () => {
+test('a valid note parses into paragraphs, one own-origin link and its content hash', () => {
   const parsed = parseWeeklyNote('2026-W50', noteA);
   assert.ok('note' in parsed);
   assert.deepEqual(parsed.note, {
@@ -100,7 +100,7 @@ test('E11.8-03 a valid note parses into paragraphs, one own-origin link and its 
   assert.equal(longest.note.link, null);
 });
 
-test('E11.8-03 validation red paths: length, off-origin link, image, HTML, merge field and the copy rules', () => {
+test('validation red paths: length, off-origin link, image, HTML, merge field and the copy rules', () => {
   // Length.
   assert.match(
     problemsOf(words(121)),
@@ -109,13 +109,13 @@ test('E11.8-03 validation red paths: length, off-origin link, image, HTML, merge
   // An off-origin link, in every form, and a second link.
   for (const target of [
     'https://example.com/offer',
-    'http://valstara.com.example.net/',
+    'http://velskins.test.example.net/',
     '//example.com/offer',
     'mailto:someone@example.com',
     'javascript:void',
     'privacy',
     '/\\example.com',
-    'https://valstara.com/privacy',
+    'https://velskins.test/privacy',
   ])
     assert.match(
       problemsOf(`Read [this page](${target}) today.`),
@@ -175,7 +175,7 @@ test('E11.8-03 validation red paths: length, off-origin link, image, HTML, merge
     );
 });
 
-test('E11.8-03 ISO weeks: week 53 exists only in long years', () => {
+test('ISO weeks: week 53 exists only in long years', () => {
   assert.equal(isIsoWeek('2026-W53'), true);
   assert.equal(isIsoWeek('2020-W53'), true);
   assert.equal(isIsoWeek('2025-W53'), false);
@@ -184,7 +184,7 @@ test('E11.8-03 ISO weeks: week 53 exists only in long years', () => {
   assert.equal(isIsoWeek('2026-W01'), true);
 });
 
-test('E11.8-03 the folder check names each bad file, and reading throws on an invalid note', async () => {
+test('the folder check names each bad file, and reading throws on an invalid note', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'velskins-weekly-notes-'));
   try {
     assert.deepEqual(checkWeeklyNotes(join(folder, 'absent')), []);
@@ -214,7 +214,7 @@ test('E11.8-03 the folder check names each bad file, and reading throws on an in
   }
 });
 
-test('E11.8-03 a note that fails validation fails the build: the check runs before every build', async () => {
+test('a note that fails validation fails the build: the check runs before every build', async () => {
   const packageJson = JSON.parse(await readFile('package.json', 'utf8')) as {
     scripts: Record<string, string>;
   };
@@ -288,7 +288,7 @@ test('E11.8-03 a note that fails validation fails the build: the check runs befo
   }
 });
 
-test('E11.8-03 the repository folder holds only valid notes', () => {
+test('the repository folder holds only valid notes', () => {
   const policy = JSON.parse(
     readFileSync('scripts/forbidden-copy.json', 'utf8'),
   ) as { entries: { term: string }[] };
@@ -347,7 +347,7 @@ function renderWith(
   });
 }
 
-test("E11.8-03 the note renders in both parts, after the member's own figures and before the status button", async () => {
+test("the note renders in both parts, after the member's own figures and before the status button", async () => {
   const asked: string[] = [];
   const message = await renderWith(
     {
@@ -379,23 +379,23 @@ test("E11.8-03 the note renders in both parts, after the member's own figures an
   }
   assert.match(
     message.text,
-    /the privacy notice: https:\/\/valstara\.com\/privacy\n/u,
+    /the privacy notice: https:\/\/velskins\.test\/privacy\n/u,
   );
   assert.match(
     html,
-    /<a href="https:\/\/valstara\.com\/privacy">the privacy notice<\/a>/u,
+    /<a href="https:\/\/velskins\.test\/privacy">the privacy notice<\/a>/u,
   );
   // The note's link is a 44px tap target like every other text link.
   assert.match(
     html,
-    /<td class="v-text v-link"[^>]*><a href="https:\/\/valstara\.com\/privacy">/u,
+    /<td class="v-text v-link"[^>]*><a href="https:\/\/velskins\.test\/privacy">/u,
   );
   // Nothing about the note reaches the subject or the preheader.
   assert.equal(message.subject, emailCopy.weekly.subject);
   assert.doesNotMatch(html, /\[the privacy notice\]|\(\/privacy\)/u);
 });
 
-test('E11.8-03 without a note the weekly update is unchanged', async () => {
+test('without a note the weekly update is unchanged', async () => {
   const payload = { snapshot_id: snapshot.id, status_token_id: randomUUID() };
   const today = await renderWith(undefined, payload);
   // No recorded note: the renderer never asks for one.
@@ -445,7 +445,7 @@ test('E11.8-03 without a note the weekly update is unchanged', async () => {
   );
 });
 
-test('E11.8-03 the flag is registered off and the worker wires it to both the run and dispatch', async () => {
+test('the flag is registered off and the worker wires it to both the run and dispatch', async () => {
   assert.equal(campaignFlagRegistry['email.weekly_note'], false);
   const maintenance = await readFile(
     'src/server/subscriber/run-maintenance.ts',
@@ -465,7 +465,7 @@ test('E11.8-03 the flag is registered off and the worker wires it to both the ru
   );
 });
 
-test('E11.8-03 with the flag off or unreadable, a starting run records no note and reads no file', async () => {
+test('with the flag off or unreadable, a starting run records no note and reads no file', async () => {
   for (const isEnabled of [
     async () => false,
     async () => {
@@ -670,7 +670,7 @@ function hasNote(message: Message, prose: string): boolean {
   return inText;
 }
 
-test('E11.8-03 week matching against a real database: flag off sends the unchanged update, a week without a note sends it unchanged, and a note is used only in its own week', async () => {
+test('week matching against a real database: flag off sends the unchanged update, a week without a note sends it unchanged, and a note is used only in its own week', async () => {
   const notes = await mkdtemp(join(tmpdir(), 'velskins-weekly-notes-db-'));
   try {
     await withDatabase('weeks', async ({ owner, app }) => {
@@ -755,7 +755,7 @@ test('E11.8-03 week matching against a real database: flag off sends the unchang
   }
 });
 
-test('E11.8-03 a note changed during the send window is left out of the rest of the run, with one P3, and no run mixes two notes', async () => {
+test('a note changed during the send window is left out of the rest of the run, with one P3, and no run mixes two notes', async () => {
   const notes = await mkdtemp(join(tmpdir(), 'velskins-weekly-notes-mid-'));
   try {
     await withDatabase('midrun', async ({ owner, app }) => {
@@ -871,7 +871,7 @@ test('E11.8-03 a note changed during the send window is left out of the rest of 
   }
 });
 
-test('E11.8-03 an unreadable note is omitted at run start and at dispatch', async () => {
+test('an unreadable note is omitted at run start and at dispatch', async () => {
   const notes = await mkdtemp(join(tmpdir(), 'velskins-weekly-unreadable-'));
   try {
     await withDatabase('unreadable', async ({ owner, app }) => {
@@ -907,7 +907,7 @@ test('E11.8-03 an unreadable note is omitted at run start and at dispatch', asyn
   }
 });
 
-test('E11.8-03 the dispatch re-check still refuses an unsubscribed or suppressed member while a note is present', async () => {
+test('the dispatch re-check still refuses an unsubscribed or suppressed member while a note is present', async () => {
   const notes = await mkdtemp(join(tmpdir(), 'velskins-weekly-notes-check-'));
   try {
     await withDatabase('recheck', async ({ owner, app }) => {

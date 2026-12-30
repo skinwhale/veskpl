@@ -240,7 +240,7 @@ test('E8-07 weekly schedule is explicit, UTC and validated', () => {
 
 test('maintenance validates Resend dispatch settings without unrelated app secrets', () => {
   const environment = {
-    EMAIL_BASE_URL: 'https://valstara.com',
+    EMAIL_BASE_URL: 'https://velskins.test',
     EMAIL_TOKEN_SECRET: 'maintenance-email-secret-32-characters',
     NODE_ENV: 'production',
     RESEND_API_KEY: 'maintenance-resend-key',
@@ -250,7 +250,7 @@ test('maintenance validates Resend dispatch settings without unrelated app secre
     RESEND_SEND_CNAME_EXPECTED_TARGET: 'send.forge.rmta.net',
   };
   assert.deepEqual(getResendDispatchConfiguration(environment), {
-    emailBaseUrl: 'https://valstara.com',
+    emailBaseUrl: 'https://velskins.test',
     emailTokenSecret: 'maintenance-email-secret-32-characters',
     resendApiKey: 'maintenance-resend-key',
     resendDomainAuthentication: {
@@ -544,7 +544,7 @@ test('E4-12 leaderboard.publicRows boots from 1 to 10 and refuses 11, the snapsh
 test('E8-02 rejects production sandbox configuration and live mode outside production', () => {
   const production = {
     ...validEnvironment,
-    EMAIL_BASE_URL: 'https://valstara.com',
+    EMAIL_BASE_URL: 'https://velskins.test',
     NODE_ENV: 'production',
     RESEND_KEY_MODE: 'live',
   };
@@ -580,7 +580,7 @@ test('E8-02 valid production Resend configuration boots', async () => {
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     ...validEnvironment,
-    EMAIL_BASE_URL: 'https://valstara.com',
+    EMAIL_BASE_URL: 'https://velskins.test',
     NODE_ENV: 'production',
     RESEND_KEY_MODE: 'live',
   };
@@ -735,11 +735,11 @@ test('the P1 alert transport requires authenticated HTTPS configuration in produ
     getP1AlertConfiguration({
       NODE_ENV: 'production',
       P1_ALERT_WEBHOOK_TOKEN: 'operator-alert-token',
-      P1_ALERT_WEBHOOK_URL: 'https://alerts.example.test/valstara',
+      P1_ALERT_WEBHOOK_URL: 'https://alerts.example.test/hook',
     }),
     {
       token: 'operator-alert-token',
-      url: 'https://alerts.example.test/valstara',
+      url: 'https://alerts.example.test/hook',
     },
   );
   assert.throws(
@@ -747,7 +747,7 @@ test('the P1 alert transport requires authenticated HTTPS configuration in produ
       getP1AlertConfiguration({
         NODE_ENV: 'production',
         P1_ALERT_WEBHOOK_TOKEN: 'operator-alert-token',
-        P1_ALERT_WEBHOOK_URL: 'http://alerts.example.test/valstara',
+        P1_ALERT_WEBHOOK_URL: 'http://alerts.example.test/hook',
       }),
     /P1_ALERT_WEBHOOK_URL/u,
   );

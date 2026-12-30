@@ -7,7 +7,7 @@ import {
   awardMessage,
 } from '../src/server/giveaway/award-presentation.ts';
 
-// E4-09 item 20 (P-050): the form's outcomes and the Valstara flow
+// E4-09 item 20 (P-050): the form's outcomes and the earlier award flow
 // (substitution, cash, country) are gone; the page shows the status of the
 // bearer's own award and asks for nothing.
 

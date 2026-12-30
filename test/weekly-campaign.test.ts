@@ -33,6 +33,17 @@ import {
 } from './helpers/steam-member-fixture.ts';
 import { broadcastDomain } from './helpers/sending-domains.ts';
 
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(
+  ({ replacement }: { replacement: string }) => replacement === 'Velskins',
+).term;
+
 const adminUrl =
   process.env.TEST_DATABASE_URL ??
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -221,7 +232,10 @@ test("E7-03 the update carries only the member's own figures and a plain /me", a
   assert.deepEqual(data.asked, ['status-token-id']);
   assert.equal(message.subject, 'Your weekly Velskins waitlist update');
   for (const part of [message.subject, message.text, message.html ?? '']) {
-    assert.doesNotMatch(part, /valstara|top 10|leaderboard/iu);
+    assert.doesNotMatch(
+      part,
+      new RegExp(`${legacyName}|top 10|leaderboard`, 'iu'),
+    );
     assert.doesNotMatch(part, /\/me\?t=/u);
   }
   assert.ok(message.text.includes('Your confirmed referrals: 1'));

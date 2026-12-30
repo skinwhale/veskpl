@@ -138,7 +138,7 @@ test('every new and changed email renders from the seeded programme through the 
     [...auditedTemplates].sort(),
   );
   // Each audited template is on the review sheet's preview set too.
-  const previews = emailPreviewRenderers('https://valstara.com');
+  const previews = emailPreviewRenderers('https://velskins.test');
   for (const template of auditedTemplates)
     assert.ok(previews.has(template), `${template} has a preview`);
 

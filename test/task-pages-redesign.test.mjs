@@ -427,7 +427,7 @@ test('task pages, 404 and 500 render every state on the task card, with honest s
     }
 
     // /giveaway/award, every state of the bearer's own award. E4-09 item 20
-    // (P-050): a read-only status page with no form; the Valstara checks,
+    // (P-050): a read-only status page with no form; the earlier award checks,
     // substitution and cash flow are gone.
     const awardPath = (status) =>
       '/giveaway/award?award=' +

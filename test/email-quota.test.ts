@@ -110,7 +110,7 @@ test('E8-09 counts accepted sends and seeds, exports health, and deduplicates al
     const email = createEmailService(app, {
       clock: () => fixedNow,
       tokenSecret: 'fixture-only-token-secret',
-      baseUrl: 'https://valstara.example',
+      baseUrl: 'https://velskins.test',
       providers: new Map(),
       renderers: new Map(),
       isBroadcastEnabled: async () => false,

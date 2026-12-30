@@ -1917,7 +1917,7 @@ async function paintedTextContrast(page, scopes) {
   }, scopes);
 }
 
-test('E11.5-12: text on midnight bands and the closing form clears AA contrast at rendered sizes in both themes', async () => {
+test('text on midnight bands and the closing form clears AA contrast at rendered sizes in both themes', async () => {
   const scopes = ['body > footer', '#join-close'];
   for (const colorScheme of themes) {
     for (const width of [390, 1440]) {

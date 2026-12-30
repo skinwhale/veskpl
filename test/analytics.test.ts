@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -11,6 +12,17 @@ import {
 import { createAnalyticsService } from '../src/server/analytics/service.ts';
 import { createReferralCaptureService } from '../src/server/referral/capture.ts';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(
+  ({ replacement }: { replacement: string }) => replacement === 'Velskins',
+).term;
 
 const canonicalHost = getCampaignSettings().site.canonicalHost;
 
@@ -289,5 +301,5 @@ test('a server event is posted with the canonical host, the fixed path and its r
       },
     ],
   );
-  assert.doesNotMatch(JSON.stringify(posted), /valstara/iu);
+  assert.doesNotMatch(JSON.stringify(posted), new RegExp(legacyName, 'iu'));
 });

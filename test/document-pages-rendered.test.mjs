@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   cp,
   mkdtemp,
@@ -34,6 +34,15 @@ import {
 } from './helpers/container-owner.mjs';
 import { shownGiveawayDatabase } from './helpers/landing-render.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
 
 const executeFile = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -71,7 +80,7 @@ const routes = [...legalRoutes, ...rulesRoutes];
 
 // Every content file as it stood when E11.5-09 began. E11.5 changes no
 // content file. The inherited legal files were removed by E5-16; E4-09 removed
-// the prize catalogue (item 22 d) and the Valstara rules revisions (item 10).
+// the prize catalogue (item 22 d) and the four earlier rules revisions (item 10).
 const recordedContent = new Map([
   [
     'src/content/.gitkeep',
@@ -457,7 +466,7 @@ test('these pages ship no client JavaScript beyond the page-view emitter', () =>
       /\son[a-z]+=/iu,
       `${route} has an inline handler`,
     );
-    assert.doesNotMatch(page, /<valstara-/u, route);
+    assert.doesNotMatch(page, new RegExp(`<${legacyName}-`, 'u'), route);
   }
 });
 
@@ -487,6 +496,7 @@ async function renderHeadedRulesFixture() {
       `---
 import GiveawayRulesPage from '../layouts/giveaway-rules-page.astro';
 import { currentRules } from '../server/giveaway/rules-catalog.ts';
+
 const revision = {
   ...currentRules(),
   html: '<h1>Rules fixture</h1><h2 id="first">First section</h2><h2 id="second">Second section</h2>',

@@ -1,7 +1,7 @@
 // E11.5-11s: the trust, legal and giveaway rules pages on the final-design
 // canvas (Doc.dc.html, as TrustLegit, TrustGuarantee, TrustAbout,
 // LegalPrivacy, LegalTermsStorage, Rules and RulesArchived place it, and the
-// document rules in valstara.css), plus the ticket's motion and finish. The
+// document rules in the canvas stylesheet), plus the ticket's motion and finish. The
 // E11.5-09 behaviour is asserted, unchanged, by
 // test/document-pages-rendered.test.mjs. Geometry is read at rest (a
 // reduced-motion context, design rule 12) with a 1px tolerance (rule 7), in

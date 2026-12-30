@@ -336,7 +336,7 @@ test('every registered email template has a preview on the sheet', () => {
   const emails = buildEmailManifest();
   assert.deepEqual(
     emails.map((entry) => entry.template).sort(),
-    [...emailPreviewRenderers('https://valstara.com').keys()].sort(),
+    [...emailPreviewRenderers('https://velskins.test').keys()].sort(),
   );
   assert.ok(emails.length >= 10);
   const labels = [...manifest, ...emails].map((entry) => entry.label);

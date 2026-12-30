@@ -42,7 +42,7 @@ function fakeProvider(
   };
 }
 
-const baseUrl = 'https://valstara.com';
+const baseUrl = 'https://velskins.test';
 const recipients = [
   'seed-gmail@example.test',
   'seed-outlook@example.test',

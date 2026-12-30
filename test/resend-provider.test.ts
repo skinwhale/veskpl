@@ -89,7 +89,7 @@ test('Resend provider declares transactional capabilities and sends only from it
     text: 'Verify your address',
     html: '<p>Verify your address</p>',
   };
-  const headers = { 'List-Unsubscribe': '<https://valstara.com/unsubscribe>' };
+  const headers = { 'List-Unsubscribe': '<https://velskins.test/unsubscribe>' };
   assert.deepEqual(
     await provider.send({ message, headers, idempotencyKey: 'verify:1' }),
     { providerMessageId: 'provider-id' },
@@ -379,7 +379,7 @@ test('registered Resend dispatches once and retries a provider outage through th
       app,
       {
         emailTokenSecret: tokenSecret,
-        emailBaseUrl: 'https://valstara.test',
+        emailBaseUrl: 'https://velskins.test',
         resendApiKey: 'secret-fixture-key',
         resendSendingDomain: transactionalDomain,
       } as AppConfig,
@@ -392,7 +392,7 @@ test('registered Resend dispatches once and retries a provider outage through th
             kind: 'transactional',
             async render({ email: recipient, payload, token }) {
               assert.equal(typeof payload.token_id, 'string');
-              const url = new URL('/verify', 'https://valstara.test');
+              const url = new URL('/verify', 'https://velskins.test');
               url.searchParams.set(
                 'token',
                 await token(String(payload.token_id)),
@@ -458,7 +458,7 @@ test('registered Resend dispatches once and retries a provider outage through th
       app,
       {
         emailTokenSecret: tokenSecret,
-        emailBaseUrl: 'https://valstara.test',
+        emailBaseUrl: 'https://velskins.test',
         resendApiKey: 'secret-fixture-key',
         resendSendingDomain: transactionalDomain,
       } as AppConfig,

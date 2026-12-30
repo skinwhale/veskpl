@@ -348,7 +348,7 @@ async function crawl(
     sessionCookie,
   } = {},
 ) {
-  const pageUrl = new URL(`http://valstara.test${path}`);
+  const pageUrl = new URL(`http://velskins.test${path}`);
   const pathname = pageUrl.pathname;
   const expectedForms = serverError
     ? 0
@@ -461,7 +461,7 @@ async function crawl(
     });
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
-      if (url.hostname !== 'valstara.test') {
+      if (url.hostname !== 'velskins.test') {
         if (url.hostname === turnstileHost) {
           await route.continue();
         } else {
@@ -691,7 +691,7 @@ async function crawl(
       `${path} set a cookie`,
     );
     const offOrigin = requests.filter(
-      (url) => new URL(url).hostname !== 'valstara.test',
+      (url) => new URL(url).hostname !== 'velskins.test',
     );
     const hosts = new Set(offOrigin.map((url) => new URL(url).hostname));
     const hasTurnstileForm =
@@ -930,7 +930,7 @@ test(
 );
 
 test(
-  'E11.7-15 crawls every partner programme state of the seeded programme: no cookie, no storage beyond Turnstile, no third party beyond Turnstile',
+  'the crawl visits every partner programme state of the seeded programme: no cookie, no storage beyond Turnstile, no third party beyond Turnstile',
   { timeout: 900_000 },
   async () => {
     // The programme the local seed writes (scripts/seed-partner-programme.ts),

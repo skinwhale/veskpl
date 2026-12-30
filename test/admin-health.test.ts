@@ -188,8 +188,8 @@ test('health view includes every named metric and projects away IDs, secrets and
   );
   const unauthenticated = {
     locals: {},
-    request: new Request('https://valstara.test/api/admin/health'),
-    url: new URL('https://valstara.test/api/admin/health'),
+    request: new Request('https://velskins.test/api/admin/health'),
+    url: new URL('https://velskins.test/api/admin/health'),
   };
   const denied = await middleware(unauthenticated, async () =>
     route(unauthenticated as never),
@@ -197,13 +197,13 @@ test('health view includes every named metric and projects away IDs, secrets and
   assert.equal(denied.status, 401);
   const authorized = {
     locals: {},
-    request: new Request('https://valstara.test/api/admin/health', {
+    request: new Request('https://velskins.test/api/admin/health', {
       headers: {
         Authorization: `Bearer ${credential}`,
         'X-Velskins-TOTP': generateTotp(totpSecret, at),
       },
     }),
-    url: new URL('https://valstara.test/api/admin/health'),
+    url: new URL('https://velskins.test/api/admin/health'),
   };
   const response = await middleware(authorized, async () =>
     route(authorized as never),

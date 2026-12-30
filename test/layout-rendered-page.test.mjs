@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import {
   copyFile,
   mkdir,
@@ -28,6 +29,15 @@ import {
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
 
 const execFileAsync = promisify(execFile);
 const browserContainer = `velskins-layout-playwright-${process.pid}`;
@@ -329,7 +339,7 @@ test('the landing page ships only the JoinBlock and Comparison islands', async (
     })),
   );
   const theme = scripts.filter((script) =>
-    script.content.includes('valstara-theme'),
+    script.content.includes(`${legacyName}-theme`),
   );
   const signupIsland = scripts.filter((script) =>
     /JoinBlock\.astro[^"']*\.js/u.test(script.src),

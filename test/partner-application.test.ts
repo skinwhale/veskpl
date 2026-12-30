@@ -1790,7 +1790,7 @@ test('0081 converts the retired partner type and channel and drops the personal 
   t.after(() => fixture.dispose());
   const { owner } = fixture;
   const mixed = await insertPartner(fixture, { legacyAgeColumn: true });
-  const campusOnly = await insertPartner(fixture, {
+  const retiredChannelOnly = await insertPartner(fixture, {
     status: 'active',
     legacyAgeColumn: true,
   });
@@ -1811,7 +1811,7 @@ test('0081 converts the retired partner type and channel and drops the personal 
   });
   await owner.execute({
     text: 'UPDATE partner SET channels = $2 WHERE id = $1',
-    values: [campusOnly.id, ['campus_offline']],
+    values: [retiredChannelOnly.id, ['campus_offline']],
   });
   await owner.execute({
     text: `UPDATE partner SET subscriber_id = NULL, full_name = NULL,
@@ -1839,7 +1839,7 @@ test('0081 converts the retired partner type and channel and drops the personal 
     partner_type: 'standard',
     channels: ['tiktok', 'youtube'],
   });
-  assert.deepEqual(await read(campusOnly.id), {
+  assert.deepEqual(await read(retiredChannelOnly.id), {
     partner_type: 'creator',
     channels: ['other'],
   });

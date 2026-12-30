@@ -1,5 +1,5 @@
 {
-  "about": "Partner code blocklist (E11.7-01, docs/features/partner-programme.md#links-and-codes). Terms are upper case A-H, J-N, P-Z and 2-9 and match a code regardless of case. A 'contains' term refuses any code that includes it; an 'exact' term refuses only that whole code, for words that occur inside ordinary names.",
+  "about": "Partner code blocklist (docs/features/partner-programme.md#links-and-codes). Terms are upper case A-H, J-N, P-Z and 2-9 and match a code regardless of case. A 'contains' term refuses any code that includes it; an 'exact' term refuses only that whole code, for words that occur inside ordinary names.",
   "brand": {
     "contains": [
       "CHATGPT",

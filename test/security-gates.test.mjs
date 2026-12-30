@@ -36,7 +36,7 @@ function fixtureContent(fixture) {
 
 async function createFixtureRepository(name, fixture) {
   const temporaryRoot = await mkdtemp(
-    join(tmpdir(), `valstara-security-${name}-`),
+    join(tmpdir(), `velskins-security-${name}-`),
   );
   const repository = join(temporaryRoot, 'repository');
   const excluded = new Set([
@@ -59,8 +59,8 @@ async function createFixtureRepository(name, fixture) {
 
   for (const args of [
     ['init', '--quiet'],
-    ['config', 'user.email', 'ci-fixture@valstara.invalid'],
-    ['config', 'user.name', 'Valstara security fixture'],
+    ['config', 'user.email', 'ci-fixture@example.invalid'],
+    ['config', 'user.name', 'Security fixture'],
     ['add', '.'],
     ['commit', '--quiet', '-m', 'fixture baseline'],
     ['switch', '--quiet', '-c', `fixture/E1-05-${name}`],
@@ -304,7 +304,7 @@ test(
 
 test('the server import guard fails when a chunk reaches picomatch', async () => {
   const temporaryRoot = await mkdtemp(
-    join(tmpdir(), 'valstara-security-picomatch-'),
+    join(tmpdir(), 'velskins-security-picomatch-'),
   );
   try {
     await symlink(

@@ -16,7 +16,7 @@ export const maintenanceLoopIntervalMs = {
  * that the production health check reads (QA gate 7, G7-1-I2). It lives in
  * the container's own filesystem: it says only that this process is alive.
  */
-export const maintenanceHeartbeatFile = '/tmp/valstara-maintenance.heartbeat';
+export const maintenanceHeartbeatFile = '/tmp/velskins-maintenance.heartbeat';
 
 /**
  * The health check fails once the file is older than twice the email dispatch

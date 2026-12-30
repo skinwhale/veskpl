@@ -225,7 +225,7 @@ test('the header copy carries the design spec links, the targets that exist and 
   assert.equal(layoutCopy.siteDescriptor, 'CS2 P2P marketplace');
 });
 
-test('header and footer copy stays within the E11.5 copy budget', async () => {
+test('header and footer copy stays within the copy budget', async () => {
   const { layoutCopy } = await import('../src/copy/layout.ts');
   const words = (text) => text.trim().split(/\s+/u).length;
   // Link, button and badge-sized text at most 15 words; a supporting line at

@@ -151,7 +151,7 @@ before(async () => {
   memberSession = await seedMemberSession(databaseUrl);
   await database.end();
   server = await startAppServer({
-    label: 'E11.8-06 browser checks',
+    label: 'waitlist age browser checks',
     cwd: root,
     nodeArguments: ['--import', siteverifyStub],
     env: (port) => ({

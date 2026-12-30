@@ -676,7 +676,7 @@ test('set-type rejects an invalid type and records a vendor partner', async () =
   await withFixture(async (fixture) => {
     const service = createPartnerReviewService(fixture.app, clock);
     const partner = await insertPartner(fixture, { status: 'active' });
-    for (const [type, problem] of [['ambassador', 'type']] as const) {
+    for (const [type, problem] of [['reseller', 'type']] as const) {
       await assert.rejects(
         service.setType(partner.id, type, actor),
         (error: unknown) =>

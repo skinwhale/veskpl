@@ -966,7 +966,7 @@ test('the task pages, 404 and 500 follow the final design: /dsr outcomes, the aw
 
     // The award status page (E4-09 item 20, P-050): read-only, with no form
     // and nothing collected, for every state of the bearer's own award. The
-    // Valstara checks step, substitution and cash flow are gone.
+    // earlier award checks step, substitution and cash flow are gone.
     const awardPath =
       '/giveaway/award?award=' +
       data.awardId +

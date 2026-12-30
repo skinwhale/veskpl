@@ -191,7 +191,7 @@ test('short links reach signed capture only for live partner codes', async (t) =
   assert.equal(location, '/?ref=' + partner.code);
   assert.equal(await destination(personalCode), '/');
   const signed = capture.signRef(
-    capture.capture(new URL(location!, 'https://valstara.com')),
+    capture.capture(new URL(location!, 'https://velskins.test')),
   );
   const code = capture.verifyRef(signed)?.ref;
   assert.equal(code, partner.code);

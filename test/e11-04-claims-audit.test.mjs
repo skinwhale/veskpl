@@ -113,7 +113,7 @@ test('the claims audit matches forbidden terms at the same word boundaries as th
   assert.deepEqual(matches('Better'), []);
 });
 
-test('E11.8-05: no current surface states the superseded giveaway dates', async (t) => {
+test('no current surface states the superseded giveaway dates', async (t) => {
   const oldDates =
     /\b(?:1|2) March 2027\b|\b1 April 2027\b|\b(?:1|2) Mar 2027\b|\b1 Apr 2027\b|2027-03-0[12]|2027-04-01/u;
   // The copy layer, every content file except the archived revisions, and

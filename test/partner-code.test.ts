@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test, { after, before } from 'node:test';
 
@@ -14,6 +15,17 @@ import {
   type PartnerCodeCheck,
   type PartnerCodeRules,
 } from '../src/server/referral/partner-code.ts';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(
+  ({ replacement }: { replacement: string }) => replacement === 'Velskins',
+).term;
 
 // E11.7-01: the partner code rules — format, blocklist, availability against
 // the shared registry, and alternatives.
@@ -219,7 +231,7 @@ test('the named brands are on the brand blocklist', async () => {
   for (const brand of ['CHATGPT', 'KASPERSKY', 'WARCRAFT']) {
     assert.ok(brandTerms.has(brand), brand);
   }
-  assert.equal(brandTerms.has('VALSTARA'), false);
+  assert.equal(brandTerms.has(legacyName.toUpperCase()), false);
 });
 
 test('a malformed blocklist fails at load', () => {

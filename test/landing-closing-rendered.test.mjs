@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import {
   cp,
   mkdtemp,
@@ -36,6 +37,16 @@ import {
   removeOrphanedContainers,
 } from './helpers/container-owner.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
+const LegacyName = legacyName[0].toUpperCase() + legacyName.slice(1);
 
 const execFileAsync = promisify(execFile);
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -528,7 +539,7 @@ test('the trust row is absent and the FAQ email link has a visible focus state',
       );
       assert.equal(
         await page
-          .getByRole('heading', { name: 'Get to know Valstara' })
+          .getByRole('heading', { name: `Get to know ${LegacyName}` })
           .count(),
         0,
       );

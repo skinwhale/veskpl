@@ -284,13 +284,13 @@ const finalDesignTokens = {
   '--inset-error': 'inset 0 0 0 1.5px var(--rose-400)',
   '--radius-link': '2px',
   // E11.5-11q: the access-wave badge's bars and the selected link field's
-  // 1.5px ink rule (Verify.dc.html, valstara.css .badge-wave__bars and
+  // 1.5px ink rule (Verify.dc.html, the canvas stylesheet's .badge-wave__bars and
   // .linkbox.is-selected).
   '--wave-bar-width': '3px',
   '--wave-bar-gap': '2px',
   '--wave-bar-radius': '1px',
   '--inset-selected': 'inset 0 0 0 1.5px var(--bone-50)',
-  // E11.5-11r: the marketing switch's resting ring (valstara.css .switch).
+  // E11.5-11r: the marketing switch's resting ring (the canvas stylesheet's .switch).
   '--inset-field': 'inset 0 0 0 1.5px var(--ash-500)',
   '--stroke-heavy': '2.25',
   '--border-rarity': '3px',

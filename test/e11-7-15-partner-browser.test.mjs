@@ -57,7 +57,7 @@ import { transactionalDomain } from './helpers/sending-domains.ts';
 
 const execFileAsync = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
-const browserContainer = `valstara-e11-7-15-playwright-${process.pid}`;
+const browserContainer = `velskins-e11-7-15-playwright-${process.pid}`;
 const playwrightImage =
   'mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e';
 const wcag22aaTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -137,7 +137,7 @@ async function stopBrowserServer() {
 
 before(async () => {
   server = await startPartnerAuditServer({
-    label: 'E11.7-15 browser audit',
+    label: 'partner browser audit',
     host: '0.0.0.0',
   });
   origin = `http://host.docker.internal:${server.port}`;
@@ -442,7 +442,7 @@ test('each check fails on a defect planted in a real partner programme page', as
   const plant = (html) =>
     html.replace(
       '</main>',
-      `<h2>Join The Partner Jackpot</h2><p>Earn investment rewards, only 3 spots left! Your code: {code}</p><img src="/favicon.svg"><valstara-extra-island></valstara-extra-island><script>customElements.define('valstara-extra-island', class extends HTMLElement {})</script><script src="https://cdn.example.com/widget.js"></script></main>`,
+      `<h2>Join The Partner Jackpot</h2><p>Earn investment rewards, only 3 spots left! Your code: {code}</p><img src="/favicon.svg"><x-extra-island></x-extra-island><script>customElements.define('x-extra-island', class extends HTMLElement {})</script><script src="https://cdn.example.com/widget.js"></script></main>`,
     );
   const served = await (
     await globalThis.fetch(`${server.local}/partners`)
@@ -501,7 +501,7 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
   for (const { row, message } of rendered)
     if (!messages.has(row.template)) messages.set(row.template, message);
   const longest = await partnerApplicationRenderers(
-    'https://valstara.com',
+    'https://velskins.test',
     transactionalDomain,
     { welcomeCode: async () => 'ABCDEFGHJKMNPQRS' },
   )
@@ -512,7 +512,7 @@ test('emails: every new and changed email fits every narrow design width, a 16-c
       subscriberId: 'preview-recipient',
       payload: { status_token_id: 'status-id' },
       token: async (id) => `${id}-${'x'.repeat(43)}`,
-      unsubscribePageUrl: `https://valstara.com/unsubscribe?t=${'u'.repeat(43)}`,
+      unsubscribePageUrl: `https://velskins.test/unsubscribe?t=${'u'.repeat(43)}`,
     });
   messages.set('partner_welcome, 16-character code', longest);
 

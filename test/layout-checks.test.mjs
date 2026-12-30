@@ -147,7 +147,7 @@ function enforcedSetDifference(enforced, inventory) {
   };
 }
 
-test('E11.5-12: the enforced layout-check set equals the E11-05 rendered-page inventory', async () => {
+test('the enforced layout-check set equals the E11-05 rendered-page inventory', async () => {
   const { routes } = await sourcePagePaths();
   assert.equal(new Set(enforcedPages).size, enforcedPages.length);
   assert.deepEqual(enforcedSetDifference(enforcedPages, routes), {

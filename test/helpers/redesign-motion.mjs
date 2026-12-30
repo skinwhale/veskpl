@@ -17,7 +17,7 @@ export async function loopIssues(page) {
           )) ||
         (name === 'leaderboard-spin' &&
           element?.matches(
-            'valstara-leaderboard[data-state="loading"] .leaderboard-loading[aria-hidden="true"] .leaderboard-spinner',
+            'velskins-leaderboard[data-state="loading"] .leaderboard-loading[aria-hidden="true"] .leaderboard-spinner',
           ));
       if (spinner && !effect.pseudoElement) continue;
       const loop = element?.closest('[data-loop]');

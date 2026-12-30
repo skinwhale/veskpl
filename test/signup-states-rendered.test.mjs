@@ -1376,7 +1376,7 @@ async function atRest(page, selector) {
 
 const rest = { opacity: '1', translate: 'none', scale: 'none' };
 
-test('form to success: the form fades out, the panel enters, and focus lands as E11.5-11g says', async () => {
+test('form to success: the form fades out, the panel enters, and focus lands on the panel', async () => {
   for (const width of [1440, 390]) {
     const where = `${width}px`;
     const { context, page } = await openPage({
@@ -1450,7 +1450,7 @@ test('form to success: the form fades out, the panel enters, and focus lands as 
   }
 });
 
-test('notices and field errors enter as the E11.5-11j field error does, with focus where E11.5-11g says', async () => {
+test('notices and field errors enter as the field error does, with focus on the field or the form error', async () => {
   for (const [number, target, focus] of [
     ['03', '#signup-email-error', '#signup-email'],
     ['05', '#signup-email-error', '#signup-email'],

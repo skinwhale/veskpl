@@ -85,7 +85,7 @@ test('a shard argument must name an index inside its total', () => {
 });
 
 test('discovery lists the files Node would run without running any test', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-discovery-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-discovery-'));
   try {
     await mkdir(join(root, 'test/helpers'), { recursive: true });
     const marker = join(root, 'ran.txt');
@@ -222,7 +222,7 @@ test('merged coverage sums line hits across shards and keeps only line data', ()
 });
 
 test('c8 line coverage merged from shards equals one run over all the files', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-merge-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-merge-'));
   const c8 = join(process.cwd(), 'node_modules/.bin/c8');
   const environment = { ...process.env };
   delete environment.NODE_TEST_CONTEXT;
@@ -487,7 +487,7 @@ test('the drift check warns when too many files have no recorded time or one sha
 // the eight shard reports CI would download, each file measured at `measured`
 // seconds (by default 5).
 async function plantedMerge({ recorded, measured = () => 5, drop = [] }) {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-merge-drift-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-merge-drift-'));
   await mkdir(join(root, 'scripts/ci'), { recursive: true });
   if (recorded !== undefined) {
     await writeFile(
