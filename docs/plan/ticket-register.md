@@ -95,7 +95,7 @@
 | 73 | E8-04 | Lack of trading is never a ground to exclude a friend's entry | Epic E8 — Admin | done | auto |
 | 74 | E8-05 | The anonymous entry list beside the draw proof | Epic E8 — Admin | done | auto |
 | 75 | E4-14 | Ask for the country when a member enters Giveaway 1 | Epic E4 — Content and flows | done | auto |
-| 76 | E10-09 | Close the answered placeholders | Epic E10 — Hardening and go-live | todo | auto |
+| 76 | E10-09 | Close the answered placeholders | Epic E10 — Hardening and go-live | done | auto |
 | 77 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
 | 78 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
 | 79 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
