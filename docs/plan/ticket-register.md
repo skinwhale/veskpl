@@ -97,7 +97,7 @@
 | 75 | E4-14 | Ask for the country when a member enters Giveaway 1 | Epic E4 — Content and flows | done | auto |
 | 76 | E10-09 | Close the answered placeholders | Epic E10 — Hardening and go-live | done | auto |
 | 77 | E10-01 | Accessibility audit | Epic E10 — Hardening and go-live | todo | auto |
-| 78 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | todo | auto |
+| 78 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | done | auto |
 | 79 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | todo | auto |
 | 80 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | done | auto |
 | 81 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
