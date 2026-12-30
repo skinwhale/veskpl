@@ -100,7 +100,7 @@
 | 78 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | done | auto |
 | 79 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | done | auto |
 | 80 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | done | auto |
-| 81 | E2-10 | The last Valstara leftovers outside comments, before the legacy-brand scan | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 81 | E2-10 | The last Valstara leftovers outside comments, before the legacy-brand scan | Epic E2 — Remove what Velskins does not use | done | auto |
 | 82 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
 | 83 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
 | 84 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |
