@@ -16,8 +16,9 @@ import { renderEmailDocument, senderAddress } from './template-layout.ts';
 
 export const launchAnnouncementTemplate = 'launch_announcement';
 
-// FOUNDER-INPUT P-023: a queued launch announcement may be sent for 7 days;
-// after that dispatch fails it as send_window_expired (docs/open-questions.md §6).
+// A queued launch announcement may be sent for 7 days; after that dispatch
+// fails it as send_window_expired, and it stays dropped (founder decision
+// 2026-12-29, P-023).
 export const launchAnnouncementExpiryMilliseconds = 7 * 24 * 60 * 60 * 1_000;
 
 /** Why the send command refuses to queue anything. */

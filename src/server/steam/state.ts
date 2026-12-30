@@ -42,10 +42,10 @@ const referralSchema = z.strictObject({
   method: z.enum(['link', 'code']),
 });
 
-// FOUNDER-INPUT P-027: a limited visitor's "continue" carries the SteamID64
-// of the session that saw the limited-account step. It counts only when the
-// returning SteamID64 is the same (E4-03 decision 6). A state without one has
-// no `ack` key.
+// A limited visitor's "continue" carries the SteamID64 of the session that
+// saw the limited-account step. It counts only when the returning SteamID64
+// is the same (E4-03 decision 6; option C, founder decision 2026-12-29,
+// P-027). A state without one has no `ack` key.
 const ackSchema = z.string().regex(/^[0-9]{17}$/u);
 
 const stateSchema = z.strictObject({
@@ -64,7 +64,8 @@ function deriveKey(secret: string, label: string): Buffer {
   return Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), label, 32));
 }
 
-// FOUNDER-INPUT P-013: keep the verified referral capture hidden from Steam.
+// Keep the verified referral capture hidden from Steam (founder decision
+// 2026-12-29, P-013).
 function createStateEncryption(key: Buffer) {
   const ivBytes = 12;
   const tagBytes = 16;

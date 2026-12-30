@@ -21,13 +21,12 @@ export interface GiveawayEntryLimits {
 }
 
 /**
- * FOUNDER-INPUT P-034: the one place that counts a member's entry rows
- * towards `referralMax` and `cap`, for accrual and `missingEntitlements`
- * alike (E4-07 item 9). Every `giveaway_entry` row counts, voided or not, so
- * a void (a referral void or an erasure) frees no place and an un-void can
- * never take a member over either limit. Whether a friend's entry cancelled
- * as fake should free its place is the founder's to decide (PL-OQ-06 (g));
- * counting only rows whose `voided_at` is null here would make it so.
+ * The one place that counts a member's entry rows towards `referralMax` and
+ * `cap`, for accrual and `missingEntitlements` alike (E4-07 item 9). Every
+ * `giveaway_entry` row counts, voided or not, so a void (a referral void or an
+ * erasure) frees no place and an un-void can never take a member over either
+ * limit: a friend's entry cancelled as fake frees no place (founder decision
+ * 2026-12-29, P-034, PL-OQ-06 (g)).
  */
 function entryLimitCounts(subscriber: string): string {
   return `(SELECT count(*)::int AS entry_rows,

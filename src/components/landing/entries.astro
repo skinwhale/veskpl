@@ -25,13 +25,14 @@ import { getCampaignSettings } from '../../server/settings/index.ts';
   worked out here. The states:
   - `giveaway.open` off: "Entries open when the rules are published." and no
     checklist;
-  - a published draw (FOUNDER-INPUT P-054): one nameless line and the link to
-    /giveaway/draw, no checklist; no name, SteamID, avatar or award state;
+  - a published draw (founder decision 2026-12-29, P-054): one nameless line
+    and the link to /giveaway/draw, no checklist; no name, SteamID, avatar or
+    award state;
   - open or closed: the rows with their entry values. Only a verified member
     sees ticks and the count; signed out, the sign-in line; signed in but not
-    verified, the confirm line (FOUNDER-INPUT P-055); a session with no
-    member, neither (founder decision 5). Past the freeze, the closed line
-    (FOUNDER-INPUT P-055) and no actionable row.
+    verified, the confirm line (P-055); a session with no member, neither
+    (founder decision 5). Past the freeze, the closed line (P-055) and no
+    actionable row. Both lines were approved by the founder on 2026-12-29.
   - a limited account (PL-OQ-12): "Not eligible for giveaways", every row
     greyed out and not clickable, and a link when the re-check form is available.
   The X row shows only with `giveaway.social_entries` on; for an eligible

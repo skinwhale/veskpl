@@ -39,10 +39,10 @@ Snapshot SHA-256: `525c0e4a5683f365ccf731bd2184e7b9d3828ec88f505df78703a334490cf
 
 ## The site's own lines (E6-02)
 
-Strict Zod objects in `src/server/export/site-lines.ts`. An optional field is left out, never `null`, while the site holds no value. Timestamps are ISO 8601 in UTC to the microsecond (`2026-11-01T10:00:00.000000Z`); IDs are the site's UUIDs. Which members and referrals each line holds is a registered stand-in until the founder decides it (`../open-questions.md` §6, P-041, P-044); the fields of the member and partner-status lines are the founder's answers of 2026-12-29 (E6-04).
+Strict Zod objects in `src/server/export/site-lines.ts`. An optional field is left out, never `null`, while the site holds no value. Timestamps are ISO 8601 in UTC to the microsecond (`2026-11-01T10:00:00.000000Z`); IDs are the site's UUIDs. Which members and referrals each line holds is the founder's decision of 2026-12-29 (P-041, P-044); the fields of the member and partner-status lines are the founder's answers of 2026-12-29 (E6-04).
 
 ```ts
-// members.jsonl (FOUNDER-INPUT P-041; fields: founder, 2026-12-29)
+// members.jsonl (P-041 and fields: founder, 2026-12-29)
 PrelaunchMemberLine = z.object({
   memberId: z.guid(),                       // subscriber.id
   steamId64: SteamId64Schema,
@@ -74,7 +74,7 @@ PrelaunchPartnerStatusLine = z.object({
   contactValue: z.string().min(1).max(100).optional(),  // exactly for discord, whatsapp, telegram
 }).strict();
 
-// referrals.jsonl (FOUNDER-INPUT P-044)
+// referrals.jsonl (P-044: founder, 2026-12-29)
 PrelaunchReferralLine = z.object({
   referredSteamId64: SteamId64Schema,
   referrerId: z.guid().optional(),          // the referrer's subscriber.id, unless erased
@@ -121,13 +121,13 @@ PrelaunchReferralLine = z.object({
 |---|---|---|
 | `externalPartnerId` | `partner.id` (UUID); for `user`, the member's `subscriber.id` | Decided (E6-02 item 2) |
 | `kind` | partner kind; `user` for a member referrer | Decided by ADR-006; `user` rows per PL-OQ-09 (d) |
-| `displayName` | partner's own name, else its linked member's Steam name; for `user`, the Steam profile name; at most 64 UTF-16 code units | OQ-19, answered 2026-12-27; stand-in P-039 |
+| `displayName` | partner's own name, else its linked member's Steam name; for `user`, the Steam profile name; at most 64 UTF-16 code units | OQ-19, answered 2026-12-27; founder decision 2026-12-29, P-039 |
 | `steamId64` | partner's linked SteamID64; for `user`, the member's, unless the member is an exported partner's linked member | PL-OQ-09 (f), E6-02 item 3 |
 | `referralCode` | the partner's registered code, or the member's own code (ADR-005 format) | Decided |
 | `approvedAt` | partner approval time (its `partner.approved` audit record); for `user`, the member's `verified_at` | Decided (E6-02 item 2) |
 | `referredSteamId64` | the referred member's SteamID64 | Decided (TD §15) |
-| `attributedAt` | the edge's `created_at`: first Steam sign-in with the code | Stand-in P-038 (PL-OQ-09 b) |
-| Which rows | credited referrals of verified friends; `active` and `paused` partners; still-verified member referrers | Stand-ins P-038, P-040 (PL-OQ-09 a, c, e) |
+| `attributedAt` | the edge's `created_at`: first Steam sign-in with the code | Founder decision 2026-12-29, P-038 (PL-OQ-09 b) |
+| Which rows | credited referrals of verified friends; `active` and `paused` partners; still-verified member referrers | Founder decision 2026-12-29, P-038, P-040 (PL-OQ-09 a, c, e) |
 
 The gap analysis against the copied Valstara export is in [`../change-inventory.md`](../change-inventory.md) §4.
 

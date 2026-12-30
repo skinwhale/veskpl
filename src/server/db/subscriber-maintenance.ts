@@ -64,7 +64,7 @@ export function createSubscriberMaintenanceRepository(
             email_normalised = CASE WHEN steam_id64 IS NULL THEN email_normalised END,
             email_domain = CASE WHEN steam_id64 IS NULL THEN email_domain END,
             email_submitted_at = NULL,
-            -- FOUNDER-INPUT P-016: pending marketing consent clears when a Steam member's link lapses.
+            -- Pending marketing consent clears when a Steam member's link lapses (founder decision 2026-12-29, P-016).
             marketing_opt_in_pending = CASE WHEN steam_id64 IS NULL THEN marketing_opt_in_pending ELSE false END,
             marketing_opt_in_pending_version = CASE WHEN steam_id64 IS NULL THEN marketing_opt_in_pending_version END
           WHERE target.id = ANY (ARRAY(

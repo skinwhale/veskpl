@@ -24,7 +24,7 @@ import {
 // submission with no age field and refuses one that sends an age field or the
 // copied giveaway box, before any signup effect; the copied 16+ marketing
 // version is no longer accepted. Expiry still clears the address and the
-// pending marketing consent (FOUNDER-INPUT P-016).
+// pending marketing consent (founder decision 2026-12-29, P-016).
 
 const signupTime = new Date('2026-10-05T09:00:00.000Z');
 

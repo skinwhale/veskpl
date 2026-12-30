@@ -704,7 +704,8 @@ export function createPartnerReviewService(
         {
           kind: kind.data,
           before: async (connection, row) => {
-            // FOUNDER-INPUT P-031: approval requires a new-form application.
+            // Approval requires a new-form application (founder decision
+            // 2026-12-29, P-031).
             if (row.legacy_application)
               throw new PartnerReviewInputError('legacyApplication');
             const chosen = await requireAvailableCode(

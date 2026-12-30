@@ -64,7 +64,7 @@ export const landingCopy = {
       `At ${price}, you keep ${diff} more on Velskins than on ${name}.`,
     behind: (price: string, diff: string, name: string) =>
       `At ${price}, ${name} pays out ${diff} more.`,
-    // FOUNDER-INPUT P-025: approve or reword the equal-payout line.
+    // The equal-payout line, approved by the founder on 2026-12-29 (P-025).
     tie: (price: string, name: string) =>
       `At ${price}, you keep the same on Velskins as on ${name}.`,
     bestCase: 'Best-case figures for each marketplace.',
@@ -92,9 +92,11 @@ export const landingCopy = {
   // decision 2026-12-27 item 2).
   joining: {
     heading: 'How joining works', // design spec §4.4
-    // FOUNDER-INPUT P-028: source BG §9.2; shown while `giveaway.open` is on.
+    // Source BG §9.2, approved by the founder on 2026-12-29 (P-028); shown
+    // while `giveaway.open` is on.
     subline: 'Join the waitlist for launch updates and the community draw.',
-    // FOUNDER-INPUT P-028: source BG §9.2; shown while `giveaway.open` is off.
+    // Source BG §9.2, approved by the founder on 2026-12-29 (P-028); shown
+    // while `giveaway.open` is off.
     sublineWithoutGiveaway: 'Join the waitlist for launch updates.',
     steps: {
       // design spec §4.4 (BP §8.4, TD §17)
@@ -104,7 +106,8 @@ export const landingCopy = {
       },
       email: {
         title: 'Verify your e-mail', // design spec §4.4 (BP §8.4)
-        // FOUNDER-INPUT P-028: source PL-OQ-12, joining flow.
+        // Source PL-OQ-12, joining flow; approved by the founder on 2026-12-29
+        // (P-028).
         line: 'After you sign in, enter your e-mail address and confirm it from the e-mail we send.',
       },
       // design spec §4.4 (BP §8.4); the parts are its own words.

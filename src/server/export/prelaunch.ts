@@ -60,7 +60,7 @@ function present<Key extends string, Value>(
 function partnerLine(row: ExportPartnerRow): unknown {
   const displayName = exportDisplayName(row.own_name, row.steam_name);
   if (displayName === null) {
-    // The query selects only rows with a name (FOUNDER-INPUT P-039).
+    // The query selects only rows with a name (P-039).
     throw new Error('An exported partner row has no display name.');
   }
   return {

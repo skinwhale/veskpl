@@ -38,8 +38,7 @@ The built HTML scan checks the HTML source, decoded text and decoded customer-fa
 | war god's weapon · vel = well | Omit the name story | BG §4.4 |
 | valstara | Velskins | BG §2.4 and §2.5 |
 
-<!-- FOUNDER-INPUT P-005: scripts/forbidden-copy.json#entries -->
-E10-03 checks the context-dependent BG §4.4 entries during the claims audit. These cover undated or unsourced “cheapest” or “highest seller net”, the 97.71% figure pending Payop confirmation, “0% FX markup” as a general claim, cultural references beyond the explicit phrases, and “for life” for regular referrals. The pre-launch rules on early access, tiers, milestones, coupons, discounts and ambassadors also apply to copy.
+E10-03 checks the context-dependent BG §4.4 entries during the claims audit; `scripts/forbidden-copy.json` does not list them, and CI does not block them (founder decision 2026-12-29, P-005). These cover undated or unsourced “cheapest” or “highest seller net”, the 97.71% figure pending Payop confirmation, “0% FX markup” as a general claim, cultural references beyond the explicit phrases, and “for life” for regular referrals. The pre-launch rules on early access, tiers, milestones, coupons, discounts and ambassadors also apply to copy.
 
 ## 5. Campaign wording
 

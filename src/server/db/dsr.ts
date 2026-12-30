@@ -138,7 +138,8 @@ export function createDsrRepository(db: DatabaseConnection) {
         text: 'DELETE FROM brevo_contact_sync WHERE subscriber_id=$1',
         values: [id],
       });
-      // FOUNDER-INPUT P-014: only an address this subject confirmed is owned.
+      // Only an address this subject confirmed is owned (founder decision
+      // 2026-12-29, P-014).
       const address =
         subject?.verified_at == null ? null : subject.email_normalised;
       await purgePartnerIntake(address);
@@ -190,7 +191,8 @@ export function createDsrRepository(db: DatabaseConnection) {
     },
     async erase(subject: ErasureSubject, now: Date, actor: string) {
       const id = subject.id;
-      // FOUNDER-INPUT P-014: a pending address cannot affect another subject.
+      // A pending address cannot affect another subject (founder decision
+      // 2026-12-29, P-014).
       const address =
         subject.verified_at === null ? null : subject.email_normalised;
       await purgePartnerIntake(address);

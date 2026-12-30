@@ -1,18 +1,18 @@
 /**
  * The Giveaway 1 entry for sharing on X (E4-08, PL-OQ-05): the action on
- * `/me`, its dialog and the result states. The founder supplies the final
- * wording (PL-OQ-05); until then these are short, plain drafts with no claim,
- * prize detail, handle or link of their own.
+ * `/me`, its dialog and the result states. The founder approved this wording
+ * on 2026-12-29 (P-035, PL-OQ-05): short and plain, with no claim, prize
+ * detail, handle or link of its own.
  */
 export const giveawaySocialCopy = {
-  // FOUNDER-INPUT P-035: the /me section and its action.
+  // The /me section and its action.
   section: {
     heading: 'More giveaway entries',
     body: 'Each action below adds one entry to the giveaway, once.',
     complete: 'Complete',
     close: 'Close',
   },
-  // FOUNDER-INPUT P-035: the X dialog.
+  // The X dialog.
   x: {
     action: 'Share your referral link on X',
     title: 'Share your referral link on X',
@@ -21,7 +21,7 @@ export const giveawaySocialCopy = {
     fieldLabel: 'Link to your X post',
     submit: 'Complete',
   },
-  // FOUNDER-INPUT P-035: the result of each submission, shown on /me.
+  // The result of each submission, shown on /me.
   results: {
     xGranted: 'Your entry for sharing on X is added.',
     notEligible: 'This account cannot get giveaway entries right now.',
@@ -86,11 +86,14 @@ export const giveaway1Copy = {
     recheck: 'Check your Steam account again',
     // design spec §4.7: `giveaway.open` off
     notOpen: 'Entries open when the rules are published.',
-    // FOUNDER-INPUT P-055: a signed-in member whose e-mail is not confirmed.
+    // A signed-in member whose e-mail is not confirmed (approved by the
+    // founder on 2026-12-29, P-055).
     confirmEmail: 'Confirm your e-mail address to start collecting entries.',
-    // FOUNDER-INPUT P-055: past the freeze, before a published draw.
+    // Past the freeze, before a published draw (approved by the founder on
+    // 2026-12-29, P-055).
     closed: 'Entries are closed. The draw is pending.',
-    // FOUNDER-INPUT P-054: once a draw is published; no winner is named.
+    // Once a draw is published; no winner is named on the site (founder
+    // decision 2026-12-29, P-054).
     drawn: 'The draw has taken place.',
     drawProof: 'See the draw proof',
     // FOUNDER-INPUT P-056: the design spec §4.7 footer line (PL-OQ-13: no

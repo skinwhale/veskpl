@@ -121,8 +121,8 @@ export const PrelaunchPartnerStatusLine = z
     },
   );
 
-// FOUNDER-INPUT P-044: the referral line carries both timestamps and the void
-// marker, without the admin's void reason or who voided it.
+// The referral line carries both timestamps and the void marker, without the
+// admin's void reason or who voided it (founder decision 2026-12-29, P-044).
 export const PrelaunchReferralLine = z
   .object({
     referredSteamId64: SteamId64Schema,
