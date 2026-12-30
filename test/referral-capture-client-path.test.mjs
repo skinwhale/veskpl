@@ -106,7 +106,7 @@ test('all browser-delivered source and assets have no referral or UTM attributio
 });
 
 test('the repository scan rejects a ref reader mutated into a page client script', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-e402-client-path-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-e402-client-path-'));
 
   try {
     await mkdir(join(root, 'src/pages'), { recursive: true });

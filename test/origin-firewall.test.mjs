@@ -148,7 +148,7 @@ test('the firewall refuses to run without Docker or without ranges', async () =>
   const directory = await mkdtemp(join(tmpdir(), 'origin-firewall-empty-'));
   try {
     const empty = join(directory, 'Caddyfile');
-    await writeFile(empty, 'https://valstara.test {\n}\n');
+    await writeFile(empty, 'https://velskins.test {\n}\n');
     const noRanges = await run({ ORIGIN_FIREWALL_CADDYFILE: empty });
     assert.notEqual(noRanges.failure, undefined);
     assert.match(noRanges.stderr, /no Cloudflare ranges found/u);

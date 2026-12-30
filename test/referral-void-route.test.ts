@@ -35,7 +35,7 @@ const result: ReferralVoidResult = {
 
 function context(body: string, actor: string | null = 'admin.operator') {
   const request = new Request(
-    'https://valstara.test/api/admin/referrals/void',
+    'https://velskins.test/api/admin/referrals/void',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -55,7 +55,7 @@ function strings(value: unknown): string[] {
   return [];
 }
 
-test('E11.5-08 the shared presentation keys every field without changing a value', () => {
+test('the shared presentation keys every field without changing a value', () => {
   const view = presentReferralStatus(
     computeReferralStatus(25, 'KEYS23456789', {
       giveawayEntries: 5,
@@ -76,7 +76,7 @@ test('E11.5-08 the shared presentation keys every field without changing a value
   );
 });
 
-test('E11.5-08 leave and marketing copy carries no never-build pattern', () => {
+test('leave and marketing copy carries no never-build pattern', () => {
   const surfaces = [
     ...strings(memberStatusCopy.leave),
     ...strings(memberStatusCopy.left),
@@ -102,7 +102,7 @@ test('E11.5-08 leave and marketing copy carries no never-build pattern', () => {
   );
 });
 
-test('E11.5-08 the never-build scan catches a planted retention plea and urgency', () => {
+test('the never-build scan catches a planted retention plea and urgency', () => {
   assert.deepEqual(
     neverBuildMatches([
       'Are you sure? You will miss out on launch access.',
@@ -116,7 +116,7 @@ test('E11.5-08 the never-build scan catches a planted retention plea and urgency
   );
 });
 
-test('E11.5-08 member and leaderboard copy stays within the E11.5 copy budget', () => {
+test('member and leaderboard copy stays within the copy budget', () => {
   const headings = [
     memberStatusCopy.authenticated.heading,
     memberStatusCopy.referral.heading,
@@ -167,7 +167,7 @@ test('E11.5-08 member and leaderboard copy stays within the E11.5 copy budget', 
   assert.equal(leaderboardPanelCopy.counts.lines.length, 2);
 });
 
-test('E11.5-08 leaderboard figures compose back to the copy-layer wording', () => {
+test('leaderboard figures compose back to the copy-layer wording', () => {
   // E5-09 named rewrite (founder-authorised 2026-12-28): the figures stand
   // alone under the design spec §4.9 column headers, and the snapshot time
   // composes back into the "Updated {time}" line.

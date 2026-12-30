@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 const rulesDirectory = 'src/content/giveaway-rules';
 
-// Founder decision 2026-12-28 (E4-09 item 10): the four Valstara revisions may
-// be deleted, and only deleted. Every other revision stays append-only.
+// Founder decision 2026-12-28 (E4-09 item 10): the four earlier rules revisions
+// may be deleted, and only deleted. Every other revision stays append-only.
 const deletableRevisions = new Set([
   `${rulesDirectory}/VAL-GW-LAUNCH-20260925-r1.md`,
   `${rulesDirectory}/VAL-GW-LAUNCH-20261001-r1.md`,

@@ -7,9 +7,10 @@
 // founder note each skipping their period with one P2, and the rendered
 // message: the closed period's counts, no unverified or voided person
 // counted, and no referred person named; and (E7-05) the digest and the
-// announcement in Velskins voice for every partner kind, no Valstara string.
+// announcement in Velskins voice for every partner kind, no retired brand name.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +74,17 @@ import {
   senderName,
   transactionalDomain,
 } from './helpers/sending-domains.ts';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(
+  ({ replacement }: { replacement: string }) => replacement === 'Velskins',
+).term;
 
 const actor = 'founder:test';
 const secret = emailTokenSecret();
@@ -1160,10 +1172,10 @@ test('the rendered digest reports the closed period from confirmed people only a
   }
 });
 
-test('the digest and the announcement render in Velskins voice for every partner kind, with no Valstara string', async () => {
+test('the digest and the announcement render in Velskins voice for every partner kind, with no retired brand name', async () => {
   // E7-05: one active, opted-in partner of each kind receives the digest;
   // each message, and an announcement rendered for the same audience, names
-  // Velskins and carries no Valstara string anywhere.
+  // Velskins and carries no retired brand name anywhere.
   const own = await createPartnerFixture('partner-digest-kinds');
   try {
     const time = testClock('2028-05-01T09:00:00.000Z');
@@ -1239,7 +1251,7 @@ test('the digest and the announcement render in Velskins voice for every partner
       assert.equal(message.subject, copy.subject('April 2028'));
       assert.doesNotMatch(
         `${message.from}${message.subject}${message.text}${message.html ?? ''}`,
-        /valstara/iu,
+        new RegExp(legacyName, 'iu'),
       );
     }
 
@@ -1267,7 +1279,7 @@ test('the digest and the announcement render in Velskins voice for every partner
     assert.ok(
       all.includes('An announcement from the Velskins partner programme.'),
     );
-    assert.doesNotMatch(all, /valstara/iu);
+    assert.doesNotMatch(all, new RegExp(legacyName, 'iu'));
   } finally {
     await own.dispose();
   }

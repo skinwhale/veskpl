@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -26,6 +27,15 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
 
 const execFileAsync = promisify(execFile);
 // No fixed ports: the app server gets a reserved port below the kernel's
@@ -325,7 +335,7 @@ test('the built route contains the third island and no fourth', async () => {
     ...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gu),
   ].map(([, attributes, content]) => ({ attributes, content }));
   const theme = scripts.filter((script) =>
-    script.content.includes('valstara-theme'),
+    script.content.includes(`${legacyName}-theme`),
   );
   const leaderboard = scripts.filter((script) =>
     script.content.includes('velskins-leaderboard'),

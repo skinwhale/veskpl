@@ -13,7 +13,7 @@ import type { EmailProvider } from '../src/server/email/service.ts';
 import { broadcastDomain } from './helpers/sending-domains.ts';
 
 const marker = 'b8ac7bb9-67b8-4b59-92dc-8d9220628d60';
-const link = 'https://valstara.com/';
+const link = 'https://velskins.test/';
 
 function delivered(html: string, plain?: string): Buffer {
   const parts =
@@ -97,8 +97,8 @@ test('Brevo seed sender supplies both bodies and a first-party probe link', asyn
     message: { text: string; html: string; to: string };
   };
   assert.equal(input.message.to, addresses.gmail);
-  assert.match(input.message.text, /https:\/\/valstara.com\//u);
-  assert.match(input.message.html, /href="https:\/\/valstara.com\/"/u);
+  assert.match(input.message.text, /https:\/\/velskins.test\//u);
+  assert.match(input.message.html, /href="https:\/\/velskins.test\/"/u);
   assert.doesNotMatch(input.message.html, /<img\b/iu);
 });
 

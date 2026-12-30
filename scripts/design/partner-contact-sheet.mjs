@@ -252,7 +252,6 @@ async function main() {
       }))
       .filter((item) => item.layoutIssues.length > 0);
     const summary = {
-      ticket: 'E11.7-15',
       wallTimeSeconds: Math.round(secondsSince(started)),
       widths: designWidths,
       themes: designThemes,

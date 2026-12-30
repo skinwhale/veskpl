@@ -112,7 +112,7 @@ async function harness() {
         FAKE_NOW: String(now),
         OOM_WATCH_STATE_DIR: state,
         P1_ALERT_WEBHOOK_TOKEN: 'test-alert-token',
-        P1_ALERT_WEBHOOK_URL: 'https://alerts.example.test/valstara',
+        P1_ALERT_WEBHOOK_URL: 'https://alerts.example.test/hook',
         ...environment,
       },
     }).catch((error) => {
@@ -318,7 +318,7 @@ test('the webhook address and token reach curl on stdin, never as arguments', as
     const result = await watch.run(start + 60);
     assert.equal(result.failure, undefined);
     const config = await readFile(watch.configLog, 'utf8');
-    assert.match(config, /url = "https:\/\/alerts\.example\.test\/valstara"/u);
+    assert.match(config, /url = "https:\/\/alerts\.example\.test\/hook"/u);
     assert.match(config, /Authorization: Bearer test-alert-token/u);
     for (const call of result.calls) {
       assert.doesNotMatch(call, /test-alert-token|alerts\.example\.test/u);

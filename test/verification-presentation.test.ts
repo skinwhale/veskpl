@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { verificationCopy } from '../src/copy/verification.ts';
 
-test('verification marketing copy stays within the E11.5 scan budget', () => {
+test('verification marketing copy stays within the scan budget', () => {
   const words = (value: string) => value.trim().split(/\s+/u).length;
   for (const heading of [
     verificationCopy.confirm.body,

@@ -210,7 +210,7 @@ test('npm run check validates the convention file, and fails on a broken one', a
     packageJson.scripts.check ?? '',
     /tsx scripts\/ci\/utm-convention-check\.ts && /u,
   );
-  const root = await mkdtemp(join(tmpdir(), 'valstara-utm-convention-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-utm-convention-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'config'));
   const tsx = resolve('node_modules/.bin/tsx');
@@ -764,7 +764,7 @@ test('the unlisted-value red path: no planted value, email address or person eve
   const response = await handler({
     actor: 'founder:test',
     url: new URL(
-      'https://valstara.com/api/admin/reports/sources?from=2027-03-01&to=2027-03-31',
+      'https://velskins.test/api/admin/reports/sources?from=2027-03-01&to=2027-03-31',
     ),
   });
   const body = await response.text();
@@ -1064,7 +1064,7 @@ test('the report is batch-capped: a range with more rows than one report prints 
   const long = await handle({
     actor: 'founder:test',
     url: new URL(
-      'https://valstara.com/api/admin/reports/sources?from=2027-08-01&to=2027-08-02',
+      'https://velskins.test/api/admin/reports/sources?from=2027-08-01&to=2027-08-02',
     ),
   });
   assert.equal(long.status, 400);
@@ -1073,7 +1073,7 @@ test('the report is batch-capped: a range with more rows than one report prints 
   const retried = await handle({
     actor: 'founder:test',
     url: new URL(
-      'https://valstara.com/api/admin/reports/sources?from=2027-08-02&to=2027-08-02',
+      'https://velskins.test/api/admin/reports/sources?from=2027-08-02&to=2027-08-02',
     ),
   });
   assert.equal(retried.status, 200);
@@ -1104,7 +1104,7 @@ test('the route returns labels and counts only, refuses any other query, and nev
   const handler = (report: () => Promise<SourceReport>) =>
     createSourceReportHandler({ report });
   const url = (query: string) =>
-    new URL(`https://valstara.com/api/admin/reports/sources${query}`);
+    new URL(`https://velskins.test/api/admin/reports/sources${query}`);
   const ok = await handler(okReport)({
     actor: adminActor,
     url: url('?to=2027-03-31&from=2027-03-01'),

@@ -74,7 +74,7 @@ before(async () => {
     await memberDatabase.close();
   }
   appOptions = {
-    label: 'E11.8-06 rendered',
+    label: 'waitlist age rendered',
     cwd: projectRoot,
     env: (port) => ({
       ADMIN_CREDENTIAL: 'age13-rendered-admin-credential-32-chars',
@@ -235,7 +235,7 @@ test('the partner application explains contact and review before the giveaway en
   await setFlags({ 'giveaway.visible': true, 'giveaway.open': true });
   const beforeEntries = await startAppServer({
     ...appOptions,
-    label: 'E11.8-06 before entries open',
+    label: 'waitlist age before entries open',
     nodeArguments: ['--import', clock],
     env: (port) => ({
       ...appOptions.env(port),

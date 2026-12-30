@@ -10,7 +10,7 @@ import { buildEnvironment, ensureAppBuild } from '../scripts/ci/app-build.mjs';
 // A stand-in project whose build copies src/page.txt into dist/ and counts
 // how many times it ran, so each reuse or rebuild is observable.
 async function fixtureProject() {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-app-build-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-app-build-'));
   await mkdir(join(root, 'src'));
   await writeFile(
     join(root, 'build.mjs'),
@@ -42,7 +42,7 @@ async function buildCount(root) {
 test('only NODE_ENV, COVERAGE_SOURCE_MAPS and PUBLIC_ variables key the build', () => {
   assert.deepEqual(
     buildEnvironment({
-      PUBLIC_SITE: 'https://valstara.com',
+      PUBLIC_SITE: 'https://velskins.test',
       EMAIL_TOKEN_SECRET: 'secret',
       NODE_ENV: 'test',
       COVERAGE_SOURCE_MAPS: '1',
@@ -51,7 +51,7 @@ test('only NODE_ENV, COVERAGE_SOURCE_MAPS and PUBLIC_ variables key the build', 
     [
       ['COVERAGE_SOURCE_MAPS', '1'],
       ['NODE_ENV', 'test'],
-      ['PUBLIC_SITE', 'https://valstara.com'],
+      ['PUBLIC_SITE', 'https://velskins.test'],
     ],
   );
 });

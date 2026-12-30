@@ -991,7 +991,7 @@ test('reconciliation caps each run and excludes post-close and disqualified peop
   }
 });
 
-test('E11.8-05: verification earns entries up to the new close and nothing from it', async () => {
+test('verification earns entries up to the new close and nothing from it', async () => {
   const f = await fixture();
   try {
     // Opening the flag drains the ledger, so the referrer holds a base entry.

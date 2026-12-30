@@ -41,12 +41,12 @@ test('the release header is added to mutable and immutable responses alike', asy
   assert.equal(page.status, 200);
   assert.equal(await page.text(), 'ok');
 
-  const redirect = Response.redirect('https://valstara.com/', 302);
+  const redirect = Response.redirect('https://velskins.test/', 302);
   assert.throws(() => redirect.headers.set('x-probe', '1'), TypeError);
   const named = withReleaseHeader(redirect, release);
   assert.equal(named.headers.get(releaseHeaderName), release);
   assert.equal(named.status, 302);
-  assert.equal(named.headers.get('location'), 'https://valstara.com/');
+  assert.equal(named.headers.get('location'), 'https://velskins.test/');
 });
 
 test('without a release, responses are returned untouched', () => {

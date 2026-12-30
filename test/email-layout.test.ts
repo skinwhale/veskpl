@@ -21,6 +21,17 @@ import {
 } from '../src/server/email/template-layout.ts';
 import { transactionalDomain } from './helpers/sending-domains.ts';
 
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(
+  ({ replacement }: { replacement: string }) => replacement === 'Velskins',
+).term;
+
 const baseUrl = 'https://site.example.test';
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const previews = await renderEmailPreviews(baseUrl);
@@ -189,7 +200,7 @@ function footerOf(markup: string): string {
   return footer[1];
 }
 
-test('E11.5-11 previews cover every template the dispatcher registers', () => {
+test('previews cover every template the dispatcher registers', () => {
   const dispatch = readFileSync('src/server/email/resend-dispatch.ts', 'utf8');
   assert.match(dispatch, /\.\.\.dsrRenderers\(/u);
   assert.match(dispatch, /\.\.\.partnerApplicationRenderers\(/u);
@@ -203,7 +214,7 @@ test('E11.5-11 previews cover every template the dispatcher registers', () => {
   assert.equal(previews.length, Object.keys(preheaders).length);
 });
 
-test('E11.5-11 every template has no var(, no image and no remote URL beyond its first-party links', () => {
+test('every template has no var(, no image and no remote URL beyond its first-party links', () => {
   for (const { template, message } of previews) {
     const markup = html(message);
     assert.ok(!markup.includes('var('), `${template}: var(`);
@@ -250,7 +261,7 @@ test('E11.5-11 every template has no var(, no image and no remote URL beyond its
   }
 });
 
-test('E11.5-11 every inlined colour and font in every template traces to tokens.css', () => {
+test('every inlined colour and font in every template traces to tokens.css', () => {
   const colours = tokenColours(tokensCss);
   const families = tokenFamilies(tokensCss);
   for (const { template, message } of previews) {
@@ -274,7 +285,7 @@ test('E11.5-11 every inlined colour and font in every template traces to tokens.
   }
 });
 
-test('E11.5-11 changing a token fixture changes the inlined colours, fonts and sizes', () => {
+test('changing a token fixture changes the inlined colours, fonts and sizes', () => {
   const real = tokenColours(tokensCss);
   let next = 0x100000;
   const replacements = new Map<string, string>();
@@ -340,7 +351,7 @@ test('E11.5-11 changing a token fixture changes the inlined colours, fonts and s
   assert.match(changed, /height="48"/u);
 });
 
-test('E11.5-11 the layout resolves var() references and rejects missing or unsafe tokens', () => {
+test('the layout resolves var() references and rejects missing or unsafe tokens', () => {
   const aliased = html(
     renderFixture(
       tokensCss.replace('--space-3: 1.5rem;', '--space-3: var(--space-4);'),
@@ -367,7 +378,7 @@ test('E11.5-11 the layout resolves var() references and rejects missing or unsaf
   );
 });
 
-test('E11.5-11 every template carries its hidden preheader from the copy layer', () => {
+test('every template carries its hidden preheader from the copy layer', () => {
   for (const { template, message } of previews) {
     const markup = html(message);
     const preheader = preheaders[template];
@@ -397,7 +408,7 @@ test('E11.5-11 every template carries its hidden preheader from the copy layer',
   assert.equal(new Set(Object.values(preheaders)).size, 17);
 });
 
-test('E11.5-11 the layout is at most 600px wide and its one button is at least 44px tall', () => {
+test('the layout is at most 600px wide and its one button is at least 44px tall', () => {
   const theme = emailThemeFromCss(tokensCss);
   for (const { template, message } of previews) {
     const markup = html(message);
@@ -439,7 +450,7 @@ test('E11.5-11 the layout is at most 600px wide and its one button is at least 4
 // template, not only the button, is a 44px tap target. The button's anchor
 // is padded inline; every other link sits in a cell or line whose class the
 // head's style block pads around its one line of text.
-test('E11.5-12 every link in every template is at least 44px tall', () => {
+test('every link in every template is at least 44px tall', () => {
   const theme = emailThemeFromCss(tokensCss);
   for (const { template, message } of previews) {
     const markup = html(message);
@@ -471,7 +482,7 @@ test('E11.5-12 every link in every template is at least 44px tall', () => {
   }
 });
 
-test('E11.5-11 the footer carries the support address only while contact.email is set, the company line from the settings and the unsubscribe link, and plain text keeps every link', () => {
+test('the footer carries the support address only while contact.email is set, the company line from the settings and the unsubscribe link, and plain text keeps every link', () => {
   const contactEmail = getCampaignSettings().contact.email;
   const { company } = getCampaignSettings();
   // E5-17 (named rewrite): the legal-entity line is there, in both parts,
@@ -563,31 +574,31 @@ test('E11.5-11 the footer carries the support address only while contact.email i
   assert.equal(shipped.text.split('\n\n').at(-2), line);
 });
 
-test('E7-01 the rendered layout and the chrome of every template carry no Valstara string', () => {
-  const valstara = /valstara/iu;
+test('E7-01 the rendered layout and the chrome of every template carry no retired brand name', () => {
+  const legacy = new RegExp(legacyName, 'iu');
   for (const supportEmail of [fixtureSupportEmail, null]) {
     const message = renderFixture(tokensCss, supportEmail, fixtureCompany);
-    assert.doesNotMatch(message.from, valstara);
-    assert.doesNotMatch(html(message), valstara);
-    assert.doesNotMatch(message.text, valstara);
+    assert.doesNotMatch(message.from, legacy);
+    assert.doesNotMatch(html(message), legacy);
+    assert.doesNotMatch(message.text, legacy);
   }
   // Template body copy owned by E7-02, E7-03, E4-07 and E4-09 is not the
   // layout's; the From line, the wordmark and the footer are.
   for (const { template, message } of previews) {
     const markup = html(message);
-    assert.doesNotMatch(message.from, valstara, template);
+    assert.doesNotMatch(message.from, legacy, template);
     assert.ok(markup.includes(`>${emailCopy.wordmark}</td>`), template);
-    assert.doesNotMatch(emailCopy.wordmark, valstara);
-    assert.doesNotMatch(footerOf(markup), valstara, template);
+    assert.doesNotMatch(emailCopy.wordmark, legacy);
+    assert.doesNotMatch(footerOf(markup), legacy, template);
     assert.doesNotMatch(
       message.text.split('\n\n').at(-1) ?? '',
-      valstara,
+      legacy,
       template,
     );
   }
 });
 
-test('E11.5-11 the layout reads the one token palette and declares itself dark only', () => {
+test('the layout reads the one token palette and declares itself dark only', () => {
   const theme = emailThemeFromCss(tokensCss);
   assert.equal('light' in theme, false);
   assert.equal('dark' in theme, false);
@@ -632,7 +643,7 @@ test('E11.5-11 the layout reads the one token palette and declares itself dark o
   }
 });
 
-test('E11.5-11 the layout escapes copy and keeps paragraphs, facts and links in reading order', () => {
+test('the layout escapes copy and keeps paragraphs, facts and links in reading order', () => {
   const message = renderFixture(tokensCss, fixtureSupportEmail, fixtureCompany);
   const markup = html(message);
   assert.ok(

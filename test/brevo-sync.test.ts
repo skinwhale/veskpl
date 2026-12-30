@@ -347,7 +347,7 @@ test('email.broadcast pauses Brevo sends while Resend transactional sends contin
     const service = createEmailService(f.app, {
       clock: () => now,
       tokenSecret: secret,
-      baseUrl: 'https://valstara.com',
+      baseUrl: 'https://velskins.test',
       providers: new Map([
         ['resend', resend],
         ['brevo', brevo],

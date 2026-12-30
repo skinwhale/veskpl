@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   cp,
   mkdtemp,
@@ -17,6 +18,15 @@ import { landingFaq } from '../src/server/referral/landing-presentation.ts';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { faqPageIssues } from './helpers/faq-page-data.mjs';
 import { renderLanding } from './helpers/landing-render.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
 
 // E5-12 (founder decisions 1 and 2, 2026-12-26): the served landing page
 // renders the seven questions of design spec §4.12, in its order, every one
@@ -147,7 +157,7 @@ for (const { referral, giveaway } of combinations) {
     // contact.email is null in this root: no support line.
     assert.doesNotMatch(section, /mailto:/u);
     assert.ok(!decode(section).includes(landingCopy.faq.line));
-    assert.doesNotMatch(section, /valstara/iu);
+    assert.doesNotMatch(section, new RegExp(legacyName, 'iu'));
     assert.doesNotMatch(section, /data-reveal/u);
   });
 }

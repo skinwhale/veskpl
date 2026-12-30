@@ -305,7 +305,7 @@ test('any cookie, Set-Cookie or site storage access is a finding', () => {
         storage: [
           {
             method: 'getItem',
-            key: 'valstara-theme',
+            key: 'site-theme',
             origin: 'https://velskins.test',
           },
           {
@@ -320,7 +320,7 @@ test('any cookie, Set-Cookie or site storage access is a finding', () => {
     [
       'Set-Cookie __cf_bm',
       'cookie cf_clearance on .velskins.test',
-      'storage getItem valstara-theme on https://velskins.test',
+      'storage getItem site-theme on https://velskins.test',
       'storage setItem visitor on https://velskins.test',
     ],
   );
@@ -386,7 +386,7 @@ test("Turnstile's challenge path passes on a form page when it leaves nothing bu
           {
             origin: 'https://velskins.test',
             area: 'local',
-            key: 'valstara-theme',
+            key: 'site-theme',
           },
           {
             origin: 'https://challenges.cloudflare.com',
@@ -398,7 +398,7 @@ test("Turnstile's challenge path passes on a form page when it leaves nothing bu
       policy,
     ),
     [
-      'left stored local valstara-theme on https://velskins.test',
+      'left stored local site-theme on https://velskins.test',
       'left stored local 0.3756 on https://challenges.cloudflare.com',
     ],
   );

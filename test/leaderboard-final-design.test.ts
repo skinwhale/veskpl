@@ -10,7 +10,7 @@ import { splitOnFigure } from '../src/islands/leaderboard.ts';
 // snapshotAgeSeconds and snapshotAgeFigure, and the split uses the "Updated"
 // line (design spec §4.9).
 
-test('E11.5-11r a sentence splits around its figure and joins back to the copy layer, unchanged', () => {
+test('a sentence splits around its figure and joins back to the copy layer, unchanged', () => {
   assert.deepEqual(
     splitOnFigure(
       leaderboardCopy.updated('Oct 28, 2026, 06:40 AM UTC'),
@@ -24,7 +24,7 @@ test('E11.5-11r a sentence splits around its figure and joins back to the copy l
   );
 });
 
-test('E11.5-11r a sentence without the figure, or an empty figure, stays whole', () => {
+test('a sentence without the figure, or an empty figure, stays whole', () => {
   assert.deepEqual(splitOnFigure('Updated Oct 28, 2026, 06:40 AM UTC', '9'), [
     'Updated Oct 28, 2026, 06:40 AM UTC',
     '',

@@ -1112,7 +1112,7 @@ test('an infinite animation needs its own labelled pause control; only the exist
       .leaderboard-spinner { display: inline-block; animation: leaderboard-spin 1s linear infinite; }
       </style>
       <button class="button" disabled><span class="button__spinner" aria-hidden="true"></span>Sending</button>
-      <valstara-leaderboard data-state="loading"><p class="leaderboard-loading" aria-hidden="true"><span class="leaderboard-spinner"></span></p></valstara-leaderboard>
+      <x-leaderboard data-state="loading"><p class="leaderboard-loading" aria-hidden="true"><span class="leaderboard-spinner"></span></p></x-leaderboard>
       <span class="button__spinner" aria-hidden="true"></span>`);
     await frames(page);
     assert.deepEqual(await loopIssues(page), [

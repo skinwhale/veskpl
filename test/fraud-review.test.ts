@@ -229,7 +229,7 @@ test('E5-04 dismiss and uphold routes persist the authenticated actor and audit 
       [upheld.flagId, 'upheld'],
     ] as const) {
       const request = new Request(
-        `https://valstara.test/api/admin/fraud/${flagId}`,
+        `https://velskins.test/api/admin/fraud/${flagId}`,
         {
           body: JSON.stringify({ outcome }),
           headers: { 'Content-Type': 'application/json' },
@@ -713,7 +713,7 @@ test('E5-04 fraud queue enforces its hard batch cap and orders by review priorit
     const route = createFraudQueueRoute(
       createFraudReviewService(fixture.applicationDatabase),
     );
-    const request = new Request('https://valstara.test/api/admin/fraud');
+    const request = new Request('https://velskins.test/api/admin/fraud');
     const response = await route(routeContext(request, { actor: adminActor }));
     const body = (await response.json()) as {
       readonly flags: readonly { readonly id: string }[];
@@ -759,7 +759,7 @@ test('E5-04 fraud response is decision-ready and redacts raw IP addresses and to
       createFraudReviewService(fixture.applicationDatabase),
     );
     const request = new Request(
-      'https://valstara.test/api/admin/fraud?limit=1',
+      'https://velskins.test/api/admin/fraud?limit=1',
     );
     const response = await route(routeContext(request, { actor: adminActor }));
     const text = await response.text();

@@ -22,6 +22,11 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url));
 const policyPath = 'scripts/forbidden-copy.json';
 const policy = JSON.parse(await readFile(join(root, policyPath), 'utf8'));
+// The retired brand name, from the term table, so that no test holds it.
+const legacyName = policy.entries.find(
+  ({ replacement }) => replacement === 'Velskins',
+).term;
+const LegacyName = legacyName[0].toUpperCase() + legacyName.slice(1);
 const sourcePaths = execFileSync('git', ['ls-files', '-z'], {
   cwd: root,
   encoding: 'utf8',
@@ -143,7 +148,7 @@ test('the built HTML CLI requires output and rejects forbidden copy in nested HT
     );
 
   await mkdir(join(fixture, 'dist/client/nested'), { recursive: true });
-  await writeFile(join(fixture, 'dist/client/nested/ignore.txt'), 'Valstara');
+  await writeFile(join(fixture, 'dist/client/nested/ignore.txt'), LegacyName);
   const path = 'dist/client/nested/index.html';
   await t.test('a plain forbidden word fails', async () => {
     await writeFile(join(fixture, path), '<p>No JACKPOT</p>');

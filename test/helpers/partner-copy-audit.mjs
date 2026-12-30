@@ -17,7 +17,12 @@ export const forbiddenTerms = Object.freeze(
   policy.entries.map((entry) => entry.term),
 );
 
-const legacyRenderedTerms = new Set(['valstara']); // E5-15 for pages, E7-01 and E7-05 for email
+// The retired brand name, from the term table, so that no file here holds it.
+const legacyName = policy.entries.find(
+  (entry) => entry.replacement === 'Velskins',
+).term;
+
+const legacyRenderedTerms = new Set([legacyName]); // E5-15 for pages, E7-01 and E7-05 for email
 
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 
@@ -68,7 +73,7 @@ export function copyIssues(text) {
 // Words a sentence-case line may capitalise after its first word: names,
 // months, and the product and platform names partner copy uses.
 const properNouns = new Set([
-  'Valstara',
+  legacyName[0].toUpperCase() + legacyName.slice(1),
   'Velskins',
   'I',
   'TikTok',

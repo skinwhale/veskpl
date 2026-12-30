@@ -25,7 +25,7 @@ import {
 } from '../scripts/ci/changed-tests.mjs';
 
 async function tree(files) {
-  const root = await mkdtemp(join(tmpdir(), 'valstara-changed-tests-'));
+  const root = await mkdtemp(join(tmpdir(), 'velskins-changed-tests-'));
   for (const [path, content] of Object.entries(files)) {
     await mkdir(join(root, dirname(path)), { recursive: true });
     await writeFile(join(root, path), content);
@@ -165,7 +165,7 @@ test('changed files include commits, uncommitted edits and untracked files since
       '-c',
       'user.name=Fixture',
       '-c',
-      'user.email=f@valstara.invalid',
+      'user.email=f@example.invalid',
       'commit',
       '--quiet',
       '-m',
@@ -178,7 +178,7 @@ test('changed files include commits, uncommitted edits and untracked files since
       '-c',
       'user.name=Fixture',
       '-c',
-      'user.email=f@valstara.invalid',
+      'user.email=f@example.invalid',
       'commit',
       '--quiet',
       '-m',
@@ -485,7 +485,7 @@ const commit = (root, message) =>
       '-c',
       'user.name=Fixture',
       '-c',
-      'user.email=f@valstara.invalid',
+      'user.email=f@example.invalid',
       'commit',
       '--quiet',
       '-m',

@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
   findInlineProse,
   runSecurityGates,
 } from '../scripts/ci/security-gates.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
+const LegacyName = legacyName[0].toUpperCase() + legacyName.slice(1);
 
 test('the inline-prose scan finds no inline prose on the repository baseline', async () => {
   const issues = await runSecurityGates({ audit: false });
@@ -17,9 +28,9 @@ test('the inline-prose scan finds no inline prose on the repository baseline', a
 });
 
 test('findInlineProse flags literal template text', async () => {
-  const hits = await findInlineProse('<p>Join the Valstara waitlist</p>');
+  const hits = await findInlineProse(`<p>Join the ${LegacyName} waitlist</p>`);
   assert.equal(hits.length, 1);
-  assert.equal(hits[0].text, 'Join the Valstara waitlist');
+  assert.equal(hits[0].text, `Join the ${LegacyName} waitlist`);
   assert.equal(hits[0].line, 1);
 });
 

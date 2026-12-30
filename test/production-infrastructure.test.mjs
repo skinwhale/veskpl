@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { promisify } from 'node:util';
 
 import { waitFor } from '../infra/compose/wait-for.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
 
 const execFileAsync = promisify(execFile);
 const composeUrl = new URL(
@@ -28,11 +38,11 @@ const composeEnvironment = {
   ADMIN_CREDENTIAL: 'production-infra-admin-credential-32-chars',
   ADMIN_TOTP_SECRET: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
   BACKUP_R2_ACCESS_KEY_ID: 'test-r2-access-key',
-  BACKUP_R2_BUCKET: 'valstara-backups-test',
+  BACKUP_R2_BUCKET: 'velskins-backups-test',
   BACKUP_R2_ENDPOINT: 'r2.example.test',
   BACKUP_R2_SECRET_ACCESS_KEY: 'test-r2-secret-key',
-  CADDY_ORIGIN_CERT_PATH: '/run/valstara-test-origin-cert.pem',
-  CADDY_ORIGIN_KEY_PATH: '/run/valstara-test-origin-key.pem',
+  CADDY_ORIGIN_CERT_PATH: '/run/velskins-test-origin-cert.pem',
+  CADDY_ORIGIN_KEY_PATH: '/run/velskins-test-origin-key.pem',
   IP_PREFIX_PEPPER: 'test-prefix-pepper',
   REFERRAL_SIGNING_SECRET: 'test-referral-secret',
   CLOUDFLARE_ZONE_NAME: 'velskins.test',
@@ -40,7 +50,7 @@ const composeEnvironment = {
   EMAIL_BASE_URL: 'https://velskins.test',
   EMAIL_TOKEN_SECRET: 'production-infra-email-token-secret-32-chars',
   P1_ALERT_WEBHOOK_TOKEN: 'test-alert-token',
-  P1_ALERT_WEBHOOK_URL: 'https://alerts.example.test/valstara',
+  P1_ALERT_WEBHOOK_URL: 'https://alerts.example.test/hook',
   PGBACKREST_REPO1_CIPHER_PASS: 'test-backup-passphrase',
   RESEND_API_KEY: 'test-resend-key',
   RESEND_WEBHOOK_SECRET: 'whsec_dGVzdC1yZXNlbmQtd2ViaG9vay1zZWNyZXQ=',
@@ -351,7 +361,7 @@ test('production PostgreSQL archives WAL to the R2 repository with encryption on
       PGBACKREST_REPO1_BUNDLE: 'y',
       PGBACKREST_REPO1_CIPHER_PASS: 'test-backup-passphrase',
       PGBACKREST_REPO1_PATH: '/pgbackrest',
-      PGBACKREST_REPO1_S3_BUCKET: 'valstara-backups-test',
+      PGBACKREST_REPO1_S3_BUCKET: 'velskins-backups-test',
       PGBACKREST_REPO1_S3_ENDPOINT: 'r2.example.test',
       PGBACKREST_REPO1_S3_KEY: 'test-r2-access-key',
       PGBACKREST_REPO1_S3_KEY_SECRET: 'test-r2-secret-key',
@@ -489,7 +499,7 @@ test('the app trusts forwarded client addresses for the host production Caddy se
     `allowedDomains ${JSON.stringify(hostnames)} omits ${siteHost}`,
   );
   assert.deepEqual(
-    hostnames.filter((hostname) => /valstara/iu.test(hostname)),
+    hostnames.filter((hostname) => new RegExp(legacyName, 'iu').test(hostname)),
     [],
   );
 });

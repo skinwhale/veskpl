@@ -113,7 +113,7 @@ after(async () => {
   await app?.stop();
 });
 
-test('E11.5-12: the landing page at 390px with 4x CPU throttling has zero layout shift and LCP within 2.5s', async () => {
+test('the landing page at 390px with 4x CPU throttling has zero layout shift and LCP within 2.5s', async () => {
   const figures = await measureLandingPerformance(
     browser,
     `http://host.docker.internal:${app.port}`,

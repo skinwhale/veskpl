@@ -30,7 +30,7 @@ function authenticatedRequest(
   pathname = '/api/admin/__protected-probe',
   at = instant,
 ): Request {
-  return new Request(`https://valstara.test${pathname}`, {
+  return new Request(`https://velskins.test${pathname}`, {
     headers: {
       Authorization: `Bearer ${credential}`,
       'X-Velskins-TOTP': generateTotp(totpSecret, at),
@@ -60,7 +60,7 @@ test('E5-03a requires both the operator credential and a current TOTP', () => {
   assert.equal(authenticate(authenticatedRequest()), adminActor);
   assert.equal(
     authenticate(
-      new Request('https://valstara.test/api/admin/__protected-probe', {
+      new Request('https://velskins.test/api/admin/__protected-probe', {
         headers: { Authorization: `Bearer ${credential}` },
       }),
     ),
@@ -68,7 +68,7 @@ test('E5-03a requires both the operator credential and a current TOTP', () => {
   );
   assert.equal(
     authenticate(
-      new Request('https://valstara.test/api/admin/__protected-probe', {
+      new Request('https://velskins.test/api/admin/__protected-probe', {
         headers: {
           Authorization: 'Bearer wrong-credential',
           'X-Velskins-TOTP': generateTotp(totpSecret, instant),
@@ -113,7 +113,7 @@ test('E5-03a middleware fails closed and exposes no credential, TOTP, token, or 
   const middleware = createAdminAuthMiddleware(authenticate);
   const rawIp = '203.0.113.47';
   const request = new Request(
-    `https://valstara.test/api/admin/__protected-probe?source=${rawIp}`,
+    `https://velskins.test/api/admin/__protected-probe?source=${rawIp}`,
     {
       headers: {
         Authorization: `Bearer ${credential}`,
@@ -143,7 +143,7 @@ test('E5-03a middleware leaves public routes alone and gives protected routes an
   const middleware = createAdminAuthMiddleware(authenticate);
 
   const publicResponse = await middleware(
-    context(new Request('https://valstara.test/api/signup')),
+    context(new Request('https://velskins.test/api/signup')),
     async () => new Response('public'),
   );
   assert.equal(await publicResponse.text(), 'public');
@@ -172,7 +172,7 @@ test('the generated admin-route assertion is non-vacuous and checks both auth pa
   const routesUnderTest = [...adminRouteRegistry, ...fixtureRegistry];
   for (const route of routesUnderTest) {
     const unauthenticated = await middleware(
-      context(new Request(`https://valstara.test${route.pathname}`)),
+      context(new Request(`https://velskins.test${route.pathname}`)),
       async () => {
         assert.fail('fixture route was reachable without authentication');
       },

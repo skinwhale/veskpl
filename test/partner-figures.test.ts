@@ -49,7 +49,7 @@ test('the dashboard groups every count it presents', () => {
 
 async function renderDigest(rank: PartnerDigestData['rank']) {
   const renderer = partnerDigestRenderer({
-    baseUrl: 'https://valstara.com',
+    baseUrl: 'https://velskins.test',
     sendingDomain: broadcastDomain,
     note: () => 'A note.',
     eligible: async () => true,
@@ -67,7 +67,7 @@ async function renderDigest(rank: PartnerDigestData['rank']) {
     email: 'partner@example.test',
     payload: { period: '2026-10', status_token_id: 'status-token' },
     token: async () => 'signed',
-    unsubscribePageUrl: 'https://valstara.com/unsubscribe?t=x',
+    unsubscribePageUrl: 'https://velskins.test/unsubscribe?t=x',
   } as Parameters<typeof renderer.render>[0]);
   return message.text;
 }

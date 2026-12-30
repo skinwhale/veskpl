@@ -33,7 +33,7 @@ test('every suite entry point lets a finished test file exit', async () => {
 });
 
 test('a test file that leaks a running child fails fast and the next file still runs', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'valstara-runner-exit-'));
+  const directory = await mkdtemp(join(tmpdir(), 'velskins-runner-exit-'));
   const pidFile = join(directory, 'child.pid');
   const leaking = join(directory, 'leaking.test.mjs');
   const next = join(directory, 'next.test.mjs');

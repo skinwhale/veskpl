@@ -17,7 +17,7 @@ const message = {
   html: '<p>HTML update</p>',
 };
 const headers = {
-  'List-Unsubscribe': '<https://valstara.com/unsubscribe?t=bound>',
+  'List-Unsubscribe': '<https://velskins.test/unsubscribe?t=bound>',
   'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
 };
 

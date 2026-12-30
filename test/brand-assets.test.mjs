@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
 
 // E3-03: the logo, favicons and touch icon are the founder's kit files,
 // copied unchanged, and every served SVG is free of scripts and external
@@ -104,7 +114,7 @@ test('the lockup renders the supplied mark, named for the site', async () => {
     /src="\/images\/brand\/velskins-horizontal-colour-dark\.svg"/u,
   );
   assert.match(lockup, />\{name\}<\/span>/u);
-  assert.doesNotMatch(lockup, /valstara/iu);
+  assert.doesNotMatch(lockup, new RegExp(legacyName, 'iu'));
   const layout = (await read('src/layouts/BaseLayout.astro')).toString();
   assert.match(layout, /href="\/favicon\.svg"/u);
   assert.match(layout, /href="\/favicon\.ico"/u);

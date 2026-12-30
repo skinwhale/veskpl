@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -27,6 +28,16 @@ import {
   projectRoot,
   startRenderedSiteServer,
 } from './helpers/rendered-site.mjs';
+
+// The retired brand name, read from the copy rules' term table
+// (scripts/forbidden-copy.json), so that no test holds it.
+const legacyName = JSON.parse(
+  readFileSync(
+    new URL('../scripts/forbidden-copy.json', import.meta.url),
+    'utf8',
+  ),
+).entries.find(({ replacement }) => replacement === 'Velskins').term;
+const LegacyName = legacyName[0].toUpperCase() + legacyName.slice(1);
 
 const retiredLanguages = ['de', 'es', 'fr', 'it', 'pl', 'sv'];
 
@@ -266,7 +277,7 @@ test(
         ]);
         assert.deepEqual(
           await responseAt(path, {
-            headers: { 'X-Valstara-Language': 'de' },
+            headers: { [`X-${LegacyName}-Language`]: 'de' },
           }),
           english,
         );
