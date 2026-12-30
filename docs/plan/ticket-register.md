@@ -100,10 +100,11 @@
 | 78 | E10-02 | Privacy and third-party audit | Epic E10 — Hardening and go-live | done | auto |
 | 79 | E10-03 | Claims and copy audit | Epic E10 — Hardening and go-live | done | auto |
 | 80 | E10-04 | Load and capacity check | Epic E10 — Hardening and go-live | done | auto |
-| 81 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
-| 82 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
-| 83 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |
-| 84 | E10-07 | Production readiness sign-off | Epic E10 — Hardening and go-live | todo | manual |
+| 81 | E2-10 | The last Valstara leftovers outside comments, before the legacy-brand scan | Epic E2 — Remove what Velskins does not use | todo | auto |
+| 82 | E10-05 | CI check: no Valstara name, domain, colour or ambassador term | Epic E10 — Hardening and go-live | todo | auto |
+| 83 | GATE-5 | QA gate 5 — E9 + E10 and the answered tickets | E9 + E10 + answered tickets of E2–E8 | todo | auto |
+| 84 | E10-06 | Go-live runbook and cutover | Epic E10 — Hardening and go-live | todo | manual |
+| 85 | E10-07 | Production readiness sign-off | Epic E10 — Hardening and go-live | todo | manual |
 
 ## Blocking table
 
@@ -118,7 +119,7 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 | Milestone | Tickets | Of which blocked | Manual by nature |
 |---|---|---|---|
 | E1 Baseline and tooling | 6 | 0 | 1 (E1-04) |
-| E2 Remove | 9 | 0 | 0 |
+| E2 Remove | 10 | 0 | 0 |
 | E3 Brand foundation | 5 | 0 | 0 |
 | E4 Content and flows | 16 | 0 | 0 |
 | E5 Front-end redesign | 18 | 0 | 0 |
@@ -127,4 +128,4 @@ Every blocked ticket, what it waits for, and its plan status. Ticket rows here s
 | E8 Admin | 5 | 0 | 0 |
 | E9 Analytics and SEO | 2 | 0 | 0 |
 | E10 Hardening and go-live | 9 | 0 | 2 (E10-06, E10-07) |
-| **Total** | **80** (+ 4 gates) | **0** | **4** |
+| **Total** | **81** (+ 4 gates) | **0** | **4** |
