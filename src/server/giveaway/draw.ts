@@ -40,7 +40,7 @@ import {
 } from './current-draw-rules.ts';
 import { currentRulesFromFiles } from './current-rules-file.ts';
 import { createGiveawayEntryReconciliationJob } from './reconcile.ts';
-import type { CurrentGiveawayRules } from './accrue.ts';
+import { shippedOpenCountries, type CurrentGiveawayRules } from './accrue.ts';
 
 const retryMaximumMilliseconds = 60 * 60 * 1_000;
 
@@ -81,6 +81,12 @@ export interface DrawDependencies {
   readonly winnerResponseDays?: number | null;
   /** The rules version the reconciliation stamps; defaults to the files. */
   readonly entryRules?: () => Promise<CurrentGiveawayRules>;
+  /**
+   * `campaign.giveaway1.openCountries` (E4-14, D-273 item 1): the draw
+   * population, the reconciliation, the unreconciled-entries gate and the
+   * default top-twenty review read it. Defaults to the settings.
+   */
+  readonly openCountries?: readonly string[];
 }
 
 /**
@@ -130,8 +136,10 @@ export function createDrawService(
       : dependencies.config;
   const currentRules = dependencies.currentRules ?? currentDrawRulesFromFiles;
   const request = dependencies.fetch ?? fetch;
+  const openCountries = dependencies.openCountries ?? shippedOpenCountries();
   const reviewGate =
-    dependencies.reviewGate ?? createTopTwentyReviewGate(database);
+    dependencies.reviewGate ??
+    createTopTwentyReviewGate(database, openCountries);
   const drawOpensAt = () =>
     dependencies.drawOpensAt === undefined
       ? getFreezeAt()
@@ -155,6 +163,7 @@ export function createDrawService(
         undefined,
         undefined,
         close,
+        openCountries,
       );
       for (let batch = 0; batch < 10_000; batch += 1) {
         const result = await job.run(drawBatchLimit);
@@ -213,12 +222,13 @@ export function createDrawService(
             window.close,
             1,
             getCampaignSettings().campaign.giveaway1.entries,
+            openCountries,
           )
         ).length > 0
       ) {
         throw new DrawRefusedError('Unreconciled giveaway entries remain.');
       }
-      if ((await repository.eligiblePersonCount()) < prizeCount) {
+      if ((await repository.eligiblePersonCount(openCountries)) < prizeCount) {
         throw new DrawRefusedError('There are fewer entrants than prizes.');
       }
       const id = randomUUID();
@@ -227,7 +237,7 @@ export function createDrawService(
       let count = 0;
       let afterId: string | null = null;
       while (true) {
-        const page = await repository.ledgerPage(afterId);
+        const page = await repository.ledgerPage(afterId, openCountries);
         if (page.length === 0) break;
         // E8-05: each person gets one pseudonym in this draw, written before
         // their entries are hashed and copied.
@@ -252,6 +262,7 @@ export function createDrawService(
         const copied = await repository.copySnapshot(
           id,
           page.map((entry) => entry.id),
+          openCountries,
         );
         if (copied !== page.length)
           throw new Error('The entry snapshot copy is incomplete.');

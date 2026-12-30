@@ -21,21 +21,21 @@ import { createErasureService } from '../src/server/dsr/service.ts';
 import { createTransactionalEmailProducers } from '../src/server/email/producers.ts';
 import { createFlagService as createBaseFlagService } from '../src/server/flags/service.ts';
 import type { FlagKey } from '../src/server/flags/registry.ts';
-import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createTopTwentyReviewGate as createTopTwentyReviewGateBase } from '../src/server/fraud/top-twenty-review.ts';
 import {
-  accrueForRecheck,
-  createGiveawayAccrualService,
+  accrueForRecheck as accrueForRecheckBase,
+  createGiveawayAccrualService as createGiveawayAccrualServiceBase,
 } from '../src/server/giveaway/accrue.ts';
 import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
-import { createDrawService } from '../src/server/giveaway/draw.ts';
+import { createDrawService as createDrawServiceBase } from '../src/server/giveaway/draw.ts';
 import {
   giveawayPrizeValue,
   memberEntryCount,
   presentMemberEntries,
 } from '../src/server/giveaway/member-entry.ts';
-import { createGiveawayEntryReconciliationJob } from '../src/server/giveaway/reconcile.ts';
+import { createGiveawayEntryReconciliationJob as createGiveawayEntryReconciliationJobBase } from '../src/server/giveaway/reconcile.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
-import { createSocialEntryService } from '../src/server/giveaway/social-entry.ts';
+import { createSocialEntryService as createSocialEntryServiceBase } from '../src/server/giveaway/social-entry.ts';
 import { createReferralVoidService } from '../src/server/referral/void.ts';
 import { resolvePageSession } from '../src/server/session/runtime.ts';
 import { getCampaignSettings } from '../src/server/settings/index.ts';
@@ -49,6 +49,94 @@ import {
   submitMemberEmail,
 } from './helpers/steam-member-fixture.ts';
 import { freshSteamId } from './helpers/steam-profile-fixture.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): a lifted limit reads a sample open-country list.
+const accrueForRecheck = (
+  options: Parameters<typeof accrueForRecheckBase>[0],
+) => accrueForRecheckBase({ openCountries: sampleOpenCountries, ...options });
+
+// E4-14 (D-273 item 5): accrual reads a sample open-country list.
+const createGiveawayAccrualService = (
+  ...[
+    database,
+    flags,
+    currentRules,
+    periodStart,
+    clock,
+    receiptEmail,
+    onEntry,
+    entries,
+    periodEnd,
+    openCountries = sampleOpenCountries,
+  ]: Parameters<typeof createGiveawayAccrualServiceBase>
+) =>
+  createGiveawayAccrualServiceBase(
+    database,
+    flags,
+    currentRules,
+    periodStart,
+    clock,
+    receiptEmail,
+    onEntry,
+    entries,
+    periodEnd,
+    openCountries,
+  );
+
+// E4-14 (D-273 item 5): the reconciliation reads a sample open-country
+// list.
+const createGiveawayEntryReconciliationJob = (
+  ...[
+    database,
+    flags,
+    currentRules,
+    periodStart,
+    clock,
+    onEntry,
+    periodEnd,
+    openCountries = sampleOpenCountries,
+  ]: Parameters<typeof createGiveawayEntryReconciliationJobBase>
+) =>
+  createGiveawayEntryReconciliationJobBase(
+    database,
+    flags,
+    currentRules,
+    periodStart,
+    clock,
+    onEntry,
+    periodEnd,
+    openCountries,
+  );
+
+// E4-14 (D-273 item 5): the X entry reads a sample open-country list.
+const createSocialEntryService = (
+  ...[database, dependencies]: Parameters<typeof createSocialEntryServiceBase>
+) =>
+  createSocialEntryServiceBase(database, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
+
+// E4-14 (D-273 item 5): the ranking reads a sample open-country list.
+const createTopTwentyReviewGate = (
+  database: Parameters<typeof createTopTwentyReviewGateBase>[0],
+  openCountries: readonly string[] = sampleOpenCountries,
+) => createTopTwentyReviewGateBase(database, openCountries);
+
+// E4-14 (D-273 item 5): the draw reads a sample open-country list.
+const createDrawService = (
+  ...[database, flags, alerts, dependencies]: Parameters<
+    typeof createDrawServiceBase
+  >
+) =>
+  createDrawServiceBase(database, flags, alerts, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
 
 const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
@@ -87,6 +175,7 @@ const createFlagService = (
   createBaseFlagService(database, {
     currentRules: async () => firstRules,
     periodStart,
+    openCountries: sampleOpenCountries,
     ...giveaway,
     emailQuota: paidQuota,
   });
@@ -158,6 +247,7 @@ async function subscriber(
       clock: () => verifiedAt,
     });
     assert.equal((await verify(member.token)).outcome, 'verified');
+    await enterWithSampleCountry(f.owner, member.id);
     return member.id;
   }
 
@@ -168,6 +258,7 @@ async function subscriber(
            VALUES ($1, $2, $2, 'example.test', $3)`,
     values: [id, email, status],
   });
+  await enterWithSampleCountry(f.owner, id);
   return id;
 }
 
@@ -421,6 +512,7 @@ test('a direct signup without referral, purchase or marketing consent earns one 
     assert.ok(pending);
     const subscriberId = pending.id;
     assert.deepEqual(await entries(f.owner, subscriberId), []);
+    await enterWithSampleCountry(f.owner, subscriberId);
     assert.ok(verificationUrl);
     const token = new URL(verificationUrl).searchParams.get('token');
     assert.ok(token);
@@ -429,7 +521,12 @@ test('a direct signup without referral, purchase or marketing consent earns one 
     await flags.set('giveaway.open', true, 'e7-04-test');
     const complete = createVerificationCompletionService(f.app, {
       clock: () => fixedTime,
-      giveaway: { flags, currentRules: () => firstRules, periodStart },
+      giveaway: {
+        flags,
+        currentRules: () => firstRules,
+        periodStart,
+        openCountries: sampleOpenCountries,
+      },
     });
     assert.equal((await complete(token)).outcome, 'verified');
     const record = await f.owner.readOne<{
@@ -586,6 +683,7 @@ test('verification transaction credits the verified person and their referrer on
     await flags.set('giveaway.open', true, 'e7-03-test');
     const referrer = await subscriber(f, 'verified');
     const { id: referred, token } = await submitMemberEmail(f.app, fixedTime);
+    await enterWithSampleCountry(f.owner, referred);
     const edgeId = randomUUID();
     await f.owner.execute({
       text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
@@ -594,7 +692,12 @@ test('verification transaction credits the verified person and their referrer on
     });
     const complete = createVerificationCompletionService(f.app, {
       clock: () => fixedTime,
-      giveaway: { flags, currentRules: () => firstRules, periodStart },
+      giveaway: {
+        flags,
+        currentRules: () => firstRules,
+        periodStart,
+        openCountries: sampleOpenCountries,
+      },
       onCommitted: ({ giveawayMethods }) =>
         eventMethods.push(...giveawayMethods),
     });
@@ -614,6 +717,7 @@ test('verification transaction credits the verified person and their referrer on
       f.app,
       fixedTime,
     );
+    await enterWithSampleCountry(f.owner, later);
     assert.equal((await complete(laterToken)).outcome, 'verified');
     assert.equal((await entries(f.owner, later)).length, 0);
     await flags.set('giveaway.open', true, 'e7-03-test');
@@ -903,6 +1007,7 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
         f.app,
         new Date(entriesClosed.getTime() - 12 * 60 * 60 * 1_000),
       );
+      await enterWithSampleCountry(f.owner, id);
       const edgeId = randomUUID();
       await f.owner.execute({
         text: `INSERT INTO referral_edge (id, referrer_id, referred_id, state)
@@ -920,6 +1025,7 @@ test('E11.8-05: verification earns entries up to the new close and nothing from 
           currentRules: () => firstRules,
           periodStart,
           periodEnd: entriesClosed,
+          openCountries: sampleOpenCountries,
         },
       });
 
@@ -1014,6 +1120,7 @@ async function member(
       limited,
     ],
   });
+  await enterWithSampleCountry(f.owner, id);
   return id;
 }
 
@@ -1073,6 +1180,7 @@ const missing = (f: Fixture, entries: GiveawayEntryLimits = shipped) =>
     entriesClosed,
     1_000,
     entries,
+    sampleOpenCountries,
   );
 
 test('E4-07 table: entries per kind and the cap, for the shipped settings and each setting changed', async () => {
@@ -1649,7 +1757,10 @@ test('E4-07 item 8: a limited member, a member at the cap and a referrer at refe
       );
 
     const reviewIds = (
-      await createTopTwentyReviewRepository(f.app).listCurrentMembers(20)
+      await createTopTwentyReviewRepository(f.app).listCurrentMembers(
+        20,
+        sampleOpenCountries,
+      )
     ).map((row) => row.subscriber_id);
     await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
       reviewIds.map((subscriberId) => ({ subscriberId, outcome: 'cleared' })),

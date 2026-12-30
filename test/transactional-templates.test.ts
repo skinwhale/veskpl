@@ -334,6 +334,8 @@ const openGiveaway: Giveaway1Settings = {
   },
   prizeHoldDays: 37,
   winnerResponseDays: 7,
+  // E4-14 (D-273 item 5): a sample open-country list.
+  openCountries: ['DE', 'NL'],
 };
 
 async function renderWelcome(

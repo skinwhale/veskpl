@@ -28,6 +28,7 @@ import {
 import { reportUnregisteredFlags } from '../src/server/flags/boot-report.ts';
 import type { FlagClock } from '../src/server/flags/types.ts';
 import { currentRulesFromFiles } from '../src/server/giveaway/current-rules-file.ts';
+import { sampleOpenCountries } from './helpers/giveaway-entry-country.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -460,6 +461,8 @@ const sampleRules = {
     entriesFrom: sampleEntriesFrom,
   }),
   periodStart: new Date(sampleEntriesFrom),
+  // E4-14 (D-273 item 5): a sample open-country list.
+  openCountries: sampleOpenCountries,
 };
 
 test('E8-09 audits a free-Resend giveaway refusal, permits Resend paid with Brevo free or paid, and always permits off', async () => {
@@ -568,6 +571,8 @@ test('E4-09 AC3: giveaway.open cannot be switched on while the rules version is 
       placeholder: false,
       entriesFrom: null,
     }),
+    // E4-14 (D-273 item 5): a sample open-country list.
+    openCountries: sampleOpenCountries,
     emailQuota,
   });
   const published = createFlagService(fixture.applicationDatabase, {

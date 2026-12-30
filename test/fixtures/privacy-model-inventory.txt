@@ -49,6 +49,8 @@
 
 ## `giveaway_social_entry`
 
+## `giveaway_entry_country`
+
 ## `giveaway_activity_check`
 
 ## `giveaway_entry_review`

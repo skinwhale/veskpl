@@ -62,6 +62,10 @@ import {
   transactionalDomain,
 } from './helpers/sending-domains.ts';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
 
 let nextSteamId = 76561198000409000n;
 
@@ -299,11 +303,16 @@ test('pending erasure excludes queue, dispatch, sync, status links, ranking and 
     [],
   );
   assert.equal(
-    await createGiveawayDrawRepository(f.app).eligiblePersonCount(),
+    await createGiveawayDrawRepository(f.app).eligiblePersonCount(
+      sampleOpenCountries,
+    ),
     0,
   );
   assert.deepEqual(
-    await createGiveawayDrawRepository(f.app).ledgerPage(null),
+    await createGiveawayDrawRepository(f.app).ledgerPage(
+      null,
+      sampleOpenCountries,
+    ),
     [],
   );
   const pending = await createDsrRepository(f.app).pending(p.id);
@@ -1591,6 +1600,8 @@ test('pending confirmation redacts stored and stale leaderboard snapshots and re
   const f = await fixture();
   t.after(() => f.close());
   const p = await person(f.owner);
+  // E4-14 (D-273 item 5): the member entered with a sample open country.
+  await enterWithSampleCountry(f.owner, p.id);
   const e = environment(f.app);
   const entries = createGiveawayEntryRepository(f.app);
   const start = new Date('2026-09-01'),
@@ -1602,6 +1613,7 @@ test('pending confirmation redacts stored and stale leaderboard snapshots and re
         end,
         100,
         getCampaignSettings().campaign.giveaway1.entries,
+        sampleOpenCountries,
       )
     ).length,
     1,
@@ -1626,6 +1638,7 @@ test('pending confirmation redacts stored and stale leaderboard snapshots and re
       end,
       100,
       getCampaignSettings().campaign.giveaway1.entries,
+      sampleOpenCountries,
     ),
     [],
   );

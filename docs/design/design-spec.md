@@ -165,19 +165,20 @@ Each card's claim names its source in a comment beside the copy key; the claims 
 - **Keyboard:** focused comparison controls and the fee-source link scroll into view immediately.
 - **Copy keys:** `landing.comparison.*`.
 
-### 4.7 Giveaway 1 — mock-up 06, tickets E5-07, data E4-07/E4-08/E4-09
+### 4.7 Giveaway 1 — mock-up 06, tickets E5-07, E4-14, data E4-07/E4-08/E4-09
 
 `id="giveaway"`. Heading "Giveaway 1: pre-launch draw". Subline from settings: "{prize value} skin, funded by Velskins, drawn {drawWhen}. Audited draw, rules published in advance." — value `campaign.giveaway1.prizeValueMinor` (BP §8.4 "about $1,500"; currency OQ-15), draw timing `campaign.giveaway1.drawAt` (BP: a few weeks after launch; exact date PL-OQ-06). Unset parts are dropped from the sentence.
 
 - **Prize card (left):** item name `campaign.giveaway1.prizeName`, image `campaign.giveaway1.imagePath` (PL-OQ-19), rarity as a 3 px card edge with a Bone text tag, StatTrak/Souvenir as outlined chips (BG §6.5; PL-OQ-12 c), approximate value in mono. Crimson top border as the key brand moment (PL-OQ-12 h). Not set → a neutral card "Prize to be announced with the rules." Until the founder reveals the item, the card shows a Karambit silhouette (the knife's shape, skin hidden) and the value, with no item name, rarity or chips (PL-OQ-06 a, answered 2026-12-20).
-- **Entries card (right):** "Your entries: {n} / {cap}" (cap from `campaign.giveaway1.entries.cap`, BP §8.4 "about 10"). Checklist rows with their entry value from settings: Join the waitlist (Steam sign-in + verified e-mail) +1 · Refer a friend who joins and verifies, +1 each, max 3 · Share on X +1 (the X row only when `giveaway.social_entries` is on; it opens its dialog, PL-OQ-05, E4-08). Three ways to earn entries: joining the Discord earns none (PL-OQ-06, amended 2026-12-29; E4-13). Ticked rows from the server.
+- **Entries card (right):** "Your entries: {n} / {cap}" (cap from `campaign.giveaway1.entries.cap`, BP §8.4 "about 10"). Checklist rows with their entry value from settings: Enter the giveaway from an open country +1 (E4-14, stand-in P-056; was "Join the waitlist (Steam sign-in + verified e-mail)") · Refer a friend who joins and verifies, +1 each, max 3 · Share on X +1 (the X row only when `giveaway.social_entries` is on; it opens its dialog, PL-OQ-05, E4-08). Three ways to earn entries: joining the Discord earns none (PL-OQ-06, amended 2026-12-29; E4-13). Ticked rows from the server.
 - **Not eligible:** a member whose Steam account is limited sees "Not eligible for giveaways", every row greyed out and not clickable, and a link to the re-check on `/me` (PL-OQ-12, answered 2026-12-20).
 - **Signed out:** the checklist without ticks and "Sign in with Steam to track your entries."
-- **Footer line:** "Eligible Steam accounts only (non-limited, verified e-mail). Audited draw." + link "Read the rules" → `/giveaway/rules`. No age line here (PL-OQ-13). The join form's giveaway line says "By entering, you confirm you are 13 or older." (founder, 2026-12-29).
+- **Not entered yet (E4-14, stand-in P-056):** while `giveaway.open` is on, a verified member whose account is not limited and who has given no country sees, in the confirm-e-mail line's place, "Enter the giveaway on your page to start collecting entries." On the landing page it links to `/me` only while `/me` shows the step (`member.dashboard` on). On `/me` the card shows the step in its place: the line "Giveaway 1 is open to residents of some countries. Choose the country you live in to enter.", one select labelled "Country of residence" listing every country by its English name (`Intl.DisplayNames`), the button "Enter the giveaway" and the link "Read the rules" → `/giveaway/rules`. After an answer from a country that is not open, `/me` shows "Giveaway 1 is not open in your country. You stay on the waitlist and keep your referrals." The answer to each submission is a notice at the top of `/me` (`giveawayEntryStepCopy.results.*`). Nothing of this shows while `giveaway.visible` is off.
+- **Footer line:** "Eligible: verified members with a non-limited Steam account who enter from an open country. Audited draw." (E4-14, stand-in P-056; was "Eligible Steam accounts only (non-limited, verified e-mail). Audited draw.") + link "Read the rules" → `/giveaway/rules`. No age line here (PL-OQ-13). The join form's giveaway line says "By entering, you confirm you are 13 or older." (founder, 2026-12-29).
 - **Hidden (founder, 2026-12-29):** while `giveaway.visible` is off (the default), this section, its menu and footer links and the FAQ's giveaway question are not rendered ([giveaway module](../modules/giveaway.md#hidden-giveaway)).
 - **States:** `giveaway.open` off → the card shows "Entries open when the rules are published." and no checklist; rules published → as above; draw done → winner announcement (masked name per OQ-19) and draw proof link (E4-09).
 - **Visual distinction from §4.9:** Giveaway 1 is a draw among eligible entries (BG §4.5 wording: prize, draw, entry, randomly selected, audited draw), a single prize card and the entries checklist; no ranks, no leaderboard.
-- **Copy keys:** `landing.giveaway1.*`.
+- **Copy keys:** `landing.giveaway1.*`; in code `giveaway1Copy.*` and, for the step, `giveawayEntryStepCopy.*` (`src/copy/giveaway.ts`).
 
 ### 4.8 Referral program — mock-up 07, ticket E5-08, data E4-05/E4-12
 
@@ -246,7 +247,7 @@ All use the shell (§4.1, §4.14). Tickets E5-14, E5-15, E5-16.
 
 | Route | Purpose | Content and states | Ticket |
 |---|---|---|---|
-| `/me` | Member page (session) | Persona, avatar, e-mail status, entries checklist (§4.7), referral link (§4.8), marketing opt-in toggle, leave the waitlist (confirm step), DSR links. Signed out → Steam sign-in. | E5-14 (persona and avatar: E4-03) |
+| `/me` | Member page (session) | Persona, avatar, e-mail status, entries checklist (§4.7) with the "Enter the giveaway" step for a verified member who has not given a country (§4.7, E4-14), referral link (§4.8), marketing opt-in toggle, leave the waitlist (confirm step), DSR links. Signed out → Steam sign-in. | E5-14 (persona and avatar: E4-03) |
 | `/auth/steam/start`, `/auth/steam/callback` | OpenID round trip (no page body; errors redirect to `/?join=error-…`) | — | E4-01 |
 | `/verify` | E-mail verification (inert GET, POST confirms) | Pending, success, expired, already verified, invalid | E5-16 (copy), E4-02 |
 | `/unsubscribe` | One-click unsubscribe | Confirm, done, invalid | E5-16 |

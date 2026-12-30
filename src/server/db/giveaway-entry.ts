@@ -36,6 +36,28 @@ function entryLimitCounts(subscriber: string): string {
            WHERE counted.subscriber_id = ${subscriber})`;
 }
 
+/**
+ * E4-14 (D-273 item 1): the member has entered Giveaway 1 with a country that
+ * is open now. The stored answer is compared with the current
+ * `campaign.giveaway1.openCountries`, which the caller passes as the text
+ * array parameter `countries`; this module reads no settings. Accrual,
+ * `missingEntitlements` and the draw population use this one fragment.
+ */
+export function enteredFromOpenCountry(
+  subscriber: string,
+  countries: string,
+): string {
+  return `EXISTS (SELECT 1 FROM giveaway_entry_country answer
+             WHERE answer.subscriber_id = ${subscriber}
+               AND answer.country = ANY(${countries}::text[]))`;
+}
+
+/** The member's stored answer to the entry step (E4-14). */
+export interface GiveawayEntryCountryAnswer {
+  readonly country: string;
+  readonly answeredAt: Date;
+}
+
 /** A member's live entries by `giveaway_entry.method` (E5-07). */
 export interface LiveEntriesByMethod {
   readonly base: number;
@@ -51,6 +73,26 @@ export interface GiveawayEntryRepository {
     verifiedAt: Date | null;
     steamLimited: boolean | null;
   } | null>;
+  /** The member's stored entry-step answer, or `null` (E4-14). */
+  entryCountry(
+    subscriberId: string,
+  ): Promise<GiveawayEntryCountryAnswer | null>;
+  /** Whether the member has entered with a country in `openCountries`. */
+  enteredFromOpenCountry(
+    subscriberId: string,
+    openCountries: readonly string[],
+  ): Promise<boolean>;
+  /**
+   * Stores the member's answer once (E4-14): `1` when stored, `0` when the
+   * member already has one.
+   */
+  insertEntryCountry(input: {
+    subscriberId: string;
+    country: string;
+    rulesVersion: string;
+    rulesSha256: Buffer;
+    answeredAt: Date;
+  }): Promise<number>;
   /** The member's rows as P-034 counts them towards the limits. */
   limitCounts(
     subscriberId: string,
@@ -102,7 +144,8 @@ export interface GiveawayEntryRepository {
   /**
    * Entitlements with no ledger row yet that `accrue()` would credit: none
    * for a limited member, for a kind set to `0`, beyond `referralMax`
-   * friends or at `cap` (E4-07 item 8).
+   * friends or at `cap` (E4-07 item 8), and none for a member who has not
+   * entered with a country in `openCountries` (E4-14).
    */
   missingEntitlements(
     start: Date,
@@ -110,6 +153,8 @@ export interface GiveawayEntryRepository {
     end: Date | null,
     limit: number,
     entries: GiveawayEntryLimits,
+    /** The current `campaign.giveaway1.openCountries` (E4-14). */
+    openCountries: readonly string[],
   ): Promise<
     readonly {
       subscriberId: string;
@@ -145,6 +190,41 @@ export function createGiveawayEntryRepository(
             verifiedAt: row.verified_at,
             steamLimited: row.steam_limited,
           };
+    },
+    async entryCountry(subscriberId) {
+      const row = await database.readOne<{
+        country: string;
+        answered_at: Date;
+      }>({
+        text: `SELECT country, answered_at FROM giveaway_entry_country
+               WHERE subscriber_id = $1`,
+        values: [subscriberId],
+      });
+      return row === null
+        ? null
+        : { country: row.country, answeredAt: row.answered_at };
+    },
+    async enteredFromOpenCountry(subscriberId, openCountries) {
+      const row = await database.readOne<{ entered: boolean }>({
+        text: `SELECT ${enteredFromOpenCountry('$1::uuid', '$2')} AS entered`,
+        values: [subscriberId, [...openCountries]],
+      });
+      return row?.entered ?? false;
+    },
+    insertEntryCountry(input) {
+      return database.execute({
+        text: `INSERT INTO giveaway_entry_country
+                 (subscriber_id, country, rules_version, rules_sha256, answered_at)
+               VALUES ($1, $2, $3, $4, $5)
+               ON CONFLICT (subscriber_id) DO NOTHING`,
+        values: [
+          input.subscriberId,
+          input.country,
+          input.rulesVersion,
+          input.rulesSha256,
+          input.answeredAt,
+        ],
+      });
     },
     async limitCounts(subscriberId) {
       const row = await database.readOne<{
@@ -278,7 +358,7 @@ export function createGiveawayEntryRepository(
       });
       return row === null ? null : { id: row.id, referrerId: row.referrer_id };
     },
-    async missingEntitlements(start, end, limit, entries) {
+    async missingEntitlements(start, end, limit, entries, openCountries) {
       // The same order the reconciliation accrues in, so each member's
       // candidates are ranked as accrual meets them: referral candidates
       // beyond `referralMax`, then any candidate beyond `cap`, are left out.
@@ -296,6 +376,7 @@ export function createGiveawayEntryRepository(
             AND s.steam_limited IS NOT TRUE
             AND s.verified_at >= $1
             AND ($2::timestamptz IS NULL OR s.verified_at < $2)
+            AND ${enteredFromOpenCountry('s.id', '$7')}
             AND NOT EXISTS (
               SELECT 1 FROM giveaway_entry ge
               WHERE ge.subscriber_id = s.id AND ge.method = 'base'
@@ -313,6 +394,7 @@ export function createGiveawayEntryRepository(
             AND s.steam_limited IS NOT TRUE
             AND s.verified_at >= $1
             AND ($2::timestamptz IS NULL OR s.verified_at < $2)
+            AND ${enteredFromOpenCountry('s.id', '$7')}
             AND referred.verified_at >= $1
             AND ($2::timestamptz IS NULL OR referred.verified_at < $2)
             AND NOT EXISTS (
@@ -349,6 +431,7 @@ export function createGiveawayEntryRepository(
             entries.referralPerFriend,
             entries.referralMax,
             entries.cap,
+            [...openCountries],
           ],
         },
         limit,

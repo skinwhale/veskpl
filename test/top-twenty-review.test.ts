@@ -6,9 +6,19 @@ import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import {
-  createTopTwentyReviewGate,
+  createTopTwentyReviewGate as createTopTwentyReviewGateBase,
   TopTwentyReviewRequiredError,
 } from '../src/server/fraud/top-twenty-review.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): the ranking reads a sample open-country list.
+const createTopTwentyReviewGate = (
+  database: Parameters<typeof createTopTwentyReviewGateBase>[0],
+  openCountries: readonly string[] = sampleOpenCountries,
+) => createTopTwentyReviewGateBase(database, openCountries);
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -80,6 +90,7 @@ async function insertEntrant(
     `,
     values: [subscriberId, email, steamId64],
   });
+  await enterWithSampleCountry(database, subscriberId);
   await seedGiveawayEntryRows(database, subscriberId, entries, {
     rulesVersion: 'review-v1',
   });

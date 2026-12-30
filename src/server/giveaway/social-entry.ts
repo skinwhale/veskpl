@@ -16,6 +16,7 @@ import type { FlagService } from '../flags/types.ts';
 import {
   entryPeriodEnd,
   entryPeriodStart,
+  shippedOpenCountries,
   type CurrentGiveawayRules,
 } from './accrue.ts';
 import { giveawayEntriesOpen } from './member-entry.ts';
@@ -98,6 +99,8 @@ export interface SocialEntryDependencies {
   readonly periodStart?: Date | null;
   /** Defaults to the freeze (E4-09 item 11). */
   readonly periodEnd?: Date | null;
+  /** `campaign.giveaway1.openCountries`; defaults to the settings (E4-14). */
+  readonly openCountries?: readonly string[];
 }
 
 export function createSocialEntryService(
@@ -105,6 +108,7 @@ export function createSocialEntryService(
   dependencies: SocialEntryDependencies,
 ): SocialEntryService {
   const clock = dependencies.clock ?? (() => new Date());
+  const openCountries = dependencies.openCountries ?? shippedOpenCountries();
 
   return {
     async submit({ steamId64, entry, value }) {
@@ -165,7 +169,10 @@ export function createSocialEntryService(
             member.steamLimited === true ||
             !open ||
             setting !== 1 ||
-            !giveawayEntriesOpen(now, periodStart, periodEnd)
+            !giveawayEntriesOpen(now, periodStart, periodEnd) ||
+            // E4-14: no X entry before the member has entered with a
+            // country that is open now.
+            !(await ledger.enteredFromOpenCountry(member.id, openCountries))
           )
             return { kind: 'refused', reason: 'not_eligible' };
           if (await records.hasEntry(member.id, entry))

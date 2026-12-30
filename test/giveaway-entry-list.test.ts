@@ -21,7 +21,7 @@ import {
 } from '../src/server/db/pool.ts';
 import { createTopTwentyReviewRepository } from '../src/server/db/top-twenty-review.ts';
 import { exportSubject } from '../src/server/dsr/export.ts';
-import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createTopTwentyReviewGate as createTopTwentyReviewGateBase } from '../src/server/fraud/top-twenty-review.ts';
 import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import { createAwardService } from '../src/server/giveaway/award.ts';
 import {
@@ -29,8 +29,29 @@ import {
   publishedEntryList,
   type DrawProof,
 } from '../src/server/giveaway/draw-proof.ts';
-import { createDrawService } from '../src/server/giveaway/draw.ts';
+import { createDrawService as createDrawServiceBase } from '../src/server/giveaway/draw.ts';
 import { freshSteamId } from './helpers/steam-profile-fixture.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): the ranking reads a sample open-country list.
+const createTopTwentyReviewGate = (
+  database: Parameters<typeof createTopTwentyReviewGateBase>[0],
+  openCountries: readonly string[] = sampleOpenCountries,
+) => createTopTwentyReviewGateBase(database, openCountries);
+
+// E4-14 (D-273 item 5): the draw reads a sample open-country list.
+const createDrawService = (
+  ...[database, flags, alerts, dependencies]: Parameters<
+    typeof createDrawServiceBase
+  >
+) =>
+  createDrawServiceBase(database, flags, alerts, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
 
 // E8-05 (D-271, D-272): the anonymous entry list beside the draw proof.
 // Anyone can recompute the winning entries of a published draw from the
@@ -166,6 +187,7 @@ async function members(
         new Date(commitAt.getTime() - day),
       ],
     });
+    await enterWithSampleCountry(owner, id);
     // The joining entry, and for a count of 2 also the X entry.
     await owner.execute({
       text: `INSERT INTO giveaway_entry
@@ -184,7 +206,7 @@ async function members(
 async function reviewTopTwenty(f: Fixture): Promise<void> {
   const ranked = await createTopTwentyReviewRepository(
     f.app,
-  ).listCurrentMembers(20);
+  ).listCurrentMembers(20, sampleOpenCountries);
   await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
     ranked.map(({ subscriber_id }) => ({
       subscriberId: subscriber_id,
@@ -642,7 +664,10 @@ test('E8-05 the migration adds the insert-only pseudonym table with its checks w
   const db = await beforePublicList();
   try {
     assert.equal(await tableExists(db.owner), false);
-    assert.deepEqual(await db.migrate(), [publicList]);
+    assert.deepEqual(await db.migrate(), [
+      publicList,
+      '0101-giveaway-entry-country.sql',
+    ]);
     assert.equal(await tableExists(db.owner), true);
     assert.deepEqual(
       await db.owner.readOne<Record<string, boolean>>({

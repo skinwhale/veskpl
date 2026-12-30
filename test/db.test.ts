@@ -221,6 +221,7 @@ test('0086 removes pre-Steam detachment credit and recounts without changing oth
       '0098-remove-discord-entry.sql',
       '0099-giveaway-exclusion-ground.sql',
       '0100-giveaway-draw-public-list.sql',
+      '0101-giveaway-entry-country.sql',
     ]);
     assert.deepEqual(await readEdge(), {
       ...beforeEdge,
@@ -387,7 +388,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       {
         text: 'SELECT filename, checksum, applied_by_release FROM migration_ledger ORDER BY filename',
       },
-      100,
+      200,
     );
     const tables = await fixture.database.list<TableRow>(
       {
@@ -514,6 +515,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
       '0098-remove-discord-entry.sql',
       '0099-giveaway-exclusion-ground.sql',
       '0100-giveaway-draw-public-list.sql',
+      '0101-giveaway-entry-country.sql',
     ]);
     assert.deepEqual(repeatedRun, []);
     assert.deepEqual(
@@ -619,6 +621,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         '0098-remove-discord-entry.sql',
         '0099-giveaway-exclusion-ground.sql',
         '0100-giveaway-draw-public-list.sql',
+        '0101-giveaway-entry-country.sql',
       ],
     );
     assert.deepEqual(giveawayRulesVersionColumn, {
@@ -654,6 +657,7 @@ test('migrations run once, record checksums, and reproduce the initial schema wi
         'giveaway_draw_snapshot_row',
         'giveaway_draw_void',
         'giveaway_entry',
+        'giveaway_entry_country',
         'giveaway_entry_review',
         'giveaway_social_entry',
         'giveaway_winner_check',
@@ -782,10 +786,10 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
         }
         const ledger = await fixture.database.list<{ filename: string }>(
           { text: 'SELECT filename FROM migration_ledger ORDER BY filename' },
-          100,
+          200,
         );
 
-        assert.equal(appliedCount, 100);
+        assert.equal(appliedCount, 101);
         assert.deepEqual(
           ledger.map((row) => row.filename),
           [
@@ -889,6 +893,7 @@ test('the migration runner is idempotent across a seeded range of repeat counts'
             '0098-remove-discord-entry.sql',
             '0099-giveaway-exclusion-ground.sql',
             '0100-giveaway-draw-public-list.sql',
+            '0101-giveaway-entry-country.sql',
           ],
         );
       } finally {

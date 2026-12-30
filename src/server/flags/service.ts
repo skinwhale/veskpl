@@ -14,7 +14,10 @@ import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
 import { currentRulesFromFiles } from '../giveaway/current-rules-file.ts';
 import { createGiveawayEntryReconciliationJob } from '../giveaway/reconcile.ts';
-import type { CurrentGiveawayRules } from '../giveaway/accrue.ts';
+import {
+  shippedOpenCountries,
+  type CurrentGiveawayRules,
+} from '../giveaway/accrue.ts';
 
 import {
   campaignFlagKeys,
@@ -51,6 +54,8 @@ export function createFlagService(
     periodStart?: Date;
     emailQuota?: EmailQuotaConfiguration;
     onGiveawayEntry?: (method: 'base' | 'referral') => void;
+    /** `campaign.giveaway1.openCountries`; defaults to the settings. */
+    openCountries?: readonly string[];
   } = {},
 ): FlagService {
   const service = createFlagServiceWithDependencies(
@@ -112,6 +117,12 @@ export function createFlagService(
           });
           throw new Error('giveaway_open_requires_published_rules');
         }
+        // E4-14 AC3: never while no country is open, so nobody could hold
+        // an entry (FOUNDER-INPUT P-056: the list is still to come).
+        if ((giveaway.openCountries ?? shippedOpenCountries()).length === 0) {
+          await refuseEnable(key, actor, { reason: 'open_countries_empty' });
+          throw new Error('giveaway_open_requires_open_countries');
+        }
         periodStart =
           giveaway.periodStart ??
           getGiveawayEntryPeriodStart(process.env, rules);
@@ -131,6 +142,8 @@ export function createFlagService(
           periodStart,
           undefined,
           giveaway.onGiveawayEntry,
+          undefined,
+          giveaway.openCountries ?? shippedOpenCountries(),
         );
         let checked: number;
         do {

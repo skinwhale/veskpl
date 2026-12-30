@@ -1,10 +1,21 @@
 ---
 import Button from '../button.astro';
+import Field from '../field.astro';
 import Icon from '../icon.astro';
+import Select from '../select.astro';
 import TextLink from '../text-link.astro';
 import SocialEntryDialog from '../giveaway/social-entry-dialog.astro';
-import { giveaway1Copy, giveawaySocialCopy } from '../../copy/giveaway.ts';
-import type { MemberEntries } from '../../server/giveaway/member-entry.ts';
+import {
+  giveaway1Copy,
+  giveawayEntryStepCopy,
+  giveawaySocialCopy,
+} from '../../copy/giveaway.ts';
+import { getFlagService } from '../../server/flags/app-service.ts';
+import {
+  countryOptions,
+  type EntryAnswerState,
+  type MemberEntries,
+} from '../../server/giveaway/member-entry.ts';
 import { getCampaignSettings } from '../../server/settings/index.ts';
 
 /*
@@ -26,6 +37,13 @@ import { getCampaignSettings } from '../../server/settings/index.ts';
   The X row shows only with `giveaway.social_entries` on; for an eligible
   verified member it opens E4-08's dialog, which posts to /api/me/giveaway
   and comes back to /me.
+  E4-14: while entries are open, a verified member whose Steam account is
+  not limited and who has not entered yet sees, on /me, the "Enter the
+  giveaway" step (one select with every country, a link to the rules and
+  one button, posting to /api/me/giveaway), and on the landing card a line
+  in the confirm-e-mail line's place, linked to /me only while /me shows
+  the step (FOUNDER-INPUT P-056). On /me, a member whose country is not
+  open is told so.
 */
 type Viewer = 'signed-out' | 'no-member' | 'not-verified' | 'verified';
 
@@ -44,6 +62,8 @@ interface Props {
   csrf: string | null;
   recheckHref: string | null;
   memberPage?: boolean;
+  /** The verified member's entry-step answer while entries are open. */
+  answer?: EntryAnswerState | null;
 }
 
 const {
@@ -59,8 +79,10 @@ const {
   csrf,
   recheckHref,
   memberPage = false,
+  answer = null,
 } = Astro.props;
 const copy = giveaway1Copy.entries;
+const stepCopy = giveawayEntryStepCopy.step;
 const values = getCampaignSettings().campaign.giveaway1.entries;
 
 const phase = !open ? 'not-open' : drawn ? 'drawn' : closed ? 'closed' : 'open';
@@ -121,6 +143,17 @@ const socialEntry = (key: RowKey) => (key === 'x' ? key : null);
 // An eligible member's X row that is not yet ticked opens its dialog.
 const opens = (key: 'x') =>
   actionable && rows.some((row) => row.key === key && !row.ticked);
+// E4-14: a verified member who can enter and has not entered yet.
+const toEnter =
+  phase === 'open' && viewer === 'verified' && !limited && answer === 'none';
+const enterStep = memberPage && toEnter && csrf !== null;
+// /me shows the step while the member dashboard is on (src/pages/me.astro).
+const enterHref =
+  !memberPage &&
+  toEnter &&
+  (await getFlagService().isEnabled('member.dashboard'))
+    ? '/me'
+    : null;
 const line =
   phase === 'closed'
     ? copy.closed
@@ -128,7 +161,11 @@ const line =
       ? copy.signedOut
       : viewer === 'not-verified'
         ? copy.confirmEmail
-        : null;
+        : !memberPage && toEnter
+          ? copy.enterOnMe
+          : memberPage && phase === 'open' && answer === 'closed'
+            ? giveawayEntryStepCopy.notOpenThere
+            : null;
 ---
 
 <div
@@ -175,6 +212,44 @@ const line =
           </TextLink>
         )}
       </div>
+    )
+  }
+
+  {
+    enterStep && (
+      <form
+        class="entries__step"
+        action="/api/me/giveaway"
+        method="post"
+        data-me-enter
+      >
+        <p class="entries__step-body" id="me-enter-country-hint">
+          {stepCopy.body}
+        </p>
+        <Field controlId="me-enter-country" label={stepCopy.fieldLabel}>
+          <Select
+            id="me-enter-country"
+            name="country"
+            required
+            aria-describedby="me-enter-country-hint"
+          >
+            <option value="" disabled selected>
+              {stepCopy.choose}
+            </option>
+            {countryOptions().map((country) => (
+              <option value={country.code}>{country.name}</option>
+            ))}
+          </Select>
+        </Field>
+        <input type="hidden" name="entry" value="country" />
+        <input type="hidden" name="csrf" value={csrf} />
+        <div class="entries__step-actions">
+          <Button type="submit">{stepCopy.submit}</Button>
+          <TextLink href="/giveaway/rules" arrow data-me-enter-rules>
+            {stepCopy.rulesLink}
+          </TextLink>
+        </div>
+      </form>
     )
   }
 
@@ -248,11 +323,24 @@ const line =
   }
 
   {
-    checklist && line !== null && (
-      <p class="entries__line" data-entries-line>
-        {line}
-      </p>
-    )
+    checklist &&
+      line !== null &&
+      (enterHref !== null ? (
+        <p class="entries__line" data-entries-line="enter">
+          <TextLink href={enterHref} arrow data-entries-enter>
+            {line}
+          </TextLink>
+        </p>
+      ) : (
+        <p
+          class="entries__line"
+          data-entries-line={
+            toEnter ? 'enter' : answer === 'closed' ? 'not-open' : ''
+          }
+        >
+          {line}
+        </p>
+      ))
   }
 
   {csrf !== null && opens('x') && <SocialEntryDialog entry="x" csrf={csrf} />}
@@ -418,6 +506,28 @@ const line =
 
   .entries__line {
     padding-block-start: var(--space-0-5);
+  }
+
+  /* E4-14: the entry step, above the checklist. */
+  .entries__step {
+    display: grid;
+    gap: var(--space-2);
+    padding-block: var(--space-1) var(--space-2);
+    border-block-end: var(--border-thin) solid var(--ink-600);
+  }
+
+  /* The step's sentence is running text: body size, in the ink. */
+  .entries p.entries__step-body {
+    color: var(--bone-50);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
+  }
+
+  .entries__step-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
   }
 
   .entries__drawn {

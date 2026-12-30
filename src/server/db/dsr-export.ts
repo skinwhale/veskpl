@@ -34,6 +34,9 @@ export const subjectExportTables = {
   giveaway_entry: 'subscriber_id=$1',
   // E4-08: the member's X post link (decision 9). Erasure deletes these rows.
   giveaway_social_entry: 'subscriber_id=$1',
+  // E4-14: the member's answer to the entry step (country, time, rules
+  // version and hash). Erasure deletes the row.
+  giveaway_entry_country: 'subscriber_id=$1',
   giveaway_draw_snapshot_row: 'subscriber_id=$1',
   // E8-05: the member's random pseudonym in each draw (D-271 item 3).
   // Erasure keeps the rows, as it keeps the snapshot rows.

@@ -45,6 +45,9 @@ const defaults = {
       prizeHoldDays: 37,
       // The founder's answer of 2026-12-29 (E4-16).
       winnerResponseDays: 7,
+      // E4-14 (D-273): empty until the founder names the countries
+      // (FOUNDER-INPUT P-056).
+      openCountries: [],
     },
     competition: {
       topN: 10,
@@ -265,6 +268,7 @@ test('the boot module accepts both defaults and a filled configuration', async (
         imagePath: 'public/images/items/field-tested.webp',
         drawAt: '2027-07-20T14:30:00.125Z',
         winnerResponseDays: 7,
+        openCountries: ['DE', 'NL'],
       },
       competition: {
         ...defaults.campaign.competition,
@@ -296,6 +300,7 @@ test('the boot module accepts both defaults and a filled configuration', async (
   );
   assert.equal(parsed.campaign.competition.poolMinor, 800_000n);
   assert.equal(parsed.campaign.giveaway1.winnerResponseDays, 7);
+  assert.deepEqual(parsed.campaign.giveaway1.openCountries, ['DE', 'NL']);
   assert.equal(parsed.campaign.competition.prizes[1].valueMinor, 65_000n);
   assert.equal(parsed.launch.at, settings.launch.at);
   assert.deepEqual(parsed.company, settings.company);
@@ -560,6 +565,46 @@ test('E4-07 item 4: entries.join and entries.referralPerFriend accept only 0 or 
         `${key} = ${value}`,
       );
     }
+  }
+});
+
+test('E4-14: campaign.giveaway1.openCountries holds unique ISO 3166-1 alpha-2 codes and ships empty', () => {
+  const withCountries = (value: unknown) => ({
+    ...defaults,
+    campaign: {
+      ...defaults.campaign,
+      giveaway1: { ...defaults.campaign.giveaway1, openCountries: value },
+    },
+  });
+  assert.deepEqual(
+    campaignSettingsSchema.parse(defaults).campaign.giveaway1.openCountries,
+    [],
+  );
+  for (const value of [[], ['DE'], ['DE', 'NL', 'SE'], ['GB']])
+    assert.equal(
+      campaignSettingsSchema.safeParse(withCountries(value)).success,
+      true,
+      JSON.stringify(value),
+    );
+  for (const value of [
+    ['de'],
+    ['DEU'],
+    ['UK'],
+    ['ZZ'],
+    [''],
+    ['DE', 'DE'],
+    'DE',
+    null,
+    [276],
+  ]) {
+    const result = campaignSettingsSchema.safeParse(withCountries(value));
+    assert.equal(result.success, false, JSON.stringify(value));
+    assert.ok(
+      result.error?.issues.some((issue) =>
+        issue.path.join('.').startsWith('campaign.giveaway1.openCountries'),
+      ),
+      JSON.stringify(value),
+    );
   }
 });
 

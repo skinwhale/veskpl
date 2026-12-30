@@ -11,6 +11,7 @@ import {
   createGiveawayEligibilityService,
   createGiveawayEligibilityServiceWithDependencies,
 } from '../src/server/giveaway/eligibility.ts';
+import { sampleOpenCountries } from './helpers/giveaway-entry-country.ts';
 
 const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
@@ -32,6 +33,8 @@ const createFlagService = (
   createBaseFlagService(database, {
     currentRules: async () => sampleRules,
     periodStart: new Date(sampleEntriesFrom),
+    // E4-14 (D-273 item 5): a sample open-country list.
+    openCountries: sampleOpenCountries,
     ...giveaway,
     emailQuota: paidQuota,
   });
@@ -42,9 +45,21 @@ const baseUrl =
 const appPassword =
   process.env.VELSKINS_APP_DB_PASSWORD ?? 'velskins-app-local-only';
 
-test('eligibility and entry accrual read no location field', async () => {
+test('eligibility reads no location field, and entry accrual reads the country only from the stored entry answer (E4-14)', async () => {
   const directory = new URL('../src/server/giveaway/', import.meta.url);
   const names = ['eligibility.ts', 'accrue.ts', 'reconcile.ts'];
+  // E4-14 (D-273 item 1): accrual and reconciliation compare the member's
+  // stored answer with `campaign.giveaway1.openCountries`, through these
+  // names only. The country is never guessed from an IP address.
+  const storedAnswer: Readonly<Record<string, readonly string[]>> = {
+    'eligibility.ts': [],
+    'accrue.ts': [
+      'shippedOpenCountries',
+      'openCountries',
+      'enteredFromOpenCountry',
+    ],
+    'reconcile.ts': ['shippedOpenCountries', 'openCountries'],
+  };
   for (const name of names) {
     const source = await readFile(new URL(name, directory), 'utf8');
     const parsed = ts.createSourceFile(
@@ -54,11 +69,16 @@ test('eligibility and entry accrual read no location field', async () => {
       true,
       ts.ScriptKind.TS,
     );
-    const locationInput = /country|region|location/iu;
+    const locationInput = /country|countries|region|location/iu;
+    const addressInput = /geo|clientaddress|ipaddress|address/iu;
     function scan(node: ts.Node): void {
       if (
-        (ts.isIdentifier(node) && locationInput.test(node.text)) ||
-        (ts.isStringLiteralLike(node) && locationInput.test(node.text))
+        (ts.isIdentifier(node) &&
+          ((locationInput.test(node.text) &&
+            !(storedAnswer[name] ?? []).includes(node.text)) ||
+            addressInput.test(node.text))) ||
+        (ts.isStringLiteralLike(node) &&
+          (locationInput.test(node.text) || addressInput.test(node.text)))
       ) {
         assert.fail(
           `${name} references a location input: ${node.getText(parsed)}`,

@@ -51,14 +51,17 @@ export const emailCopy = {
         `Giveaway 1: pre-launch draw. ${prize}, funded by Velskins, drawn ${drawWhen}. Audited draw, rules published in advance.`,
       drawWhen: (date: string, time: string) => `${date} at ${time} UTC`,
       howToEnter: 'How to enter:',
+      // FOUNDER-INPUT P-056: the joining entry comes from entering the
+      // giveaway from an open country (E4-14).
       join: (entries: number) =>
-        `Join the waitlist (Steam sign-in + verified e-mail): +${entries}`,
+        `Enter the giveaway from an open country: +${entries}`,
       referral: (entries: number, max: number) =>
         `Refer a friend who joins and verifies: +${entries} each, max ${max}`,
       xShare: (entries: number) => `Share on X: +${entries}`,
       cap: (cap: number) => `Up to ${cap} entries per member.`,
+      // FOUNDER-INPUT P-056: as the entries card's footer line (E4-14).
       eligibility:
-        'Eligible Steam accounts only (non-limited, verified e-mail). Audited draw.',
+        'Eligible: verified members with a non-limited Steam account who enter from an open country. Audited draw.',
       rules: 'Read the rules',
     },
   },

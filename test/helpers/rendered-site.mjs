@@ -4,6 +4,7 @@ import {
   mkdir,
   mkdtemp,
   readdir,
+  readFile,
   rm,
   symlink,
   writeFile,
@@ -49,17 +50,39 @@ export const sampleGiveawayRules = {
 };
 
 /**
+ * A sample open-country list (E4-14, D-273 item 5): the shipped list is empty
+ * until the founder names the countries (P-056), and no member holds an
+ * entry without an answer from a listed country.
+ */
+export const sampleOpenCountries = Object.freeze(['DE', 'NL']);
+
+/**
  * A root whose every entry links to the project's, except
- * `src/content/giveaway-rules`, which holds only the sample version. The
- * server reads the rules files from its working directory.
+ * `src/content/giveaway-rules`, which holds only the sample version, and
+ * `config/campaign.json`, which holds the sample open-country list. The
+ * server reads the rules files and the settings from its working directory.
  */
 async function sampleRulesRoot() {
   const directory = await mkdtemp(join(tmpdir(), 'velskins-sample-rules-'));
-  const overlay = async (from, to, keep) => {
+  const overlay = async (from, to, ...keep) => {
     for (const name of await readdir(from))
-      if (name !== keep) await symlink(join(from, name), join(to, name));
+      if (!keep.includes(name)) await symlink(join(from, name), join(to, name));
   };
-  await overlay(projectRoot, directory, 'src');
+  await overlay(projectRoot, directory, 'src', 'config');
+  await mkdir(join(directory, 'config'));
+  await overlay(
+    join(projectRoot, 'config'),
+    join(directory, 'config'),
+    'campaign.json',
+  );
+  const settings = JSON.parse(
+    await readFile(join(projectRoot, 'config/campaign.json'), 'utf8'),
+  );
+  settings.campaign.giveaway1.openCountries = [...sampleOpenCountries];
+  await writeFile(
+    join(directory, 'config/campaign.json'),
+    `${JSON.stringify(settings, null, 2)}\n`,
+  );
   await mkdir(join(directory, 'src'));
   await overlay(join(projectRoot, 'src'), join(directory, 'src'), 'content');
   await mkdir(join(directory, 'src/content'));
@@ -91,7 +114,8 @@ export async function startRenderedSiteServer({
   root = projectRoot,
   flags = {},
   turnstileFixture = false,
-  // Serve the sample rules version in place of the shipped one.
+  // Serve the sample rules version in place of the shipped one, and the
+  // sample open-country list (E4-14, D-273 item 5).
   sampleRules = false,
 } = {}) {
   // A fixture root already has its own build.
@@ -285,14 +309,11 @@ export function readableText(node, excluded = () => false) {
   return parts.join('').replace(/\s+/gu, ' ').trim();
 }
 
-/** The page's own content: `<main>` without the signup island. */
+/** The page's own content: the readable text of `<main>`. */
 export function mainText(document) {
   const main = elementWith(document, 'main');
   if (main === null) throw new Error('The page has no <main>.');
-  return readableText(
-    main,
-    (element) => element.name === 'valstara-signup-form',
-  );
+  return readableText(main);
 }
 
 /** Every `href` on the page that names a path on this site. */

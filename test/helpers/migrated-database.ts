@@ -7,6 +7,7 @@ import { createPool, type DatabasePool } from '../../src/server/db/pool.ts';
 import { createFlagService } from '../../src/server/flags/service.ts';
 import type { FlagService } from '../../src/server/flags/types.ts';
 import type { CurrentGiveawayRules } from '../../src/server/giveaway/accrue.ts';
+import { sampleOpenCountries } from './giveaway-entry-country.ts';
 
 const baseUrl =
   process.env.TEST_DATABASE_URL ??
@@ -66,6 +67,8 @@ export async function migratedDatabase(
         },
         currentRules: async () => testRules,
         periodStart: testPeriodStart,
+        // E4-14 (D-273 item 5): a sample open-country list.
+        openCountries: sampleOpenCountries,
       }),
     async dispose() {
       await app.close();

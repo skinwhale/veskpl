@@ -14,7 +14,14 @@ export interface TopTwentyReviewRepository {
   createBatch(id: string, membershipHash: Buffer): Promise<void>;
   findActive(): Promise<ActiveTopTwentyReviewRow | null>;
   invalidate(batchId: string): Promise<number>;
-  listCurrentMembers(limit: number): Promise<readonly TopTwentyEntryRow[]>;
+  /**
+   * The top of the draw population; `openCountries` is the current
+   * `campaign.giveaway1.openCountries` (E4-14, D-273 item 1).
+   */
+  listCurrentMembers(
+    limit: number,
+    openCountries: readonly string[],
+  ): Promise<readonly TopTwentyEntryRow[]>;
   recordOutcome(input: {
     readonly actor: string;
     readonly batchId: string;
@@ -56,14 +63,14 @@ export function createTopTwentyReviewRepository(
         values: [batchId],
       });
     },
-    listCurrentMembers(limit) {
+    listCurrentMembers(limit, openCountries) {
       return database.list<TopTwentyEntryRow>(
         {
           text: `
             WITH review_entries AS (
               -- E4-09 item 23: the population the next draw is taken from.
               SELECT id,subscriber_id,entries FROM giveaway_entry
-              WHERE ${drawPopulation('giveaway_entry')} AND NOT EXISTS
+              WHERE ${drawPopulation('giveaway_entry', '$1')} AND NOT EXISTS
                 (SELECT 1 FROM dsr_erasure e WHERE e.subscriber_id=giveaway_entry.subscriber_id)
               UNION
               -- The pending draw's committed snapshot keeps a member who left
@@ -79,6 +86,7 @@ export function createTopTwentyReviewRepository(
             GROUP BY subscriber_id
             ORDER BY SUM(entries) DESC, subscriber_id ASC
           `,
+          values: [[...openCountries]],
         },
         limit,
       );
