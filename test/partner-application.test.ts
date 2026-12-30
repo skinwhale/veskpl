@@ -537,7 +537,7 @@ test('the field schema is exactly the brief’s fields, with no address, phone, 
         /address|street|postcode|zip|phone|mobile|payout|bank|iban|paypal|tax|vat|invoice/iu,
         column,
       );
-    // The country lives only on partner (ADR-026; E4-09 item 12 drops the award record's country).
+    // The country lives on partner (ADR-026; E4-09 item 12 drops the award record's country) and, from E4-14, on giveaway_entry_country, the answer a member gives when entering Giveaway 1.
     const countryColumns = await fixture.owner.list<{ table_name: string }>(
       {
         text: `SELECT table_name FROM information_schema.columns
@@ -548,7 +548,7 @@ test('the field schema is exactly the brief’s fields, with no address, phone, 
     );
     assert.deepEqual(
       countryColumns.map((row) => row.table_name),
-      ['partner'],
+      ['giveaway_entry_country', 'partner'],
     );
     // No analytics event can carry it.
     for (const [name, definition] of Object.entries(eventRegistry))
