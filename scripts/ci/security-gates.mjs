@@ -590,20 +590,6 @@ export function scanForbiddenCopy(files, policy, { builtHtml = false } = {}) {
       issue('forbidden-copy', forbiddenCopyPolicy, 'entries must be non-empty'),
     ];
   }
-  if (
-    !Array.isArray(policy.approvedPaths) ||
-    !policy.approvedPaths.includes(builtHtmlGlob) ||
-    policy.approvedPaths.some((path) => typeof path !== 'string')
-  ) {
-    return [
-      issue(
-        'forbidden-copy',
-        forbiddenCopyPolicy,
-        'approvedPaths must list source paths and built HTML',
-      ),
-    ];
-  }
-
   const patterns = [];
   for (const [index, entry] of policy.entries.entries()) {
     if (
@@ -628,9 +614,15 @@ export function scanForbiddenCopy(files, policy, { builtHtml = false } = {}) {
   }
   if (issues.length > 0) return issues;
 
-  const approvedPaths = new Set(policy.approvedPaths);
   for (const { path, content } of files) {
-    if (!builtHtml && !approvedPaths.has(path)) continue;
+    if (
+      !builtHtml &&
+      !path.startsWith('src/copy/') &&
+      !path.startsWith('src/content/') &&
+      !path.endsWith('.astro')
+    ) {
+      continue;
+    }
     for (const { pattern, term, replacement } of patterns) {
       if (pattern.test(content)) {
         issues.push(

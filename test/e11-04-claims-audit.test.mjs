@@ -78,14 +78,12 @@ test('full-site customer copy, including email templates, has no forbidden or pl
   );
   const sources = await customerSources();
   for (const { path, source } of sources) {
-    if (policy.approvedPaths.includes(path)) {
-      for (const { term } of policy.entries)
-        assert.doesNotMatch(
-          source,
-          forbiddenTermPattern(term),
-          `${path}: forbidden ${term}`,
-        );
-    }
+    for (const { term } of policy.entries)
+      assert.doesNotMatch(
+        source,
+        forbiddenTermPattern(term),
+        `${path}: forbidden ${term}`,
+      );
     const placeholder = findPlaceholder(source);
     assert.equal(placeholder, null, `${path}: placeholder ${placeholder?.[0]}`);
   }

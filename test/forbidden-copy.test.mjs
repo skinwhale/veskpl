@@ -22,13 +22,6 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url));
 const policyPath = 'scripts/forbidden-copy.json';
 const policy = JSON.parse(await readFile(join(root, policyPath), 'utf8'));
-const sharedPaths = [
-  'src/copy/layout.ts',
-  'src/copy/primitives.ts',
-  'src/copy/error-pages.ts',
-  'src/copy/security.ts',
-  'src/copy/seo.ts',
-];
 const sourcePaths = execFileSync('git', ['ls-files', '-z'], {
   cwd: root,
   encoding: 'utf8',
@@ -82,39 +75,31 @@ for (const { term, replacement } of policy.entries) {
   });
 }
 
-test('the source scan checks all eligible tracked paths and skips unapproved paths', async () => {
-  const approved = new Set(policy.approvedPaths);
-  for (const path of [
-    ...sharedPaths,
-    'src/components/landing/faq-section.astro',
-  ]) {
-    assert.ok(approved.has(path), path);
-  }
+test('the source scan checks every eligible tracked path', async () => {
   const sources = await Promise.all(
     sourcePaths.map(async (path) => ({
       path,
       content: await readFile(join(root, path), 'utf8'),
     })),
   );
-  const matchingPaths = new Set(
-    scanForbiddenCopy(sources, {
-      ...policy,
-      approvedPaths: [...policy.approvedPaths, ...sourcePaths],
-    }).map((issue) => issue.path),
-  );
-  assert.deepEqual(
-    sourcePaths.filter(
-      (path) => !matchingPaths.has(path) && !approved.has(path),
-    ),
-    [],
-    'Clean tracked sources missing from approvedPaths',
-  );
+  assert.deepEqual(scanForbiddenCopy(sources, policy), []);
+
+  const { term, replacement } = policy.entries.at(-1);
+  for (const path of [
+    'src/copy/not-on-the-approved-list.ts',
+    'src/content/weekly-notes/forbidden-copy.md',
+  ]) {
+    assert.deepEqual(scanForbiddenCopy([{ path, content: term }], policy), [
+      {
+        scan: 'forbidden-copy',
+        path,
+        message: `forbidden copy "${term}"; use "${replacement}"`,
+      },
+    ]);
+  }
   assert.deepEqual(
     scanForbiddenCopy(
-      [
-        { path: 'src/copy/not-on-the-approved-list.ts', content: 'Valstara' },
-        { path: 'src/copy/security.ts', content: 'Better lucks' },
-      ],
+      [{ path: 'src/copy/security.ts', content: 'Better lucks' }],
       policy,
     ),
     [],

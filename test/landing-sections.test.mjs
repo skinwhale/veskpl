@@ -32,6 +32,19 @@ const policy = JSON.parse(
 );
 const rules = await readFile(join(root, 'docs/brand/copy-rules.md'), 'utf8');
 
+async function assertSourceCopyScanned(path) {
+  const { term, replacement } = policy.entries[0];
+  assert.deepEqual(scanForbiddenCopy([{ path, content: term }], policy), [
+    {
+      scan: 'forbidden-copy',
+      path,
+      message: `forbidden copy "${term}"; use "${replacement}"`,
+    },
+  ]);
+  const content = await readFile(join(root, path), 'utf8');
+  assert.deepEqual(scanForbiddenCopy([{ path, content }], policy), []);
+}
+
 const decode = (value) =>
   value
     .replace(/<[^>]+>/gu, '')
@@ -1091,10 +1104,8 @@ test('E5-08: the section sits after the giveaway section and before the partner 
     scanForbiddenCopy([asBuilt], policy, { builtHtml: true }),
     [],
   );
-  assert.ok(
-    policy.approvedPaths.includes('src/components/landing/referrals.astro'),
-  );
-  assert.ok(policy.approvedPaths.includes('src/islands/CopyLink.astro'));
+  await assertSourceCopyScanned('src/components/landing/referrals.astro');
+  await assertSourceCopyScanned('src/islands/CopyLink.astro');
 });
 
 test('E5-08: the CopyLink hold reads the duration token in milliseconds', () => {
@@ -1404,7 +1415,7 @@ test('E5-09: with the competition settings empty, the ladder says prizes are ann
   );
 });
 
-test('E5-09: the section sits after the referral section and before the partner program, and passes the forbidden-word scan', () => {
+test('E5-09: the section sits after the referral section and before the partner program, and passes the forbidden-word scan', async () => {
   for (const body of [competitionPages.on, competitionPages.off]) {
     const [html] = competitionSection(body);
     const competition = body.indexOf(html);
@@ -1423,9 +1434,7 @@ test('E5-09: the section sits after the referral section and before the partner 
     partnersPage.indexOf(competitionSection(partnersPage)[0]) <
       partnersPage.indexOf(partnersSection(partnersPage)),
   );
-  assert.ok(
-    policy.approvedPaths.includes('src/components/landing/competition.astro'),
-  );
+  await assertSourceCopyScanned('src/components/landing/competition.astro');
 });
 
 const giveawayOpen = { key: 'giveaway.open', enabled: true };
