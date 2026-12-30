@@ -175,7 +175,8 @@ export function createErasureService(
           const subject = await repo.subject(id);
           if (subject === null) throw new Error('dsr_subject_unavailable');
           try {
-            // FOUNDER-INPUT P-014: a pending address does not identify a contact.
+            // A pending address does not identify a contact (founder
+            // decision 2026-12-29, P-014).
             if (
               subject.verified_at !== null &&
               subject.email_normalised !== null

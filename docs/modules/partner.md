@@ -8,11 +8,11 @@ Applicants enter their social handles, choose which of those platforms they woul
 
 E-mail applications use double opt-in on a contact row without a SteamID64. Discord, WhatsApp and Telegram applications enter review on validated submission and create no subscriber. The founder verifies these contacts by hand. A Turnstile timeout leaves the typed values in the form. Non-e-mail submissions receive 503 without recording anything. E-mail takes the existing stricter rate limit and records the challenge-timeout flag when applicable.
 
-Drain the previous release's queued partner form intake before migrating. Migration 0091 locks the intake table against writes and refuses while either kind of work is unexpired. The worker removes old payloads as failed work without acting on their contents. The migration also refuses while any legacy partner has kind `standard` (FOUNDER-INPUT P-030). Old application answers stay under the existing purge. Approval of an old application returns 400 `invalid_input` (FOUNDER-INPUT P-031).
+Drain the previous release's queued partner form intake before migrating. Migration 0091 locks the intake table against writes and refuses while either kind of work is unexpired. The worker removes old payloads as failed work without acting on their contents. The migration also refuses while any legacy partner has kind `standard`; no legacy partner is converted (founder decision 2026-12-29, P-030). Old application answers stay under the existing purge. Approval of an old application returns 400 `invalid_input`: the applicant applies again on the new form (founder decision 2026-12-29, P-031).
 
 Approval requires a founder-chosen kind (`creator`, `community` or `vendor`) and code. Codes follow the main platform's format and blocklist and are unique regardless of case. Review mail goes only to confirmed addresses. The founder can replace a code from approval onward, while its registry row still has an owner. Replacement retires the old code permanently, preserves every existing attribution and writes `partner.code_changed`. The new code is registered inactive and uses the same activation path as the original.
 
-The review CSV preserves its columns, order and paging. It includes unpurged contracted partners with a verified linked member and a confirmed, unsuppressed application inbox. E-mail and marketing consent columns come from the application inbox. Counts come from the linked member. New applications leave FULL_NAME empty (FOUNDER-INPUT P-032).
+The review CSV preserves its columns, order and paging. It includes unpurged contracted partners with a verified linked member and a confirmed, unsuppressed application inbox. E-mail and marketing consent columns come from the application inbox. Counts come from the linked member. New applications leave FULL_NAME empty (founder decision 2026-12-29, P-032).
 
 ## Steam linking and dashboard
 
@@ -36,6 +36,6 @@ Optional mail uses the linked, verified Steam member's confirmed address. The li
 
 ## Data requests
 
-FOUNDER-INPUT P-029. A Steam-session data request includes the partner directly linked to that SteamID64. Deleting through that session purges that partner and clears the link in the request transaction. Member erasure is then fulfilled through the existing queue.
+Founder decision 2026-12-29 (P-029): a Steam-session data request includes the partner directly linked to that SteamID64. Deleting through that session purges that partner and clears the link in the request transaction. Member erasure is then fulfilled through the existing queue.
 
 A confirmed mailbox covers its own application, without disclosing the linked SteamID64. When both rows independently confirmed the same inbox, one mailbox confirmation can cover both rows under P-014. Erasure of the application contact detaches historical edges that used that row as the referrer. Edges referred by the linked Steam member keep their endpoints when only the application contact is erased. Erasure of that member detaches its edges.

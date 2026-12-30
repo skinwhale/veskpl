@@ -51,7 +51,7 @@ export const adminCopy = {
   partnerWrongStatus: (status: string) =>
     `That command does not apply to a partner whose status is ${status}.`,
   partnerCodeRefusal: {
-    // FOUNDER-INPUT P-007
+    // Approved by the founder on 2026-12-29 (P-007).
     format: 'That code is not 6 to 16 letters and digits without I, O, 0 or 1.',
     blocked: 'That code is on the blocklist.',
     taken: 'That code is already registered.',

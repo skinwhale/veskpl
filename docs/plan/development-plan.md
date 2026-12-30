@@ -3364,5 +3364,7 @@ Item numbers continue from the 2026-12-15 block.
 - `git grep "FOUNDER-INPUT P-"`, outside those paths, finds only the numbers that still have a row, and every row that remains has at least one marker or names its file and key.
 - The full suite passes with no assertion changed.
 **Tests:** the full suite; no new test.
+**Founder decisions (2026-12-30):**
+1. **The open P-012 row names its file and key, because no file carries a `FOUNDER-INPUT P-012` marker.** In `docs/open-questions.md` §6, the P-012 row's location cell becomes: "The placeholder rules version E4-09 publishes, `src/content/giveaway-rules/VS-GW1-20261228-r1.md`, key `placeholder: true` (the content file carries no marker; see P-048)". The row, its answer and its open question stay; the content file, the code and the tests are not changed. This meets the acceptance criterion "every row that remains has at least one marker or names its file and key" (`AGENTS.md` §4, "Registered stand-ins": name the file and key where the file holds no comment). *(accepted under the standing rule for questions the documents settle)*
 **Docs:** [`../open-questions.md`](../open-questions.md) §6, and each document that carried a marker.
 **Done when:** the shared [Definition of done](../testing/strategy.md#definition-of-done) holds.

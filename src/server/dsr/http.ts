@@ -94,7 +94,8 @@ export function createDsrService(
         )
           return { kind: 'rate_limited' };
         const work = withTransaction(database, async (connection) => {
-          // FOUNDER-INPUT P-014: bind only addresses confirmed at issuance.
+          // Bind only addresses confirmed at issuance (founder decision
+          // 2026-12-29, P-014).
           const [subject, coSubject] =
             email === null
               ? []
@@ -204,7 +205,8 @@ export function createDsrService(
         await repository.lockDraw();
         await createGiveawayAwardRepository(connection).lockFlow();
       }
-      // FOUNDER-INPUT P-014: recheck the subjects bound by this token only.
+      // Recheck the subjects bound by this token only (founder decision
+      // 2026-12-29, P-014).
       const subjects =
         session !== null
           ? [{ id: primary }]

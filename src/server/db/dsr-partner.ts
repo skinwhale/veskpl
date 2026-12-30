@@ -3,7 +3,8 @@ import type { DatabaseConnection } from './pool.ts';
 
 export function createDsrPartnerRepository(db: DatabaseConnection) {
   return {
-    // FOUNDER-INPUT P-029: the linked Steam session may download its partner record.
+    // The linked Steam session may download its partner record (founder
+    // decision 2026-12-29, P-029).
     exportLinked(steamId64: string) {
       return db.readOne<{ data: Record<string, unknown> }>({
         text: `SELECT to_jsonb(p) AS data FROM partner p
@@ -12,7 +13,8 @@ export function createDsrPartnerRepository(db: DatabaseConnection) {
       });
     },
 
-    // FOUNDER-INPUT P-029: erasure through the linked session also unlinks Steam.
+    // Erasure through the linked session also unlinks Steam (founder
+    // decision 2026-12-29, P-029).
     purgeLinked(steamId64: string, now: Date) {
       return db.execute({
         text: `UPDATE partner SET ${purgedPersonalFields}, steam_id64 = NULL,

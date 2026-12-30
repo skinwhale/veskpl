@@ -422,7 +422,8 @@ export interface PartnerExportSnapshot {
   close(): Promise<void>;
 }
 
-// FOUNDER-INPUT P-032: the review CSV requires both the member and the application mailbox.
+// The review CSV requires both the member and the application mailbox
+// (founder decision 2026-12-29, P-032).
 // A partner holds at most one code (uq_referral_code_partner_owner).
 const contractedPartnerRows = `
   FROM partner p

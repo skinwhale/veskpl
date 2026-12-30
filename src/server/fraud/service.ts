@@ -145,9 +145,9 @@ export async function flagLinkedIpRange(
     await createIpVelocityRepository(connection).findReferralPrefixHashes(
       subscriberId,
     );
-  // FOUNDER-INPUT P-047: an open linked_ip_range flag keeps the referred
-  // member off the leaderboards until it is reviewed, like every other kind;
-  // the three ranking queries are unchanged (docs/open-questions.md §6).
+  // An open linked_ip_range flag keeps the referred member off the
+  // leaderboards until it is reviewed, like every other kind; the three
+  // ranking queries are unchanged (founder decision 2026-12-29, P-047).
   if (
     pair === null ||
     pair.referred_hash === null ||

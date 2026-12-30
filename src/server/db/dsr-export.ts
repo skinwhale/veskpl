@@ -44,19 +44,20 @@ export const subjectExportTables = {
   giveaway_draw_selection: 'subscriber_id=$1',
   giveaway_award: 'subscriber_id=$1',
   giveaway_award_candidate: 'subscriber_id=$1',
-  // FOUNDER-INPUT P-052: the activity check's decision on the member's
-  // referral entries, with any reason the founder typed (E4-09 item 31).
+  // The activity check's decision on the member's referral entries, with any
+  // reason the founder typed (E4-09 item 31). Included and kept at erasure
+  // (founder decision 2026-12-29, P-052).
   giveaway_entry_review:
     'entry_id IN (SELECT id FROM giveaway_entry WHERE subscriber_id=$1::uuid)',
-  // FOUNDER-INPUT P-052: the identity and trade checks on the member's prize.
+  // The identity and trade checks on the member's prize (P-052).
   giveaway_winner_check:
     'award_id IN (SELECT id FROM giveaway_award WHERE subscriber_id=$1::uuid)',
-  // FOUNDER-INPUT P-053: that one of the member's referral entries is on the
-  // activity-check list (E8-03). Nothing from the marketplace file is kept,
+  // That one of the member's referral entries is on the activity-check list
+  // (E8-03; founder decision 2026-12-29, P-053). Nothing from the marketplace file is kept,
   // and the friend's SteamID64 is not exported. Erasure keeps the rows.
   giveaway_activity_list:
     'entry_id IN (SELECT id FROM giveaway_entry WHERE subscriber_id=$1::uuid)',
-  // FOUNDER-INPUT P-053: the outcome recorded on the member's winning X post.
+  // The outcome recorded on the member's winning X post (P-053).
   giveaway_x_post_check:
     'award_id IN (SELECT id FROM giveaway_award WHERE subscriber_id=$1::uuid)',
   giveaway_draw_void: 'subscriber_id=$1',

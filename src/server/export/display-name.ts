@@ -4,8 +4,8 @@
 export const exportDisplayNameLimit = 64;
 
 /**
- * FOUNDER-INPUT P-039: a partner's own display name, else its linked member's
- * Steam name; for a `user` line (no own name), the member's Steam name
+ * A partner's own display name, else its linked member's Steam name (founder
+ * decision 2026-12-29, P-039); for a `user` line (no own name), the member's Steam name
  * (OQ-19). A longer name is shortened to at most 64 UTF-16 code units without
  * splitting a surrogate pair. `null` means no name at all, and then there is no
  * `partners.jsonl` line: no fallback name is invented.

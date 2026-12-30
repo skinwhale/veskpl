@@ -84,8 +84,8 @@ const emailStepPaused =
   !isVerifiedMember(member) &&
   (signupsClosed || member.status !== 'pending') &&
   !signupEnabled;
-// E4-03 decision 6 (FOUNDER-INPUT P-027): a session with no member is a
-// limited visitor waiting at the limited-account step.
+// E4-03 decision 6 (founder decision 2026-12-29, P-027): a session with no
+// member is a limited visitor waiting at the limited-account step.
 const state =
   member === null
     ? session !== null

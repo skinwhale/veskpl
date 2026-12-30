@@ -20,11 +20,11 @@ export const partnersCopy = {
   // beyond it; a number comes only from its setting.
   faq: {
     // Source: design spec §5 ("FAQ for partners").
-    // FOUNDER-INPUT P-037: the founder writes or approves the FAQ.
+    // The founder approved the heading and every question and answer below
+    // on 2026-12-29 (P-037).
     heading: 'FAQ for partners',
     // Source: BP §8.5, BG §8, design spec §4.10 (20% of the seller fee from
     // referred users, for life); the share comes from `partners.commissionBps`.
-    // FOUNDER-INPUT P-037: the founder writes or approves this question and answer.
     commission: {
       question: 'How much commission does a partner earn?',
       answer: (commission: string) =>
@@ -32,7 +32,6 @@ export const partnersCopy = {
     },
     // Source: src/content/partner-programme.json ("How it works"); AGENTS.md
     // §2 rule 1 (a member counts once verified).
-    // FOUNDER-INPUT P-037: the founder writes or approves this question and answer.
     referral: {
       question: 'When does a referral count?',
       answer:
@@ -40,7 +39,6 @@ export const partnersCopy = {
     },
     // Source: PL-OQ-17, design spec §5 (the founder reviews; the reply comes
     // within `partners.replyWithinDays` days).
-    // FOUNDER-INPUT P-037: the founder writes or approves this question and answer.
     review: {
       question: 'Who reviews an application, and when is the reply?',
       answer: (days: number) =>
@@ -49,20 +47,17 @@ export const partnersCopy = {
     // Source: PL-OQ-17 items 3 and 4; E4-06's fourth Build item (the sign-up
     // link after approval and a signed contract; confirming the e-mail on
     // that sign-in activates the referral code).
-    // FOUNDER-INPUT P-037: the founder writes or approves this question and answer.
     approval: {
       question: 'What happens after an application is approved?',
       answer:
         'After approval and a signed contract, you receive a sign-up link to connect your Steam account. Confirming the e-mail address on that Steam sign-in activates your referral code.',
     },
     // Source: BP §8.5, BG §8 (non-gambling partners only).
-    // FOUNDER-INPUT P-037: the founder writes or approves this question and answer.
     promotion: {
       question: 'What can partners promote?',
       answer: 'The programme is for non-gambling promotion only.',
     },
     // Source: src/content/partner-programme.json ("The terms").
-    // FOUNDER-INPUT P-037: the founder writes or approves this question and answer.
     payment: {
       question: 'Who calculates and pays the commission?',
       answer:

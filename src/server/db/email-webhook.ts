@@ -17,7 +17,8 @@ export function createEmailWebhookRepository(database: DatabaseConnection) {
     ): Promise<void> {
       // Delayed processor logs must not recreate an erased email. Lock the
       // live subject so suppression and erasure serialize in either order.
-      // FOUNDER-INPUT P-014: both verified owners participate in the erasure guard.
+      // Both verified owners participate in the erasure guard (founder
+      // decision 2026-12-29, P-014).
       const subjects = await database.list<{ id: string }>(
         {
           text: `SELECT id FROM subscriber WHERE email_normalised=$1 AND verified_at IS NOT NULL

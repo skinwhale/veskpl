@@ -530,7 +530,7 @@ test('E4-12 the public response holds rank, exactly one name and the count, and 
   }
 });
 
-test('E4-12 stand-in P-045: while steam.profile is off no name is stored, and the route serves handles even from a snapshot holding names', async () => {
+test('E4-12 founder decision 2026-12-29, P-045: while steam.profile is off no name is stored, and the route serves handles even from a snapshot holding names', async () => {
   const fixture = await createDatabaseFixture();
   try {
     const verifiedAt = new Date('2026-09-20T08:00:00.000Z');

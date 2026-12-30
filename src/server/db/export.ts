@@ -12,18 +12,18 @@ import type { DatabaseClient, DatabasePool } from './pool.ts';
 
 export const exportBatchSize = 1000;
 
-// FOUNDER-INPUT P-040: the partner statuses handed to the marketplace as
+// The partner statuses handed to the marketplace as
 // `partners.jsonl` lines (a working commission code). Every other status is
 // exported only on the partner-status line, and its partner edges only on
-// the referral line.
+// the referral line (founder decision 2026-12-29, P-040).
 export const exportedPartnerStatuses = ['active', 'paused'] as const;
 
 // The partner statuses whose partner-status line carries the contact method
 // and value (founder, 2026-12-29): signed partners only.
 export const contactPartnerStatuses = ['active', 'paused'] as const;
 
-// FOUNDER-INPUT P-041: the member statuses left off the member line. Every
-// other member with a SteamID64 is exported, with its status.
+// The member statuses left off the member line. Every other member with a
+// SteamID64 is exported, with its status (founder decision 2026-12-29, P-041).
 export const unexportedMemberStatuses = [
   'unsubscribed',
   'erasure_pending',
@@ -50,9 +50,10 @@ function approvalTime(partner: string): string {
 // `exportedPartnerStatuses`.
 const contractRows = `
   -- A partner line: an exported status, not purged, with a kind, a code, an
-  -- approval time and a name (FOUNDER-INPUT P-039: its own display name, else
-  -- its linked member's Steam name; exportDisplayName applies the same rule
-  -- to the values and refuses a row this predicate let through without one).
+  -- approval time and a name (founder decision 2026-12-29, P-039: its own
+  -- display name, else its linked member's Steam name; exportDisplayName
+  -- applies the same rule to the values and refuses a row this predicate let
+  -- through without one).
   partner_line AS (
     SELECT p.id, p.partner_type, code.code, approval.approved_at, p.steam_id64,
       p.display_name AS own_name, linked.steam_persona AS steam_name
@@ -64,8 +65,8 @@ const contractRows = `
       AND p.partner_type IS NOT NULL AND approval.approved_at IS NOT NULL
       AND COALESCE(p.display_name, linked.steam_persona) IS NOT NULL
   ),
-  -- FOUNDER-INPUT P-038: an edge that earns credit on the site today and whose
-  -- friend still has a SteamID64. Together with the attribution rows below
+  -- An edge that earns credit on the site today and whose friend still has a
+  -- SteamID64 (founder decision 2026-12-29, P-038). Together with the attribution rows below
   -- (a referrer with a partners.jsonl line), this is the one selection of
   -- attributions; every other edge is only on the referral line.
   credited_edge AS (
@@ -87,7 +88,7 @@ const contractRows = `
         WHERE ce.partner_id IS NULL AND ce.referrer_id = s.id
       )
   ),
-  -- FOUNDER-INPUT P-038: the attribution lines, each naming a partners.jsonl
+  -- The attribution lines (P-038), each naming a partners.jsonl
   -- line: the edge's partner, or its member referrer's user line.
   attribution AS (
     SELECT ce.referred_steam_id64, ce.created_at,

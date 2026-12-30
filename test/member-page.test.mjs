@@ -738,8 +738,9 @@ test(
         await tab.waitForURL(`${browserOrigin}/me`);
         await tab.locator('[data-me-state="left"]').waitFor();
 
-        // FOUNDER-INPUT P-024: only changes to the member's own record are
-        // audited (marketing and leave); sign-out and resend write no row.
+        // Only changes to the member's own record are audited (marketing and
+        // leave); sign-out and resend write no row (founder decision
+        // 2026-12-29, P-024).
         const alphaAudit = await auditRows(ids.alpha);
         assert.deepEqual(
           alphaAudit.map(({ action, actor }) => [action, actor]),

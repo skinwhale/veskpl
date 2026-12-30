@@ -80,7 +80,7 @@ const gateLocations = {
 } as const;
 
 const referralFormField = z.string();
-// FOUNDER-INPUT P-027: the limited-account step's "continue" button.
+// The limited-account step's "continue" button (P-027).
 const limitedAckField = z.literal('yes');
 const browserForm = z
   .string()
@@ -341,8 +341,9 @@ export function createSteamSignIn(options: SteamFlowOptions) {
           ? capture.verifyRef(field.data ?? null)
           : null;
         const referral = referralOn ? carriedReferral(form, accepted) : null;
-        // FOUNDER-INPUT P-027: "continue" from the limited-account step
-        // carries the SteamID64 of the session that saw it (decision 6).
+        // "Continue" from the limited-account step carries the SteamID64 of
+        // the session that saw it (decision 6; founder decision 2026-12-29,
+        // P-027).
         const current = readSessionCookie(input.cookies);
         const ack =
           link === null &&
@@ -444,8 +445,9 @@ export function createSteamSignIn(options: SteamFlowOptions) {
               gate.kind === 'limited' &&
               (await members.findSteamMember(verified.steamId64, true)) === null
             ) {
-              // FOUNDER-INPUT P-027: a limited new visitor waits as a session
-              // with no member, no pending row and no stored capture.
+              // A limited new visitor waits as a session with no member, no
+              // pending row and no stored capture (founder decision
+              // 2026-12-29, P-027).
               const waiting = await createMemberSessionService(
                 connection,
                 options.settings,

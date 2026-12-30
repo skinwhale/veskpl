@@ -22,10 +22,9 @@ const dayMilliseconds = 24 * 60 * 60 * 1_000;
 const awardActor = 'system:award';
 
 /**
- * FOUNDER-INPUT P-051: the 37-day hold counts from the publication of the
- * draw that picked the winner (E4-09 item 21). The founder decides whether
- * it counts from there or from the day the winner's identity is confirmed
- * (PL-OQ-06 f); this is the one place that says so.
+ * The 37-day hold counts from the publication of the draw that picked the
+ * winner (E4-09 item 21; founder decision 2026-12-29, P-051, PL-OQ-06 f);
+ * this is the one place that says so.
  */
 export function prizeHoldUntil(
   drawPublishedAt: Date,

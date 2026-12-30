@@ -83,7 +83,8 @@ function competitorPayout(
   if (tier === undefined) return [];
 
   const amounts = payout(price, tier.bps, withdrawal, conversion, rounding);
-  // FOUNDER-INPUT P-008: omit the competitor when cash-out would cost more than its net proceeds.
+  // Omit the competitor when cash-out would cost more than its net proceeds
+  // (founder decision 2026-12-29, P-008).
   if (amounts.landedMinor < 0n) return [];
 
   return [

@@ -106,8 +106,8 @@ export const emailCopy = {
     // E11.8-03: the heading above the founder's note, as in the partner
     // digest. The note itself is the founder's own words, from
     // src/content/weekly-notes/.
-    // FOUNDER-INPUT P-021: the heading names no founder until the founder
-    // decides whether a name belongs in it (BG §3.1, CI-082).
+    // The heading names no founder, with no setting; the founder signs a note
+    // in its text (founder decision 2026-12-29, P-021; BG §3.1, CI-082).
     noteHeading: 'A note from the founder:',
   },
   // E7-04: the launch announcement. Its one button opens site.marketplaceUrl.
