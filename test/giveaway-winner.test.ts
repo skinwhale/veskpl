@@ -68,7 +68,7 @@ const createDrawService = (
   });
 
 // E4-09 (decision 5, items 14, 19, 20 and 21): the winner process that
-// replaces the Valstara award flow. The winner is asked for nothing on the
+// replaces the earlier award flow. The winner is asked for nothing on the
 // site; a person records the identity and trade checks; a failed winner is
 // replaced and drawn again by a new draw.
 

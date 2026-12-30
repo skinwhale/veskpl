@@ -309,14 +309,11 @@ export function readableText(node, excluded = () => false) {
   return parts.join('').replace(/\s+/gu, ' ').trim();
 }
 
-/** The page's own content: `<main>` without the signup island. */
+/** The page's own content: the readable text of `<main>`. */
 export function mainText(document) {
   const main = elementWith(document, 'main');
   if (main === null) throw new Error('The page has no <main>.');
-  return readableText(
-    main,
-    (element) => element.name === 'valstara-signup-form',
-  );
+  return readableText(main);
 }
 
 /** Every `href` on the page that names a path on this site. */
