@@ -85,14 +85,18 @@ test('the source scan checks every eligible tracked path', async () => {
   assert.deepEqual(scanForbiddenCopy(sources, policy), []);
 
   const { term, replacement } = policy.entries.at(-1);
-  const path = 'src/copy/not-on-the-approved-list.ts';
-  assert.deepEqual(scanForbiddenCopy([{ path, content: term }], policy), [
-    {
-      scan: 'forbidden-copy',
-      path,
-      message: `forbidden copy "${term}"; use "${replacement}"`,
-    },
-  ]);
+  for (const path of [
+    'src/copy/not-on-the-approved-list.ts',
+    'src/content/weekly-notes/forbidden-copy.md',
+  ]) {
+    assert.deepEqual(scanForbiddenCopy([{ path, content: term }], policy), [
+      {
+        scan: 'forbidden-copy',
+        path,
+        message: `forbidden copy "${term}"; use "${replacement}"`,
+      },
+    ]);
+  }
   assert.deepEqual(
     scanForbiddenCopy(
       [{ path: 'src/copy/security.ts', content: 'Better lucks' }],
