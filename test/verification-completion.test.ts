@@ -22,6 +22,10 @@ import {
 } from './helpers/listen-port.mjs';
 import { ensureAppBuild } from '../scripts/ci/app-build.mjs';
 import { seedSteamMember } from './helpers/steam-member-fixture.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
 
 const defaultDatabaseUrl =
   'postgresql://velskins_owner:velskins-local-only@127.0.0.1:55432/postgres';
@@ -573,6 +577,16 @@ test('I1: neither a confirmed mailbox without Steam nor Steam without a confirme
     const ranking = createRankingRepository(fixture.applicationDatabase);
     const weekly = createWeeklyCampaignRepository(fixture.applicationDatabase);
     const giveaway = createGiveawayEntryRepository(fixture.applicationDatabase);
+    // E4-14 (D-273 item 5): everyone here has entered with a sample open
+    // country, so only verification decides who is entitled.
+    await enterWithSampleCountry(fixture.database, [
+      attributedReferrer,
+      confirmedReferrer,
+      emailOnly,
+      steamOnly.id,
+      emailOnlyWithCredit,
+      steamOnlyWithCredit.id,
+    ]);
     assert.deepEqual(
       (await ranking.listLeaderboardCandidates(10))
         .map((member) => member.subscriber_id)
@@ -590,6 +604,7 @@ test('I1: neither a confirmed mailbox without Steam nor Steam without a confirme
           new Date('2026-09-09T00:00:00Z'),
           10,
           getCampaignSettings().campaign.giveaway1.entries,
+          sampleOpenCountries,
         )
       )
         .map(({ method, subscriberId }) => ({ method, subscriberId }))

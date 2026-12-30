@@ -9,7 +9,11 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { testPool } from './helpers/pg-pool.ts';
 
-import { giveawaySocialCopy } from '../src/copy/giveaway.ts';
+import {
+  giveaway1Copy,
+  giveawayEntryStepCopy,
+  giveawaySocialCopy,
+} from '../src/copy/giveaway.ts';
 import { memberStatusCopy } from '../src/copy/member-status.ts';
 import {
   STEAM_API_KEY_WARNING,
@@ -28,6 +32,7 @@ import {
 } from './helpers/container-owner.mjs';
 import { publishedPort, reserveListenPort } from './helpers/listen-port.mjs';
 import { connectBrowser } from './helpers/site-theme.mjs';
+import { enterWithSampleCountry } from './helpers/giveaway-entry-country.ts';
 import { seedSteamSession } from './helpers/steam-member-fixture.ts';
 import { startRenderedSiteServer } from './helpers/rendered-site.mjs';
 
@@ -952,6 +957,11 @@ test(
           key === 'limited',
         ],
       );
+    // E4-14 (D-273 item 5): both have entered with a sample open country.
+    await enterWithSampleCountry(
+      owner,
+      Object.values(members).map((member) => member.id),
+    );
     const sessions = {
       eligible: await seedSteamSession(database, members.eligible.steamId64),
       limited: await seedSteamSession(database, members.limited.steamId64),
@@ -1137,6 +1147,267 @@ test(
           paused.headers.get('Location'),
           '/me?giveaway=unavailable',
         );
+      },
+    );
+  },
+);
+
+test(
+  'E4-14 /me: the "Enter the giveaway" step for a verified member, its answers, the landing line, and none of it with giveaway.visible off',
+  { timeout: 300_000 },
+  async (t) => {
+    const app = await startRenderedSiteServer({
+      label: 'E4-14 member page',
+      flags: {
+        'member.dashboard': true,
+        'giveaway.visible': true,
+        'giveaway.open': true,
+      },
+      // The sample rules version, its entry period and the sample
+      // open-country list (E4-09 item 26 rule (e); D-273 item 5).
+      sampleRules: true,
+    });
+    const owner = testPool({ connectionString: app.ownerDatabaseUrl });
+    const database = createPool(app.databaseUrl);
+    t.after(async () => {
+      await database.close();
+      await owner.end();
+      await app.dispose();
+    });
+    const members = {
+      open: { id: randomUUID(), steamId64: '76561198000514201' },
+      closed: { id: randomUUID(), steamId64: '76561198000514202' },
+      limited: { id: randomUUID(), steamId64: '76561198000514203' },
+    };
+    for (const [key, member] of Object.entries(members))
+      await owner.query(
+        `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain,
+          verified_at, steam_limited)
+        VALUES ($1, $2, 'verified', $3, $3, 'example.test', $4, $5)`,
+        [
+          member.id,
+          member.steamId64,
+          `${key}-enter@example.test`,
+          new Date('2026-12-20T10:00:00Z'),
+          key === 'limited',
+        ],
+      );
+    const sessions = {};
+    for (const [key, member] of Object.entries(members))
+      sessions[key] = await seedSteamSession(database, member.steamId64);
+    const origin = `http://127.0.0.1:${app.port}`;
+    const page = async (path, session) =>
+      (
+        await globalThis.fetch(origin + path, {
+          redirect: 'manual',
+          headers: { Cookie: session.cookie },
+        })
+      ).text();
+    const enter = (country, session) =>
+      globalThis.fetch(origin + '/api/me/giveaway', {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          Origin: origin,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Cookie: session.cookie,
+          ...html,
+        },
+        body: new globalThis.URLSearchParams({
+          csrf: session.csrf,
+          entry: 'country',
+          country,
+        }),
+      });
+    const entryRows = async (id) =>
+      (
+        await owner.query(
+          'SELECT method FROM giveaway_entry WHERE subscriber_id = $1 ORDER BY method',
+          [id],
+        )
+      ).rows.map((row) => row.method);
+    const answerOf = async (id) =>
+      (
+        await owner.query(
+          'SELECT country FROM giveaway_entry_country WHERE subscriber_id = $1',
+          [id],
+        )
+      ).rows.map((row) => row.country);
+    const stepOf = (body) =>
+      /<form\b[^>]*data-me-enter\b[^>]*>[\s\S]*?<\/form>/u.exec(body)?.[0];
+    const stepTexts = [
+      giveawayEntryStepCopy.step.body,
+      giveawayEntryStepCopy.step.fieldLabel,
+      giveawayEntryStepCopy.step.submit,
+      giveawayEntryStepCopy.notOpenThere,
+      giveaway1Copy.entries.enterOnMe,
+      ...Object.values(giveawayEntryStepCopy.results),
+    ];
+
+    await t.test(
+      'a verified member who has not entered sees the step: one select with every country, a link to the rules and one button',
+      async () => {
+        const body = await page('/me', sessions.open);
+        const step = stepOf(body);
+        assert.ok(step, 'the step');
+        assert.match(step, /action="\/api\/me\/giveaway"/u);
+        assert.match(step, /method="post"/u);
+        assert.match(step, /name="entry" value="country"/u);
+        assert.ok(step.includes(`value="${sessions.open.csrf}"`));
+        const select = /<select\b[^>]*>/u.exec(step)?.[0];
+        assert.ok(select);
+        assert.match(select, /id="me-enter-country"/u);
+        assert.match(select, /name="country"/u);
+        assert.match(select, /\brequired\b/u);
+        assert.equal((step.match(/<select\b/gu) ?? []).length, 1);
+        const codes = [...step.matchAll(/<option value="([A-Z]{2})"/gu)].map(
+          (match) => match[1],
+        );
+        assert.equal(codes.length, 249);
+        assert.equal(new Set(codes).size, 249);
+        assert.match(step, /<option value="DE"[^>]*>Germany<\/option>/u);
+        assert.match(step, /<option value="US"[^>]*>United States<\/option>/u);
+        const rules = /<a\b[^>]*data-me-enter-rules[^>]*>/u.exec(step)?.[0];
+        assert.ok(rules, 'the rules link');
+        assert.match(rules, /href="\/giveaway\/rules"/u);
+        assert.equal((step.match(/<button\b/gu) ?? []).length, 1);
+        assert.match(step, /<button\b[^>]*type="submit"/u);
+        for (const text of [
+          giveawayEntryStepCopy.step.body,
+          giveawayEntryStepCopy.step.fieldLabel,
+          giveawayEntryStepCopy.step.choose,
+          giveawayEntryStepCopy.step.submit,
+          giveawayEntryStepCopy.step.rulesLink,
+        ])
+          assert.ok(step.includes(text), text);
+        assert.ok(body.includes(giveaway1Copy.entries.rows.join));
+        // On /me the step takes the line's place: no line, and no link to /me.
+        assert.doesNotMatch(body, /data-entries-line=|data-entries-enter/u);
+        assert.ok(!body.includes(giveaway1Copy.entries.enterOnMe));
+        assert.deepEqual(await entryRows(members.open.id), []);
+      },
+    );
+
+    await t.test(
+      'the landing card points a member who has not entered to the step on /me',
+      async () => {
+        const body = await page('/', sessions.open);
+        assert.equal(stepOf(body), undefined);
+        const link = /<a\b[^>]*data-entries-enter[^>]*>[\s\S]*?<\/a>/u.exec(
+          body,
+        )?.[0];
+        assert.ok(link, 'the landing line');
+        assert.match(link, /href="\/me"/u);
+        assert.ok(link.includes(giveaway1Copy.entries.enterOnMe));
+        assert.ok(body.includes(giveaway1Copy.entries.eligibility));
+      },
+    );
+
+    await t.test('a limited member sees no step', async () => {
+      const body = await page('/me', sessions.limited);
+      assert.equal(stepOf(body), undefined);
+      assert.ok(!body.includes(giveaway1Copy.entries.enterOnMe));
+      const refused = await enter('DE', sessions.limited);
+      assert.equal(refused.status, 303);
+      assert.equal(
+        refused.headers.get('Location'),
+        '/me?giveaway=enter-not-eligible',
+      );
+      assert.deepEqual(await answerOf(members.limited.id), []);
+      assert.deepEqual(await entryRows(members.limited.id), []);
+    });
+
+    await t.test(
+      'entering from an open country stores the answer and the joining entry, and the step is gone',
+      async () => {
+        const entered = await enter('DE', sessions.open);
+        assert.equal(entered.status, 303);
+        assert.equal(entered.headers.get('Location'), '/me?giveaway=entered');
+        assert.deepEqual(await answerOf(members.open.id), ['DE']);
+        assert.deepEqual(await entryRows(members.open.id), ['base']);
+        const body = await page('/me?giveaway=entered', sessions.open);
+        assert.ok(body.includes(giveawayEntryStepCopy.results.entered));
+        assert.equal(stepOf(body), undefined);
+        assert.ok(!body.includes(giveaway1Copy.entries.enterOnMe));
+        assert.doesNotMatch(body, /data-entries-line="(?:enter|not-open)"/u);
+        // The country is never shown back.
+        assert.doesNotMatch(body, />Germany</u);
+
+        const again = await enter('NL', sessions.open);
+        assert.equal(
+          again.headers.get('Location'),
+          '/me?giveaway=already-answered',
+        );
+        assert.deepEqual(await answerOf(members.open.id), ['DE']);
+        assert.deepEqual(await entryRows(members.open.id), ['base']);
+      },
+    );
+
+    await t.test(
+      'a member whose country is not open is told so, gets no entry and sees no step',
+      async () => {
+        const answered = await enter('US', sessions.closed);
+        assert.equal(answered.status, 303);
+        assert.equal(
+          answered.headers.get('Location'),
+          '/me?giveaway=country-not-open',
+        );
+        assert.deepEqual(await answerOf(members.closed.id), ['US']);
+        assert.deepEqual(await entryRows(members.closed.id), []);
+        const body = await page(
+          '/me?giveaway=country-not-open',
+          sessions.closed,
+        );
+        assert.ok(body.includes(giveawayEntryStepCopy.results.countryNotOpen));
+        assert.equal(stepOf(body), undefined);
+        assert.match(body, /data-entries-line="not-open"/u);
+        assert.ok(body.includes(giveawayEntryStepCopy.notOpenThere));
+        // The member stays on the waitlist.
+        assert.equal(/data-me-state="([a-z-]+)"/u.exec(body)?.[1], 'verified');
+        // Every other value is ignored.
+        const bogus = await page('/me?giveaway=not-open', sessions.closed);
+        for (const message of Object.values(giveawayEntryStepCopy.results))
+          assert.ok(!bogus.includes(message), message);
+      },
+    );
+
+    await t.test(
+      'AC4: with giveaway.visible off, /me and the landing page show none of this',
+      async () => {
+        // A member who has not entered yet, so the step would show.
+        const fresh = { id: randomUUID(), steamId64: '76561198000514204' };
+        await owner.query(
+          `INSERT INTO subscriber (id, steam_id64, status, email, email_normalised, email_domain,
+            verified_at, steam_limited)
+          VALUES ($1, $2, 'verified', 'fresh-enter@example.test',
+            'fresh-enter@example.test', 'example.test', $3, false)`,
+          [fresh.id, fresh.steamId64, new Date('2026-12-20T10:00:00Z')],
+        );
+        sessions.fresh = await seedSteamSession(database, fresh.steamId64);
+        assert.ok(stepOf(await page('/me', sessions.fresh)), 'shown when on');
+
+        await owner.query(
+          "UPDATE campaign_flag SET enabled = false WHERE key = 'giveaway.visible'",
+        );
+        await delay(flagCacheTtlMilliseconds + 250);
+        for (const [key, session] of Object.entries(sessions)) {
+          for (const path of [
+            '/me',
+            '/me?giveaway=entered',
+            '/me?giveaway=country-not-open',
+            '/',
+          ]) {
+            const body = await page(path, session);
+            assert.equal(stepOf(body), undefined, `${key} ${path}`);
+            assert.doesNotMatch(
+              body,
+              /data-me-enter|data-entries-enter|data-entries-line=|me-enter-country/u,
+              `${key} ${path}`,
+            );
+            for (const text of stepTexts)
+              assert.ok(!body.includes(text), `${key} ${path}: ${text}`);
+          }
+        }
       },
     );
   },

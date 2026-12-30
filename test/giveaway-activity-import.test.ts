@@ -1270,6 +1270,7 @@ test('E8-04 the migration adds the ground and validated checks, keeping a kept d
     assert.deepEqual(await db.migrate(), [
       exclusionGround,
       '0100-giveaway-draw-public-list.sql',
+      '0101-giveaway-entry-country.sql',
     ]);
     assert.deepEqual(await reviewColumns(db.owner), [
       'decision',

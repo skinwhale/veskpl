@@ -50,6 +50,7 @@ Boot validates `config/comparison.json` alongside the campaign settings, includi
 | `campaign.giveaway1.entries.cap` | integer | `10` | Default (configurable); BP "max about 10" | BP §8.4, BG §4.5 |
 | `campaign.giveaway1.prizeHoldDays` | integer | `37` | Decided | BP §8.4 |
 | `campaign.giveaway1.winnerResponseDays` | integer | `7` | The days a drawn winner has before the deadline sweep replaces them by a new draw; the draw takes no snapshot while it is empty (PL-OQ-06 f, E4-09 item 20). Answered by the founder 2026-12-29 (E4-16) | founder note |
+| `campaign.giveaway1.openCountries` | list of ISO 3166-1 alpha-2 codes | empty | The countries whose residents may enter Giveaway 1. A member gives the country they live in once, when entering on `/me`; only an answer from a listed country earns entries, counts in the draw and ranks for the top-twenty review. While it is empty, `giveaway.open` cannot be switched on and the refusal is audited (`open_countries_empty`). Adding a country credits its members at the next reconciliation; removing one takes its members out of the draw and the ranking, and their rows stay. Unique, upper-case codes only. Empty until the founder names the countries (FOUNDER-INPUT P-056; E4-14, D-273) | founder decision 2026-12-30 |
 
 ## Referral competition
 

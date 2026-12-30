@@ -16,11 +16,11 @@ import type { DrandConfiguration } from '../src/server/config.ts';
 import { BeaconUnavailableError } from '../src/server/giveaway/beacon.ts';
 import { runMigrations } from '../src/server/db/migration.ts';
 import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
-import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createTopTwentyReviewGate as createTopTwentyReviewGateBase } from '../src/server/fraud/top-twenty-review.ts';
 import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import { currentDrawRulesFromFiles } from '../src/server/giveaway/current-draw-rules.ts';
 import {
-  createDrawService,
+  createDrawService as createDrawServiceBase,
   DrawRefusedError,
 } from '../src/server/giveaway/draw.ts';
 import type {
@@ -30,6 +30,27 @@ import type {
 
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 import { freshSteamId } from './helpers/steam-profile-fixture.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): the ranking reads a sample open-country list.
+const createTopTwentyReviewGate = (
+  database: Parameters<typeof createTopTwentyReviewGateBase>[0],
+  openCountries: readonly string[] = sampleOpenCountries,
+) => createTopTwentyReviewGateBase(database, openCountries);
+
+// E4-14 (D-273 item 5): the draw reads a sample open-country list.
+const createDrawService = (
+  ...[database, flags, alerts, dependencies]: Parameters<
+    typeof createDrawServiceBase
+  >
+) =>
+  createDrawServiceBase(database, flags, alerts, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
 
 const chainInfo: ChainInfo = {
   public_key:
@@ -121,6 +142,7 @@ async function entrant(
            VALUES ($1, $2, $2, 'draw.test', 'verified', $3, $4)`,
     values: [id, email, freshSteamId(), verifiedBeforeClose],
   });
+  await enterWithSampleCountry(database, id);
   await seedGiveawayEntryRows(database, id, count);
   return id;
 }
@@ -218,15 +240,20 @@ test('E7-05 excludes departures from the draw count, review and snapshot but kee
       values: [left, new Date('2027-08-31T12:00:00.000Z')],
     });
     const repo = createGiveawayDrawRepository(f.app);
-    assert.equal(await repo.eligiblePersonCount(), 1);
+    assert.equal(await repo.eligiblePersonCount(sampleOpenCountries), 1);
     assert.deepEqual(
-      (await createTopTwentyReviewRepository(f.app).listCurrentMembers(20)).map(
-        (row) => row.subscriber_id,
-      ),
+      (
+        await createTopTwentyReviewRepository(f.app).listCurrentMembers(
+          20,
+          sampleOpenCountries,
+        )
+      ).map((row) => row.subscriber_id),
       [kept],
     );
     assert.deepEqual(
-      (await repo.ledgerPage(null)).map((row) => row.subscriber_id),
+      (await repo.ledgerPage(null, sampleOpenCountries)).map(
+        (row) => row.subscriber_id,
+      ),
       [kept],
     );
     const drawId = randomUUID();
@@ -242,6 +269,7 @@ test('E7-05 excludes departures from the draw count, review and snapshot but kee
       await repo.copySnapshot(
         drawId,
         stalePage.map((row) => row.id),
+        sampleOpenCountries,
       ),
       1,
     );
@@ -509,9 +537,18 @@ test('E2-05 reproduces and publishes a draw across selection pages in numeric po
       values: [entrantCount, originalCommit],
     });
     assert.equal(seeded?.count, entrantCount);
+    await enterWithSampleCountry(
+      f.owner,
+      (
+        await f.owner.list<{ id: string }>(
+          { text: 'SELECT id::text FROM subscriber' },
+          entrantCount,
+        )
+      ).map((row) => row.id),
+    );
     const topTwenty = await createTopTwentyReviewRepository(
       f.app,
-    ).listCurrentMembers(20);
+    ).listCurrentMembers(20, sampleOpenCountries);
     await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
       topTwenty.map(({ subscriber_id }) => ({
         subscriberId: subscriber_id,
@@ -1070,7 +1107,10 @@ async function snapshotEntryIds(
 
 async function reviewTopTwenty(f: Fixture): Promise<readonly string[]> {
   const members = (
-    await createTopTwentyReviewRepository(f.app).listCurrentMembers(20)
+    await createTopTwentyReviewRepository(f.app).listCurrentMembers(
+      20,
+      sampleOpenCountries,
+    )
   ).map((row) => row.subscriber_id);
   await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
     members.map((subscriberId) => ({ subscriberId, outcome: 'cleared' })),
@@ -1313,8 +1353,10 @@ test('E4-09 AC6: an excluded referral entry is left out of the snapshot and the 
 
     // Item 23: the ranking counts the same population the snapshot takes.
     const repo = createGiveawayDrawRepository(f.app);
-    assert.equal(await repo.eligiblePersonCount(), 2);
-    const ledger = (await repo.ledgerPage(null)).map((row) => row.id);
+    assert.equal(await repo.eligiblePersonCount(sampleOpenCountries), 2);
+    const ledger = (await repo.ledgerPage(null, sampleOpenCountries)).map(
+      (row) => row.id,
+    );
     assert.ok(ledger.includes(keptId));
     assert.ok(!ledger.includes(excludedId));
     assert.deepEqual(await reviewTopTwenty(f), [referrer, other]);
@@ -1428,6 +1470,7 @@ test('E4-09 AC2: the snapshot and the ranking hold only verified Steam members w
           steam && columns.bans ? JSON.stringify(columns.bans) : null,
         ],
       });
+      await enterWithSampleCountry(f.owner, id);
       await seedGiveawayEntryRows(f.owner, id, 1);
       return id;
     }
@@ -1443,9 +1486,11 @@ test('E4-09 AC2: the snapshot and the ranking hold only verified Steam members w
 
     const drawn = [notLimited, unknown, banned].sort();
     const repo = createGiveawayDrawRepository(f.app);
-    assert.equal(await repo.eligiblePersonCount(), 3);
+    assert.equal(await repo.eligiblePersonCount(sampleOpenCountries), 3);
     assert.deepEqual(
-      (await repo.ledgerPage(null)).map((row) => row.subscriber_id).sort(),
+      (await repo.ledgerPage(null, sampleOpenCountries))
+        .map((row) => row.subscriber_id)
+        .sort(),
       drawn,
     );
     assert.deepEqual([...(await reviewTopTwenty(f))].sort(), drawn);
@@ -1488,6 +1533,7 @@ test('E4-09 item 11: the draw refuses before the close, and its reconciliation c
                VALUES ($1, $2, $2, 'draw.test', 'verified', $3, $4, $4)`,
         values: [id, `${label}@draw.test`, freshSteamId(), verifiedAt],
       });
+      await enterWithSampleCountry(f.owner, id);
       return id;
     }
     async function friendship(referrer: string, friend: string, at: Date) {

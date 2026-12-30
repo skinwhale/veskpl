@@ -63,19 +63,20 @@ async function site(t, flags) {
       redirect: 'manual',
       headers: cookie === undefined ? {} : { Cookie: cookie },
     });
-  const session = async (steamId64, status) => {
+  const session = async (steamId64, status, limited = true) => {
     if (status !== undefined)
       await owner.execute({
         text: `INSERT INTO subscriber (id, steam_id64, status, steam_limited,
             email, email_normalised, email_domain, email_submitted_at, verified_at)
-          SELECT gen_random_uuid(), $1, $2, true, address, address,
+          SELECT gen_random_uuid(), $1, $2, $4, address, address,
             CASE WHEN address IS NULL THEN NULL ELSE 'example.test' END, at, at
           FROM (SELECT $3::text AS address,
             CASE WHEN $3::text IS NULL THEN NULL ELSE now() END AS at) given`,
         values: [
           steamId64,
           status,
-          status === 'signed_in' ? null : 'removed@example.test',
+          status === 'signed_in' ? null : `${steamId64}@example.test`,
+          limited,
         ],
       });
     return (await seedSteamSession(database, steamId64)).cookie;
@@ -145,6 +146,19 @@ for (const [state, flags] of [
       notice.includes(memberStatusCopy.disqualified.bodyWithoutGiveaway),
     );
     assert.equal(names(notice), null, 'a disqualified member on /me');
+
+    // E4-14 AC4: a verified member who has not entered sees no entry step,
+    // no line pointing to it and no answer to it.
+    const unentered = await session('76561198000901004', 'verified', false);
+    for (const path of ['/', '/me', '/me?giveaway=entered']) {
+      const body = await (await get(path, unentered)).text();
+      assert.doesNotMatch(
+        body,
+        /data-me-enter|data-entries|me-enter-country/u,
+        path,
+      );
+      assert.equal(names(body), null, `a member who has not entered, ${path}`);
+    }
   });
 }
 

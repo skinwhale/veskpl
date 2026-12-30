@@ -16,7 +16,7 @@ import { createTopTwentyReviewRepository } from '../src/server/db/top-twenty-rev
 import { withTransaction } from '../src/server/db/transaction.ts';
 import { createErasureService } from '../src/server/dsr/service.ts';
 import { createTransactionalTemplateData } from '../src/server/email/transactional-template-data.ts';
-import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createTopTwentyReviewGate as createTopTwentyReviewGateBase } from '../src/server/fraud/top-twenty-review.ts';
 import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
 import {
   createActivityImportService,
@@ -27,8 +27,8 @@ import {
   createAwardService,
   prizeHoldUntil,
 } from '../src/server/giveaway/award.ts';
-import { createDrawService } from '../src/server/giveaway/draw.ts';
-import { createSocialEntryService } from '../src/server/giveaway/social-entry.ts';
+import { createDrawService as createDrawServiceBase } from '../src/server/giveaway/draw.ts';
+import { createSocialEntryService as createSocialEntryServiceBase } from '../src/server/giveaway/social-entry.ts';
 import { createVerificationService } from '../src/server/verification/service.ts';
 import { seedGiveawayEntryRows } from './helpers/giveaway-entry-rows.ts';
 import {
@@ -36,6 +36,36 @@ import {
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
 import { freshSteamId } from './helpers/steam-profile-fixture.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): the X entry reads a sample open-country list.
+const createSocialEntryService = (
+  ...[database, dependencies]: Parameters<typeof createSocialEntryServiceBase>
+) =>
+  createSocialEntryServiceBase(database, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
+
+// E4-14 (D-273 item 5): the ranking reads a sample open-country list.
+const createTopTwentyReviewGate = (
+  database: Parameters<typeof createTopTwentyReviewGateBase>[0],
+  openCountries: readonly string[] = sampleOpenCountries,
+) => createTopTwentyReviewGateBase(database, openCountries);
+
+// E4-14 (D-273 item 5): the draw reads a sample open-country list.
+const createDrawService = (
+  ...[database, flags, alerts, dependencies]: Parameters<
+    typeof createDrawServiceBase
+  >
+) =>
+  createDrawServiceBase(database, flags, alerts, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
 
 // E4-09 (decision 5, items 14, 19, 20 and 21): the winner process that
 // replaces the Valstara award flow. The winner is asked for nothing on the
@@ -101,6 +131,7 @@ async function person(owner: DatabasePool): Promise<string> {
   // E4-02: a Steam member whose e-mail is verified through the e-mail step.
   const member = await submitMemberEmail(owner, timestamp);
   await verifyFixtureMember(owner, timestamp, member.token);
+  await enterWithSampleCountry(owner, member.id);
   return member.id;
 }
 
@@ -932,6 +963,7 @@ async function steamEntrant(owner: DatabasePool, entries: number) {
       new Date(commitAt.getTime() - day),
     ],
   });
+  await enterWithSampleCountry(owner, id);
   await seedGiveawayEntryRows(owner, id, entries, { rulesVersion });
   return id;
 }
@@ -939,7 +971,7 @@ async function steamEntrant(owner: DatabasePool, entries: number) {
 async function reviewTopTwenty(f: Fixture): Promise<void> {
   const members = await createTopTwentyReviewRepository(
     f.app,
-  ).listCurrentMembers(20);
+  ).listCurrentMembers(20, sampleOpenCountries);
   await createTopTwentyReviewGate(f.app).reviewCurrentTopTwenty(
     members.map(({ subscriber_id }) => ({
       subscriberId: subscriber_id,
@@ -1017,7 +1049,10 @@ test('E4-09 AC4: a replaced winner is drawn again by a new draw that leaves out 
     // The ranking now leaves out both people the first draw selected, so a
     // person reviews it again before the replacement draw.
     const ranked = (
-      await createTopTwentyReviewRepository(f.app).listCurrentMembers(20)
+      await createTopTwentyReviewRepository(f.app).listCurrentMembers(
+        20,
+        sampleOpenCountries,
+      )
     ).map((row) => row.subscriber_id);
     for (const { subscriber_id } of firstWinners)
       assert.ok(!ranked.includes(subscriber_id));

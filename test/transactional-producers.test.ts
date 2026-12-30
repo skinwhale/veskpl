@@ -13,7 +13,7 @@ import { createTransactionalTemplateData } from '../src/server/email/transaction
 import { createTransactionalRenderers } from '../src/server/email/transactional-templates.ts';
 import { createFlagService as createBaseFlagService } from '../src/server/flags/service.ts';
 import type { FlagKey } from '../src/server/flags/registry.ts';
-import { createGiveawayAccrualService } from '../src/server/giveaway/accrue.ts';
+import { createGiveawayAccrualService as createGiveawayAccrualServiceBase } from '../src/server/giveaway/accrue.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
 import { presentReferralStatus } from '../src/server/referral/status-presentation.ts';
 import { createVerificationCompletionService } from '../src/server/verification/complete.ts';
@@ -23,6 +23,38 @@ import {
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
 import { transactionalDomain } from './helpers/sending-domains.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): accrual reads a sample open-country list.
+const createGiveawayAccrualService = (
+  ...[
+    database,
+    flags,
+    currentRules,
+    periodStart,
+    clock,
+    receiptEmail,
+    onEntry,
+    entries,
+    periodEnd,
+    openCountries = sampleOpenCountries,
+  ]: Parameters<typeof createGiveawayAccrualServiceBase>
+) =>
+  createGiveawayAccrualServiceBase(
+    database,
+    flags,
+    currentRules,
+    periodStart,
+    clock,
+    receiptEmail,
+    onEntry,
+    entries,
+    periodEnd,
+    openCountries,
+  );
 
 const paidQuota = {
   resend: { tier: 'paid' as const, cap: 101 },
@@ -31,7 +63,13 @@ const paidQuota = {
 const createFlagService = (
   database: Parameters<typeof createBaseFlagService>[0],
   giveaway: Parameters<typeof createBaseFlagService>[1] = {},
-) => createBaseFlagService(database, { ...giveaway, emailQuota: paidQuota });
+) =>
+  createBaseFlagService(database, {
+    // E4-14 (D-273 item 5): a sample open-country list.
+    openCountries: sampleOpenCountries,
+    ...giveaway,
+    emailQuota: paidQuota,
+  });
 
 const now = new Date('2026-10-01T12:00:00.000Z');
 const clock = () => now;
@@ -96,6 +134,7 @@ async function subscriber(
         CASE WHEN $3 = 'verified' THEN $4::timestamptz ELSE NULL END)`,
     values: [id, email, status, now],
   });
+  await enterWithSampleCountry(database, id);
   return id;
 }
 
@@ -107,6 +146,7 @@ async function subscriber(
 // empty queue for the member.
 async function joinedMember(database: DatabasePool) {
   const joined = await submitMemberEmail(database, now);
+  await enterWithSampleCountry(database, joined.id);
   const queued = await database.list<{ unsubscribe_token_id: string }>(
     {
       text: `SELECT unsubscribe_token_id FROM email_send

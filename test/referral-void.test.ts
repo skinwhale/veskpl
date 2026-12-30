@@ -13,9 +13,9 @@ import { createPool, type DatabasePool } from '../src/server/db/pool.ts';
 import { createReferralRepository } from '../src/server/db/referral.ts';
 import { withTransaction } from '../src/server/db/transaction.ts';
 import { createFraudReviewService } from '../src/server/fraud/review.ts';
-import { createTopTwentyReviewGate } from '../src/server/fraud/top-twenty-review.ts';
+import { createTopTwentyReviewGate as createTopTwentyReviewGateBase } from '../src/server/fraud/top-twenty-review.ts';
 import { createActivityCheckService } from '../src/server/giveaway/activity-check.ts';
-import { createDrawService } from '../src/server/giveaway/draw.ts';
+import { createDrawService as createDrawServiceBase } from '../src/server/giveaway/draw.ts';
 import { createSharedLeaderboardSnapshotStore } from '../src/server/leaderboard/persisted.ts';
 import { createRankingIntegrityService } from '../src/server/referral/ranking.ts';
 import { createReferralService } from '../src/server/referral/service.ts';
@@ -32,6 +32,27 @@ import {
   submitMemberEmail,
   verifyFixtureMember,
 } from './helpers/steam-member-fixture.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): the ranking reads a sample open-country list.
+const createTopTwentyReviewGate = (
+  database: Parameters<typeof createTopTwentyReviewGateBase>[0],
+  openCountries: readonly string[] = sampleOpenCountries,
+) => createTopTwentyReviewGateBase(database, openCountries);
+
+// E4-14 (D-273 item 5): the draw reads a sample open-country list.
+const createDrawService = (
+  ...[database, flags, alerts, dependencies]: Parameters<
+    typeof createDrawServiceBase
+  >
+) =>
+  createDrawServiceBase(database, flags, alerts, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
 
 const now = new Date('2026-10-20T12:00:00.000Z');
 const periodStart = new Date('2026-10-01T00:00:00.000Z');
@@ -105,6 +126,7 @@ async function subscriber(
            WHERE id = $1`,
     values: [id, options.status ?? 'verified', code, verifiedAt],
   });
+  await enterWithSampleCountry(database, id);
   return id;
 }
 
@@ -205,7 +227,10 @@ async function measure(f: Fixture, referrerId: string) {
     await exportSnapshot.close();
   }
   const ledger = (
-    await createGiveawayDrawRepository(f.app).ledgerPage(null)
+    await createGiveawayDrawRepository(f.app).ledgerPage(
+      null,
+      sampleOpenCountries,
+    )
   ).filter((row) => row.subscriber_id === referrerId).length;
   const entitlements = (
     await createGiveawayEntryRepository(f.app).missingEntitlements(
@@ -213,6 +238,7 @@ async function measure(f: Fixture, referrerId: string) {
       periodEnd,
       100,
       getCampaignSettings().campaign.giveaway1.entries,
+      sampleOpenCountries,
     )
   ).length;
   const repair = await referral.recomputeCounters(1_000);
@@ -797,6 +823,7 @@ test('before the draw snapshot is committed, a void voids the entry and an un-vo
         periodEnd,
         100,
         getCampaignSettings().campaign.giveaway1.entries,
+        sampleOpenCountries,
       )
     )
       .filter((row) => row.method === 'referral')
@@ -848,10 +875,12 @@ test('after the draw snapshot is committed, a void changes nothing in the draw, 
     });
     await verifyFixtureMember(f.owner, now, member.token);
     const { id } = member;
+    await enterWithSampleCountry(f.owner, id);
     const referredIds: string[] = [];
     for (let index = 1; index < count; index += 1) {
       const friend = await submitMemberEmail(f.owner, now);
       await verifyFixtureMember(f.owner, now, friend.token);
+      await enterWithSampleCountry(f.owner, friend.id);
       // Each verified friend also earns their own base entry.
       await seedGiveawayEntryRows(f.owner, friend.id, 1);
       referredIds.push(friend.id);

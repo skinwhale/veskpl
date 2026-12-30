@@ -161,6 +161,16 @@ const relatedPolicyFields = {
   giveaway_social_entry: {
     'Giveaway entries': ['subscriber_id', 'kind', 'x_post_url', 'created_at'],
   },
+  // E4-14: the country a member gives when entering Giveaway 1.
+  giveaway_entry_country: {
+    'Giveaway entries': [
+      'subscriber_id',
+      'country',
+      'rules_version',
+      'rules_sha256',
+      'answered_at',
+    ],
+  },
   // E4-09: the activity check, its per-entry decisions and the winner checks.
   giveaway_activity_check: {
     'Giveaway entries': ['id', 'completed_by', 'completed_at'],

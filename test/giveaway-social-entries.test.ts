@@ -16,7 +16,7 @@ import { createErasureService } from '../src/server/dsr/service.ts';
 import type { FlagKey } from '../src/server/flags/registry.ts';
 import {
   canonicalXPostUrl,
-  createSocialEntryService,
+  createSocialEntryService as createSocialEntryServiceBase,
   socialEntryLimit,
   type SocialEntryDependencies,
 } from '../src/server/giveaway/social-entry.ts';
@@ -25,6 +25,19 @@ import {
   migratedDatabase,
   type MigratedDatabase,
 } from './helpers/migrated-database.ts';
+import {
+  enterWithSampleCountry,
+  sampleOpenCountries,
+} from './helpers/giveaway-entry-country.ts';
+
+// E4-14 (D-273 item 5): the X entry reads a sample open-country list.
+const createSocialEntryService = (
+  ...[database, dependencies]: Parameters<typeof createSocialEntryServiceBase>
+) =>
+  createSocialEntryServiceBase(database, {
+    openCountries: sampleOpenCountries,
+    ...dependencies,
+  });
 
 // E4-08: the Giveaway 1 entry for sharing on X. E4-13 removed the Discord
 // entry; its migration's refusals are tested at the end of this file.
@@ -59,7 +72,15 @@ let nextSteamId = 76561198000808000n;
 
 async function seedMember(
   f: Pick<MigratedDatabase, 'owner'>,
-  options: { status?: string; limited?: boolean | null } = {},
+  options: {
+    status?: string;
+    limited?: boolean | null;
+    /**
+     * E4-14 (D-273 item 5): the member has entered with a sample open
+     * country; `false` before migration 0101 exists.
+     */
+    entered?: boolean;
+  } = {},
 ) {
   const id = randomUUID();
   const steamId64 = String(nextSteamId++);
@@ -78,6 +99,7 @@ async function seedMember(
       options.limited ?? false,
     ],
   });
+  if (options.entered ?? true) await enterWithSampleCountry(f.owner, id);
   return { id, steamId64 };
 }
 
@@ -960,7 +982,7 @@ for (const refusal of refusals)
   test(`E4-13 the migration refuses and changes nothing while ${refusal.found}`, async (t) => {
     const f = await beforeDiscordRemoval();
     t.after(f.dispose);
-    const member = await seedMember(f);
+    const member = await seedMember(f, { entered: false });
     await insertDiscordCode(f.owner);
     await refusal.seed(f.owner, member.id, null);
     const before = await refusal.read(f.owner);
@@ -990,7 +1012,7 @@ for (const refusal of refusals)
 test('E4-13 the migration names every Discord leftover it finds at once', async (t) => {
   const f = await beforeDiscordRemoval();
   t.after(f.dispose);
-  const member = await seedMember(f);
+  const member = await seedMember(f, { entered: false });
   // In this order: no entry is written after a committed draw, and the
   // pending draw replaces the published one.
   const [entry, record, snapshot, award] = refusals;
@@ -1009,7 +1031,7 @@ test('E4-13 the migration names every Discord leftover it finds at once', async 
 test('E4-13 the migration drops the Discord codes and columns, keeps the X records and narrows every check', async (t) => {
   const f = await beforeDiscordRemoval();
   t.after(f.dispose);
-  const member = await seedMember(f);
+  const member = await seedMember(f, { entered: false });
   await insertEntry(f.owner, member.id, 'x_share');
   await f.owner.execute({
     text: `INSERT INTO giveaway_social_entry
@@ -1023,6 +1045,7 @@ test('E4-13 the migration drops the Discord codes and columns, keeps the X recor
     discordRemoval,
     '0099-giveaway-exclusion-ground.sql',
     '0100-giveaway-draw-public-list.sql',
+    '0101-giveaway-entry-country.sql',
   ]);
   assert.equal(await relationExists(f.owner, 'giveaway_discord_code'), false);
   assert.equal(

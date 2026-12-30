@@ -223,12 +223,10 @@ const line =
         method="post"
         data-me-enter
       >
-        <Field
-          controlId="me-enter-country"
-          label={stepCopy.fieldLabel}
-          description={stepCopy.body}
-          descriptionId="me-enter-country-hint"
-        >
+        <p class="entries__step-body" id="me-enter-country-hint">
+          {stepCopy.body}
+        </p>
+        <Field controlId="me-enter-country" label={stepCopy.fieldLabel}>
           <Select
             id="me-enter-country"
             name="country"
@@ -516,6 +514,13 @@ const line =
     gap: var(--space-2);
     padding-block: var(--space-1) var(--space-2);
     border-block-end: var(--border-thin) solid var(--ink-600);
+  }
+
+  /* The step's sentence is running text: body size, in the ink. */
+  .entries p.entries__step-body {
+    color: var(--bone-50);
+    font-size: var(--step-2);
+    line-height: var(--leading-2);
   }
 
   .entries__step-actions {
