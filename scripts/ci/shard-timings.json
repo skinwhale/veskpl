@@ -189,6 +189,7 @@
   "test/partner-signup-link.test.ts": 4,
   "test/partner-welcome.test.ts": 1.5,
   "test/privacy-cookies.test.mjs": 2.3,
+  "test/privacy-crawl.test.mjs": 60.6,
   "test/production-compose-environment.test.mjs": 0.9,
   "test/production-image-entry-closure.test.mjs": 0.2,
   "test/production-infrastructure.test.mjs": 0.3,
