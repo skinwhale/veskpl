@@ -2,6 +2,7 @@
   "src/server/db/broadcast-seed-test.ts": 0.3,
   "src/server/db/seed-test.ts": 0.2,
   "src/server/email/seed-test.ts": 0.2,
+  "test/a11y-routes.test.mjs": 166.7,
   "test/accessibility.test.mjs": 130.3,
   "test/admin-auth.test.ts": 1.9,
   "test/admin-cli.test.ts": 2,
