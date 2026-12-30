@@ -69,6 +69,8 @@ export interface VerificationCompletionDependencies {
     currentRules: () => CurrentGiveawayRules;
     periodStart?: Date | null;
     periodEnd?: Date | null;
+    /** `campaign.giveaway1.openCountries`; defaults to the settings. */
+    openCountries?: readonly string[];
   };
   /** Test-only fault injection that proves the whole completion rolls back. */
   readonly afterStep?: (step: VerificationCompletionStep) => Promise<void>;
@@ -177,6 +179,7 @@ export async function completeVerificationInTransaction(
       producers.receipt,
       undefined,
       dependencies.giveaway.periodEnd,
+      dependencies.giveaway.openCountries,
     ).accrueForVerification(subscriberId);
   }
   if (fresh) {

@@ -62,6 +62,15 @@ function shippedEntryLimits(): GiveawayEntryLimits {
   return getCampaignSettings().campaign.giveaway1.entries;
 }
 
+/**
+ * `campaign.giveaway1.openCountries`, as the settings registry ships it
+ * (E4-14). There is no fallback list: while it is empty nobody holds an
+ * entry.
+ */
+export function shippedOpenCountries(): readonly string[] {
+  return getCampaignSettings().campaign.giveaway1.openCountries;
+}
+
 type ReceiptStep = (
   connection: DatabaseConnection,
   subscriberId: string,
@@ -89,6 +98,7 @@ export function createGiveawayAccrualService(
   onEntry?: (method: 'base' | 'referral') => void,
   entries: GiveawayEntryLimits = shippedEntryLimits(),
   periodEnd?: Date | null,
+  openCountries: readonly string[] = shippedOpenCountries(),
 ): GiveawayAccrualService {
   const receipt =
     receiptEmail ?? createTransactionalEmailProducers(database, clock).receipt;
@@ -103,6 +113,7 @@ export function createGiveawayAccrualService(
           receipt,
           entries,
           periodEnd,
+          openCountries,
         ).accrue(subscriberId, method, sourceEdgeId),
       );
       if (inserted) {
@@ -124,6 +135,7 @@ export function createGiveawayAccrualService(
           receipt,
           entries,
           periodEnd,
+          openCountries,
         ).accrueForVerification(referredId),
       );
       for (const method of methods) {
@@ -147,6 +159,7 @@ export function createGiveawayAccrualServiceInTransaction(
   receipt?: ReceiptStep,
   entries: GiveawayEntryLimits = shippedEntryLimits(),
   periodEnd?: Date | null,
+  openCountries: readonly string[] = shippedOpenCountries(),
 ): GiveawayAccrualService {
   const close = entryPeriodEnd(periodEnd);
   const repository = createGiveawayEntryRepository(database);
@@ -172,6 +185,10 @@ export function createGiveawayAccrualServiceInTransaction(
     if (!subscriber?.isVerified) return false;
     // `true` is not eligible; `false` and `null` are (E4-03 decisions 3, 4).
     if (subscriber.steamLimited === true) return false;
+    // E4-14: no entry of any kind before the member has entered with a
+    // country that is open now (D-273 item 1).
+    if (!(await repository.enteredFromOpenCountry(subscriberId, openCountries)))
+      return false;
     if ((method === 'base' ? entries.join : entries.referralPerFriend) !== 1)
       return false;
     if (
@@ -257,8 +274,56 @@ export interface RecheckAccrualOptions {
   readonly periodEnd?: Date | null;
   readonly receipt?: ReceiptStep;
   readonly entries?: GiveawayEntryLimits;
+  /** `campaign.giveaway1.openCountries`; defaults to the settings (E4-14). */
+  readonly openCountries?: readonly string[];
   /** `giveaway_entered`, once per credited entry, after the commit. */
   readonly onEntry?: (method: 'base' | 'referral') => void;
+}
+
+/**
+ * Credits, in the caller's transaction and under the member's row lock, the
+ * member's joining entry and one referral entry for each friend who already
+ * counts, oldest first, within `referralMax` and `cap`, by the one accrual
+ * path: what a lifted Steam limit (E4-07 item 2) and entering the giveaway
+ * (E4-14) credit. The caller has checked `giveaway.open`.
+ */
+export async function creditMemberInTransaction(
+  connection: DatabaseConnection,
+  subscriberId: string,
+  options: Omit<RecheckAccrualOptions, 'currentRules' | 'onEntry'> & {
+    readonly rules: CurrentGiveawayRules;
+  },
+): Promise<('base' | 'referral')[]> {
+  const entries = options.entries ?? shippedEntryLimits();
+  const repository = createGiveawayEntryRepository(connection);
+  if ((await repository.lockSubscriber(subscriberId)) === null) return [];
+  const periodStart = entryPeriodStart(options.periodStart, options.rules);
+  const periodEnd = entryPeriodEnd(options.periodEnd);
+  const service = createGiveawayAccrualServiceInTransaction(
+    connection,
+    options.flags,
+    () => options.rules,
+    periodStart,
+    options.receipt,
+    entries,
+    periodEnd,
+    options.openCountries ?? shippedOpenCountries(),
+  );
+  const methods: ('base' | 'referral')[] = [];
+  if (await service.accrue(subscriberId, 'base')) methods.push('base');
+  if (periodStart !== null && entries.referralMax > 0) {
+    const edges = await repository.uncreditedEdges(
+      subscriberId,
+      periodStart,
+      periodEnd,
+      entries.referralMax,
+    );
+    for (const edgeId of edges) {
+      if (await service.accrue(subscriberId, 'referral', edgeId))
+        methods.push('referral');
+    }
+  }
+  return methods;
 }
 
 /**
@@ -275,36 +340,16 @@ export function accrueForRecheck(
 ): SteamLiftStep {
   return async (connection, subscriberId) => {
     if (!(await options.flags.isEnabled('giveaway.open'))) return () => {};
-    const entries = options.entries ?? shippedEntryLimits();
-    const repository = createGiveawayEntryRepository(connection);
-    if ((await repository.lockSubscriber(subscriberId)) === null)
-      return () => {};
-    const rules = await options.currentRules();
-    const periodStart = entryPeriodStart(options.periodStart, rules);
-    const periodEnd = entryPeriodEnd(options.periodEnd);
-    const service = createGiveawayAccrualServiceInTransaction(
-      connection,
-      options.flags,
-      () => rules,
-      periodStart,
-      options.receipt,
-      entries,
-      periodEnd,
-    );
-    const methods: ('base' | 'referral')[] = [];
-    if (await service.accrue(subscriberId, 'base')) methods.push('base');
-    if (periodStart !== null && entries.referralMax > 0) {
-      const edges = await repository.uncreditedEdges(
+    if (
+      (await createGiveawayEntryRepository(connection).lockSubscriber(
         subscriberId,
-        periodStart,
-        periodEnd,
-        entries.referralMax,
-      );
-      for (const edgeId of edges) {
-        if (await service.accrue(subscriberId, 'referral', edgeId))
-          methods.push('referral');
-      }
-    }
+      )) === null
+    )
+      return () => {};
+    const methods = await creditMemberInTransaction(connection, subscriberId, {
+      ...options,
+      rules: await options.currentRules(),
+    });
     return () => {
       for (const method of methods) {
         try {

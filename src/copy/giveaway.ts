@@ -68,7 +68,9 @@ export const giveaway1Copy = {
       `Your entries: ${String(entries)} / ${String(cap)}`,
     // The checklist rows (design spec §4.7, BP §8.4).
     rows: {
-      join: 'Join the waitlist (Steam sign-in + verified e-mail)',
+      // FOUNDER-INPUT P-056: the joining entry comes from entering the
+      // giveaway from an open country (E4-14).
+      join: 'Enter the giveaway from an open country',
       referral: 'Refer a friend who joins and verifies',
       x: 'Share on X',
     },
@@ -91,9 +93,47 @@ export const giveaway1Copy = {
     // FOUNDER-INPUT P-054: once a draw is published; no winner is named.
     drawn: 'The draw has taken place.',
     drawProof: 'See the draw proof',
-    // design spec §4.7 footer line (PL-OQ-13: no age line)
+    // FOUNDER-INPUT P-056: the design spec §4.7 footer line (PL-OQ-13: no
+    // age line), with the open countries (E4-14).
     eligibility:
-      'Eligible Steam accounts only (non-limited, verified e-mail). Audited draw.',
+      'Eligible: verified members with a non-limited Steam account who enter from an open country. Audited draw.',
+    // FOUNDER-INPUT P-056: a verified member who has not entered yet, on the
+    // landing card in the confirm-e-mail line's place (E4-14). Linked to /me
+    // only while /me shows the step.
+    enterOnMe: 'Enter the giveaway on your page to start collecting entries.',
     rulesLink: 'Read the rules',
+  },
+} as const;
+
+/**
+ * The "Enter the giveaway" step on `/me` (E4-14): one select with every
+ * country, a link to the rules and one button, and the answer to a
+ * submission. FOUNDER-INPUT P-056: the founder approves or supplies this
+ * wording before go-live; until then these are short factual drafts.
+ */
+export const giveawayEntryStepCopy = {
+  // FOUNDER-INPUT P-056: the step.
+  step: {
+    body: 'Giveaway 1 is open to residents of some countries. Choose the country you live in to enter.',
+    fieldLabel: 'Country of residence',
+    choose: 'Choose a country',
+    rulesLink: 'Read the rules',
+    submit: 'Enter the giveaway',
+  },
+  // FOUNDER-INPUT P-056: shown on /me after a member answered with a country
+  // that is not open.
+  notOpenThere:
+    'Giveaway 1 is not open in your country. You stay on the waitlist and keep your referrals.',
+  // FOUNDER-INPUT P-056: the answer to each submission, shown on /me.
+  results: {
+    entered: 'You have entered Giveaway 1.',
+    countryNotOpen:
+      'Giveaway 1 is not open in your country, so you get no entries. You stay on the waitlist and keep your referrals.',
+    alreadyAnswered: 'You have already given your country.',
+    notEligible: 'This account cannot enter the giveaway right now.',
+    invalidCountry: 'Choose your country from the list and try again.',
+    rateLimited: 'Too many tries. Wait a few minutes and try again.',
+    unavailable: 'Entries are not open right now.',
+    error: 'We could not save this right now. Try again in a few minutes.',
   },
 } as const;

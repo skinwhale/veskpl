@@ -1,5 +1,6 @@
 import type { ChainInfo, RandomnessBeacon } from 'drand-client';
 
+import { enteredFromOpenCountry } from './giveaway-entry.ts';
 import type { DatabaseConnection } from './pool.ts';
 import { isVerifiedMember } from './verified-member.ts';
 
@@ -10,16 +11,20 @@ export const drawBatchLimit = 1_000;
  * alias: an entry that is not voided, of a verified member whose
  * `steam_limited` is `false` or `null` and who has not left or asked to be
  * erased (decision 4, AC2), that a person did not exclude in the activity
- * check (item 13), of a member no published draw has selected (item 14).
- * Ban flags change nothing. The top-twenty review ranks the same population
- * (item 23).
+ * check (item 13), of a member no published draw has selected (item 14),
+ * and who has entered with a country in the current
+ * `campaign.giveaway1.openCountries`, passed as the text array parameter
+ * `countries` (E4-14, D-273 item 1: a member whose country is removed drops
+ * out, and their rows stay). Ban flags change nothing. The top-twenty review
+ * ranks the same population (item 23).
  */
-export function drawPopulation(entry: string): string {
+export function drawPopulation(entry: string, countries: string): string {
   return `${entry}.voided_at IS NULL
     AND EXISTS (
       SELECT 1 FROM subscriber member WHERE member.id = ${entry}.subscriber_id
         AND ${isVerifiedMember('member')} AND member.steam_limited IS NOT TRUE
     )
+    AND ${enteredFromOpenCountry(`${entry}.subscriber_id`, countries)}
     AND NOT EXISTS (
       SELECT 1 FROM giveaway_entry_review review
       WHERE review.entry_id = ${entry}.id AND review.decision = 'excluded'
@@ -189,36 +194,44 @@ export function createGiveawayDrawRepository(database: DatabaseConnection) {
         values: [drawId, actor, replacesDrawId],
       });
     },
-    ledgerPage(afterId: string | null): Promise<readonly LedgerEntryRow[]> {
+    ledgerPage(
+      afterId: string | null,
+      openCountries: readonly string[],
+    ): Promise<readonly LedgerEntryRow[]> {
       return database.list<LedgerEntryRow>(
         {
           text: `SELECT id::text, subscriber_id::text, method,
                       source_edge_id::text, rules_version, rules_sha256
-               FROM giveaway_entry WHERE ${drawPopulation('giveaway_entry')}
+               FROM giveaway_entry WHERE ${drawPopulation('giveaway_entry', '$2')}
                  AND ($1::uuid IS NULL OR id > $1::uuid)
                ORDER BY id`,
-          values: [afterId],
+          values: [afterId, [...openCountries]],
         },
         drawBatchLimit,
       );
     },
-    eligiblePersonCount(): Promise<number> {
+    eligiblePersonCount(openCountries: readonly string[]): Promise<number> {
       return database
         .readOne<{ count: string }>({
           text: `SELECT count(DISTINCT subscriber_id)::text AS count
-               FROM giveaway_entry WHERE ${drawPopulation('giveaway_entry')}`,
+               FROM giveaway_entry WHERE ${drawPopulation('giveaway_entry', '$1')}`,
+          values: [[...openCountries]],
         })
         .then((row) => Number(row?.count ?? 0));
     },
-    copySnapshot(drawId: string, entryIds: readonly string[]): Promise<number> {
+    copySnapshot(
+      drawId: string,
+      entryIds: readonly string[],
+      openCountries: readonly string[],
+    ): Promise<number> {
       return database.execute({
         text: `INSERT INTO giveaway_draw_snapshot_row
                  (draw_id, entry_id, subscriber_id, method, source_edge_id,
                   rules_version, rules_sha256)
                SELECT $1, id, subscriber_id, method, source_edge_id,
                       rules_version, rules_sha256
-               FROM giveaway_entry WHERE id = ANY($2::uuid[]) AND ${drawPopulation('giveaway_entry')}`,
-        values: [drawId, entryIds],
+               FROM giveaway_entry WHERE id = ANY($2::uuid[]) AND ${drawPopulation('giveaway_entry', '$3')}`,
+        values: [drawId, entryIds, [...openCountries]],
       });
     },
     commitSnapshot(input: {

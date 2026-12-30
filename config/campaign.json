@@ -38,7 +38,8 @@
         "cap": 10
       },
       "prizeHoldDays": 37,
-      "winnerResponseDays": 7
+      "winnerResponseDays": 7,
+      "openCountries": []
     },
     "competition": {
       "topN": 10,

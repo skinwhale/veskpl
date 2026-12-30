@@ -20,6 +20,33 @@ const url = z.url({ protocol: /^https?$/u, hostname: z.regexes.domain });
 const datetime = z.iso.datetime();
 const rounding = z.enum(['half_up', 'floor']);
 
+/**
+ * The 249 officially assigned ISO 3166-1 alpha-2 country codes: the countries
+ * a member can name when they enter Giveaway 1 (E4-14), and the only values
+ * `campaign.giveaway1.openCountries` accepts.
+ */
+export const isoCountryCodes: readonly string[] = Object.freeze(
+  [
+    'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE ',
+    'BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD ',
+    'CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM ',
+    'DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF ',
+    'GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ',
+    'ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN ',
+    'KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME ',
+    'MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA ',
+    'NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM ',
+    'PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI ',
+    'SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK ',
+    'TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI ',
+    'VN VU WF WS YE YT ZA ZM ZW',
+  ]
+    .join('')
+    .split(' '),
+);
+const isoCountries = new Set(isoCountryCodes);
+const countryCode = z.string().refine((value) => isoCountries.has(value));
+
 const itemDirectory = 'public/images/items/';
 const itemPath = z.string().refine((value) => {
   if (!value.startsWith(itemDirectory) || /[\\%?#\p{Cc}]/u.test(value)) {
@@ -122,6 +149,13 @@ export const campaignSettingsSchema = z.strictObject({
       // The days a drawn winner has before the deadline sweep replaces them
       // (E4-09 item 20); the draw refuses while it is empty.
       winnerResponseDays: positiveInteger.nullable(),
+      // E4-14: the countries whose residents hold entries, as ISO 3166-1
+      // alpha-2 codes, each once. Empty until the founder supplies them
+      // (FOUNDER-INPUT P-056); while empty, `giveaway.open` cannot be
+      // switched on and nobody holds an entry.
+      openCountries: z
+        .array(countryCode)
+        .refine((codes) => new Set(codes).size === codes.length),
     }),
     // Every place is ranked by net fee revenue (PL-OQ-08, amended
     // 2026-12-29); nothing is drawn. It runs `durationMonths` from launch.

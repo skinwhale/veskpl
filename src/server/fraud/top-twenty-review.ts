@@ -4,6 +4,7 @@ import { createAuditService } from '../audit/service.ts';
 import { createTopTwentyReviewRepository } from '../db/top-twenty-review.ts';
 import type { DatabasePool } from '../db/pool.ts';
 import { withTransaction } from '../db/transaction.ts';
+import { getCampaignSettings } from '../settings/index.ts';
 
 export const topTwentyReviewLimit = 20;
 
@@ -36,7 +37,16 @@ export class TopTwentyAlreadyReviewedError extends Error {
 
 export function createTopTwentyReviewGate(
   database: DatabasePool,
+  /**
+   * `campaign.giveaway1.openCountries`: the ranking takes the draw
+   * population, which reads the current list (E4-14, D-273 item 1).
+   */
+  openCountries: readonly string[] = getCampaignSettings().campaign.giveaway1
+    .openCountries,
 ): TopTwentyReviewGate {
+  const currentMembership = (
+    repository: ReturnType<typeof createTopTwentyReviewRepository>,
+  ) => membershipOf(repository, openCountries);
   return {
     async assertReviewedAndCurrent() {
       const isCurrent = await withTransaction(database, async (connection) => {
@@ -116,12 +126,13 @@ export function createTopTwentyReviewGate(
   };
 }
 
-async function currentMembership(
+async function membershipOf(
   repository: ReturnType<typeof createTopTwentyReviewRepository>,
+  openCountries: readonly string[],
 ) {
-  const ids = (await repository.listCurrentMembers(topTwentyReviewLimit)).map(
-    (member) => member.subscriber_id,
-  );
+  const ids = (
+    await repository.listCurrentMembers(topTwentyReviewLimit, openCountries)
+  ).map((member) => member.subscriber_id);
   return {
     hash: createHash('sha256').update(JSON.stringify(ids)).digest(),
     ids,

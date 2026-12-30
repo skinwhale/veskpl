@@ -11,6 +11,7 @@ import {
   createGiveawayAccrualServiceInTransaction,
   entryPeriodEnd,
   entryPeriodStart,
+  shippedOpenCountries,
   type CurrentGiveawayRules,
 } from './accrue.ts';
 
@@ -24,6 +25,12 @@ export function createGiveawayEntryReconciliationJob(
   clock: () => Date = () => new Date(),
   onEntry?: (method: 'base' | 'referral') => void,
   periodEnd?: Date | null,
+  /**
+   * `campaign.giveaway1.openCountries`, read when the job is created
+   * (E4-14, D-273 item 1): a member whose country is added later is credited
+   * at the next run.
+   */
+  openCountries: readonly string[] = shippedOpenCountries(),
 ): { run(limit: number): Promise<{ checked: number; accrued: number }> } {
   const receipt = createTransactionalEmailProducers(database, clock).receipt;
   return {
@@ -60,6 +67,7 @@ export function createGiveawayEntryReconciliationJob(
                 close,
                 limit,
                 getCampaignSettings().campaign.giveaway1.entries,
+                openCountries,
               )
             : [];
         let accrued = 0;
@@ -72,6 +80,7 @@ export function createGiveawayEntryReconciliationJob(
             receipt,
             undefined,
             close,
+            openCountries,
           );
           for (const candidate of candidates) {
             if (
